@@ -99,10 +99,12 @@ engine change is required.
 
 ## Quality bar (enforced from day one)
 
-- **100% line coverage** — `just coverage` / CI gate (`cargo llvm-cov
-  --fail-under-lines 100`). The single documented exemption is `crates/weapon/src/main.rs`
-  (argument parsing and the stdin/stdout + socket bootstrap); everything it calls
-  is tested.
+- **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
+  llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
+  (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
+  boundary; everything they call is tested. *Current measured coverage is 92.35%*
+  (the tree did not compile its tests before); closing the gap to the enforced
+  100% is tracked work.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty).
