@@ -203,10 +203,31 @@ Deliverable alongside the slides: the PR that closes the §6 findings, as the
 
 ---
 
+## 8b. The dark scenario — and why controls are architecture
+
+Close the offensive half with the loss-of-control scenario (PAPER §5.2), kept
+explicitly hypothetical: an autonomous Weapon that reaches unauthorized hands or
+outlives its authz checks → information asymmetry → collateral damage to
+uninvolved people → an accountability gap where the operator cannot reconstruct
+*why* it acted → legal/forensic fallout for the author. The genuinely dark point
+is not a lone genius in a dark room; it is **a capable system acting faster than
+people can supervise it, mistaking probability for proof, with irreversible human
+consequences.**
+
+The payoff slide: five controls that must be *architecture, not a promise* —
+enforced authorization, isolation, an audit trail, human approval of risky
+operations, and an immediate stop (kill switch) — each mapped to a mechanism and
+to the §6 findings (PAPER §7.4). This is the bridge from "cool offensive demo" to
+"why you should trust the safeguards": they are compiled onto the path, tested
+against the violation, and observable — or they do not count.
+
 ## 9. Takeaways
 
 - The developer workspace is an attack surface; its recipes are a lateral-movement
   map.
+- The scariest failure is loss of control, not a clever exploit: autonomy must
+  never outrun enforced authz, isolation, audit, human approval and a kill switch
+  — as architecture, not an author's promise.
 - "AI agent orchestration" is, structurally, an automated C2 for the
   post-access phase — the novelty is speed and autonomy, not a new exploit.
 - A security model that lives in defaults and README prose rots. Enforce it in

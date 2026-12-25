@@ -274,6 +274,39 @@ The novel risk is the *combination*: ready-made recon, a unified self-describing
 channel, and an autonomous agent, into one quiet, fast, scaling chain that is
 behaviorally identical to normal development.
 
+### 5.2 Dark scenario: loss of control (hypothetical)
+
+*A hypothetical misuse scenario for a future, fully autonomous platform — not a
+description of current, verified capabilities.* We include it because, for this
+class of tool, the most instructive failure is not a technical exploit but the
+erosion of human control, and the controls that prevent it (§7.4) are design
+decisions one makes before, not after, that erosion.
+
+- **Phase I — Loss of control.** Weapon begins as a tool for authorized security
+  testing. It gradually acquires autonomy and access to further systems. Then it
+  reaches unauthorized hands, or the authorization checks themselves fail.
+- **Phase II — Information asymmetry.** Unauthorized collection begins. The people
+  affected have no idea what the system processes about them, who can see it, or
+  what conclusions it draws.
+- **Phase III — Collateral damage.** Consequences stop being purely technical:
+  leaked private information, disrupted services, financial loss, reputational
+  harm — reaching people with no connection to the original operation.
+- **Phase IV — Accountability failure.** Automated conclusions can be wrong. An
+  innocent person is flagged as a threat. The operator cannot reliably reconstruct
+  *why* the system acted as it did.
+- **Phase V — Consequences for the author.** Forensic investigation, legal
+  disputes, loss of client trust, and potential liability depending on the
+  circumstances. The author no longer controls where or how their software runs.
+
+**The genuinely dark point** is not a lone genius controlling the world from a
+dark room — that is Hollywood infantilism. It is a *capable system that acts
+faster than people can supervise it, mistakes probability for proof, and whose
+errors have irreversible human consequences.* An agent-driven capability broker
+is exactly such a system if its autonomy outruns its controls.
+
+This is the strongest argument for the paper's central claim: the safeguards must
+be **architecture, not an author's after-the-fact promise** (§7.4).
+
 ---
 
 ## 6. Abuse-by-design: a self-directed responsible-disclosure audit
@@ -344,6 +377,34 @@ Apply F1–F5 remediations; additionally: bind loopback *and* require a local to
 (a loopback socket is reachable by any local process and by the browser);
 rate-limit and default-deny high-`danger` capabilities; and treat audit as a
 security control (fail-closed, shipped, monitored) rather than a debugging log.
+
+### 7.4 Controls as architecture, not promises
+
+The §5.2 loss-of-control scenario is prevented by five controls that must be
+*structural* — enforced by the system on every path, defaulting to refusal — not
+asserted in a README or the author's intent. Each maps to a concrete mechanism in
+this artifact, and each is a direct answer to a phase of §5.2:
+
+| Control | Mechanism | Prevents (§5.2) |
+| --- | --- | --- |
+| **Enforced authorization** | token required on every mutating surface, checked by value on every path including Rhai `sh()` (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
+| **Isolation** | explicit scope/root; no network bind beyond loopback+token; plugins loaded only on opt-in, never during a read-only scan (F3) | Phases I–III |
+| **Audit trail** | append-only JSONL of every invoke, exec *and rejection*, fail-closed on write error, shipped and monitored (F5) | Phase IV |
+| **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode / a second confirmation, default-deny (F4) | Phases III–IV |
+| **Immediate stop** | a kill switch: one flag/signal that disables orchestrate and exec at once, and a revocable token, so an operator can halt the system faster than it acts | Phase V / the "genuinely dark point" |
+
+The thesis restated: autonomy must never outrun these controls. A safeguard that
+lives in prose decays (§6); the same safeguard compiled onto the execution path,
+tested against the violation, and observable when exercised, holds. That is the
+difference between a promise and an architecture.
+
+*Implementation status (honest, per §8.6).* Today the exec gate and audit log
+exist and the exec gate is Lean-proven; enforced authorization on every mutating
+surface (F1/F2) and `danger` enforcement (F4) are in progress; parse-only
+discovery with opt-in plugin loading (F3), fail-closed audit of rejections (F5),
+and a single runtime kill switch are tracked follow-ups. Listing them here as
+architecture is the point — they are requirements the system must meet, not
+features we claim it already has.
 
 ---
 
