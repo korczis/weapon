@@ -31,7 +31,10 @@ jobs:
           mkdir -p site/data
           cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > site/data/capabilities.json
           test -s site/data/capabilities.json
-          node -e "const a=require('./site/data/capabilities.json'); if(!Array.isArray(a)||a.length===0){console.error('empty capability data');process.exit(1)}; console.log('derived',a.length,'capabilities')"
+          # Validate without node (the runner has no node version): a non-empty JSON array of capabilities.
+          head -c1 site/data/capabilities.json | grep -q '\[' || { echo "capabilities.json is not a JSON array"; exit 1; }
+          grep -q '"id"' site/data/capabilities.json || { echo "empty capability data"; exit 1; }
+          echo "derived $(grep -o '"id"' site/data/capabilities.json | wc -l | tr -d ' ') capabilities"
       - name: Stamp build metadata
         run: |
           printf '{"commit":"%s","built_at":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > site/data/build.json
