@@ -25,4 +25,21 @@ if grep -Eq '\.ts\.net|\.local|(^|[^0-9])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0
     exit 1
 fi
 
-echo "lockfile-public: OK — crates.io only"
+# The npm lockfile is published too: a private npm mirror in ~/.npmrc writes its
+# host into package-lock.json `resolved` URLs on install. Every resolved URL must
+# be a public registry, and no private host marker may appear anywhere in it.
+NPM_LOCK="package-lock.json"
+if [[ -f "$NPM_LOCK" ]]; then
+    npm_bad=$(grep -E '"resolved":' "$NPM_LOCK" \
+        | grep -vcE '"resolved": "https://registry\.(npmjs\.org|yarnpkg\.com)/' || true)
+    if [[ "$npm_bad" -ne 0 ]]; then
+        echo "lockfile-public: FAIL — $npm_bad npm resolved URL(s) outside the public registry" >&2
+        exit 1
+    fi
+    if grep -Eq '\.ts\.net|\.local|(^|[^0-9])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.' "$NPM_LOCK"; then
+        echo "lockfile-public: FAIL — private host marker in $NPM_LOCK" >&2
+        exit 1
+    fi
+fi
+
+echo "lockfile-public: OK — crates.io and the public npm registry only"
