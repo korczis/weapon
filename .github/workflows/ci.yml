@@ -17,6 +17,10 @@ env:
   # Public repo: force the public registry so no private mirror can be used.
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
 
+defaults:
+  run:
+    shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   rust:
     name: rust gates

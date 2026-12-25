@@ -17,6 +17,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+defaults:
+  run:
+    shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   build:
     runs-on: [self-hosted, weapon]
