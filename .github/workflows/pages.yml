@@ -28,9 +28,17 @@ jobs:
     runs-on: [self-hosted, weapon]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.90.0
+      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
+        run: |
+          # The asdf rust shim and the ~/.cargo/bin rustup proxies are both broken
+          # on this self-hosted runner (no pinned asdf version, no rustup binary),
+          # which is what makes dtolnay/rust-toolchain flake. Put the real toolchain
+          # bin on PATH directly; it is self-contained and needs no rustup.
+          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
+          test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }
+          echo "$TC" >> "$GITHUB_PATH"
+      - name: Show toolchain
+        run: cargo --version && rustc --version
       - uses: Swatinem/rust-cache@v2
       - name: Derive capability data from the repo
         run: |

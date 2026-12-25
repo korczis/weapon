@@ -29,11 +29,20 @@ jobs:
     runs-on: [self-hosted, weapon]
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust 1.90.0
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.90.0
-          components: rustfmt, clippy, llvm-tools-preview
+      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
+        run: |
+          # The asdf rust shim and the ~/.cargo/bin rustup proxies are both broken
+          # on this self-hosted runner, which is what makes dtolnay/rust-toolchain
+          # flake (exit 1 at the install step). Use the real toolchain bin directly;
+          # it already carries rustfmt, clippy and llvm-tools (llvm-cov/llvm-profdata).
+          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
+          LLVM="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/lib/rustlib/x86_64-apple-darwin/bin"
+          for b in "$TC/cargo" "$TC/rustfmt" "$TC/cargo-clippy" "$LLVM/llvm-cov" "$LLVM/llvm-profdata"; do
+            test -x "$b" || { echo "missing toolchain component: $b"; exit 1; }
+          done
+          echo "$TC" >> "$GITHUB_PATH"
+      - name: Show toolchain
+        run: cargo --version && rustc --version && cargo clippy --version
       - uses: Swatinem/rust-cache@v2
       - name: Lockfile is public-registry only
         run: bash scripts/lockfile-public.sh
@@ -56,9 +65,11 @@ jobs:
     runs-on: [self-hosted, weapon]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.90.0
+      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
+        run: |
+          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
+          test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }
+          echo "$TC" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
       - name: Run criterion (short)
         run: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10
