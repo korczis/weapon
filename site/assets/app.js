@@ -7,6 +7,7 @@ const KIND_COLORS = {
   script: '#0ea5e9',
   mcp_server: '#059669',
   rhai_pipeline: '#d97706',
+  plugin: '#7c3aed',
   exec: '#dc2626',
 };
 const KIND_LABELS = {
@@ -15,6 +16,7 @@ const KIND_LABELS = {
   script: 'script',
   mcp_server: 'MCP server',
   rhai_pipeline: 'Rhai pipeline',
+  plugin: 'plugin',
   exec: 'exec',
 };
 

@@ -11,6 +11,8 @@ pub mod capability;
 pub mod config;
 pub mod discovery;
 pub mod federation;
+pub mod plugin;
+pub mod plugin_ffi;
 pub mod registry;
 pub mod rhai_engine;
 

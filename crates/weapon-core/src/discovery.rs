@@ -43,8 +43,40 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
         }
     }
 
+    // Rhai scripts in the scripts directory become first-class capabilities.
+    discover_rhai(&cfg.root.join(&cfg.rhai_dir), &mut caps);
+
+    // Native plugins (.so/.dll/.dylib) contribute capabilities via the C ABI.
+    caps.extend(crate::plugin_ffi::load_dir(&cfg.root.join(&cfg.plugins_dir)));
+
     dedupe(&mut caps);
     caps
+}
+
+/// Discover `.rhai` scripts as [`CapabilityKind::RhaiPipeline`] capabilities.
+fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rhai") {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("pipeline");
+        out.push(Capability {
+            id: slug(&["rhai", stem]),
+            kind: CapabilityKind::RhaiPipeline,
+            name: stem.to_string(),
+            description: format!("Rhai pipeline {}", path.display()),
+            source: path.clone(),
+            module: None,
+            tags: vec!["rhai".into(), "pipeline".into()],
+            danger: Danger::Medium,
+            invocation: None,
+        });
+    }
 }
 
 fn scan_tree(root: &Path, max_depth: usize, module: Option<String>, out: &mut Vec<Capability>) {
@@ -282,5 +314,40 @@ mod tests {
         let cfg = Config { root: dir.clone(), max_depth: 4, ..Config::default() };
         let caps = discover(&cfg);
         assert!(caps.iter().any(|c| c.name == "serve"));
+    }
+
+    #[test]
+    fn discovers_rhai_scripts() {
+        let dir = scratch();
+        let scripts = dir.join("scripts");
+        fs::create_dir_all(&scripts).unwrap();
+        fs::write(scripts.join("sweep.rhai"), "count()\n").unwrap();
+        fs::write(scripts.join("notes.txt"), "ignored\n").unwrap();
+        let mut caps = Vec::new();
+        discover_rhai(&scripts, &mut caps);
+        assert_eq!(caps.len(), 1);
+        assert_eq!(caps[0].kind, CapabilityKind::RhaiPipeline);
+        assert_eq!(caps[0].id, "rhai-sweep");
+        assert!(caps[0].invocation.is_none());
+        // missing directory is a no-op
+        let mut empty = Vec::new();
+        discover_rhai(&dir.join("nope"), &mut empty);
+        assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn discover_includes_rhai_via_config() {
+        let dir = scratch();
+        let scripts = dir.join("pipelines");
+        fs::create_dir_all(&scripts).unwrap();
+        fs::write(scripts.join("hello.rhai"), "count()\n").unwrap();
+        let cfg = Config {
+            root: dir.clone(),
+            rhai_dir: PathBuf::from("pipelines"),
+            max_depth: 4,
+            ..Config::default()
+        };
+        let caps = discover(&cfg);
+        assert!(caps.iter().any(|c| c.kind == CapabilityKind::RhaiPipeline && c.name == "hello"));
     }
 }

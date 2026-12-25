@@ -87,6 +87,7 @@ fn parse_kind(s: &str) -> Option<CapabilityKind> {
         "script" => Some(Script),
         "mcp_server" | "mcp" => Some(McpServer),
         "rhai_pipeline" | "rhai" => Some(RhaiPipeline),
+        "plugin" => Some(Plugin),
         "exec" => Some(Exec),
         _ => None,
     }

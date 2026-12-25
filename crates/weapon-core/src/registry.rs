@@ -68,7 +68,7 @@ impl Registry {
     /// Count capabilities per kind, for dashboards and summaries.
     pub fn kind_counts(&self) -> Vec<(CapabilityKind, usize)> {
         use CapabilityKind::*;
-        let kinds = [JustRecipe, CargoBin, Script, McpServer, RhaiPipeline, Exec];
+        let kinds = [JustRecipe, CargoBin, Script, McpServer, RhaiPipeline, Plugin, Exec];
         kinds
             .into_iter()
             .map(|k| (k, self.caps.iter().filter(|c| c.kind == k).count()))

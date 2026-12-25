@@ -16,8 +16,11 @@ max_depth = 4
 # Append-only audit log for every invocation and exec.
 audit_log = ".weapon/audit.jsonl"
 
-# Rhai pipeline scripts.
+# Rhai pipeline scripts: any `.rhai` file here becomes a capability.
 rhai_dir = ".weapon/scripts"
+
+# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI.
+plugins_dir = ".weapon/plugins"
 
 [modes]
 introspect = true    # discover + describe (always safe)

@@ -36,6 +36,8 @@ jobs:
         run: |
           printf '{"commit":"%s","built_at":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > site/data/build.json
           cat site/data/build.json
+      - name: Enforce meta / Open Graph / SEO bar
+        run: bash scripts/site-check.sh site
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

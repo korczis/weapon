@@ -34,6 +34,10 @@ lean:
 lockfile-public:
     bash scripts/lockfile-public.sh
 
+# Enforce the site's meta / Open Graph / SEO bar.
+site-check:
+    bash scripts/site-check.sh site
+
 # Derive the site's capability data from this repo + its submodules.
 site-data:
     mkdir -p site/data
@@ -41,7 +45,7 @@ site-data:
     @echo "wrote site/data/capabilities.json"
 
 # Full local verification, mirroring CI.
-verify: lint test coverage lean lockfile-public site-data
+verify: lint test coverage lean lockfile-public site-check site-data
     @echo "weapon: all gates green"
 
 # Discovery / servers (local use).

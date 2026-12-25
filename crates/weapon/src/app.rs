@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tokio::sync::RwLock;
 use weapon_core::audit::Audit;
-use weapon_core::capability::execute_raw;
+use weapon_core::capability::{execute_raw, CapabilityKind};
 use weapon_core::registry::Filter;
 use weapon_core::{Config, Registry};
 
@@ -78,6 +78,17 @@ impl AppState {
         }
         self.audit.record("invoke", caller, json!({ "id": id, "args": args }));
         let reg = self.registry().await;
+
+        // A Rhai pipeline capability runs its script through the engine rather
+        // than spawning a process.
+        if let Some(cap) = reg.get(&id) {
+            if cap.kind == CapabilityKind::RhaiPipeline {
+                let script = std::fs::read_to_string(&cap.source).map_err(|e| e.to_string())?;
+                let out = self.rhai(script, caller).await?;
+                return Ok(json!({ "kind": "rhai_pipeline", "result": out }));
+            }
+        }
+
         let id2 = id.clone();
         let result = tokio::task::spawn_blocking(move || reg.invoke(&id2, &args))
             .await
@@ -172,5 +183,17 @@ mod tests {
         assert!(s.describe_json("does-not-exist").await.is_none());
         // invoke an unknown id surfaces an error through the orchestrate path
         assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn invoke_rhai_pipeline_runs_script() {
+        let dir = empty_root();
+        let scripts = dir.join(".weapon/scripts");
+        std::fs::create_dir_all(&scripts).unwrap();
+        std::fs::write(scripts.join("counter.rhai"), "count()").unwrap();
+        let s = AppState::new(Config { root: dir, ..Config::default() });
+        let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
+        assert_eq!(out["kind"], "rhai_pipeline");
+        assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
 }

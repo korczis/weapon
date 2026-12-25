@@ -49,8 +49,10 @@ pub struct Config {
     pub modes: Modes,
     /// JSONL audit log path (relative paths resolve against the current dir).
     pub audit_log: PathBuf,
-    /// Directory of Rhai pipeline scripts.
+    /// Directory of Rhai pipeline scripts (relative paths resolve under `root`).
     pub rhai_dir: PathBuf,
+    /// Directory of native plugins (.so/.dll/.dylib), relative to `root`.
+    pub plugins_dir: PathBuf,
     /// Maximum directory depth for discovery.
     pub max_depth: usize,
     /// Token required to use exec mode over HTTP (empty means exec stays off).
@@ -70,6 +72,7 @@ impl Default for Config {
             modes: Modes::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             rhai_dir: PathBuf::from(".weapon/scripts"),
+            plugins_dir: PathBuf::from(".weapon/plugins"),
             max_depth: 4,
             exec_token: String::new(),
             federation: Vec::new(),

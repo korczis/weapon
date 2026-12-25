@@ -7,15 +7,24 @@
   <meta name="description" content="weapon discovers every capability under a local dev workspace and re-exposes it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible with Rhai. 100% coverage, benchmarks and Lean4 proofs from day one.">
   <link rel="canonical" href="https://korczis.github.io/weapon/">
   <meta name="theme-color" content="#6d28d9">
+  <meta name="author" content="Tomas Korcak">
+  <meta name="keywords" content="MCP, Model Context Protocol, OpenAPI, Swagger, Rust, Rhai, dev workspace, automation, capability discovery">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="weapon">
+  <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://korczis.github.io/weapon/">
   <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
   <meta property="og:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
-  <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.svg">
+  <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
   <meta name="twitter:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
-  <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.svg">
+  <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.png">
+  <meta name="twitter:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d28d9'/%3E%3Cpath d='M7 9l5 14 4-9 4 9 5-14' stroke='white' stroke-width='2.4' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/app.css">
   <script type="application/ld+json">
@@ -39,6 +48,7 @@
         <a href="#graph" @click="open=false">Graph</a>
         <a href="#architecture" @click="open=false">Architecture</a>
         <a href="#surfaces" @click="open=false">Surfaces</a>
+        <a href="#extend" @click="open=false">Extend</a>
         <a href="https://github.com/korczis/weapon" rel="noopener">GitHub</a>
         <button class="btn navbtn" @click="toggle()" :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'" x-text="dark ? '☀︎' : '☾'"></button>
       </div>
@@ -48,6 +58,29 @@
 
   <header class="hero" id="top">
     <div id="p5-hero" aria-hidden="true"></div>
+    <svg class="hero-art" viewBox="0 0 420 420" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ha" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="var(--brand)"/><stop offset="1" stop-color="var(--accent)"/>
+        </linearGradient>
+      </defs>
+      <circle cx="210" cy="210" r="180" stroke="var(--border-default)" stroke-width="1.5"/>
+      <circle cx="210" cy="210" r="130" stroke="var(--border-default)" stroke-width="1.5"/>
+      <circle cx="210" cy="210" r="80" stroke="var(--border-default)" stroke-width="1.5"/>
+      <g class="spin" style="transform-origin:210px 210px">
+        <line x1="210" y1="210" x2="210" y2="30" stroke="url(#ha)" stroke-width="2"/>
+        <circle cx="210" cy="30" r="6" fill="var(--accent)"/>
+      </g>
+      <circle cx="140" cy="150" r="9" fill="var(--brand)"/>
+      <circle cx="300" cy="170" r="7" fill="#0ea5e9"/>
+      <circle cx="260" cy="300" r="8" fill="var(--accent)"/>
+      <circle cx="120" cy="280" r="6" fill="#059669"/>
+      <line x1="210" y1="210" x2="140" y2="150" stroke="var(--border-default)" stroke-width="1.5"/>
+      <line x1="210" y1="210" x2="300" y2="170" stroke="var(--border-default)" stroke-width="1.5"/>
+      <line x1="210" y1="210" x2="260" y2="300" stroke="var(--border-default)" stroke-width="1.5"/>
+      <line x1="210" y1="210" x2="120" y2="280" stroke="var(--border-default)" stroke-width="1.5"/>
+      <path d="M186 150l20 70 14-34 14 34 20-70" stroke="url(#ha)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
     <div class="wrap content">
       <span class="pill">Research · pure Rust · Rhai-extensible</span>
       <h1>Weaponize your <span class="gradient-text">dev workspace</span>.</h1>
@@ -113,17 +146,20 @@ flowchart LR
       <p class="section-intro muted">Everything is reachable three ways: a CLI, an MCP server, and an HTTP API with Swagger UI.</p>
       <div class="grid cards">
         <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
           <h3>MCP (stdio)</h3>
           <p class="muted">Seven tools: summary, discover, list, describe, invoke, rhai, exec.</p>
           <pre><code>weapon mcp</code></pre>
         </div>
         <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span>
           <h3>OpenAPI / Swagger</h3>
           <p class="muted">REST endpoints with a live Swagger UI at <code>/swagger</code> and the spec at <code>/openapi.json</code>.</p>
           <pre><code>weapon serve
 # http://127.0.0.1:8787/swagger</code></pre>
         </div>
         <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4l-4 8 4 8M16 4l4 8-4 8M13 3l-2 18"/></svg></span>
           <h3>Rhai pipelines</h3>
           <p class="muted">Compose capabilities. <code>exec</code> is gated.</p>
           <pre><code>let n = count();
@@ -131,6 +167,7 @@ log("running " + n + " caps");
 invoke("local-root-just-test");</code></pre>
         </div>
         <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 19h7"/></svg></span>
           <h3>CLI</h3>
           <p class="muted">Discover and invoke straight from the shell.</p>
           <pre><code>weapon --root ~/dev discover
@@ -140,6 +177,26 @@ weapon invoke &lt;id&gt; -- --flag</code></pre>
       <div class="warn" style="margin-top:1.4rem">
         <strong>Research tool, used on your own authorized workspace.</strong>
         <span class="muted">Bind stays on loopback, <code>exec</code> mode is off unless enabled and tokened, and every invocation and exec is written to an append-only audit log.</span>
+      </div>
+    </section>
+
+    <section id="extend">
+      <h2>Extensible to the core</h2>
+      <p class="section-intro muted">Every feature is scriptable, and new capabilities drop in without recompiling weapon.</p>
+      <div class="grid cards">
+        <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4l-4 8 4 8M16 4l4 8-4 8M13 3l-2 18"/></svg></span>
+          <h3>Rhai everywhere</h3>
+          <p class="muted">Drop a <code>.rhai</code> script into the scripts directory and it becomes a first-class capability — discovered, listed, invokable over CLI, MCP and HTTP, composing any other capability.</p>
+        </div>
+        <div class="elevated card">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h7v7H4zM13 10h7v10h-7zM13 4h7v3h-7z"/></svg></span>
+          <h3>Native plugins (.so / .dll / .dylib)</h3>
+          <p class="muted">A tiny, stable C ABI: a plugin exports its version and a JSON manifest of capabilities. weapon loads plugins from a directory and merges them into the registry — written in any language that speaks C.</p>
+          <pre><code>// plugin exports (C ABI)
+uint32_t weapon_plugin_abi_version(void);   // == 1
+const char* weapon_plugin_manifest(void);   // JSON</code></pre>
+        </div>
       </div>
     </section>
 

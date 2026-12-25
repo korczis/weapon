@@ -20,6 +20,8 @@ pub enum CapabilityKind {
     McpServer,
     /// A Rhai pipeline script stored under the configured scripts directory.
     RhaiPipeline,
+    /// A capability contributed by a native plugin (.so/.dll/.dylib).
+    Plugin,
     /// Raw command execution (exec mode only).
     Exec,
 }
