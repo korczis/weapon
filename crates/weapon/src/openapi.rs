@@ -89,7 +89,7 @@ pub fn document(version: &str) -> Value {
     })
 }
 
-pub const SWAGGER_HTML: &str = r#"<!DOCTYPE html>
+pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -104,7 +104,7 @@ pub const SWAGGER_HTML: &str = r#"<!DOCTYPE html>
     window.ui = SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui" });
   </script>
 </body>
-</html>"#;
+</html>"##;
 
 #[cfg(test)]
 mod tests {
