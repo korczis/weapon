@@ -55,7 +55,7 @@ jobs:
           toolchain: 1.90.0
       - uses: Swatinem/rust-cache@v2
       - name: Run criterion (short)
-        run: cargo bench -p weapon-core -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+        run: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10
 
   lean:
     name: lean4 proofs

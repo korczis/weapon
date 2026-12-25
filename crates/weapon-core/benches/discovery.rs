@@ -15,7 +15,11 @@ fn synthetic_tree(crates: usize) -> PathBuf {
     for i in 0..crates {
         let c = dir.join(format!("crate{i}/src"));
         fs::create_dir_all(&c).unwrap();
-        fs::write(c.parent().unwrap().join("justfile"), "build:\n\techo b\ntest:\n\techo t\n").unwrap();
+        fs::write(
+            c.parent().unwrap().join("justfile"),
+            "build:\n\techo b\ntest:\n\techo t\n",
+        )
+        .unwrap();
         fs::write(
             c.parent().unwrap().join("Cargo.toml"),
             format!("[package]\nname = \"crate{i}\"\nversion = \"0.1.0\"\n"),
@@ -34,7 +38,11 @@ fn bench_slug(c: &mut Criterion) {
 
 fn bench_discover(c: &mut Criterion) {
     let root = synthetic_tree(50);
-    let cfg = Config { root: root.clone(), max_depth: 4, ..Config::default() };
+    let cfg = Config {
+        root: root.clone(),
+        max_depth: 4,
+        ..Config::default()
+    };
     c.bench_function("discover_50_crates", |b| {
         b.iter(|| Registry::discover(&cfg).len())
     });
@@ -43,10 +51,20 @@ fn bench_discover(c: &mut Criterion) {
 
 fn bench_filter(c: &mut Criterion) {
     let root = synthetic_tree(50);
-    let cfg = Config { root: root.clone(), max_depth: 4, ..Config::default() };
+    let cfg = Config {
+        root: root.clone(),
+        max_depth: 4,
+        ..Config::default()
+    };
     let reg = Registry::discover(&cfg);
     c.bench_function("filter_query", |b| {
-        b.iter(|| reg.list(&Filter { query: Some("build".into()), ..Default::default() }).len())
+        b.iter(|| {
+            reg.list(&Filter {
+                query: Some("build".into()),
+                ..Default::default()
+            })
+            .len()
+        })
     });
     let _ = fs::remove_dir_all(&root);
 }

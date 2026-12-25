@@ -118,8 +118,15 @@ pub fn execute(inv: &Invocation, extra: &[String]) -> std::io::Result<InvokeResu
 /// must enforce the gate before calling this.
 pub fn execute_raw(command: &str, cwd: &std::path::Path) -> std::io::Result<InvokeResult> {
     let started = Instant::now();
-    let (shell, flag) = if cfg!(windows) { ("cmd", "/C") } else { ("/bin/sh", "-c") };
-    let output = Command::new(shell).arg(flag).arg(command).current_dir(cwd).output()?;
+    #[cfg(windows)]
+    let (shell, flag) = ("cmd", "/C");
+    #[cfg(not(windows))]
+    let (shell, flag) = ("/bin/sh", "-c");
+    let output = Command::new(shell)
+        .arg(flag)
+        .arg(command)
+        .current_dir(cwd)
+        .output()?;
     Ok(InvokeResult {
         exit: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
