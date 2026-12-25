@@ -1,0 +1,27 @@
+<!--
+  sysmon-weapon.xml — Sysmon config fragment (Windows) for the weapon pattern.
+  Merge into your Sysmon schema; adapt image paths. See PAPER.md §7.2.
+
+  Two signals:
+    1. ProcessCreate: dev tool-chain (just/cargo/node) whose parent is weapon or
+       another broker rather than a shell/terminal — agent-driven invocation.
+    2. NetworkConnect: the weapon binary opening a listener/loopback channel.
+-->
+<Sysmon schemaversion="4.90">
+  <EventFiltering>
+    <RuleGroup name="weapon-lotl" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="end with">\weapon.exe</ParentImage>
+      </ProcessCreate>
+      <ProcessCreate onmatch="include">
+        <Image condition="end with">\just.exe</Image>
+        <ParentImage condition="is not">C:\Windows\System32\cmd.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup name="weapon-c2" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">\weapon.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

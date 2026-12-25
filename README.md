@@ -4,19 +4,33 @@
 [![pages](https://github.com/korczis/weapon/actions/workflows/pages.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/pages.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 
-**Weaponize a local dev workspace.** `weapon` discovers every capability under a
-dev tree — `just` recipes, Cargo binaries, scripts, federated MCP servers — and
-re-exposes them over **MCP** and an **OpenAPI/Swagger** API. Capabilities are
-composed with **Rhai** pipelines.
+**A CEH / pen-test extensible Swiss-army knife for the developer workspace.**
+`weapon` discovers every capability under a dev tree — `just` recipes, Cargo
+binaries, scripts, federated MCP servers — and re-exposes them over **MCP**, an
+**OpenAPI/Swagger** API and a CLI, composable with **Rhai** pipelines and
+extensible with native plugins. Pure Rust, one static binary.
 
-A research tool, pure Rust, run on your **own authorized** workspace.
+Read adversarially it is a study of the *post-access* phase: the developer
+machine as attack surface, and agent-driven living-off-the-land over the tooling
+a team already trusts. Run it on your **own machines or an authorized engagement
+with scope** — never against a person or a system you are not cleared to test.
 
 - **Site:** <https://korczis.github.io/weapon/>
-- **Discovery is read-only.** It parses files; it never executes anything.
+- **Paper:** [`PAPER.md`](PAPER.md) — academic write-up (threat model, ATT&CK,
+  detections, responsible-disclosure self-audit).
+- **Talk:** [`TALK.md`](TALK.md) — CEH / DEFCON-style session outline.
+- **Demo:** [`demo/`](demo/) — reproducible end-to-end run against a **synthetic,
+  credential-free** lab, with detections. `just demo` / `just demo-test`.
+- **Discovery is read-only** for file sources (it parses `justfile`, `Cargo.toml`
+  and scripts); native plugins are the one native-code path and load only on an
+  explicit opt-in, never during a scan.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
   gate is proven in Lean4.
+- **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
+  of the tool against its own safety claims (CORS, the `sh()` token path, plugin
+  loading) and the fixes.
 
 ## Architecture
 
@@ -94,6 +108,9 @@ engine change is required.
   (`execAllowed` is off unless the flag is on *and* the token is non-empty).
 - **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
+- **End-to-end demo, tested** — `just demo` runs the full flow against a
+  generated synthetic lab; `just demo-test` asserts discovery, both Rhai
+  pipelines and the audit trail (part of `just verify`).
 
 Run everything with `just verify`.
 
@@ -104,8 +121,11 @@ crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)
+demo/                 end-to-end demo: synthetic lab, Rhai pipelines, detections
 modules/              vendored submodules (federated)
 scripts/              coverage and lockfile gates
+PAPER.md              academic working paper
+TALK.md               CEH / DEFCON-style talk outline
 ```
 
 ## Licence & scope

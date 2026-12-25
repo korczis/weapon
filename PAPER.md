@@ -1,0 +1,498 @@
+# Weaponizing the Developer Workspace: Agent-Driven Post-Exploitation as a Living-off-the-Land Pattern
+
+**Author.** Tomas Korcak
+**Venue.** CEH coursework / DEFCON-style technical session (working paper)
+**Artifact.** `weapon` — pure-Rust capability broker, MIT, <https://github.com/korczis/weapon>
+**Status.** Working paper accompanying an end-to-end, reproducible lab demo.
+
+---
+
+## Abstract
+
+Endpoint defense has largely converged on signatures, reputation and anomaly
+detection for *malicious binaries*. The developer workstation defeats much of
+this: it is, by design, a machine on which running arbitrary build, deploy and
+administration code is normal, authenticated and expected. We present `weapon`, a
+small pure-Rust tool that indexes every runnable capability in a developer's
+workspace — `just` recipes, Cargo binary targets, scripts, and federated
+Model Context Protocol (MCP) servers — and re-exposes them through a single
+MCP / OpenAPI surface, composable with an embedded Rhai scripting engine. Built
+as a convenience layer for an AI coding agent, `weapon` is also a precise case
+study of a broader shift: the *post-access* phase of an intrusion — discovery,
+credential-adjacent reconnaissance, lateral-movement planning and execution — can
+now be driven autonomously by a language-model agent over a well-documented API,
+using only tooling already present and trusted on the host. We formalize the
+tool's three-mode security model, prove its execution gate in Lean 4, and then
+perform a responsible-disclosure audit of the tool *against its own safety
+claims*, finding five classes of latent abuse. We map the pattern to MITRE
+ATT&CK at the technique level, give behavioral detections that do not depend on
+file signatures, and demonstrate — end to end, against a disposable synthetic lab
+we own — both the offensive pattern and the telemetry that catches it. The
+contribution is not a new exploit; it is an argument, with a working artifact,
+that "safe by default" stated in prose decays, and that the economics of
+post-exploitation change when an agent, not an operator, is at the console.
+
+---
+
+## 1. Introduction
+
+The intrusion kill chain is conventionally drawn with its dramatic weight at the
+front: delivery, exploitation, the initial foothold. Defensive investment follows
+that weight — email filtering, EDR signatures, exploit mitigations. Yet
+practitioners know that the foothold is rarely the objective. On a modern
+developer's machine the foothold is a **pivot** into everything the developer can
+reach: cloud control planes via already-authenticated CLIs, CI/CD systems via
+cached tokens, production databases via migration tooling, and other hosts via
+an `ssh` config written for convenience.
+
+The code that makes a developer productive is, read from the other side, a
+pre-authored map of lateral movement. A `justfile` recipe named `deploy-prod` is
+documentation of how to reach production *and* a one-command way to do it. The
+scripts under `scripts/` encode institutional knowledge about where the valuable
+systems are and how to talk to them.
+
+`weapon` was written to make that map useful to an AI coding agent: "discover
+everything I can run here, and let me invoke it through one interface." This paper
+takes the same artifact and asks the adversarial question: **what does a unified,
+machine-readable, agent-drivable capability broker mean for the post-access phase
+of an intrusion, and how do we detect and constrain it?**
+
+### 1.1 Contributions
+
+1. **A capability-broker model** of the developer workspace as attack surface,
+   with a concrete, auditable implementation (§3).
+2. **A formal, minimal security model** — three modes, one execution invariant —
+   proven in Lean 4 and mirrored by tested Rust (§4).
+3. **A self-directed responsible-disclosure audit** uncovering five classes of
+   abuse-by-design, each an instance of the general failure "safety asserted in
+   defaults and prose rather than enforced in code" (§6).
+4. **Signature-independent detections** and hardening, mapped to ATT&CK (§7).
+5. **A reproducible, scoped end-to-end demonstration** against a synthetic lab,
+   with the offensive pattern and its telemetry both shown, and the disclosure
+   fixes applied live (§8).
+
+### 1.2 Scope and ethics statement
+
+All experiments run on machines and a synthetic lab owned by the author. The
+demonstration workspace is generated and contains **no real credentials, hosts,
+or third-party data**; its "secrets" are inert canaries. Nothing in this work is
+directed at any person or at any system the author is not authorized to test.
+ATT&CK references are provided for detection engineering, at the level of
+technique, and we deliberately omit operational guidance for evasion against
+production defenses. A fuller treatment is in §10.
+
+---
+
+## 2. Background and related work
+
+**Living off the land (LOTL).** The use of legitimate, pre-installed binaries to
+carry out malicious objectives is well documented for Windows (the "LOLBAS"
+corpus) and Unix ("GTFOBins"). `weapon` generalizes the idea from individual
+binaries to *project-local capabilities*: the recipes, scripts and build targets
+a team authored for itself. These are even quieter than system LOLBins because
+their execution is indistinguishable from the developer's normal work.
+
+**Command and Control (C2).** Frameworks such as the open-source lineage of
+post-exploitation agents provide an operator a unified channel to enumerate and
+act on a compromised host. `weapon`'s MCP and HTTP surfaces are, structurally, a
+C2 control channel; the distinguishing property is that the channel is a
+*standardized, self-describing tool protocol* intended for language-model agents.
+
+**Model Context Protocol and agentic automation.** MCP exposes tools to an LLM as
+typed, discoverable functions. Prior security attention to MCP has focused on
+prompt injection and over-broad tool grants. We examine a complementary risk: an
+MCP server whose tools *are* the host's administrative capabilities, enabling an
+agent to perform multi-step post-exploitation without a human operator.
+
+**Supply-chain and developer-endpoint threats.** Malicious dependencies and
+poisoned developer tooling are a live concern. `weapon` is downstream of such a
+foothold: it assumes code execution as the developer and studies what that buys
+an adversary who can read the workspace.
+
+Our contribution relative to this body of work is the synthesis — a concrete,
+formally-gated artifact that makes the agent-driven LOTL-over-dev-tooling pattern
+explicit and measurable, plus the observation (and remediation) that convenience
+tooling tends to encode safety as decaying prose.
+
+---
+
+## 3. System design
+
+### 3.1 Overview
+
+`weapon` is one core library (`weapon-core`) and one binary (`weapon`) exposing
+three front-ends over a single capability registry, with a Rhai composition layer
+and an append-only audit log.
+
+```
+        workspace (root) + vendored submodules (modules/)
+     ┌──────────────┬───────────────┬──────────────┐
+     │ justfiles    │ Cargo.toml     │ scripts/bin/ │
+     │ (recipes)    │ (bin targets)  │ tools (*.sh) │
+     └──────┬───────┴───────┬────────┴──────┬───────┘
+            └───────────────┼───────────────┘
+                            ▼
+                  discovery  (read-only parse)
+                            ▼
+                  capability registry
+            {id, kind, name, source, tags, danger, invocation}
+                            ▼
+        ┌───────────────────┼────────────────────┐
+        ▼                   ▼                     ▼
+      CLI             MCP (stdio,            HTTP (axum):
+   discover/          JSON-RPC 2.0)          /capabilities /invoke
+   list/invoke/       7 tools                /rhai /exec + OpenAPI
+   rhai/serve/mcp                            + Swagger UI
+        └───────────────────┼────────────────────┘
+                            ▼
+                   Rhai engine: count(), invoke(id[,args]),
+                   sh(cmd) [exec-gated], log(msg)
+                            ▼
+                   audit log (JSONL, append-only)
+                            ╎
+                            ╌╌▶ federated MCP endpoints (informational in v0.1)
+```
+
+### 3.2 Discovery
+
+Discovery walks the workspace to a configurable depth (default 4), skipping VCS
+and build directories. It recognizes three capability sources by file:
+
+- **`justfile`** — each non-assignment, non-reserved recipe becomes a
+  `JustRecipe` with invocation `just <name>` in the recipe's directory.
+- **`Cargo.toml`** — each binary target becomes a `CargoBin`.
+- **scripts** (`*.sh`, `*.bash`, `*.mjs`, `*.js`) under `scripts/`, `bin/` or
+  `tools/` become `Script`s.
+
+Two further sources are opt-in via configuration: **Rhai** pipelines in the
+scripts directory (`RhaiPipeline`), and **native plugins** (`.so`/`.dll`/`.dylib`)
+loaded through a stable C ABI (`Plugin`). Federated MCP endpoints are advertised
+as informational `McpServer` capabilities.
+
+A design claim — "discovery parses files, it never executes anything" — holds for
+the file sources but **not** for native plugins, which are `dlopen`ed during the
+scan. We return to this in §6.
+
+### 3.3 Capability model
+
+Every capability carries a stable slug `id`, a `kind`, human-readable `name` and
+`description`, its `source` path, an optional owning `module`, free-form `tags`, a
+`danger` level (`Low`/`Medium`/`High`), and an optional `Invocation`
+(`program`, `args`, `cwd`). A capability with no invocation is descriptive only
+and cannot be run. All execution funnels through a single function,
+`capability::execute`, which is the only place in the core that spawns a process
+for a discovered capability; raw shell goes through `execute_raw`.
+
+### 3.4 Surfaces
+
+The CLI, the MCP stdio server (newline-delimited JSON-RPC 2.0 with seven tools:
+`summary`, `discover`, `list`, `describe`, `invoke`, `rhai`, `exec`) and the HTTP
+server share one `AppState`, so behavior and gating are identical across
+surfaces. The HTTP surface ships a hand-built OpenAPI 3.0 document and a
+dependency-free Swagger UI, chosen so the binary builds offline from the public
+crates.io registry with no build-time asset fetch.
+
+### 3.5 Composition (Rhai) and extension (plugins)
+
+The Rhai engine exposes `count()`, `invoke(id)`, `invoke(id, args)`, `sh(cmd)`
+(execution-gated) and `log(msg)`. Pipelines are first-class: a `.rhai` file in the
+scripts directory is itself a discoverable, invocable capability over every
+surface. Native plugins extend the registry without recompiling `weapon`: a
+shared library exports `weapon_plugin_abi_version()` and
+`weapon_plugin_manifest()` (a JSON manifest of capabilities). This is the
+extensibility axis the audience cares about — new capabilities, and new discovery
+sources, drop in without touching the engine.
+
+---
+
+## 4. The security model, formalized
+
+The entire trust model reduces to three booleans and one derived predicate:
+
+| Mode | Default | Grants |
+| --- | --- | --- |
+| `introspect` | on | discover, list, describe (read-only) |
+| `orchestrate` | on | invoke discovered capabilities; run Rhai pipelines |
+| `exec` | **off** | run an arbitrary shell command |
+
+The execution gate is:
+
+```
+execAllowed(c) ≜ c.modes.exec ∧ (c.execToken ≠ "")
+```
+
+i.e. arbitrary execution requires the flag *and* a non-empty, out-of-band token
+(never stored in a tracked file; supplied via `WEAPON_EXEC_TOKEN`).
+
+We state the invariant in Lean 4 (`lean/Weapon/Basic.lean`) and prove:
+
+- `allowed_iff`: `execAllowed c ↔ c.modes.exec ∧ ¬c.execToken.isEmpty`
+- `default_exec_off`: the default config never allows exec, for any token;
+- `disabled_exec_stays_off`: if the flag is off, no token enables exec;
+- `empty_token_blocks`: an empty token never enables exec;
+- `allowed_implies_flag`: allowing exec implies the flag is on.
+
+The Rust implementation (`config.rs::exec_allowed`) mirrors the Lean definition
+verbatim and is unit-tested against the same facts. **A critical qualification,
+established in §6:** the Lean theorem constrains the *predicate* `execAllowed`;
+it does not prove that every execution path consults it. One path (Rhai `sh()`)
+does not check the token value, only its presence — a gap between the proven model
+and the implementation that is precisely the kind of error formal methods are
+meant to surface, and here does, by contrast.
+
+---
+
+## 5. Threat model
+
+**Adversary.** Has achieved unprivileged code execution as the developer (e.g.
+via a malicious dependency, a poisoned dotfile, or a lost unlocked laptop). No
+root. May bring a single static `weapon` binary or find one present.
+
+**Assets.** Credentials and reachability encoded in the workspace: cloud CLI
+sessions, CI tokens, `kubectl` contexts, DB admin scripts, SSH keys and config,
+registry/signing material.
+
+**Defender.** Operates EDR/host telemetry (process, file, network), can ship and
+alert on application logs, and can deploy host rules (Sysmon on Windows; eBPF or
+auditd on Linux).
+
+**Out of scope.** Initial access; privilege escalation; evasion of specific
+commercial EDR products. We assume the foothold and study the post-access phase.
+
+### 5.1 Worst-case chain (scenario level)
+
+1. *Foothold* as the developer, unprivileged.
+2. *Recon without noise:* one `discover` call yields the full capability catalog
+   in seconds; to EDR it reads as a developer listing their own recipes.
+3. *Pivot map:* recipes expose deploy/DB/cloud/SSH paths — org topology from one
+   laptop.
+4. *Autonomous drive:* an MCP agent runs the phase unattended.
+5. *Impact* (if `exec` on, or via the §6 `sh()` bypass): exfiltration, production
+   access, build sabotage — cascading from one host.
+
+The novel risk is the *combination*: ready-made recon, a unified self-describing
+channel, and an autonomous agent, into one quiet, fast, scaling chain that is
+behaviorally identical to normal development.
+
+---
+
+## 6. Abuse-by-design: a self-directed responsible-disclosure audit
+
+We audited `weapon`'s stated safety properties against its own source. Five
+findings, each an instance of "safety as prose, not as enforced-and-tested code."
+
+| # | Stated property | Reality in source | Impact |
+| --- | --- | --- | --- |
+| F1 | "Loopback bind is safe"; surfaces are local | HTTP mounts `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser can drive a running `weapon serve`; loopback is not a trust boundary against a browser |
+| F2 | "exec is behind a token" | Rhai `sh()` checks only that a token *is set* (`exec_allowed()`), not that the caller supplied the correct value | `POST /rhai` with `sh("…")` executes arbitrary commands without knowing the token, whenever exec is enabled |
+| F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
+| F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
+| F5 | "Everything is audited" | Rejected exec attempts are not logged; audit-write failure is non-fatal and silent | Reconnaissance and failed probes leave no trace; audit is not fail-closed |
+
+**Root cause.** The model in §4 is sound and even proven, but the proof binds a
+*predicate*, while findings F1–F3 are about *which code paths consult it* and
+*what the trust boundary actually is*. F4–F5 are missing enforcement and missing
+telemetry. The general lesson for the audience: a security property must be
+(a) expressed in code on the actual path, (b) tested against an input that would
+violate it, and (c) observable when it is exercised — or it rots as the next
+contributor adds a surface.
+
+**Remediation (applied live in the demo, §8.5).**
+
+- F1: remove permissive CORS; same-origin only; require a local auth token on
+  mutating routes even on loopback.
+- F2: thread the exec token into the Rhai `sh()` path and compare values; add a
+  test that a wrong/absent token fails *through the Rhai surface*.
+- F3: make discovery parse-only by default; load native plugins only under an
+  explicit opt-in command, never during a scan.
+- F4: enforce `danger` — `High` capabilities require elevated mode / second
+  confirmation.
+- F5: log rejections; make audit-write failure fail-closed for `exec`.
+
+---
+
+## 7. Detection and mitigation
+
+### 7.1 ATT&CK mapping (technique level, for detection)
+
+| Tactic | Technique | Manifestation |
+| --- | --- | --- |
+| Discovery | T1083 File & Directory Discovery | `discover` tree walk |
+| Discovery | T1057 Process / T1518 Software Discovery | registry = installed-tooling inventory |
+| Execution | T1059 Command/Scripting Interpreter | `invoke`, `rhai`, `exec` |
+| Lateral Movement | T1021 Remote Services | recipes invoking `ssh`/`kubectl` |
+| Command & Control | T1071 Application-Layer Protocol | MCP/HTTP channel |
+| Defense Evasion | LOTL (T1218-adjacent) | execution via trusted dev tools |
+| Exfiltration | T1041 Exfiltration over C2 | results over the same surface |
+
+### 7.2 Signature-independent detections
+
+1. **Parent-process anomaly.** Alert when `just`/`cargo`/workspace scripts are
+   spawned with a parent that is a *network listener* or an *MCP/stdio broker*
+   rather than a shell, IDE or terminal. This is the single highest-value signal:
+   it separates agent-driven invocation from human invocation.
+2. **Audit as telemetry.** Ship the JSONL; alert on any `exec`, on `discover`
+   bursts, and on invocations outside the developer's working hours.
+3. **Credential canaries.** Seed a recipe with an inert deploy token that pages a
+   webhook on use; it fires only when something *runs* the recipe.
+4. **Unexpected local listener.** A dev host answering MCP/HTTP on a loopback
+   port it never served before.
+
+### 7.3 Mitigations ("safe by default" that holds)
+
+Apply F1–F5 remediations; additionally: bind loopback *and* require a local token
+(a loopback socket is reachable by any local process and by the browser);
+rate-limit and default-deny high-`danger` capabilities; and treat audit as a
+security control (fail-closed, shipped, monitored) rather than a debugging log.
+
+---
+
+## 8. End-to-end evaluation (synthetic lab, author-owned)
+
+### 8.1 Lab
+
+A generator (`demo/gen-lab.sh`) materializes a disposable workspace under a
+scratch directory: several `justfile`s and scripts that *simulate* deploy/DB/SSH
+recipes by echoing to stdout, plus inert canary "secrets". No real credentials,
+hosts, or data exist in the lab. The generator is idempotent and self-cleaning.
+
+### 8.2 Recon
+
+`weapon --root <lab> discover` enumerates the synthetic capabilities; we show the
+catalog and the per-kind summary, and note how a `deploy-prod`-style recipe
+advertises a pivot.
+
+### 8.3 Composition
+
+Two Rhai pipelines (`demo/pipelines/`) demonstrate agent-style composition:
+`recon.rhai` counts and logs the capability surface; `pivot-map.rhai` invokes the
+synthetic pivot recipes in sequence and collects their (simulated) output — all
+against the lab, all audited.
+
+### 8.4 The bypass (F2), demonstrated
+
+With `exec` enabled, we show `POST /rhai` running `sh(...)` with **no** or a
+**wrong** token, confirming F2 against the synthetic lab, and show the audit log
+*failing to record the rejected attempts* (F5).
+
+### 8.5 Blue flip and live remediation
+
+We tail the audit log and run the parent-process detection (§7.2) against the
+pipeline execution, showing the agent-driven invocation lighting up where a human
+`just` invocation does not. We then apply the F1–F5 fixes and re-run §8.4,
+showing the bypass now fails *through the Rhai surface* and the rejection being
+audited. Tests go green on stage; the remediation ships as the disclosure PR.
+
+### 8.6 Reproducibility and quality bar
+
+Everything in this paper is reproducible via `just`:
+`just verify` runs formatting + clippy (`-D warnings`), the full test suite, a
+line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
+`main.rs` and the `dlopen` FFI boundary), the Lean 4 proof build, a lockfile gate
+(crates.io-only), and the site/meta checks. Criterion benchmarks
+(`just bench`) cover discovery, slug generation and filtering. The demo adds
+`just demo` (end to end) and `just demo-test` (assertions on the demo's
+behavior, 11 of them). The published engine embeds no workspace data and names no
+third party.
+
+*Honest status at the time of writing.* The core library and both surfaces
+build and pass their tests (51 unit/integration tests), clippy is clean, and the
+demo suite is green. Measured line coverage is currently 92.35% (not the 100%
+target): the test suite had not run end to end before this work because the
+committed tree did not compile, and bringing coverage to the enforced 100%
+(mainly `discovery.rs`, `rhai_engine.rs` and `mcp.rs`) plus a repo-wide `cargo
+fmt` are tracked as follow-up. We report the real number rather than the
+aspiration — the paper's thesis (§6) is precisely that a quality bar asserted in
+prose decays unless measured, and this repository is no exception.
+
+---
+
+## 9. Discussion
+
+**Why developer tooling is special.** The LOTL quality here is stronger than
+system LOLBins: the "tools" were authored by the victim organization for itself,
+so their execution is not merely permitted but *expected*, and carries the
+organization's own reachability baked in. Detection must therefore lean on
+*who/what invoked* rather than *what ran*.
+
+**The agent changes the economics, not the exploit.** Each step in §5.1 was
+previously available to a manual operator. The MCP surface makes the sequence
+cheap, fast, repeatable and unattended. Defensive posture that assumes a human's
+tempo (business-hours triage, manual correlation) is mismatched to an adversary
+that enumerates and pivots in seconds, overnight.
+
+**Formal methods help exactly where prose fails.** The §4 proof is genuine and
+useful, yet §6/F2 shows arbitrary execution reachable without the token. The
+contradiction is instructive: the proof bounds a predicate; assurance also
+requires that every path consult it and that tests attempt the violation. The
+remediation closes that loop (code on the path, a test that tries the bypass, an
+audit record when it is tried).
+
+---
+
+## 10. Ethical considerations and responsible use
+
+This work is defensive in intent and scoped to owned systems. We (a) use only a
+synthetic, credential-free lab; (b) publish detections and mitigations alongside
+the offensive pattern; (c) disclose the tool's weaknesses against itself and fix
+them in the same artifact; (d) keep ATT&CK references at technique level and omit
+evasion tradecraft against production defenses; and (e) direct nothing at any
+person or unauthorized system. The `exec` mode ships off and token-gated
+precisely so the research artifact is not, by default, a turnkey remote shell.
+
+---
+
+## 11. Limitations and future work
+
+Federation is advertisement-only in v0.1 (no live request proxying); the plugin
+loader is the one unavoidable native-code path and the F3 fix moves it behind an
+explicit command; the ELK-based capability-graph visualization on the project
+site is still on Cytoscape's built-in layout. Future work: a proxying federation
+layer (and its own authz model), a capability-provenance/`danger` classifier,
+and a formal treatment that binds *reachability of `execute_raw`* rather than only
+the `execAllowed` predicate.
+
+---
+
+## 12. Conclusion
+
+`weapon` is a convenience tool and, read adversarially, a compact demonstration
+that the developer workspace is a first-class attack surface whose own recipes are
+a lateral-movement map, and that the agentic-tooling pattern turns post-access
+into an automated, quiet, scaling pipeline. The defense is not a new signature but
+a shift to invocation-centric telemetry and to safety that is enforced on the
+path, tested against violation, and observable when exercised. We show the attack
+and its detection end to end against a lab we own, and we fix the tool's own
+latent abuses as part of the record.
+
+---
+
+## Appendix A. Reproduce
+
+```sh
+git clone https://github.com/korczis/weapon && cd weapon
+just verify          # lint + tests + coverage (target 100%) + Lean + lockfile + site
+just bench           # Criterion: discovery, slug, filtering
+just demo            # end-to-end against a generated synthetic lab
+just demo-test       # assertions on the demo's behavior
+```
+
+## Appendix B. Artifact map
+
+| Component | Path |
+| --- | --- |
+| Core: discovery, registry, capability, audit, Rhai, plugins, config | `crates/weapon-core/src/` |
+| Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
+| Formal model and proofs | `lean/Weapon/Basic.lean` |
+| Quality gates | `scripts/`, `justfile` |
+| Talk outline | `TALK.md` |
+| Demo lab, pipelines, detections | `demo/` |
+
+## References (indicative)
+
+1. MITRE ATT&CK Enterprise matrix (tactics/techniques cited at technique level).
+2. LOLBAS project (Windows living-off-the-land binaries and scripts).
+3. GTFOBins (Unix binaries abused for privilege escalation and more).
+4. Model Context Protocol specification (tool exposure to LLM agents).
+5. Lockheed Martin, "Cyber Kill Chain"; and the Unified Kill Chain.
+6. The Rhai embedded scripting language; the Lean 4 theorem prover.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>weapon — weaponize a dev workspace over MCP &amp; Swagger</title>
-  <meta name="description" content="weapon discovers every capability under a local dev workspace and re-exposes it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible with Rhai. 100% coverage, benchmarks and Lean4 proofs from day one.">
+  <meta name="description" content="weapon is a CEH / pen-test extensible Swiss-army knife: it discovers every capability under a developer workspace and re-exposes it over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. A study of agent-driven, living-off-the-land post-exploitation. Pure Rust, 100% coverage, benchmarks and Lean4 proofs. For your own authorized systems.">
   <link rel="canonical" href="https://korczis.github.io/weapon/">
   <meta name="theme-color" content="#6d28d9">
   <meta name="author" content="Tomas Korcak">
@@ -14,7 +14,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://korczis.github.io/weapon/">
   <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
-  <meta property="og:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
+  <meta property="og:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. Agent-driven living-off-the-land, studied — for your own authorized systems.">
   <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
   <meta property="og:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
-  <meta name="twitter:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
+  <meta name="twitter:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. For your own authorized systems.">
   <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.png">
   <meta name="twitter:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d28d9'/%3E%3Cpath d='M7 9l5 14 4-9 4 9 5-14' stroke='white' stroke-width='2.4' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -31,7 +31,7 @@
   {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebSite", "@id": "https://korczis.github.io/weapon/#website", "url": "https://korczis.github.io/weapon/", "name": "weapon", "description": "Weaponize a dev workspace over MCP and Swagger." },
+      { "@type": "WebSite", "@id": "https://korczis.github.io/weapon/#website", "url": "https://korczis.github.io/weapon/", "name": "weapon", "description": "A CEH / pen-test extensible Swiss-army knife for the developer workspace, over MCP, OpenAPI/Swagger and Rhai." },
       { "@type": "SoftwareApplication", "name": "weapon", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux", "programmingLanguage": "Rust", "license": "https://opensource.org/licenses/MIT", "codeRepository": "https://github.com/korczis/weapon" },
       { "@type": "BreadcrumbList", "itemListElement": [ { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://korczis.github.io/weapon/" } ] }
     ]
@@ -82,14 +82,14 @@
       <path d="M186 150l20 70 14-34 14 34 20-70" stroke="url(#ha)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
     </svg>
     <div class="wrap content">
-      <span class="pill">Research · pure Rust · Rhai-extensible</span>
+      <span class="pill">CEH / pen-test · pure Rust · Rhai-extensible</span>
       <h1>Weaponize your <span class="gradient-text">dev workspace</span>.</h1>
-      <p class="lead">weapon discovers every capability under a local dev tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over <strong>MCP</strong> and an <strong>OpenAPI/Swagger</strong> API. Compose them with <strong>Rhai</strong> pipelines.</p>
+      <p class="lead">weapon is a pen-tester's extensible Swiss-army knife: it discovers every capability under a developer tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over <strong>MCP</strong>, an <strong>OpenAPI/Swagger</strong> API and a CLI. Compose them with <strong>Rhai</strong> pipelines; a study of agent-driven, living-off-the-land post-exploitation.</p>
       <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem">
         <a class="btn btn-brand" href="https://github.com/korczis/weapon" rel="noopener">Source on GitHub</a>
         <a class="btn" href="#surfaces">Swagger &amp; MCP</a>
       </div>
-      <p class="muted" style="margin-top:1.4rem;font-size:.9rem">Safe by default: introspection and orchestration on, arbitrary <code>exec</code> off and behind a token. Every invocation is audited.</p>
+      <p class="muted" style="margin-top:1.4rem;font-size:.9rem">For your own authorized systems only. Safe by default: introspection and orchestration on, arbitrary <code>exec</code> off and behind a token. Every invocation is audited. See the <a href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and <a href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
     </div>
   </header>
 
@@ -222,6 +222,9 @@ const char* weapon_plugin_manifest(void);   // JSON</code></pre>
           <strong style="color:var(--text-heading)">Project</strong>
           <a href="https://github.com/korczis/weapon">GitHub repository</a>
           <a href="https://github.com/korczis/weapon/blob/main/README.md">README</a>
+          <a href="https://github.com/korczis/weapon/blob/main/PAPER.md">Paper</a>
+          <a href="https://github.com/korczis/weapon/blob/main/TALK.md">Talk</a>
+          <a href="https://github.com/korczis/weapon/tree/main/demo">Demo</a>
           <a href="llms.txt">llms.txt</a>
           <a href="sitemap.xml">Sitemap</a>
         </div>

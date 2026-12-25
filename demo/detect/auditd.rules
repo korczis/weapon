@@ -1,0 +1,18 @@
+# auditd.rules — Linux audit rules for the weapon pattern (PAPER.md §7).
+# Load with: auditctl -R demo/detect/auditd.rules   (adapt paths to your host)
+#
+# 1) Watch execution of the developer tool-chain used for living-off-the-land.
+-a always,exit -F arch=b64 -F exe=/usr/bin/just     -F key=weapon_toolchain
+-a always,exit -F arch=b64 -F exe=/usr/local/bin/just -F key=weapon_toolchain
+-a always,exit -F arch=b64 -F exe=/usr/bin/cargo    -F key=weapon_toolchain
+
+# 2) Watch reads of credential / canary material (adapt to real paths).
+#    In the demo the canary lives at <lab>/.secrets/deploy.env.
+-w /home -p r -k weapon_secret_read
+
+# 3) Watch the weapon binary itself if present on a dev host.
+-a always,exit -F arch=b64 -F exe=/usr/local/bin/weapon -F key=weapon_binary
+
+# Review with:  ausearch -k weapon_toolchain
+#               ausearch -k weapon_secret_read
+# Correlate toolchain exec whose session has no controlling tty with an agent.

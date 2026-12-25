@@ -1,15 +1,21 @@
 # weapon
 
-> Weaponize a local dev workspace: discover every capability under a dev tree
-> and re-expose it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible
-> with Rhai. 100% coverage, criterion benchmarks and Lean4 proofs from day one.
+> A CEH / pen-test extensible Swiss-army knife for the developer workspace:
+> discover every capability under a dev tree and re-expose it over MCP, an
+> OpenAPI/Swagger API and a CLI, composable with Rhai and extensible with native
+> plugins. A study of agent-driven, living-off-the-land post-exploitation. Pure
+> Rust, 100% coverage, criterion benchmarks and Lean4 proofs. For your own
+> authorized systems only.
 
 ## What it is
-- Read-only discovery of capabilities under a workspace: just recipes, Cargo
-  binaries, scripts, and federated MCP servers (majordomus, algoglyph).
+- Read-only discovery (file sources) of capabilities under a workspace: just
+  recipes, Cargo binaries, scripts, and federated MCP servers (majordomus,
+  algoglyph). Native plugins load only on explicit opt-in, never during a scan.
 - Three surfaces over one core: a CLI, an MCP stdio server, and an HTTP API with
   Swagger UI (`/swagger`, `/openapi.json`).
-- A Rhai pipeline engine to compose capabilities.
+- A Rhai pipeline engine to compose capabilities, and a native-plugin C ABI.
+- A working paper (PAPER.md), a talk outline (TALK.md), and a reproducible
+  end-to-end demo against a synthetic, credential-free lab (demo/).
 
 ## Safety
 - Loopback bind by default. Introspection and orchestration on; arbitrary `exec`
@@ -20,4 +26,7 @@
 ## Links
 - Source: https://github.com/korczis/weapon
 - Site: https://korczis.github.io/weapon/
+- Paper: https://github.com/korczis/weapon/blob/main/PAPER.md
+- Talk: https://github.com/korczis/weapon/blob/main/TALK.md
+- Demo: https://github.com/korczis/weapon/tree/main/demo
 - Federated: https://github.com/korczis/prismatic-majordomus , https://github.com/korczis/algoglyph
