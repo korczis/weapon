@@ -3,6 +3,11 @@
 [![ci](https://github.com/korczis/weapon/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/ci.yml)
 [![pages](https://github.com/korczis/weapon/actions/workflows/pages.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/pages.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
+[![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
+
+> **Penetration-testing software.** An extensible offensive-security toolkit for
+> authorized engagements — recon and orchestration of a developer workspace's
+> capabilities, scriptable with Rhai, driveable by an agent over MCP.
 
 **A CEH / pen-test extensible Swiss-army knife for the developer workspace.**
 `weapon` discovers every capability under a dev tree — `just` recipes, Cargo
