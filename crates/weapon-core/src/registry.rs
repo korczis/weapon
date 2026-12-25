@@ -53,10 +53,10 @@ impl Registry {
         let q = filter.query.as_deref().map(str::to_lowercase);
         self.caps
             .iter()
-            .filter(|c| filter.kind.map_or(true, |k| c.kind == k))
-            .filter(|c| filter.tag.as_ref().map_or(true, |t| c.tags.iter().any(|x| x == t)))
+            .filter(|c| filter.kind.is_none_or(|k| c.kind == k))
+            .filter(|c| filter.tag.as_ref().is_none_or(|t| c.tags.iter().any(|x| x == t)))
             .filter(|c| {
-                q.as_deref().map_or(true, |needle| {
+                q.as_deref().is_none_or(|needle| {
                     c.id.to_lowercase().contains(needle)
                         || c.name.to_lowercase().contains(needle)
                         || c.description.to_lowercase().contains(needle)

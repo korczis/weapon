@@ -48,15 +48,10 @@ async fn write_line<W: AsyncWrite + Unpin>(out: &mut W, v: &Value) -> std::io::R
 
 /// Handle one JSON-RPC request. Returns `None` for notifications.
 pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
-    let id = req.get("id").cloned();
+    // Notifications carry no id and expect no response.
+    let id = req.get("id").cloned()?;
     let method = req.get("method").and_then(|m| m.as_str()).unwrap_or_default();
     let params = req.get("params").cloned().unwrap_or(Value::Null);
-
-    // Notifications carry no id and expect no response.
-    if id.is_none() {
-        return None;
-    }
-    let id = id.unwrap();
 
     match method {
         "initialize" => Some(ok(
@@ -167,9 +162,13 @@ fn pretty(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use weapon_core::Config;
 
     fn state() -> AppState {
-        let dir = std::env::temp_dir().join(format!("weapon-mcp-{}", std::process::id()));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let uniq = format!("{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
+        let dir = std::env::temp_dir().join(format!("weapon-mcp-{uniq}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("proj")).unwrap();
         std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();

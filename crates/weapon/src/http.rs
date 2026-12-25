@@ -166,7 +166,10 @@ mod tests {
     use tower::ServiceExt;
 
     fn test_state() -> AppState {
-        let dir = std::env::temp_dir().join(format!("weapon-http-{}", std::process::id()));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let uniq = format!("{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
+        let dir = std::env::temp_dir().join(format!("weapon-http-{uniq}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("proj")).unwrap();
         std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();

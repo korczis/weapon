@@ -260,7 +260,10 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("weapon-disc-{}", std::process::id()));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let uniq = format!("{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
+        let dir = std::env::temp_dir().join(format!("weapon-disc-{uniq}"));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
