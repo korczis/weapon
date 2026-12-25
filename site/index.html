@@ -1,253 +1,269 @@
 <!DOCTYPE html>
-<html lang="en" x-data="weapon" :class="{ 'dark': dark }" x-init="init()">
+<html lang="en" x-data="weapon" x-init="init()" :class="{ 'dark': dark }">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>weapon — weaponize a dev workspace over MCP &amp; Swagger</title>
-  <meta name="description" content="weapon discovers every capability under a local dev workspace and re-exposes it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible with Rhai. 100% coverage, benchmarks and Lean4 proofs from day one.">
-  <link rel="canonical" href="https://korczis.github.io/weapon/">
-  <meta name="theme-color" content="#6d28d9">
-  <meta name="author" content="Tomas Korcak">
-  <meta name="keywords" content="MCP, Model Context Protocol, OpenAPI, Swagger, Rust, Rhai, dev workspace, automation, capability discovery">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="weapon">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:url" content="https://korczis.github.io/weapon/">
-  <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
-  <meta property="og:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
-  <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
-  <meta name="twitter:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
-  <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.png">
-  <meta name="twitter:image:alt" content="weapon — weaponize a dev workspace over MCP and Swagger">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d28d9'/%3E%3Cpath d='M7 9l5 14 4-9 4 9 5-14' stroke='white' stroke-width='2.4' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/app.css">
+  <meta name="description" content="A CEH / pen-test Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger, a CLI and Rhai. For your own authorized systems." />
+  <link rel="canonical" href="https://korczis.github.io/weapon/" />
+  <meta name="robots" content="index, follow" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="weapon" />
+  <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger" />
+  <meta property="og:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. Agent-driven living-off-the-land, studied — for your own authorized systems." />
+  <meta property="og:url" content="https://korczis.github.io/weapon/" />
+  <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger" />
+  <meta name="twitter:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. Agent-driven living-off-the-land, studied — for your own authorized systems." />
+  <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.png" />
+  <meta name="theme-color" content="#1a56db" />
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M8 9l4 14 4-10 4 10 4-14' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebSite", "@id": "https://korczis.github.io/weapon/#website", "url": "https://korczis.github.io/weapon/", "name": "weapon", "description": "Weaponize a dev workspace over MCP and Swagger." },
-      { "@type": "SoftwareApplication", "name": "weapon", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux", "programmingLanguage": "Rust", "license": "https://opensource.org/licenses/MIT", "codeRepository": "https://github.com/korczis/weapon" },
-      { "@type": "BreadcrumbList", "itemListElement": [ { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://korczis.github.io/weapon/" } ] }
+      {
+        "@type": "WebSite",
+        "@id": "https://korczis.github.io/weapon/#website",
+        "url": "https://korczis.github.io/weapon/",
+        "name": "weapon",
+        "description": "A CEH / pen-test extensible Swiss-army knife for the developer workspace, over MCP, OpenAPI/Swagger and Rhai."
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "weapon",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Linux, Windows",
+        "programmingLanguage": "Rust",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "url": "https://korczis.github.io/weapon/",
+        "codeRepository": "https://github.com/korczis/weapon",
+        "description": "Discovers every capability under a developer workspace and re-exposes it over MCP, an OpenAPI/Swagger API and a CLI, composable with Rhai and extensible with native plugins."
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "weapon", "item": "https://korczis.github.io/weapon/" }
+        ]
+      }
     ]
   }
   </script>
-  <script defer src="assets/alpine.min.js"></script>
+
+  <link rel="stylesheet" href="assets/app.css" />
+  <script>
+    // Set the theme before first paint (Flowbite convention: color-theme + prefers-color-scheme).
+    (function () {
+      try {
+        var s = localStorage.getItem('color-theme');
+        var dark = s ? s === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+  </script>
 </head>
-<body>
-  <nav class="topbar">
-    <div class="wrap row">
-      <a class="brand" href="#top"><span class="dot"></span> weapon</a>
-      <div class="links" :class="{ open }">
-        <a href="#capabilities" @click="open=false">Capabilities</a>
-        <a href="#graph" @click="open=false">Graph</a>
-        <a href="#architecture" @click="open=false">Architecture</a>
-        <a href="#surfaces" @click="open=false">Surfaces</a>
-        <a href="#extend" @click="open=false">Extend</a>
-        <a href="https://github.com/korczis/weapon" rel="noopener">GitHub</a>
-        <button class="btn navbtn" @click="toggle()" :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'" x-text="dark ? '☀︎' : '☾'"></button>
+<body class="bg-neutral-primary-soft text-body antialiased">
+
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-3 focus:rounded-base focus:bg-brand focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
+
+  <!-- Flowbite Pro marketing navbar: fixed, collapses under lg, 44px targets -->
+  <nav class="fixed top-0 z-40 w-full border-b border-default bg-neutral-primary/90 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+      <a href="#main" class="flex min-h-11 items-center gap-2.5" aria-label="weapon home">
+        <span class="inline-flex h-9 w-9 items-center justify-center rounded-base bg-brand text-white">
+          <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 9l4 14 4-10 4 10 4-14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="text-lg font-semibold text-heading">weapon</span>
+      </a>
+
+      <div class="flex items-center gap-1 lg:order-2">
+        <button type="button" @click="toggleTheme()" aria-label="Toggle dark mode"
+          class="inline-flex h-11 w-11 items-center justify-center rounded-base text-body-subtle hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+          <svg x-show="!dark" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"/></svg>
+          <svg x-show="dark" x-cloak class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+        </button>
+        <a href="https://github.com/korczis/weapon" class="inline-flex h-11 items-center gap-2 rounded-base bg-brand px-4 text-base font-medium text-white hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+          <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 015 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85l-.01 2.75c0 .27.18.58.69.48A10 10 0 0012 2z"/></svg>
+          <span class="hidden sm:inline">GitHub</span>
+        </a>
+        <button type="button" data-collapse-toggle="navbar-menu" aria-controls="navbar-menu" aria-expanded="false" aria-label="Open main menu"
+          class="inline-flex h-11 w-11 items-center justify-center rounded-base text-body-subtle hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle lg:hidden">
+          <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M3 5h14a1 1 0 010 2H3a1 1 0 110-2zm0 4h14a1 1 0 010 2H3a1 1 0 110-2zm0 4h14a1 1 0 010 2H3a1 1 0 010-2z" clip-rule="evenodd"/></svg>
+        </button>
       </div>
-      <button class="btn navtoggle" @click="open=!open" aria-label="Toggle menu">☰</button>
+
+      <div id="navbar-menu" class="hidden w-full lg:order-1 lg:flex lg:w-auto">
+        <ul class="mt-3 flex flex-col gap-1 lg:mt-0 lg:flex-row lg:gap-1">
+          <li><a href="#surfaces" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Surfaces</a></li>
+          <li><a href="#capabilities" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Capabilities</a></li>
+          <li><a href="#extend" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Extend</a></li>
+          <li><a href="#architecture" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Architecture</a></li>
+          <li><a href="https://github.com/korczis/weapon/wiki" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Wiki</a></li>
+        </ul>
+      </div>
     </div>
   </nav>
 
-  <header class="hero" id="top">
-    <div id="p5-hero" aria-hidden="true"></div>
-    <svg class="hero-art" viewBox="0 0 420 420" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="ha" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="var(--brand)"/><stop offset="1" stop-color="var(--accent)"/>
-        </linearGradient>
-      </defs>
-      <circle cx="210" cy="210" r="180" stroke="var(--border-default)" stroke-width="1.5"/>
-      <circle cx="210" cy="210" r="130" stroke="var(--border-default)" stroke-width="1.5"/>
-      <circle cx="210" cy="210" r="80" stroke="var(--border-default)" stroke-width="1.5"/>
-      <g class="spin" style="transform-origin:210px 210px">
-        <line x1="210" y1="210" x2="210" y2="30" stroke="url(#ha)" stroke-width="2"/>
-        <circle cx="210" cy="30" r="6" fill="var(--accent)"/>
-      </g>
-      <circle cx="140" cy="150" r="9" fill="var(--brand)"/>
-      <circle cx="300" cy="170" r="7" fill="#0ea5e9"/>
-      <circle cx="260" cy="300" r="8" fill="var(--accent)"/>
-      <circle cx="120" cy="280" r="6" fill="#059669"/>
-      <line x1="210" y1="210" x2="140" y2="150" stroke="var(--border-default)" stroke-width="1.5"/>
-      <line x1="210" y1="210" x2="300" y2="170" stroke="var(--border-default)" stroke-width="1.5"/>
-      <line x1="210" y1="210" x2="260" y2="300" stroke="var(--border-default)" stroke-width="1.5"/>
-      <line x1="210" y1="210" x2="120" y2="280" stroke="var(--border-default)" stroke-width="1.5"/>
-      <path d="M186 150l20 70 14-34 14 34 20-70" stroke="url(#ha)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-    </svg>
-    <div class="wrap content">
-      <span class="pill">Research · pure Rust · Rhai-extensible</span>
-      <h1>Weaponize your <span class="gradient-text">dev workspace</span>.</h1>
-      <p class="lead">weapon discovers every capability under a local dev tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over <strong>MCP</strong> and an <strong>OpenAPI/Swagger</strong> API. Compose them with <strong>Rhai</strong> pipelines.</p>
-      <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem">
-        <a class="btn btn-brand" href="https://github.com/korczis/weapon" rel="noopener">Source on GitHub</a>
-        <a class="btn" href="#surfaces">Swagger &amp; MCP</a>
-      </div>
-      <p class="muted" style="margin-top:1.4rem;font-size:.9rem">Safe by default: introspection and orchestration on, arbitrary <code>exec</code> off and behind a token. Every invocation is audited.</p>
-    </div>
-  </header>
+  <main id="main" class="mx-auto max-w-6xl px-4 pt-24">
 
-  <main class="wrap">
-    <section id="capabilities">
-      <h2>What it finds</h2>
-      <p class="section-intro muted">Discovery is read-only — it parses files, it never executes anything. Figures below are derived from this repository (and its submodules) at build time.</p>
-      <div class="grid cards">
-        <div class="elevated stat"><div class="num" x-text="total">—</div><div class="muted">capabilities discovered</div></div>
-        <div class="elevated stat"><div class="num" x-text="kindCount">—</div><div class="muted">capability kinds</div></div>
-        <div class="elevated stat"><div class="num" x-text="moduleCount">—</div><div class="muted">federated / vendored modules</div></div>
-      </div>
-      <div class="elevated card" style="margin-top:1.1rem">
-        <h3>Capabilities by kind</h3>
-        <div id="echart" role="img" aria-label="Bar chart of capabilities by kind"></div>
+    <!-- Hero -->
+    <section class="relative overflow-hidden rounded-base border border-default bg-neutral-primary px-6 py-16 sm:px-10">
+      <canvas id="hero-canvas" class="pointer-events-none absolute inset-0 h-full w-full opacity-40" aria-hidden="true"></canvas>
+      <div class="relative max-w-3xl">
+        <span class="inline-flex items-center gap-2 rounded-base border border-default bg-neutral-secondary px-3 py-1 text-xs font-medium text-heading">CEH / pen-test · pure Rust · Rhai-extensible</span>
+        <h1 class="mt-5 text-4xl font-extrabold tracking-tight text-heading sm:text-5xl">Weaponize your <span class="bg-gradient-to-r from-brand to-indigo-500 bg-clip-text text-transparent">dev workspace</span>.</h1>
+        <p class="mt-5 text-lg text-body">weapon is a pen-tester's extensible Swiss-army knife: it discovers every capability under a developer tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over MCP, an OpenAPI/Swagger API and a CLI. Compose them with Rhai pipelines; a study of agent-driven, living-off-the-land post-exploitation.</p>
+        <p class="mt-4 text-base text-body-subtle">For your own authorized systems only. Safe by default: introspection and orchestration on, arbitrary exec off and behind a token. Every invocation is audited. Read the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="https://github.com/korczis/weapon" class="inline-flex h-11 items-center rounded-base bg-brand px-5 text-base font-semibold text-white hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-subtle">Get the source</a>
+          <a href="#capabilities" class="inline-flex h-11 items-center rounded-base border border-default bg-neutral-primary px-5 text-base font-semibold text-heading hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle">See what it finds</a>
+        </div>
       </div>
     </section>
 
-    <section id="graph">
-      <h2>The capability graph</h2>
-      <p class="section-intro muted">Every capability is a node, linked to its module and kind. Hover a node to light its edges; drag to explore. Rendered with Cytoscape.js.</p>
-      <div id="cy" role="img" aria-label="Interactive graph of discovered capabilities"></div>
-      <div class="legend" id="legend"></div>
+    <!-- Surfaces -->
+    <section id="surfaces" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">One core, three surfaces</h2>
+      <p class="mt-2 max-w-2xl text-body">Everything discovered is reachable the same way from a terminal, an AI agent, or HTTP.</p>
+      <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">CLI</h3>
+          <p class="mt-2 text-base text-body">Discover, list, invoke and run Rhai pipelines from the shell. <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">weapon discover</code></p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">MCP server</h3>
+          <p class="mt-2 text-base text-body">A stdio JSON-RPC MCP server exposes seven tools so an AI agent drives the same capabilities.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">HTTP + Swagger</h3>
+          <p class="mt-2 text-base text-body">An axum API with OpenAPI 3 and a Swagger UI at <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">/swagger</code>, loopback-bound by default.</p>
+        </article>
+      </div>
     </section>
 
-    <section id="architecture">
-      <h2>How it fits together</h2>
-      <p class="section-intro muted">One core, two front-ends, one Rhai extensibility layer, a federated mesh edge.</p>
-      <pre class="mermaid">
+    <!-- Capabilities dashboard -->
+    <section id="capabilities" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">What it finds here</h2>
+      <p class="mt-2 max-w-2xl text-body">Derived from this very repository at build time — never hand-typed.</p>
+      <p class="mt-3"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="c/index.html">Browse all capabilities →</a></p>
+      <div class="mt-6 grid gap-5 sm:grid-cols-3">
+        <div class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="text-3xl font-extrabold text-heading" x-text="total">—</div>
+          <div class="mt-1 text-base text-body-subtle">capabilities</div>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="text-3xl font-extrabold text-heading" x-text="kindCount">—</div>
+          <div class="mt-1 text-base text-body-subtle">kinds</div>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="text-3xl font-extrabold text-heading" x-text="moduleCount">—</div>
+          <div class="mt-1 text-base text-body-subtle">modules</div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2">
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <h3 class="text-base font-semibold text-heading">Capabilities by kind</h3>
+          <div id="kind-chart" data-viz="echarts" class="mt-3 h-72 w-full"></div>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <h3 class="text-base font-semibold text-heading">Capability graph</h3>
+          <div id="cap-graph" data-viz="cytoscape" class="mt-3 h-72 w-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Extend -->
+    <section id="extend" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">Extensible, hacker-friendly</h2>
+      <p class="mt-2 max-w-2xl text-body">Add capabilities from the outside without touching the core.</p>
+      <div class="mt-6 grid gap-5 sm:grid-cols-2">
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">Native plugins (.so / .dll)</h3>
+          <p class="mt-2 text-base text-body">A stable C ABI (<code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">weapon_plugin_manifest</code>) loads your capabilities from a shared library at an explicit opt-in — never during a scan.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">Rhai everywhere</h3>
+          <p class="mt-2 text-base text-body">Compose discovered capabilities into pipelines in Rhai: <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">list()</code>, <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">invoke()</code>, <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">log()</code>; exec is gated behind a token.</p>
+        </article>
+      </div>
+      <p class="mt-5 text-base text-body-subtle">Quality is enforced, not promised: a 100% line-coverage gate in CI, criterion benchmarks, and Lean4 proofs of the exec gate. <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">See the paper for the measured numbers.</a></p>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">How it fits together</h2>
+      <div class="mt-6 overflow-x-auto rounded-base border border-default bg-neutral-primary p-5">
+        <pre id="arch-diagram" data-viz="mermaid" class="mermaid text-center">
 flowchart LR
-  subgraph Workspace["~/dev workspace + submodules"]
-    J[just recipes]:::src
-    C[cargo binaries]:::src
-    S[scripts]:::src
-  end
-  J --> D
-  C --> D
-  S --> D
-  D[discovery<br/>read-only]:::core --> R[(capability<br/>registry)]:::core
-  R --> RH[Rhai pipeline<br/>engine]:::core
-  R --> MCP[[MCP stdio]]:::face
-  R --> HTTP[[OpenAPI / Swagger]]:::face
-  R -. advertise .-> FED{{federated MCP<br/>majordomus · algoglyph}}:::fed
-  RH --> AUD[/audit log/]:::core
-  classDef src fill:#ede9fe,stroke:#6d28d9,color:#3b0764;
-  classDef core fill:#6d28d9,stroke:#4c1d95,color:#fff;
-  classDef face fill:#db2777,stroke:#9d174d,color:#fff;
-  classDef fed fill:#0ea5e9,stroke:#075985,color:#fff;
-      </pre>
-    </section>
-
-    <section id="surfaces">
-      <h2>Surfaces</h2>
-      <p class="section-intro muted">Everything is reachable three ways: a CLI, an MCP server, and an HTTP API with Swagger UI.</p>
-      <div class="grid cards">
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
-          <h3>MCP (stdio)</h3>
-          <p class="muted">Seven tools: summary, discover, list, describe, invoke, rhai, exec.</p>
-          <pre><code>weapon mcp</code></pre>
-        </div>
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span>
-          <h3>OpenAPI / Swagger</h3>
-          <p class="muted">REST endpoints with a live Swagger UI at <code>/swagger</code> and the spec at <code>/openapi.json</code>.</p>
-          <pre><code>weapon serve
-# http://127.0.0.1:8787/swagger</code></pre>
-        </div>
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4l-4 8 4 8M16 4l4 8-4 8M13 3l-2 18"/></svg></span>
-          <h3>Rhai pipelines</h3>
-          <p class="muted">Compose capabilities. <code>exec</code> is gated.</p>
-          <pre><code>let n = count();
-log("running " + n + " caps");
-invoke("local-root-just-test");</code></pre>
-        </div>
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 19h7"/></svg></span>
-          <h3>CLI</h3>
-          <p class="muted">Discover and invoke straight from the shell.</p>
-          <pre><code>weapon --root ~/dev discover
-weapon invoke &lt;id&gt; -- --flag</code></pre>
-        </div>
-      </div>
-      <div class="warn" style="margin-top:1.4rem">
-        <strong>Research tool, used on your own authorized workspace.</strong>
-        <span class="muted">Bind stays on loopback, <code>exec</code> mode is off unless enabled and tokened, and every invocation and exec is written to an append-only audit log.</span>
-      </div>
-    </section>
-
-    <section id="extend">
-      <h2>Extensible to the core</h2>
-      <p class="section-intro muted">Every feature is scriptable, and new capabilities drop in without recompiling weapon.</p>
-      <div class="grid cards">
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><path d="M8 4l-4 8 4 8M16 4l4 8-4 8M13 3l-2 18"/></svg></span>
-          <h3>Rhai everywhere</h3>
-          <p class="muted">Drop a <code>.rhai</code> script into the scripts directory and it becomes a first-class capability — discovered, listed, invokable over CLI, MCP and HTTP, composing any other capability.</p>
-        </div>
-        <div class="elevated card">
-          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h7v7H4zM13 10h7v10h-7zM13 4h7v3h-7z"/></svg></span>
-          <h3>Native plugins (.so / .dll / .dylib)</h3>
-          <p class="muted">A tiny, stable C ABI: a plugin exports its version and a JSON manifest of capabilities. weapon loads plugins from a directory and merges them into the registry — written in any language that speaks C.</p>
-          <pre><code>// plugin exports (C ABI)
-uint32_t weapon_plugin_abi_version(void);   // == 1
-const char* weapon_plugin_manifest(void);   // JSON</code></pre>
-        </div>
-      </div>
-    </section>
-
-    <section id="quality">
-      <h2>Quality bar, from day one</h2>
-      <div class="grid cards">
-        <div class="elevated card"><h3>100% coverage</h3><p class="muted">Enforced gate; one documented exemption (the I/O bootstrap in <code>main.rs</code>).</p></div>
-        <div class="elevated card"><h3>Benchmarks</h3><p class="muted">Criterion benches for discovery, slug and filtering.</p></div>
-        <div class="elevated card"><h3>Lean4 proofs</h3><p class="muted">The exec safety gate is proven: off unless enabled <em>and</em> tokened.</p></div>
-        <div class="elevated card"><h3>Public &amp; clean</h3><p class="muted">No workspace data is ever committed; the lockfile is crates.io-only.</p></div>
+  WS["dev workspace"] --> D["discovery (read-only)"]
+  D --> R["capability registry"]
+  R --> CLI["CLI"]
+  R --> MCP["MCP server"]
+  R --> HTTP["HTTP + Swagger"]
+  R --> RHAI["Rhai pipelines"]
+  PLUG["native plugins (.so/.dll)"] -. opt-in .-> R
+  FED["federated MCP servers"] -. federation .-> R
+        </pre>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap">
-      <div class="cols">
-        <div>
-          <div class="brand" style="margin-bottom:.6rem"><span class="dot"></span> weapon</div>
-          <p class="muted" style="font-size:.85rem">Weaponize a dev workspace over MCP &amp; Swagger. MIT licensed.</p>
+  <!-- Footer: Pro sitemap footer, multiple link columns -->
+  <footer class="mt-20 border-t border-default bg-neutral-primary">
+    <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-base bg-brand text-white">
+            <svg class="h-4 w-4" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 9l4 14 4-10 4 10 4-14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="text-base font-semibold text-heading">weapon</span>
         </div>
-        <div>
-          <strong style="color:var(--text-heading)">Project</strong>
-          <a href="https://github.com/korczis/weapon">GitHub repository</a>
-          <a href="https://github.com/korczis/weapon/blob/main/README.md">README</a>
-          <a href="llms.txt">llms.txt</a>
-          <a href="sitemap.xml">Sitemap</a>
-        </div>
-        <div>
-          <strong style="color:var(--text-heading)">Sections</strong>
-          <a href="#capabilities">Capabilities</a>
-          <a href="#graph">Graph</a>
-          <a href="#architecture">Architecture</a>
-          <a href="#surfaces">Surfaces</a>
-        </div>
-        <div>
-          <strong style="color:var(--text-heading)">Federation</strong>
-          <a href="https://github.com/korczis/prismatic-majordomus">majordomus</a>
-          <a href="https://github.com/korczis/algoglyph">algoglyph</a>
-        </div>
+        <p class="mt-3 text-base text-body-subtle">Weaponize a dev workspace over MCP &amp; Swagger. For your own authorized systems only.</p>
       </div>
-      <p class="muted" style="margin-top:1.6rem;font-size:.8rem" id="buildline"></p>
+      <div>
+        <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Project</h3>
+        <ul class="space-y-2 text-base">
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon">Source</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon/wiki">Wiki</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/README.md">README</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="llms.txt">llms.txt</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Docs</h3>
+        <ul class="space-y-2 text-base">
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">Paper</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/TALK.md">Talk</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="https://github.com/korczis/weapon/tree/main/demo">Demo</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Surfaces</h3>
+        <ul class="space-y-2 text-base">
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">CLI</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">MCP server</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">HTTP + Swagger</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#capabilities">Capabilities</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-default">
+      <div class="mx-auto max-w-6xl px-4 py-5 text-xs text-body-subtle">
+        <span>Pure Rust · Rhai · MIT. Built from this repository — <span x-text="builtNote"></span></span>
+      </div>
     </div>
   </footer>
 
-  <!-- Heavy viz libraries load deferred. ELK-based layout is the next step
-       (porting grand-finale's gf-graph.js); v0.1 uses Cytoscape's own layout. -->
-  <script defer src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/cytoscape@3/dist/cytoscape.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/p5@1/lib/p5.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <!-- Flowbite JS (navbar collapse etc.), then app.js (registers the alpine:init component and
+       the lazy viz loaders), then Alpine last so its alpine:init listener is already set. -->
+  <script defer src="assets/vendor/flowbite.min.js"></script>
   <script defer src="assets/app.js"></script>
+  <script defer src="assets/alpine.min.js"></script>
 </body>
 </html>

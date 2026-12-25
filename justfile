@@ -44,6 +44,17 @@ site-data:
     cargo run -q -p weapon -- --root . discover > site/data/capabilities.json
     @echo "wrote site/data/capabilities.json"
 
+# Build the public site locally: derive data, compile Tailwind 4 + Flowbite 4 CSS,
+# generate one page per capability + the sitemap. Installs from the PUBLIC npm
+# registry only (public-repo lockfile hygiene). The self-hosted runner has no npm,
+# so CI ships the committed CSS and regenerates the entity pages from the derived
+# data with node (built-ins only); keep this recipe and CI in step.
+site: site-data
+    npm install --no-audit --no-fund --registry https://registry.npmjs.org
+    node_modules/.bin/tailwindcss --input styles/app.css --output site/assets/app.css --minify
+    node build-tools/gen-pages.mjs
+    @echo "built site/ (CSS + entity pages + sitemap)"
+
 # Full local verification, mirroring CI.
 verify: lint test coverage lean lockfile-public site-check site-data
     @echo "weapon: all gates green"

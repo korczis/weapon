@@ -23,3 +23,7 @@ capabilities.local.json
 # derived at build time, never committed
 site/data/capabilities.json
 site/data/build.json
+
+# site CSS build (local only; compiled site/assets/app.css is committed)
+node_modules/
+package-lock.json

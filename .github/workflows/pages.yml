@@ -45,6 +45,14 @@ jobs:
         run: |
           printf '{"commit":"%s","built_at":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > site/data/build.json
           cat site/data/build.json
+      - name: Regenerate entity pages + sitemap from the derived data
+        run: |
+          # gen-pages.mjs uses only Node built-ins (no npm); call the real Homebrew
+          # node directly so the asdf shim (which has no pinned version) is bypassed.
+          NODE=/usr/local/bin/node
+          [ -x "$NODE" ] || NODE=node
+          "$NODE" build-tools/gen-pages.mjs
+          echo "entity pages: $(ls site/c/*.html | wc -l | tr -d ' ')"
       - name: Enforce meta / Open Graph / SEO bar
         run: bash scripts/site-check.sh site
       - name: Upload Pages artifact

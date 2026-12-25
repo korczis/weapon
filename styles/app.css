@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "flowbite/src/themes/default";
+
+@source "../site/**/*.html";
+@source "../site/assets/*.js";
+@source "../node_modules/flowbite/lib/esm/components";
+
+@plugin "flowbite/plugin";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  [x-cloak] { display: none !important; }
+  html { scroll-padding-top: 5rem; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}

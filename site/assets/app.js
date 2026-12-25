@@ -1,211 +1,207 @@
-/* weapon site logic: derived, data-driven. */
-'use strict';
+/*
+ * weapon landing behaviour.
+ *
+ * Loaded BEFORE alpine.min.js so this alpine:init listener is registered before
+ * Alpine starts and processes x-data="weapon". Heavy visualisation libraries are
+ * self-hosted under assets/vendor and loaded only when their section scrolls into
+ * view (load-on-use), so the first paint stays light.
+ */
+(function () {
+  'use strict';
 
-const KIND_COLORS = {
-  just_recipe: '#6d28d9',
-  cargo_bin: '#db2777',
-  script: '#0ea5e9',
-  mcp_server: '#059669',
-  rhai_pipeline: '#d97706',
-  plugin: '#7c3aed',
-  exec: '#dc2626',
-};
-const KIND_LABELS = {
-  just_recipe: 'just recipe',
-  cargo_bin: 'cargo binary',
-  script: 'script',
-  mcp_server: 'MCP server',
-  rhai_pipeline: 'Rhai pipeline',
-  plugin: 'plugin',
-  exec: 'exec',
-};
+  var KIND_LABELS = {
+    JustRecipe: 'just recipe',
+    CargoBin: 'cargo bin',
+    Script: 'script',
+    McpServer: 'MCP server',
+    RhaiPipeline: 'Rhai pipeline',
+    Plugin: 'plugin',
+    Exec: 'exec',
+  };
+  // Accessible, colour-blind-safe palette (not raw brand ramp).
+  var PALETTE = ['#1a56db', '#9333ea', '#0e9f6e', '#ff5a1f', '#e3a008', '#e02424', '#057a55', '#5850ec'];
 
-let CAPS = [];
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
 
-async function loadData() {
-  try {
-    const res = await fetch('data/capabilities.json', { cache: 'no-store' });
-    if (res.ok) CAPS = await res.json();
-  } catch (_e) { CAPS = []; }
-  try {
-    const b = await fetch('data/build.json', { cache: 'no-store' });
-    if (b.ok) {
-      const meta = await b.json();
-      const el = document.getElementById('buildline');
-      if (el) el.textContent = `Built from ${String(meta.commit || '').slice(0, 7)} · ${meta.built_at || ''}`;
-    }
-  } catch (_e) { /* optional */ }
-  return CAPS;
-}
+  function themeIsDark() {
+    try {
+      var s = localStorage.getItem('color-theme');
+      if (s) return s === 'dark';
+    } catch (e) {}
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
 
-function reduceMotion() {
-  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+  // Load a script once; resolve when ready.
+  var loaded = {};
+  function loadScript(src) {
+    if (loaded[src]) return loaded[src];
+    loaded[src] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('failed to load ' + src)); };
+      document.head.appendChild(s);
+    });
+    return loaded[src];
+  }
 
-/* ---- Alpine component ---- */
-document.addEventListener('alpine:init', () => {
-  window.Alpine.data('weapon', () => ({
-    dark: true,
-    open: false,
-    total: '—',
-    kindCount: '—',
-    moduleCount: '—',
-    init() {
-      const stored = localStorage.getItem('weapon-theme');
-      this.dark = stored ? stored === 'dark'
-        : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-      loadData().then((caps) => {
-        this.total = caps.length;
-        this.kindCount = new Set(caps.map((c) => c.kind)).size;
-        this.moduleCount = new Set(caps.map((c) => c.module).filter(Boolean)).size
-          + caps.filter((c) => c.kind === 'mcp_server').length;
-        renderWhenReady(caps, () => this.dark);
+  // Run `cb` once when `el` first nears the viewport.
+  function onVisible(el, cb) {
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) { cb(); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { io.disconnect(); cb(); }
       });
-    },
-    toggle() {
-      this.dark = !this.dark;
-      localStorage.setItem('weapon-theme', this.dark ? 'dark' : 'light');
-    },
-  }));
-});
+    }, { rootMargin: '200px' });
+    io.observe(el);
+  }
 
-/* ---- Rendering (waits for deferred CDN libs) ---- */
-function renderWhenReady(caps, isDark) {
-  let tries = 0;
-  const tick = () => {
-    tries += 1;
-    const ready = typeof window.echarts !== 'undefined' && typeof window.cytoscape !== 'undefined';
-    if (ready || tries > 50) {
-      renderChart(caps);
-      renderGraph(caps);
-      renderLegend(caps);
-      renderMermaid(isDark());
-      startHero();
-    } else {
-      setTimeout(tick, 100);
-    }
-  };
-  tick();
-}
+  function kindCounts(caps) {
+    var m = {};
+    caps.forEach(function (c) { m[c.kind] = (m[c.kind] || 0) + 1; });
+    return Object.keys(m).map(function (k) { return { kind: k, n: m[k] }; })
+      .sort(function (a, b) { return b.n - a.n; });
+  }
 
-function kindCounts(caps) {
-  const m = {};
-  caps.forEach((c) => { m[c.kind] = (m[c.kind] || 0) + 1; });
-  return m;
-}
+  // ---- Visualisations (lazy) -------------------------------------------------
+  var echartsInstance = null;
+  function renderChart(caps, dark) {
+    var el = document.getElementById('kind-chart');
+    if (!el || !window.echarts) return;
+    if (echartsInstance) echartsInstance.dispose();
+    echartsInstance = window.echarts.init(el, null, { renderer: 'canvas' });
+    var rows = kindCounts(caps);
+    echartsInstance.setOption({
+      textStyle: { color: dark ? '#9ca3af' : '#4b5563' },
+      tooltip: { trigger: 'item' },
+      series: [{
+        type: 'pie', radius: ['45%', '72%'], avoidLabelOverlap: true,
+        itemStyle: { borderColor: dark ? '#1f2937' : '#ffffff', borderWidth: 2 },
+        label: { color: dark ? '#e5e7eb' : '#111827' },
+        data: rows.map(function (r, i) {
+          return { value: r.n, name: KIND_LABELS[r.kind] || r.kind, itemStyle: { color: PALETTE[i % PALETTE.length] } };
+        }),
+      }],
+    });
+  }
 
-function renderChart(caps) {
-  const el = document.getElementById('echart');
-  if (!el || typeof window.echarts === 'undefined') return;
-  const counts = kindCounts(caps);
-  const kinds = Object.keys(counts);
-  const chart = window.echarts.init(el, null, { renderer: 'canvas' });
-  chart.setOption({
-    grid: { left: 10, right: 20, top: 20, bottom: 24, containLabel: true },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    xAxis: { type: 'category', data: kinds.map((k) => KIND_LABELS[k] || k), axisLabel: { color: '#94a3b8' } },
-    yAxis: { type: 'value', axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: 'rgba(148,163,184,.2)' } } },
-    series: [{
-      type: 'bar',
-      data: kinds.map((k) => ({ value: counts[k], itemStyle: { color: KIND_COLORS[k] || '#6d28d9', borderRadius: [6, 6, 0, 0] } })),
-      barMaxWidth: 54,
-    }],
-  });
-  window.addEventListener('resize', () => chart.resize());
-}
-
-function renderGraph(caps) {
-  const el = document.getElementById('cy');
-  if (!el || typeof window.cytoscape === 'undefined') return;
-  const nodes = [];
-  const edges = [];
-  const seen = new Set();
-  const addNode = (id, label, type) => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    nodes.push({ data: { id, label, type } });
-  };
-  caps.forEach((c) => {
-    addNode(c.id, c.name, c.kind);
-    const kindId = `kind:${c.kind}`;
-    addNode(kindId, KIND_LABELS[c.kind] || c.kind, 'kind');
-    edges.push({ data: { source: c.id, target: kindId } });
-    const mod = c.module || 'local';
-    const modId = `mod:${mod}`;
-    addNode(modId, mod, 'module');
-    edges.push({ data: { source: modId, target: c.id } });
-  });
-  const cy = window.cytoscape({
-    container: el,
-    elements: { nodes, edges },
-    wheelSensitivity: 0.2,
-    style: [
-      { selector: 'node', style: { 'background-color': (n) => KIND_COLORS[n.data('type')] || '#64748b', label: 'data(label)', color: '#cbd5e1', 'font-size': 9, 'text-wrap': 'wrap', 'text-max-width': 90, width: 16, height: 16 } },
-      { selector: 'node[type="kind"]', style: { shape: 'round-rectangle', 'background-color': '#1e293b', 'border-width': 2, 'border-color': (n) => KIND_COLORS[n.data('id').replace('kind:', '')] || '#6d28d9', color: '#f1f5f9', 'font-size': 11, width: 'label', height: 'label', padding: 8 } },
-      { selector: 'node[type="module"]', style: { shape: 'diamond', 'background-color': '#0ea5e9', width: 24, height: 24, color: '#e0f2fe', 'font-size': 10 } },
-      { selector: 'edge', style: { width: 1, 'line-color': 'rgba(148,163,184,.35)', 'curve-style': 'bezier', 'target-arrow-shape': 'none' } },
-      { selector: '.faded', style: { opacity: 0.12 } },
-      { selector: '.hot', style: { 'line-color': '#db2777', width: 2.2, opacity: 1 } },
-    ],
-    layout: { name: 'cose', animate: !reduceMotion(), idealEdgeLength: 70, nodeRepulsion: 9000, padding: 30 },
-  });
-  cy.on('mouseover', 'node', (e) => {
-    const n = e.target;
-    cy.elements().addClass('faded');
-    const nb = n.closedNeighborhood();
-    nb.removeClass('faded');
-    n.connectedEdges().removeClass('faded').addClass('hot');
-  });
-  cy.on('mouseout', 'node', () => cy.elements().removeClass('faded hot'));
-}
-
-function renderLegend(caps) {
-  const el = document.getElementById('legend');
-  if (!el) return;
-  const kinds = Array.from(new Set(caps.map((c) => c.kind)));
-  el.innerHTML = kinds.map((k) =>
-    `<span><i style="background:${KIND_COLORS[k] || '#64748b'}"></i>${KIND_LABELS[k] || k}</span>`).join('')
-    + '<span><i style="background:#0ea5e9"></i>module</span>';
-}
-
-function renderMermaid(dark) {
-  if (typeof window.mermaid === 'undefined') return;
-  window.mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
-  try { window.mermaid.run(); } catch (_e) { /* older api autostarts */ }
-}
-
-/* ---- p5 hero ---- */
-function startHero() {
-  if (typeof window.p5 === 'undefined' || reduceMotion()) return;
-  const mount = document.getElementById('p5-hero');
-  if (!mount || mount.dataset.started) return;
-  mount.dataset.started = '1';
-  /* eslint-disable no-new */
-  new window.p5((p) => {
-    let pts = [];
-    p.setup = () => {
-      const c = p.createCanvas(mount.offsetWidth, mount.offsetHeight);
-      c.parent(mount);
-      for (let i = 0; i < 70; i += 1) {
-        pts.push({ x: p.random(p.width), y: p.random(p.height), vx: p.random(-0.3, 0.3), vy: p.random(-0.3, 0.3) });
+  function renderGraph(caps, dark) {
+    var el = document.getElementById('cap-graph');
+    if (!el || !window.cytoscape) return;
+    var nodes = [];
+    var edges = [];
+    var seenKind = {};
+    caps.slice(0, 40).forEach(function (c, i) {
+      if (!seenKind[c.kind]) {
+        seenKind[c.kind] = true;
+        nodes.push({ data: { id: 'k:' + c.kind, label: KIND_LABELS[c.kind] || c.kind, kind: 1 } });
       }
-    };
-    p.windowResized = () => p.resizeCanvas(mount.offsetWidth, mount.offsetHeight);
-    p.draw = () => {
-      p.clear();
-      pts.forEach((a) => {
-        a.x += a.vx; a.y += a.vy;
-        if (a.x < 0 || a.x > p.width) a.vx *= -1;
-        if (a.y < 0 || a.y > p.height) a.vy *= -1;
-      });
-      for (let i = 0; i < pts.length; i += 1) {
-        for (let j = i + 1; j < pts.length; j += 1) {
-          const d = p.dist(pts[i].x, pts[i].y, pts[j].x, pts[j].y);
-          if (d < 110) { p.stroke(167, 139, 250, p.map(d, 0, 110, 90, 0)); p.line(pts[i].x, pts[i].y, pts[j].x, pts[j].y); }
+      var id = 'c:' + i;
+      nodes.push({ data: { id: id, label: (c.name || c.id || '').slice(0, 18) } });
+      edges.push({ data: { source: 'k:' + c.kind, target: id } });
+    });
+    var cy = window.cytoscape({
+      container: el, elements: { nodes: nodes, edges: edges },
+      style: [
+        { selector: 'node', style: { 'background-color': dark ? '#4b5563' : '#cbd5e1', label: 'data(label)', color: dark ? '#e5e7eb' : '#111827', 'font-size': 8, 'text-valign': 'center', width: 14, height: 14 } },
+        { selector: 'node[kind]', style: { 'background-color': '#1a56db', width: 26, height: 26, 'font-size': 10 } },
+        { selector: 'edge', style: { width: 1, 'line-color': dark ? '#374151' : '#e5e7eb', 'curve-style': 'bezier' } },
+      ],
+      layout: { name: 'concentric', concentric: function (n) { return n.data('kind') ? 10 : 1; }, minNodeSpacing: 14 },
+    });
+    cy.userZoomingEnabled(false);
+  }
+
+  function renderMermaid(dark) {
+    if (!window.mermaid) return;
+    try {
+      window.mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      window.mermaid.run({ querySelector: '.mermaid' });
+    } catch (e) { /* diagram stays as text */ }
+  }
+
+  function heroCanvas() {
+    var c = document.getElementById('hero-canvas');
+    if (!c || prefersReducedMotion()) return;
+    var ctx = c.getContext('2d');
+    if (!ctx) return;
+    var pts = [];
+    function resize() { c.width = c.offsetWidth; c.height = c.offsetHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+    for (var i = 0; i < 48; i++) {
+      pts.push({ x: Math.random() * c.width, y: Math.random() * c.height, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3 });
+    }
+    function tick() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > c.width) p.vx *= -1;
+        if (p.y < 0 || p.y > c.height) p.vy *= -1;
+        for (var j = i + 1; j < pts.length; j++) {
+          var q = pts[j], dx = p.x - q.x, dy = p.y - q.y, d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 110) { ctx.strokeStyle = 'rgba(26,86,219,' + (0.14 * (1 - d / 110)) + ')'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
         }
+        ctx.fillStyle = 'rgba(26,86,219,0.5)'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2); ctx.fill();
       }
-      p.noStroke(); p.fill(219, 39, 119, 160);
-      pts.forEach((a) => p.circle(a.x, a.y, 3));
-    };
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---- Alpine component ------------------------------------------------------
+  document.addEventListener('alpine:init', function () {
+    window.Alpine.data('weapon', function () {
+      return {
+        dark: themeIsDark(),
+        total: '—',
+        kindCount: '—',
+        moduleCount: '—',
+        builtNote: '',
+        _caps: [],
+
+        init: function () {
+          var self = this;
+          heroCanvas();
+          if (window.initFlowbite) window.initFlowbite();
+
+          fetch('data/capabilities.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (caps) {
+            if (!Array.isArray(caps)) caps = [];
+            self._caps = caps;
+            self.total = caps.length;
+            self.kindCount = new Set(caps.map(function (c) { return c.kind; })).size;
+            self.moduleCount = new Set(caps.map(function (c) { return c.module; }).filter(Boolean)).size;
+
+            onVisible(document.getElementById('kind-chart'), function () {
+              loadScript('assets/vendor/echarts.min.js').then(function () { renderChart(self._caps, self.dark); }).catch(function () {});
+            });
+            onVisible(document.getElementById('cap-graph'), function () {
+              loadScript('assets/vendor/cytoscape.min.js').then(function () { renderGraph(self._caps, self.dark); }).catch(function () {});
+            });
+          }).catch(function () {});
+
+          fetch('data/build.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
+            if (b && b.commit) self.builtNote = 'commit ' + String(b.commit).slice(0, 8) + (b.built_at ? ' · ' + b.built_at : '');
+          }).catch(function () {});
+
+          onVisible(document.getElementById('arch-diagram'), function () {
+            loadScript('assets/vendor/mermaid.min.js').then(function () { renderMermaid(self.dark); }).catch(function () {});
+          });
+        },
+
+        toggleTheme: function () {
+          this.dark = !this.dark;
+          try { localStorage.setItem('color-theme', this.dark ? 'dark' : 'light'); } catch (e) {}
+          var d = this.dark;
+          if (window.echarts && this._caps.length) renderChart(this._caps, d);
+          if (window.cytoscape && this._caps.length) renderGraph(this._caps, d);
+          if (window.mermaid) { document.querySelectorAll('.mermaid').forEach(function (n) { if (n.getAttribute('data-processed')) { n.removeAttribute('data-processed'); } }); renderMermaid(d); }
+        },
+      };
+    });
   });
-}
+})();

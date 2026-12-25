@@ -1,0 +1,13 @@
+{
+  "name": "weapon-site-build",
+  "private": true,
+  "description": "Local-only Tailwind 4 + Flowbite 4 CSS build for the weapon site (not shipped; site serves the compiled site/assets/app.css).",
+  "scripts": {
+    "css": "tailwindcss --input styles/app.css --output site/assets/app.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "flowbite": "4.0.2"
+  }
+}
