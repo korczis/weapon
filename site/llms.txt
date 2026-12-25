@@ -1,8 +1,9 @@
 # weapon
 
-> Weaponize a local dev workspace: discover every capability under a dev tree
-> and re-expose it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible
-> with Rhai. 100% coverage, criterion benchmarks and Lean4 proofs from day one.
+> A CEH / grey-hat / purple-team toolkit for authorized developer workspaces:
+> discover every capability under a dev tree and re-expose it over MCP and an
+> OpenAPI/Swagger API. Pure Rust, extensible with Rhai. An enforced line-coverage
+> gate, criterion benchmarks and Lean4 proofs. For authorized targets only.
 
 ## What it is
 - Read-only discovery of capabilities under a workspace: just recipes, Cargo

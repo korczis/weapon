@@ -115,6 +115,29 @@
     cy.userZoomingEnabled(false);
   }
 
+  // Ecosystem / federation graph: weapon at the centre, neighbours around it.
+  function renderEcoGraph(eco, dark) {
+    var el = document.getElementById('eco-graph');
+    if (!el || !window.cytoscape || !eco || !Array.isArray(eco.nodes)) return;
+    var cy = window.cytoscape({
+      container: el,
+      elements: {
+        nodes: eco.nodes.map(function (n) { return { data: { id: n.id, label: n.label, role: n.role || 'peer' } }; }),
+        edges: (eco.edges || []).map(function (e, i) { return { data: { id: 'e' + i, source: e.source, target: e.target } }; }),
+      },
+      style: [
+        { selector: 'node', style: { 'background-color': dark ? '#4b5563' : '#cbd5e1', label: 'data(label)', color: dark ? '#e5e7eb' : '#111827', 'font-size': 9, 'text-valign': 'bottom', 'text-margin-y': 3, width: 20, height: 20 } },
+        { selector: 'node[role = "core"]', style: { 'background-color': '#1a56db', width: 40, height: 40, 'font-size': 11, color: dark ? '#f1f5f9' : '#0b1020', 'font-weight': 'bold' } },
+        { selector: 'node[role = "offense"]', style: { 'background-color': '#e02424', width: 26, height: 26 } },
+        { selector: 'node[role = "defense"]', style: { 'background-color': '#0e9f6e', width: 26, height: 26 } },
+        { selector: 'node[role = "surface"]', style: { 'background-color': '#9333ea', width: 22, height: 22 } },
+        { selector: 'edge', style: { width: 1.2, 'line-color': dark ? '#374151' : '#cbd5e1', 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'target-arrow-color': dark ? '#374151' : '#cbd5e1', 'arrow-scale': 0.7 } },
+      ],
+      layout: { name: 'concentric', concentric: function (n) { return n.data('role') === 'core' ? 10 : 1; }, minNodeSpacing: 28, levelWidth: function () { return 1; } },
+    });
+    cy.userZoomingEnabled(false);
+  }
+
   function renderMermaid(dark) {
     if (!window.mermaid) return;
     try {
@@ -163,11 +186,19 @@
         moduleCount: '—',
         builtNote: '',
         _caps: [],
+        _eco: null,
 
         init: function () {
           var self = this;
           heroCanvas();
           if (window.initFlowbite) window.initFlowbite();
+
+          fetch('data/ecosystem.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (eco) {
+            self._eco = eco;
+            onVisible(document.getElementById('eco-graph'), function () {
+              loadScript('assets/vendor/cytoscape.min.js').then(function () { renderEcoGraph(self._eco, self.dark); }).catch(function () {});
+            });
+          }).catch(function () {});
 
           fetch('data/capabilities.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (caps) {
             if (!Array.isArray(caps)) caps = [];
@@ -199,6 +230,7 @@
           var d = this.dark;
           if (window.echarts && this._caps.length) renderChart(this._caps, d);
           if (window.cytoscape && this._caps.length) renderGraph(this._caps, d);
+          if (window.cytoscape && this._eco) renderEcoGraph(this._eco, d);
           if (window.mermaid) { document.querySelectorAll('.mermaid').forEach(function (n) { if (n.getAttribute('data-processed')) { n.removeAttribute('data-processed'); } }); renderMermaid(d); }
         },
       };

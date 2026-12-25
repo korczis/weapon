@@ -4,12 +4,14 @@
 [![pages](https://github.com/korczis/weapon/actions/workflows/pages.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/pages.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 
-**Weaponize a local dev workspace.** `weapon` discovers every capability under a
-dev tree — `just` recipes, Cargo binaries, scripts, federated MCP servers — and
-re-exposes them over **MCP** and an **OpenAPI/Swagger** API. Capabilities are
-composed with **Rhai** pipelines.
+**A CEH / purple-team toolkit for an authorized dev workspace.** `weapon`
+discovers every capability under a dev tree — `just` recipes, Cargo binaries,
+scripts, federated MCP servers — and re-exposes them over **MCP** and an
+**OpenAPI/Swagger** API. Capabilities are composed with **Rhai** pipelines:
+recon on the offensive side, the same discipline turned to defence.
 
-A research tool, pure Rust, run on your **own authorized** workspace.
+A research tool for ethical hacking, pure Rust, run on your **own authorized**
+systems or ones you are contracted to test.
 
 - **Site:** <https://korczis.github.io/weapon/>
 - **Discovery is read-only.** It parses files; it never executes anything.

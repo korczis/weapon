@@ -73,7 +73,7 @@ const FOOTER = `
     <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
       <div>
         <div class="flex items-center gap-2"><span class="inline-flex h-8 w-8 items-center justify-center rounded-base bg-brand text-white"><svg class="h-4 w-4" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 9l4 14 4-10 4 10 4-14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="text-base font-semibold text-heading">weapon</span></div>
-        <p class="mt-3 text-base text-body-subtle">Weaponize a dev workspace over MCP &amp; Swagger. For your own authorized systems only.</p>
+        <p class="mt-3 text-base text-body-subtle">A CEH &amp; purple-team toolkit for authorized dev workspaces, over MCP &amp; Swagger. For authorized targets only.</p>
       </div>
       <div>
         <h2 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Project</h2>
@@ -186,6 +186,30 @@ const idxBody = `
     <p class="mt-10"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="../index.html">← Home</a></p>`;
 writeFileSync(SITE + '/c/index.html', page('Capabilities — weapon', idxDesc, BASE + '/c/index.html',
   [{ name: 'weapon', url: BASE + '/', rel: '../index.html' }, { name: 'Capabilities', url: BASE + '/c/', rel: 'index.html' }], idxBody));
+
+// Ecosystem / federation graph data for the landing's "Where weapon sits" section.
+// Federation peers are derived from weapon.site.toml (public, loopback placeholders only);
+// the offensive/defensive kit is the project's stated ecosystem. No private hosts here.
+let fedPeers = [];
+try {
+  const toml = readFileSync(ROOT + '/site/weapon.site.toml', 'utf8');
+  const names = [...toml.matchAll(/\[\[federation\]\][\s\S]*?name\s*=\s*"([^"]+)"/g)].map((m) => m[1]);
+  fedPeers = [...new Set(names)];
+} catch { fedPeers = []; }
+const ecoNodes = [
+  { id: 'weapon', label: 'weapon', role: 'core' },
+  { id: 'masscan', label: 'masscan recon', role: 'offense' },
+  { id: 'osint', label: 'OSINT toolchain', role: 'offense' },
+  { id: 'ceh', label: 'CEH defensive catalog', role: 'defense' },
+];
+const ecoEdges = ecoNodes.filter((n) => n.role !== 'core').map((n) => ({ source: 'weapon', target: n.id }));
+for (const name of fedPeers) {
+  const id = slugify(name);
+  if (ecoNodes.some((n) => n.id === id)) continue;
+  ecoNodes.push({ id, label: name, role: 'peer' });
+  ecoEdges.push({ source: 'weapon', target: id });
+}
+writeFileSync(SITE + '/data/ecosystem.json', JSON.stringify({ nodes: ecoNodes, edges: ecoEdges }, null, 2) + '\n');
 
 // complete sitemap: landing, capabilities index, every capability page
 const today = new Date().toISOString().slice(0, 10);

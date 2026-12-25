@@ -1,0 +1,56 @@
+{
+  "nodes": [
+    {
+      "id": "weapon",
+      "label": "weapon",
+      "role": "core"
+    },
+    {
+      "id": "masscan",
+      "label": "masscan recon",
+      "role": "offense"
+    },
+    {
+      "id": "osint",
+      "label": "OSINT toolchain",
+      "role": "offense"
+    },
+    {
+      "id": "ceh",
+      "label": "CEH defensive catalog",
+      "role": "defense"
+    },
+    {
+      "id": "majordomus",
+      "label": "majordomus",
+      "role": "peer"
+    },
+    {
+      "id": "algoglyph",
+      "label": "algoglyph",
+      "role": "peer"
+    }
+  ],
+  "edges": [
+    {
+      "source": "weapon",
+      "target": "masscan"
+    },
+    {
+      "source": "weapon",
+      "target": "osint"
+    },
+    {
+      "source": "weapon",
+      "target": "ceh"
+    },
+    {
+      "source": "weapon",
+      "target": "majordomus"
+    },
+    {
+      "source": "weapon",
+      "target": "algoglyph"
+    }
+  ]
+}

@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>weapon — weaponize a dev workspace over MCP &amp; Swagger</title>
-  <meta name="description" content="A CEH / pen-test Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger, a CLI and Rhai. For your own authorized systems." />
+  <title>weapon — a CEH &amp; purple-team toolkit over MCP &amp; Swagger</title>
+  <meta name="description" content="weapon is a CEH / purple-team toolkit for authorized developer workspaces: it discovers their capabilities and re-exposes them over MCP, OpenAPI/Swagger, a CLI and Rhai." />
   <link rel="canonical" href="https://korczis.github.io/weapon/" />
   <meta name="robots" content="index, follow" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="weapon" />
-  <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger" />
-  <meta property="og:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. Agent-driven living-off-the-land, studied — for your own authorized systems." />
+  <meta property="og:title" content="weapon — a CEH &amp; purple-team toolkit over MCP &amp; Swagger" />
+  <meta property="og:description" content="A CEH / grey-hat / purple-team toolkit for authorized developer workspaces. Discovers a workspace's capabilities and re-exposes them over MCP, OpenAPI/Swagger, a CLI and Rhai — recon on the offensive side, the same discipline turned to defence." />
   <meta property="og:url" content="https://korczis.github.io/weapon/" />
   <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="weapon — a CEH and purple-team toolkit over MCP and Swagger" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger" />
-  <meta name="twitter:description" content="A CEH / pen-test extensible Swiss-army knife: discover a dev workspace's capabilities and re-expose them over MCP, OpenAPI/Swagger and a CLI, composable with Rhai. Agent-driven living-off-the-land, studied — for your own authorized systems." />
+  <meta name="twitter:title" content="weapon — a CEH &amp; purple-team toolkit over MCP &amp; Swagger" />
+  <meta name="twitter:description" content="A CEH / grey-hat / purple-team toolkit for authorized developer workspaces. Discovers a workspace's capabilities and re-exposes them over MCP, OpenAPI/Swagger, a CLI and Rhai." />
   <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.png" />
+  <meta name="twitter:image:alt" content="weapon — a CEH and purple-team toolkit over MCP and Swagger" />
   <meta name="theme-color" content="#1a56db" />
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M8 9l4 14 4-10 4 10 4-14' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -33,18 +35,18 @@
         "@id": "https://korczis.github.io/weapon/#website",
         "url": "https://korczis.github.io/weapon/",
         "name": "weapon",
-        "description": "A CEH / pen-test extensible Swiss-army knife for the developer workspace, over MCP, OpenAPI/Swagger and Rhai."
+        "description": "A CEH / grey-hat / purple-team toolkit for authorized developer workspaces, over MCP, OpenAPI/Swagger and Rhai."
       },
       {
         "@type": "SoftwareApplication",
         "name": "weapon",
-        "applicationCategory": "DeveloperApplication",
+        "applicationCategory": "SecurityApplication",
         "operatingSystem": "macOS, Linux, Windows",
         "programmingLanguage": "Rust",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "url": "https://korczis.github.io/weapon/",
         "codeRepository": "https://github.com/korczis/weapon",
-        "description": "Discovers every capability under a developer workspace and re-exposes it over MCP, an OpenAPI/Swagger API and a CLI, composable with Rhai and extensible with native plugins."
+        "description": "A CEH / purple-team toolkit that discovers an authorized developer workspace's capabilities and re-exposes them over MCP, an OpenAPI/Swagger API and a CLI, scriptable in Rhai and extensible with native plugins."
       },
       {
         "@type": "BreadcrumbList",
@@ -100,10 +102,12 @@
 
       <div id="navbar-menu" class="hidden w-full lg:order-1 lg:flex lg:w-auto">
         <ul class="mt-3 flex flex-col gap-1 lg:mt-0 lg:flex-row lg:gap-1">
-          <li><a href="#surfaces" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Surfaces</a></li>
+          <li><a href="#what" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">What it is</a></li>
+          <li><a href="#instrument" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Instrument</a></li>
+          <li><a href="#stack" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Stack</a></li>
           <li><a href="#capabilities" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Capabilities</a></li>
+          <li><a href="#ecosystem" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Ecosystem</a></li>
           <li><a href="#extend" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Extend</a></li>
-          <li><a href="#architecture" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Architecture</a></li>
           <li><a href="https://github.com/korczis/weapon/wiki" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Wiki</a></li>
         </ul>
       </div>
@@ -116,14 +120,34 @@
     <section class="relative overflow-hidden rounded-base border border-default bg-neutral-primary px-6 py-16 sm:px-10">
       <canvas id="hero-canvas" class="pointer-events-none absolute inset-0 h-full w-full opacity-40" aria-hidden="true"></canvas>
       <div class="relative max-w-3xl">
-        <span class="inline-flex items-center gap-2 rounded-base border border-default bg-neutral-secondary px-3 py-1 text-xs font-medium text-heading">CEH / pen-test · pure Rust · Rhai-extensible</span>
-        <h1 class="mt-5 text-4xl font-extrabold tracking-tight text-heading sm:text-5xl">Weaponize your <span class="bg-gradient-to-r from-brand to-indigo-500 bg-clip-text text-transparent">dev workspace</span>.</h1>
-        <p class="mt-5 text-lg text-body">weapon is a pen-tester's extensible Swiss-army knife: it discovers every capability under a developer tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over MCP, an OpenAPI/Swagger API and a CLI. Compose them with Rhai pipelines; a study of agent-driven, living-off-the-land post-exploitation.</p>
-        <p class="mt-4 text-base text-body-subtle">For your own authorized systems only. Safe by default: introspection and orchestration on, arbitrary exec off and behind a token. Every invocation is audited. Read the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
+        <span class="inline-flex items-center gap-2 rounded-base border border-default bg-neutral-secondary px-3 py-1 text-xs font-medium text-heading">CEH · grey-hat / purple-team · pure Rust · Rhai-extensible</span>
+        <h1 class="mt-5 text-4xl font-extrabold tracking-tight text-heading sm:text-5xl">A CEH &amp; purple-team toolkit for your <span class="bg-gradient-to-r from-brand to-indigo-500 bg-clip-text text-transparent">dev workspace</span>.</h1>
+        <p class="mt-5 text-lg text-body">weapon turns an <strong class="font-semibold text-heading">authorized</strong> developer workspace into an instrument for ethical hacking. It discovers every capability under a tree — just recipes, Cargo binaries, scripts, Rhai pipelines, native plugins and federated MCP servers — and re-exposes them, uniformly, over MCP, an OpenAPI/Swagger API and a CLI. One registry, three surfaces: recon on the offensive side, and the same discipline turned to defence.</p>
+        <p class="mt-4 text-base text-body-subtle">For authorized targets only — your own systems, or ones you are contracted to test. Safe by default: read-only discovery and orchestration on, arbitrary execution off and behind a token. Every invocation is written to an append-only audit trail. Read the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
         <div class="mt-7 flex flex-wrap gap-3">
           <a href="https://github.com/korczis/weapon" class="inline-flex h-11 items-center rounded-base bg-brand px-5 text-base font-semibold text-white hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-subtle">Get the source</a>
-          <a href="#capabilities" class="inline-flex h-11 items-center rounded-base border border-default bg-neutral-primary px-5 text-base font-semibold text-heading hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle">See what it finds</a>
+          <a href="#instrument" class="inline-flex h-11 items-center rounded-base border border-default bg-neutral-primary px-5 text-base font-semibold text-heading hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle">How it works</a>
         </div>
+      </div>
+    </section>
+
+    <!-- What it is -->
+    <section id="what" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">What weapon is</h2>
+      <p class="mt-2 max-w-3xl text-body">A single Rust core reads a workspace the way a tester reads a target: it enumerates what is already there, then makes every capability reachable through one uniform contract. Nothing is fabricated and nothing is hidden — the surface you drive is exactly what the workspace offers.</p>
+      <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">Discovery, read-only</h3>
+          <p class="mt-2 text-base text-body">It parses the tree — just recipes, Cargo binaries, scripts, Rhai pipelines, native plugins — and builds a capability registry. Discovery never executes anything.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">Re-exposed uniformly</h3>
+          <p class="mt-2 text-base text-body">Every capability is invokable over MCP (for agents), an OpenAPI/Swagger API (for HTTP), and a CLI (for the shell) — one registry behind all three.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <h3 class="text-lg font-semibold text-heading">Federated</h3>
+          <p class="mt-2 text-base text-body">Neighbouring MCP servers — a recon scanner, an OSINT toolchain, a defensive catalog — join the same registry, so one agent reaches across the whole kit.</p>
+        </article>
       </div>
     </section>
 
@@ -138,13 +162,95 @@
         </article>
         <article class="rounded-base border border-default bg-neutral-primary p-6">
           <h3 class="text-lg font-semibold text-heading">MCP server</h3>
-          <p class="mt-2 text-base text-body">A stdio JSON-RPC MCP server exposes seven tools so an AI agent drives the same capabilities.</p>
+          <p class="mt-2 text-base text-body">A JSON-RPC 2.0 MCP server over stdio and HTTP exposes the toolset so an AI agent drives the same capabilities.</p>
         </article>
         <article class="rounded-base border border-default bg-neutral-primary p-6">
           <h3 class="text-lg font-semibold text-heading">HTTP + Swagger</h3>
           <p class="mt-2 text-base text-body">An axum API with OpenAPI 3 and a Swagger UI at <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">/swagger</code>, loopback-bound by default.</p>
         </article>
       </div>
+    </section>
+
+    <!-- The purple-team instrument -->
+    <section id="instrument" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">The purple-team instrument</h2>
+      <p class="mt-2 max-w-3xl text-body">A penetration tool is only as good as its discipline. weapon pairs offensive reach — recon, orchestration, scripting — with the controls a blue team needs to trust what happened: explicit scope, hard bounds, and a complete record.</p>
+      <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Recon &amp; scan federation</h3>
+          <p class="mt-2 text-base text-body">A federated masscan server plans, starts, streams and resumes port sweeps — jobs, events and results over MCP — so an agent runs reconnaissance at line rate, within scope.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Event-driven scripting</h3>
+          <p class="mt-2 text-base text-body">Rhai reacts to discovery and scan events: callbacks, reactions and chained pipelines compose capabilities into a workflow — no recompile, no core change.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke-linecap="round"/><circle cx="12" cy="12" r="4"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Bounded automation</h3>
+          <p class="mt-2 text-base text-body">Every pipeline runs under a deadline, a max-operations cap and rate bounds. Automation that reacts to events still cannot run away or exceed its budget.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke-linejoin="round"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Authorized-scope enforcement</h3>
+          <p class="mt-2 text-base text-body">Targets are checked against an explicit allowlist; the API is loopback-bound by default; arbitrary <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">exec</code> is off and behind a token whose gate is proven in Lean4.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 4h14v16l-4-2-3 2-3-2-4 2z" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" stroke-linecap="round"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Full audit trail</h3>
+          <p class="mt-2 text-base text-body">Every discovery, invocation and exec is appended to a log. The red side's actions and the blue side's evidence are the same record — reproducible and reviewable.</p>
+        </article>
+        <article class="rounded-base border border-default bg-neutral-primary p-6">
+          <div class="inline-flex h-10 w-10 items-center justify-center rounded-base bg-brand-subtle text-fg-brand" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h3 class="mt-4 text-lg font-semibold text-heading">Living-off-the-land, studied</h3>
+          <p class="mt-2 text-base text-body">It inventories what a workspace already hands an attacker — the tools, the tokens, the reach. The paper frames the defensive lesson: see your own surface before someone else does.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Technology stack -->
+    <section id="stack" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">Technology stack</h2>
+      <p class="mt-2 max-w-2xl text-body">Pure Rust, formally and empirically held to a standard — no compromises on quality.</p>
+      <dl class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">Rust workspace</dt>
+          <dd class="mt-1 text-base text-body"><code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">weapon-core</code> + <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">weapon</code>, a pinned toolchain, one library and one binary.</dd>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">MCP (JSON-RPC 2.0)</dt>
+          <dd class="mt-1 text-base text-body">Model Context Protocol over stdio and HTTP; the same toolset for every agent.</dd>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">OpenAPI 3 + Swagger</dt>
+          <dd class="mt-1 text-base text-body">An axum HTTP API with a generated spec and a Swagger UI at <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">/swagger</code>.</dd>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">Rhai, hardened</dt>
+          <dd class="mt-1 text-base text-body">A sandboxed engine: max-operations, a deadline, no <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">eval</code>/<code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">import</code>, and <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">sh()</code> behind a token.</dd>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">Native plugins</dt>
+          <dd class="mt-1 text-base text-body">A stable C ABI loads <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">.so</code> / <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">.dll</code> / <code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">.dylib</code> at an explicit opt-in.</dd>
+        </div>
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <dt class="text-base font-semibold text-heading">Proven &amp; measured</dt>
+          <dd class="mt-1 text-base text-body">A Lean4 proof of the exec gate, criterion benchmarks, and an enforced line-coverage gate in CI (currently ~92%; the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> carries the measured figure).</dd>
+        </div>
+      </dl>
     </section>
 
     <!-- Capabilities dashboard -->
@@ -178,13 +284,44 @@
       </div>
     </section>
 
+    <!-- Ecosystem & context -->
+    <section id="ecosystem" class="mt-16 scroll-mt-24">
+      <h2 class="text-2xl font-bold tracking-tight text-heading">Where weapon sits</h2>
+      <p class="mt-2 max-w-3xl text-body">weapon is the hub of a small kit. Recon and OSINT feed it from the offensive side; a defensive catalog maps what it finds to detections and frameworks on the blue side; a supervisory layer and a visualization server ride the same MCP federation.</p>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2">
+        <div class="rounded-base border border-default bg-neutral-primary p-5">
+          <h3 class="text-base font-semibold text-heading">Federation graph</h3>
+          <div id="eco-graph" data-viz="cytoscape" class="mt-3 h-80 w-full"></div>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <article class="rounded-base border border-default bg-neutral-primary p-5">
+            <h3 class="text-base font-semibold text-heading">Offensive side</h3>
+            <p class="mt-1 text-base text-body"><span class="font-medium text-heading">masscan</span> drives fast, scoped port reconnaissance; an <span class="font-medium text-heading">OSINT toolchain</span> gathers open-source context. Both federate into weapon over MCP.</p>
+          </article>
+          <article class="rounded-base border border-default bg-neutral-primary p-5">
+            <h3 class="text-base font-semibold text-heading">Defensive side</h3>
+            <p class="mt-1 text-base text-body">A companion <a class="font-medium text-fg-brand hover:underline" href="https://korczis.github.io/weapon-ceh-site/">CEH defensive catalog</a> maps techniques to ATT&amp;CK, ATLAS, DISARM and OWASP-LLM with control-coverage scoring — the purple-team counterpart.</p>
+          </article>
+        </div>
+      </div>
+      <div class="mt-6 rounded-base border border-default bg-neutral-secondary p-6">
+        <h3 class="text-lg font-semibold text-heading">Ethics &amp; authorization</h3>
+        <ul class="mt-3 grid gap-2 text-base text-body sm:grid-cols-2">
+          <li class="flex gap-2"><span class="text-fg-brand" aria-hidden="true">→</span> Authorized targets only: your own systems, or ones you are contracted to test.</li>
+          <li class="flex gap-2"><span class="text-fg-brand" aria-hidden="true">→</span> Scope is explicit and enforced; the tool refuses what the allowlist excludes.</li>
+          <li class="flex gap-2"><span class="text-fg-brand" aria-hidden="true">→</span> Purple-team by design: offensive recon and defensive mapping, one discipline.</li>
+          <li class="flex gap-2"><span class="text-fg-brand" aria-hidden="true">→</span> No exploitation payloads ship with it — it orchestrates, it does not weaponize others.</li>
+        </ul>
+      </div>
+    </section>
+
     <!-- Extend -->
     <section id="extend" class="mt-16 scroll-mt-24">
       <h2 class="text-2xl font-bold tracking-tight text-heading">Extensible, hacker-friendly</h2>
-      <p class="mt-2 max-w-2xl text-body">Add capabilities from the outside without touching the core.</p>
+      <p class="mt-2 max-w-2xl text-body">Add capabilities from the outside without touching the core — beautifully documented, test-covered, benchmarked.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2">
         <article class="rounded-base border border-default bg-neutral-primary p-6">
-          <h3 class="text-lg font-semibold text-heading">Native plugins (.so / .dll)</h3>
+          <h3 class="text-lg font-semibold text-heading">Native plugins (.so / .dll / .dylib)</h3>
           <p class="mt-2 text-base text-body">A stable C ABI (<code class="rounded bg-neutral-secondary px-1.5 py-0.5 text-xs text-body">weapon_plugin_manifest</code>) loads your capabilities from a shared library at an explicit opt-in — never during a scan.</p>
         </article>
         <article class="rounded-base border border-default bg-neutral-primary p-6">
@@ -201,14 +338,15 @@
       <div class="mt-6 overflow-x-auto rounded-base border border-default bg-neutral-primary p-5">
         <pre id="arch-diagram" data-viz="mermaid" class="mermaid text-center">
 flowchart LR
-  WS["dev workspace"] --> D["discovery (read-only)"]
+  WS["authorized workspace"] --> D["discovery (read-only)"]
   D --> R["capability registry"]
   R --> CLI["CLI"]
   R --> MCP["MCP server"]
   R --> HTTP["HTTP + Swagger"]
   R --> RHAI["Rhai pipelines"]
   PLUG["native plugins (.so/.dll)"] -. opt-in .-> R
-  FED["federated MCP servers"] -. federation .-> R
+  RECON["recon / OSINT (masscan)"] -. federation .-> R
+  DEF["defensive catalog"] -. federation .-> R
         </pre>
       </div>
     </section>
@@ -224,7 +362,7 @@ flowchart LR
           </span>
           <span class="text-base font-semibold text-heading">weapon</span>
         </div>
-        <p class="mt-3 text-base text-body-subtle">Weaponize a dev workspace over MCP &amp; Swagger. For your own authorized systems only.</p>
+        <p class="mt-3 text-base text-body-subtle">A CEH &amp; purple-team toolkit for authorized dev workspaces, over MCP &amp; Swagger. For authorized targets only.</p>
       </div>
       <div>
         <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Project</h3>
@@ -244,12 +382,12 @@ flowchart LR
         </ul>
       </div>
       <div>
-        <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Surfaces</h3>
+        <h3 class="mb-3 text-base font-semibold uppercase tracking-wide text-heading">Explore</h3>
         <ul class="space-y-2 text-base">
-          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">CLI</a></li>
-          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">MCP server</a></li>
-          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#surfaces">HTTP + Swagger</a></li>
-          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#capabilities">Capabilities</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#instrument">Instrument</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#stack">Stack</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="#ecosystem">Ecosystem</a></li>
+          <li><a class="flex min-h-11 items-center text-body hover:text-fg-brand hover:underline" href="c/index.html">Capabilities</a></li>
         </ul>
       </div>
     </div>

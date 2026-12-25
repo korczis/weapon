@@ -15,6 +15,6 @@
     <path d="M14 20l14 40 11-26 11 26 14-40" stroke="#0b1020" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <text x="90" y="330" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="800" fill="#f1f5f9">weapon</text>
-  <text x="92" y="400" font-family="Inter, system-ui, sans-serif" font-size="34" fill="url(#brand)" font-weight="600">weaponize a dev workspace over MCP &amp; Swagger</text>
-  <text x="92" y="470" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#94a3b8">pure Rust · Rhai-extensible · 100% coverage · benchmarks · Lean4</text>
+  <text x="92" y="400" font-family="Inter, system-ui, sans-serif" font-size="34" fill="url(#brand)" font-weight="600">a CEH &amp; purple-team toolkit over MCP &amp; Swagger</text>
+  <text x="92" y="470" font-family="Inter, system-ui, sans-serif" font-size="26" fill="#94a3b8">pure Rust · Rhai-extensible · enforced coverage · Lean4 proofs</text>
 </svg>
