@@ -1,0 +1,517 @@
+//! Reactions: Rhai handlers that run when an event arrives.
+//!
+//! ```rhai
+//! on("masscan.record", #{ once: ["ip", "port"], limit: 10 }, |event| {
+//!     let plan = tool("masscan", "masscan_scan_plan", #{ range: [event.data.ip], ports: "443" });
+//!     emit("planned", #{ ip: event.data.ip, probes: plan.probes });
+//! });
+//! ```
+//!
+//! A script registers handlers and does nothing else while it loads. A handler
+//! reaches the world only through `tool`, which obeys the endpoint's `allow` list.
+//! Unless the reactor is live, a call that could change something is recorded and
+//! not made. There is no shell, file or network access, no `import` and no `eval`.
+//! Event data comes from scanned hosts, so it is untrusted text.
+
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use rhai::{Array, Dynamic, Engine, EvalAltResult, FnPtr, Map, AST};
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::audit::Audit;
+use crate::capability::Danger;
+use crate::guard::{Guard, Verdict};
+use crate::remote::Caller;
+
+type Fallible<T> = Result<T, Box<EvalAltResult>>;
+
+/// The bounds of a reactor.
+#[derive(Debug, Clone)]
+pub struct Limits {
+    /// How many events deep an event may be caused by another.
+    pub depth: u32,
+    /// Firings per handler and minute, unless the handler asks for fewer.
+    pub per_minute: usize,
+    /// Tool calls and emitted events, each, per firing.
+    pub calls: usize,
+    /// Script steps per firing.
+    pub operations: u64,
+    /// Time per firing. A remote call that is under way ends by its own timeout.
+    pub deadline: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            depth: 4,
+            per_minute: 60,
+            calls: 20,
+            operations: 1_000_000,
+            deadline: Duration::from_secs(120),
+        }
+    }
+}
+
+/// Something that happened.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Event {
+    /// `<source>.<type>`. What a handler emits is always `local.<type>`.
+    pub name: String,
+    pub depth: u32,
+    pub data: Value,
+}
+
+impl Event {
+    pub fn new(source: &str, kind: &str, data: Value) -> Self {
+        Self {
+            name: format!("{source}.{kind}"),
+            depth: 0,
+            data,
+        }
+    }
+}
+
+/// A tool call a handler asked for.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Call {
+    pub remote: String,
+    pub tool: String,
+    pub args: Value,
+    /// False when it was only recorded, because the reactor is not live.
+    pub made: bool,
+}
+
+/// What one handler did with one event.
+#[derive(Debug, Clone, Serialize)]
+pub struct Firing {
+    pub event: Event,
+    pub handler: String,
+    pub verdict: Verdict,
+    pub calls: Vec<Call>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+struct Handler {
+    on: String,
+    once: Vec<String>,
+    run: FnPtr,
+    guard: Guard,
+}
+
+/// What the script's functions share with the reactor.
+struct Shared {
+    loading: bool,
+    handlers: Vec<Handler>,
+    calls: Vec<Call>,
+    emitted: Vec<(String, Value)>,
+    until: Instant,
+}
+
+/// Loaded handlers, ready for events.
+pub struct Reactor {
+    engine: Engine,
+    ast: AST,
+    shared: Rc<RefCell<Shared>>,
+    limits: Limits,
+    audit: Audit,
+}
+
+fn matches(pattern: &str, name: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => name.starts_with(prefix),
+        None => pattern == name,
+    }
+}
+
+/// The values of the `once` fields, as one key.
+fn key(once: &[String], data: &Value) -> Option<String> {
+    let fields: Vec<&Value> = once.iter().map(|field| &data[field.as_str()]).collect();
+    (!fields.is_empty()).then(|| json!(fields).to_string())
+}
+
+fn options(options: &Map, limits: &Limits) -> Fallible<(Vec<String>, usize)> {
+    let (mut once, mut limit) = (Vec::new(), limits.per_minute);
+    for (name, value) in options {
+        match name.as_str() {
+            "once" => {
+                let fields = value
+                    .clone()
+                    .try_cast::<Array>()
+                    .ok_or("`once` takes a list")?;
+                once = fields.iter().map(|f| f.to_string()).collect();
+            }
+            "limit" => {
+                let asked = value.as_int().map_err(|_| "`limit` takes a number")?;
+                limit = usize::try_from(asked).unwrap_or(0).min(limits.per_minute);
+            }
+            other => return Err(format!("unknown option `{other}`").into()),
+        }
+    }
+    Ok((once, limit))
+}
+
+impl Reactor {
+    /// Compile a script and let it register its handlers.
+    pub fn load(
+        script: &str,
+        caller: Rc<RefCell<dyn Caller>>,
+        limits: Limits,
+        live: bool,
+        audit: Audit,
+    ) -> anyhow::Result<Self> {
+        let shared = Rc::new(RefCell::new(Shared {
+            loading: true,
+            handlers: Vec::new(),
+            calls: Vec::new(),
+            emitted: Vec::new(),
+            until: Instant::now() + limits.deadline,
+        }));
+        let mut engine = Engine::new();
+        engine.disable_symbol("eval").disable_symbol("import");
+        engine.set_max_expr_depths(64, 64);
+        engine.set_max_operations(limits.operations);
+        engine.set_max_string_size(1024 * 1024);
+        engine.set_max_array_size(100_000);
+        engine.set_max_map_size(100_000);
+        let state = shared.clone();
+        engine.on_progress(move |_| {
+            (Instant::now() > state.borrow().until).then(|| "the deadline passed".into())
+        });
+        register_on(&mut engine, &shared, &limits);
+        register_emit(&mut engine, &shared, &limits);
+        register_call(&mut engine, &shared, &limits, caller, live);
+        let log = audit.clone();
+        engine.register_fn("log", move |message: &str| {
+            log.record("reaction.log", "reactor", json!({ "message": message }));
+        });
+        let ast = engine.compile(script)?;
+        engine.run_ast(&ast).map_err(|e| anyhow::anyhow!("{e}"))?;
+        anyhow::ensure!(
+            !shared.borrow().handlers.is_empty(),
+            "the script registers no handler"
+        );
+        shared.borrow_mut().loading = false;
+        Ok(Self {
+            engine,
+            ast,
+            shared,
+            limits,
+            audit,
+        })
+    }
+
+    /// Give an event to every handler that wants it, then the events they emit.
+    pub fn dispatch(&mut self, event: Event, now_ms: u64) -> Vec<Firing> {
+        let mut queue = VecDeque::from([event]);
+        let mut firings = Vec::new();
+        while let Some(event) = queue.pop_front() {
+            let handlers = self.shared.borrow().handlers.len();
+            for index in 0..handlers {
+                if let Some(firing) = self.fire(index, &event, now_ms, &mut queue) {
+                    self.audit.record("reaction", "reactor", json!(firing));
+                    firings.push(firing);
+                }
+            }
+        }
+        firings
+    }
+
+    fn fire(
+        &self,
+        index: usize,
+        event: &Event,
+        now_ms: u64,
+        queue: &mut VecDeque<Event>,
+    ) -> Option<Firing> {
+        let (run, mut firing) = {
+            let mut shared = self.shared.borrow_mut();
+            shared.until = Instant::now() + self.limits.deadline;
+            let handler = &mut shared.handlers[index];
+            if !matches(&handler.on, &event.name) {
+                return None;
+            }
+            let key = key(&handler.once, &event.data);
+            let firing = Firing {
+                event: event.clone(),
+                handler: handler.on.clone(),
+                verdict: handler.guard.admit(event.depth, key, now_ms),
+                calls: Vec::new(),
+                error: None,
+            };
+            (handler.run.clone(), firing)
+        };
+        if firing.verdict != Verdict::Run {
+            return Some(firing);
+        }
+        let argument = rhai::serde::to_dynamic(event).unwrap_or_default();
+        let outcome = run.call::<Dynamic>(&self.engine, &self.ast, (argument,));
+        firing.error = outcome.err().map(|e| e.to_string());
+        let mut shared = self.shared.borrow_mut();
+        firing.calls = std::mem::take(&mut shared.calls);
+        for (kind, data) in std::mem::take(&mut shared.emitted) {
+            queue.push_back(Event {
+                depth: event.depth + 1,
+                ..Event::new("local", &kind, data)
+            });
+        }
+        Some(firing)
+    }
+}
+
+fn register_on(engine: &mut Engine, shared: &Rc<RefCell<Shared>>, limits: &Limits) {
+    let (state, bounds) = (shared.clone(), limits.clone());
+    let on = move |name: &str, map: Map, run: FnPtr| -> Fallible<()> {
+        if !state.borrow().loading {
+            return Err("`on` belongs at the top of the script".into());
+        }
+        let (once, limit) = options(&map, &bounds)?;
+        let guard = Guard::new(bounds.depth, limit, 60_000);
+        state.borrow_mut().handlers.push(Handler {
+            on: name.into(),
+            once,
+            run,
+            guard,
+        });
+        Ok(())
+    };
+    let plain = on.clone();
+    engine.register_fn("on", move |name: &str, run: FnPtr| {
+        plain(name, Map::new(), run)
+    });
+    engine.register_fn("on", on);
+}
+
+fn register_emit(engine: &mut Engine, shared: &Rc<RefCell<Shared>>, limits: &Limits) {
+    let (state, most) = (shared.clone(), limits.calls);
+    engine.register_fn("emit", move |kind: &str, data: Dynamic| -> Fallible<()> {
+        let mut state = state.borrow_mut();
+        if state.loading || state.emitted.len() >= most {
+            return Err("`emit` works in a handler, a bounded number of times".into());
+        }
+        state
+            .emitted
+            .push((kind.into(), rhai::serde::from_dynamic(&data)?));
+        Ok(())
+    });
+}
+
+fn register_call(
+    engine: &mut Engine,
+    shared: &Rc<RefCell<Shared>>,
+    limits: &Limits,
+    caller: Rc<RefCell<dyn Caller>>,
+    live: bool,
+) {
+    let (state, most) = (shared.clone(), limits.calls);
+    let call = move |remote: &str, tool: &str, args: Map| -> Fallible<Dynamic> {
+        if state.borrow().loading || state.borrow().calls.len() >= most {
+            return Err("`tool` works in a handler, a bounded number of times".into());
+        }
+        let args: Value = rhai::serde::from_dynamic(&args.into())?;
+        let danger = caller.borrow_mut().check(remote, tool)?;
+        let made = live || danger == Danger::Low;
+        let (remote, tool) = (remote.to_string(), tool.to_string());
+        let record = Call {
+            remote,
+            tool,
+            args,
+            made,
+        };
+        state.borrow_mut().calls.push(record.clone());
+        if !made {
+            return rhai::serde::to_dynamic(json!({ "planned": true }));
+        }
+        let answer = caller
+            .borrow_mut()
+            .call(&record.remote, &record.tool, &record.args)?;
+        rhai::serde::to_dynamic(answer)
+    };
+    engine.register_fn("tool", call);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Fake(Vec<String>);
+
+    impl Caller for Fake {
+        fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
+            match tool {
+                "plan" | "masscan_scan_plan" => Ok(Danger::Low),
+                "scan" | "masscan_scan_start" => Ok(Danger::Medium),
+                other => Err(format!("no `{other}`")),
+            }
+        }
+        fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+            self.0.push(format!("{remote}/{tool} {args}"));
+            Ok(json!({ "probes": 2, "admitted": true }))
+        }
+    }
+
+    fn load(
+        script: &str,
+        live: bool,
+        limits: Limits,
+    ) -> (anyhow::Result<Reactor>, Rc<RefCell<Fake>>) {
+        let fake = Rc::new(RefCell::new(Fake::default()));
+        let path = std::env::temp_dir().join(format!("weapon-reactor-{}", std::process::id()));
+        (
+            Reactor::load(script, fake.clone(), limits, live, Audit::new(path)),
+            fake,
+        )
+    }
+
+    fn open(port: u16) -> Event {
+        Event::new(
+            "masscan",
+            "record",
+            json!({ "ip": "192.0.2.1", "port": port }),
+        )
+    }
+
+    const CHAIN: &str = r#"
+        on("masscan.*", #{ once: ["ip", "port"], limit: 2 }, |event| {
+            let plan = tool("m", "plan", #{ range: [event.data.ip] });
+            emit("planned", #{ probes: plan.probes });
+        });
+        on("local.planned", |event| {
+            log(`${event.data.probes} probes`);
+            tool("m", "scan", #{ probes: event.data.probes });
+        });
+    "#;
+
+    #[test]
+    fn an_event_leads_to_calls_and_further_events() {
+        let (reactor, fake) = load(CHAIN, true, Limits::default());
+        let firings = reactor.unwrap().dispatch(open(80), 0);
+        assert_eq!(firings.len(), 2);
+        assert_eq!(
+            (firings[1].event.depth, &*firings[1].event.name),
+            (1, "local.planned")
+        );
+        assert_eq!(firings[1].error, None);
+        assert_eq!(
+            fake.borrow().0,
+            [
+                r#"m/plan {"range":["192.0.2.1"]}"#,
+                r#"m/scan {"probes":2}"#
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rehearsal_reads_but_changes_nothing() {
+        let (reactor, fake) = load(CHAIN, false, Limits::default());
+        let firings = reactor.unwrap().dispatch(open(80), 0);
+        assert!(!firings[1].calls[0].made && firings[0].calls[0].made);
+        assert_eq!(fake.borrow().0.len(), 1);
+    }
+
+    #[test]
+    fn the_example_runs_as_it_stands() {
+        let script = include_str!("../../../examples/reactions/look-closer.rhai");
+        let (reactor, fake) = load(script, false, Limits::default());
+        let firings = reactor.unwrap().dispatch(open(80), 0);
+        assert_eq!(firings.len(), 2);
+        assert!(firings.iter().all(|f| f.error.is_none()));
+        assert_eq!(firings[0].calls[1].tool, "masscan_scan_start");
+        assert!(!firings[0].calls[1].made);
+        assert_eq!(fake.borrow().0.len(), 1);
+    }
+
+    #[test]
+    fn repeats_and_floods_are_stopped() {
+        let (reactor, _) = load(CHAIN, false, Limits::default());
+        let mut reactor = reactor.unwrap();
+        let mut verdict = |port, now| reactor.dispatch(open(port), now)[0].verdict;
+        assert_eq!(verdict(1, 0), Verdict::Run);
+        assert_eq!(verdict(1, 0), Verdict::Duplicate);
+        assert_eq!(verdict(2, 0), Verdict::Run);
+        assert_eq!(verdict(3, 0), Verdict::RateLimited);
+        assert_eq!(verdict(3, 60_000), Verdict::Run);
+    }
+
+    #[test]
+    fn a_loop_of_events_ends() {
+        let script = r#"on("*", |event| { emit("again", ()); });"#;
+        let (reactor, _) = load(
+            script,
+            true,
+            Limits {
+                depth: 3,
+                ..Limits::default()
+            },
+        );
+        let firings = reactor.unwrap().dispatch(open(1), 0);
+        assert_eq!(firings.len(), 5);
+        assert_eq!(firings[4].verdict, Verdict::TooDeep);
+    }
+
+    #[test]
+    fn a_failing_handler_is_reported_and_the_next_one_runs() {
+        let cases = [
+            (r#"tool("m", "wipe", #{})"#, "no `wipe`"),
+            (r#"for i in 0..3 { tool("m", "plan", #{}); }"#, "bounded"),
+            (r#"for i in 0..3 { emit("x", i); }"#, "bounded"),
+            (r#"on("x", |e| {})"#, "top of the script"),
+            ("loop {}", "operations"),
+        ];
+        for (body, expected) in cases {
+            let script = format!(r#"on("*", |event| {{ {body}; }}); on("masscan.*", |e| {{}});"#);
+            let limits = Limits {
+                calls: 2,
+                depth: 0,
+                operations: 5000,
+                ..Limits::default()
+            };
+            let (reactor, _) = load(&script, true, limits);
+            let firings = reactor.unwrap().dispatch(open(1), 0);
+            let error = firings[0].error.clone().unwrap_or_default();
+            assert!(error.contains(expected));
+            assert_eq!(firings[1].error, None);
+        }
+    }
+
+    #[test]
+    fn a_handler_ends_at_its_deadline() {
+        let limits = Limits {
+            deadline: Duration::from_millis(30),
+            ..Limits::default()
+        };
+        let limits = Limits {
+            operations: 0,
+            ..limits
+        };
+        let (reactor, _) = load(r#"on("*", |event| { loop {} });"#, true, limits);
+        let firings = reactor.unwrap().dispatch(open(1), 0);
+        let error = firings[0].error.clone().unwrap_or_default();
+        assert!(error.contains("terminated"));
+    }
+
+    #[test]
+    fn a_script_only_registers_while_it_loads() {
+        let refused = [
+            ("let x = 1;", "no handler"),
+            ("on(", "expect"),
+            (r#"tool("m", "plan", #{});"#, "in a handler"),
+            (r#"emit("x", 1);"#, "in a handler"),
+            (r#"on("x", #{ once: 1 }, |e| {});"#, "takes a list"),
+            (r#"on("x", #{ limit: "many" }, |e| {});"#, "takes a number"),
+            (r#"on("x", #{ often: 1 }, |e| {});"#, "unknown option"),
+            (r#"eval("1");"#, "eval"),
+            (r#"import "x" as y;"#, "import"),
+        ];
+        for (script, expected) in refused {
+            let (reactor, _) = load(script, true, Limits::default());
+            let error = reactor.err().expect(script).to_string();
+            assert!(error.to_lowercase().contains(expected), "{script}: {error}");
+        }
+    }
+}

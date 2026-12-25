@@ -313,7 +313,7 @@ mod tests {
             federation: vec![weapon_core::RemoteMcp {
                 name: "majordomus".into(),
                 url: "http://127.0.0.1:51572/mcp".into(),
-                description: String::new(),
+                ..Default::default()
             }],
             ..Config::default()
         };

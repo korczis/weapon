@@ -18,6 +18,7 @@ walkdir.workspace = true
 regex.workspace = true
 chrono.workspace = true
 rhai.workspace = true
+ureq.workspace = true
 tracing.workspace = true
 libloading = "0.8"
 

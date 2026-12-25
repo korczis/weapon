@@ -33,6 +33,32 @@ pub struct RemoteMcp {
     pub url: String,
     #[serde(default)]
     pub description: String,
+    /// Tools that may change something and may still be called.
+    #[serde(default)]
+    pub allow: Vec<String>,
+    /// Name of the environment variable that holds the bearer token. Never the token.
+    #[serde(default)]
+    pub token_env: String,
+    /// How long one call may take.
+    #[serde(default = "default_timeout")]
+    pub timeout_seconds: u64,
+}
+
+fn default_timeout() -> u64 {
+    60
+}
+
+impl Default for RemoteMcp {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            url: String::new(),
+            description: String::new(),
+            allow: Vec::new(),
+            token_env: String::new(),
+            timeout_seconds: default_timeout(),
+        }
+    }
 }
 
 /// Full configuration.

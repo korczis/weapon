@@ -5,10 +5,17 @@ mod http;
 mod mcp;
 mod openapi;
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use weapon_core::audit::Audit;
+use weapon_core::masscan;
+use weapon_core::reactor::{Limits, Reactor};
+use weapon_core::remote::{Caller, Hub};
 use weapon_core::{Config, Registry};
 
 #[derive(Parser, Debug)]
@@ -44,10 +51,55 @@ enum Command {
     },
     /// Run a Rhai pipeline script from a file.
     Rhai { file: PathBuf },
+    /// List the tools of a federated MCP server.
+    Tools { remote: String },
+    /// Call a tool of a federated MCP server.
+    Call {
+        remote: String,
+        tool: String,
+        /// The tool's arguments, as a JSON object.
+        #[arg(long, default_value = "{}", value_parser = object)]
+        json: serde_json::Value,
+    },
+    /// Follow a masscan job and run Rhai handlers on its events.
+    React {
+        script: PathBuf,
+        #[arg(long)]
+        job: String,
+        #[arg(long, default_value = "masscan")]
+        remote: String,
+        /// Make calls that can change something. Without it they are only recorded.
+        #[arg(long)]
+        live: bool,
+    },
     /// Serve the HTTP OpenAPI/Swagger surface.
     Serve,
     /// Serve the MCP stdio surface.
     Mcp,
+}
+
+fn hub(cfg: &Config) -> Hub {
+    Hub::new(cfg, Audit::new(&cfg.audit_log), "cli")
+}
+
+/// Print each firing as a line of JSON while the job runs.
+fn react(cfg: &Config, script: &str, remote: &str, job: &str, live: bool) -> anyhow::Result<()> {
+    let hub = Rc::new(RefCell::new(hub(cfg)));
+    let audit = Audit::new(&cfg.audit_log);
+    let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
+    let started = Instant::now();
+    let read = |cursor| masscan::page(&mut *hub.borrow_mut(), remote, job, cursor);
+    masscan::follow(remote, job, read, |event| {
+        for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
+            println!("{}", serde_json::json!(firing));
+        }
+    })
+    .map_err(anyhow::Error::msg)
+}
+
+/// `Value` also converts from any text, so clap has to be told to parse it.
+fn object(text: &str) -> Result<serde_json::Value, serde_json::Error> {
+    serde_json::from_str::<serde_json::Map<_, _>>(text).map(serde_json::Value::Object)
 }
 
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
@@ -99,6 +151,18 @@ async fn main() -> anyhow::Result<()> {
             let script = std::fs::read_to_string(&file)?;
             let out = weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, "cli")?;
             println!("{out}");
+        }
+        Command::Tools { remote } => {
+            let tools = tokio::task::block_in_place(|| hub(&cfg).tools(&remote));
+            println!("{}", serde_json::to_string_pretty(&tools.map_err(anyhow::Error::msg)?)?);
+        }
+        Command::Call { remote, tool, json } => {
+            let answer = tokio::task::block_in_place(|| hub(&cfg).call(&remote, &tool, &json));
+            println!("{}", serde_json::to_string_pretty(&answer.map_err(anyhow::Error::msg)?)?);
+        }
+        Command::React { script, job, remote, live } => {
+            let script = std::fs::read_to_string(&script)?;
+            tokio::task::block_in_place(|| react(&cfg, &script, &remote, &job, live))?;
         }
         Command::Serve => {
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;

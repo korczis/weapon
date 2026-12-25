@@ -37,3 +37,14 @@ exec = false         # arbitrary command execution — off by default
 name = "majordomus"
 url = "http://127.0.0.1:51572/mcp"
 description = "Majordomus supervisory control layer (MCP over HTTP)"
+
+# masscan's typed server (https://github.com/korczis/masscan), a separate process.
+# Read-only tools need no permission. A tool that can change something, such as
+# `masscan_scan_start`, runs only when it is listed in `allow`.
+[[federation]]
+name = "masscan"
+url = "http://127.0.0.1:8642/mcp"
+description = "Port scans as jobs with events; masscan judges scope and rate"
+allow = []
+# token_env = "MASSCAN_TOKEN"   # the variable's name, never the token
+# timeout_seconds = 60
