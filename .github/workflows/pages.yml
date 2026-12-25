@@ -16,6 +16,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Bypass the machine-wide sccache-mesh rustc wrapper (sccache not on the runner PATH) and keep CI hermetic.
+  RUSTC_WRAPPER: ""
 
 defaults:
   run:

@@ -14,6 +14,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Bypass the machine-wide sccache-mesh rustc wrapper (sccache not on the runner PATH) and keep CI hermetic.
+  RUSTC_WRAPPER: ""
   # Public repo: force the public registry so no private mirror can be used.
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
 
