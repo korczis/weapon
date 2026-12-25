@@ -1,0 +1,265 @@
+//! MCP surface over stdio (newline-delimited JSON-RPC 2.0).
+//!
+//! The dispatch ([`handle`], [`call_tool`]) is independent of stdio so it can be
+//! unit-tested directly; [`serve`] only wires it to stdin/stdout.
+
+use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use weapon_core::registry::Filter;
+
+use crate::app::AppState;
+
+const PROTOCOL_VERSION: &str = "2024-11-05";
+
+/// The transport-agnostic MCP loop: read newline-delimited JSON-RPC from
+/// `input`, write responses to `output`. Stdio wiring lives in `main.rs`.
+pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
+    let mut reader = BufReader::new(input).lines();
+    while let Some(line) = reader.next_line().await? {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Value>(line) {
+            Ok(req) => {
+                if let Some(resp) = handle(&state, &req).await {
+                    write_line(&mut output, &resp).await?;
+                }
+            }
+            Err(e) => {
+                let err = json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":format!("parse error: {e}")}});
+                write_line(&mut output, &err).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn write_line<W: AsyncWrite + Unpin>(out: &mut W, v: &Value) -> std::io::Result<()> {
+    let mut s = serde_json::to_string(v).unwrap_or_else(|_| "{}".into());
+    s.push('\n');
+    out.write_all(s.as_bytes()).await?;
+    out.flush().await
+}
+
+/// Handle one JSON-RPC request. Returns `None` for notifications.
+pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
+    let id = req.get("id").cloned();
+    let method = req.get("method").and_then(|m| m.as_str()).unwrap_or_default();
+    let params = req.get("params").cloned().unwrap_or(Value::Null);
+
+    // Notifications carry no id and expect no response.
+    if id.is_none() {
+        return None;
+    }
+    let id = id.unwrap();
+
+    match method {
+        "initialize" => Some(ok(
+            id,
+            json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": { "name": "weapon", "version": env!("CARGO_PKG_VERSION") }
+            }),
+        )),
+        "ping" => Some(ok(id, json!({}))),
+        "tools/list" => Some(ok(id, json!({ "tools": tool_defs() }))),
+        "tools/call" => {
+            let name = params.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+            let (text, is_error) = call_tool(state, name, &args).await;
+            Some(ok(
+                id,
+                json!({ "content": [{ "type": "text", "text": text }], "isError": is_error }),
+            ))
+        }
+        other => Some(err(id, -32601, &format!("method not found: {other}"))),
+    }
+}
+
+fn ok(id: Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+fn err(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+fn str_arg(args: &Value, key: &str) -> String {
+    args.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_string()
+}
+
+pub(crate) fn tool_defs() -> Value {
+    json!([
+        { "name": "weapon_summary", "description": "Workspace summary: capability counts and active modes",
+          "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "weapon_discover", "description": "Re-run discovery and return the new capability count",
+          "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "weapon_list", "description": "List capabilities, optionally filtered",
+          "inputSchema": { "type": "object", "properties": { "query": {"type":"string"}, "kind": {"type":"string"}, "tag": {"type":"string"} } } },
+        { "name": "weapon_describe", "description": "Describe one capability by id",
+          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
+        { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
+          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
+        { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
+          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+        { "name": "weapon_exec", "description": "Run a raw command (exec mode; requires token)",
+          "inputSchema": { "type": "object", "required": ["command"], "properties": { "command": {"type":"string"}, "token": {"type":"string"} } } }
+    ])
+}
+
+/// Returns (text payload, is_error).
+pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
+    match name {
+        "weapon_summary" => (pretty(&state.summary().await), false),
+        "weapon_discover" => {
+            let n = state.rediscover().await;
+            (json!({ "capabilities": n }).to_string(), false)
+        }
+        "weapon_list" => {
+            let filter = Filter {
+                kind: None,
+                tag: args.get("tag").and_then(|v| v.as_str()).map(String::from),
+                query: args.get("query").and_then(|v| v.as_str()).map(String::from),
+            };
+            (pretty(&state.list_json(filter).await), false)
+        }
+        "weapon_describe" => match state.describe_json(&str_arg(args, "id")).await {
+            Some(v) => (pretty(&v), false),
+            None => ("unknown capability".into(), true),
+        },
+        "weapon_invoke" => {
+            let id = str_arg(args, "id");
+            let extra = args
+                .get("args")
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default();
+            match state.invoke(id, extra, "mcp").await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            }
+        }
+        "weapon_rhai" => match state.rhai(str_arg(args, "script"), "mcp").await {
+            Ok(out) => (out, false),
+            Err(e) => (e, true),
+        },
+        "weapon_exec" => {
+            let token = str_arg(args, "token");
+            match state.exec(str_arg(args, "command"), &token, "mcp").await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            }
+        }
+        other => (format!("unknown tool: {other}"), true),
+    }
+}
+
+fn pretty(v: &Value) -> String {
+    serde_json::to_string_pretty(v).unwrap_or_else(|_| "{}".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state() -> AppState {
+        let dir = std::env::temp_dir().join(format!("weapon-mcp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("proj")).unwrap();
+        std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();
+        AppState::new(Config { root: dir, ..Config::default() })
+    }
+
+    #[tokio::test]
+    async fn initialize_returns_protocol() {
+        let req = json!({"jsonrpc":"2.0","id":1,"method":"initialize"});
+        let resp = handle(&state(), &req).await.unwrap();
+        assert_eq!(resp["result"]["protocolVersion"], PROTOCOL_VERSION);
+        assert_eq!(resp["result"]["serverInfo"]["name"], "weapon");
+    }
+
+    #[tokio::test]
+    async fn notification_has_no_response() {
+        let req = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
+        assert!(handle(&state(), &req).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn tools_list_has_seven_tools() {
+        let req = json!({"jsonrpc":"2.0","id":2,"method":"tools/list"});
+        let resp = handle(&state(), &req).await.unwrap();
+        assert_eq!(resp["result"]["tools"].as_array().unwrap().len(), 7);
+    }
+
+    #[tokio::test]
+    async fn unknown_method_errors() {
+        let req = json!({"jsonrpc":"2.0","id":3,"method":"nope"});
+        let resp = handle(&state(), &req).await.unwrap();
+        assert_eq!(resp["error"]["code"], -32601);
+    }
+
+    #[tokio::test]
+    async fn call_summary_and_list() {
+        let s = state();
+        let (text, err) = call_tool(&s, "weapon_summary", &json!({})).await;
+        assert!(!err);
+        assert!(text.contains("\"capabilities\""));
+        let (_t, err2) = call_tool(&s, "weapon_list", &json!({"query":"serve"})).await;
+        assert!(!err2);
+    }
+
+    #[tokio::test]
+    async fn exec_blocked_by_default() {
+        let s = state();
+        let (_t, is_err) = call_tool(&s, "weapon_exec", &json!({"command":"echo x"})).await;
+        assert!(is_err, "exec must be blocked without exec mode + token");
+    }
+
+    #[tokio::test]
+    async fn unknown_tool_errors() {
+        let (_t, is_err) = call_tool(&state(), "nope", &json!({})).await;
+        assert!(is_err);
+    }
+
+    #[tokio::test]
+    async fn describe_invoke_discover_rhai_tools() {
+        let s = state();
+        let (_t, e) = call_tool(&s, "weapon_discover", &json!({})).await;
+        assert!(!e);
+        let (_t, e) = call_tool(&s, "weapon_describe", &json!({"id":"nope"})).await;
+        assert!(e);
+        let (out, e) = call_tool(&s, "weapon_rhai", &json!({"script":"count()"})).await;
+        assert!(!e);
+        assert!(out.parse::<i64>().unwrap() >= 1);
+        let (_t, e) = call_tool(&s, "weapon_rhai", &json!({"script":"this is not rhai @@"})).await;
+        assert!(e);
+    }
+
+    #[tokio::test]
+    async fn run_loop_over_pipe() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut client, server) = tokio::io::duplex(8192);
+        let (sr, sw) = tokio::io::split(server);
+        let task = tokio::spawn(async move { run(state(), sr, sw).await });
+
+        client
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n")
+            .await
+            .unwrap();
+        client.write_all(b"\n").await.unwrap(); // blank line is skipped
+        client.write_all(b"not json\n").await.unwrap();
+        client.shutdown().await.unwrap();
+
+        let mut out = String::new();
+        client.read_to_string(&mut out).await.unwrap();
+        assert!(out.contains(PROTOCOL_VERSION), "got: {out}");
+        assert!(out.contains("parse error"), "got: {out}");
+        task.await.unwrap().unwrap();
+    }
+}

@@ -1,0 +1,322 @@
+//! HTTP surface: REST endpoints plus an OpenAPI document and Swagger UI.
+
+use std::collections::HashMap;
+
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde_json::{json, Value};
+use tower_http::cors::CorsLayer;
+use weapon_core::capability::CapabilityKind;
+use weapon_core::registry::Filter;
+use weapon_core::Config;
+
+use crate::app::AppState;
+use crate::openapi;
+
+/// Serve on an already-bound listener until `shutdown` resolves.
+///
+/// The thin "bind `cfg.bind` and run forever" wrapper lives in `main.rs` (the
+/// single coverage-exempt file); everything testable lives here.
+pub(crate) async fn serve_on(
+    cfg: Config,
+    listener: tokio::net::TcpListener,
+    shutdown: impl std::future::Future<Output = ()> + Send + 'static,
+) -> anyhow::Result<()> {
+    let state = AppState::new(cfg);
+    let n = state.registry().await.len();
+    let addr = listener.local_addr()?;
+    tracing::info!(capabilities = n, %addr, "weapon HTTP listening; Swagger at http://{addr}/swagger");
+    println!("weapon serving on http://{addr}  (Swagger UI: http://{addr}/swagger)");
+    axum::serve(listener, router(state))
+        .with_graceful_shutdown(shutdown)
+        .await?;
+    Ok(())
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(root))
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/summary", get(summary))
+        .route("/openapi.json", get(openapi_json))
+        .route("/swagger", get(swagger))
+        .route("/discover", post(discover))
+        .route("/capabilities", get(list_caps))
+        .route("/capabilities/:id", get(describe_cap))
+        .route("/invoke", post(invoke))
+        .route("/rhai", post(rhai))
+        .route("/exec", post(exec))
+        .layer(CorsLayer::permissive())
+        .with_state(state)
+}
+
+async fn root() -> Json<Value> {
+    Json(json!({
+        "name": "weapon",
+        "version": env!("CARGO_PKG_VERSION"),
+        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/exec", "/openapi.json", "/swagger"],
+        "mcp": "run `weapon mcp` for the stdio MCP surface",
+    }))
+}
+
+async fn summary(State(state): State<AppState>) -> Json<Value> {
+    Json(state.summary().await)
+}
+
+async fn openapi_json() -> Json<Value> {
+    Json(openapi::document(env!("CARGO_PKG_VERSION")))
+}
+
+async fn swagger() -> Html<&'static str> {
+    Html(openapi::SWAGGER_HTML)
+}
+
+async fn discover(State(state): State<AppState>) -> Json<Value> {
+    let n = state.rediscover().await;
+    Json(json!({ "capabilities": n }))
+}
+
+fn parse_kind(s: &str) -> Option<CapabilityKind> {
+    use CapabilityKind::*;
+    match s.to_lowercase().as_str() {
+        "just_recipe" | "just" => Some(JustRecipe),
+        "cargo_bin" | "cargo" => Some(CargoBin),
+        "script" => Some(Script),
+        "mcp_server" | "mcp" => Some(McpServer),
+        "rhai_pipeline" | "rhai" => Some(RhaiPipeline),
+        "exec" => Some(Exec),
+        _ => None,
+    }
+}
+
+async fn list_caps(
+    State(state): State<AppState>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Json<Value> {
+    let filter = Filter {
+        kind: params.get("kind").and_then(|k| parse_kind(k)),
+        tag: params.get("tag").cloned(),
+        query: params.get("query").cloned(),
+    };
+    Json(state.list_json(filter).await)
+}
+
+async fn describe_cap(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    match state.describe_json(&id).await {
+        Some(v) => (StatusCode::OK, Json(v)),
+        None => (StatusCode::NOT_FOUND, Json(json!({ "error": format!("unknown capability: {id}") }))),
+    }
+}
+
+async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
+    let id = body.get("id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    if id.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing id" })));
+    }
+    let args = body
+        .get("args")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    match state.invoke(id, args, "http").await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+    }
+}
+
+async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
+    let script = body.get("script").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    if script.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing script" })));
+    }
+    match state.rhai(script, "http").await {
+        Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+    }
+}
+
+async fn exec(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    let command = body.get("command").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    if command.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing command" })));
+    }
+    let token = headers.get("x-weapon-token").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    match state.exec(command, token, "http").await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => (StatusCode::FORBIDDEN, Json(json!({ "error": e }))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    fn test_state() -> AppState {
+        let dir = std::env::temp_dir().join(format!("weapon-http-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("proj")).unwrap();
+        std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();
+        AppState::new(Config { root: dir, ..Config::default() })
+    }
+
+    async fn get(state: AppState, uri: &str) -> (StatusCode, Value) {
+        let resp = router(state)
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let val = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, val)
+    }
+
+    async fn post(state: AppState, uri: &str, body: Value, token: Option<&str>) -> (StatusCode, Value) {
+        let mut req = Request::builder().method("POST").uri(uri).header("content-type", "application/json");
+        if let Some(t) = token {
+            req = req.header("x-weapon-token", t);
+        }
+        let resp = router(state)
+            .oneshot(req.body(Body::from(body.to_string())).unwrap())
+            .await
+            .unwrap();
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    async fn summary_counts_capabilities() {
+        let s = test_state().summary().await;
+        assert!(s["capabilities"].as_u64().unwrap() >= 1);
+        assert_eq!(s["modes"]["exec"], false);
+    }
+
+    #[tokio::test]
+    async fn root_and_health_and_openapi_and_swagger() {
+        let (st, body) = get(test_state(), "/").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(body["name"], "weapon");
+
+        let resp = router(test_state())
+            .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let (st, doc) = get(test_state(), "/openapi.json").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(doc["openapi"], "3.0.3");
+
+        let resp = router(test_state())
+            .oneshot(Request::builder().uri("/swagger").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn capabilities_list_describe_and_404() {
+        let (st, arr) = get(test_state(), "/capabilities?query=serve&kind=just").await;
+        assert_eq!(st, StatusCode::OK);
+        let id = arr.as_array().unwrap()[0]["id"].as_str().unwrap().to_string();
+
+        let (st, cap) = get(test_state(), &format!("/capabilities/{id}")).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(cap["id"], id);
+
+        let (st, _e) = get(test_state(), "/capabilities/does-not-exist").await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn discover_summary_and_parse_kind() {
+        let (st, body) = post(test_state(), "/discover", json!({}), None).await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(body["capabilities"].as_u64().unwrap() >= 1);
+        let (st, _s) = get(test_state(), "/summary").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(parse_kind("cargo"), Some(CapabilityKind::CargoBin));
+        assert_eq!(parse_kind("nonsense"), None);
+    }
+
+    #[tokio::test]
+    async fn invoke_requires_id_and_rhai_requires_script() {
+        let (st, _b) = post(test_state(), "/invoke", json!({}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        let (st, _b) = post(test_state(), "/rhai", json!({}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        // valid rhai pipeline runs
+        let (st, b) = post(test_state(), "/rhai", json!({"script":"count()"}), None).await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(b["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
+    }
+
+    #[tokio::test]
+    async fn exec_forbidden_without_token() {
+        let (st, _b) = post(test_state(), "/exec", json!({}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST); // missing command
+        let (st, _b) = post(test_state(), "/exec", json!({"command":"echo x"}), Some("wrong")).await;
+        assert_eq!(st, StatusCode::FORBIDDEN); // exec disabled
+    }
+
+    #[tokio::test]
+    async fn serve_on_responds_then_shuts_down() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let dir = std::env::temp_dir().join(format!("weapon-serve-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Config { root: dir, ..Config::default() };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+        let handle = tokio::spawn(serve_on(cfg, listener, async move {
+            let _ = rx.await;
+        }));
+
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        stream
+            .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
+        let mut resp = String::new();
+        stream.read_to_string(&mut resp).await.unwrap();
+        assert!(resp.contains("200"), "got: {resp}");
+        assert!(resp.contains("ok"));
+
+        tx.send(()).unwrap();
+        handle.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn invoke_descriptive_capability_fails_gracefully() {
+        // The discovered justfile recipe needs `just`; invoking a descriptive
+        // (McpServer) capability must return a 400 rather than panic.
+        let dir = std::env::temp_dir().join(format!("weapon-http-fed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Config {
+            root: dir,
+            federation: vec![weapon_core::RemoteMcp {
+                name: "majordomus".into(),
+                url: "http://127.0.0.1:51572/mcp".into(),
+                description: String::new(),
+            }],
+            ..Config::default()
+        };
+        let (st, _b) = post(AppState::new(cfg), "/invoke", json!({"id":"mcp-majordomus"}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
+}

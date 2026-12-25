@@ -1,0 +1,69 @@
+//! Append-only JSONL audit log. Every invocation and raw exec is recorded.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde_json::json;
+
+/// A thin writer around the audit log path.
+#[derive(Debug, Clone)]
+pub struct Audit {
+    path: PathBuf,
+}
+
+impl Audit {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
+    /// Record an event. Failures to write are logged but never fatal.
+    pub fn record(&self, action: &str, caller: &str, detail: serde_json::Value) {
+        let entry = json!({
+            "ts": chrono::Utc::now().to_rfc3339(),
+            "action": action,
+            "caller": caller,
+            "detail": detail,
+        });
+        if let Err(e) = self.append(&entry) {
+            tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
+        }
+    }
+
+    fn append(&self, entry: &serde_json::Value) -> std::io::Result<()> {
+        if let Some(parent) = self.path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
+        writeln!(file, "{entry}")
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn records_jsonl_lines() {
+        let path = std::env::temp_dir().join(format!("weapon-audit-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let audit = Audit::new(&path);
+        audit.record("invoke", "test", json!({"id": "x"}));
+        audit.record("exec", "test", json!({"command": "ls"}));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        let first: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+        assert_eq!(first["action"], "invoke");
+        assert_eq!(first["detail"]["id"], "x");
+        let _ = std::fs::remove_file(&path);
+    }
+}

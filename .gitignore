@@ -1,0 +1,25 @@
+# Build output
+/target
+**/target
+
+# weapon runtime state (audit log, local scripts, discovery dumps) — never commit
+.weapon/
+*.local.json
+capabilities.local.json
+
+# Lean build
+/lean/.lake
+/lean/build
+
+# Site build + node
+/site/node_modules
+/site/dist
+
+# Editor / OS
+*.bak
+*.swp
+.DS_Store
+
+# derived at build time, never committed
+site/data/capabilities.json
+site/data/build.json

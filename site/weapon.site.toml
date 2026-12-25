@@ -1,0 +1,20 @@
+# Config used only to derive the public site's capability data.
+# Federation entries become McpServer nodes in the graph. Keep these generic:
+# no private hosts (loopback placeholders only) — this feeds a public page.
+root = "."
+max_depth = 4
+
+[modes]
+introspect = true
+orchestrate = false
+exec = false
+
+[[federation]]
+name = "majordomus"
+url = "http://127.0.0.1:51572/mcp"
+description = "Majordomus supervisory control layer"
+
+[[federation]]
+name = "algoglyph"
+url = "stdio://algoglyph"
+description = "Algorithm visualizations and MCP tools"

@@ -1,0 +1,10 @@
+[submodule "modules/majordomus"]
+	path = modules/majordomus
+	url = https://github.com/korczis/prismatic-majordomus.git
+	branch = master
+	shallow = true
+[submodule "modules/algoglyph"]
+	path = modules/algoglyph
+	url = https://github.com/korczis/algoglyph.git
+	branch = main
+	shallow = true

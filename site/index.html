@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" x-data="weapon" :class="{ 'dark': dark }" x-init="init()">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>weapon — weaponize a dev workspace over MCP &amp; Swagger</title>
+  <meta name="description" content="weapon discovers every capability under a local dev workspace and re-exposes it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible with Rhai. 100% coverage, benchmarks and Lean4 proofs from day one.">
+  <link rel="canonical" href="https://korczis.github.io/weapon/">
+  <meta name="theme-color" content="#6d28d9">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://korczis.github.io/weapon/">
+  <meta property="og:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
+  <meta property="og:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
+  <meta property="og:image" content="https://korczis.github.io/weapon/assets/og.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="weapon — weaponize a dev workspace over MCP &amp; Swagger">
+  <meta name="twitter:description" content="Discover every capability under a dev workspace and re-expose it over MCP and OpenAPI/Swagger. Pure Rust, extensible with Rhai.">
+  <meta name="twitter:image" content="https://korczis.github.io/weapon/assets/og.svg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d28d9'/%3E%3Cpath d='M7 9l5 14 4-9 4 9 5-14' stroke='white' stroke-width='2.4' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/app.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": "https://korczis.github.io/weapon/#website", "url": "https://korczis.github.io/weapon/", "name": "weapon", "description": "Weaponize a dev workspace over MCP and Swagger." },
+      { "@type": "SoftwareApplication", "name": "weapon", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux", "programmingLanguage": "Rust", "license": "https://opensource.org/licenses/MIT", "codeRepository": "https://github.com/korczis/weapon" },
+      { "@type": "BreadcrumbList", "itemListElement": [ { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://korczis.github.io/weapon/" } ] }
+    ]
+  }
+  </script>
+  <script defer src="assets/alpine.min.js"></script>
+</head>
+<body>
+  <nav class="topbar">
+    <div class="wrap row">
+      <a class="brand" href="#top"><span class="dot"></span> weapon</a>
+      <div class="links" :class="{ open }">
+        <a href="#capabilities" @click="open=false">Capabilities</a>
+        <a href="#graph" @click="open=false">Graph</a>
+        <a href="#architecture" @click="open=false">Architecture</a>
+        <a href="#surfaces" @click="open=false">Surfaces</a>
+        <a href="https://github.com/korczis/weapon" rel="noopener">GitHub</a>
+        <button class="btn navbtn" @click="toggle()" :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'" x-text="dark ? '☀︎' : '☾'"></button>
+      </div>
+      <button class="btn navtoggle" @click="open=!open" aria-label="Toggle menu">☰</button>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div id="p5-hero" aria-hidden="true"></div>
+    <div class="wrap content">
+      <span class="pill">Research · pure Rust · Rhai-extensible</span>
+      <h1>Weaponize your <span class="gradient-text">dev workspace</span>.</h1>
+      <p class="lead">weapon discovers every capability under a local dev tree — just recipes, Cargo binaries, scripts, federated MCP servers — and re-exposes them over <strong>MCP</strong> and an <strong>OpenAPI/Swagger</strong> API. Compose them with <strong>Rhai</strong> pipelines.</p>
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem">
+        <a class="btn btn-brand" href="https://github.com/korczis/weapon" rel="noopener">Source on GitHub</a>
+        <a class="btn" href="#surfaces">Swagger &amp; MCP</a>
+      </div>
+      <p class="muted" style="margin-top:1.4rem;font-size:.9rem">Safe by default: introspection and orchestration on, arbitrary <code>exec</code> off and behind a token. Every invocation is audited.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="capabilities">
+      <h2>What it finds</h2>
+      <p class="section-intro muted">Discovery is read-only — it parses files, it never executes anything. Figures below are derived from this repository (and its submodules) at build time.</p>
+      <div class="grid cards">
+        <div class="elevated stat"><div class="num" x-text="total">—</div><div class="muted">capabilities discovered</div></div>
+        <div class="elevated stat"><div class="num" x-text="kindCount">—</div><div class="muted">capability kinds</div></div>
+        <div class="elevated stat"><div class="num" x-text="moduleCount">—</div><div class="muted">federated / vendored modules</div></div>
+      </div>
+      <div class="elevated card" style="margin-top:1.1rem">
+        <h3>Capabilities by kind</h3>
+        <div id="echart" role="img" aria-label="Bar chart of capabilities by kind"></div>
+      </div>
+    </section>
+
+    <section id="graph">
+      <h2>The capability graph</h2>
+      <p class="section-intro muted">Every capability is a node, linked to its module and kind. Hover a node to light its edges; drag to explore. Rendered with Cytoscape.js.</p>
+      <div id="cy" role="img" aria-label="Interactive graph of discovered capabilities"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section id="architecture">
+      <h2>How it fits together</h2>
+      <p class="section-intro muted">One core, two front-ends, one Rhai extensibility layer, a federated mesh edge.</p>
+      <pre class="mermaid">
+flowchart LR
+  subgraph Workspace["~/dev workspace + submodules"]
+    J[just recipes]:::src
+    C[cargo binaries]:::src
+    S[scripts]:::src
+  end
+  J --> D
+  C --> D
+  S --> D
+  D[discovery<br/>read-only]:::core --> R[(capability<br/>registry)]:::core
+  R --> RH[Rhai pipeline<br/>engine]:::core
+  R --> MCP[[MCP stdio]]:::face
+  R --> HTTP[[OpenAPI / Swagger]]:::face
+  R -. advertise .-> FED{{federated MCP<br/>majordomus · algoglyph}}:::fed
+  RH --> AUD[/audit log/]:::core
+  classDef src fill:#ede9fe,stroke:#6d28d9,color:#3b0764;
+  classDef core fill:#6d28d9,stroke:#4c1d95,color:#fff;
+  classDef face fill:#db2777,stroke:#9d174d,color:#fff;
+  classDef fed fill:#0ea5e9,stroke:#075985,color:#fff;
+      </pre>
+    </section>
+
+    <section id="surfaces">
+      <h2>Surfaces</h2>
+      <p class="section-intro muted">Everything is reachable three ways: a CLI, an MCP server, and an HTTP API with Swagger UI.</p>
+      <div class="grid cards">
+        <div class="elevated card">
+          <h3>MCP (stdio)</h3>
+          <p class="muted">Seven tools: summary, discover, list, describe, invoke, rhai, exec.</p>
+          <pre><code>weapon mcp</code></pre>
+        </div>
+        <div class="elevated card">
+          <h3>OpenAPI / Swagger</h3>
+          <p class="muted">REST endpoints with a live Swagger UI at <code>/swagger</code> and the spec at <code>/openapi.json</code>.</p>
+          <pre><code>weapon serve
+# http://127.0.0.1:8787/swagger</code></pre>
+        </div>
+        <div class="elevated card">
+          <h3>Rhai pipelines</h3>
+          <p class="muted">Compose capabilities. <code>exec</code> is gated.</p>
+          <pre><code>let n = count();
+log("running " + n + " caps");
+invoke("local-root-just-test");</code></pre>
+        </div>
+        <div class="elevated card">
+          <h3>CLI</h3>
+          <p class="muted">Discover and invoke straight from the shell.</p>
+          <pre><code>weapon --root ~/dev discover
+weapon invoke &lt;id&gt; -- --flag</code></pre>
+        </div>
+      </div>
+      <div class="warn" style="margin-top:1.4rem">
+        <strong>Research tool, used on your own authorized workspace.</strong>
+        <span class="muted">Bind stays on loopback, <code>exec</code> mode is off unless enabled and tokened, and every invocation and exec is written to an append-only audit log.</span>
+      </div>
+    </section>
+
+    <section id="quality">
+      <h2>Quality bar, from day one</h2>
+      <div class="grid cards">
+        <div class="elevated card"><h3>100% coverage</h3><p class="muted">Enforced gate; one documented exemption (the I/O bootstrap in <code>main.rs</code>).</p></div>
+        <div class="elevated card"><h3>Benchmarks</h3><p class="muted">Criterion benches for discovery, slug and filtering.</p></div>
+        <div class="elevated card"><h3>Lean4 proofs</h3><p class="muted">The exec safety gate is proven: off unless enabled <em>and</em> tokened.</p></div>
+        <div class="elevated card"><h3>Public &amp; clean</h3><p class="muted">No workspace data is ever committed; the lockfile is crates.io-only.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <div class="brand" style="margin-bottom:.6rem"><span class="dot"></span> weapon</div>
+          <p class="muted" style="font-size:.85rem">Weaponize a dev workspace over MCP &amp; Swagger. MIT licensed.</p>
+        </div>
+        <div>
+          <strong style="color:var(--text-heading)">Project</strong>
+          <a href="https://github.com/korczis/weapon">GitHub repository</a>
+          <a href="https://github.com/korczis/weapon/blob/main/README.md">README</a>
+          <a href="llms.txt">llms.txt</a>
+          <a href="sitemap.xml">Sitemap</a>
+        </div>
+        <div>
+          <strong style="color:var(--text-heading)">Sections</strong>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#graph">Graph</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#surfaces">Surfaces</a>
+        </div>
+        <div>
+          <strong style="color:var(--text-heading)">Federation</strong>
+          <a href="https://github.com/korczis/prismatic-majordomus">majordomus</a>
+          <a href="https://github.com/korczis/algoglyph">algoglyph</a>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:1.6rem;font-size:.8rem" id="buildline"></p>
+    </div>
+  </footer>
+
+  <!-- Heavy viz libraries load deferred. ELK-based layout is the next step
+       (porting grand-finale's gf-graph.js); v0.1 uses Cytoscape's own layout. -->
+  <script defer src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/cytoscape@3/dist/cytoscape.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/p5@1/lib/p5.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script defer src="assets/app.js"></script>
+</body>
+</html>

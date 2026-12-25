@@ -1,0 +1,176 @@
+//! Shared application state and operations used by both the HTTP and MCP
+//! surfaces, so the two front-ends stay DRY over one core.
+
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+use tokio::sync::RwLock;
+use weapon_core::audit::Audit;
+use weapon_core::capability::execute_raw;
+use weapon_core::registry::Filter;
+use weapon_core::{Config, Registry};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub cfg: Arc<Config>,
+    reg: Arc<RwLock<Arc<Registry>>>,
+    audit: Audit,
+}
+
+impl AppState {
+    pub fn new(cfg: Config) -> Self {
+        let reg = Arc::new(Registry::discover(&cfg));
+        let audit = Audit::new(&cfg.audit_log);
+        Self { cfg: Arc::new(cfg), reg: Arc::new(RwLock::new(reg)), audit }
+    }
+
+    pub async fn registry(&self) -> Arc<Registry> {
+        self.reg.read().await.clone()
+    }
+
+    /// Re-run discovery and swap the registry. Returns the new count.
+    pub async fn rediscover(&self) -> usize {
+        let cfg = self.cfg.clone();
+        let fresh = tokio::task::spawn_blocking(move || Registry::discover(&cfg))
+            .await
+            .expect("discovery task panicked");
+        let n = fresh.len();
+        *self.reg.write().await = Arc::new(fresh);
+        n
+    }
+
+    pub async fn summary(&self) -> Value {
+        let reg = self.registry().await;
+        let kinds: Vec<Value> = reg
+            .kind_counts()
+            .into_iter()
+            .map(|(k, n)| json!({ "kind": format!("{k:?}"), "count": n }))
+            .collect();
+        json!({
+            "name": "weapon",
+            "version": env!("CARGO_PKG_VERSION"),
+            "root": self.cfg.root,
+            "capabilities": reg.len(),
+            "kinds": kinds,
+            "modes": {
+                "introspect": self.cfg.modes.introspect,
+                "orchestrate": self.cfg.modes.orchestrate,
+                "exec": self.cfg.exec_allowed(),
+            },
+            "federation": self.cfg.federation,
+        })
+    }
+
+    pub async fn list_json(&self, filter: Filter) -> Value {
+        let reg = self.registry().await;
+        let items = reg.list(&filter);
+        serde_json::to_value(items).unwrap_or(Value::Null)
+    }
+
+    pub async fn describe_json(&self, id: &str) -> Option<Value> {
+        let reg = self.registry().await;
+        reg.get(id).and_then(|c| serde_json::to_value(c).ok())
+    }
+
+    pub async fn invoke(&self, id: String, args: Vec<String>, caller: &str) -> Result<Value, String> {
+        if !self.cfg.modes.orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        self.audit.record("invoke", caller, json!({ "id": id, "args": args }));
+        let reg = self.registry().await;
+        let id2 = id.clone();
+        let result = tokio::task::spawn_blocking(move || reg.invoke(&id2, &args))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        serde_json::to_value(result).map_err(|e| e.to_string())
+    }
+
+    pub async fn rhai(&self, script: String, caller: &str) -> Result<String, String> {
+        if !self.cfg.modes.orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        let reg = self.registry().await;
+        let cfg = self.cfg.clone();
+        let audit = self.audit.clone();
+        let caller = caller.to_string();
+        tokio::task::spawn_blocking(move || {
+            weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, &caller)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+    }
+
+    pub async fn exec(&self, command: String, token: &str, caller: &str) -> Result<Value, String> {
+        if !self.cfg.exec_allowed() {
+            return Err("exec mode is disabled (set modes.exec and an exec token)".into());
+        }
+        if token.is_empty() || token != self.cfg.exec_token {
+            return Err("invalid or missing exec token".into());
+        }
+        self.audit.record("exec", caller, json!({ "command": command }));
+        let root = self.cfg.root.clone();
+        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        serde_json::to_value(result).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weapon_core::Modes;
+
+    fn empty_root() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("weapon-app-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn state_with(modes: Modes, exec_token: &str) -> AppState {
+        AppState::new(Config {
+            root: empty_root(),
+            modes,
+            exec_token: exec_token.into(),
+            ..Config::default()
+        })
+    }
+
+    #[tokio::test]
+    async fn orchestrate_disabled_blocks_invoke_and_rhai() {
+        let s = state_with(Modes { introspect: true, orchestrate: false, exec: false }, "");
+        assert!(s.invoke("x".into(), vec![], "t").await.is_err());
+        assert!(s.rhai("count()".into(), "t").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn exec_disabled_and_bad_token_and_success() {
+        // disabled
+        let s = state_with(Modes { introspect: true, orchestrate: true, exec: false }, "");
+        assert!(s.exec("echo x".into(), "", "t").await.is_err());
+        // enabled but wrong token
+        let s = state_with(Modes { introspect: true, orchestrate: true, exec: true }, "secret");
+        assert!(s.exec("echo x".into(), "wrong", "t").await.is_err());
+        // enabled, right token
+        let ok = s.exec("printf ok".into(), "secret", "t").await.unwrap();
+        assert_eq!(ok["stdout"], "ok");
+    }
+
+    #[tokio::test]
+    async fn invoke_and_rhai_and_describe_happy_paths() {
+        let dir = empty_root();
+        std::fs::write(dir.join("justfile"), "hello:\n\techo hi\n").unwrap();
+        let s = AppState::new(Config { root: dir, ..Config::default() });
+        let n = s.rediscover().await;
+        assert!(n >= 1);
+        let out = s.rhai("count()".into(), "t").await.unwrap();
+        assert!(out.parse::<i64>().unwrap() >= 1);
+        assert!(s.describe_json("does-not-exist").await.is_none());
+        // invoke an unknown id surfaces an error through the orchestrate path
+        assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
+    }
+}

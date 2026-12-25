@@ -1,0 +1,23 @@
+# weapon
+
+> Weaponize a local dev workspace: discover every capability under a dev tree
+> and re-expose it over MCP and an OpenAPI/Swagger API. Pure Rust, extensible
+> with Rhai. 100% coverage, criterion benchmarks and Lean4 proofs from day one.
+
+## What it is
+- Read-only discovery of capabilities under a workspace: just recipes, Cargo
+  binaries, scripts, and federated MCP servers (majordomus, algoglyph).
+- Three surfaces over one core: a CLI, an MCP stdio server, and an HTTP API with
+  Swagger UI (`/swagger`, `/openapi.json`).
+- A Rhai pipeline engine to compose capabilities.
+
+## Safety
+- Loopback bind by default. Introspection and orchestration on; arbitrary `exec`
+  off unless explicitly enabled and protected by a token. Every invocation and
+  exec is written to an append-only audit log. The exec gate is proven in Lean4.
+- Intended for use on your own authorized workspace.
+
+## Links
+- Source: https://github.com/korczis/weapon
+- Site: https://korczis.github.io/weapon/
+- Federated: https://github.com/korczis/prismatic-majordomus , https://github.com/korczis/algoglyph

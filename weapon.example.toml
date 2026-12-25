@@ -1,0 +1,36 @@
+# weapon configuration — copy to weapon.toml and adjust.
+# Every value can be overridden by a WEAPON_* environment variable.
+
+# Workspace root to weaponize. `~` is expanded. Override: WEAPON_ROOT
+root = "~/dev"
+
+# Vendored submodules are scanned in addition to `root`.
+modules_dir = "modules"
+
+# HTTP bind address. Keep it on loopback. Override: WEAPON_BIND
+bind = "127.0.0.1:8787"
+
+# Maximum directory depth for discovery. Override: WEAPON_MAX_DEPTH
+max_depth = 4
+
+# Append-only audit log for every invocation and exec.
+audit_log = ".weapon/audit.jsonl"
+
+# Rhai pipeline scripts.
+rhai_dir = ".weapon/scripts"
+
+[modes]
+introspect = true    # discover + describe (always safe)
+orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
+exec = false         # arbitrary command execution — off by default
+
+# Exec also needs a non-empty token, supplied out of band.
+# Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
+# exec_token = ""
+
+# Federated MCP endpoints advertised alongside local capabilities.
+# Point this at a running Majordomus server (see `majordomus serve ensure`).
+[[federation]]
+name = "majordomus"
+url = "http://127.0.0.1:51572/mcp"
+description = "Majordomus supervisory control layer (MCP over HTTP)"

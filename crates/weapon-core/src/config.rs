@@ -1,0 +1,273 @@
+//! Runtime configuration.
+//!
+//! Resolution order: built-in defaults -> optional TOML file -> environment
+//! overrides. Exec mode is off by default and must be turned on explicitly.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+/// Which exposure modes the server offers.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Modes {
+    /// Read-only introspection: discover and describe capabilities.
+    pub introspect: bool,
+    /// Orchestration: invoke discovered capabilities and run Rhai pipelines.
+    pub orchestrate: bool,
+    /// Arbitrary command execution. Off by default; requires a token.
+    pub exec: bool,
+}
+
+impl Default for Modes {
+    fn default() -> Self {
+        Self { introspect: true, orchestrate: true, exec: false }
+    }
+}
+
+/// A federated MCP endpoint (e.g. a running Majordomus server) that weapon
+/// advertises alongside locally discovered capabilities.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteMcp {
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// Full configuration.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    /// Workspace root to weaponize.
+    pub root: PathBuf,
+    /// Directory holding vendored submodules (scanned in addition to `root`).
+    pub modules_dir: PathBuf,
+    /// HTTP bind address. Keep it on loopback unless you know what you are doing.
+    pub bind: String,
+    /// Enabled exposure modes.
+    pub modes: Modes,
+    /// JSONL audit log path (relative paths resolve against the current dir).
+    pub audit_log: PathBuf,
+    /// Directory of Rhai pipeline scripts.
+    pub rhai_dir: PathBuf,
+    /// Maximum directory depth for discovery.
+    pub max_depth: usize,
+    /// Token required to use exec mode over HTTP (empty means exec stays off).
+    #[serde(default)]
+    pub exec_token: String,
+    /// Federated MCP endpoints.
+    #[serde(default)]
+    pub federation: Vec<RemoteMcp>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            root: home_dir().join("dev"),
+            modules_dir: PathBuf::from("modules"),
+            bind: "127.0.0.1:8787".into(),
+            modes: Modes::default(),
+            audit_log: PathBuf::from(".weapon/audit.jsonl"),
+            rhai_dir: PathBuf::from(".weapon/scripts"),
+            max_depth: 4,
+            exec_token: String::new(),
+            federation: Vec::new(),
+        }
+    }
+}
+
+impl Config {
+    /// Load configuration from an optional TOML file, then apply environment
+    /// overrides. A missing file is not an error.
+    pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
+        let mut cfg = match path {
+            Some(p) if p.exists() => {
+                let text = std::fs::read_to_string(p)?;
+                toml::from_str(&text)?
+            }
+            _ => Config::default(),
+        };
+        cfg.apply_env();
+        cfg.root = expand_tilde(&cfg.root);
+        Ok(cfg)
+    }
+
+    /// Apply `WEAPON_*` environment overrides in place.
+    pub fn apply_env(&mut self) {
+        if let Ok(v) = std::env::var("WEAPON_ROOT") {
+            self.root = PathBuf::from(v);
+        }
+        if let Ok(v) = std::env::var("WEAPON_BIND") {
+            self.bind = v;
+        }
+        if let Ok(v) = std::env::var("WEAPON_MODULES_DIR") {
+            self.modules_dir = PathBuf::from(v);
+        }
+        if env_flag("WEAPON_EXEC") {
+            self.modes.exec = true;
+        }
+        if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
+            self.exec_token = v;
+        }
+        if let Ok(v) = std::env::var("WEAPON_MAX_DEPTH") {
+            if let Ok(n) = v.parse() {
+                self.max_depth = n;
+            }
+        }
+    }
+
+    /// True when exec mode is both enabled and protected by a non-empty token.
+    pub fn exec_allowed(&self) -> bool {
+        self.modes.exec && !self.exec_token.is_empty()
+    }
+}
+
+fn env_flag(key: &str) -> bool {
+    matches!(
+        std::env::var(key).ok().as_deref(),
+        Some("1") | Some("true") | Some("yes") | Some("on")
+    )
+}
+
+/// Best-effort home directory from the environment (no extra dependency).
+pub fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Expand a leading `~` to the home directory.
+pub fn expand_tilde(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix("~/") {
+        return home_dir().join(rest);
+    }
+    if s == "~" {
+        return home_dir();
+    }
+    p.to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_are_safe() {
+        let cfg = Config::default();
+        assert!(cfg.modes.introspect);
+        assert!(cfg.modes.orchestrate);
+        assert!(!cfg.modes.exec, "exec must be off by default");
+        assert!(!cfg.exec_allowed(), "exec without a token is not allowed");
+        assert!(cfg.bind.starts_with("127.0.0.1"), "default bind must be loopback");
+    }
+
+    #[test]
+    fn tilde_expands() {
+        let got = expand_tilde(Path::new("~/dev"));
+        assert_eq!(got, home_dir().join("dev"));
+    }
+
+    #[test]
+    fn exec_needs_token() {
+        let mut cfg = Config::default();
+        cfg.modes.exec = true;
+        assert!(!cfg.exec_allowed());
+        cfg.exec_token = "secret".into();
+        assert!(cfg.exec_allowed());
+    }
+
+    // Env mutation is process-global; serialize the tests that touch it.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn env_overrides_apply() {
+        let _g = ENV_LOCK.lock().unwrap();
+        std::env::set_var("WEAPON_ROOT", "/tmp/wr");
+        std::env::set_var("WEAPON_BIND", "0.0.0.0:9");
+        std::env::set_var("WEAPON_MODULES_DIR", "mods");
+        std::env::set_var("WEAPON_EXEC", "yes");
+        std::env::set_var("WEAPON_EXEC_TOKEN", "tok");
+        std::env::set_var("WEAPON_MAX_DEPTH", "7");
+        let mut cfg = Config::default();
+        cfg.apply_env();
+        assert_eq!(cfg.root, PathBuf::from("/tmp/wr"));
+        assert_eq!(cfg.bind, "0.0.0.0:9");
+        assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
+        assert!(cfg.modes.exec);
+        assert_eq!(cfg.exec_token, "tok");
+        assert_eq!(cfg.max_depth, 7);
+        assert!(cfg.exec_allowed());
+        for k in ["WEAPON_ROOT", "WEAPON_BIND", "WEAPON_MODULES_DIR", "WEAPON_EXEC", "WEAPON_EXEC_TOKEN", "WEAPON_MAX_DEPTH"] {
+            std::env::remove_var(k);
+        }
+    }
+
+    #[test]
+    fn env_flag_variants() {
+        let _g = ENV_LOCK.lock().unwrap();
+        for v in ["1", "true", "yes", "on"] {
+            std::env::set_var("WEAPON_FLAG_TEST", v);
+            assert!(env_flag("WEAPON_FLAG_TEST"), "{v} should be truthy");
+        }
+        std::env::set_var("WEAPON_FLAG_TEST", "off");
+        assert!(!env_flag("WEAPON_FLAG_TEST"));
+        std::env::remove_var("WEAPON_FLAG_TEST");
+        assert!(!env_flag("WEAPON_FLAG_TEST"));
+        // A bad numeric max depth is ignored.
+        std::env::set_var("WEAPON_MAX_DEPTH", "not-a-number");
+        let mut cfg = Config::default();
+        let before = cfg.max_depth;
+        cfg.apply_env();
+        assert_eq!(cfg.max_depth, before);
+        std::env::remove_var("WEAPON_MAX_DEPTH");
+    }
+
+    #[test]
+    fn load_missing_file_falls_back_to_default() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let cfg = Config::load(Some(Path::new("/nonexistent/weapon.toml"))).unwrap();
+        assert!(cfg.modes.introspect);
+        let cfg2 = Config::load(None).unwrap();
+        assert!(cfg2.modes.orchestrate);
+    }
+
+    #[test]
+    fn load_reads_toml_file() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let p = std::env::temp_dir().join(format!("weapon-cfg-{}.toml", std::process::id()));
+        std::fs::write(
+            &p,
+            "root = \"~/work\"\nbind = \"127.0.0.1:1234\"\n[modes]\nexec = true\n",
+        )
+        .unwrap();
+        let cfg = Config::load(Some(&p)).unwrap();
+        assert_eq!(cfg.bind, "127.0.0.1:1234");
+        assert!(cfg.modes.exec);
+        assert_eq!(cfg.root, home_dir().join("work"));
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn home_dir_uses_env() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let saved_home = std::env::var_os("HOME");
+        let saved_profile = std::env::var_os("USERPROFILE");
+        std::env::set_var("HOME", "/home/weaponeer");
+        assert_eq!(home_dir(), PathBuf::from("/home/weaponeer"));
+        assert_eq!(expand_tilde(Path::new("~")), PathBuf::from("/home/weaponeer"));
+        // Fallback when neither variable is set.
+        std::env::remove_var("HOME");
+        std::env::remove_var("USERPROFILE");
+        assert_eq!(home_dir(), PathBuf::from("."));
+        match saved_home {
+            Some(v) => std::env::set_var("HOME", v),
+            None => std::env::remove_var("HOME"),
+        }
+        if let Some(v) = saved_profile {
+            std::env::set_var("USERPROFILE", v);
+        }
+    }
+}

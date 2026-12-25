@@ -1,0 +1,5 @@
+name = "weapon"
+defaultTargets = ["Weapon"]
+
+[[lean_lib]]
+name = "Weapon"

@@ -1,0 +1,121 @@
+//! Hand-built OpenAPI 3.0 document plus a dependency-free Swagger UI page.
+//!
+//! Building the spec as JSON avoids a build-time asset download, so the crate
+//! compiles offline and from a public registry without surprises.
+
+use serde_json::{json, Value};
+
+pub fn document(version: &str) -> Value {
+    json!({
+        "openapi": "3.0.3",
+        "info": {
+            "title": "weapon",
+            "version": version,
+            "description": "Weaponize a local dev workspace: discover every capability and re-expose it over MCP and HTTP. Pure Rust, extensible with Rhai.",
+            "license": { "name": "MIT" }
+        },
+        "paths": {
+            "/healthz": {
+                "get": { "summary": "Liveness probe", "responses": { "200": { "description": "ok" } } }
+            },
+            "/summary": {
+                "get": {
+                    "summary": "Workspace summary: counts per capability kind and active modes",
+                    "responses": { "200": { "description": "summary", "content": { "application/json": {} } } }
+                }
+            },
+            "/discover": {
+                "post": {
+                    "summary": "Re-run discovery and return the new capability count",
+                    "responses": { "200": { "description": "discovered" } }
+                }
+            },
+            "/capabilities": {
+                "get": {
+                    "summary": "List capabilities",
+                    "parameters": [
+                        { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "substring over id/name/description" },
+                        { "name": "kind", "in": "query", "schema": { "type": "string" } },
+                        { "name": "tag", "in": "query", "schema": { "type": "string" } }
+                    ],
+                    "responses": { "200": { "description": "array of capabilities" } }
+                }
+            },
+            "/capabilities/{id}": {
+                "get": {
+                    "summary": "Describe one capability",
+                    "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
+                    "responses": { "200": { "description": "capability" }, "404": { "description": "unknown id" } }
+                }
+            },
+            "/invoke": {
+                "post": {
+                    "summary": "Invoke a capability (orchestrate mode)",
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": {
+                            "id": { "type": "string" },
+                            "args": { "type": "array", "items": { "type": "string" } }
+                        }
+                    } } } },
+                    "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled or failed" } }
+                }
+            },
+            "/rhai": {
+                "post": {
+                    "summary": "Run a Rhai pipeline (orchestrate mode)",
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
+                        "type": "object",
+                        "required": ["script"],
+                        "properties": { "script": { "type": "string" } }
+                    } } } },
+                    "responses": { "200": { "description": "script result" }, "400": { "description": "disabled or failed" } }
+                }
+            },
+            "/exec": {
+                "post": {
+                    "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
+                    "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
+                        "type": "object",
+                        "required": ["command"],
+                        "properties": { "command": { "type": "string" } }
+                    } } } },
+                    "responses": { "200": { "description": "exec result" }, "403": { "description": "disabled or bad token" } }
+                }
+            }
+        }
+    })
+}
+
+pub const SWAGGER_HTML: &str = r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>weapon — Swagger UI</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui" });
+  </script>
+</body>
+</html>"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn document_is_valid_shape() {
+        let doc = document("0.1.0");
+        assert_eq!(doc["openapi"], "3.0.3");
+        assert_eq!(doc["info"]["version"], "0.1.0");
+        assert!(doc["paths"]["/capabilities"].is_object());
+        assert!(doc["paths"]["/invoke"]["post"].is_object());
+    }
+}
