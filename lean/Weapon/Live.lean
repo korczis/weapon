@@ -1,8 +1,9 @@
 /-
-  Who may open the editor's socket.
+  Which web page may talk to the server.
 
-  A web page can open a WebSocket to any address, and the browser's same-origin policy does not
-  stop it. `crates/weapon/src/live.rs` therefore decides by the `Origin` header itself. The model
+  A page can send a request, or open a WebSocket, to any address, loopback included.
+  `crates/weapon/src/door.rs` therefore decides by the `Origin` header before any route runs; only
+  `/live` has a list of other origins, everywhere else `listed` is empty. The model
   below mirrors `welcome`; the unit tests of that file check the same facts on the real code.
 -/
 
