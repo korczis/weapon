@@ -35,6 +35,11 @@ const ok = (msg) => console.log(`  ok  ${msg}`);
 async function waitForCommit() {
   if (!SHA) { console.log('  --  GITHUB_SHA unset: not gating on the served commit'); return; }
   const deadline = Date.now() + WAIT_SECONDS * 1000;
+  // Remember why each attempt did not match, so a timeout names its cause instead
+  // of hanging silently: a swallowed fetch error (e.g. the runner node's missing CA
+  // store throwing UNABLE_TO_GET_ISSUER_CERT_LOCALLY) is what made earlier runs look
+  // like CDN lag when production was already serving the commit.
+  let last = 'no attempt completed';
   for (let attempt = 1; ; attempt++) {
     try {
       // Bust per attempt: a constant key lets the Pages CDN cache the first
@@ -46,9 +51,14 @@ async function waitForCommit() {
       if (res.ok) {
         const { commit } = await res.json();
         if (commit === SHA) { ok(`production serves ${SHA} (attempt ${attempt})`); return; }
+        last = `served ${commit || '(no commit field)'} , want ${SHA}`;
+      } else {
+        last = `HTTP ${res.status} for data/build.json`;
       }
-    } catch { /* retry */ }
-    if (Date.now() > deadline) fail(`production did not serve ${SHA} within ${WAIT_SECONDS}s`);
+    } catch (e) { last = `fetch threw: ${e.cause?.code || e.code || e.message}`; }
+    if (Date.now() > deadline) {
+      fail(`production did not serve ${SHA} within ${WAIT_SECONDS}s (last: ${last})`);
+    }
     await new Promise((r) => setTimeout(r, 15000));
   }
 }
