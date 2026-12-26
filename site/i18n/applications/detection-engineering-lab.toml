@@ -1,0 +1,63 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "partial"
+use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding"]
+
+title = { en = "Detection-engineering lab for living-off-the-land", cs = "Laboratoř detekčního inženýrství pro living-off-the-land" }
+about = { en = "A detection team builds signature-independent coverage for an adversary who abuses the team's own just, cargo and scripts, where there is no foreign binary to hash. weapon indexes exactly those capabilities and models their use — and it does not ship the rules; it shows the method.", cs = "Detekční tým staví na signatuře nezávislé pokrytí pro protivníka, který zneužívá vlastní just, cargo a skripty týmu, kde není žádná cizí binárka k zahashování. weapon indexuje přesně tyto schopnosti a modeluje jejich použití — a nedodává pravidla; ukazuje metodu." }
+
+[context]
+en = '''
+A detection team has to cover living-off-the-land: the adversary uses what is already on the host — the team's own `just` recipes, `cargo`, the build scripts — so there is no foreign binary to fingerprint and no payload to hash. Signature-based detection is blind here by construction, because the malicious run and the legitimate build are the same binary invoked with different intent. The coverage has to be built against behavior, which means the team first needs an exact inventory of the behavior its own tooling makes possible.
+'''
+cs = '''
+Detekční tým musí pokrýt living-off-the-land: protivník používá to, co už na hostiteli je — vlastní recepty `just`, `cargo`, buildovací skripty — takže není žádná cizí binárka k otisknutí a žádný payload k zahashování. Detekce založená na signaturách je zde slepá už konstrukcí, protože škodlivý běh a legitimní build jsou táž binárka vyvolaná s různým úmyslem. Pokrytí se musí stavět proti chování, což znamená, že tým nejdřív potřebuje přesnou inventuru chování, které jeho vlastní nástroje umožňují.
+'''
+
+[fits]
+en = '''
+It fits when you want signature-independent coverage of the team's own tooling and a way to derive detections from the recon method, not from a hash list. weapon reads the host's file-sourced capability read-only [read-only discovery](topic:read-only-discovery) and classifies each entry, turning the [workspace attack surface](topic:workspace-attack-surface) into the behavior set a detection must cover. You compose the candidate adversary activity as a [Rhai pipeline](topic:rhai-pipelines), map each step to a technique id, and reproduce any finding on your own hardware from the recorded steps. It fits a team that treats the `just`/`cargo`/script layer as a catalog of living-off-the-land primitives to be covered [@lolbas] [@gtfobins].
+'''
+cs = '''
+Hodí se, když chcete na signatuře nezávislé pokrytí vlastních nástrojů týmu a způsob, jak odvodit detekce z metody reconu, ne ze seznamu hashů. weapon čte souborovou schopnost hostitele read-only [read-only discovery](topic:read-only-discovery) a každou položku klasifikuje, čímž mění [útočnou plochu workspace](topic:workspace-attack-surface) na množinu chování, kterou musí detekce pokrýt. Kandidátskou aktivitu protivníka skládáte jako [pipeline v Rhai](topic:rhai-pipelines), každý krok mapujete na id techniky a jakýkoli nález reprodukujete na vlastním železe ze zaznamenaných kroků. Hodí se týmu, který k vrstvě `just`/`cargo`/skripty přistupuje jako ke katalogu living-off-the-land primitiv k pokrytí [@lolbas] [@gtfobins].
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when you need a shipped detection product: weapon has no SIEM, no rule pack and no threshold tuner — the detections are a method and a demonstration you translate into your own stack. It does not fit as a payload-hashing or antivirus layer, which is useless against this threat anyway, and weapon does not attempt it. It is for authorized systems only. And its record is not yet a tamper-evident one: the [audit log](topic:audit-log) is append-only but not fail-closed — a refused attempt is unlogged and a failed write is not fatal (finding F5) — so treat it as a reproducibility aid, not as forensic evidence.
+'''
+cs = '''
+Nehodí se, když potřebujete dodaný detekční produkt: weapon nemá SIEM, nemá balík pravidel ani laděč prahů — detekce jsou metoda a ukázka, kterou přeložíte do vlastního stacku. Nehodí se jako vrstva hashování payloadů nebo antivirus, což je proti této hrozbě stejně k ničemu, a weapon se o to nepokouší. Je určen jen pro autorizované systémy. A jeho záznam zatím není odolný vůči neoprávněné změně: [auditní log](topic:audit-log) je append-only, ale ne fail-closed — odmítnutý pokus se nezaznamená a neúspěšný zápis není fatální (nález F5) — berte jej tedy jako pomůcku k reprodukovatelnosti, ne jako forenzní důkaz.
+'''
+
+[abstract]
+en = '''
+Detection for living-off-the-land cannot start from a signature, because the attacker's tool is the defender's build system. This application starts from an inventory instead: weapon reads the team's own capability and turns it into the behavior set a detection must cover, mapped to ATT&CK so each candidate detection names the technique it answers. It states the deliverable honestly — a method and a worked demonstration, reproducible on the team's hardware, not an installed rule pack — and names the base-rate reality that any behavioral detection on a build host must survive.
+'''
+cs = '''
+Detekce pro living-off-the-land nemůže vycházet ze signatury, protože útočníkovým nástrojem je buildovací systém obránce. Tato aplikace vychází místo toho z inventury: weapon přečte vlastní schopnost týmu a promění ji na množinu chování, kterou musí detekce pokrýt, zmapovanou na ATT&CK tak, aby každá kandidátská detekce pojmenovala techniku, na niž odpovídá. Uvádí výstup poctivě — metodu a propracovanou ukázku, reprodukovatelnou na železe týmu, ne instalovaný balík pravidel — a pojmenovává realitu základní míry (base rate), kterou musí každá behaviorální detekce na buildovacím hostiteli přežít.
+'''
+
+[[sections]]
+id = "why-hashes-fail-here"
+title = { en = "Why hashes fail here", cs = "Proč zde hashe selhávají" }
+[sections.text]
+en = '''
+On a developer host the malicious invocation and the legitimate one share a binary, a path and often a user, so a hash, a signature or an allow-list of executables cannot separate them. What separates them is behavior: which interpreter was driven, with what arguments, to reach what [@t1059]. weapon indexes exactly that layer — the `just` recipes [@just], the scripts, the declared binaries — and classifies each as a discovery or execution primitive [@t1083] [@t1518], so the detection target is a sequence of behaviors, not an artifact. This is the ground a behavioral detection stands on, and it is the ground weapon is built to describe precisely.
+'''
+cs = '''
+Na vývojářském hostiteli sdílí škodlivé a legitimní vyvolání binárku, cestu a často i uživatele, takže hash, signatura ani allow-list spustitelných souborů je neoddělí. Odděluje je chování: který interpret byl řízen, s jakými argumenty, aby dosáhl čeho [@t1059]. weapon indexuje přesně tuto vrstvu — recepty `just` [@just], skripty, deklarované binárky — a každou klasifikuje jako průzkumové nebo spouštěcí primitivum [@t1083] [@t1518], takže cílem detekce je posloupnost chování, ne artefakt. To je půda, na níž behaviorální detekce stojí, a je to půda, kterou je weapon stavěn přesně popsat.
+'''
+
+[[sections]]
+id = "what-weapon-gives"
+title = { en = "What weapon gives a detection team", cs = "Co weapon dává detekčnímu týmu" }
+[sections.text]
+en = '''
+weapon gives the behavior set, the technique mapping and a reproducible demonstration; it does not give you coverage in your SIEM. The translation into a query, a data source and a false-positive budget is the team's, and the base-rate fallacy sets the bar: on a busy build host, a detection with a high true-positive rate can still be dominated by false alarms, so the number that matters is the one measured on your telemetry, not the demo's [@axelsson]. Every candidate carries its ATT&CK id and a re-runnable pipeline, so a disputed finding is reproduced from the recorded steps rather than argued. State the output as a derived, mapped method with a demo; do not let it borrow the authority of a shipped rule pack.
+'''
+cs = '''
+weapon dává množinu chování, mapování na techniky a reprodukovatelnou ukázku; nedává vám pokrytí ve vašem SIEMu. Překlad do dotazu, zdroje dat a rozpočtu falešných poplachů je na týmu a laťku nastavuje klam základní míry: na vytíženém buildovacím hostiteli může i detekci s vysokou mírou pravých pozitiv stále převládnout falešné poplachy, takže číslo, na kterém záleží, je to změřené na vaší telemetrii, ne z ukázky [@axelsson]. Každý kandidát nese své id ATT&CK a znovuspustitelnou pipeline, takže sporný nález se reprodukuje ze zaznamenaných kroků, ne hádá. Výstup uvádějte jako odvozenou, zmapovanou metodu s ukázkou; nenechte ho půjčovat si autoritu dodaného balíku pravidel.
+'''

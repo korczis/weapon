@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "triage"
+audience = "dfir"
+status = "shipped"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Read a live host before you touch it", cs = "Přečíst živého hostitele, než se ho dotknete" }
+about = { en = "Containment destroys volatile state and warns whoever is on the box. A read-only pre-assessment establishes what a host exposes without mutating evidence or tipping an attacker — and this page names the one component that is not pure reading.", cs = "Zadržení zničí volatilní stav a varuje toho, kdo je na stroji. Posouzení před zásahem jen pro čtení zjistí, co hostitel vystavuje, aniž by měnilo důkazy nebo varovalo útočníka — a tato stránka pojmenuje tu jednu komponentu, která není čisté čtení." }
+
+[situation]
+en = '''
+Before containment you have a window where the host is still live and still watched by whoever is on it. Pulling the network or killing processes destroys volatile state and tells the intruder they are seen. You want the facts a containment decision needs — what this box can do, what it exposes — bought without writing to it and without a signal an attacker on the box could notice [@t1083].
+'''
+cs = '''
+Před zadržením máte okno, kdy je hostitel ještě živý a ještě sledovaný tím, kdo je na něm. Odpojení sítě nebo zabití procesů zničí volatilní stav a řekne vetřelci, že je vidět. Chcete fakta, která rozhodnutí o zadržení potřebuje — co tento stroj umí, co vystavuje — získaná bez zápisu do něj a bez signálu, kterého by si útočník na stroji mohl všimnout [@t1083].
+'''
+
+[outcome]
+en = '''
+weapon's reading surface is built for exactly this. The server binds [loopback only](src:crates/weapon/src/http.rs) and offers [introspection](topic:mcp-server) first; [exec is off](topic:exec-gate) by default, so nothing arbitrary runs; [file-source discovery](topic:read-only-discovery) parses capabilities without invoking them. The whole pre-assessment is a sequence of reads against local files, producing the same inventory a louder tool would, with no packet leaving the host and no capability executed [@t1083].
+'''
+cs = '''
+Čtecí povrch weaponu je postavený přesně na tohle. Server se váže [jen na loopback](src:crates/weapon/src/http.rs) a nabízí nejprve [introspekci](topic:mcp-server); [exec je vypnutý](topic:exec-gate) ve výchozím stavu, takže nic libovolného neběží; [objevování ze souborových zdrojů](topic:read-only-discovery) parsuje schopnosti, aniž by je volalo. Celé posouzení před zásahem je sled čtení nad lokálními soubory, který vyprodukuje tentýž inventář jako hlučnější nástroj, přičemž žádný paket neopustí hostitele a žádná schopnost se nespustí [@t1083].
+'''
+
+[boundary]
+en = '''
+weapon reads; it does not stay quiet by magic, and one path is not pure reading. [Native plugins](topic:native-plugins) are loaded with `dlopen`, which runs the shared object's initializers the moment it is mapped [@dlopen] — so loading a plugin is code execution, not discovery, and weapon loads one only on explicit opt-in, never during a scan. Keep plugins off for a pre-assessment. weapon also does **not** acquire evidence, snapshot memory, or contain the host; it establishes reachability read-only and leaves acquisition and containment to your DFIR tooling and process [@saltzer].
+'''
+cs = '''
+weapon čte; tiše nezůstává kouzlem a jedna cesta není čisté čtení. [Nativní pluginy](topic:native-plugins) se nahrávají přes `dlopen`, který spustí inicializátory sdíleného objektu v okamžiku, kdy se namapuje [@dlopen] — nahrání pluginu je tedy spuštění kódu, ne objevování, a weapon ho nahraje jen po výslovném souhlasu, nikdy během skenu. Pro posouzení před zásahem nechte pluginy vypnuté. weapon také **nezabírá** důkazy, nedělá snímek paměti ani nezadržuje hostitele; zjistí dosažitelnost jen pro čtení a sběr důkazů i zadržení nechává na vašich DFIR nástrojích a postupu [@saltzer].
+'''
+
+[abstract]
+en = '''
+A compromise assessment has an awkward ordering problem: you must learn what a host is before you decide how to contain it, but the obvious ways to learn — running tools, opening connections, executing binaries — are exactly the actions that mutate evidence and tip an adversary. weapon's reading surface resolves the tension by doing the learning as parsing. It binds loopback, ships [exec off](topic:exec-gate), and discovers capabilities by reading files, not running them. The one exception is explicit, and this page names it so a responder keeps it switched off when silence matters.
+'''
+cs = '''
+Posouzení kompromitace má nepříjemný problém pořadí: musíte zjistit, co hostitel je, než se rozhodnete, jak ho zadržet, ale zřejmé způsoby, jak to zjistit — spouštět nástroje, otevírat spojení, spouštět binárky — jsou přesně ty akce, které mění důkazy a varují protivníka. Čtecí povrch weaponu to napětí řeší tím, že zjišťování dělá parsováním. Váže se na loopback, dodává se s [vypnutým exec](topic:exec-gate) a schopnosti objevuje čtením souborů, ne jejich spouštěním. Ta jediná výjimka je explicitní a tato stránka ji pojmenuje, aby ji responder nechal vypnutou, když na tichosti záleží.
+'''
+
+[[sections]]
+id = "reading-not-running"
+title = { en = "Why reading, not running", cs = "Proč čtení, ne spouštění" }
+[sections.text]
+en = '''
+Every active probe is a trade: a fact bought with a side effect. Running a binary to see what it does changes timestamps and may trip a watcher; opening a socket announces you. [Discovery](topic:read-only-discovery) buys the same facts by parsing the file sources — recipes, scripts, manifests — so the side effect is a read, which on most hosts is invisible and non-mutating [@t1083]. The principle is least privilege over the assessment itself: take the smallest action that yields the fact [@saltzer].
+'''
+cs = '''
+Každá aktivní sonda je výměna: fakt koupený vedlejším účinkem. Spuštění binárky, aby se vidělo, co dělá, mění časová razítka a může spustit hlídač; otevření socketu vás ohlásí. [Objevování](topic:read-only-discovery) kupuje tatáž fakta parsováním souborových zdrojů — receptů, skriptů, manifestů — takže vedlejším účinkem je čtení, které je na většině hostitelů neviditelné a nemění stav [@t1083]. Zásadou je nejmenší oprávnění nad samotným posouzením: udělejte nejmenší akci, která fakt vydá [@saltzer].
+'''
+
+[[sections]]
+id = "closed-defaults"
+title = { en = "Loopback and exec-off are the defaults", cs = "Loopback a vypnutý exec jsou výchozí" }
+[sections.text]
+en = '''
+Two defaults keep the surface quiet. The server [binds loopback](src:crates/weapon/src/http.rs), so nothing it offers is reachable from the network it sits on — no listening port an attacker on an adjacent host could find. And [exec is off](topic:exec-gate): the arbitrary-command power is absent unless a flag and a token turn it on, so an accidental or hostile call cannot run a shell. Neither default is a wall you must build; both ship closed, which is the point — the quiet state is the one you get without doing anything.
+'''
+cs = '''
+Povrch udržují tichý dvě výchozí nastavení. Server se [váže na loopback](src:crates/weapon/src/http.rs), takže nic, co nabízí, není dosažitelné ze sítě, ve které sedí — žádný naslouchající port, který by útočník na sousedním hostiteli našel. A [exec je vypnutý](topic:exec-gate): pravomoc spustit libovolný příkaz chybí, dokud ji nezapne přepínač a token, takže náhodné nebo nepřátelské volání nemůže spustit shell. Ani jedno výchozí nastavení není zeď, kterou musíte postavit; obě se dodávají zavřená, což je ten smysl — tichý stav je ten, který dostanete, aniž cokoli uděláte.
+'''
+
+[[sections]]
+id = "the-executing-path"
+title = { en = "The one path that executes", cs = "Jediná cesta, která spouští" }
+[sections.text]
+en = '''
+[Native plugins](topic:native-plugins) break the reading model on purpose. Loading a shared object with `dlopen` runs its constructors as it is mapped, before you call anything in it [@dlopen]; the act of loading is the act of executing. weapon therefore treats a plugin as opt-in code execution, loaded only when you ask, and never pulled in by a discovery scan. For a pre-assessment that must not mutate the host, leave plugins unloaded and the surface stays read-only in fact, not just in intent.
+'''
+cs = '''
+[Nativní pluginy](topic:native-plugins) záměrně porušují model čtení. Nahrání sdíleného objektu přes `dlopen` spustí jeho konstruktory při mapování, dříve než v něm cokoli zavoláte [@dlopen]; akt nahrání je akt spuštění. weapon proto považuje plugin za spuštění kódu podmíněné souhlasem, nahrané jen když si o to řeknete, a nikdy ne vtažené skenem objevování. Pro posouzení před zásahem, které nesmí měnit hostitele, nechte pluginy nenahrané a povrch zůstane jen pro čtení fakticky, ne jen v záměru.
+'''

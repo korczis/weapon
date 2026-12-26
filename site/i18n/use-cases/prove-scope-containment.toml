@@ -1,5 +1,5 @@
 # Use-case content. Grammar matches topics: every text is {en, cs};
-# [@key] cites references.toml; [text](topic:id) links a topic page.
+# cite references.toml by key; link a topic by its id.
 # Structured fields (category, audience, status, capabilities, applications)
 # are plain strings/lists the site type resolves. boundary is REQUIRED and
 # states plainly what weapon does and does not do here.
@@ -8,7 +8,7 @@ category = "assurance"
 audience = "assurance"
 status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest"]
+applications = ["authorized-external-pentest", "control-assurance-review"]
 
 title = { en = "Prove a scan stayed inside the signed scope", cs = "Dokázat, že sken nevybočil z podepsaného rozsahu" }
 about = { en = "An authorized scan that reaches an address outside the agreed ranges is a contract breach, and possibly a crime. weapon makes out-of-scope emission a property the type system refuses, not a rule an operator must remember — and names the one part of the evidence chain that is not fail-closed yet.", cs = "Autorizovaný sken, který zasáhne adresu mimo dohodnuté rozsahy, je porušení smlouvy a možná i trestný čin. weapon dělá z emise mimo rozsah vlastnost, kterou typový systém odmítne, ne pravidlo, které si operátor musí pamatovat — a pojmenuje tu část důkazního řetězce, která zatím není fail-closed." }
@@ -31,10 +31,10 @@ Každý vysílající sken je vázán na [`EgressPermit`](topic:scoped-recon), j
 
 [boundary]
 en = '''
-weapon does the containment and the proof: the permit, the Lean theorems, and the test that the ordinary path emits nothing. It does **not** yet give you a fail-closed, tamper-evident chain of custody — a refused attempt is not written to the [audit log](topic:audit-log), and an audit-write failure is not fatal (paper finding F5). Lean also federates masscan but does not proxy its calls in v0.1, so the live scan runs in the masscan server, and weapon's claim is over the emit path, not over a packet captured on the wire. Pair the audit log with the permit's type-level guarantee, which is the stronger half, and say which is which.
+weapon does the containment and the proof: the permit, the Lean theorems, and the test that the ordinary path emits nothing. It does **not** yet give you a fail-closed, tamper-evident chain of custody — a refused attempt is not written to the [audit log](topic:audit-log), and an audit-write failure is not fatal (paper finding F5). weapon can drive the masscan server live (`weapon call` / `weapon react`), but that server emits the packets; weapon's own guarantee is over its emit path — the permit — proven in Lean, not a capture of what crossed the wire, and it bounds what weapon itself would send rather than the scope the masscan server enforces on its own scan. Pair the audit log with the permit's type-level guarantee, which is the stronger half, and say which is which.
 '''
 cs = '''
-weapon dělá to zadržení a ten důkaz: permit, věty v Leanu a test, že obyčejná cesta nevyšle nic. **Nedává** zatím fail-closed, proti neoprávněné změně odolný řetězec správy důkazů — odmítnutý pokus se nezapíše do [auditního logu](topic:audit-log) a selhání zápisu auditu není fatální (nález F5 v paperu). weapon také federuje masscan, ale v0.1 neproxuje jeho volání, takže živý sken běží v serveru masscan a tvrzení weaponu je o cestě emise, ne o paketu zachyceném na drátě. Spárujte auditní log s typovou zárukou permitu, která je silnější polovinou, a řekněte, co je co.
+weapon dělá to zadržení a ten důkaz: permit, věty v Leanu a test, že obyčejná cesta nevyšle nic. **Nedává** zatím fail-closed, proti neoprávněné změně odolný řetězec správy důkazů — odmítnutý pokus se nezapíše do [auditního logu](topic:audit-log) a selhání zápisu auditu není fatální (nález F5 v paperu). weapon umí server masscan řídit živě (`weapon call` / `weapon react`), ale pakety vysílá ten server; vlastní záruka weaponu je nad jeho cestou emise — permit — dokázaná v Leanu, ne zachycení toho, co prošlo po drátě, a ohraničuje to, co by weapon sám odeslal, ne rozsah, který na svém skenu vynucuje server masscan. Spárujte auditní log s typovou zárukou permitu, která je silnější polovinou, a řekněte, co je co.
 '''
 
 [abstract]

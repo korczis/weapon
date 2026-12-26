@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "recon"
+audience = "dfir"
+status = "shipped"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Inventory what a host already hands an attacker", cs = "Inventarizovat, co hostitel útočníkovi už dává" }
+about = { en = "A developer host carries a pre-authored map of lateral movement — recipes, scripts and binaries the owners wrote. weapon reads that map read-only, the same enumeration an intruder performs, and records it as dated evidence of the surface.", cs = "Vývojářský hostitel nese předpřipravenou mapu laterálního pohybu — recepty, skripty a binárky, které napsali jeho vlastníci. weapon tuto mapu čte jen pro čtení, stejnou enumerací, jakou provede vetřelec, a zaznamená ji jako datovaný důkaz o povrchu." }
+
+[situation]
+en = '''
+A host in an authorized compromise assessment is first a question: what can anyone who reached it already do? A developer workstation answers badly. Its justfile names build and deploy steps, its PATH is full of living-off-the-land binaries [@lolbas], and its scripts wire them together [@gtfobins]. That list is a pre-authored route for lateral movement, written by the people who own the box, not by the intruder who landed on it.
+'''
+cs = '''
+Hostitel v autorizovaném posouzení kompromitace je nejprve otázka: co může udělat kdokoli, kdo se k němu dostal? Vývojářská pracovní stanice odpovídá špatně. Její justfile pojmenovává kroky buildu a nasazení, její PATH je plná binárek typu living-off-the-land [@lolbas] a její skripty je spojují dohromady [@gtfobins]. Ten seznam je předpřipravená trasa pro laterální pohyb, kterou napsali vlastníci stroje, ne vetřelec, který na něm přistál.
+'''
+
+[outcome]
+en = '''
+weapon indexes that reachability read-only. [Discovery](topic:read-only-discovery) walks the file sources — justfiles, script directories, manifests — and parses each into a [capability record](topic:capability-contract): a name, its arguments, its source path, never a run. The result is one [registry](src:crates/weapon-core/src/registry.rs) you can read and diff, the same enumeration an adversary performs by hand [@t1083] [@t1518], done once and recorded as a dated statement of what the host exposed.
+'''
+cs = '''
+weapon tuto dosažitelnost zaindexuje jen pro čtení. [Objevování](topic:read-only-discovery) projde souborové zdroje — justfily, adresáře skriptů, manifesty — a každý rozparsuje do [záznamu schopnosti](topic:capability-contract): jméno, jeho argumenty, jeho zdrojová cesta, nikdy spuštění. Výsledkem je jeden [registr](src:crates/weapon-core/src/registry.rs), který lze číst a diffovat, tatáž enumerace, jakou protivník provádí ručně [@t1083] [@t1518], provedená jednou a zaznamenaná jako datovaný výrok o tom, co hostitel vystavoval.
+'''
+
+[boundary]
+en = '''
+weapon enumerates; it does not touch. [File-source discovery](src:crates/weapon-core/src/discovery.rs) reads and parses — it never invokes a capability to learn what it is, so the inventory cannot itself move laterally. It also does **not** acquire the host, contain it, or judge whether a capability was abused; it tells you what was reachable, not what ran. For what ran you need the host's own logs — weapon's [audit log](topic:audit-log) records only invocations weapon itself brokered. Read the inventory as the blast radius a landed attacker inherited, not as the attack.
+'''
+cs = '''
+weapon enumeruje; nesahá na nic. [Objevování ze souborových zdrojů](src:crates/weapon-core/src/discovery.rs) čte a parsuje — nikdy nevolá schopnost, aby zjistilo, co je zač, takže inventář se sám nemůže pohybovat laterálně. Také **nezabírá** hostitele, nezadržuje ho ani nesoudí, zda byla schopnost zneužita; řekne vám, co bylo dosažitelné, ne co se spustilo. Pro to, co se spustilo, potřebujete vlastní logy hostitele — [auditní log](topic:audit-log) weaponu zaznamenává jen volání, která weapon sám zprostředkoval. Čtěte inventář jako poloměr dopadu, který zdědil útočník po přistání, ne jako útok.
+'''
+
+[abstract]
+en = '''
+Reachability is the first fact of a compromise assessment and usually the slowest to establish: an analyst reads shell history, opens the justfile, greps the scripts, and hopes the list is complete. weapon makes the list a build artifact. It parses every file source on the host into a flat [registry](topic:capability-contract) of capabilities — what each is called, what it takes, where it lives — without executing any of them. The adversary who landed on this host did the same read to plan their next hop; this page is about doing it first, read-only, and keeping the result as dated evidence.
+'''
+cs = '''
+Dosažitelnost je první fakt posouzení kompromitace a obvykle se zjišťuje nejpomaleji: analytik čte historii shellu, otevře justfile, grepne skripty a doufá, že je seznam úplný. weapon ze seznamu dělá build artefakt. Každý souborový zdroj na hostiteli rozparsuje do plochého [registru](topic:capability-contract) schopností — jak se každá jmenuje, co bere, kde žije — aniž by kteroukoli z nich spustil. Protivník, který na tomto hostiteli přistál, provedl totéž čtení, aby naplánoval svůj další skok; tato stránka je o tom udělat to první, jen pro čtení, a výsledek si uschovat jako datovaný důkaz.
+'''
+
+[[sections]]
+id = "host-as-map"
+title = { en = "The host as a pre-authored map", cs = "Hostitel jako předpřipravená mapa" }
+[sections.text]
+en = '''
+An attacker who reaches a [developer host](topic:workspace-attack-surface) rarely needs new tools. The owners left a deploy recipe that holds credentials, a script that SSHes to three other boxes, a binary that reads arbitrary files. Enumerating them is the standard discovery step [@t1083] [@t1518], and the standard living-off-the-land playbook turns each into a hop [@lolbas] [@gtfobins]. weapon reads the same surface the attacker reads, so your inventory and their map are the same document — the difference is only that you read it first and wrote down the date.
+'''
+cs = '''
+Útočník, který se dostane na [vývojářský hostitel](topic:workspace-attack-surface), málokdy potřebuje nové nástroje. Vlastníci po sobě nechali deploy recept, který drží přihlašovací údaje, skript, který se SSHuje na tři další stroje, binárku, která čte libovolné soubory. Jejich enumerace je standardní krok objevování [@t1083] [@t1518] a standardní living-off-the-land playbook udělá z každé z nich skok [@lolbas] [@gtfobins]. weapon čte tentýž povrch jako útočník, takže váš inventář a jeho mapa jsou tentýž dokument — rozdíl je jen v tom, že jste ho přečetli první a zapsali si datum.
+'''
+
+[[sections]]
+id = "parse-never-run"
+title = { en = "Parse, never run", cs = "Parsovat, nikdy nespouštět" }
+[sections.text]
+en = '''
+[Discovery](topic:read-only-discovery) opens each file source and extracts structure — recipe names and parameters, script entry points, manifest targets — into a [capability record](topic:capability-contract). It never runs a capability to classify it, which is both a safety property and an evidence property: reading a suspect host must not change it. The [discovery code](src:crates/weapon-core/src/discovery.rs) is the only path to the inventory, so there is no branch where learning what a thing does requires doing it. That is least privilege applied to knowledge itself [@saltzer].
+'''
+cs = '''
+[Objevování](topic:read-only-discovery) otevře každý souborový zdroj a vytáhne strukturu — jména receptů a jejich parametry, vstupní body skriptů, cíle manifestů — do [záznamu schopnosti](topic:capability-contract). Nikdy schopnost nespustí, aby ji klasifikovalo, což je vlastnost bezpečnostní i důkazní zároveň: čtení podezřelého hostitele ho nesmí měnit. [Kód objevování](src:crates/weapon-core/src/discovery.rs) je jediná cesta k inventáři, takže neexistuje větev, kde by zjištění, co věc dělá, vyžadovalo to udělat. To je nejmenší oprávnění uplatněné na samotné poznání [@saltzer].
+'''
+
+[[sections]]
+id = "surface-not-use"
+title = { en = "What the inventory is, and is not", cs = "Co inventář je a co není" }
+[sections.text]
+en = '''
+The output is one [registry](src:crates/weapon-core/src/registry.rs) of reachable capabilities, dated to the scan. It is a defensible statement of surface: these commands, scripts and services were present and callable. It is not a statement of use — it does not tell you which were run, by whom, or when; the host's own logs and weapon's [audit log](topic:audit-log) carry that, and the audit log only sees what weapon brokered. Read the inventory as the blast radius a landed attacker inherited, and pair it with timeline evidence before you claim anything ran.
+'''
+cs = '''
+Výstupem je jeden [registr](src:crates/weapon-core/src/registry.rs) dosažitelných schopností, datovaný ke skenu. Je to obhajitelný výrok o povrchu: tyto příkazy, skripty a služby byly přítomné a volatelné. Není to výrok o použití — neřekne vám, které se spustily, kým ani kdy; to nesou vlastní logy hostitele a [auditní log](topic:audit-log) weaponu, a auditní log vidí jen to, co weapon zprostředkoval. Čtěte inventář jako poloměr dopadu, který zdědil útočník po přistání, a spárujte ho s důkazem z časové osy, než budete tvrdit, že se něco spustilo.
+'''

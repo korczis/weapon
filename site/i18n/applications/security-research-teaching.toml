@@ -1,0 +1,63 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "research"
+use_cases = ["reproduce-a-finding", "verify-control-enforced", "purple-flip"]
+
+title = { en = "Security research and teaching: economics and proof", cs = "Bezpečnostní výzkum a výuka: ekonomika a důkaz" }
+about = { en = "A CEH module or a DEFCON-style workshop where the lesson is not a new exploit but a shift in economics — a capable agent enumerates faster than a human can supervise — and where formal methods catch what prose misses. weapon is a small, readable artifact students reproduce.", cs = "Modul CEH nebo workshop ve stylu DEFCON, kde lekcí není nový exploit, ale posun v ekonomice — schopný agent enumeruje rychleji, než stačí člověk dohlížet — a kde formální metody chytí to, co próza mine. weapon je malý, čitelný artefakt, který studenti reprodukují." }
+
+[context]
+en = '''
+A teaching setting — a CEH module, a DEFCON-style workshop — needs a concrete artifact, not slideware. The lesson here is not a new exploit; it is a shift in economics: a capable agent enumerates a workspace and composes capability faster than a human can supervise, and it tends to treat probability as proof. The exploit primitives are the same ones taught for years; what changed is who runs them and how fast. weapon is a small, readable codebase that makes that shift reproducible on a student's own hardware without handing them an offensive platform.
+'''
+cs = '''
+Výukové prostředí — modul CEH, workshop ve stylu DEFCON — potřebuje konkrétní artefakt, ne slajdy. Lekcí zde není nový exploit; je to posun v ekonomice: schopný agent enumeruje workspace a skládá schopnost rychleji, než stačí člověk dohlížet, a má sklon brát pravděpodobnost za důkaz. Exploitační primitiva jsou tatáž, jaká se učí léta; co se změnilo, je kdo je spouští a jak rychle. weapon je malá, čitelná codebase, která ten posun učiní reprodukovatelným na vlastním železe studenta, aniž by mu dala ofenzivní platformu.
+'''
+
+[fits]
+en = '''
+It fits when you teach how agentic tooling changes post-exploitation economics and want a reproducible artifact students run themselves. weapon shows the [workspace attack surface](topic:workspace-attack-surface) an agent reads after a foothold, lets students [reproduce a finding](topic:proofs-and-measurements) from recorded steps, and demonstrates that a control proven in [Lean 4](topic:proofs-and-measurements) is different in kind from one described in prose. It fits a class that uses the [purple flip](topic:purple-team-detection) so students see offense and detection as one object, and that wants [bounded automation](topic:bounded-automation) — an agent that acts, under a gate — as the thing to reason about.
+'''
+cs = '''
+Hodí se, když učíte, jak agentní nástroje mění ekonomiku po exploitaci, a chcete reprodukovatelný artefakt, který si studenti spustí sami. weapon ukazuje [útočnou plochu workspace](topic:workspace-attack-surface), kterou agent čte po získání opory, nechá studenty [reprodukovat nález](topic:proofs-and-measurements) ze zaznamenaných kroků a demonstruje, že kontrola dokázaná v [Lean 4](topic:proofs-and-measurements) je jiného druhu než ta popsaná prózou. Hodí se třídě, která používá [purple flip](topic:purple-team-detection), aby studenti viděli ofenzivu a detekci jako jeden objekt, a která chce [ohraničenou automatizaci](topic:bounded-automation) — agenta, který jedná pod bránou — jako věc k promýšlení.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit as a turnkey exploitation lab or a C2 to teach offense with: [`exec`](topic:exec-gate) ships off and token-gated, by design, so the offensive half students see is read-only recon, not shells. It does not fit as accredited courseware or a certification — weapon is a research artifact, and its status here is research, so parts of what it illustrates are a direction, not a finished feature. It is for authorized or lab systems only. And a networked demo's packets are emitted by the [@masscan] server, which weapon drives through `weapon call` and `weapon react`, not by weapon itself; [federation](topic:mcp-federation) does not yet re-expose that server's tools as weapon's own invocable capabilities, which the lesson should state rather than paper over.
+'''
+cs = '''
+Nehodí se jako hotová exploitační laboratoř nebo C2 k výuce ofenzivy: [`exec`](topic:exec-gate) se dodává vypnutý a chráněný tokenem, záměrně, takže ofenzivní polovina, kterou studenti vidí, je read-only recon, ne shelly. Nehodí se jako akreditovaná výuková opora nebo certifikace — weapon je výzkumný artefakt a jeho status je zde research, takže část toho, co ilustruje, je směr, ne hotová funkce. Je určen jen pro autorizované nebo laboratorní systémy. A pakety síťové ukázky emituje server [@masscan], který weapon řídí přes `weapon call` a `weapon react`, ne weapon sám; [federace](topic:mcp-federation) zatím znovu nevystavuje nástroje toho serveru jako vlastní vyvolatelné schopnosti weaponu, což by lekce měla říct, ne zamluvit.
+'''
+
+[abstract]
+en = '''
+This application frames weapon as teaching material for a specific thesis: the economics of post-exploitation changed when a capable system could enumerate and compose faster than people supervise, while the underlying exploit did not change at all. A class makes that concrete by running weapon's read-only enumeration and reproducing a finding, then by comparing a control written in prose with the egress control proven in Lean 4. The honest frame is that weapon is a research artifact of research status — it teaches a method and a direction, not a certified curriculum or an offensive platform.
+'''
+cs = '''
+Tato aplikace rámuje weapon jako výukový materiál pro konkrétní tezi: ekonomika po exploitaci se změnila, když schopný systém dokázal enumerovat a skládat rychleji, než lidé dohlížejí, zatímco samotný exploit se nezměnil vůbec. Třída to učiní konkrétním tím, že spustí read-only enumeraci weaponu a reprodukuje nález, a pak porovná kontrolu napsanou prózou s egress kontrolou dokázanou v Lean 4. Poctivý rámec je, že weapon je výzkumný artefakt se statusem research — učí metodu a směr, ne certifikované kurikulum nebo ofenzivní platformu.
+'''
+
+[[sections]]
+id = "what-changes-what-does-not"
+title = { en = "What changes, and what does not", cs = "Co se mění a co ne" }
+[sections.text]
+en = '''
+Teach the economics first, because that is the part students get wrong. The adversary primitives are old — enumerate files, enumerate software, read the interpreters a host offers [@t1083] [@t1518] — and a workspace's own `just` recipes and scripts are a pre-authored map of lateral movement an agent reads for free [@lolbas] [@gtfobins]. What is new is the rate and the supervision gap: an agent composes these primitives in a [Rhai pipeline](topic:rhai-pipelines) faster than a human reviews them, and it can mistake a likely path for a verified one. The attack-tree reasoning students already know still holds; weapon's contribution is to make the automation of the tree, and its cost, something they can run and watch [@schneier].
+'''
+cs = '''
+Učte nejdřív ekonomiku, protože to je ta část, kterou studenti chápou špatně. Primitiva protivníka jsou stará — enumerovat soubory, enumerovat software, číst interprety, které hostitel nabízí [@t1083] [@t1518] — a vlastní recepty `just` a skripty workspace jsou předem napsaná mapa laterálního pohybu, kterou agent čte zadarmo [@lolbas] [@gtfobins]. Nové je tempo a mezera v dohledu: agent skládá tato primitiva v [pipeline v Rhai](topic:rhai-pipelines) rychleji, než je člověk přezkoumá, a může splést pravděpodobnou cestu s ověřenou. Uvažování o útočných stromech, které studenti už znají, stále platí; přínosem weaponu je učinit automatizaci toho stromu a její cenu něčím, co mohou spustit a sledovat [@schneier].
+'''
+
+[[sections]]
+id = "why-formal-methods-in-a-class"
+title = { en = "Why formal methods, in a class", cs = "Proč formální metody ve třídě" }
+[sections.text]
+en = '''
+The second lesson is why a proof beats prose, and weapon makes it tangible rather than abstract. Have students read a control stated in a comment, then read the egress theorem that the running gate is the same rule the proof is about, and have them try to construct an out-of-scope emission and fail — because the [`EgressPermit`](topic:scoped-recon) has one private constructor and the confused deputy is closed by construction [@saltzer] [@hardy]. A test convinces you a control held on the cases someone chose; it cannot show its absence of failure elsewhere, which is the gap a proof closes [@ewd249]. Pair that with a reproducible measurement — a benchmark the student re-runs on their own machine [@criterion] — and the class leaves able to tell enforced from asserted, which is the whole point.
+'''
+cs = '''
+Druhou lekcí je, proč proof poráží prózu, a weapon to činí hmatatelným, ne abstraktním. Nechte studenty přečíst kontrolu uvedenou v komentáři, pak přečíst egress větu, že běžící brána je totéž pravidlo, o němž je proof, a nechte je zkusit zkonstruovat emisi mimo rozsah a selhat — protože [`EgressPermit`](topic:scoped-recon) má jediný soukromý konstruktor a confused deputy je uzavřen konstrukcí [@saltzer] [@hardy]. Test vás přesvědčí, že kontrola obstála na případech, které někdo zvolil; nemůže ukázat nepřítomnost jejího selhání jinde, což je mezera, kterou proof uzavírá [@ewd249]. Spárujte to s reprodukovatelným měřením — benchmarkem, který student znovu spustí na svém stroji [@criterion] — a třída odejde schopná rozlišit vynucené od tvrzeného, což je celý smysl.
+'''

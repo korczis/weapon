@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "detection"
+audience = "blue-team"
+status = "partial"
+capabilities = []
+applications = ["purple-team-exercise", "detection-engineering-lab"]
+
+title = { en = "Derive detections from a recon run", cs = "Odvodit detekce z reconnaissance běhu" }
+about = { en = "When an agent uses your own tools, there is no malware to match. weapon's discovery and pipeline runs still leave behavioral signals — who started the tool, what the log shows, when it ran — and this page turns them into a method, not a shipped rule pack.", cs = "Když agent používá vaše vlastní nástroje, není malware, který by šlo poznat. Discovery a pipeline běhy weaponu přesto zanechávají behaviorální signály — kdo nástroj spustil, co ukazuje log, kdy běžel — a tato stránka z nich dělá metodu, ne dodaný balík pravidel." }
+
+[situation]
+en = '''
+You defend against an adversary that does not bring tools; it uses the ones your team already wrote. The programs are trusted, their files are the usual ones, and a signature has nothing to bite. The failure you guard against is living-off-the-land: discovery and execution carried out by binaries you cannot blocklist. You cannot match the tool, so you must learn to read the behavior around it — and you want those signals derived from an actual recon run, not imagined at a whiteboard.
+'''
+cs = '''
+Bráníte se protivníkovi, který nenosí nástroje; používá ty, které váš tým už napsal. Programy jsou důvěryhodné, jejich soubory obvyklé a signatura nemá do čeho kousnout. Selhání, proti kterému se bráníte, je living-off-the-land: discovery a vykonávání prováděné binárkami, které nemůžete dát na blocklist. Nástroj poznat nemůžete, takže se musíte naučit číst chování kolem něj — a chcete ty signály odvozené ze skutečného recon běhu, ne vymyšlené u tabule.
+'''
+
+[outcome]
+en = '''
+You run a [discovery and pipeline](topic:rhai-pipelines) pass against the synthetic lab and read off the signals it leaves. The first and strongest is the parent process: developer tools started by a network listener or an [MCP broker](topic:mcp-server) rather than a shell or an editor [@t1059]. Then weapon's own [audit log](topic:audit-log) — a burst of discover or exec lines no human could type, at an off-hours time, or a loopback listener this host has never run before. Each signal is signature-independent: it keys on how the work was driven, not on which file ran.
+'''
+cs = '''
+Spustíte [discovery a pipeline](topic:rhai-pipelines) proti syntetické laboratoři a odečtete signály, které zanechá. Prvním a nejsilnějším je rodičovský proces: vývojářské nástroje spuštěné síťovým posluchačem nebo [MCP brokerem](topic:mcp-server), ne shellem či editorem [@t1059]. Pak vlastní [auditní log](topic:audit-log) weaponu — dávka řádků discover nebo exec, kterou by člověk nenapsal, v neobvyklou hodinu, nebo loopback posluchač, který tento stroj nikdy předtím neběžel. Každý signál je nezávislý na signatuře: klíčuje podle toho, co práci řídilo, ne podle toho, který soubor běžel.
+'''
+
+[boundary]
+en = '''
+weapon does the recon run and emits the raw material: the behavioral probes the repository ships and the [audit log](topic:audit-log) lines the run writes. It does **not** ship a SIEM or Sigma rule pack. The [probes in the repository](src:demo/detect/weapon-lotl.bt) are a starting point to be fitted to one environment — their parent-process list matches honest build tools too, and an attacker who renames the server is not in the list at all. The audit log is not fail-closed: a refused attempt is unlogged (finding F5), so a detection built on it sees what ran, not what was blocked. Treat the output as a method and a demonstrated step, and tune the false-alarm rate against your own base rate before you trust an alert [@axelsson].
+'''
+cs = '''
+weapon provede recon běh a vydá surovinu: behaviorální sondy, které repozitář dodává, a řádky [auditního logu](topic:audit-log), které běh zapíše. **Nedodává** balík pravidel pro SIEM ani Sigma. [Sondy v repozitáři](src:demo/detect/weapon-lotl.bt) jsou výchozí bod k přizpůsobení jednomu prostředí — jejich seznam rodičovských procesů vyhoví i poctivým sestavovacím nástrojům a útočník, který server přejmenuje, v seznamu vůbec není. Auditní log není fail-closed: odmítnutý pokus zůstane nezapsaný (nález F5), takže detekce postavená na něm vidí, co běželo, ne co bylo zablokováno. Berte výstup jako metodu a předvedený krok a dolaďte míru planých poplachů proti vlastní základní četnosti, než poplachu uvěříte [@axelsson].
+'''
+
+[abstract]
+en = '''
+Signature-based detection assumes a file worth matching. An agent abusing a team's own recipes gives it none. This page derives the signals that survive that assumption from a real recon run: it puts the parent process first because it is the one fact an attacker rarely controls, then adds the log-level and timing signals that combine into a rare false alarm. It is explicit about what is content and what is product — the detections are the paper's method and the demo's step, not a rule pack you install. The honest version of this capability is a repeatable derivation whose false-alarm rate you measure, not a promise that the alerts are ready.
+'''
+cs = '''
+Detekce podle signatur předpokládá soubor, který stojí za rozpoznání. Agent zneužívající vlastní recepty týmu žádný nedá. Tato stránka odvozuje z reálného recon běhu signály, které tento předpoklad přežijí: dává rodičovský proces na první místo, protože je to jediný fakt, který útočník málokdy ovládá, a pak přidává signály na úrovni logu a časování, které se složí do vzácného planého poplachu. Je výslovně jasné, co je obsah a co produkt — detekce jsou metoda paperu a krok dema, ne balík pravidel, který nainstalujete. Poctivá verze této schopnosti je opakovatelná derivace, jejíž míru planých poplachů měříte, ne slib, že poplachy jsou hotové.
+'''
+
+[[sections]]
+id = "parent-first"
+title = { en = "The parent process comes first", cs = "Rodičovský proces na prvním místě" }
+[sections.text]
+en = '''
+A developer starts a build tool from a shell in a terminal or from an editor. An agent starts the same tool through a server process. The program is identical; its parent is not, and the parent is the one thing the adversary did not choose. The repository's [Linux probe](src:demo/detect/weapon-lotl.bt) reports a program start whose caller is a listener or broker rather than an interactive shell. Put this signal first because it survives renaming the recipes and swapping the payload: it watches the shape of the invocation, not its contents [@t1059]. Its weakness is also plain — build systems spawn shells all day, so this alone over-reports and must be joined with something rarer.
+'''
+cs = '''
+Vývojář spouští sestavovací nástroj ze shellu v terminálu nebo z editoru. Agent spouští týž nástroj přes proces serveru. Program je totožný; jeho rodič ne a rodič je to jediné, co si protivník nevybral. [Sonda pro Linux](src:demo/detect/weapon-lotl.bt) z repozitáře ohlásí spuštění programu, jehož volajícím je posluchač nebo broker, ne interaktivní shell. Dejte tento signál na první místo, protože přežije přejmenování receptů i výměnu payloadu: sleduje tvar volání, ne jeho obsah [@t1059]. Jeho slabina je také zřejmá — sestavovací systémy spouštějí shelly celý den, takže sám o sobě přehání a musí se spojit s něčím vzácnějším.
+'''
+
+[[sections]]
+id = "log-and-timing"
+title = { en = "What the log and the clock add", cs = "Co přidá log a hodiny" }
+[sections.text]
+en = '''
+weapon's [append-only audit log](topic:audit-log) carries signals the host rarely produces in normal work. A discover burst — many capability reads in a span no person could type — is one; an `exec` or `rhai.sh` line is another, rare enough that it is worth an alert on its own [@jsonl]. Add orthogonal facts the run exposes: an off-hours timestamp, and a loopback listener bound on a port this machine has never served before, which points at the [MCP or HTTP surface](topic:mcp-server) the agent reached through [@t1046]. The value is in combination: a rare false alarm is easier to reach by joining a few independent signals than by polishing one rule, and the log gives you several that are cheap to join.
+'''
+cs = '''
+[Append-only auditní log](topic:audit-log) weaponu nese signály, které host při běžné práci málokdy vytvoří. Dávka discover — mnoho čtení schopností v rozpětí, které by člověk nenapsal — je jeden; řádek `exec` nebo `rhai.sh` je druhý, dost vzácný, aby stál za poplach sám o sobě [@jsonl]. Přidejte ortogonální fakta, která běh odhalí: časové razítko mimo pracovní dobu a loopback posluchač na portu, který tento stroj nikdy předtím neposkytoval a který ukazuje na [MCP nebo HTTP povrch](topic:mcp-server), kterým agent prošel [@t1046]. Hodnota je v kombinaci: vzácného planého poplachu se snáz dosáhne spojením několika nezávislých signálů než leštěním jednoho pravidla, a log vám jich dá několik, které se spojí levně.
+'''
+
+[[sections]]
+id = "method-not-pack"
+title = { en = "A method, not a rule pack", cs = "Metoda, ne balík pravidel" }
+[sections.text]
+en = '''
+Say plainly what this is. The signals above are a derivation and a [demonstrated detection step](src:demo/detect/README.md), not a shipped detection pack you drop into a SIEM. The probes are fitted to one host and the paper says so. Two honest limits ride along. First, the audit log records what ran, not what was refused (finding F5), so a detection built on it is blind to blocked attempts. Second, a rule that catches nine attacks in ten can still be unusable: when attacks are rare, the alert stream is dominated by the false-alarm rate, so you must measure that rate on your own traffic before the output is worth acting on [@axelsson]. Derive the signals here; own the tuning in your environment.
+'''
+cs = '''
+Řekněme jasně, co to je. Signály výše jsou derivace a [předvedený detekční krok](src:demo/detect/README.md), ne dodaný detekční balík, který hodíte do SIEMu. Sondy jsou přizpůsobené jednomu hostu a paper to říká. Jedou s tím dva poctivé limity. Zaprvé, auditní log zaznamenává, co běželo, ne co bylo odmítnuto (nález F5), takže detekce na něm postavená je slepá k zablokovaným pokusům. Zadruhé, pravidlo, které zachytí devět útoků z deseti, může být přesto nepoužitelné: když jsou útoky vzácné, proud poplachů ovládá míra planých poplachů, takže ji musíte změřit na vlastním provozu, než bude výstup stát za jednání [@axelsson]. Signály odvoďte tady; ladění si vezměte na starost ve svém prostředí.
+'''

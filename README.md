@@ -5,7 +5,7 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 [![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
-**A CEH / purple-team toolkit for an authorized dev workspace.** `weapon`
+**Your developer workspace is an attack surface.** `weapon`
 discovers every capability under a dev tree — `just` recipes, Cargo binaries,
 scripts, federated MCP servers — and re-exposes them over **MCP** and an
 **OpenAPI/Swagger** API. Capabilities are composed with **Rhai** pipelines:
@@ -15,9 +15,6 @@ A research tool for ethical hacking, pure Rust, run on your **own authorized**
 systems or ones you are contracted to test.
 
 - **Site:** <https://korczis.github.io/weapon/>
-- **Paper:** [`PAPER.md`](PAPER.md) — threat model, ATT&CK, detections and a responsible-disclosure self-audit.
-- **Talk:** [`TALK.md`](TALK.md) — CEH / purple-team session outline.
-- **Demo:** [`demo/`](demo/) — a reproducible end-to-end run against a synthetic, credential-free lab. `just demo`.
 - **Paper:** [`PAPER.md`](PAPER.md) — academic write-up (threat model, ATT&CK,
   detections, responsible-disclosure self-audit).
 - **Talk:** [`TALK.md`](TALK.md) — CEH / DEFCON-style session outline.
@@ -26,10 +23,15 @@ systems or ones you are contracted to test.
 - **Discovery is read-only** for file sources (it parses `justfile`, `Cargo.toml`
   and scripts); native plugins are the one native-code path and load only on an
   explicit opt-in, never during a scan.
-- **Safe by default.** Loopback bind; introspection and orchestration on;
-  arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation and exec is written to an append-only audit log. The exec
-  gate is proven in Lean4.
+- **Safe by default — with the gaps named.** Loopback bind; introspection and
+  orchestration on; arbitrary `exec` off unless explicitly enabled *and*
+  token-protected; the exec gate is proven in Lean4. Every invocation and `exec`
+  is written to an append-only audit log. The honest limits, tracked in
+  [`PAPER.md`](PAPER.md) §6: refused attempts are not yet logged and an
+  audit-write failure is not fatal (F5), so the log records actions taken, not a
+  fail-closed trail; the `sh()` token is checked by presence, not value (F2); and
+  loopback is not a trust boundary against a browser, since mutating routes are
+  not yet authenticated (F1).
 - **Egress chokepoint (ADR 0001 §4).** A federated tool that emits packets (a
   masscan scan) is unreachable through the ordinary call path — that path
   refuses it — and reaches the wire only through one scope-gated `emit`, which
@@ -125,8 +127,12 @@ MCP, and its source is pinned as a git submodule under `external/`:
 | [`external/majordomus`](https://github.com/korczis/prismatic-majordomus) | supervisory control layer (several GB of history) |
 
 A submodule is a pinned source, not a connection: configure the running server under
-`[[federation]]` in `weapon.toml`. Federated endpoints are listed today; `weapon` does not
-call their tools yet.
+`[[federation]]` in `weapon.toml`. `weapon` calls a neighbour's tools live — `weapon tools
+<remote>` lists them and `weapon call <remote> <tool>` invokes one over JSON-RPC, and `weapon
+react` follows a masscan job and runs bounded, audited Rhai handlers against its events (see
+[`docs/reactions.md`](docs/reactions.md)). What it does not yet do is re-expose those tools as
+first-class invocable capabilities on its own MCP/HTTP surface — there a federated endpoint
+shows up only as an informational capability, so `weapon invoke` does not proxy to it.
 
 Fetch only the submodules you need:
 
@@ -144,9 +150,8 @@ capabilities that `weapon invoke` can run.
 - **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
-  boundary; everything they call is tested. *Current measured coverage is 92.35%*
-  (the tree did not compile its tests before); closing the gap to the enforced
-  100% is tracked work.
+  boundary; everything they call is tested. The gate is green on CI — 100% of
+  lines outside those two exemptions are covered.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and

@@ -1,0 +1,63 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "partial"
+use_cases = ["verify-control-enforced", "prove-scope-containment"]
+
+title = { en = "Control-assurance review: enforced versus prose", cs = "Posouzení záruky kontrol: vynucené versus v próze" }
+about = { en = "A security architect or auditor separates a control that executes on the path from one that lives in a config default, a README or an operator's discipline. weapon is built around that distinction and answers it about itself — including the controls it has not enforced yet.", cs = "Bezpečnostní architekt nebo auditor odděluje kontrolu, která běží na cestě, od té, co žije ve výchozím nastavení, v README nebo v disciplíně operátora. weapon je kolem tohoto rozlišení postaven a odpovídá na ně sám o sobě — včetně kontrol, které zatím nevynutil." }
+
+[context]
+en = '''
+A security architect or an auditor is asked the same question about every control: is it enforced, and how do you know. The answer that matters separates a control that runs on the execution path from one that lives only in a configuration default, a README sentence or an operator's habit, because the second kind decays silently the moment someone changes a flag or forgets a step. The reviewer's exposure is signing off on a control that was prose all along, so the evidence — proof, test, or a named gap — is the object of the review, not the feature list.
+'''
+cs = '''
+Bezpečnostní architekt nebo auditor dostává o každé kontrole tutéž otázku: je vynucená a jak to víte? Odpověď, na které záleží, odděluje kontrolu, která běží na cestě spuštění, od té, co žije jen ve výchozím nastavení, ve větě v README nebo ve zvyku operátora, protože druhý druh tiše chátrá ve chvíli, kdy někdo změní přepínač nebo zapomene na krok. Expozicí posuzovatele je schválit kontrolu, která byla celou dobu jen prózou, takže důkaz — proof, test, nebo pojmenovaná mezera — je předmětem posouzení, ne seznam funkcí.
+'''
+
+[fits]
+en = '''
+It fits when you want to classify each control as enforced on the path, tested, formally proven, or merely described — and to see the evidence for whichever it is. weapon's [egress chokepoint](topic:scoped-recon) is a theorem over the decision function the code calls [@lean4], so "out-of-scope emission is impossible" is a proof you reproduce, not a promise. weapon publishes its own open findings rather than hiding them, which is exactly the posture a reviewer needs from the thing under review. It fits an assurance process that reads the [proofs and measurements](topic:proofs-and-measurements) and the [capability contract](topic:capability-contract) as primary evidence.
+'''
+cs = '''
+Hodí se, když chcete každou kontrolu zařadit jako vynucenou na cestě, testovanou, formálně dokázanou, nebo jen popsanou — a vidět důkaz pro to, čím je. [Egress chokepoint](topic:scoped-recon) weaponu je věta nad rozhodovací funkcí, kterou kód volá [@lean4], takže „emise mimo rozsah je nemožná" je proof, který zreprodukujete, ne slib. weapon své vlastní otevřené nálezy zveřejňuje, místo aby je skrýval, což je přesně postoj, který posuzovatel od posuzovaného potřebuje. Hodí se procesu záruky, který čte [proofy a měření](topic:proofs-and-measurements) a [kontrakt schopností](topic:capability-contract) jako primární důkaz.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when you need a certified compliance attestation or a signed audit opinion — weapon supplies evidence (proofs, tests, named gaps); the attestation is the reviewer's to issue. It does not fit as a tool that enforces every control it describes: `danger` triage is not enforced ([exec gate](topic:exec-gate), finding F4), the `exec` token is compared by presence not value (finding F2), and the mutating [HTTP routes](topic:http-openapi) lack CORS-safe authentication (finding F1) [@fetch]. It is for authorized systems only, and it is not a forensic tool: it reports on the controls of a system, it does not acquire, contain or remediate it.
+'''
+cs = '''
+Nehodí se, když potřebujete certifikované compliance osvědčení nebo podepsaný auditní výrok — weapon dodává důkaz (proofy, testy, pojmenované mezery); osvědčení vydává posuzovatel. Nehodí se jako nástroj, který vynucuje každou kontrolu, již popisuje: triáž `danger` není vynucena ([exec brána](topic:exec-gate), nález F4), token `exec` se porovnává podle přítomnosti, ne hodnoty (nález F2) a mutující [HTTP cesty](topic:http-openapi) postrádají vůči CORS bezpečnou autentizaci (nález F1) [@fetch]. Je určen jen pro autorizované systémy a není forenzní nástroj: podává zprávu o kontrolách systému, nepořizuje jej, nezadržuje ani nenapravuje.
+'''
+
+[abstract]
+en = '''
+The gap this application closes is the one between a control that is on the path and a control that only reads as if it were. weapon is an artifact where that line is drawn explicitly: one control, the egress chokepoint, is proven in Lean 4 over the function the code actually calls; others are tested; and five more are published as open findings, F1 through F5, named rather than implied. A reviewer gets, per control, the kind of evidence it rests on, which is the material an honest assurance opinion is built from — and a demonstration that the strongest and the weakest controls can live in one honest system.
+'''
+cs = '''
+Mezera, kterou tato aplikace uzavírá, je ta mezi kontrolou, která je na cestě, a kontrolou, která se jen čte, jako by byla. weapon je artefakt, kde je tato čára nakreslena výslovně: jedna kontrola, egress chokepoint, je dokázána v Lean 4 nad funkcí, kterou kód skutečně volá; jiné jsou testované; a dalších pět je zveřejněno jako otevřené nálezy, F1 až F5, pojmenované, ne naznačené. Posuzovatel dostane u každé kontroly druh důkazu, na němž spočívá, což je materiál, z něhož se staví poctivý výrok záruky — a ukázku, že nejsilnější i nejslabší kontroly mohou žít v jednom poctivém systému.
+'''
+
+[[sections]]
+id = "enforced-tested-proven-or-prose"
+title = { en = "Enforced, tested, proven, or prose", cs = "Vynucené, testované, dokázané, nebo próza" }
+[sections.text]
+en = '''
+These are four different strengths of claim, and the review must not let one borrow another's authority. Prose is a sentence in a README; a default is a flag that a caller can change; a test shows the control held on the inputs the test chose, which is presence of correctness on those inputs, not its absence elsewhere [@ewd249]; a proof shows the control holds on every input the theorem ranges over. weapon's line-coverage gate runs every line a test can reach, outside two documented exemptions — the `main.rs` bootstrap and the `dlopen` FFI boundary [@dlopen] — so "tested" here means a running test, not an inspection. Its egress control sits above even that: a single private constructor grants an [`EgressPermit`](topic:scoped-recon) only when the check has run, so a decision cannot be made early on data that later changes — the confused deputy closed by construction [@saltzer].
+'''
+cs = '''
+To jsou čtyři různé síly tvrzení a posouzení nesmí dovolit, aby si jedno půjčovalo autoritu druhého. Próza je věta v README; výchozí nastavení je přepínač, který volající může změnit; test ukazuje, že kontrola obstála na vstupech, které test zvolil, což je přítomnost správnosti na těch vstupech, ne její nepřítomnost jinde [@ewd249]; proof ukazuje, že kontrola platí na každém vstupu, přes nějž věta přechází. Gate pokrytí řádků weaponu projde každý řádek, na který test dosáhne, mimo dvě dokumentované výjimky — bootstrap `main.rs` a FFI hranici `dlopen` [@dlopen] — takže „testované" zde znamená běžící test, ne inspekci. Jeho egress kontrola stojí ještě nad tím: jediný soukromý konstruktor udělí [`EgressPermit`](topic:scoped-recon) jen tehdy, když kontrola proběhla, takže rozhodnutí nelze učinit brzy nad daty, která se později změní — confused deputy uzavřený konstrukcí [@saltzer].
+'''
+
+[[sections]]
+id = "weapon-shows-the-seams"
+title = { en = "weapon audits itself, and shows the seams", cs = "weapon audituje sám sebe a ukazuje švy" }
+[sections.text]
+en = '''
+The most useful thing weapon offers a reviewer is that it names its own weakest controls. The `exec` gate ships off and is token-gated, but the token is checked by presence, not by a value comparison — not even a constant-time one — so it is a latch, not a secret (finding F2) [@cwe208]. The `danger` classification is advisory and not enforced on the path (finding F4). The mutating [HTTP and OpenAPI](topic:http-openapi) surface has no CORS-safe authentication (finding F1), and the [audit log](topic:audit-log) is not fail-closed (finding F5). Read against the egress proof, these five show the review what partial honestly looks like: one control proven, the rest tested to a gate, five gaps written down with ids — which is exactly the evidence an assurance opinion should rest on, not conceal [@openapi].
+'''
+cs = '''
+Nejužitečnější, co weapon posuzovateli nabízí, je, že pojmenuje své vlastní nejslabší kontroly. Brána `exec` se dodává vypnutá a chráněná tokenem, ale token se kontroluje podle přítomnosti, ne porovnáním hodnoty — ani ne v konstantním čase — takže je to západka, ne tajemství (nález F2) [@cwe208]. Klasifikace `danger` je poradní a není vynucena na cestě (nález F4). Mutující plocha [HTTP a OpenAPI](topic:http-openapi) nemá vůči CORS bezpečnou autentizaci (nález F1) a [auditní log](topic:audit-log) není fail-closed (nález F5). Čteno proti egress proofu těchto pět ukazuje posouzení, jak poctivě vypadá „částečné": jedna kontrola dokázaná, zbytek testovaný k bráně, pět mezer sepsaných s id — což je přesně důkaz, na němž by měl výrok záruky spočívat, ne jej skrývat [@openapi].
+'''

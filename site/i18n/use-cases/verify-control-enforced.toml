@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "assurance"
+audience = "assurance"
+status = "partial"
+capabilities = []
+applications = ["control-assurance-review", "security-research-teaching"]
+
+title = { en = "Verify a control is enforced, not just claimed", cs = "Ověřit, že opatření je vynucené, ne jen tvrzené" }
+about = { en = "A README that says a control exists is a claim, not a control. weapon lets a reviewer sort every security control into proven, tested or prose-only, read the proof or the test for the first two, and face the one proof whose reader is let down by a path it does not cover.", cs = "README, které říká, že opatření existuje, je tvrzení, ne opatření. weapon umožní posuzovateli roztřídit každé bezpečnostní opatření na dokázané, testované nebo jen v próze, přečíst si u prvních dvou důkaz nebo test a postavit se tomu jedinému důkazu, jehož čtenáře zklame cesta, kterou nepokrývá." }
+
+[situation]
+en = '''
+You review a security claim and must decide one thing: is this control on the execution path, or only in the documentation? The failure you guard against is the control that decays into prose — a line that reads "exec is off by default" while a second path reaches a shell without ever consulting it. An assertion in a README ages silently; the code moves and the sentence stays. You need evidence you can read, and you need it to be the same rule the running program obeys, not a second description of it.
+'''
+cs = '''
+Posuzujete bezpečnostní tvrzení a musíte rozhodnout jednu věc: je toto opatření na cestě vykonávání, nebo jen v dokumentaci? Selhání, proti kterému se bráníte, je opatření, které zchátrá do prózy — řádek „exec je ve výchozím stavu vypnutý", zatímco druhá cesta dosáhne shellu, aniž by se ho kdy zeptala. Tvrzení v README tiše stárne; kód se pohne a věta zůstane. Potřebujete důkaz, který si přečtete, a potřebujete, aby to bylo totéž pravidlo, které běžící program dodržuje, ne jeho druhý popis.
+'''
+
+[outcome]
+en = '''
+You produce a per-control map with three columns. **Proven**: a theorem in [Lean 4](topic:proofs-and-measurements) over the exact decision function the code calls — the [exec gate](topic:exec-gate) and the [egress chokepoint](topic:scoped-recon) sit here. **Tested**: a passing test with no proof, such as the negative test that the ordinary call path emits no packet. **Prose-only**: a claim with neither, flagged for work. The map's discipline is that a control may not move a column without the artifact that column demands, so a sentence can never borrow a proof's authority.
+'''
+cs = '''
+Vytvoříte mapu po jednotlivých opatřeních se třemi sloupci. **Dokázané**: věta v [Leanu 4](topic:proofs-and-measurements) nad přesně tou rozhodovací funkcí, kterou kód volá — [brána exec](topic:exec-gate) a [egress chokepoint](topic:scoped-recon) jsou tady. **Testované**: procházející test bez důkazu, například negativní test, že obyčejná cesta volání nevyšle žádný paket. **Jen v próze**: tvrzení bez obojího, označené k práci. Kázeň mapy je v tom, že opatření nesmí změnit sloupec bez artefaktu, který ten sloupec vyžaduje, takže věta si nikdy nemůže vypůjčit autoritu důkazu.
+'''
+
+[boundary]
+en = '''
+weapon gives you the proofs, the tests, and the honest placement of each control. It does **not** certify the running deployment: a Lean theorem is over the decision function, not over the binary on your disk unless you build that binary yourself. It does **not** make the [audit log](topic:audit-log) admissible evidence — a refused attempt is not written, and a failed write is not fatal (finding F5). And the exec-gate proof is honest but narrow: the `sh()` path (finding F2) satisfies the theorem and still reaches a shell without the token. The line-coverage gate passes at 100 % of lines outside two documented exemptions — the `main.rs` bootstrap and the [`dlopen` FFI boundary](topic:native-plugins) — and benchmarks; a passing coverage gate is still a statement about the tests, not about every path a theorem leaves uncovered, which is exactly what F2 shows. The map is worth having precisely because it forces you to write that counter-example down instead of hiding it behind a green badge.
+'''
+cs = '''
+weapon vám dá důkazy, testy a poctivé zařazení každého opatření. **Necertifikuje** běžící nasazení: věta v Leanu je nad rozhodovací funkcí, ne nad binárkou na vašem disku, pokud si tu binárku nesestavíte sami. **Nedělá** z [auditního logu](topic:audit-log) přípustný důkaz — odmítnutý pokus se nezapíše a neúspěšný zápis není fatální (nález F5). A důkaz brány exec je poctivý, ale úzký: cesta přes `sh()` (nález F2) splní větu a přesto dosáhne shellu bez tokenu. Brána pokrytí řádků prochází na 100 % řádků mimo dvě zdokumentované výjimky — bootstrap v `main.rs` a [hranici FFI `dlopen`](topic:native-plugins) — a benchmarky; procházející brána pokrytí je přesto výrok o testech, ne o každé cestě, kterou věta nechává nepokrytou, což je přesně to, co ukazuje F2. Mapa stojí za to právě proto, že vás nutí ten protipříklad zapsat, ne ho schovat za zelený odznak.
+'''
+
+[abstract]
+en = '''
+Assurance work fails when a control is believed on the strength of its description. weapon is built so that a reviewer can refuse that shortcut: every claim is either a theorem over the function the code runs, a test that exercises the path, or an admission that it is neither. This page shows how to build the three-column map from the repository, what the two proven controls actually establish, and why the F2 counter-example belongs on the same page as the proof rather than in a footnote. The point is not that weapon is fully enforced. The point is that you can tell, line by line, which controls are and which are not.
+'''
+cs = '''
+Assurance práce selhává, když se opatření věří na základě jeho popisu. weapon je postavený tak, aby posuzovatel tuto zkratku mohl odmítnout: každé tvrzení je buď věta nad funkcí, kterou kód spouští, test, který cestu projde, nebo přiznání, že není ani jedno. Tato stránka ukazuje, jak sestavit tříslupcovou mapu z repozitáře, co dvě dokázaná opatření skutečně zakládají a proč protipříklad F2 patří na stejnou stránku jako důkaz, ne do poznámky pod čarou. Nejde o to, že weapon je plně vynucený. Jde o to, že řádek po řádku poznáte, která opatření jsou a která nejsou.
+'''
+
+[[sections]]
+id = "three-columns"
+title = { en = "Three columns, one rule", cs = "Tři sloupce, jedno pravidlo" }
+[sections.text]
+en = '''
+Sort each control by the strongest artifact behind it. A proven control has a theorem over the decision function the running code calls, so the proof and the gate are one rule, not two. A tested control has a passing test but no proof, so it holds for the inputs the test chose and is silent about the rest. A prose-only control has a sentence and nothing executable. The map is only honest if the columns are exclusive: a control with a test and a proof is proven, and a control whose only evidence is a comment is prose-only however confident the comment sounds. This is the paper's own method — prove or qualify, never assert bare [@schneier].
+'''
+cs = '''
+Zařaďte každé opatření podle nejsilnějšího artefaktu za ním. Dokázané opatření má větu nad rozhodovací funkcí, kterou běžící kód volá, takže důkaz a brána jsou jedno pravidlo, ne dvě. Testované opatření má procházející test, ale žádný důkaz, takže platí pro vstupy, které test zvolil, a o zbytku mlčí. Opatření jen v próze má větu a nic spustitelného. Mapa je poctivá, jen když jsou sloupce výlučné: opatření s testem i důkazem je dokázané a opatření, jehož jediným důkazem je komentář, je jen v próze, ať komentář zní sebejistěji. Je to vlastní metoda paperu — dokázat nebo kvalifikovat, nikdy netvrdit nahou [@schneier].
+'''
+
+[[sections]]
+id = "read-the-proofs"
+title = { en = "Read the proofs, not the badge", cs = "Čtěte důkazy, ne odznak" }
+[sections.text]
+en = '''
+Two controls earn the proven column. The [exec-gate proof](src:lean/Weapon/Basic.lean) establishes that an arbitrary command runs only when the flag is on and the token is non-empty, with the corollaries that the default refuses whatever the token and that a disabled flag cannot be overridden — fail-safe defaults and separation of privilege, stated as theorems [@saltzer]. The [egress proof](src:lean/Weapon/Egress.lean) establishes that an emitting scan's permit is granted only for in-scope, in-budget, unexpired targets, each refusal proved on its own [@lean4]. The tested column holds the [negative end-to-end test](src:demo/tests/e2e.test.sh) that the ordinary path emits nothing. Read each artifact against the control it is supposed to back; a proof over the wrong function is prose with a `.lean` extension.
+'''
+cs = '''
+Dva opatření si zaslouží sloupec dokázané. [Důkaz brány exec](src:lean/Weapon/Basic.lean) zakládá, že libovolný příkaz běží, jen když je přepínač zapnutý a token neprázdný, s důsledky, že výchozí stav odmítá, ať je token jakýkoli, a že vypnutý přepínač nelze přebít — bezpečné výchozí hodnoty a oddělení pravomocí, vyslovené jako věty [@saltzer]. [Důkaz egressu](src:lean/Weapon/Egress.lean) zakládá, že permit vysílajícího skenu je udělen jen pro cíle v rozsahu, v rozpočtu a bez vypršení, každé odmítnutí dokázané zvlášť [@lean4]. Sloupec testované drží [negativní end-to-end test](src:demo/tests/e2e.test.sh), že obyčejná cesta nevyšle nic. Čtěte každý artefakt proti opatření, které má krýt; důkaz nad špatnou funkcí je próza s příponou `.lean`.
+'''
+
+[[sections]]
+id = "counter-example"
+title = { en = "The counter-example belongs on the map", cs = "Protipříklad patří na mapu" }
+[sections.text]
+en = '''
+A proven control can still disappoint the reader who misreads its scope, and the map must show that. The exec-gate theorem is true: it speaks about the server's configuration. It says nothing about every route to a shell, and there is a second one — a [Rhai pipeline](topic:rhai-pipelines) calls `sh()`, which checks only whether exec is allowed, not whether the caller holds the token [@t1059]. Anyone who may run a script may then run a command without the secret. This is finding F2, and it belongs beside the proof, not in a disclaimer. Note too that even for the proven controls the comparison of a caller's token is an ordinary one, which can leak timing in principle [@cwe208]; on loopback with a long random token the effect is negligible, but a reviewer records it rather than assumes it away.
+'''
+cs = '''
+Dokázané opatření může přesto zklamat čtenáře, který špatně přečte jeho rozsah, a mapa to musí ukázat. Věta brány exec je pravdivá: mluví o konfiguraci serveru. Neříká nic o každé cestě k shellu, a jedna další existuje — [pipeline v Rhai](topic:rhai-pipelines) zavolá `sh()`, které kontroluje jen to, zda je exec povolený, ne zda volající drží token [@t1059]. Kdo smí spustit skript, smí pak spustit příkaz bez tajemství. To je nález F2 a patří vedle důkazu, ne do zřeknutí se odpovědnosti. Všimněte si také, že i u dokázaných opatření je porovnání tokenu volajícího obyčejné a může v zásadě prozradit časování [@cwe208]; na loopbacku s dlouhým náhodným tokenem je účinek zanedbatelný, ale posuzovatel to zaznamená, místo aby to odbyl.
+'''
