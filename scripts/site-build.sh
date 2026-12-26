@@ -15,6 +15,9 @@ cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$C
 cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)"
 
 node scripts/editor-build.mjs ${CI:+--check}
+rm -rf "$ASSETS/files"
+mkdir -p "$ASSETS/files"
+cp node_modules/@fontsource/ibm-plex-{sans-condensed,sans,mono}/files/ibm-plex-*-latin{,-ext}-{400,600,700}-normal.woff2 "$ASSETS/files/"
 cp node_modules/alpinejs/dist/cdn.min.js "$ASSETS/vendor/alpine.min.js"
 cp node_modules/flowbite/dist/flowbite.min.js "$ASSETS/vendor/flowbite.min.js"
 cp node_modules/cytoscape/dist/cytoscape.min.js "$ASSETS/vendor/cytoscape.min.js"
@@ -25,3 +28,4 @@ node_modules/.bin/tailwindcss --input styles/app.css --output "$ASSETS/site.css"
 ZOLA="$(bash scripts/zola.sh)"
 "$ZOLA" --root site build --force
 cargo run -q -p weapon-site -- check site
+cargo run -q -p weapon-site -- look site

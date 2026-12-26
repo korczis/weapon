@@ -346,8 +346,15 @@ fn each_fault_is_refused() {
 }
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let root = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
+    let dir = root.join("site");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("lean/Weapon")).unwrap();
+    std::fs::write(
+        root.join("lean/Weapon/Basic.lean"),
+        "theorem a : 1 = 1 := rfl\n",
+    )
+    .unwrap();
     std::fs::create_dir_all(dir.join("i18n/topics")).unwrap();
     std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
@@ -395,7 +402,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
     assert!(said.contains("book is no known work"), "{said}");
     std::fs::write(&caps, "no").unwrap();
     assert!(run(&data).unwrap_err().contains("caps.json"));
-    std::fs::remove_dir_all(dir).unwrap();
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -418,5 +425,5 @@ fn the_binary_answers_with_its_exit_code() {
         "now",
     ];
     assert!(run(&data).unwrap().status.success());
-    std::fs::remove_dir_all(dir).unwrap();
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

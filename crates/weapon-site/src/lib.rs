@@ -6,6 +6,7 @@
 
 pub mod check;
 pub mod html;
+pub mod look;
 pub mod model;
 pub mod project;
 pub mod topics;
@@ -21,20 +22,26 @@ pub const ORIGIN: &str = "https://korczis.github.io";
 pub const ROOT: &str = "/weapon/";
 
 const USAGE: &str = "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at>
-       weapon-site check <site dir>";
+       weapon-site check <site dir>
+       weapon-site look <site dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
 pub fn run(args: &[&str]) -> Result<String, String> {
     match args {
         ["data", caps, site, commit, built_at] => data(caps, Path::new(site), commit, built_at),
         ["check", site] => check::site(Path::new(site)),
+        ["look", site] => look::site(Path::new(site)),
         _ => Err(USAGE.into()),
     }
 }
 
 fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String, String> {
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
-    let words = model::load(&read(&site.join("i18n/site.toml"))?)?;
+    let mut words = model::load(&read(&site.join("i18n/site.toml"))?)?;
+    let proofs = theorems(&site.join("../lean/Weapon"))?;
+    for lang in &mut words.by_lang {
+        lang["proofs"] = proofs.into();
+    }
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
     let topics = topics::load(
         &read(&site.join("i18n/references.toml"))?,
@@ -54,6 +61,16 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
+}
+
+/// How many theorems the Lean files of a folder state.
+fn theorems(dir: &Path) -> Result<usize, String> {
+    let mut found = 0;
+    for entry in told(dir, fs::read_dir(dir))?.flatten() {
+        let text = read(&entry.path())?;
+        found += text.lines().filter(|l| l.starts_with("theorem ")).count();
+    }
+    Ok(found)
 }
 
 /// The TOML files of a folder: the name without its ending, and the text.

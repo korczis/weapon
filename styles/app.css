@@ -1,5 +1,16 @@
 @import "tailwindcss" source(none);
 @import "flowbite/src/themes/default";
+@import "./theme.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-700.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-ext-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-600.css";
 @plugin "flowbite/plugin";
 @import "./rhai.css";
 @source "../site/templates";
@@ -21,20 +32,26 @@
 :is(p, dd) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
 
 /* A graph's legend, in the edge colours of static/assets/graph.js. */
-.edge { display: inline-block; width: 1.5rem; border-top: 2px solid light-dark(#4b5563, #9ca3af); color-scheme: light; }
-.dark .edge { color-scheme: dark; }
-.edge-offense { border-color: light-dark(#e34948, #e66767); }
-.edge-defense { border-color: light-dark(#1baf7a, #199e70); }
-.edge-surface { border-color: light-dark(#e87ba4, #d55181); border-top-style: dashed; }
-.edge-peer { border-color: light-dark(#6250d6, #9085e9); border-top-style: dashed; }
+.edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
+.edge-offense { border-color: var(--color-line-offense); }
+.edge-defense { border-color: var(--color-line-defense); }
+.edge-surface { border-color: var(--color-line-surface); border-top-style: dashed; }
+.edge-peer { border-color: var(--color-line-peer); border-top-style: dashed; }
+
+/* The sections of the landing are numbered by their order. */
+main { counter-reset: part; }
+.part { counter-increment: part; border-top: 1px solid var(--color-default-medium); padding-top: 0.75rem; }
+.part .mark::before { content: counter(part, decimal-leading-zero) " / "; color: var(--color-fg-brand); }
 
 /* A target as tall as a finger is as wide as one, however short its word. */
 .min-h-11 { min-width: 2.75rem; }
 
 /* A tile's title link takes the whole tile; links and code inside stay their own targets. */
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.stretched:focus { outline: none; }
-[data-tile] :is(p a, pre, button) { position: relative; z-index: 1; }
+.stretched:focus-visible { outline: none; }
+.stretched:focus-visible::after { outline: 3px solid var(--color-fg-brand); outline-offset: 2px; }
+[data-tile] :is(p a, pre) { position: relative; z-index: 1; }
+[data-tile] button { z-index: 2; }
 [data-tile] div:has(> pre) { z-index: 1; }
 
 /* The running text of a topic. */
@@ -51,3 +68,7 @@
   border: 1px solid var(--color-border-default, var(--color-default)); background: var(--color-neutral-secondary-soft);
 }
 .formula { font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; white-space: pre-wrap; }
+
+/* The way past the menu, seen only when the keyboard reaches it. */
+.skip { position: fixed; top: 1rem; inset-inline-start: 1rem; }
+.skip:not(:focus) { clip-path: inset(50%); }

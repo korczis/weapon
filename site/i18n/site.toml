@@ -32,6 +32,7 @@ search_empty = { en = "Nothing matches. Try a kind, such as “script”.", cs =
 search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipky vybírají, Enter otevře, Escape zavře." }
 close = { en = "Close", cs = "Zavřít okno" }
 copy = { en = "Copy", cs = "Kopírovat" }
+from_commit = { en = "commit", cs = "revize" }
 copied = { en = "Copied", cs = "Zkopírováno" }
 breadcrumb = { en = "Breadcrumb", cs = "Drobečková navigace" }
 flip = { en = "Flip layout", cs = "Otočit rozložení" }
@@ -85,12 +86,72 @@ label = { en = "Questions", cs = "Otázky" }
 about = { en = "Scope, safety and licence", cs = "Rozsah, bezpečnost a licence" }
 
 [hero]
-badge = { en = "CEH · purple team · pure Rust", cs = "CEH · purple team · čistý Rust" }
-title = { en = "A CEH and purple-team toolkit for your dev workspace", cs = "CEH a purple-team nástroje pro váš vývojářský workspace" }
-lead = { en = "weapon turns an **authorized** workspace into an instrument for ethical hacking. It finds what is already there and makes it reachable through one registry: recon on the offensive side, the same discipline turned to defence.", cs = "weapon udělá z **autorizovaného** workspace nástroj pro etický hacking. Najde, co v něm už je, a zpřístupní to přes jeden registr: na útočné straně průzkum, na obranné tatáž disciplína." }
-primary = { en = "Get the source", cs = "Získat zdrojový kód" }
+badge = { en = "Open source · authorized targets only", cs = "Open source · jen autorizované cíle" }
+title = { en = "Know what your workspace can do. Before someone else does.", cs = "Zjistěte, co váš workspace umí. Dřív než někdo jiný." }
+lead = { en = "weapon reads a repository and lists everything in it that can be run, with its source and its risk. The red team gets its reach from that list, the blue team its record. Arbitrary commands stay closed until you open them.", cs = "weapon přečte repozitář a vypíše vše, co v něm lze spustit, i se zdrojem a rizikem. Red team z toho seznamu čerpá dosah, blue team záznam. Libovolné příkazy zůstávají zavřené, dokud je sami neotevřete." }
+primary = { en = "Run it on your repository", cs = "Spustit na svém repozitáři" }
 secondary = { en = "Browse the capabilities", cs = "Projít schopnosti" }
-note = { en = "Safe by default: discovery only reads, running arbitrary commands is off, and every call over MCP and HTTP goes to an append-only log. Read the [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) and the [talk](https://github.com/korczis/weapon/blob/main/TALK.md).", cs = "Ve výchozím stavu bezpečný: zjišťování jen čte, spouštění libovolných příkazů je vypnuté a každé volání přes MCP a HTTP se připisuje do logu. Přečtěte si [článek](https://github.com/korczis/weapon/blob/main/PAPER.md) a [přednášku](https://github.com/korczis/weapon/blob/main/TALK.md) (obojí anglicky)." }
+note = { en = "Written in Rust and held by proofs, tests and measurements. The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model and an audit of the tool against its own claims; the [talk](https://github.com/korczis/weapon/blob/main/TALK.md) is the short way in.", cs = "Napsaný v Rustu, pod dohledem důkazů, testů a měření. Model hrozeb a audit nástroje podle jeho vlastních tvrzení obsahuje [článek](https://github.com/korczis/weapon/blob/main/PAPER.md), rychlý úvod dá [přednáška](https://github.com/korczis/weapon/blob/main/TALK.md) (obojí anglicky)." }
+
+[registry]
+title = { en = "Found in this repository", cs = "Nalezeno v tomto repozitáři" }
+every = { en = "Every kind", cs = "Všechny druhy" }
+cli = { same = "CLI" }
+mcp = { same = "MCP" }
+http = { same = "HTTP" }
+open = { en = "Open its record", cs = "Otevřít záznam" }
+risk = { en = "Risk is what the call may do here: a script or recipe can change files, so it starts at medium. It says nothing about a flaw in the script.", cs = "Riziko říká, co volání smí provést: skript nebo recept může měnit soubory, proto začíná na střední úrovni. O chybě ve skriptu nevypovídá." }
+
+[routes]
+eyebrow = { en = "Who it is for", cs = "Pro koho je" }
+title = { en = "Three people open this page", cs = "Tuto stránku otevírají tři lidé" }
+lead = { en = "Each needs a different answer. Start with yours.", cs = "Každý potřebuje jinou odpověď. Začněte tou svou." }
+[[routes.who]]
+title = { en = "You run the operation", cs = "Vedete operaci" }
+text = { en = "You need reach inside an agreed scope and a record you can hand over afterwards.", cs = "Potřebujete dosah v dohodnutém rozsahu a záznam, který pak můžete předat." }
+[[routes.who.links]]
+topic = "scoped-recon"
+title = { en = "Recon that keeps to its scope", cs = "Průzkum, který drží rozsah" }
+[[routes.who.links]]
+topic = "audit-log"
+title = { en = "What the log can prove", cs = "Co dokáže log doložit" }
+[[routes.who.links]]
+topic = "purple-team-detection"
+title = { en = "From a finding to a detection", cs = "Od nálezu k detekci" }
+[[routes.who]]
+title = { en = "You build the tools", cs = "Stavíte nástroje" }
+text = { en = "You want your scripts callable by an agent, without writing a server for each.", cs = "Chcete, aby vaše skripty mohl volat agent, a nepsat kvůli každému server." }
+[[routes.who.links]]
+topic = "rhai-editor"
+title = { en = "Write a pipeline and run it live", cs = "Napsat pipeline a pustit ji naživo" }
+[[routes.who.links]]
+topic = "mcp-server"
+title = { en = "The tools an agent sees", cs = "Nástroje, které vidí agent" }
+[[routes.who.links]]
+topic = "native-plugins"
+title = { en = "Add a native plugin", cs = "Přidat nativní plugin" }
+[[routes.who]]
+title = { en = "You decide whether to allow it", cs = "Rozhodujete, zda ho povolit" }
+text = { en = "You want to know what it can do by default, what is proven and what is not.", cs = "Zajímá vás, co umí ve výchozím stavu, co je dokázané a co ne." }
+[[routes.who.links]]
+topic = "exec-gate"
+title = { en = "The gate and its limits", cs = "Brána a její meze" }
+[[routes.who.links]]
+topic = "proofs-and-measurements"
+title = { en = "What is proven, tested, left open", cs = "Co je dokázáno, otestováno, otevřeno" }
+[[routes.who.links]]
+topic = "workspace-attack-surface"
+title = { en = "What a workspace gives away", cs = "Co workspace prozrazuje" }
+
+[start]
+eyebrow = { en = "Start", cs = "Začněte" }
+title = { en = "Run it on your own ground", cs = "Spusťte ho na svém území" }
+lead = { en = "It listens on loopback and only reads until you call something.", cs = "Poslouchá na loopbacku a jen čte, dokud něco nezavoláte." }
+code = "git clone https://github.com/korczis/weapon\ncd weapon\ncargo install --path crates/weapon\n\nweapon --root ~/project discover\nweapon --root ~/project serve"
+primary = { en = "Get the source", cs = "Získat zdrojový kód" }
+[[start.more]]
+topic = "command-line"
+title = { en = "Every command explained", cs = "Výklad všech příkazů" }
 
 [[stats]]
 kind = "capabilities"
@@ -103,11 +164,15 @@ label = { en = "kinds of capability", cs = "druhy schopností" }
 kind = "surfaces"
 topic = "capability-contract"
 label = { en = "surfaces over one registry", cs = "rozhraní nad jedním registrem" }
+[[stats]]
+kind = "proofs"
+topic = "proofs-and-measurements"
+label = { en = "theorems checked by Lean", cs = "vět ověřených Leanem" }
 
 [what]
 eyebrow = { en = "Overview", cs = "Přehled" }
-title = { en = "What weapon is", cs = "Co je weapon" }
-lead = { en = "A single Rust core reads a workspace the way a tester reads a target: it lists what is there, then makes each capability reachable through one contract.", cs = "Jedno jádro v Rustu čte workspace tak, jako tester čte cíl: vypíše, co v něm je, a každou schopnost zpřístupní přes jeden kontrakt." }
+title = { en = "It reads a workspace the way a tester reads a target", cs = "Čte workspace tak, jako tester čte cíl" }
+lead = { en = "First it lists what is there. Then it makes each entry reachable through one contract, whoever calls.", cs = "Nejdřív vypíše, co v něm je. Pak každou položku zpřístupní přes jeden kontrakt, ať volá kdokoli." }
 [[what.cards]]
 topic = "read-only-discovery"
 title = { en = "Discovery that only reads", cs = "Zjišťování, které jen čte" }
@@ -146,7 +211,7 @@ code = "weapon --root ~/dev serve\n\ncurl http://127.0.0.1:8787/capabilities\nop
 
 [instrument]
 eyebrow = { en = "Instrument", cs = "Nástroj" }
-title = { en = "The purple-team instrument", cs = "Nástroj pro purple team" }
+title = { en = "Reach for the red side, control for the blue", cs = "Dosah pro červené, kontrola pro modré" }
 lead = { en = "A penetration tool is only as good as its discipline. weapon pairs reach with the controls a blue team needs to trust what happened.", cs = "Penetrační nástroj je jen tak dobrý, jak dobrou má disciplínu. weapon spojuje dosah s kontrolami, díky nimž blue team může věřit tomu, co se stalo." }
 [[instrument.cards]]
 icon = "search"
@@ -172,7 +237,7 @@ text = { en = "The API stays on loopback. Arbitrary commands are off, and the ru
 icon = "log"
 topic = "audit-log"
 title = { en = "One record for both sides", cs = "Jeden záznam pro obě strany" }
-text = { en = "Every call over MCP and HTTP is appended to a log. What the red side did and what the blue side can prove is the same record.", cs = "Každé volání přes MCP a HTTP se připíše do logu. Co udělala červená strana a co může doložit modrá, je tentýž záznam." }
+text = { en = "Each capability called and each command run over MCP or HTTP is appended to a log. What the red side did and what the blue side can prove is the same record. A refused command is not in it.", cs = "Každá zavolaná schopnost a každý příkaz spuštěný přes MCP nebo HTTP se připíše do logu. Co udělala červená strana a co může doložit modrá, je tentýž záznam. Odmítnutý příkaz v něm není." }
 [[instrument.cards]]
 icon = "pulse"
 topic = "workspace-attack-surface"
@@ -181,8 +246,13 @@ text = { en = "It lists what a workspace already hands an attacker, so that you 
 
 [gate]
 eyebrow = { en = "Try it", cs = "Vyzkoušejte" }
-title = { en = "The gate in front of arbitrary commands", cs = "Brána před libovolnými příkazy" }
-lead = { en = "Change the three inputs and see what `/exec` answers. The model runs in your browser and sends nothing.", cs = "Změňte tři vstupy a uvidíte, co odpoví `/exec`. Model běží ve vašem prohlížeči a nic neodesílá." }
+title = { en = "Closed until opened twice", cs = "Zavřeno, dokud neotevřete dvakrát" }
+lead = { en = "Arbitrary commands need a switch and a token. Change the inputs and follow the decision step by step. The model runs in your browser and sends nothing.", cs = "Libovolné příkazy potřebují přepínač a token. Měňte vstupy a sledujte rozhodnutí krok za krokem. Model běží ve vašem prohlížeči a nic neodesílá." }
+holds = { en = "holds", cs = "platí" }
+fails = { en = "fails", cs = "neplatí" }
+waits = { en = "not reached", cs = "neposuzuje se" }
+record = { en = "What the log then gains (an example, the time is left out):", cs = "Co pak přibude v logu (příklad, čas je vynechaný):" }
+line = { same = '{"action":"exec","caller":"http","detail":{"command":"id"}}' }
 flag = { en = "Exec mode is on in the configuration", cs = "Režim exec je v konfiguraci zapnutý" }
 token = { en = "Token the server was started with", cs = "Token, se kterým server běží" }
 sent = { en = "Token the caller sends", cs = "Token, který posílá volající" }
@@ -193,6 +263,15 @@ off = { en = "403: exec mode is off, and no token can turn it on", cs = "403: re
 unset = { en = "403: exec mode is on, but no token protects it", cs = "403: režim exec je zapnutý, ale nechrání ho žádný token" }
 wrong = { en = "403: the caller’s token does not match", cs = "403: token volajícího nesouhlasí" }
 proof = { en = "Lean proves the first two conditions for every possible input: [the theorem](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Unit tests check the same facts and the token comparison on the Rust code.", cs = "První dvě podmínky dokazuje Lean pro každý možný vstup: [věta](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Tytéž skutečnosti a porovnání tokenu ověřují testy na kódu v Rustu." }
+[[gate.steps]]
+title = { en = "Exec mode is on", cs = "Režim exec je zapnutý" }
+basis = { en = "proven in Lean, tested in Rust", cs = "dokázáno v Leanu, otestováno v Rustu" }
+[[gate.steps]]
+title = { en = "The server has a token", cs = "Server má token" }
+basis = { en = "proven in Lean, tested in Rust", cs = "dokázáno v Leanu, otestováno v Rustu" }
+[[gate.steps]]
+title = { en = "The caller’s token matches", cs = "Token volajícího souhlasí" }
+basis = { en = "tested in Rust, not proven", cs = "otestováno v Rustu, bez důkazu" }
 [[gate.more]]
 topic = "exec-gate"
 title = { en = "The gate explained", cs = "Podrobný výklad brány" }
@@ -378,7 +457,7 @@ topic = "rhai-pipelines"
 label = { en = "Rhai pipelines", cs = "pipeline v Rhai" }
 
 [faq]
-eyebrow = { en = "Questions", cs = "Otázky" }
+eyebrow = { en = "Rules of engagement", cs = "Pravidla nasazení" }
 title = { en = "Before you point it at anything", cs = "Než ho na cokoli namíříte" }
 [[faq.items]]
 q = { en = "What may I test with it?", cs = "Co s ním smím testovat?" }

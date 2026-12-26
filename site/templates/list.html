@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {# The Pro advanced table: every row is in the page; Alpine filters, sorts and pages it and keeps its state in the address. #}
 {% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
-<h1 class="text-4xl font-extrabold tracking-tight text-heading">{{ d.capabilities.all }}</h1>
+<h1 class="display text-4xl md:text-5xl">{{ d.capabilities.all }}</h1>
 <p class="mt-3 max-w-3xl text-lg">{{ d.list.description }}</p>
-<section class="mt-8 rounded-base border border-default bg-neutral-primary shadow-xs" x-data="table" aria-label="{{ d.capabilities.all }}">
+<section class="mt-8 panel" x-data="table" aria-label="{{ d.capabilities.all }}">
   <div class="flex flex-col gap-3 p-4 md:flex-row">
-    <div class="flex-1"><label for="filter" class="sr-only">{{ d.list.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.list.filter }}" autocomplete="off" class="block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading placeholder:text-body focus:border-brand focus:ring-brand"></div>
-    <button id="kind-button" type="button" data-dropdown-toggle="kind-menu" class="inline-flex min-h-11 items-center justify-center rounded-base border border-default-medium px-4 font-medium text-heading hover:bg-neutral-tertiary-medium">{{ d.list.kind_filter }}<span x-show="kinds.length" x-cloak x-text="kinds.length" class="ms-2 rounded-full bg-brand px-2 text-sm text-white"></span></button>
-    <div id="kind-menu" class="z-20 hidden w-64 rounded-base border border-default bg-neutral-primary-medium p-2 shadow-lg"><ul aria-labelledby="kind-button">{% for k in d.kinds %}<li><label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-base px-2 text-heading hover:bg-neutral-tertiary-medium"><input type="checkbox" value="{{ k.id }}" x-model="kinds" class="h-5 w-5 rounded-sm border-default-strong text-brand focus:ring-brand">{{ k.label }}<span class="ms-auto text-sm">{{ k.count }}</span></label></li>{% endfor %}</ul></div>
+    <div class="flex-1"><label for="filter" class="sr-only">{{ d.list.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.list.filter }}" autocomplete="off" class="control"></div>
+    <button id="kind-button" type="button" data-dropdown-toggle="kind-menu" class="btn">{{ d.list.kind_filter }}<span x-show="kinds.length" x-cloak x-text="kinds.length" class="ms-2 rounded-full bg-brand px-2 text-sm text-on-brand"></span></button>
+    <div id="kind-menu" class="z-20 hidden w-64 panel-medium p-2"><ul aria-labelledby="kind-button">{% for k in d.kinds %}<li><label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-base px-2 text-heading hover:bg-neutral-tertiary-medium"><input type="checkbox" value="{{ k.id }}" x-model="kinds" class="h-5 w-5 rounded-base border-default-strong text-brand">{{ k.label }}<span class="ms-auto text-sm">{{ k.count }}</span></label></li>{% endfor %}</ul></div>
     <button type="button" x-show="q || kinds.length" x-cloak @click="clear()" class="inline-flex min-h-11 items-center justify-center rounded-base px-3 font-medium text-fg-brand hover:underline" data-clear>{{ d.list.clear }}</button>
   </div>
   <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{{ d.list.title }}">
@@ -23,7 +23,7 @@
   <p x-show="!found" x-cloak class="p-6" role="status">{{ d.list.none }}</p>
   <div class="flex flex-wrap items-center justify-between gap-3 p-4" x-show="found">
     <p aria-live="polite"><span class="font-semibold text-heading" x-text="from + '–' + to">{{ d.items | length }}</span> <span>{{ d.list.shown }}</span> <span class="font-semibold text-heading" x-text="found" data-found>{{ d.items | length }}</span></p>
-    <div class="inline-flex gap-2" x-show="pages > 1" x-cloak><button type="button" @click="page--" :disabled="page === 1" class="min-h-11 rounded-base border border-default-medium px-4 font-medium text-heading hover:bg-neutral-tertiary-medium disabled:cursor-not-allowed disabled:text-fg-disabled">{{ d.list.prev }}</button><button type="button" @click="page++" :disabled="page === pages" class="min-h-11 rounded-base border border-default-medium px-4 font-medium text-heading hover:bg-neutral-tertiary-medium disabled:cursor-not-allowed disabled:text-fg-disabled" data-next>{{ d.list.next }}</button></div>
+    <div class="inline-flex gap-2" x-show="pages > 1" x-cloak><button type="button" @click="page--" :disabled="page === 1" class="btn">{{ d.list.prev }}</button><button type="button" @click="page++" :disabled="page === pages" class="btn" data-next>{{ d.list.next }}</button></div>
   </div>
 </section>
 {% endblock main %}

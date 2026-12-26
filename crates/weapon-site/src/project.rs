@@ -135,6 +135,11 @@ impl Lang<'_> {
             "file_url": format!("{REPO}/blob/{}/{file}", self.commit),
             "runs": runs.join(" "),
             "url": self.url(&format!("c/{id}/")),
+            "calls": {
+                "cli": format!("weapon invoke {id}"),
+                "mcp": json!({ "name": "weapon_invoke", "arguments": { "id": id } }).to_string(),
+                "http": format!("POST /invoke {}", json!({ "id": id })),
+            },
         })
     }
 

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const SECTIONS = ['surfaces', 'what', 'instrument', 'gate', 'capabilities', 'ecosystem',
+const SECTIONS = ['top', 'registry', 'routes', 'start', 'surfaces', 'what', 'instrument', 'gate', 'capabilities', 'ecosystem',
   'architecture', 'stack', 'extend', 'faq'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
@@ -89,6 +89,38 @@ async function drawn(page) {
   await page.waitForSelector('[data-chart] canvas');
 }
 
+/** The register on the landing: filter it, choose an entry, come back to it by its address. */
+async function register(view, l) {
+  const { page } = view;
+  const rows = page.locator('#registry [data-pick]:visible');
+  const entry = page.locator('#registry [data-entry]:visible');
+  const all = await rows.count();
+  await page.locator('#registry-kind').selectOption('script');
+  const scripts = await page.locator('#registry li[data-kind-id=script]').count();
+  assert.ok(scripts > 0 && scripts < all);
+  await count(rows, scripts);
+  await page.locator('#registry-filter').fill('zzzz');
+  await shown(page.locator('#registry p[role=status]'));
+  await page.locator('#registry-kind').selectOption('');
+  await page.locator('#registry-filter').fill('coverage.sh');
+  await count(rows, 1);
+  const id = await rows.getAttribute('data-pick');
+  await rows.click();
+  await shown(page.locator(`[data-entry="${id}"]`));
+  assert.equal(await entry.count(), 1);
+  assert.equal(await rows.getAttribute('aria-current'), 'true');
+  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*POST /invoke`));
+  // The chosen entry is a filled row in heavier type, and never a frame.
+  const look = await rows.evaluate((row) => {
+    const s = getComputedStyle(row);
+    return { fill: s.backgroundColor, weight: Number(s.fontWeight), frame: s.borderWidth + s.boxShadow };
+  });
+  assert.ok(look.fill !== 'rgba(0, 0, 0, 0)' && look.weight >= 600, JSON.stringify(look));
+  assert.equal(look.frame, '0pxnone');
+  await view.visit(`${l.prefix}?cap=${id}`);
+  await shown(page.locator(`[data-entry="${id}"]`));
+}
+
 /** The landing on a desktop: every component does what it says. */
 async function landing(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: `${l.other}-XX`,
@@ -131,13 +163,22 @@ async function landing(browser, l, env) {
   // The gate answers as the server does.
   const answer = page.locator('[data-gate-answer]');
   const says = (code) => answer.locator('span:visible', { hasText: new RegExp(`^\\s*${code}`) }).waitFor({ timeout: 5000 });
+  const steps = async (...wanted) => assert.deepEqual(await page.locator('#gate [data-step]')
+    .evaluateAll((all) => all.map((one) => one.dataset.step)), wanted);
   await says('403');
+  await steps('fails', 'waits', 'waits');
   await page.locator('#gate label').first().click();
   await says('403');
+  await steps('holds', 'fails', 'waits');
   await page.locator('#gate-token').fill('secret');
   await says('403');
+  await steps('holds', 'holds', 'fails');
+  await gone(page.locator('[data-gate-record]'));
   await page.locator('#gate-sent').fill('secret');
   await says('200');
+  await steps('holds', 'holds', 'holds');
+  await shown(page.locator('[data-gate-record]'));
+  await register(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not.
   await page.locator('#mega-button').click();
@@ -594,6 +635,14 @@ async function phone(browser, l, env) {
   assert.ok(await overflow(page) <= 0, 'the drawn landing scrolls sideways');
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
+  // A button never lies over the text it copies.
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=copier]')]
+    .filter((box) => box.querySelector('pre').offsetWidth)
+    .filter((box) => {
+      const [text, button] = ['pre', 'button'].map((name) => box.querySelector(name).getBoundingClientRect());
+      return button.top < text.bottom && button.left < text.right;
+    }).length);
+  assert.equal(covered, 0, 'a copy button covers its code');
   await page.locator('[data-collapse-toggle]').click();
   await shown(page.locator('#mega-button'));
 

@@ -12,15 +12,13 @@
 (function () {
   'use strict';
 
-  // The palette of waveglass, validated on both surfaces: [light, dark].
-  var BLUE = ['#2a78d6', '#3987e5'], ORANGE = ['#eb6834', '#d95926'], GREEN = ['#1baf7a', '#199e70'];
-  var PINK = ['#e87ba4', '#d55181'], VIOLET = ['#6250d6', '#9085e9'], RED = ['#e34948', '#e66767'];
-  var MUTED = ['#4b5563', '#9ca3af'], INK = ['#111827', '#f9fafb'], SURFACE = ['#ffffff', '#111827'];
+  // Every colour is a token of styles/theme.css, so the drawing follows the theme of the page.
+  function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue('--color-' + name).trim();
+  }
   // The stripe of a card says its role; the edge of a kind is dashed when it is optional.
-  var ROLE = { core: BLUE, offense: RED, defense: GREEN, surface: PINK, peer: VIOLET, kind: ORANGE };
-  var EDGE = { offense: RED, defense: GREEN, surface: PINK, peer: VIOLET };
+  var EDGE = { offense: 1, defense: 1, surface: 1, peer: 1 };
   var DASHED = { surface: 1, peer: 1 };
-  var FONT = 'Inter, ui-sans-serif, system-ui, sans-serif';
   var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
   var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
   var READABLE = 0.85; // under this scale the other direction is tried
@@ -82,26 +80,25 @@
     }));
   }
 
-  function styles(dark) {
-    var pick = function (pair) { return pair[dark ? 1 : 0]; };
-    var line = function (e) { return pick(EDGE[e.data('kind')] || MUTED); };
-    var surface = pick(SURFACE);
+  function styles() {
+    var line = function (e) { return token('line-' + (EDGE[e.data('kind')] ? e.data('kind') : 'plain')); };
+    var surface = token('neutral-primary'), lit = token('brand');
     var dur = reduceMotion() ? '0' : '140ms';
     return [
       {
         selector: 'node',
         style: {
-          shape: 'round-rectangle', width: 'data(w)', height: 'data(h)',
-          'border-width': 1.5, 'border-color': pick(MUTED),
+          shape: 'rectangle', width: 'data(w)', height: 'data(h)',
+          'border-width': 1, 'border-color': token('default-medium'),
           'background-fill': 'linear-gradient',
           'background-gradient-direction': 'to-right',
           'background-gradient-stop-positions': [0, 3, 3, 100],
           'background-gradient-stop-colors': function (n) {
-            var stripe = pick(ROLE[n.data('role')] || MUTED);
+            var stripe = token('line-' + n.data('role'));
             return [stripe, stripe, surface, surface];
           },
-          label: 'data(label)', color: pick(INK),
-          'font-family': FONT, 'font-size': 'data(font)', 'font-weight': 600, 'line-height': 1.2,
+          label: 'data(label)', color: token('heading'),
+          'font-family': getComputedStyle(document.body).fontFamily, 'font-size': 'data(font)', 'font-weight': 600, 'line-height': 1.2,
           'text-valign': 'center', 'text-halign': 'center', 'text-wrap': 'wrap',
           'text-max-width': function (n) { return (n.data('w') - 18) + 'px'; },
           'overlay-opacity': 0,
@@ -124,8 +121,8 @@
         style: { 'curve-style': 'segments', 'edge-distances': 'endpoints', 'segment-weights': 'data(weights)', 'segment-distances': 'data(distances)' },
       },
       { selector: '.dim', style: { opacity: 0.25 } },
-      { selector: 'edge.lit', style: { width: 3.5, 'line-color': pick(BLUE), 'target-arrow-color': pick(BLUE), 'z-index': 9 } },
-      { selector: 'node.lit', style: { 'border-color': pick(BLUE) } },
+      { selector: 'edge.lit', style: { width: 3.5, 'line-color': lit, 'target-arrow-color': lit, 'z-index': 9 } },
+      { selector: 'node.lit', style: { 'border-color': lit } },
     ];
   }
 
@@ -142,11 +139,10 @@
     return out.join('\n');
   }
 
-  // Render `proj` into `el`. opts: { dark, dir, full }; without `dir` the more readable one is taken.
+  // Render `proj` into `el`. opts: { dir, full }; without `dir` the more readable one is taken.
   function render(ELK, cytoscape, el, proj, opts) {
     opts = opts || {};
     if (!ELK || !cytoscape || !el || !proj || !proj.nodes || !proj.nodes.length) return;
-    var dark = !!opts.dark;
     var width = el.clientWidth;
     var size = width < 640 ? COMPACT : WIDE;
     var touch = coarsePointer();
@@ -166,7 +162,7 @@
         container: el,
         elements: elements(proj, laid, size),
         layout: { name: 'preset', fit: true, padding: pad },
-        style: styles(dark),
+        style: styles(),
         minZoom: FLOOR,
         maxZoom: 2.5,
         wheelSensitivity: 0.2,

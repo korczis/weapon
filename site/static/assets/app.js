@@ -108,6 +108,32 @@
       if (!this.token) return 'unset';
       return this.sent === this.token ? 'ok' : 'wrong';
     },
+    // The server asks in this order and stops at the first that fails.
+    step(at) {
+      const failed = { off: 1, unset: 2, wrong: 3, ok: 4 }[this.answer];
+      return at < failed ? 'holds' : at === failed ? 'fails' : 'waits';
+    },
+  });
+
+  // The register on the landing. The entry chosen stands in the address.
+  const registry = () => ({
+    q: '',
+    kind: '',
+    at: '',
+    init() {
+      const ids = [...this.$refs.rows.querySelectorAll('[data-pick]')].map((a) => a.dataset.pick);
+      const asked = new URLSearchParams(location.search).get('cap');
+      this.at = ids.includes(asked) ? asked : ids[0];
+    },
+    shows(row) {
+      return (!this.kind || row.dataset.kindId === this.kind)
+        && plain(this.q).split(/\s+/).every((w) => plain(row.dataset.text).includes(w));
+    },
+    get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
+    pick(id) {
+      this.at = id;
+      history.replaceState(null, '', '?cap=' + id + location.hash);
+    },
   });
 
   const SIZE = 10;
@@ -172,7 +198,7 @@
     },
   });
 
-  const COLOURS = ['#1a56db', '#9333ea', '#0e9f6e', '#e3a008'];
+  const token = (name) => getComputedStyle(root).getPropertyValue('--color-' + name).trim();
 
   const chart = () => ({
     init() {
@@ -188,7 +214,8 @@
       view.on('click', (e) => { location.href = links[e.dataIndex].href; });
       view.setOption({
         animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-        color: COLOURS,
+        color: [token('brand')],
+        textStyle: { fontFamily: getComputedStyle(document.body).fontFamily },
         grid: { left: 0, right: 40, top: 0, bottom: 0, containLabel: true },
         xAxis: { type: 'value', show: false },
         yAxis: {
@@ -197,7 +224,7 @@
           data: links.map((a) => a.firstElementChild.textContent),
         },
         series: [{
-          type: 'bar', colorBy: 'data', barWidth: '55%', itemStyle: { borderRadius: 4 },
+          type: 'bar', barWidth: 14,
           label: { show: true, position: 'right', color: ink, fontSize: 14 },
           data: links.map((a) => Number(a.dataset.kindCount)),
         }],
@@ -216,7 +243,6 @@
       await Promise.all(['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script));
       const box = this.$refs.box;
       window.weaponGraph.render(window.ELK, window.cytoscape, box, this.data, {
-        dark: isDark(),
         dir: this.dir,
         full: this.full,
       });
@@ -235,7 +261,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, table, chart, graph })
+    Object.entries({ theme, language, copier, search, gate, registry, table, chart, graph })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();
