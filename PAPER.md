@@ -359,7 +359,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
-| F1 | "Loopback bind is safe"; surfaces are local | HTTP mounts `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser can drive a running `weapon serve`; loopback is not a trust boundary against a browser |
+| F1 | "Loopback bind is safe"; surfaces are local | When audited, HTTP mounted `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser could drive a running `weapon serve`; loopback is not a trust boundary against a browser |
 | F2 | "exec is behind a token" | Rhai `sh()` checks only that a token *is set* (`exec_allowed()`), not that the caller supplied the correct value | `POST /rhai` with `sh("…")` executes arbitrary commands without knowing the token, whenever exec is enabled |
 | F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
@@ -375,8 +375,9 @@ contributor adds a surface.
 
 **Remediation (applied live in the demo, §8.5).**
 
-- F1: remove permissive CORS; same-origin only; require a local auth token on
-  mutating routes even on loopback.
+- F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
+  a foreign origin, and a foreign host name on loopback, before any route); require a
+  local auth token on mutating routes even on loopback (open).
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
   test that a wrong/absent token fails *through the Rhai surface*.
 - F3: make discovery parse-only by default; load native plugins only under an
@@ -508,7 +509,7 @@ build and pass their tests, clippy is clean, `cargo fmt` is enforced, and the
 demo suite is green. The line-coverage gate is enforced at 100% in CI, with two
 documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
 bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. The F1/F2
-authorization gaps in §6 (permissive CORS, the `sh()` token path) remain tracked
+authorization gaps in §6 (no token between local programs, the `sh()` token path) remain tracked
 follow-ups — the paper's thesis (§6) is precisely that a quality bar asserted in
 prose decays unless measured and enforced, and those two are named here as
 requirements the system must still meet, not as properties it already holds.

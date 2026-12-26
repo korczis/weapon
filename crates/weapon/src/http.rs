@@ -4,17 +4,17 @@ use std::collections::HashMap;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::middleware;
 use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
-use tower_http::cors::CorsLayer;
 use weapon_core::capability::CapabilityKind;
 use weapon_core::registry::Filter;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{editor, live, openapi};
+use crate::{door, editor, live, openapi};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -51,10 +51,10 @@ pub fn router(state: AppState) -> Router {
         .route("/rhai/check", post(rhai_check))
         .route("/rhai/functions", get(rhai_functions))
         .route("/exec", post(exec))
-        .layer(CorsLayer::permissive())
         .route("/live", get(live::upgrade))
         .route("/editor", get(editor::page))
         .route("/editor/:file", get(editor::file))
+        .layer(middleware::from_fn_with_state(state.clone(), door::guard))
         .with_state(state)
 }
 
@@ -263,6 +263,46 @@ mod tests {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    /// Every route there is, so a new one cannot be added outside the door.
+    #[tokio::test]
+    async fn no_route_answers_a_foreign_page() {
+        let doc = openapi::document("0");
+        let paths = doc["paths"].as_object().unwrap();
+        for (path, methods) in paths {
+            for method in methods.as_object().unwrap().keys() {
+                for (origin, host) in [
+                    (Some("https://evil.example"), "127.0.0.1:8787"),
+                    (Some("http://evil.example:8787"), "evil.example:8787"),
+                    (None, "evil.example:8787"),
+                ] {
+                    let mut asked = Request::builder()
+                        .method(method.to_uppercase().as_str())
+                        .uri(path.replace(['{', '}'], ""))
+                        .header("host", host);
+                    if let Some(origin) = origin {
+                        asked = asked.header("origin", origin);
+                    }
+                    let asked = asked.body(Body::empty()).unwrap();
+                    let answer = router(test_state()).oneshot(asked).await.unwrap();
+                    assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{method} {path}");
+                    let shared = answer.headers().get("access-control-allow-origin");
+                    assert!(shared.is_none(), "{method} {path}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn its_own_page_is_answered() {
+        let asked = Request::builder()
+            .uri("/summary")
+            .header("host", "127.0.0.1:8787")
+            .header("origin", "http://127.0.0.1:8787");
+        let asked = asked.body(Body::empty()).unwrap();
+        let answer = router(test_state()).oneshot(asked).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
     }
 
     #[tokio::test]
