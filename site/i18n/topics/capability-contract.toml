@@ -1,0 +1,64 @@
+lab = "calls"
+sources = ["crates/weapon-core/src/capability.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs"]
+title = { en = "One contract for every capability", cs = "Jeden kontrakt pro každou schopnost" }
+about = { en = "The record that describes a recipe, a binary, a script or a server in the same terms, and why three surfaces over one registry can still behave differently.", cs = "Záznam, který stejnými pojmy popisuje recept, binárku, skript i server, a proč se tři rozhraní nad jedním registrem přesto mohou chovat různě." }
+[abstract]
+en = '''
+A workspace holds things that are started in different ways. weapon describes each of them by one record and keeps the records in one registry, so a caller needs to learn a single operation: invoke an identifier with arguments. The page defines the record, follows an invocation to the process it starts, and shows which guarantees belong to the registry and which to the surface in front of it.
+'''
+cs = '''
+Ve workspace jsou věci, které se spouštějí různě. weapon každou z nich popisuje jedním záznamem a záznamy drží v jednom registru, takže volajícímu stačí jediná operace: zavolat identifikátor s argumenty. Stránka záznam definuje, sleduje volání až k procesu, který spustí, a ukazuje, které záruky dává registr a které až rozhraní před ním.
+'''
+[[sections]]
+id = "record"
+title = { en = "The record", cs = "Záznam" }
+formula = "Capability = ⟨id, kind, name, description, source, module?, tags, danger, invocation?⟩"
+[sections.text]
+en = '''
+The **identifier** is a slug: letters and digits in lower case, everything else collapsed into single hyphens. It is stable as long as the files keep their names, so a script can refer to it. The **source** says which file the record was read from. The **invocation** holds a program, its arguments and a working directory.
+
+The invocation is optional, and that is a design decision. A federated server has none: it is listed so that a reader sees it, and an attempt to invoke it is answered with an error. The type makes “can be described” and “can be run” two different facts.
+'''
+cs = '''
+**Identifikátor** je zjednodušený název: písmena a číslice malými písmeny, vše ostatní stažené do jednotlivých pomlček. Nemění se, dokud soubory nezmění jméno, takže se na něj může odkázat skript. **Zdroj** říká, ze kterého souboru se záznam přečetl. **Volání** obsahuje program, jeho argumenty a pracovní složku.
+
+Volání je nepovinné, a to záměrně. Propojený server žádné nemá: je v seznamu, aby ho čtenář viděl, a pokus ho zavolat skončí chybou. Typ tak odlišuje „lze popsat“ od „lze spustit“.
+'''
+[[sections]]
+id = "path"
+title = { en = "One path to a process", cs = "Jediná cesta k procesu" }
+[sections.text]
+en = '''
+Every invocation of a discovered capability ends in one function, `execute`. It starts the program directly with a list of arguments. No shell reads them, so a space or a semicolon in an argument stays a character and does not become syntax. Only [exec mode](topic:exec-gate) hands a string to a shell, through a separate function.
+
+The result has four fields: the exit code, standard output, standard error and the duration. The exit code is empty when a signal ended the process. The caller waits for the end; the output is not streamed and there is no time limit.
+'''
+cs = '''
+Každé volání nalezené schopnosti končí v jediné funkci `execute`. Ta spustí program přímo se seznamem argumentů. Nečte je žádný shell, takže mezera nebo středník v argumentu zůstane znakem a nestane se syntaxí. Řetězec předává shellu jen [režim exec](topic:exec-gate), a to samostatnou funkcí.
+
+Výsledek má čtyři pole: návratový kód, standardní výstup, chybový výstup a dobu běhu. Návratový kód je prázdný, když proces ukončil signál. Volající čeká na konec, výstup se nepředává průběžně a časový limit neexistuje.
+'''
+[[sections]]
+id = "surfaces"
+title = { en = "Same registry, different promises", cs = "Tentýž registr, jiné sliby" }
+[sections.text]
+en = '''
+[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore refuse an invocation when orchestration is switched off, and both write it to the [audit log](topic:audit-log) first. The [command line](topic:command-line) builds its own registry and calls it directly. It does neither.
+
+The difference has a reason, because a person at a shell could start the same recipe without weapon. It still matters to whoever reads the log: a contract covers the shape of a call, and a guarantee covers only the paths that pass the place where it is enforced.
+'''
+cs = '''
+[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto volání odmítnou, když je řízení schopností vypnuté, a obě je nejdřív zapíší do [auditního logu](topic:audit-log). [Příkazová řádka](topic:command-line) si sestaví vlastní registr a volá ho přímo. Nedělá ani jedno.
+
+Rozdíl má důvod, protože člověk u shellu by stejný recept spustil i bez weapon. Pro čtenáře logu je přesto podstatný: kontrakt pokrývá tvar volání, záruka jen ty cesty, které procházejí místem, kde se vynucuje.
+'''
+[[sections]]
+id = "danger"
+title = { en = "A label is not a control", cs = "Označení není kontrola" }
+[sections.text]
+en = '''
+Each record carries a level of danger. Recipes, binaries and scripts found by [discovery](topic:read-only-discovery) are all `medium`, because their text says nothing reliable about their effect. Capabilities from plugins are `high`. The invocation path does not consult the level, so it informs a reader and stops nobody. The paper lists this among its findings about the tool itself.
+'''
+cs = '''
+Každý záznam nese stupeň nebezpečnosti. Recepty, binárky a skripty, které našlo [zjišťování](topic:read-only-discovery), mají všechny `medium`, protože z jejich textu se účinek spolehlivě nepozná. Schopnosti z pluginů mají `high`. Cesta volání na stupeň nehledí, takže čtenáře informuje, ale nikoho nezastaví. Článek to uvádí mezi nálezy o nástroji samotném.
+'''

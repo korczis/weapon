@@ -319,6 +319,28 @@ impl Caller for Hub {
 
 #[cfg(test)]
 mod tests {
+    /// The site's lab answers these cases with its own model of `danger_of`.
+    #[test]
+    fn the_permission_lab_agrees() {
+        let all: super::Value =
+            serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
+        for case in all["permission"].as_array().unwrap() {
+            let mut hints = super::Map::new();
+            for (key, hint) in [
+                ("read_only", "readOnlyHint"),
+                ("destructive", "destructiveHint"),
+            ] {
+                if let Ok(said) = case["in"][key].as_str().unwrap().parse::<bool>() {
+                    hints.insert(hint.into(), said.into());
+                }
+            }
+            let danger = super::danger_of(&super::json!({ "annotations": hints }));
+            let permitted = danger == super::Danger::Low || case["in"]["allowed"] == true;
+            let said = super::json!({ "danger": danger, "permitted": permitted });
+            assert_eq!(said, case["out"], "{case}");
+        }
+    }
+
     use super::*;
     use std::io::Write;
     use std::net::TcpListener;

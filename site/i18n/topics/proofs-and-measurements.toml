@@ -1,0 +1,67 @@
+sources = ["lean/Weapon/Basic.lean", "lean/Weapon/Guard.lean", "lean/Weapon/Egress.lean", "lean/Weapon/Correlation.lean", "scripts/coverage.sh", "crates/weapon-core/benches/discovery.rs", ".github/workflows/ci.yml"]
+title = { en = "Proven and measured: what each method shows", cs = "Dokázáno a změřeno: co která metoda ukazuje" }
+about = { en = "Proofs, tests, coverage and benchmarks answer different questions. What each says about weapon, what it cannot say, and where a proof still left a hole.", cs = "Důkazy, testy, pokrytí a benchmarky odpovídají na různé otázky. Co která metoda o weapon říká, co říct nemůže a kde i po důkazu zůstala díra." }
+[abstract]
+en = '''
+weapon is checked by four methods, and it is tempting to add them up into one word such as “verified”. They do not add up; they cover different ground. This page says for each what it establishes and under which assumption, and uses the tool's own defect as the example of a true theorem beside a false expectation.
+'''
+cs = '''
+weapon prověřují čtyři metody a láká to sečíst je do jednoho slova, třeba „ověřeno“. Sečíst se nedají, každá pokrývá něco jiného. Stránka u každé říká, co dokládá a za jakého předpokladu, a na vlastní vadě nástroje ukazuje pravdivou větu vedle mylného očekávání.
+'''
+[[sections]]
+id = "proof"
+title = { en = "Proof: all inputs, one model", cs = "Důkaz: všechny vstupy, jeden model" }
+formula = "∀ c, execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false"
+[sections.text]
+en = '''
+A theorem in Lean 4 [@lean4] holds for every input, including those nobody thought of, and a small kernel checks the proof. weapon proves statements about the [exec gate](topic:exec-gate), about the [guard of reactions](topic:bounded-automation), about the [scope gate](topic:scoped-recon) and about the confidence of a link between radio and network observations.
+
+The theorems speak of a **model** written in Lean, not of the Rust program. That the two agree is an assumption kept up by reading and by tests of the same facts. If the code changes and the model does not, the proof stays green and stops meaning what it did.
+'''
+cs = '''
+Věta v Leanu 4 [@lean4] platí pro každý vstup včetně těch, na které nikdo nepomyslel, a důkaz kontroluje malé jádro. weapon dokazuje tvrzení o [bráně exec](topic:exec-gate), o [pojistce reakcí](topic:bounded-automation), o [bráně rozsahu](topic:scoped-recon) a o míře jistoty, s jakou lze spojit pozorování z rádia a ze sítě.
+
+Věty mluví o **modelu** napsaném v Leanu, ne o programu v Rustu. Že se oba shodují, je předpoklad, který udržuje čtení kódu a testy týchž skutečností. Když se změní kód a model ne, důkaz zůstane zelený a přestane znamenat, co znamenal.
+'''
+[[sections]]
+id = "tests"
+title = { en = "Tests and coverage: the real code, some inputs", cs = "Testy a pokrytí: skutečný kód, některé vstupy" }
+[sections.text]
+en = '''
+A test runs the real program, on the inputs its author chose. It can show the presence of errors, never their absence [@ewd249]. Coverage measures the opposite: not what is right, but which lines no test has run at all [@llvm-cov].
+
+The build fails when a line is not covered. Two files are exempt and named in the [script](src:scripts/coverage.sh): the start of the program, and the [plugin loader](topic:native-plugins), which cannot be run without a compiled library. Note which one it is: the exempt file is also the riskiest. Full coverage of the rest says only that every line ran, not that anything was checked while it did.
+'''
+cs = '''
+Test spouští skutečný program na vstupech, které vybral jeho autor. Umí ukázat přítomnost chyb, nikdy jejich nepřítomnost [@ewd249]. Pokrytí měří opak: ne co je správně, ale které řádky žádný test vůbec nespustil [@llvm-cov].
+
+Sestavení selže, když některý řádek není pokrytý. Výjimku mají dva soubory a [skript](src:scripts/coverage.sh) je jmenuje: start programu a [načítání pluginů](topic:native-plugins), které se bez přeložené knihovny spustit nedá. Všimněte si, který to je: soubor s výjimkou je zároveň nejrizikovější. Plné pokrytí zbytku říká jen, že každý řádek proběhl, ne že se při tom něco ověřilo.
+'''
+[[sections]]
+id = "benchmarks"
+title = { en = "Benchmarks: a duration with its spread", cs = "Benchmarky: doba i s rozptylem" }
+[sections.text]
+en = '''
+Three operations are measured: making an identifier, [discovering](topic:read-only-discovery) a generated tree of fifty crates, and filtering the registry. Criterion repeats each many times and reports an interval instead of a single number [@criterion].
+
+The page gives no figures, because a duration without its machine means little. Run `just bench` twice, once before a change and once after it, on the same quiet machine: the comparison is what the method is for. In CI the benchmarks run briefly, which shows that they work and is too short to judge speed.
+'''
+cs = '''
+Měří se tři operace: vytvoření identifikátoru, [zjišťování](topic:read-only-discovery) nad vygenerovaným stromem s padesáti balíčky a filtrování registru. Criterion každou mnohokrát zopakuje a místo jednoho čísla vydá interval [@criterion].
+
+Stránka čísla neuvádí, protože doba bez údaje o stroji mnoho neznamená. Spusťte `just bench` dvakrát, před změnou a po ní, na stejném nezatíženém stroji: metoda je určená právě k porovnání. V CI běží benchmarky jen krátce, což ukáže, že fungují, ale na posouzení rychlosti to nestačí.
+'''
+[[sections]]
+id = "gap"
+title = { en = "A true theorem and a false expectation", cs = "Pravdivá věta a mylné očekávání" }
+[sections.text]
+en = '''
+The exec gate is proven, its code is fully covered, and a [script](topic:rhai-pipelines) can still run a command for a caller without the token. None of the methods failed. The proof is about the condition, the tests cover the lines that exist, and the missing comparison is a line that does not exist.
+
+What found it was a fourth kind of work: asking which paths lead to the shell and what each of them checks. The lesson the paper draws is practical. State a security property about **paths**, write the test that tries to break it, and record the attempt. Where possible make the wrong path impossible to write, as the [type of the scope gate](topic:rust-architecture) does.
+'''
+cs = '''
+Brána exec je dokázaná, její kód je plně pokrytý, a [skript](topic:rhai-pipelines) přesto spustí příkaz volajícímu, který nemá token. Žádná z metod neselhala. Důkaz je o podmínce, testy pokrývají řádky, které existují, a chybějící porovnání je řádek, který neexistuje.
+
+Našla to až práce čtvrtého druhu: otázka, které cesty vedou k shellu a co která z nich kontroluje. Poučení, které z toho článek vyvozuje, je praktické. Bezpečnostní vlastnost formulujte o **cestách**, napište test, který se ji pokusí porušit, a pokus zaznamenejte. A kde to jde, zařiďte, aby se špatná cesta nedala ani napsat, jako to dělá [typ brány rozsahu](topic:rust-architecture).
+'''

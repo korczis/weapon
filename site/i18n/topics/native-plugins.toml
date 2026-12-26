@@ -1,0 +1,94 @@
+lab = "plugin"
+preset = '''
+{
+  "name": "acme",
+  "capabilities": [
+    {
+      "id": "lint",
+      "name": "Acme lint",
+      "program": "acme-lint",
+      "args": ["--all"]
+    }
+  ]
+}
+'''
+sources = ["crates/weapon-core/src/plugin.rs", "crates/weapon-core/src/plugin_ffi.rs", "crates/weapon-core/src/discovery.rs"]
+title = { en = "Native plugins: two functions and full trust", cs = "Nativní pluginy: dvě funkce a plná důvěra" }
+about = { en = "The C interface through which a shared library adds capabilities to weapon, why it is so narrow, and why loading a library already means running it.", cs = "Rozhraní v C, kterým sdílená knihovna přidává do weapon schopnosti, proč je tak úzké a proč načíst knihovnu už znamená spustit ji." }
+[abstract]
+en = '''
+A plugin teaches weapon capabilities that no file in the workspace describes. The interface consists of two C functions, one for a version number and one for a JSON manifest. It is narrow on purpose, and the narrowness concerns compatibility, not safety: a library is code, and loading it runs it. The page describes the contract and its boundary, and advises when to choose something else.
+'''
+cs = '''
+Plugin naučí weapon schopnosti, které ve workspace nepopisuje žádný soubor. Rozhraní tvoří dvě funkce v C, jedna pro číslo verze a druhá pro manifest v JSON. Je úzké záměrně a ta úzkost se týká slučitelnosti, ne bezpečnosti: knihovna je kód a jejím načtením se spustí. Stránka popisuje kontrakt a jeho hranici a radí, kdy sáhnout po něčem jiném.
+'''
+[[sections]]
+id = "contract"
+title = { en = "The contract", cs = "Kontrakt" }
+[sections.text]
+en = '''
+```
+uint32_t    weapon_plugin_abi_version(void);   /* must return 1 */
+const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
+```
+
+The manifest has a name and a list of capabilities. Each needs an `id`, a `name` and a `program`; arguments, a working directory, a description and tags are optional. The lab reads a manifest as weapon does and shows the identifiers it would add.
+
+A plugin only **describes**. Its capabilities are run like all others, as separate processes through the [common contract](topic:capability-contract), so a plugin cannot supply an implementation in its own code.
+'''
+cs = '''
+```
+uint32_t    weapon_plugin_abi_version(void);   /* must return 1 */
+const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
+```
+
+Manifest má název a seznam schopností. Každá potřebuje `id`, `name` a `program`. Argumenty, pracovní složka, popis a štítky jsou nepovinné. Laboratoř čte manifest stejně jako weapon a ukazuje identifikátory, které by přidal.
+
+Plugin pouze **popisuje**. Jeho schopnosti se spouštějí jako všechny ostatní, tedy jako samostatné procesy podle [společného kontraktu](topic:capability-contract), takže implementaci ve vlastním kódu dodat nemůže.
+'''
+[[sections]]
+id = "narrow"
+title = { en = "Why C and why JSON", cs = "Proč C a proč JSON" }
+[sections.text]
+en = '''
+Rust does not promise a stable binary layout between compiler versions, so a plugin built with another compiler could misread every structure. The C calling convention is stable, and only a number and a pointer to text cross the border [@nomicon]. Everything complicated is in the JSON, which is checked after the crossing and can gain fields without breaking anyone.
+
+The version number is checked first. A library that reports another version is refused before its manifest is asked for.
+'''
+cs = '''
+Rust mezi verzemi překladače nezaručuje stálé binární uspořádání, takže plugin z jiného překladače by mohl špatně přečíst každou strukturu. Konvence volání v C je stálá a hranici překračuje jen číslo a ukazatel na text [@nomicon]. Všechno složité je v JSON, který se kontroluje až za hranicí a může získat další pole, aniž by komukoli něco rozbil.
+
+Jako první se kontroluje číslo verze. Knihovna, která hlásí jinou, je odmítnutá dřív, než se od ní chce manifest.
+'''
+[[sections]]
+id = "loading"
+title = { en = "Loading is running", cs = "Načíst znamená spustit" }
+[sections.text]
+en = '''
+When a library is opened, the system runs its initialisation code before the call returns [@dlopen]. The version check comes later. A hostile library has therefore done its work by the time it is refused.
+
+This happens during [discovery](topic:read-only-discovery), for every file ending in `.so`, `.dll` or `.dylib` in the plugin folder, by default `.weapon/plugins` under the root. There is no switch to turn it off and no signature to check. Whoever can write into that folder can run code as you, the next time you list your capabilities. The paper calls this finding F3 and proposes a separate, explicit command.
+'''
+cs = '''
+Při otevření knihovny spustí systém její inicializační kód dřív, než se volání vrátí [@dlopen]. Kontrola verze přichází až potom. Nepřátelská knihovna má tedy v okamžiku odmítnutí hotovo.
+
+Děje se to při [zjišťování](topic:read-only-discovery), u každého souboru s příponou `.so`, `.dll` nebo `.dylib` ve složce pluginů, ve výchozím stavu `.weapon/plugins` pod kořenem. Není tu přepínač, kterým by se to vypnulo, ani podpis, který by se ověřil. Kdo může do složky zapisovat, může při vašem příštím výpisu schopností spustit kód vaším jménem. Článek to označuje jako nález F3 a navrhuje samostatný výslovný příkaz.
+'''
+[[sections]]
+id = "alternatives"
+title = { en = "When to choose something else", cs = "Kdy zvolit něco jiného" }
+[sections.text]
+en = '''
+- To combine capabilities that exist, write a [Rhai pipeline](topic:rhai-pipelines).
+- To add one program, put a script into `scripts/`. Discovery will find it.
+- To add a tool with its own state or language, run it as a server and [federate it](topic:mcp-federation). It then stays in its own process.
+
+A plugin is right when the list of capabilities has to be calculated and the calculation is native code you trust. In a workspace you did not write, look into the plugin folder before you run weapon in it.
+'''
+cs = '''
+- Chcete-li spojit schopnosti, které už existují, napište [pipeline v Rhai](topic:rhai-pipelines).
+- Chcete-li přidat jeden program, dejte skript do `scripts/`. Zjišťování ho najde.
+- Chcete-li přidat nástroj s vlastním stavem nebo jazykem, spusťte ho jako server a [připojte ho do federace](topic:mcp-federation). Zůstane pak ve vlastním procesu.
+
+Plugin je na místě, když se seznam schopností musí vypočítat a ten výpočet je nativní kód, kterému věříte. Ve workspace, který jste nepsali, se do složky pluginů podívejte dřív, než v něm weapon spustíte.
+'''

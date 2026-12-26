@@ -103,7 +103,9 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 <https://korczis.github.io/weapon/> in English and <https://korczis.github.io/weapon/cs/> in Czech.
 Zola renders it from `site/`, with Flowbite Pro components and Alpine.js. Every text is a pair of
 languages in `site/i18n/`; the build refuses one without the other, and a new recipe, script or
-server needs its sentence in both.
+server needs its sentence in both. Every tile of the landing leads to a topic (`site/i18n/topics/`):
+a page with an abstract, its sources and references and, where one applies, a lab. The tests put
+the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
 ```sh
 just site       # derive, render and check, into site/public

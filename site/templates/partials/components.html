@@ -8,14 +8,14 @@
   <button type="button" @click="copy('{{ id }}')" class="absolute end-2 top-2 inline-flex min-h-11 items-center rounded-base border border-default bg-neutral-primary px-3 text-sm font-medium text-heading hover:bg-neutral-tertiary-medium focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-medium"><span x-show="!done">{{ ui.copy }}</span><span x-show="done" x-cloak role="status">{{ ui.copied }}</span></button>
 </div>{% endcomponent Code %}
 
-{% component Graph(id, title, graph, ui) %}<figure class="rounded-base border border-default bg-neutral-primary p-4 shadow-xs" x-data="graph('{{ id }}')" @keydown.escape.window="restore()" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
+{% component Graph(id, title, graph, ui) %}<figure class="rounded-base border border-default bg-neutral-primary p-4 shadow-xs" x-data="graph" @keydown.escape.window="restore()" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
   <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3>
     <span class="flex gap-2">
       <button type="button" @click="flip()" class="inline-flex min-h-11 items-center rounded-base border border-default px-3 text-sm font-medium text-heading hover:bg-neutral-tertiary-medium" data-flip>{{ ui.flip }}</button>
       <button type="button" @click="maximize()" :aria-pressed="full" class="inline-flex min-h-11 items-center rounded-base border border-default px-3 text-sm font-medium text-heading hover:bg-neutral-tertiary-medium" data-maximize><span x-show="!full">{{ ui.maximize }}</span><span x-show="full" x-cloak>{{ ui.restore }}</span></button>
     </span>
   </figcaption>
-  <div id="{{ id }}" x-ref="box" role="img" aria-label="{{ title }}" class="mt-3 h-96 w-full overflow-hidden rounded-base bg-neutral-primary-soft" :class="full && 'flex-1'"><p class="flex h-full items-center justify-center text-sm">{{ ui.loading }}</p></div>
+  <div id="{{ id }}" x-ref="box" role="img" aria-label="{{ title }}" class="mt-3 h-96 w-full overflow-hidden rounded-base bg-neutral-primary" :class="full && 'flex-1'"><p class="flex h-full items-center justify-center text-sm">{{ ui.loading }}</p></div>
   <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">{% for l in graph.legend %}<li class="inline-flex items-center gap-2"><span class="edge edge-{{ l.kind }}" aria-hidden="true"></span>{{ l.label }}</li>{% endfor %}</ul>
   <p class="mt-2 text-sm">{{ ui.graph_help }}</p>
   <details class="mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center font-medium text-heading">{{ ui.graph_text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
@@ -27,3 +27,29 @@
 {% component Risk(danger, label) %}<span class="inline-flex items-center rounded-base border px-2 py-0.5 text-sm font-medium {% if danger == "low" %}border-success-subtle bg-success-soft text-fg-success-strong{% elif danger == "medium" %}border-warning-subtle bg-warning-soft text-fg-warning{% else %}border-danger-subtle bg-danger-soft text-fg-danger-strong{% endif %}">{{ label }}</span>{% endcomponent Risk %}
 
 {% component Tile(e) %}<li><a href="{{ e.url }}" class="block h-full rounded-base border border-default bg-neutral-primary p-5 shadow-xs hover:bg-neutral-secondary-medium focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-medium"><span class="block font-semibold text-heading" translate="no">{{ e.name }}</span><span class="mt-1 block">{{ e.about }}</span></a></li>{% endcomponent Tile %}
+
+{# A tile is one link: the title carries it, its box takes the click. #}
+{% component TileTitle(c) %}<h3 class="text-lg font-semibold text-heading"><a class="stretched" href="{{ c.url }}">{{ c.title }}</a></h3>{% endcomponent TileTitle %}
+
+{% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: {{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
+
+{% component Gate(g) %}<form class="rounded-base border border-default bg-neutral-primary p-6 shadow-xs grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
+    <div class="space-y-5">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" class="peer sr-only" x-model="on" data-gate-flag><span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-quaternary-medium after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5 peer-focus-visible:ring-4 peer-focus-visible:ring-brand-medium" aria-hidden="true"></span><span class="font-medium text-heading">{{ g.flag }}</span></label>
+      <div><label for="gate-token" class="font-medium text-heading">{{ g.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="mt-2 block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading focus:border-brand focus:ring-brand"><p id="gate-hint" class="mt-1 text-sm">{{ g.token_hint }}</p></div>
+      <div><label for="gate-sent" class="font-medium text-heading">{{ g.sent }}</label><input id="gate-sent" type="text" x-model="sent" autocomplete="off" spellcheck="false" class="mt-2 block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading focus:border-brand focus:ring-brand"></div>
+    </div>
+    <div class="flex flex-col justify-center rounded-base border p-6" :class="answer === 'ok' ? 'border-success-subtle bg-success-soft' : 'border-danger-subtle bg-danger-soft'">
+      <p class="text-heading">{{ g.answer }}</p>
+      <output for="gate-token gate-sent" class="mt-2 block text-xl font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ g[a] }}</span>{% endfor %}</output>
+    </div>
+  </form>{% endcomponent Gate %}
+
+{% component Field(id, label, model, type) %}<div><label for="{{ id }}" class="font-medium text-heading">{{ label | markdown(inline=true) | safe }}</label><input id="{{ id }}" type="{{ type }}" {% if type == "number" %}x-model.number="{{ model }}" min="0" inputmode="numeric"{% else %}x-model="{{ model }}"{% endif %} autocomplete="off" spellcheck="false" class="mt-2 block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading focus:border-brand focus:ring-brand"></div>{% endcomponent Field %}
+
+{% component Area(id, label, model, rows) %}<div><label for="{{ id }}" class="font-medium text-heading">{{ label | markdown(inline=true) | safe }}</label><textarea id="{{ id }}" rows="{{ rows }}" x-model="{{ model }}" autocomplete="off" spellcheck="false" class="mt-2 block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 py-2 font-mono text-base text-heading focus:border-brand focus:ring-brand"></textarea></div>{% endcomponent Area %}
+
+{% component Check(label, model) %}<label class="flex min-h-11 cursor-pointer items-center gap-3 text-heading"><input type="checkbox" x-model="{{ model }}" class="h-5 w-5 shrink-0 rounded-sm border-default-strong bg-neutral-secondary-medium text-brand focus:ring-brand"><span class="font-medium">{{ label | markdown(inline=true) | safe }}</span></label>{% endcomponent Check %}
+
+{# A lab's answer: green when `ok` holds, red when not. #}
+{% component Says(ok, text) %}<p x-show="{{ ok }}" x-cloak class="font-semibold text-heading">{{ text | markdown(inline=true) | safe }}</p>{% endcomponent Says %}

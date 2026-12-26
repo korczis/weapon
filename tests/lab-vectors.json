@@ -1,0 +1,79 @@
+{
+  "about": "Cases both sides of a lab must answer alike: the Rust functions (crates/*/tests and unit tests) and the models of site/static/assets/labs.js (tests/site.e2e.mjs).",
+  "recipes": [
+    { "in": "set shell := [\"bash\"]\nbuild:\n\tcargo build\ntest: build\n@quiet arg:\nserve root=\".\":\n# note: x\nmod tools:\nNo_Caps:\n", "out": ["build", "no-caps", "quiet", "test"] },
+    { "in": "", "out": [] },
+    { "in": "a:\na:\nx := \"1\"\nb-c d e: a\n", "out": ["a", "b-c"] }
+  ],
+  "permission": [
+    { "in": { "read_only": "", "destructive": "", "allowed": false }, "out": { "danger": "high", "permitted": false } },
+    { "in": { "read_only": "", "destructive": "", "allowed": true }, "out": { "danger": "high", "permitted": true } },
+    { "in": { "read_only": "true", "destructive": "true", "allowed": false }, "out": { "danger": "low", "permitted": true } },
+    { "in": { "read_only": "false", "destructive": "false", "allowed": false }, "out": { "danger": "medium", "permitted": false } },
+    { "in": { "read_only": "false", "destructive": "true", "allowed": true }, "out": { "danger": "high", "permitted": true } }
+  ],
+  "rpc": [
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "out": { "id": 1 } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}", "out": { "id": "a", "version": "2024-11-05" } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_exec"] } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
+    { "in": "  ", "out": null },
+    { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
+    { "in": "{\"id\":2}", "out": { "id": 2, "code": -32601 } },
+    { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"nmap\"}}", "out": { "id": 3, "failed": true, "text": "unknown tool: nmap" } },
+    { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
+    { "in": "{\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
+    { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } }
+  ],
+  "scope": [
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.128/25" }, "out": "permit" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.0/23" }, "out": "out_of_scope" },
+    { "in": { "granted": "192.0.2.10-192.0.2.20", "target": "192.0.2.20" }, "out": "permit" },
+    { "in": { "granted": "192.0.2.10-192.0.2.20", "target": "192.0.2.21" }, "out": "out_of_scope" },
+    { "in": { "granted": "0.0.0.0/0", "target": "255.255.255.255" }, "out": "permit" },
+    { "in": { "granted": "192.0.2.77/24", "target": "192.0.2.0" }, "out": "permit" },
+    { "in": { "granted": "192.0.2.0/33", "target": "192.0.2.1" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/x", "target": "192.0.2.1" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.256" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.9-192.0.2.3" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": 2000 }, "out": "rate_exceeded" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "time": 601 }, "out": "deadline_exceeded" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": 2000, "other": true }, "out": "nonce_mismatch" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "other": true, "expired": true }, "out": "is_expired" }
+  ],
+  "guard": [
+    { "in": { "limit": 2, "window": 10, "every": 4, "count": 7 }, "out": [true, true, false, true, true, false, true] },
+    { "in": { "limit": 0, "window": 10, "every": 1, "count": 2 }, "out": [false, false] },
+    { "in": { "limit": 1, "window": 0, "every": 1, "count": 3 }, "out": [true, true, true] }
+  ],
+  "reactions": [
+    { "in": { "pattern": "masscan.record", "once": "ip, port", "limit": 5, "events": "masscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":2}\nmasscan.state {}" }, "out": ["run", "duplicate", "run", "ignored"] },
+    { "in": { "pattern": "masscan.*", "once": "", "limit": 2, "events": "masscan.record {\"ip\":\"a\"}\nmasscan.state\nmasscan.log {}" }, "out": ["run", "run", "rate_limited"] },
+    { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "duplicate", "rate_limited"] }
+  ],
+  "audit": [
+    { "in": "invoke", "out": ["invoke"] },
+    { "in": "unknown", "out": ["invoke"] },
+    { "in": "script", "out": ["rhai.invoke"] },
+    { "in": "exec_ok", "out": ["exec"] },
+    { "in": "exec_bad", "out": [] },
+    { "in": "list", "out": [] }
+  ],
+  "detect": ["weapon", "node", "python3", "sh"],
+  "doors": [
+    { "in": { "on": false, "set": false, "sent": false }, "out": { "exec": false, "sh": false } },
+    { "in": { "on": false, "set": true, "sent": true }, "out": { "exec": false, "sh": false } },
+    { "in": { "on": true, "set": false, "sent": false }, "out": { "exec": false, "sh": false } },
+    { "in": { "on": true, "set": true, "sent": false }, "out": { "exec": false, "sh": true } },
+    { "in": { "on": true, "set": true, "sent": true }, "out": { "exec": true, "sh": true } }
+  ],
+  "plugin": [
+    { "in": { "abi": 1, "json": "{\"name\":\"acme\",\"capabilities\":[{\"id\":\"Lint It\",\"name\":\"L\",\"program\":\"p\"}]}" }, "out": { "ids": ["plugin-acme-lint-it"] } },
+    { "in": { "abi": 1, "json": "{\"name\":\"acme\"}" }, "out": { "ids": [] } },
+    { "in": { "abi": 2, "json": "{\"name\":\"acme\"}" }, "out": { "error": "abi" } },
+    { "in": { "abi": 1, "json": "{\"name\":\"acme\",\"capabilities\":[{\"id\":\"x\",\"name\":\"L\"}]}" }, "out": { "error": "manifest" } },
+    { "in": { "abi": 1, "json": "{}" }, "out": { "error": "manifest" } },
+    { "in": { "abi": 1, "json": "nope" }, "out": { "error": "manifest" } }
+  ]
+}

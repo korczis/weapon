@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{# One tile's paper: abstract, lab, numbered sections, sources, references and the ways onward. #}
+{% block main %}{% set t = x.topic %}{% set card = "rounded-base border border-default bg-neutral-primary p-6 shadow-xs" %}{% set toc = "flex min-h-11 items-center text-fg-brand hover:underline" %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+  <article class="min-w-0">
+    <h1 class="text-4xl font-extrabold tracking-tight text-heading">{{ t.title }}</h1>
+    <p class="mt-3 text-sm">{{ t.minutes }} {{ d.topics.minutes }}</p>
+    <section class="{{ card }} mt-6" aria-labelledby="abstract"><h2 id="abstract" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2><div class="paper mt-2">{{ t.abstract | markdown | safe }}</div></section>
+    {% if t.lab %}<section id="lab" class="mt-10 scroll-mt-24" aria-labelledby="lab-title" data-lab="{{ t.lab }}">
+      <h2 id="lab-title" class="text-2xl font-bold text-heading">{{ d.topics.lab }}: {% if t.lab == "gate" %}{{ d.gate.title }}{% else %}{{ d.labs[t.lab].title }}{% endif %}</h2>
+      <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
+      {% include "partials/lab.html" %}
+    </section>{% endif %}
+    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 text-2xl font-bold text-heading">{{ loop.index }}. {{ s.title }}</h2>
+      {% if s?.formula %}<p class="formula mb-4 max-w-3xl rounded-base border-s-4 border-brand bg-brand-softer p-4 text-lg text-heading" translate="no">{{ s.formula }}</p>{% endif %}
+      <div class="paper">{{ s.text | markdown | safe }}</div></section>
+    {% endfor %}
+    <section id="sources" class="mt-12 scroll-mt-24"><h2 class="text-2xl font-bold text-heading">{{ d.topics.sources }}</h2><ul class="mt-2">{% for f in t.sources %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ f.url }}" translate="no">{{ f.path }}</a></li>{% endfor %}</ul></section>
+    {% if t.refs | length > 0 %}<section id="references" class="mt-12 scroll-mt-24"><h2 class="text-2xl font-bold text-heading">{{ d.topics.references }}</h2><ol class="mt-3 space-y-1">{% for r in t.refs %}<li id="ref-{{ loop.index }}" class="flex scroll-mt-24 gap-3 py-2"><span aria-hidden="true">[{{ loop.index }}]</span><span lang="en" translate="no">{{ r.by }}. <a class="text-fg-brand underline" href="{{ r.href }}">{{ r.work }}</a></span></li>{% endfor %}</ol></section>{% endif %}
+  </article>
+  <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
+    <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
+      {% if t.lab %}<li><a class="{{ toc }}" href="#lab">{{ d.topics.lab }}</a></li>{% endif %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
+      <li><a class="{{ toc }}" href="#sources">{{ d.topics.sources }}</a></li>
+      {% if t.refs | length > 0 %}<li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>{% endif %}
+    </ul></nav>
+    {% if t.cited_by | length > 0 %}<nav class="mt-6" aria-labelledby="cited-by"><h2 id="cited-by" class="font-semibold text-heading">{{ d.topics.cited_by }}</h2><ul class="mt-1 border-s border-default ps-4">{% for c in t.cited_by %}<li><a class="{{ toc }}" href="{{ c.url }}">{{ c.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  </aside>
+</div>
+<nav class="mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ d.topics.title }}">
+  {% if x?.prev %}<a class="{{ card }} block hover:bg-neutral-secondary-medium" href="{{ x.prev.url }}" rel="prev"><span class="block text-sm">{{ d.topics.prev }}</span><span class="font-semibold text-heading">{{ x.prev.title }}</span></a>{% endif %}
+  {% if x?.next %}<a class="{{ card }} block hover:bg-neutral-secondary-medium sm:col-start-2 sm:text-end" href="{{ x.next.url }}" rel="next"><span class="block text-sm">{{ d.topics.next }}</span><span class="font-semibold text-heading">{{ x.next.title }}</span></a>{% endif %}
+</nav>
+{% endblock main %}

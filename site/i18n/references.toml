@@ -1,0 +1,131 @@
+# The works the topics cite with `[@key]`. Names of works stay in their own language. The build
+# refuses a key that no topic cites, and a citation without its work here.
+
+[saltzer]
+by = "J. H. Saltzer, M. D. Schroeder, 1975"
+work = "The Protection of Information in Computer Systems"
+href = "https://doi.org/10.1109/PROC.1975.9939"
+[hardy]
+by = "N. Hardy, 1988"
+work = "The Confused Deputy (or why capabilities might have been invented)"
+href = "https://doi.org/10.1145/54289.871709"
+[axelsson]
+by = "S. Axelsson, 2000"
+work = "The base-rate fallacy and the difficulty of intrusion detection"
+href = "https://doi.org/10.1145/357830.357849"
+[schneier]
+by = "B. Schneier, J. Kelsey, 1999"
+work = "Secure audit logs to support computer forensics"
+href = "https://doi.org/10.1145/317087.317089"
+[lean4]
+by = "L. de Moura, S. Ullrich, 2021"
+work = "The Lean 4 Theorem Prover and Programming Language"
+href = "https://doi.org/10.1007/978-3-030-79876-5_37"
+[ewd249]
+by = "E. W. Dijkstra, 1970"
+work = "Notes on Structured Programming (EWD249)"
+href = "https://www.cs.utexas.edu/~EWD/ewd02xx/EWD249.PDF"
+[mcp-2024]
+by = "Model Context Protocol"
+work = "Specification, revision 2024-11-05"
+href = "https://modelcontextprotocol.io/specification/2024-11-05"
+[mcp-tools]
+by = "Model Context Protocol"
+work = "Specification, revision 2025-06-18: Tools"
+href = "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+[jsonrpc]
+by = "JSON-RPC Working Group"
+work = "JSON-RPC 2.0 Specification"
+href = "https://www.jsonrpc.org/specification"
+[openapi]
+by = "OpenAPI Initiative"
+work = "OpenAPI Specification 3.0.3"
+href = "https://spec.openapis.org/oas/v3.0.3"
+[fetch]
+by = "WHATWG"
+work = "Fetch Living Standard (the CORS protocol)"
+href = "https://fetch.spec.whatwg.org/"
+[t1083]
+by = "MITRE ATT&CK"
+work = "T1083: File and Directory Discovery"
+href = "https://attack.mitre.org/techniques/T1083/"
+[t1518]
+by = "MITRE ATT&CK"
+work = "T1518: Software Discovery"
+href = "https://attack.mitre.org/techniques/T1518/"
+[t1059]
+by = "MITRE ATT&CK"
+work = "T1059: Command and Scripting Interpreter"
+href = "https://attack.mitre.org/techniques/T1059/"
+[t1046]
+by = "MITRE ATT&CK"
+work = "T1046: Network Service Discovery"
+href = "https://attack.mitre.org/techniques/T1046/"
+[masscan]
+by = "R. Graham"
+work = "masscan: mass IP port scanner"
+href = "https://github.com/robertdavidgraham/masscan"
+[nist-testing]
+by = "NIST, 2008"
+work = "SP 800-115: Technical Guide to Information Security Testing and Assessment"
+href = "https://csrc.nist.gov/pubs/sp/800/115/final"
+[nist-logs]
+by = "NIST, 2006"
+work = "SP 800-92: Guide to Computer Security Log Management"
+href = "https://csrc.nist.gov/pubs/sp/800/92/final"
+[gtfobins]
+by = "GTFOBins"
+work = "Unix binaries that can bypass local security restrictions"
+href = "https://gtfobins.github.io/"
+[lolbas]
+by = "LOLBAS Project"
+work = "Living Off The Land Binaries, Scripts and Libraries"
+href = "https://lolbas-project.github.io/"
+[cidr]
+by = "V. Fuller, T. Li, 2006"
+work = "RFC 4632: Classless Inter-domain Routing"
+href = "https://www.rfc-editor.org/rfc/rfc4632"
+[docnets]
+by = "J. Arkko, M. Cotton, L. Vegoda, 2010"
+work = "RFC 5737: IPv4 Address Blocks Reserved for Documentation"
+href = "https://www.rfc-editor.org/rfc/rfc5737"
+[rhai-safety]
+by = "The Rhai Book"
+work = "Safety and Protection Against DoS Attacks"
+href = "https://rhai.rs/book/safety/"
+[just]
+by = "The Just Programmer's Manual"
+work = "just: a command runner"
+href = "https://just.systems/man/en/"
+[cargo-targets]
+by = "The Cargo Book"
+work = "Cargo Targets"
+href = "https://doc.rust-lang.org/cargo/reference/cargo-targets.html"
+[workspaces]
+by = "The Cargo Book"
+work = "Workspaces"
+href = "https://doc.rust-lang.org/cargo/reference/workspaces.html"
+[nomicon]
+by = "The Rustonomicon"
+work = "Foreign Function Interface"
+href = "https://doc.rust-lang.org/nomicon/ffi.html"
+[dlopen]
+by = "The Open Group, POSIX.1-2024"
+work = "dlopen: open a symbol table handle"
+href = "https://pubs.opengroup.org/onlinepubs/9799919799/functions/dlopen.html"
+[criterion]
+by = "B. Heisler"
+work = "Criterion.rs: statistics-driven benchmarking in Rust"
+href = "https://bheisler.github.io/criterion.rs/book/"
+[llvm-cov]
+by = "T. Endo"
+work = "cargo-llvm-cov: source-based code coverage"
+href = "https://github.com/taiki-e/cargo-llvm-cov"
+[jsonl]
+by = "JSON Lines"
+work = "The JSON Lines text file format"
+href = "https://jsonlines.org/"
+[cwe208]
+by = "MITRE CWE"
+work = "CWE-208: Observable Timing Discrepancy"
+href = "https://cwe.mitre.org/data/definitions/208.html"

@@ -1,0 +1,83 @@
+lab = "reactions"
+preset = '''
+masscan.record {"ip":"192.0.2.7","port":443}
+masscan.record {"ip":"192.0.2.7","port":443}
+masscan.record {"ip":"192.0.2.7","port":22}
+masscan.progress {"percent":40}
+masscan.record {"ip":"192.0.2.9","port":443}
+'''
+sources = ["crates/weapon-core/src/reactor.rs", "crates/weapon-core/src/masscan.rs", "docs/reactions.md", "examples/reactions/look-closer.rhai"]
+title = { en = "Scripts that react to events", cs = "Skripty, které reagují na události" }
+about = { en = "The event model behind weapon react: names, handlers, one firing per key, events that cause events, and a rehearsal that shows effects first.", cs = "Model událostí za příkazem weapon react: názvy, obsluhy, jedno spuštění na klíč, události vyvolané událostmi a zkouška nanečisto." }
+[abstract]
+en = '''
+A scan produces results over minutes or hours, and the useful next step often depends on each of them. Reactions let a short Rhai script say what to do when an event arrives. The page defines when a handler runs, how repeated events are recognised, and how a script can be rehearsed without effects. The limits that keep it from running away have a page of their own.
+'''
+cs = '''
+Sken vydává výsledky minuty i hodiny a užitečný další krok často závisí na každém z nich. Reakce dovolují krátkým skriptem v Rhai říct, co se má stát, když přijde událost. Stránka definuje, kdy se obsluha spustí, jak se poznají opakované události a jak skript vyzkoušet bez následků. Meze, které mu brání utrhnout se, mají vlastní stránku.
+'''
+[[sections]]
+id = "model"
+title = { en = "Events and handlers", cs = "Události a obsluhy" }
+[sections.text]
+en = '''
+An event has a name, data and a depth. The name joins the source and the type, as in `masscan.record`. A handler names the events it wants, exactly or with a final asterisk for any ending:
+
+```
+on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
+    log(`open: ${event.data.ip}:${event.data.port}`);
+});
+```
+
+Handlers are registered while the script loads, and only then. A script that registers none is refused, because it would wait for ever without saying so. The command `weapon react` reads the events of one masscan job and gives each to every handler in turn.
+'''
+cs = '''
+Událost má název, data a hloubku. Název spojuje zdroj a typ, například `masscan.record`. Obsluha jmenuje události, které chce, přesně nebo s hvězdičkou na konci pro libovolné zakončení:
+
+```
+on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
+    log(`open: ${event.data.ip}:${event.data.port}`);
+});
+```
+
+Obsluhy se registrují při načítání skriptu, později už ne. Skript, který žádnou nezaregistruje, je odmítnutý, protože by čekal donekonečna a nedal to najevo. Příkaz `weapon react` čte události jedné úlohy masscan a každou postupně předá všem obsluhám.
+'''
+[[sections]]
+id = "once"
+title = { en = "Once per key", cs = "Jednou na klíč" }
+formula = "key(e) = ⟨e.data[f₁], …, e.data[fₙ]⟩,   run(e) only if key(e) ∉ seen"
+[sections.text]
+en = '''
+A scanner may report the same open port twice. The `once` option names the fields that make an event the same event, and the handler runs once for each combination of their values. In the lab, remove `port` from the list and the second port of the first address becomes a duplicate.
+
+The memory of keys is finite: a handler remembers the last 10,000 and forgets the oldest first. A key is remembered only when the handler ran, so an event refused for its rate can still run later if it comes again.
+'''
+cs = '''
+Skener může tentýž otevřený port ohlásit dvakrát. Volba `once` jmenuje pole, podle kterých je událost táž, a obsluha se pro každou kombinaci jejich hodnot spustí jednou. Odeberte v laboratoři ze seznamu `port` a druhý port první adresy se stane duplicitou.
+
+Paměť klíčů je konečná: obsluha si pamatuje posledních 10 000 a nejdřív zapomíná ten nejstarší. Klíč si zapamatuje, jen když se obsluha spustila, takže událost odmítnutá kvůli četnosti může proběhnout později, přijde-li znovu.
+'''
+[[sections]]
+id = "rehearsal"
+title = { en = "Rehearsal before action", cs = "Nejdřív nanečisto" }
+[sections.text]
+en = '''
+Without `--live` a reaction only rehearses. Tools that their server [declares read-only](topic:mcp-federation) are really called, so the script sees real answers. A call that could change something is recorded and answered with `planned: true`. The printed lines then show what the script would have done, on real data.
+
+The rehearsal is not a full simulation. A script that uses the answer of a skipped call takes a different path from the live one.
+'''
+cs = '''
+Bez přepínače `--live` se reakce jen zkouší. Nástroje, které jejich server [prohlašuje za pouze čtoucí](topic:mcp-federation), se opravdu zavolají, takže skript vidí skutečné odpovědi. Volání, které by mohlo něco změnit, se zaznamená a dostane odpověď `planned: true`. Vypsané řádky pak na skutečných datech ukážou, co by skript udělal.
+
+Zkouška není úplná simulace. Skript, který pracuje s odpovědí vynechaného volání, půjde jinou cestou než naostro.
+'''
+[[sections]]
+id = "untrusted"
+title = { en = "The data comes from the target", cs = "Data přicházejí od cíle" }
+[sections.text]
+en = '''
+A banner is text written by the scanned machine. It can contain anything, including instructions meant for a language model that will read the log. A handler therefore gets it as data and has nothing dangerous to feed it to: no shell, no files, no network and no `eval`. It reaches the outside only through `tool`, under the rules of [federation](topic:mcp-federation), and within the [bounds](topic:bounded-automation) of the reactor. Every firing goes to the [audit log](topic:audit-log).
+'''
+cs = '''
+Banner je text, který napsal skenovaný stroj. Může obsahovat cokoli, i pokyny určené jazykovému modelu, který bude číst log. Obsluha ho proto dostává jako data a nemá je komu nebezpečnému předat: nemá shell, soubory, síť ani `eval`. Ven se dostane jen přes `tool`, podle pravidel [federace](topic:mcp-federation) a v [mezích](topic:bounded-automation) reaktoru. Každé spuštění se zapíše do [auditního logu](topic:audit-log).
+'''

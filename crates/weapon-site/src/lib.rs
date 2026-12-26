@@ -8,6 +8,7 @@ pub mod check;
 pub mod html;
 pub mod model;
 pub mod project;
+pub mod topics;
 
 use std::fs;
 use std::path::Path;
@@ -35,7 +36,11 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let words = model::load(&read(&site.join("i18n/site.toml"))?)?;
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
-    let files = project::files(&caps, &words, &about, commit, built_at)?;
+    let topics = topics::load(
+        &read(&site.join("i18n/references.toml"))?,
+        &texts(&site.join("i18n/topics"))?,
+    )?;
+    let files = project::files(&caps, &words, &about, &topics, commit, built_at)?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {
@@ -49,6 +54,20 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
+}
+
+/// The TOML files of a folder: the name without its ending, and the text.
+fn texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for entry in told(dir, fs::read_dir(dir))?.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == "toml") {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            out.push((name.into_owned(), read(&path)?));
+        }
+    }
+    out.sort();
+    Ok(out)
 }
 
 pub(crate) fn read(path: &Path) -> Result<String, String> {

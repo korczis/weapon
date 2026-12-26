@@ -42,6 +42,7 @@
   {% include "partials/search.html" %}
   <script defer src="{{ d.root }}assets/vendor/flowbite.min.js?v={{ d.short }}"></script>
   <script defer src="{{ d.root }}assets/app.js?v={{ d.short }}"></script>
-  <script defer src="{{ d.root }}assets/vendor/alpine.min.js?v={{ d.short }}"></script>
+  {% if x?.topic?.lab %}<script defer src="{{ d.root }}assets/labs.js?v={{ d.short }}"></script>
+  {% endif %}<script defer src="{{ d.root }}assets/vendor/alpine.min.js?v={{ d.short }}"></script>
 </body>
 </html>

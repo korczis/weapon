@@ -259,4 +259,54 @@ mod tests {
             .unwrap();
         assert_eq!(out["stdout"], "said x\n");
     }
+
+    /// The site's labs answer these cases with their own models of the log and the two doors.
+    #[tokio::test]
+    async fn the_audit_and_doors_labs_agree() {
+        let all: Value =
+            serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
+        let root = empty_root();
+        let log = root.join("lab-audit.jsonl");
+        std::fs::write(root.join("justfile"), "ok:\n\ttrue\n").unwrap();
+        let state = |exec: bool, token: &str| {
+            AppState::new(Config {
+                root: root.clone(),
+                audit_log: log.clone(),
+                exec_token: token.into(),
+                modes: Modes {
+                    exec,
+                    ..Modes::default()
+                },
+                ..Config::default()
+            })
+        };
+        for case in all["audit"].as_array().unwrap() {
+            let _ = std::fs::remove_file(&log);
+            let s = state(true, "t");
+            let id = s.registry().await.all()[0].id.clone();
+            match case["in"].as_str().unwrap() {
+                "invoke" => drop(s.invoke(id, vec![], "http").await),
+                "unknown" => drop(s.invoke("no-such-id".into(), vec![], "http").await),
+                "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "http").await),
+                "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
+                "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
+                _ => drop(s.list_json(Filter::default()).await),
+            }
+            let lines = std::fs::read_to_string(&log).unwrap_or_default();
+            let actions: Vec<Value> = lines
+                .lines()
+                .map(|l| serde_json::from_str::<Value>(l).unwrap()["action"].clone())
+                .collect();
+            assert_eq!(json!(actions), case["out"], "{case}");
+        }
+        for case in all["doors"].as_array().unwrap() {
+            let set = |key: &str| case["in"][key] == true;
+            let s = state(set("on"), if set("set") { "t" } else { "" });
+            let sent = if set("sent") { "t" } else { "" };
+            let exec = s.exec("true".into(), sent, "http").await.is_ok();
+            let sh = s.rhai("sh(\"true\")".into(), "http").await.is_ok();
+            assert_eq!(json!({ "exec": exec, "sh": sh }), case["out"], "{case}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

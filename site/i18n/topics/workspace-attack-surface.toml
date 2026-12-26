@@ -1,0 +1,91 @@
+lab = "recipes"
+preset = '''
+test:
+    cargo test
+
+db-migrate env:
+    ./scripts/migrate.sh {{env}}
+
+deploy-prod: test
+    kubectl apply -f k8s/prod
+
+ssh-bastion:
+    ssh ops@bastion.example
+
+rotate-keys:
+    ./scripts/rotate.sh
+'''
+sources = ["crates/weapon-core/src/discovery.rs", "demo/gen-lab.sh", "demo/pipelines/pivot-map.rhai", "PAPER.md"]
+title = { en = "The developer workspace as an attack surface", cs = "Vývojářský workspace jako plocha útoku" }
+about = { en = "Why recipes and scripts are a map for an intruder, how an agent changes the pace of reading it, and how to review your own map before someone else does.", cs = "Proč jsou recepty a skripty mapou pro vetřelce, jak agent mění rychlost jejího čtení a jak svou mapu projít dřív než někdo jiný." }
+[abstract]
+en = '''
+What makes a team productive describes, read from the other side, how to move through its systems. A recipe named `deploy-prod` documents the way to production and is that way. This page sets out the threat model weapon was written to make visible, relates it to known techniques, and turns the inventory into a review that a team can do in an afternoon.
+'''
+cs = '''
+Co týmu usnadňuje práci, to při čtení z druhé strany popisuje, jak se pohybovat jeho systémy. Recept jménem `deploy-prod` dokumentuje cestu do produkce a zároveň jí je. Stránka předkládá model hrozeb, který měl weapon zviditelnit, vztahuje ho ke známým technikám a dělá ze soupisu kontrolu, kterou tým zvládne za odpoledne.
+'''
+[[sections]]
+id = "model"
+title = { en = "The threat model", cs = "Model hrozeb" }
+[sections.text]
+en = '''
+The adversary already runs code as the developer, without administrator rights: through a malicious dependency, a poisoned configuration file or an unlocked laptop. How they got there is out of scope. The question is what the position is worth.
+
+It is worth what the developer can reach: signed-in cloud clients, build tokens, database scripts, SSH configuration. None of it needs an exploit. The adversary uses tools that are installed and trusted, a pattern documented for system binaries on Unix [@gtfobins] and on Windows [@lolbas]. A workspace adds tools the victim wrote for itself, and running those is what everyone does all day.
+'''
+cs = '''
+Protivník už spouští kód jako vývojář, bez práv správce: díky škodlivé závislosti, podvrženému konfiguračnímu souboru nebo odemčenému notebooku. Jak se tam dostal, tu neřešíme. Otázka zní, jakou má jeho pozice cenu.
+
+Má cenu všeho, kam vývojář dosáhne: přihlášených cloudových klientů, tokenů pro sestavování, databázových skriptů a konfigurace SSH. Nic z toho nevyžaduje exploit. Protivník používá nástroje, které jsou nainstalované a důvěryhodné. Tento vzorec je popsaný pro systémové programy na Unixu [@gtfobins] i na Windows [@lolbas]. Workspace přidává nástroje, které si oběť napsala sama, a ty tu celý den spouští každý.
+'''
+[[sections]]
+id = "names"
+title = { en = "Names give it away", cs = "Prozradí to názvy" }
+[sections.text]
+en = '''
+The lab lists what [discovery](topic:read-only-discovery) reads in a small, invented `justfile`. The names alone say that there is a production cluster, a bastion host, a database with several environments and a place where keys are rotated. The bodies would say which.
+
+In the terms of ATT&CK this is file and directory discovery [@t1083] combined with software discovery [@t1518]: one pass over text, no network traffic and no failed access. An endpoint monitor sees a program reading source files.
+'''
+cs = '''
+Laboratoř vypisuje, co [zjišťování](topic:read-only-discovery) vyčte z malého vymyšleného `justfile`. Už samotné názvy prozrazují, že existuje produkční cluster, vstupní server, databáze s několika prostředími a místo, kde se obměňují klíče. Těla receptů by řekla které.
+
+V pojmech ATT&CK jde o zjišťování souborů a složek [@t1083] spojené se zjišťováním softwaru [@t1518]: jeden průchod textem, žádný síťový provoz a žádný odmítnutý přístup. Monitoring stanice vidí program, který čte zdrojové soubory.
+'''
+[[sections]]
+id = "agent"
+title = { en = "What an agent changes", cs = "Co mění agent" }
+[sections.text]
+en = '''
+Each step was always possible by hand. An agent with a [uniform interface](topic:mcp-server) to the capabilities makes it cheap, repeatable and unattended. It reads every recipe, not the first ten, and it does so at three in the morning.
+
+The defence has to change its tempo with it. A review of alerts on the next working day assumes an adversary who also sleeps. What still separates the agent from the developer is not what runs but what started it, which is the subject of [detection](topic:purple-team-detection).
+'''
+cs = '''
+Každý krok šel vždycky udělat ručně. Agent s [jednotným rozhraním](topic:mcp-server) ke schopnostem z něj dělá krok levný, opakovatelný a bez dozoru. Přečte každý recept, ne prvních deset, a klidně ve tři ráno.
+
+Obrana s ním musí změnit tempo. Kontrola poplachů až následující pracovní den předpokládá protivníka, který také spí. Agenta od vývojáře pořád něco odlišuje: ne to, co běží, ale co to spustilo. Tím se zabývá [detekce](topic:purple-team-detection).
+'''
+[[sections]]
+id = "review"
+title = { en = "Reviewing your own map", cs = "Kontrola vlastní mapy" }
+[sections.text]
+en = '''
+1. Run `weapon --root . discover` and sort the names into three groups: harmless, changes something shared, reaches production.
+2. For the last group, ask whether the recipe works on a laptop with no further question. If it does, so it does for an intruder.
+3. Move that power behind something a laptop does not hold: a build pipeline with an approval, short-lived credentials, a second factor.
+4. Plant a recipe that nobody has a reason to run and that raises an alarm when it runs.
+5. Repeat after larger changes, and compare the lists.
+
+Discovery [misses some recipes](topic:read-only-discovery), so read the files as well. The generated [demo lab](src:demo/gen-lab.sh) lets you practise on data that belongs to nobody.
+'''
+cs = '''
+1. Spusťte `weapon --root . discover` a názvy roztřiďte do tří skupin: neškodné, mění něco společného, sahá do produkce.
+2. U poslední skupiny se ptejte, zda recept na notebooku funguje bez další otázky. Pokud ano, funguje i vetřelci.
+3. Přesuňte tuto pravomoc za něco, co notebook nemá: sestavovací linku se schválením, krátkodobé přihlašovací údaje, druhý faktor.
+4. Nastražte recept, který nikdo nemá důvod spouštět a který při spuštění vyvolá poplach.
+5. Po větších změnách kontrolu zopakujte a seznamy porovnejte.
+
+Zjišťování [některé recepty přehlédne](topic:read-only-discovery), takže čtěte i soubory. Generovaná [ukázková laboratoř](src:demo/gen-lab.sh) dovoluje cvičit na datech, která nikomu nepatří.
+'''

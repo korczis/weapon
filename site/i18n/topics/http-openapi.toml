@@ -1,0 +1,68 @@
+sources = ["crates/weapon/src/http.rs", "crates/weapon/src/openapi.rs", "crates/weapon/src/app.rs"]
+title = { en = "HTTP and OpenAPI: an API that describes itself", cs = "HTTP a OpenAPI: API, které popisuje samo sebe" }
+about = { en = "The routes of weapon's HTTP server, what its status codes do and do not say, and why listening on loopback does not keep a web page out.", cs = "Cesty HTTP serveru weapon, co jeho stavové kódy říkají a co ne a proč poslouchání na loopbacku nezastaví webovou stránku." }
+[abstract]
+en = '''
+The HTTP surface serves programs that speak neither a shell nor MCP. It publishes an OpenAPI document of itself and a page to try it on. The most instructive thing about it is a weakness: the server listens on the local machine only, and that is a smaller protection than it seems, because the reader's browser is on the local machine too.
+'''
+cs = '''
+Rozhraní HTTP slouží programům, které nemluví ani shellem, ani protokolem MCP. Zveřejňuje o sobě dokument OpenAPI a stránku, na které se dá vyzkoušet. Nejpoučnější je na něm slabina: server poslouchá jen na místním stroji a to chrání méně, než se zdá, protože na místním stroji běží i prohlížeč.
+'''
+[[sections]]
+id = "routes"
+title = { en = "The routes", cs = "Cesty" }
+[sections.text]
+en = '''
+- `GET /capabilities` lists the [registry](topic:capability-contract), filtered by `kind`, `tag` and `query`; `GET /capabilities/{id}` describes one entry.
+- `POST /invoke` runs a capability, `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans again.
+- `POST /exec` runs any command, with the token in the `x-weapon-token` header, behind the [exec gate](topic:exec-gate).
+- `GET /openapi.json` is an OpenAPI 3.0.3 document [@openapi] and `GET /swagger` its interactive page.
+
+The Swagger page loads its script from a public content network. The API works offline; the page does not.
+'''
+cs = '''
+- `GET /capabilities` vypíše [registr](topic:capability-contract) s filtry `kind`, `tag` a `query`, `GET /capabilities/{id}` popíše jeden záznam.
+- `POST /invoke` spustí schopnost, `POST /rhai` [pipeline](topic:rhai-pipelines), `POST /discover` provede zjišťování znovu.
+- `POST /exec` spustí libovolný příkaz s tokenem v hlavičce `x-weapon-token` a stojí za [bránou exec](topic:exec-gate).
+- `GET /openapi.json` je dokument OpenAPI 3.0.3 [@openapi] a `GET /swagger` jeho interaktivní stránka.
+
+Stránka Swagger si skript načítá z veřejné sítě pro doručování obsahu. API funguje bez připojení, tato stránka ne.
+'''
+[[sections]]
+id = "status"
+title = { en = "What a status code says", cs = "Co říká stavový kód" }
+[sections.text]
+en = '''
+The status describes the call, not the program that was called. A recipe that fails still answers 200, and its failure is in the `exit` field of the body. A client that looks at the status alone will take a broken build for a success.
+
+An unknown identifier under `/capabilities/` gives 404, a missing or refused invocation 400, and a refused command 403.
+'''
+cs = '''
+Stav popisuje volání, ne program, který se volal. Recept, který selže, odpoví také 200 a jeho neúspěch je v poli `exit` v těle odpovědi. Klient, který se dívá jen na stav, bude nepovedený překlad pokládat za úspěch.
+
+Neznámý identifikátor pod `/capabilities/` dá 404, chybějící nebo odmítnuté volání 400 a odmítnutý příkaz 403.
+'''
+[[sections]]
+id = "browser"
+title = { en = "Loopback and the browser", cs = "Loopback a prohlížeč" }
+[sections.text]
+en = '''
+By default the server binds to `127.0.0.1:8787`, so another machine cannot connect. A web page can: its script runs in a browser on this machine, and the browser will send a request to a loopback address. What usually stops the page is the same-origin policy, which a server can relax by CORS headers [@fetch].
+
+weapon relaxes it for everyone. Its CORS layer is the permissive one, and `/invoke` and `/rhai` ask for no token. While `weapon serve` runs, a page open in the same browser may therefore list the capabilities and invoke them, unless the browser has a protection of its own. The paper names this as finding F1 and it is not fixed yet.
+'''
+cs = '''
+Ve výchozím stavu server poslouchá na `127.0.0.1:8787`, takže se jiný stroj nepřipojí. Webová stránka ano: její skript běží v prohlížeči na tomto stroji a prohlížeč požadavek na adresu loopbacku odešle. Obvykle stránku zastaví pravidlo stejného původu, které může server uvolnit hlavičkami CORS [@fetch].
+
+weapon ho uvolňuje pro všechny. Používá nejvolnější nastavení CORS a `/invoke` ani `/rhai` nechtějí token. Dokud běží `weapon serve`, může tedy stránka otevřená ve stejném prohlížeči schopnosti vypsat a volat, pokud jí v tom nezabrání ochrana samotného prohlížeče. Článek to uvádí jako nález F1 a opravené to zatím není.
+'''
+[[sections]]
+id = "practice"
+title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
+[sections.text]
+en = '''
+Start the server for the time you need it and stop it afterwards. If you only read, set `orchestrate = false`: `/invoke` and `/rhai` then refuse. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption and, apart from `/exec`, no authentication.
+'''
+cs = '''
+Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud jen čtete, nastavte `orchestrate = false`, `/invoke` a `/rhai` pak odmítnou. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: chybí šifrování a s výjimkou `/exec` i ověření volajícího.
+'''

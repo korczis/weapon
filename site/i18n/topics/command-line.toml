@@ -1,0 +1,79 @@
+sources = ["crates/weapon/src/main.rs", "crates/weapon-core/src/config.rs", "weapon.example.toml"]
+title = { en = "The command line: weapon in a shell", cs = "Příkazová řádka: weapon v shellu" }
+about = { en = "The commands of the weapon binary, the order in which its settings override one another, and what makes its output safe to use in a pipeline.", cs = "Příkazy programu weapon, pořadí, v jakém se jeho nastavení přebíjejí, a co dělá jeho výstup použitelným v rouře." }
+[abstract]
+en = '''
+The command line is the surface with the fewest layers: a process starts, reads the configuration, discovers, does one thing and ends. That makes it the easiest to reason about and the one with the fewest controls. The page lists the commands, defines the precedence of settings and states what the shell surface does not do for you.
+'''
+cs = '''
+Příkazová řádka je rozhraní s nejmenším počtem vrstev: proces se spustí, přečte konfiguraci, provede zjišťování, udělá jednu věc a skončí. Proto se o něm nejsnáz uvažuje a proto má nejméně kontrol. Stránka uvádí příkazy, definuje přednost nastavení a říká, co za vás shellové rozhraní neudělá.
+'''
+[[sections]]
+id = "commands"
+title = { en = "The commands", cs = "Příkazy" }
+[sections.text]
+en = '''
+- `discover` prints the whole [registry](topic:capability-contract) as JSON; `list` prints it as a table and filters it with `--query`.
+- `invoke` runs one capability and passes further arguments on to it.
+- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file.
+- `tools` and `call` work with a [federated server](topic:mcp-federation).
+- `react` follows a masscan job and runs [reactions](topic:event-reactions) on its events.
+- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi).
+
+The two filters differ: `list` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything.
+'''
+cs = '''
+- `discover` vypíše celý [registr](topic:capability-contract) jako JSON, `list` ho vypíše jako tabulku a filtruje pomocí `--query`.
+- `invoke` spustí jednu schopnost a předá jí další argumenty.
+- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru.
+- `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
+- `react` sleduje úlohu masscan a nad jejími událostmi spouští [reakce](topic:event-reactions).
+- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi).
+
+Oba výpisy se liší: `list` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším.
+'''
+[[sections]]
+id = "precedence"
+title = { en = "Which setting wins", cs = "Které nastavení vyhraje" }
+formula = "defaults  ≺  TOML file  ≺  WEAPON_* variables  ≺  --root"
+[sections.text]
+en = '''
+Settings are applied in this order and each later source replaces the earlier one. A configuration file that does not exist is not an error: the defaults apply, and they are the closed ones. One switch has only one direction in the environment: `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off.
+
+The token for exec belongs in `WEAPON_EXEC_TOKEN`. The file accepts it as well, and the example file advises against it, since a tracked file is a poor place for a secret.
+'''
+cs = '''
+Nastavení se použijí v tomto pořadí a každý pozdější zdroj nahradí dřívější. Chybějící konfigurační soubor není chyba: platí výchozí hodnoty a ty jsou uzavřené. Jeden přepínač má v prostředí jen jeden směr: `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout.
+
+Token pro exec patří do `WEAPON_EXEC_TOKEN`. Přijme ho i soubor, vzorová konfigurace to ale nedoporučuje, protože verzovaný soubor je pro tajemství špatné místo.
+'''
+[[sections]]
+id = "pipes"
+title = { en = "Output for people and for programs", cs = "Výstup pro lidi a pro programy" }
+[sections.text]
+en = '''
+Results go to standard output and diagnostics to standard error, so JSON can be piped without cleaning. `invoke` ends with the exit code of the capability it ran, and with 1 when a signal ended it. A failing test therefore fails the script around it:
+
+```
+weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
+weapon --root . discover | jq -r '.[].id'
+```
+'''
+cs = '''
+Výsledky jdou na standardní výstup a hlášení na chybový, takže JSON lze poslat rourou dál bez čištění. `invoke` končí návratovým kódem schopnosti, kterou spustil, a kódem 1, když ji ukončil signál. Neúspěšný test proto shodí i skript, který ho volá:
+
+```
+weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
+weapon --root . discover | jq -r '.[].id'
+```
+'''
+[[sections]]
+id = "limits"
+title = { en = "What the shell surface leaves out", cs = "Co shellové rozhraní vynechává" }
+[sections.text]
+en = '''
+`weapon invoke` starts the process directly. It leaves no line in the [audit log](topic:audit-log) and does not ask whether orchestration is on. The other two surfaces do both. If you need a record of what was run, run it over MCP or HTTP, or from a Rhai pipeline, whose calls are recorded even from the shell.
+'''
+cs = '''
+`weapon invoke` spouští proces přímo. Nenechá řádek v [auditním logu](topic:audit-log) a neptá se, zda je zapnuté řízení schopností. Zbylá dvě rozhraní dělají obojí. Když potřebujete záznam o tom, co se spustilo, volejte přes MCP nebo HTTP, případně z pipeline v Rhai, jejíž volání se zaznamenají i ze shellu.
+'''
