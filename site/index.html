@@ -278,8 +278,15 @@
           <div id="kind-chart" data-viz="echarts" class="mt-3 h-72 w-full"></div>
         </div>
         <div class="rounded-base border border-default bg-neutral-primary p-5">
-          <h3 class="text-base font-semibold text-heading">Capability graph</h3>
-          <div id="cap-graph" data-viz="cytoscape" class="mt-3 h-72 w-full"></div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-heading">Capability graph</h3>
+            <button type="button" @click="flip('cap-graph')" class="inline-flex min-h-11 items-center gap-1.5 rounded-base border border-default px-3 py-2 text-sm font-medium text-body-subtle hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h12M4 7l3-3M4 7l3 3M16 13H4m12 0l-3-3m3 3l-3 3"/></svg>
+              <span>Flip layout</span>
+            </button>
+          </div>
+          <div id="cap-graph" data-viz="cytoscape" role="img" aria-label="Graph of discovered capabilities grouped by kind, each linking to its page" tabindex="0" class="mt-3 h-96 w-full overflow-hidden rounded-base"></div>
+          <p class="mt-2 text-sm text-body-subtle">Derived from this repository. Hover a node to light its links; tap a capability to open it. <span class="whitespace-nowrap">Ctrl/⌘ + scroll</span> to zoom.</p>
         </div>
       </div>
     </section>
@@ -290,8 +297,15 @@
       <p class="mt-2 max-w-3xl text-body">weapon is the hub of a small kit. Recon and OSINT feed it from the offensive side; a defensive catalog maps what it finds to detections and frameworks on the blue side; a supervisory layer and a visualization server ride the same MCP federation.</p>
       <div class="mt-6 grid gap-5 lg:grid-cols-2">
         <div class="rounded-base border border-default bg-neutral-primary p-5">
-          <h3 class="text-base font-semibold text-heading">Federation graph</h3>
-          <div id="eco-graph" data-viz="cytoscape" class="mt-3 h-80 w-full"></div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-heading">Federation graph</h3>
+            <button type="button" @click="flip('eco-graph')" class="inline-flex min-h-11 items-center gap-1.5 rounded-base border border-default px-3 py-2 text-sm font-medium text-body-subtle hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h12M4 7l3-3M4 7l3 3M16 13H4m12 0l-3-3m3 3l-3 3"/></svg>
+              <span>Flip layout</span>
+            </button>
+          </div>
+          <div id="eco-graph" data-viz="cytoscape" role="img" aria-label="Federation graph: weapon at the hub with its offensive, defensive and peer MCP servers" tabindex="0" class="mt-3 h-96 w-full overflow-hidden rounded-base"></div>
+          <p class="mt-2 text-sm text-body-subtle">weapon at the hub; edges coloured by role. Hover to light a node's links; tap to open. <span class="whitespace-nowrap">Ctrl/⌘ + scroll</span> to zoom.</p>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <article class="rounded-base border border-default bg-neutral-primary p-5">

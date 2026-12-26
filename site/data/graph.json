@@ -1,0 +1,336 @@
+{
+  "capability": {
+    "nodes": [
+      {
+        "id": "kind:script",
+        "label": "script",
+        "role": "kind"
+      },
+      {
+        "id": "kind:just_recipe",
+        "label": "just_recipe",
+        "role": "kind"
+      },
+      {
+        "id": "kind:cargo_bin",
+        "label": "cargo_bin",
+        "role": "kind"
+      },
+      {
+        "id": "kind:mcp_server",
+        "label": "mcp_server",
+        "role": "kind"
+      },
+      {
+        "id": "cap:local-coverage-sh",
+        "label": "coverage.sh",
+        "role": "leaf",
+        "href": "c/local-coverage-sh.html"
+      },
+      {
+        "id": "cap:local-lockfile-public-sh",
+        "label": "lockfile-public.sh",
+        "role": "leaf",
+        "href": "c/local-lockfile-public-sh.html"
+      },
+      {
+        "id": "cap:local-root-just-bench",
+        "label": "bench",
+        "role": "leaf",
+        "href": "c/local-root-just-bench.html"
+      },
+      {
+        "id": "cap:local-root-just-build",
+        "label": "build",
+        "role": "leaf",
+        "href": "c/local-root-just-build.html"
+      },
+      {
+        "id": "cap:local-root-just-coverage",
+        "label": "coverage",
+        "role": "leaf",
+        "href": "c/local-root-just-coverage.html"
+      },
+      {
+        "id": "cap:local-root-just-default",
+        "label": "default",
+        "role": "leaf",
+        "href": "c/local-root-just-default.html"
+      },
+      {
+        "id": "cap:local-root-just-demo",
+        "label": "demo",
+        "role": "leaf",
+        "href": "c/local-root-just-demo.html"
+      },
+      {
+        "id": "cap:local-root-just-demo-clean",
+        "label": "demo-clean",
+        "role": "leaf",
+        "href": "c/local-root-just-demo-clean.html"
+      },
+      {
+        "id": "cap:local-root-just-demo-test",
+        "label": "demo-test",
+        "role": "leaf",
+        "href": "c/local-root-just-demo-test.html"
+      },
+      {
+        "id": "cap:local-root-just-lean",
+        "label": "lean",
+        "role": "leaf",
+        "href": "c/local-root-just-lean.html"
+      },
+      {
+        "id": "cap:local-root-just-lint",
+        "label": "lint",
+        "role": "leaf",
+        "href": "c/local-root-just-lint.html"
+      },
+      {
+        "id": "cap:local-root-just-lockfile-public",
+        "label": "lockfile-public",
+        "role": "leaf",
+        "href": "c/local-root-just-lockfile-public.html"
+      },
+      {
+        "id": "cap:local-root-just-site",
+        "label": "site",
+        "role": "leaf",
+        "href": "c/local-root-just-site.html"
+      },
+      {
+        "id": "cap:local-root-just-site-check",
+        "label": "site-check",
+        "role": "leaf",
+        "href": "c/local-root-just-site-check.html"
+      },
+      {
+        "id": "cap:local-root-just-site-data",
+        "label": "site-data",
+        "role": "leaf",
+        "href": "c/local-root-just-site-data.html"
+      },
+      {
+        "id": "cap:local-root-just-test",
+        "label": "test",
+        "role": "leaf",
+        "href": "c/local-root-just-test.html"
+      },
+      {
+        "id": "cap:local-root-just-verify",
+        "label": "verify",
+        "role": "leaf",
+        "href": "c/local-root-just-verify.html"
+      },
+      {
+        "id": "cap:local-site-check-sh",
+        "label": "site-check.sh",
+        "role": "leaf",
+        "href": "c/local-site-check-sh.html"
+      },
+      {
+        "id": "cap:local-verify-production-mjs",
+        "label": "verify-production.mjs",
+        "role": "leaf",
+        "href": "c/local-verify-production-mjs.html"
+      },
+      {
+        "id": "cap:local-weapon-cargo-weapon",
+        "label": "weapon",
+        "role": "leaf",
+        "href": "c/local-weapon-cargo-weapon.html"
+      },
+      {
+        "id": "cap:mcp-majordomus",
+        "label": "majordomus",
+        "role": "leaf",
+        "href": "c/mcp-majordomus.html"
+      },
+      {
+        "id": "cap:mcp-algoglyph",
+        "label": "algoglyph",
+        "role": "leaf",
+        "href": "c/mcp-algoglyph.html"
+      }
+    ],
+    "edges": [
+      {
+        "source": "kind:script",
+        "target": "cap:local-coverage-sh",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:script",
+        "target": "cap:local-lockfile-public-sh",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-bench",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-build",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-coverage",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-default",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-demo",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-demo-clean",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-demo-test",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-lean",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-lint",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-lockfile-public",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-site",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-site-check",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-site-data",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-test",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:just_recipe",
+        "target": "cap:local-root-just-verify",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:script",
+        "target": "cap:local-site-check-sh",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:script",
+        "target": "cap:local-verify-production-mjs",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:cargo_bin",
+        "target": "cap:local-weapon-cargo-weapon",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:mcp_server",
+        "target": "cap:mcp-majordomus",
+        "kind": "kind"
+      },
+      {
+        "source": "kind:mcp_server",
+        "target": "cap:mcp-algoglyph",
+        "kind": "kind"
+      }
+    ]
+  },
+  "ecosystem": {
+    "nodes": [
+      {
+        "id": "weapon",
+        "label": "weapon",
+        "role": "core",
+        "href": "c/index.html"
+      },
+      {
+        "id": "masscan",
+        "label": "masscan recon",
+        "role": "offense",
+        "href": "https://github.com/korczis/masscan"
+      },
+      {
+        "id": "osint",
+        "label": "OSINT toolchain",
+        "role": "offense"
+      },
+      {
+        "id": "ceh",
+        "label": "CEH defensive catalog",
+        "role": "defense",
+        "href": "https://korczis.github.io/weapon-ceh-site/"
+      },
+      {
+        "id": "majordomus",
+        "label": "majordomus",
+        "role": "peer",
+        "href": "https://github.com/korczis/prismatic-majordomus"
+      },
+      {
+        "id": "algoglyph",
+        "label": "algoglyph",
+        "role": "peer",
+        "href": "https://github.com/korczis/algoglyph"
+      }
+    ],
+    "edges": [
+      {
+        "source": "weapon",
+        "target": "masscan",
+        "kind": "offense"
+      },
+      {
+        "source": "weapon",
+        "target": "osint",
+        "kind": "offense"
+      },
+      {
+        "source": "weapon",
+        "target": "ceh",
+        "kind": "defense"
+      },
+      {
+        "source": "weapon",
+        "target": "majordomus",
+        "kind": "peer"
+      },
+      {
+        "source": "weapon",
+        "target": "algoglyph",
+        "kind": "peer"
+      }
+    ]
+  }
+}

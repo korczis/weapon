@@ -88,54 +88,29 @@
     });
   }
 
-  function renderGraph(caps, dark) {
-    var el = document.getElementById('cap-graph');
-    if (!el || !window.cytoscape) return;
-    var nodes = [];
-    var edges = [];
-    var seenKind = {};
-    caps.slice(0, 40).forEach(function (c, i) {
-      if (!seenKind[c.kind]) {
-        seenKind[c.kind] = true;
-        nodes.push({ data: { id: 'k:' + c.kind, label: KIND_LABELS[c.kind] || c.kind, kind: 1 } });
-      }
-      var id = 'c:' + i;
-      nodes.push({ data: { id: id, label: (c.name || c.id || '').slice(0, 18) } });
-      edges.push({ data: { source: 'k:' + c.kind, target: id } });
-    });
-    var cy = window.cytoscape({
-      container: el, elements: { nodes: nodes, edges: edges },
-      style: [
-        { selector: 'node', style: { 'background-color': dark ? '#4b5563' : '#cbd5e1', label: 'data(label)', color: dark ? '#e5e7eb' : '#111827', 'font-size': 8, 'text-valign': 'center', width: 14, height: 14 } },
-        { selector: 'node[kind]', style: { 'background-color': '#1a56db', width: 26, height: 26, 'font-size': 10 } },
-        { selector: 'edge', style: { width: 1, 'line-color': dark ? '#374151' : '#e5e7eb', 'curve-style': 'bezier' } },
-      ],
-      layout: { name: 'concentric', concentric: function (n) { return n.data('kind') ? 10 : 1; }, minNodeSpacing: 14 },
-    });
-    cy.userZoomingEnabled(false);
+  // The two network graphs share one renderer: Cytoscape laid out by ELK, in the
+  // "network live" style (assets/graph.js). Each graph keeps its projection so a
+  // theme flip or a layout change re-renders from the same data.
+  var GRAPHS = {
+    'cap-graph': { proj: null, dir: null },
+    'eco-graph': { proj: null, dir: null },
+  };
+
+  function paintGraph(elId, dark) {
+    var g = GRAPHS[elId];
+    var el = document.getElementById(elId);
+    if (!g || !g.proj || !el || !window.weaponGraph || !window.ELK || !window.cytoscape) return;
+    window.weaponGraph.render(window.ELK, window.cytoscape, el, g.proj, { dark: dark, dir: g.dir });
   }
 
-  // Ecosystem / federation graph: weapon at the centre, neighbours around it.
-  function renderEcoGraph(eco, dark) {
-    var el = document.getElementById('eco-graph');
-    if (!el || !window.cytoscape || !eco || !Array.isArray(eco.nodes)) return;
-    var cy = window.cytoscape({
-      container: el,
-      elements: {
-        nodes: eco.nodes.map(function (n) { return { data: { id: n.id, label: n.label, role: n.role || 'peer' } }; }),
-        edges: (eco.edges || []).map(function (e, i) { return { data: { id: 'e' + i, source: e.source, target: e.target } }; }),
-      },
-      style: [
-        { selector: 'node', style: { 'background-color': dark ? '#4b5563' : '#cbd5e1', label: 'data(label)', color: dark ? '#e5e7eb' : '#111827', 'font-size': 9, 'text-valign': 'bottom', 'text-margin-y': 3, width: 20, height: 20 } },
-        { selector: 'node[role = "core"]', style: { 'background-color': '#1a56db', width: 40, height: 40, 'font-size': 11, color: dark ? '#f1f5f9' : '#0b1020', 'font-weight': 'bold' } },
-        { selector: 'node[role = "offense"]', style: { 'background-color': '#e02424', width: 26, height: 26 } },
-        { selector: 'node[role = "defense"]', style: { 'background-color': '#0e9f6e', width: 26, height: 26 } },
-        { selector: 'node[role = "surface"]', style: { 'background-color': '#9333ea', width: 22, height: 22 } },
-        { selector: 'edge', style: { width: 1.2, 'line-color': dark ? '#374151' : '#cbd5e1', 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'target-arrow-color': dark ? '#374151' : '#cbd5e1', 'arrow-scale': 0.7 } },
-      ],
-      layout: { name: 'concentric', concentric: function (n) { return n.data('role') === 'core' ? 10 : 1; }, minNodeSpacing: 28, levelWidth: function () { return 1; } },
-    });
-    cy.userZoomingEnabled(false);
+  // Load ELK + Cytoscape + the renderer, then paint. Called on first visibility.
+  function loadAndPaint(elId, dark) {
+    if (!GRAPHS[elId] || !GRAPHS[elId].proj) return;
+    Promise.all([
+      loadScript('assets/vendor/cytoscape.min.js'),
+      loadScript('assets/vendor/elk.bundled.js'),
+      loadScript('assets/graph.js'),
+    ]).then(function () { paintGraph(elId, dark); }).catch(function () {});
   }
 
   function renderMermaid(dark) {
@@ -193,11 +168,13 @@
           heroCanvas();
           if (window.initFlowbite) window.initFlowbite();
 
-          fetch('data/ecosystem.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (eco) {
-            self._eco = eco;
-            onVisible(document.getElementById('eco-graph'), function () {
-              loadScript('assets/vendor/cytoscape.min.js').then(function () { renderEcoGraph(self._eco, self.dark); }).catch(function () {});
-            });
+          // Derived graph projections (capability + ecosystem), rendered on use.
+          fetch('data/graph.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (g) {
+            if (!g) return;
+            if (g.capability) GRAPHS['cap-graph'].proj = g.capability;
+            if (g.ecosystem) GRAPHS['eco-graph'].proj = g.ecosystem;
+            onVisible(document.getElementById('cap-graph'), function () { loadAndPaint('cap-graph', self.dark); });
+            onVisible(document.getElementById('eco-graph'), function () { loadAndPaint('eco-graph', self.dark); });
           }).catch(function () {});
 
           fetch('data/capabilities.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (caps) {
@@ -210,9 +187,6 @@
             onVisible(document.getElementById('kind-chart'), function () {
               loadScript('assets/vendor/echarts.min.js').then(function () { renderChart(self._caps, self.dark); }).catch(function () {});
             });
-            onVisible(document.getElementById('cap-graph'), function () {
-              loadScript('assets/vendor/cytoscape.min.js').then(function () { renderGraph(self._caps, self.dark); }).catch(function () {});
-            });
           }).catch(function () {});
 
           fetch('data/build.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
@@ -224,13 +198,23 @@
           });
         },
 
+        flip: function (elId) {
+          var g = GRAPHS[elId];
+          if (!g || !g.proj) return;
+          var el = document.getElementById(elId);
+          var wide = el && el.clientWidth >= 520;
+          var current = g.dir || (wide ? 'RIGHT' : 'DOWN');
+          g.dir = current === 'RIGHT' ? 'DOWN' : 'RIGHT';
+          loadAndPaint(elId, this.dark);
+        },
+
         toggleTheme: function () {
           this.dark = !this.dark;
           try { localStorage.setItem('color-theme', this.dark ? 'dark' : 'light'); } catch (e) {}
           var d = this.dark;
           if (window.echarts && this._caps.length) renderChart(this._caps, d);
-          if (window.cytoscape && this._caps.length) renderGraph(this._caps, d);
-          if (window.cytoscape && this._eco) renderEcoGraph(this._eco, d);
+          paintGraph('cap-graph', d);
+          paintGraph('eco-graph', d);
           if (window.mermaid) { document.querySelectorAll('.mermaid').forEach(function (n) { if (n.getAttribute('data-processed')) { n.removeAttribute('data-processed'); } }); renderMermaid(d); }
         },
       };

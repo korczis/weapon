@@ -3,12 +3,14 @@
     {
       "id": "weapon",
       "label": "weapon",
-      "role": "core"
+      "role": "core",
+      "href": "c/index.html"
     },
     {
       "id": "masscan",
       "label": "masscan recon",
-      "role": "offense"
+      "role": "offense",
+      "href": "https://github.com/korczis/masscan"
     },
     {
       "id": "osint",
@@ -18,39 +20,47 @@
     {
       "id": "ceh",
       "label": "CEH defensive catalog",
-      "role": "defense"
+      "role": "defense",
+      "href": "https://korczis.github.io/weapon-ceh-site/"
     },
     {
       "id": "majordomus",
       "label": "majordomus",
-      "role": "peer"
+      "role": "peer",
+      "href": "https://github.com/korczis/prismatic-majordomus"
     },
     {
       "id": "algoglyph",
       "label": "algoglyph",
-      "role": "peer"
+      "role": "peer",
+      "href": "https://github.com/korczis/algoglyph"
     }
   ],
   "edges": [
     {
       "source": "weapon",
-      "target": "masscan"
+      "target": "masscan",
+      "kind": "offense"
     },
     {
       "source": "weapon",
-      "target": "osint"
+      "target": "osint",
+      "kind": "offense"
     },
     {
       "source": "weapon",
-      "target": "ceh"
+      "target": "ceh",
+      "kind": "defense"
     },
     {
       "source": "weapon",
-      "target": "majordomus"
+      "target": "majordomus",
+      "kind": "peer"
     },
     {
       "source": "weapon",
-      "target": "algoglyph"
+      "target": "algoglyph",
+      "kind": "peer"
     }
   ]
 }

@@ -187,28 +187,57 @@ const idxBody = `
 writeFileSync(SITE + '/c/index.html', page('Capabilities — weapon', idxDesc, BASE + '/c/index.html',
   [{ name: 'weapon', url: BASE + '/', rel: '../index.html' }, { name: 'Capabilities', url: BASE + '/c/', rel: 'index.html' }], idxBody));
 
-// Ecosystem / federation graph data for the landing's "Where weapon sits" section.
-// Federation peers are derived from weapon.site.toml (public, loopback placeholders only);
-// the offensive/defensive kit is the project's stated ecosystem. No private hosts here.
+// Graph projections for the landing, rendered by Cytoscape laid out by ELK
+// ("network live" style). Everything here is derived: the capability graph from
+// the discovered registry, the ecosystem from weapon.site.toml's federation
+// entries plus the project's stated offensive/defensive kit. Each node that has
+// a page carries its href, so a tap opens it. No private hosts (loopback only).
+
+// 1. Capability graph: one node per kind, every capability a leaf under its kind,
+//    each leaf linking to its own derived page.
+const KIND_ORDER = ['JustRecipe', 'CargoBin', 'Script', 'RhaiPipeline', 'Plugin', 'McpServer', 'Exec'];
+const kindsPresent = [...new Set(caps.map((c) => c.kind))]
+  .sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
+const capNodes = kindsPresent.map((k) => ({ id: 'kind:' + k, label: KIND_LABELS[k] || k, role: 'kind' }));
+const capEdges = [];
+for (const c of caps) {
+  capNodes.push({ id: 'cap:' + c._slug, label: (c.name || c.id || '').slice(0, 22), role: 'leaf', href: 'c/' + c._slug + '.html' });
+  capEdges.push({ source: 'kind:' + c.kind, target: 'cap:' + c._slug, kind: 'kind' });
+}
+const capabilityGraph = { nodes: capNodes, edges: capEdges };
+
+// 2. Ecosystem / federation graph.
 let fedPeers = [];
 try {
   const toml = readFileSync(ROOT + '/site/weapon.site.toml', 'utf8');
   const names = [...toml.matchAll(/\[\[federation\]\][\s\S]*?name\s*=\s*"([^"]+)"/g)].map((m) => m[1]);
   fedPeers = [...new Set(names)];
 } catch { fedPeers = []; }
+const PEER_HREF = {
+  masscan: 'https://github.com/korczis/masscan',
+  algoglyph: 'https://github.com/korczis/algoglyph',
+  waveglass: 'https://github.com/korczis/waveglass',
+  majordomus: 'https://github.com/korczis/prismatic-majordomus',
+};
 const ecoNodes = [
-  { id: 'weapon', label: 'weapon', role: 'core' },
-  { id: 'masscan', label: 'masscan recon', role: 'offense' },
+  { id: 'weapon', label: 'weapon', role: 'core', href: 'c/index.html' },
+  { id: 'masscan', label: 'masscan recon', role: 'offense', href: PEER_HREF.masscan },
   { id: 'osint', label: 'OSINT toolchain', role: 'offense' },
-  { id: 'ceh', label: 'CEH defensive catalog', role: 'defense' },
+  { id: 'ceh', label: 'CEH defensive catalog', role: 'defense', href: 'https://korczis.github.io/weapon-ceh-site/' },
 ];
-const ecoEdges = ecoNodes.filter((n) => n.role !== 'core').map((n) => ({ source: 'weapon', target: n.id }));
+const ecoEdges = ecoNodes.filter((n) => n.role !== 'core')
+  .map((n) => ({ source: 'weapon', target: n.id, kind: n.role }));
 for (const name of fedPeers) {
   const id = slugify(name);
   if (ecoNodes.some((n) => n.id === id)) continue;
-  ecoNodes.push({ id, label: name, role: 'peer' });
-  ecoEdges.push({ source: 'weapon', target: id });
+  ecoNodes.push({ id, label: name, role: 'peer', href: PEER_HREF[id] || PEER_HREF[name] });
+  ecoEdges.push({ source: 'weapon', target: id, kind: 'peer' });
 }
+const ecosystemGraph = { nodes: ecoNodes, edges: ecoEdges };
+
+writeFileSync(SITE + '/data/graph.json',
+  JSON.stringify({ capability: capabilityGraph, ecosystem: ecosystemGraph }, null, 2) + '\n');
+// Kept for backward compatibility with any external consumer of the old shape.
 writeFileSync(SITE + '/data/ecosystem.json', JSON.stringify({ nodes: ecoNodes, edges: ecoEdges }, null, 2) + '\n');
 
 // complete sitemap: landing, capabilities index, every capability page
