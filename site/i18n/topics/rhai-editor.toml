@@ -83,14 +83,14 @@ A browser lets any page open a WebSocket to any address; the same-origin policy 
 
 weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that such a page is refused, and that a foreign page is refused while the list is empty.
 
-A client that sends no `Origin` is let in, because it is no browser and already runs on the machine. The rule guards this socket only: `/rhai` and `/invoke` still [accept every origin](topic:http-openapi).
+A client that sends no `Origin` is let in, because it is no browser and already runs on the machine. Every other address of the server follows [the same rule](topic:http-openapi) with an empty list.
 '''
 cs = '''
 Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
 
 weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že taková stránka je odmítnutá a že při prázdném seznamu je odmítnutá každá cizí.
 
-Klient, který `Origin` nepošle, projde, protože to není prohlížeč a na stroji už běží. Pravidlo hlídá jen tento socket: `/rhai` a `/invoke` dál [přijímají každý původ](topic:http-openapi).
+Klient, který `Origin` nepošle, projde, protože to není prohlížeč a na stroji už běží. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
 '''
 [[sections]]
 id = "stop"

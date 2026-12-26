@@ -1,6 +1,7 @@
 //! weapon: weaponize a local dev workspace and re-expose it over MCP and HTTP.
 
 mod app;
+mod door;
 mod editor;
 mod http;
 mod live;

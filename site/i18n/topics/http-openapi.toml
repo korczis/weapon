@@ -49,14 +49,18 @@ id = "browser"
 title = { en = "Loopback and the browser", cs = "Loopback a prohlížeč" }
 [sections.text]
 en = '''
-By default the server binds to `127.0.0.1:8787`, so another machine cannot connect. A web page can: its script runs in a browser on this machine, and the browser will send a request to a loopback address. What usually stops the page is the same-origin policy, which a server can relax by CORS headers [@fetch].
+By default the server binds to `127.0.0.1:8787`, so another machine cannot connect. A web page can: its script runs in a browser on this machine, and the browser will send a request to a loopback address. The same-origin policy keeps the page from reading the answer unless the server relaxes it by CORS headers [@fetch]. It does not always keep the request from arriving.
 
-weapon relaxes it for everyone. Its CORS layer is the permissive one, and `/invoke` and `/rhai` ask for no token. While `weapon serve` runs, a page open in the same browser may therefore list the capabilities and invoke them, unless the browser has a protection of its own. The paper names this as finding F1 and it is not fixed yet.
+weapon sends no such header, and [one check](src:crates/weapon/src/door.rs) stands in front of every route. It answers 403 to a page of any other origin before the route runs. On loopback it also refuses a request that calls the server by a foreign name, which is how a page whose name was pointed at this machine gives itself away. A client that sends no `Origin` is no browser and is let in.
+
+The check separates web pages from the server, not programs from each other: whatever already runs on this machine can call `/invoke` and `/rhai` without a token. The paper names both halves as finding F1; the first is closed, the second is open.
 '''
 cs = '''
-Ve výchozím stavu server poslouchá na `127.0.0.1:8787`, takže se jiný stroj nepřipojí. Webová stránka ano: její skript běží v prohlížeči na tomto stroji a prohlížeč požadavek na adresu loopbacku odešle. Obvykle stránku zastaví pravidlo stejného původu, které může server uvolnit hlavičkami CORS [@fetch].
+Ve výchozím stavu server poslouchá na `127.0.0.1:8787`, takže se jiný stroj nepřipojí. Webová stránka ano: její skript běží v prohlížeči na tomto stroji a prohlížeč požadavek na adresu loopbacku odešle. Pravidlo stejného původu stránce nedovolí odpověď přečíst, pokud ho server neuvolní hlavičkami CORS [@fetch]. Doručení požadavku ale vždy nezabrání.
 
-weapon ho uvolňuje pro všechny. Používá nejvolnější nastavení CORS a `/invoke` ani `/rhai` nechtějí token. Dokud běží `weapon serve`, může tedy stránka otevřená ve stejném prohlížeči schopnosti vypsat a volat, pokud jí v tom nezabrání ochrana samotného prohlížeče. Článek to uvádí jako nález F1 a opravené to zatím není.
+weapon takovou hlavičku neposílá a před všemi adresami stojí [jedna kontrola](src:crates/weapon/src/door.rs). Stránce jiného původu odpoví 403 dřív, než se cokoli spustí. Na loopbacku odmítne i požadavek, který server oslovuje cizím jménem, protože tím se prozradí stránka, jejíž jméno někdo nasměroval na tento stroj. Klient, který neposílá `Origin`, není prohlížeč a projde.
+
+Kontrola odděluje webové stránky od serveru, ne programy mezi sebou: cokoli už na tomto stroji běží, může volat `/invoke` i `/rhai` bez tokenu. Článek obě poloviny vede jako nález F1; první je zavřená, druhá otevřená.
 '''
 [[sections]]
 id = "practice"

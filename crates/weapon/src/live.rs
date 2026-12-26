@@ -13,7 +13,8 @@
 //! | `save` {name, script} | `saved` {name, names, capabilities} |
 //!
 //! A web page may open a socket to any address, and the same-origin policy does not stop it. So
-//! the server itself refuses an origin that is neither its own loopback page nor configured.
+//! the server itself refuses an origin that is neither its own loopback page nor configured
+//! (`door.rs`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -21,8 +22,7 @@ use std::time::Instant;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
-use axum::http::{header, HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use serde_json::{json, Value};
 use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::task::JoinError;
@@ -36,28 +36,7 @@ const MAX_FRAME: usize = 256 * 1024;
 /// Events a run may be ahead of its reader; then the script waits.
 const AHEAD: usize = 256;
 
-/// May a page of `origin` open the socket of the server it calls `host`? A client that is no
-/// browser sends no origin. A page of the server's own is let in on loopback names only, so a
-/// foreign name that resolves to this machine (DNS rebinding) is refused.
-pub(crate) fn welcome(origin: Option<&str>, host: &str, listed: &[String]) -> bool {
-    let Some(origin) = origin else { return true };
-    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
-    let own = ["127.0.0.1", "localhost", "[::1]"].contains(&name)
-        && origin.strip_prefix("http://") == Some(host);
-    own || listed.iter().any(|o| o.trim_end_matches('/') == origin)
-}
-
-pub(crate) async fn upgrade(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    socket: WebSocketUpgrade,
-) -> Response {
-    let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or("?"));
-    let host = text(header::HOST).unwrap_or_default();
-    if !welcome(text(header::ORIGIN), host, &state.cfg.live_origins) {
-        let why = "this origin is not in live_origins";
-        return (StatusCode::FORBIDDEN, why).into_response();
-    }
+pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
     socket
         .max_message_size(MAX_FRAME)
         .on_upgrade(|socket| serve(state, socket))
@@ -272,26 +251,6 @@ mod tests {
         lost.abort();
         assert!(ended(lost.await).unwrap_err().message.contains("cancelled"));
         assert_eq!(ended(Ok(Ok("1".into()))).unwrap(), "1");
-    }
-
-    #[test]
-    fn only_its_own_page_and_listed_origins_are_welcome() {
-        let listed = ["https://a.example/".to_string()];
-        for (origin, host, wanted) in [
-            (None, "x", true),
-            (Some("http://127.0.0.1:8787"), "127.0.0.1:8787", true),
-            (Some("http://localhost"), "localhost", true),
-            (Some("http://[::1]:1"), "[::1]:1", true),
-            (Some("https://a.example"), "127.0.0.1:8787", true),
-            (Some("https://b.example"), "127.0.0.1:8787", false),
-            (Some("http://127.0.0.1:9999"), "127.0.0.1:8787", false),
-            (Some("https://127.0.0.1:8787"), "127.0.0.1:8787", false),
-            (Some("null"), "127.0.0.1:8787", false),
-            // DNS rebinding: the page and the host agree, and neither is this machine's name.
-            (Some("http://evil.example:8787"), "evil.example:8787", false),
-        ] {
-            assert_eq!(welcome(origin, host, &listed), wanted, "{origin:?} {host}");
-        }
     }
 
     #[tokio::test]
