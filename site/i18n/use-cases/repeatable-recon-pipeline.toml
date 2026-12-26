@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "recon"
+audience = "red-team"
+status = "partial"
+capabilities = []
+applications = ["authorized-external-pentest"]
+
+title = { en = "Hand a teammate a recon pipeline they can re-run", cs = "Předat kolegovi recon pipeline, kterou může znovu spustit" }
+about = { en = "A recon sequence that lives in one operator's shell history is not repeatable or reviewable. weapon turns it into a committed Rhai pipeline that invokes discovered capabilities — and this page says why sh() must stay out of it.", cs = "Recon sekvence, která žije v historii shellu jednoho operátora, není opakovatelná ani přezkoumatelná. weapon z ní dělá commitnutou Rhai pipeline, která volá objevené schopnosti — a tato stránka říká, proč v ní sh() nemá co dělat." }
+
+[situation]
+en = '''
+A recon sequence done by hand — enumerate, filter, invoke, collect — is lost the moment the operator closes the terminal. A teammate cannot re-run it, a reviewer cannot read it, and the engagement cannot prove it did the same thing twice. You want the sequence as an artifact: committed to the repo, re-runnable by anyone on the team, and legible enough to review before it runs.
+'''
+cs = '''
+Recon sekvence udělaná ručně — enumeruj, filtruj, zavolej, sbírej — je ztracená v okamžiku, kdy operátor zavře terminál. Kolega ji nemůže znovu spustit, posuzovatel ji nemůže přečíst a zakázka nemůže prokázat, že udělala dvakrát totéž. Chcete sekvenci jako artefakt: commitnutou do repozitáře, znovu spustitelnou kýmkoli z týmu a dost čitelnou na to, aby šla přezkoumat před spuštěním.
+'''
+
+[outcome]
+en = '''
+weapon runs [Rhai pipelines](topic:rhai-pipelines): a script that calls [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on capabilities drawn from the [registry](src:crates/weapon-core/src/registry.rs) — the recipes and scripts [discovery](topic:read-only-discovery) found — composing them into one ordered, committed sequence. That is [bounded automation](topic:bounded-automation): the pipeline can only call what was discovered and declared [@just], so a teammate re-runs the exact sequence and a reviewer reads it as code, not as a memory of what someone typed.
+'''
+cs = '''
+weapon spouští [Rhai pipeline](topic:rhai-pipelines): skript, který volá [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na schopnostech vytažených z [registru](src:crates/weapon-core/src/registry.rs) — receptech a skriptech, které našlo [objevování](topic:read-only-discovery) — a skládá je do jedné uspořádané, commitnuté sekvence. To je [omezená automatizace](topic:bounded-automation): pipeline může volat jen to, co bylo objevené a deklarované [@just], takže kolega spustí přesně tu sekvenci znovu a posuzovatel ji čte jako kód, ne jako vzpomínku na to, co někdo napsal.
+'''
+
+[boundary]
+en = '''
+One rule keeps a shipped pipeline honest: no `sh()`. The [exec gate](topic:exec-gate)'s `sh()` function asks only whether exec is enabled, comparing the token by presence and not value, and a pipeline can reach it without knowing the secret (paper finding F2) [@t1059]. A pipeline that shells out is also no longer bounded — it has the whole language of the shell, which is where living-off-the-land abuse lives [@gtfobins]. So build pipelines from [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on named capabilities, keep `sh()` out of anything you commit or hand over, and the pipeline stays a reviewable, bounded artifact [@saltzer]. weapon runs and logs the pipeline; it does **not** vet the capabilities you invoke for safety — that is still the operator's judgement.
+'''
+cs = '''
+Jedno pravidlo udrží dodávanou pipeline poctivou: žádné `sh()`. Funkce `sh()` [brány exec](topic:exec-gate) se ptá jen na to, zda je exec zapnutý, porovnává token podle přítomnosti, ne hodnoty, a pipeline se k ní dostane, aniž by znala tajemství (nález F2 v paperu) [@t1059]. Pipeline, která jde do shellu, také už není omezená — má celý jazyk shellu, kde žije zneužití typu living-off-the-land [@gtfobins]. Stavte tedy pipeliny z [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na pojmenovaných schopnostech, držte `sh()` mimo cokoli, co commitujete nebo předáváte, a pipeline zůstane přezkoumatelným, omezeným artefaktem [@saltzer]. weapon pipeline spouští a loguje; **neprověřuje** schopnosti, které voláte, na bezpečnost — to je stále úsudek operátora.
+'''
+
+[abstract]
+en = '''
+Repeatability is what separates an engagement from a demo. A recon sequence an operator improvised once is neither reviewable nor re-runnable; the same sequence written as a [Rhai pipeline](topic:rhai-pipelines) is both. weapon composes pipelines from the capabilities [discovery](topic:read-only-discovery) already found, invoked by name, so the script is bounded to the declared surface and legible as code. The one discipline that keeps it honest is to refuse `sh()` in anything committed: that function bypasses the [exec gate](topic:exec-gate)'s intent and unbinds the pipeline [@t1059]. This page shows the composition and names the trap.
+'''
+cs = '''
+Opakovatelnost je to, co odlišuje zakázku od dema. Recon sekvence, kterou operátor jednou zaimprovizoval, není ani přezkoumatelná, ani znovu spustitelná; tatáž sekvence napsaná jako [Rhai pipeline](topic:rhai-pipelines) je obojí. weapon skládá pipeliny ze schopností, které [objevování](topic:read-only-discovery) už našlo, volaných jménem, takže skript je omezený na deklarovaný povrch a čitelný jako kód. Jediná disciplína, která ho udrží poctivým, je odmítat `sh()` v čemkoli commitnutém: ta funkce obchází záměr [brány exec](topic:exec-gate) a pipeline odváže [@t1059]. Tato stránka ukazuje skládání a pojmenovává past.
+'''
+
+[[sections]]
+id = "history-to-artifact"
+title = { en = "From shell history to a committed artifact", cs = "Z historie shellu do commitnutého artefaktu" }
+[sections.text]
+en = '''
+A sequence typed into a shell is tacit knowledge: it lives in one person's terminal and dies there. Writing it as a [Rhai pipeline](topic:rhai-pipelines) makes it explicit — a file in the repo, versioned, reviewed before it runs, re-run identically by a teammate. The recon is no longer "what one operator did on a given afternoon" but a named script whose steps a reviewer can read and a client can be shown, which is the difference between an engagement that is defensible and one that is only remembered.
+'''
+cs = '''
+Sekvence napsaná do shellu je tiché vědění: žije v terminálu jednoho člověka a tam umírá. Zapsat ji jako [Rhai pipeline](topic:rhai-pipelines) ji učiní explicitní — soubor v repozitáři, verzovaný, přezkoumaný před spuštěním, kolegou spuštěný znovu totožně. Recon už není „to, co jeden operátor dělal jednoho odpoledne", ale pojmenovaný skript, jehož kroky si posuzovatel může přečíst a klientovi se dají ukázat, což je rozdíl mezi zakázkou obhajitelnou a zakázkou jen zapamatovanou.
+'''
+
+[[sections]]
+id = "invoke-dont-shell-out"
+title = { en = "Invoke the discovered, do not shell out", cs = "Volej objevené, nechoď do shellu" }
+[sections.text]
+en = '''
+A good pipeline calls [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on capabilities the [registry](src:crates/weapon-core/src/registry.rs) holds — the recipes and scripts [discovery](topic:read-only-discovery) parsed from the workspace [@just]. That keeps it [bounded](topic:bounded-automation): it can call the declared surface and nothing else, so its reach is exactly the inventory, which is reviewable. The alternative — shelling out — trades that bound for the entire command interpreter [@t1059], and with it the living-off-the-land playbook [@gtfobins].
+'''
+cs = '''
+Dobrá pipeline volá [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na schopnostech, které drží [registr](src:crates/weapon-core/src/registry.rs) — receptech a skriptech, které [objevování](topic:read-only-discovery) rozparsovalo z workspace [@just]. To ji drží [omezenou](topic:bounded-automation): může volat deklarovaný povrch a nic jiného, takže její dosah je přesně inventář, který je přezkoumatelný. Alternativa — jít do shellu — vymění tu mez za celý interpret příkazů [@t1059] a s ním za living-off-the-land playbook [@gtfobins].
+'''
+
+[[sections]]
+id = "sh-stays-out"
+title = { en = "Why sh() stays out of shipped pipelines", cs = "Proč sh() zůstává mimo dodávané pipeliny" }
+[sections.text]
+en = '''
+`sh()` is available to a pipeline, and it is a trap for a handed-over artifact. It checks only that exec is enabled — comparing the token by presence, not value — so whoever may run the script may run arbitrary commands without the secret (finding F2) [@t1059]. A committed pipeline that calls `sh()` is therefore both unbounded and a latent privilege path. Keep it out: a pipeline you commit or hand to a teammate should invoke named capabilities only, so what it can do is what the reviewer saw [@saltzer].
+'''
+cs = '''
+`sh()` je pipeline k dispozici a je to past pro předávaný artefakt. Kontroluje jen to, že je exec zapnutý — porovnává token podle přítomnosti, ne hodnoty — takže kdo smí spustit skript, smí spustit libovolné příkazy bez tajemství (nález F2) [@t1059]. Commitnutá pipeline, která volá `sh()`, je proto zároveň neomezená a latentní cesta k privilegiu. Držte ji mimo: pipeline, kterou commitujete nebo předáváte kolegovi, by měla volat jen pojmenované schopnosti, aby to, co umí, bylo to, co posuzovatel viděl [@saltzer].
+'''

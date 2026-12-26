@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "assurance"
+audience = "dfir"
+status = "partial"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "What an LLM agent on this box could have invoked", cs = "Co mohl agent LLM na tomto stroji zavolat" }
+about = { en = "An autonomous agent driving a host acts through its tool surface, not a shell. To scope what it could have done, enumerate that surface as the agent saw it — and account honestly for the two controls that are not enforced yet.", cs = "Autonomní agent řídící hostitele jedná skrze jeho povrch nástrojů, ne skrze shell. Aby se vymezilo, co mohl udělat, enumerujte tento povrch tak, jak ho agent viděl — a poctivě započítejte dvě kontroly, které zatím nejsou vynuceny." }
+
+[situation]
+en = '''
+Suppose an LLM agent had an account on this host, or an attacker pointed one at it. The agent does not type commands; it calls tools — the MCP methods and the OpenAPI routes the box advertises. Scoping the incident means answering what that tool surface was: every capability the agent could name and invoke, including the ones a human operator forgot were exposed.
+'''
+cs = '''
+Dejme tomu, že agent LLM měl na tomto hostiteli účet, nebo ho na něj útočník namířil. Agent nepíše příkazy; volá nástroje — metody MCP a cesty OpenAPI, které stroj inzeruje. Vymezit incident znamená odpovědět, jaký ten povrch nástrojů byl: každou schopnost, kterou agent mohl pojmenovat a zavolat, včetně těch, o jejichž vystavení lidský operátor zapomněl.
+'''
+
+[outcome]
+en = '''
+weapon exposes its capabilities over two machine surfaces an agent would drive: an [MCP server](topic:mcp-server) speaking [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc] and an [HTTP/OpenAPI](topic:http-openapi) interface [@openapi] whose [spec](src:crates/weapon/src/openapi.rs) lists every route. Enumerating them gives you the agent's-eye inventory: the exact set of [capabilities](topic:capability-contract) callable without a shell, the [bounded automation](topic:bounded-automation) an agent could orchestrate, measured against what an operator believed was reachable.
+'''
+cs = '''
+weapon vystavuje své schopnosti přes dva strojové povrchy, které by agent řídil: [MCP server](topic:mcp-server) mluvící [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc] a rozhraní [HTTP/OpenAPI](topic:http-openapi) [@openapi], jehož [spec](src:crates/weapon/src/openapi.rs) vyjmenovává každou cestu. Jejich enumerace vám dá inventář očima agenta: přesnou množinu [schopností](topic:capability-contract) volatelných bez shellu, [omezenou automatizaci](topic:bounded-automation), kterou by agent mohl řídit, poměřenou s tím, co operátor považoval za dosažitelné.
+'''
+
+[boundary]
+en = '''
+The surface enumeration is reliable; the reach is wider than the guards suggest, and that is the honest part. weapon lists what an agent could call, but the `danger` classification that should gate the sharp capabilities is **not enforced** (paper finding F4), so a capability's marking does not stop its invocation. The [exec gate](topic:exec-gate)'s token is compared by presence, not value, and a [Rhai pipeline](topic:rhai-pipelines) can reach `sh()` around it (finding F2) [@t1059]. So read the enumeration as a floor on reach, not a ceiling. weapon does **not** reconstruct what the agent actually invoked — that needs the [audit log](topic:audit-log), which records actions taken, not attempts refused.
+'''
+cs = '''
+Enumerace povrchu je spolehlivá; dosah je širší, než napovídají stráže, a to je ta poctivá část. weapon vyjmenuje, co agent mohl zavolat, ale klasifikace `danger`, která by měla hlídat ostré schopnosti, **není vynucena** (nález F4 v paperu), takže značka schopnosti její volání nezastaví. Token [brány exec](topic:exec-gate) se porovnává podle přítomnosti, ne hodnoty, a [pipeline v Rhai](topic:rhai-pipelines) se k `sh()` dostane kolem něj (nález F2) [@t1059]. Čtěte tedy enumeraci jako spodní mez dosahu, ne horní. weapon **nerekonstruuje**, co agent skutečně zavolal — to potřebuje [auditní log](topic:audit-log), který zaznamenává provedené akce, ne odmítnuté pokusy.
+'''
+
+[abstract]
+en = '''
+Incident scoping for an agent-driven host is different from scoping a human-driven one. A person improvises with a shell; an agent is confined to the tools it was given, so the first question is precise and answerable: what tools were there? weapon answers it directly, because it is itself an agent-facing broker — its whole surface is an [MCP server](topic:mcp-server) and an [OpenAPI](topic:http-openapi) interface. Enumerating that surface yields the agent's reach. The honest complication is that two of the controls meant to bound that reach are not enforced yet, so the enumeration is a lower bound, and this page says why.
+'''
+cs = '''
+Vymezení incidentu u hostitele řízeného agentem je jiné než u hostitele řízeného člověkem. Člověk improvizuje se shellem; agent je omezen na nástroje, které dostal, takže první otázka je přesná a zodpověditelná: jaké nástroje tam byly? weapon na ni odpovídá přímo, protože sám je broker obrácený k agentům — celý jeho povrch je [MCP server](topic:mcp-server) a rozhraní [OpenAPI](topic:http-openapi). Enumerace tohoto povrchu dá dosah agenta. Poctivá komplikace je, že dvě z kontrol, které mají ten dosah ohraničit, zatím nejsou vynuceny, takže enumerace je spodní mez, a tato stránka říká proč.
+'''
+
+[[sections]]
+id = "agent-acts-through-tools"
+title = { en = "An agent acts through a tool surface", cs = "Agent jedná skrze povrch nástrojů" }
+[sections.text]
+en = '''
+An autonomous caller driving a host is not typing into a terminal; it is selecting from a menu of declared tools and filling their arguments. That is the shape of [bounded automation](topic:bounded-automation): the agent can compose what it was handed, and only that, where the handing-out is honest. Scoping its reach therefore reduces to reading the menu — the MCP methods and HTTP routes — rather than imagining every command a human might have run. The precision is the gift of the agent's confinement, not of weapon's cleverness.
+'''
+cs = '''
+Autonomní volající řídící hostitele nepíše do terminálu; vybírá z nabídky deklarovaných nástrojů a vyplňuje jejich argumenty. To je tvar [omezené automatizace](topic:bounded-automation): agent může skládat to, co dostal, a jen to, pokud je to předání poctivé. Vymezit jeho dosah se proto redukuje na přečtení nabídky — metod MCP a cest HTTP — místo představování si každého příkazu, který by člověk mohl spustit. Ta přesnost je darem omezení agenta, ne chytrosti weaponu.
+'''
+
+[[sections]]
+id = "two-surfaces-one-registry"
+title = { en = "Two machine surfaces, one registry", cs = "Dva strojové povrchy, jeden registr" }
+[sections.text]
+en = '''
+weapon advertises the same capabilities twice: as [JSON-RPC methods](src:crates/weapon/src/mcp.rs) on an [MCP server](topic:mcp-server) [@jsonrpc], and as routes in an [OpenAPI spec](src:crates/weapon/src/openapi.rs) [@openapi] over [HTTP](topic:http-openapi). Both are projections of one [capability registry](topic:capability-contract), so the agent's-eye view and the operator's-eye view are the same list in two dialects. Enumerate either and you have what an agent could name and call on the box, without guessing at a second, hidden interface.
+'''
+cs = '''
+weapon inzeruje tytéž schopnosti dvakrát: jako [metody JSON-RPC](src:crates/weapon/src/mcp.rs) na [MCP serveru](topic:mcp-server) [@jsonrpc] a jako cesty ve [specu OpenAPI](src:crates/weapon/src/openapi.rs) [@openapi] přes [HTTP](topic:http-openapi). Oboje jsou projekce jednoho [registru schopností](topic:capability-contract), takže pohled očima agenta a pohled očima operátora jsou tentýž seznam ve dvou dialektech. Enumerujte kterýkoli a máte to, co agent mohl na stroji pojmenovat a zavolat, aniž byste hádali druhé, skryté rozhraní.
+'''
+
+[[sections]]
+id = "reach-is-a-floor"
+title = { en = "Why the reach is a floor, not a ceiling", cs = "Proč je dosah spodní, ne horní mez" }
+[sections.text]
+en = '''
+Two controls that should narrow the reach do not, and an assurance answer must say so. The `danger` marking meant to gate sharp capabilities is parsed but not enforced (finding F4), so classification does not stop invocation. The [exec gate](topic:exec-gate) compares its token by presence rather than value, and a [Rhai pipeline](topic:rhai-pipelines) can call `sh()` without the token at all (finding F2) [@t1059]. The enumeration is therefore a lower bound on what an agent could have driven. For what it did drive, you need the [audit log](topic:audit-log) — and that records actions taken, not attempts refused, so absence there is not proof of absence.
+'''
+cs = '''
+Dvě kontroly, které by měly dosah zúžit, to nedělají, a posuzovatelská odpověď to musí říct. Značka `danger`, která má hlídat ostré schopnosti, je parsovaná, ale nevynucená (nález F4), takže klasifikace volání nezastaví. [Brána exec](topic:exec-gate) porovnává svůj token podle přítomnosti, ne hodnoty, a [pipeline v Rhai](topic:rhai-pipelines) může zavolat `sh()` zcela bez tokenu (nález F2) [@t1059]. Enumerace je proto spodní mezí toho, co agent mohl řídit. Pro to, co skutečně řídil, potřebujete [auditní log](topic:audit-log) — a ten zaznamenává provedené akce, ne odmítnuté pokusy, takže nepřítomnost v něm není důkazem nepřítomnosti.
+'''

@@ -1,0 +1,63 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "partial"
+use_cases = ["purple-flip", "derive-detections-from-recon", "map-activity-to-attack"]
+
+title = { en = "Purple-team exercise on an authorized lab", cs = "Purple-team cvičení na autorizované laboratoři" }
+about = { en = "A team runs adversary emulation on a lab it owns, offense and the detection it should produce kept as one reproducible artifact. weapon composes the post-foothold recon on a dev endpoint and maps it to ATT&CK — and it says what 'detection' means here and does not.", cs = "Tým provádí emulaci protivníka na laboratoři, kterou vlastní, přičemž ofenzivu a detekci, kterou má vyprodukovat, drží jako jeden reprodukovatelný artefakt. weapon skládá recon po získání opory na vývojářském endpointu a mapuje jej na ATT&CK — a říká, co zde 'detekce' znamená a co ne." }
+
+[context]
+en = '''
+A purple team runs authorized adversary emulation on a lab or endpoint it owns. The value it is after is not a win for offense or defense; it is one reproducible artifact in which the emulated activity and the detection that activity should raise are the same object, not two teams' disconnected notes. The exercise models the post-foothold phase on a developer endpoint: an actor who can already read the workspace enumerates what is there and what it can reach, before any further move.
+'''
+cs = '''
+Purple tým provádí autorizovanou emulaci protivníka na laboratoři nebo endpointu, který vlastní. Hodnota, o kterou mu jde, není výhra ofenzivy nebo obrany; je to jeden reprodukovatelný artefakt, v němž je emulovaná aktivita a detekce, kterou má ta aktivita vyvolat, týmž objektem, ne dvěma nespojenými poznámkami dvou týmů. Cvičení modeluje fázi po získání opory na vývojářském endpointu: aktér, který už umí číst workspace, enumeruje, co tam je a kam dosáhne, než udělá další krok.
+'''
+
+[fits]
+en = '''
+It fits when the lab is yours or authorized and you want the emulated activity and the detection derived from it to be one re-runnable artifact, not a handoff between teams. weapon composes the post-foothold recon as a [Rhai pipeline](topic:rhai-pipelines) over the endpoint's own [attack surface](topic:workspace-attack-surface), records each step in an [audit log](topic:audit-log), and lets you flip the same steps into the signals a defender would look for [purple-team detection](topic:purple-team-detection). It fits a team that maps every emulated step to a technique id and wants the offense and the detection to stay in step because they are built from one description.
+'''
+cs = '''
+Hodí se, když je laboratoř vaše nebo autorizovaná a chcete, aby emulovaná aktivita a detekce z ní odvozená byly jedním znovuspustitelným artefaktem, ne předávkou mezi týmy. weapon skládá recon po získání opory jako [pipeline v Rhai](topic:rhai-pipelines) nad vlastní [útočnou plochou](topic:workspace-attack-surface) endpointu, zaznamenává každý krok do [auditního logu](topic:audit-log) a umožní tytéž kroky překlopit do signálů, které by obránce hledal [purple-team detekce](topic:purple-team-detection). Hodí se týmu, který mapuje každý emulovaný krok na id techniky a chce, aby ofenziva a detekce zůstaly v souladu, protože jsou postavené z jednoho popisu.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when you need a turnkey offensive platform — a remote shell, a C2, an exploitation suite: [`exec`](topic:exec-gate) ships off and token-gated, and in v0.1 that token is compared by presence, not value (finding F2). It does not fit as a defender's product either: weapon ships no SIEM and no detection rule pack — the detections here are a method and a demonstration you adapt to your own pipeline, not content you install. It is for authorized labs only, and a networked emulation step's packets are emitted by the [@masscan] server, which weapon drives through `weapon call` and `weapon react`, not by weapon itself; [federation](topic:mcp-federation) does not yet re-expose that server's tools as weapon's own invocable capabilities.
+'''
+cs = '''
+Nehodí se, když potřebujete hotovou ofenzivní platformu — vzdálený shell, C2, exploitační sadu: [`exec`](topic:exec-gate) se dodává vypnutý a chráněný tokenem a v v0.1 se ten token porovnává podle přítomnosti, ne podle hodnoty (nález F2). Nehodí se ani jako produkt obránce: weapon nedodává žádný SIEM ani balík detekčních pravidel — detekce zde jsou metoda a ukázka, kterou přizpůsobíte své vlastní pipeline, ne obsah k instalaci. Je určen jen pro autorizované laboratoře a pakety síťového kroku emulace emituje server [@masscan], který weapon řídí přes `weapon call` a `weapon react`, ne weapon sám; [federace](topic:mcp-federation) zatím znovu nevystavuje nástroje toho serveru jako vlastní vyvolatelné schopnosti weaponu.
+'''
+
+[abstract]
+en = '''
+A purple team's recurring failure is drift: the red side's steps and the blue side's detections are written by different people from different notes, and they diverge. This application closes that gap for the post-foothold recon phase by making both sides one object. weapon composes the emulated enumeration as a pipeline, records it, and the same description yields the activity to run and the signal a defender should see. It names the honest limit: what weapon produces is a detection method and a demonstration, not a shipped rule pack, and the offensive side is recon, not a shell.
+'''
+cs = '''
+Opakované selhání purple týmu je rozjezd: kroky červené strany a detekce modré strany píšou různí lidé z různých poznámek a rozcházejí se. Tato aplikace tu mezeru pro fázi reconu po získání opory uzavírá tím, že z obou stran dělá jeden objekt. weapon skládá emulovanou enumeraci jako pipeline, zaznamenává ji a tentýž popis dává jak aktivitu ke spuštění, tak signál, který by obránce měl vidět. Pojmenovává poctivou mez: co weapon produkuje, je detekční metoda a ukázka, ne dodaný balík pravidel, a ofenzivní stranou je recon, ne shell.
+'''
+
+[[sections]]
+id = "one-artifact-both-sides"
+title = { en = "One artifact, both sides", cs = "Jeden artefakt, obě strany" }
+[sections.text]
+en = '''
+The emulated step and its detection are derived from one pipeline, so they cannot drift apart between runs. weapon enumerates the endpoint's capability — its files, its software inventory, its reachable services and the interpreters it can invoke [@t1083] [@t1518] [@t1046] [@t1059] — and the [purple flip](topic:purple-team-detection) reads the same enumeration as the observable a defender would hunt for. Each step carries an ATT&CK technique id, so the exercise's output is a table that reads the same whether you are attacking or defending. Because the pipeline is re-runnable and recorded, a finding is reproduced, not retold, and the two sides are measured against the same ground truth.
+'''
+cs = '''
+Emulovaný krok a jeho detekce jsou odvozeny z jedné pipeline, takže se mezi běhy nemohou rozejít. weapon enumeruje schopnost endpointu — jeho soubory, inventář softwaru, dosažitelné služby a interprety, které umí vyvolat [@t1083] [@t1518] [@t1046] [@t1059] — a [purple flip](topic:purple-team-detection) čte tutéž enumeraci jako pozorovatelnost, kterou by obránce lovil. Každý krok nese id techniky ATT&CK, takže výstupem cvičení je tabulka, která se čte stejně, ať útočíte, nebo bráníte. Protože je pipeline znovuspustitelná a zaznamenaná, nález se reprodukuje, nepřevypráví, a obě strany se měří proti téže základní pravdě.
+'''
+
+[[sections]]
+id = "what-detection-means-here"
+title = { en = "What 'detection' means here", cs = "Co zde znamená 'detekce'" }
+[sections.text]
+en = '''
+Be exact about the deliverable, because this is where a reader is misled. weapon does not emit a rule in your SIEM's language, does not tune a threshold, and does not ship a rule pack; it gives you the behavior to detect and a worked demonstration against it [@axelsson]. The translation into your detection stack — the query, the data source, the false-positive budget — is yours, and weapon makes no claim over its accuracy on your telemetry. State the exercise's output as "a mapped, reproducible method plus a demo", and keep the shipped-product language off it. The offensive half is likewise bounded: it is read-only recon composed under the exec gate, not code execution on the endpoint.
+'''
+cs = '''
+Buďte přesní v tom, co je výstupem, protože právě zde bývá čtenář uveden v omyl. weapon nevydává pravidlo v jazyce vašeho SIEMu, neladí práh a nedodává balík pravidel; dává vám chování k detekci a propracovanou ukázku proti němu [@axelsson]. Překlad do vašeho detekčního stacku — dotaz, zdroj dat, rozpočet falešných poplachů — je váš a weapon si nečiní nárok na jeho přesnost nad vaší telemetrií. Výstup cvičení uvádějte jako „zmapovaná, reprodukovatelná metoda plus ukázka" a nelepte na něj jazyk dodaného produktu. Ofenzivní polovina je stejně ohraničená: je to read-only recon skládaný pod exec bránou, ne spouštění kódu na endpointu.
+'''
