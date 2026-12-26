@@ -91,7 +91,9 @@ jobs:
     name: Verify production
     needs: deploy
     runs-on: [self-hosted, weapon]
-    timeout-minutes: 20
+    # The served-commit poll waits up to WAIT_SECONDS (1800s) for GitHub Pages to
+    # propagate the deploy to the edge; the job must outlast it plus the browser run.
+    timeout-minutes: 40
     env:
       BASE_URL: ${{ needs.deploy.outputs.page_url }}
     steps:
