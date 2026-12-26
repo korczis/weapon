@@ -66,24 +66,30 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 
 ## Federation and submodules (DRY)
 
-`weapon` does not re-implement its neighbours; it **federates** them. Related
-modules are vendored as git submodules under `modules/` and advertised as MCP
-endpoints:
+`weapon` does not re-implement its neighbours. Each one stays its own process, reached over
+MCP, and its source is pinned as a git submodule under `external/`:
 
-- [`modules/majordomus`](https://github.com/korczis/prismatic-majordomus) — supervisory control layer
-- [`modules/algoglyph`](https://github.com/korczis/algoglyph) — algorithm visualizations and MCP tools
+| Submodule | What it brings |
+| --- | --- |
+| [`external/algoglyph`](https://github.com/korczis/algoglyph) | algorithm kernels as MCP tools |
+| [`external/masscan`](https://github.com/korczis/masscan) | port scans as jobs, over MCP and an HTTP API, inside an operator's scope |
+| [`external/waveglass`](https://github.com/korczis/waveglass) | receive-only software-defined radio, over MCP |
+| [`external/majordomus`](https://github.com/korczis/prismatic-majordomus) | supervisory control layer (several GB of history) |
 
-Clone with submodules only when you need them (histories are large):
+A submodule is a pinned source, not a connection: configure the running server under
+`[[federation]]` in `weapon.toml`. Federated endpoints are listed today; `weapon` does not
+call their tools yet.
+
+Fetch only the submodules you need:
 
 ```sh
 git clone https://github.com/korczis/weapon
-git -C weapon submodule update --init --depth 1 modules/algoglyph
+cd weapon
+git submodule update --init external/algoglyph external/masscan external/waveglass
 ```
 
-**Planned integrations** (same pattern — one submodule + one federation entry):
-`waveglass` (browser SDR), `masscan` (scan orchestration MCP), `prismatic`
-(platform). Each is discovered or federated through the existing registry; no
-engine change is required.
+A fetched submodule is also scanned by discovery, so its recipes and scripts become
+capabilities that `weapon invoke` can run.
 
 ## Quality bar (enforced from day one)
 
@@ -106,7 +112,7 @@ crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)
-modules/              vendored submodules (federated)
+external/             pinned submodules: algoglyph, masscan, waveglass, majordomus
 scripts/              coverage and lockfile gates
 ```
 

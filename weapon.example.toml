@@ -5,7 +5,7 @@
 root = "~/dev"
 
 # Vendored submodules are scanned in addition to `root`.
-modules_dir = "modules"
+modules_dir = "external"
 
 # HTTP bind address. Keep it on loopback. Override: WEAPON_BIND
 bind = "127.0.0.1:8787"
