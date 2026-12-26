@@ -27,3 +27,5 @@ site/data/build.json
 # site CSS build (local only; compiled site/assets/app.css is committed)
 node_modules/
 package-lock.json
+.ai/local/
+.ai/repo/**/.tmp.*

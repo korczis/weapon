@@ -142,3 +142,7 @@ TALK.md               CEH / DEFCON-style talk outline
 
 MIT. This is a research tool for your own authorized environment. The published
 engine is generic: it embeds no workspace data, and client work is never named.
+
+## AI agents
+
+This repository is supervised by Majordomus. An agent starts at [AGENTS.md](AGENTS.md).
