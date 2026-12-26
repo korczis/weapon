@@ -39,19 +39,22 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {
-            fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            told(&dir, fs::remove_dir_all(&dir))?;
         }
     }
     for (path, text) in &files {
         let path = site.join(path);
         let dir = path.parent().unwrap_or(site);
-        fs::create_dir_all(dir)
-            .and_then(|()| fs::write(&path, text))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        told(dir, fs::create_dir_all(dir))?;
+        told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
 }
 
 pub(crate) fn read(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+    told(path, fs::read_to_string(path))
+}
+
+fn told<T>(path: &Path, done: std::io::Result<T>) -> Result<T, String> {
+    done.map_err(|e| format!("{}: {e}", path.display()))
 }

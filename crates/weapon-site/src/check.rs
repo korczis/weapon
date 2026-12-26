@@ -232,12 +232,13 @@ fn links<'a>(
 
 /// The language of a page and its path without the prefix.
 fn split(path: &str) -> (&'static str, &str) {
-    for (lang, prefix) in LANGS.iter().rev() {
+    let mut found = (LANGS[0].0, path);
+    for (lang, prefix) in LANGS {
         if let Some(bare) = path.strip_prefix(prefix) {
-            return (lang, bare);
+            found = (lang, bare);
         }
     }
-    (LANGS[0].0, path)
+    found
 }
 
 fn address(path: &str) -> String {
@@ -256,7 +257,7 @@ fn page(html: &str) -> Page {
                 let foreign =
                     attr(&attrs, "lang").is_some_and(|l| l != page.lang) && name != "html";
                 let quiet = foreign || get("translate") == "no" || CODE.contains(&name.as_str());
-                let judged = !quiet && open.last().map_or(true, |(_, j)| *j);
+                let judged = !quiet && open.last().is_none_or(|(_, j)| *j);
                 match name.as_str() {
                     "html" => page.lang = get("lang"),
                     "h1" => page.h1 += 1,

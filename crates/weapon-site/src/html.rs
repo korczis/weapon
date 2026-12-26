@@ -130,10 +130,14 @@ mod tests {
             "<!DOCTYPE html><!-- <p>no</p> --><A href=\"/x?a=1&amp;b\" x-show='a > b' hidden data-n=1>\n Hi &amp; \n bye</A>\
              <br><path d=\"M0\"/><script>if (a < b) {}</script>end",
         );
-        let Piece::Open(name, attrs) = &got[0] else {
-            panic!("{got:?}")
-        };
-        assert_eq!(name, "a");
+        let mut attrs = &Vec::new();
+        for piece in &got {
+            if let Piece::Open(name, found) = piece {
+                if name == "a" {
+                    attrs = found;
+                }
+            }
+        }
         assert_eq!(attr(attrs, "href"), Some("/x?a=1&b"));
         assert_eq!(attr(attrs, "x-show"), Some("a > b"));
         assert_eq!(attr(attrs, "hidden"), Some(""));

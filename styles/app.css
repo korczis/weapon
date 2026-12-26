@@ -24,3 +24,6 @@
 .edge-surface { border-color: #9333ea; border-top-style: dashed; }
 .edge-peer { border-color: #8b93f8; border-top-style: dashed; }
 .edge-kind { border-color: #94a3b8; }
+
+/* A target as tall as a finger is as wide as one, however short its word. */
+.min-h-11 { min-width: 2.75rem; }
