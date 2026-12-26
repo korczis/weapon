@@ -91,7 +91,9 @@ jobs:
     name: Verify production
     needs: deploy
     runs-on: [self-hosted, weapon]
-    timeout-minutes: 20
+    # The served-commit poll waits up to WAIT_SECONDS (1800s) for GitHub Pages to
+    # propagate the deploy to the edge; the job must outlast it plus the browser run.
+    timeout-minutes: 40
     env:
       BASE_URL: ${{ needs.deploy.outputs.page_url }}
     steps:
@@ -137,6 +139,13 @@ jobs:
       - name: Verify production in a real browser
         env:
           SHOTS: ${{ runner.temp }}/shots
+          # The check's first step polls data/build.json over HTTPS with node's global
+          # fetch() (undici), which uses node's TLS stack. This runner's node has no
+          # default CA issuer store, so without the system bundle every poll throws
+          # UNABLE_TO_GET_ISSUER_CERT_LOCALLY; waitForCommit() swallows it in its retry
+          # catch and the job times out at 900s having never seen the already-live
+          # commit. The npm install steps above already hand node this same bundle.
+          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
         run: node scripts/verify-production.mjs
       - name: Keep the production screenshots
         if: ${{ !cancelled() }}

@@ -30,6 +30,15 @@ systems or ones you are contracted to test.
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
   gate is proven in Lean4.
+- **Egress chokepoint (ADR 0001 §4).** A federated tool that emits packets (a
+  masscan scan) is unreachable through the ordinary call path — that path
+  refuses it — and reaches the wire only through one scope-gated `emit`, which
+  takes an unforgeable `EgressPermit`. The permit's single constructor,
+  `egress::authorize`, grants only when the request resolved from the *actual*
+  arguments lies inside the operator's signed scope, within its packet-rate and
+  deadline budget, unexpired, and bound to that request by a nonce — the
+  containment decision is proven in Lean4 (`lean/Weapon/Egress.lean`), and a
+  static + runtime negative test proves nothing emits around the gate.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
   of the tool against its own safety claims (CORS, the `sh()` token path, plugin
   loading) and the fixes.
@@ -127,7 +136,10 @@ capabilities that `weapon invoke` can run.
   100% is tracked work.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
-  (`execAllowed` is off unless the flag is on *and* the token is non-empty).
+  (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
+  the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
+  only when contained in scope, in budget, unexpired and nonce-matching, and
+  refused every other way.
 - **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a

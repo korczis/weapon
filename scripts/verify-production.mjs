@@ -15,7 +15,8 @@
 //   GITHUB_SHA   the commit production must serve before the browser check (optional
 //                locally; when set, the script polls build.json until it matches)
 //   SHOTS        directory for the screenshots (default $RUNNER_TEMP/shots or ./shots)
-//   WAIT_SECONDS how long to wait for production to serve GITHUB_SHA (default 600)
+//   WAIT_SECONDS how long to wait for production to serve GITHUB_SHA (default 1800;
+//                GitHub Pages deploy->edge propagation to the runner can exceed 15 min)
 
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -24,7 +25,7 @@ import { join } from 'node:path';
 const BASE = (process.env.BASE_URL || 'https://korczis.github.io/weapon/').replace(/\/?$/, '/');
 const SHA = process.env.GITHUB_SHA || '';
 const SHOTS = process.env.SHOTS || join(process.env.RUNNER_TEMP || '.', 'shots');
-const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 900);
+const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 1800);
 const BUST = `?nocache=${SHA || Date.now()}`;
 
 const fail = (msg) => { console.error(`verify-production: FAIL — ${msg}`); process.exit(1); };
@@ -34,6 +35,11 @@ const ok = (msg) => console.log(`  ok  ${msg}`);
 async function waitForCommit() {
   if (!SHA) { console.log('  --  GITHUB_SHA unset: not gating on the served commit'); return; }
   const deadline = Date.now() + WAIT_SECONDS * 1000;
+  // Remember why each attempt did not match, so a timeout names its cause instead
+  // of hanging silently: a swallowed fetch error (e.g. the runner node's missing CA
+  // store throwing UNABLE_TO_GET_ISSUER_CERT_LOCALLY) is what made earlier runs look
+  // like CDN lag when production was already serving the commit.
+  let last = 'no attempt completed';
   for (let attempt = 1; ; attempt++) {
     try {
       // Bust per attempt: a constant key lets the Pages CDN cache the first
@@ -45,9 +51,14 @@ async function waitForCommit() {
       if (res.ok) {
         const { commit } = await res.json();
         if (commit === SHA) { ok(`production serves ${SHA} (attempt ${attempt})`); return; }
+        last = `served ${commit || '(no commit field)'} , want ${SHA}`;
+      } else {
+        last = `HTTP ${res.status} for data/build.json`;
       }
-    } catch { /* retry */ }
-    if (Date.now() > deadline) fail(`production did not serve ${SHA} within ${WAIT_SECONDS}s`);
+    } catch (e) { last = `fetch threw: ${e.cause?.code || e.code || e.message}`; }
+    if (Date.now() > deadline) {
+      fail(`production did not serve ${SHA} within ${WAIT_SECONDS}s (last: ${last})`);
+    }
     await new Promise((r) => setTimeout(r, 15000));
   }
 }
