@@ -30,8 +30,9 @@ systems or ones you are contracted to test.
   [`PAPER.md`](PAPER.md) §6: refused attempts are not yet logged and an
   audit-write failure is not fatal (F5), so the log records actions taken, not a
   fail-closed trail; the `sh()` token is checked by presence, not value (F2); and
-  loopback is not a trust boundary against a browser, since mutating routes are
-  not yet authenticated (F1).
+  a foreign web page is now refused (`door.rs`), but a local program without a
+  token can still drive a running server, since mutating routes are not yet
+  authenticated (F1).
 - **Egress chokepoint (ADR 0001 §4).** A federated tool that emits packets (a
   masscan scan) is unreachable through the ordinary call path — that path
   refuses it — and reaches the wire only through one scope-gated `emit`, which

@@ -373,7 +373,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**The required fixes (demonstrated on a staging branch in §8.5, and tracked — the shipped tree still carries F1, F2 and F4).**
+**The required fixes. F1's foreign-origin half has landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback); F1's missing local token, F2 and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -492,7 +492,7 @@ pipeline execution, showing the agent-driven invocation lighting up where a huma
 showing the bypass now fails *through the Rhai surface* and the rejection being
 audited. The tests go green on that staging branch, and the remediation is
 proposed as the responsible-disclosure PR — it is not yet merged into the shipped
-tree, where F1, F2 and F4 remain open (§8.6).
+tree, where F1's missing local token, F2 and F4 remain open (§8.6).
 
 ### 8.6 Reproducibility and quality bar
 
