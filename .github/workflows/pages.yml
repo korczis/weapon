@@ -74,7 +74,46 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # A production check that sees what a reader sees: a real browser (playwright-core,
+  # chromium-headless-shell) against the live URL, only after production serves this
+  # commit (site/data/build.json). Asserts the reframed CEH landing rendered, the
+  # capability dashboard populated from the derived data, no console or page error and
+  # no horizontal overflow at 390px. The hub (korczis.github.io) declares this job as
+  # weapon's `verify` and judges it on the served commit.
+  verify:
+    name: Verify production
+    needs: deploy
+    runs-on: [self-hosted, weapon]
+    timeout-minutes: 20
+    env:
+      BASE_URL: ${{ needs.deploy.outputs.page_url }}
+      SHOTS: ${{ runner.temp }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put Homebrew node/npm on PATH (the asdf shim is broken on this runner)
+        run: |
+          test -x /usr/local/bin/node && echo "/usr/local/bin" >> "$GITHUB_PATH" || true
+          command -v node && node --version
+          command -v npm && npm --version
+      - name: Install playwright-core from the public registry (NDA; no lockfile churn)
+        # Only the browser-check dep, pinned, straight from the public registry — never
+        # the ~/.npmrc private mirror, and without writing a lockfile into this public repo.
+        run: npm install --no-save --no-package-lock --no-audit --no-fund --registry https://registry.npmjs.org playwright-core@1.63.0
+      - name: Fetch a Chromium headless shell
+        run: node node_modules/playwright-core/cli.js install chromium-headless-shell
+      - name: Verify production in a real browser
+        run: node scripts/verify-production.mjs
+      - name: Keep the production screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
