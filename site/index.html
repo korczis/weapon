@@ -102,13 +102,13 @@
 
       <div id="navbar-menu" class="hidden w-full lg:order-1 lg:flex lg:w-auto">
         <ul class="mt-3 flex flex-col gap-1 lg:mt-0 lg:flex-row lg:gap-1">
-          <li><a href="#what" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">What it is</a></li>
-          <li><a href="#instrument" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Instrument</a></li>
-          <li><a href="#stack" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Stack</a></li>
-          <li><a href="#capabilities" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Capabilities</a></li>
-          <li><a href="#ecosystem" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Ecosystem</a></li>
-          <li><a href="#extend" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Extend</a></li>
-          <li><a href="https://github.com/korczis/weapon/wiki" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading">Wiki</a></li>
+          <li><a href="#what" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">What it is</a></li>
+          <li><a href="#instrument" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Instrument</a></li>
+          <li><a href="#stack" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Stack</a></li>
+          <li><a href="#capabilities" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Capabilities</a></li>
+          <li><a href="#ecosystem" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Ecosystem</a></li>
+          <li><a href="#extend" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Extend</a></li>
+          <li><a href="https://github.com/korczis/weapon/wiki" class="block rounded-base px-3 py-3 min-h-11 flex items-center text-base font-medium text-body hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle focus:text-heading">Wiki</a></li>
         </ul>
       </div>
     </div>
@@ -117,23 +117,41 @@
   <main id="main" class="mx-auto max-w-6xl px-4 pt-24">
 
     <!-- Hero -->
-    <section class="relative overflow-hidden rounded-base border border-default bg-neutral-primary px-6 py-16 sm:px-10">
-      <canvas id="hero-canvas" class="pointer-events-none absolute inset-0 h-full w-full opacity-40" aria-hidden="true"></canvas>
-      <div class="relative max-w-3xl">
-        <span class="inline-flex items-center gap-2 rounded-base border border-default bg-neutral-secondary px-3 py-1 text-xs font-medium text-heading">CEH · grey-hat / purple-team · pure Rust · Rhai-extensible</span>
-        <h1 class="mt-5 text-4xl font-extrabold tracking-tight text-heading sm:text-5xl">A CEH &amp; purple-team toolkit for your <span class="bg-gradient-to-r from-brand to-indigo-500 bg-clip-text text-transparent">dev workspace</span>.</h1>
-        <p class="mt-5 text-lg text-body">weapon turns an <strong class="font-semibold text-heading">authorized</strong> developer workspace into an instrument for ethical hacking. It discovers every capability under a tree — just recipes, Cargo binaries, scripts, Rhai pipelines, native plugins and federated MCP servers — and re-exposes them, uniformly, over MCP, an OpenAPI/Swagger API and a CLI. One registry, three surfaces: recon on the offensive side, and the same discipline turned to defence.</p>
-        <p class="mt-4 text-base text-body-subtle">For authorized targets only — your own systems, or ones you are contracted to test. Safe by default: read-only discovery and orchestration on, arbitrary execution off and behind a token. Every invocation is written to an append-only audit trail. Read the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
-        <div class="mt-7 flex flex-wrap gap-3">
-          <a href="https://github.com/korczis/weapon" class="inline-flex h-11 items-center rounded-base bg-brand px-5 text-base font-semibold text-white hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-subtle">Get the source</a>
-          <a href="#instrument" class="inline-flex h-11 items-center rounded-base border border-default bg-neutral-primary px-5 text-base font-semibold text-heading hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle">How it works</a>
+    <section class="relative overflow-hidden rounded-base border border-default bg-neutral-primary px-6 py-10 sm:px-10 sm:py-16">
+      <canvas id="hero-canvas" class="pointer-events-none absolute inset-0 h-full w-full opacity-30" aria-hidden="true"></canvas>
+      <div class="relative grid items-center gap-10 lg:grid-cols-2">
+        <div>
+          <span class="inline-flex items-center gap-2 rounded-base border border-default bg-neutral-secondary px-3 py-1 text-xs font-medium text-heading">CEH · grey-hat / purple-team · pure Rust · Rhai-extensible</span>
+          <h1 class="mt-5 text-3xl font-extrabold tracking-tight text-heading sm:text-5xl">A CEH &amp; purple-team toolkit for your <span class="bg-gradient-to-r from-brand to-indigo-500 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-300">dev workspace</span>.</h1>
+          <p class="mt-5 max-w-xl text-lg text-body">weapon turns an <strong class="font-semibold text-heading">authorized</strong> workspace into an instrument for ethical hacking — one registry, three surfaces: recon on the offensive side, the same discipline turned to defence.</p>
+          <div class="mt-7 flex flex-wrap items-center gap-3">
+            <a href="https://github.com/korczis/weapon" class="inline-flex h-11 items-center rounded-base bg-brand px-5 text-base font-semibold text-white hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-subtle">Get the source</a>
+            <a href="#instrument" class="inline-flex h-11 items-center rounded-base border border-default bg-neutral-primary px-5 text-base font-semibold text-heading hover:bg-neutral-secondary focus:outline-none focus:ring-4 focus:ring-brand-subtle">How it works</a>
+          </div>
+          <p class="mt-4 text-sm text-body-subtle">Safe by default: read-only discovery on, arbitrary execution off and behind a Lean-proven token; every call to an append-only audit trail. Read the <a class="font-medium text-fg-brand hover:underline focus:underline focus:outline-none" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> and the <a class="font-medium text-fg-brand hover:underline focus:underline focus:outline-none" href="https://github.com/korczis/weapon/blob/main/TALK.md">talk</a>.</p>
+        </div>
+        <!-- A product-true terminal: what `weapon discover` does, with derived counters. -->
+        <div class="hidden overflow-hidden rounded-base border border-default bg-neutral-secondary shadow-sm lg:block" aria-hidden="true">
+          <div class="flex items-center gap-1.5 border-b border-default px-4 py-2.5">
+            <span class="h-3 w-3 rounded-full bg-neutral-quaternary"></span>
+            <span class="h-3 w-3 rounded-full bg-neutral-quaternary"></span>
+            <span class="h-3 w-3 rounded-full bg-neutral-quaternary"></span>
+            <span class="ml-2 font-mono text-xs text-body-subtle">weapon · discover</span>
+          </div>
+          <pre class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed text-body"><span class="text-fg-brand">$</span> <span class="text-heading">weapon discover --root .</span>
+<span class="text-body-subtle">→ reading just · cargo · scripts · rhai · plugins · mcp</span>
+<span class="text-fg-brand">✓</span> capability registry built
+<span class="text-fg-brand">$</span> <span class="text-heading">weapon mcp</span><span class="text-body-subtle">   # serve the toolset to an agent</span>
+<span class="text-body-subtle">→ stdio + http · OpenAPI at /swagger</span>
+<span class="text-fg-brand">✓</span> <span class="text-heading"><span x-text="total">—</span> capabilities</span> · <span x-text="kindCount">—</span> kinds · 3 surfaces</pre>
         </div>
       </div>
     </section>
 
     <!-- What it is -->
-    <section id="what" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">What weapon is</h2>
+    <section id="what" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Overview</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">What weapon is</h2>
       <p class="mt-2 max-w-3xl text-body">A single Rust core reads a workspace the way a tester reads a target: it enumerates what is already there, then makes every capability reachable through one uniform contract. Nothing is fabricated and nothing is hidden — the surface you drive is exactly what the workspace offers.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article class="rounded-base border border-default bg-neutral-primary p-6">
@@ -152,8 +170,9 @@
     </section>
 
     <!-- Surfaces -->
-    <section id="surfaces" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">One core, three surfaces</h2>
+    <section id="surfaces" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Surfaces</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">One core, three surfaces</h2>
       <p class="mt-2 max-w-2xl text-body">Everything discovered is reachable the same way from a terminal, an AI agent, or HTTP.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article class="rounded-base border border-default bg-neutral-primary p-6">
@@ -172,8 +191,9 @@
     </section>
 
     <!-- The purple-team instrument -->
-    <section id="instrument" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">The purple-team instrument</h2>
+    <section id="instrument" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Instrument</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">The purple-team instrument</h2>
       <p class="mt-2 max-w-3xl text-body">A penetration tool is only as good as its discipline. weapon pairs offensive reach — recon, orchestration, scripting — with the controls a blue team needs to trust what happened: explicit scope, hard bounds, and a complete record.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article class="rounded-base border border-default bg-neutral-primary p-6">
@@ -222,8 +242,9 @@
     </section>
 
     <!-- Technology stack -->
-    <section id="stack" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">Technology stack</h2>
+    <section id="stack" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Stack</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Technology stack</h2>
       <p class="mt-2 max-w-2xl text-body">Pure Rust, formally and empirically held to a standard — no compromises on quality.</p>
       <dl class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div class="rounded-base border border-default bg-neutral-primary p-5">
@@ -248,14 +269,15 @@
         </div>
         <div class="rounded-base border border-default bg-neutral-primary p-5">
           <dt class="text-base font-semibold text-heading">Proven &amp; measured</dt>
-          <dd class="mt-1 text-base text-body">A Lean4 proof of the exec gate, criterion benchmarks, and an enforced line-coverage gate in CI (currently ~92%; the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> carries the measured figure).</dd>
+          <dd class="mt-1 text-base text-body">A Lean4 proof of the exec gate, criterion benchmarks, and an enforced line-coverage gate in CI (the <a class="font-medium text-fg-brand hover:underline" href="https://github.com/korczis/weapon/blob/main/PAPER.md">paper</a> carries the measured figure).</dd>
         </div>
       </dl>
     </section>
 
     <!-- Capabilities dashboard -->
-    <section id="capabilities" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">What it finds here</h2>
+    <section id="capabilities" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Capabilities</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">What it finds here</h2>
       <p class="mt-2 max-w-2xl text-body">Derived from this very repository at build time — never hand-typed.</p>
       <p class="mt-3"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="c/index.html">Browse all capabilities →</a></p>
       <div class="mt-6 grid gap-5 sm:grid-cols-3">
@@ -268,8 +290,8 @@
           <div class="mt-1 text-base text-body-subtle">kinds</div>
         </div>
         <div class="rounded-base border border-default bg-neutral-primary p-6">
-          <div class="text-3xl font-extrabold text-heading" x-text="moduleCount">—</div>
-          <div class="mt-1 text-base text-body-subtle">modules</div>
+          <div class="text-3xl font-extrabold text-heading">3</div>
+          <div class="mt-1 text-base text-body-subtle">surfaces · CLI, MCP, HTTP</div>
         </div>
       </div>
       <div class="mt-6 grid gap-5 lg:grid-cols-2">
@@ -278,27 +300,50 @@
           <div id="kind-chart" data-viz="echarts" class="mt-3 h-72 w-full"></div>
         </div>
         <div class="rounded-base border border-default bg-neutral-primary p-5">
-          <h3 class="text-base font-semibold text-heading">Capability graph</h3>
-          <div id="cap-graph" data-viz="cytoscape" class="mt-3 h-72 w-full"></div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-heading">Capability graph</h3>
+            <button type="button" @click="flip('cap-graph')" class="inline-flex min-h-11 items-center gap-1.5 rounded-base border border-default px-3 py-2 text-sm font-medium text-body-subtle hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h12M4 7l3-3M4 7l3 3M16 13H4m12 0l-3-3m3 3l-3 3"/></svg>
+              <span>Flip layout</span>
+            </button>
+          </div>
+          <div id="cap-graph" data-viz="cytoscape" role="img" aria-label="Overview of discovered capabilities by kind; each links to the capability index" tabindex="0" class="mt-3 h-96 w-full overflow-hidden rounded-base bg-neutral-primary-soft focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+            <div class="flex h-full items-center justify-center text-sm text-body-subtle" aria-live="polite">Rendering graph…</div>
+          </div>
+          <p class="mt-2 text-sm text-body-subtle">Derived from this repository. Tap or hover a node to light its links; tap again to open. Pinch, or Ctrl/⌘ + scroll, to zoom.</p>
+          <ul id="cap-graph-legend" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-body-subtle"></ul>
+          <details class="mt-1 text-sm"><summary class="cursor-pointer text-body-subtle hover:text-heading focus:underline focus:outline-none">Graph as a list of links</summary><div id="cap-graph-sr" class="mt-2 text-body"></div></details>
         </div>
       </div>
     </section>
 
     <!-- Ecosystem & context -->
-    <section id="ecosystem" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">Where weapon sits</h2>
+    <section id="ecosystem" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Ecosystem</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Where weapon sits</h2>
       <p class="mt-2 max-w-3xl text-body">weapon is the hub of a small kit. Recon and OSINT feed it from the offensive side; a defensive catalog maps what it finds to detections and frameworks on the blue side; a supervisory layer and a visualization server ride the same MCP federation.</p>
       <div class="mt-6 grid gap-5 lg:grid-cols-2">
         <div class="rounded-base border border-default bg-neutral-primary p-5">
-          <h3 class="text-base font-semibold text-heading">Federation graph</h3>
-          <div id="eco-graph" data-viz="cytoscape" class="mt-3 h-80 w-full"></div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-heading">Federation graph</h3>
+            <button type="button" @click="flip('eco-graph')" class="inline-flex min-h-11 items-center gap-1.5 rounded-base border border-default px-3 py-2 text-sm font-medium text-body-subtle hover:bg-neutral-secondary hover:text-heading focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h12M4 7l3-3M4 7l3 3M16 13H4m12 0l-3-3m3 3l-3 3"/></svg>
+              <span>Flip layout</span>
+            </button>
+          </div>
+          <div id="eco-graph" data-viz="cytoscape" role="img" aria-label="Federation graph: weapon at the hub with its offensive, defensive and peer MCP servers" tabindex="0" class="mt-3 h-96 w-full overflow-hidden rounded-base bg-neutral-primary-soft focus:outline-none focus:ring-4 focus:ring-brand-subtle">
+            <div class="flex h-full items-center justify-center text-sm text-body-subtle" aria-live="polite">Rendering graph…</div>
+          </div>
+          <p class="mt-2 text-sm text-body-subtle">weapon at the hub; edges coloured by role. Tap or hover a node to light its links; tap again to open. Pinch, or Ctrl/⌘ + scroll, to zoom.</p>
+          <ul id="eco-graph-legend" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-body-subtle"></ul>
+          <details class="mt-1 text-sm"><summary class="cursor-pointer text-body-subtle hover:text-heading focus:underline focus:outline-none">Graph as a list of links</summary><div id="eco-graph-sr" class="mt-2 text-body"></div></details>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <article class="rounded-base border border-default bg-neutral-primary p-5">
+          <article class="rounded-base border border-l-4 border-default border-l-red-500 bg-neutral-primary p-5">
             <h3 class="text-base font-semibold text-heading">Offensive side</h3>
             <p class="mt-1 text-base text-body"><span class="font-medium text-heading">masscan</span> drives fast, scoped port reconnaissance; an <span class="font-medium text-heading">OSINT toolchain</span> gathers open-source context. Both federate into weapon over MCP.</p>
           </article>
-          <article class="rounded-base border border-default bg-neutral-primary p-5">
+          <article class="rounded-base border border-l-4 border-default border-l-green-500 bg-neutral-primary p-5">
             <h3 class="text-base font-semibold text-heading">Defensive side</h3>
             <p class="mt-1 text-base text-body">A companion <a class="font-medium text-fg-brand hover:underline" href="https://korczis.github.io/weapon-ceh-site/">CEH defensive catalog</a> maps techniques to ATT&amp;CK, ATLAS, DISARM and OWASP-LLM with control-coverage scoring — the purple-team counterpart.</p>
           </article>
@@ -316,8 +361,9 @@
     </section>
 
     <!-- Extend -->
-    <section id="extend" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">Extensible, hacker-friendly</h2>
+    <section id="extend" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Extend</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">Extensible, hacker-friendly</h2>
       <p class="mt-2 max-w-2xl text-body">Add capabilities from the outside without touching the core — beautifully documented, test-covered, benchmarked.</p>
       <div class="mt-6 grid gap-5 sm:grid-cols-2">
         <article class="rounded-base border border-default bg-neutral-primary p-6">
@@ -333,8 +379,9 @@
     </section>
 
     <!-- Architecture -->
-    <section id="architecture" class="mt-16 scroll-mt-24">
-      <h2 class="text-2xl font-bold tracking-tight text-heading">How it fits together</h2>
+    <section id="architecture" class="mt-20 scroll-mt-24 sm:mt-24">
+      <p class="text-sm font-semibold uppercase tracking-wide text-fg-brand">Architecture</p>
+      <h2 class="text-2xl font-bold tracking-tight text-heading sm:text-3xl">How it fits together</h2>
       <div class="mt-6 overflow-x-auto rounded-base border border-default bg-neutral-primary p-5">
         <pre id="arch-diagram" data-viz="mermaid" class="mermaid text-center">
 flowchart LR

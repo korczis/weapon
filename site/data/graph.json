@@ -1,0 +1,124 @@
+{
+  "capability": {
+    "nodes": [
+      {
+        "id": "root",
+        "label": "workspace",
+        "role": "core",
+        "href": "c/index.html"
+      },
+      {
+        "id": "kind:just_recipe",
+        "label": "just recipe · 15",
+        "role": "kind",
+        "href": "c/index.html"
+      },
+      {
+        "id": "kind:cargo_bin",
+        "label": "cargo binary · 1",
+        "role": "kind",
+        "href": "c/index.html"
+      },
+      {
+        "id": "kind:script",
+        "label": "script · 4",
+        "role": "kind",
+        "href": "c/index.html"
+      },
+      {
+        "id": "kind:mcp_server",
+        "label": "MCP server · 2",
+        "role": "kind",
+        "href": "c/index.html"
+      }
+    ],
+    "edges": [
+      {
+        "source": "root",
+        "target": "kind:just_recipe",
+        "kind": "kind"
+      },
+      {
+        "source": "root",
+        "target": "kind:cargo_bin",
+        "kind": "kind"
+      },
+      {
+        "source": "root",
+        "target": "kind:script",
+        "kind": "kind"
+      },
+      {
+        "source": "root",
+        "target": "kind:mcp_server",
+        "kind": "kind"
+      }
+    ]
+  },
+  "ecosystem": {
+    "nodes": [
+      {
+        "id": "weapon",
+        "label": "weapon",
+        "role": "core",
+        "href": "c/index.html"
+      },
+      {
+        "id": "masscan",
+        "label": "masscan recon",
+        "role": "offense",
+        "href": "https://github.com/korczis/masscan"
+      },
+      {
+        "id": "osint",
+        "label": "OSINT toolchain",
+        "role": "offense"
+      },
+      {
+        "id": "ceh",
+        "label": "CEH defensive catalog",
+        "role": "defense",
+        "href": "https://korczis.github.io/weapon-ceh-site/"
+      },
+      {
+        "id": "majordomus",
+        "label": "majordomus",
+        "role": "peer",
+        "href": "https://github.com/korczis/prismatic-majordomus"
+      },
+      {
+        "id": "algoglyph",
+        "label": "algoglyph",
+        "role": "peer",
+        "href": "https://github.com/korczis/algoglyph"
+      }
+    ],
+    "edges": [
+      {
+        "source": "weapon",
+        "target": "masscan",
+        "kind": "offense"
+      },
+      {
+        "source": "weapon",
+        "target": "osint",
+        "kind": "offense"
+      },
+      {
+        "source": "weapon",
+        "target": "ceh",
+        "kind": "defense"
+      },
+      {
+        "source": "weapon",
+        "target": "majordomus",
+        "kind": "peer"
+      },
+      {
+        "source": "weapon",
+        "target": "algoglyph",
+        "kind": "peer"
+      }
+    ]
+  }
+}

@@ -16,8 +16,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SITE = ROOT + '/site';
 const BASE = 'https://korczis.github.io/weapon';
 const KIND_LABELS = {
-  JustRecipe: 'just recipe', CargoBin: 'cargo binary', Script: 'script',
-  McpServer: 'MCP server', RhaiPipeline: 'Rhai pipeline', Plugin: 'native plugin', Exec: 'exec',
+  just_recipe: 'just recipe', cargo_bin: 'cargo binary', script: 'script',
+  mcp_server: 'MCP server', rhai_pipeline: 'Rhai pipeline', plugin: 'native plugin', exec: 'exec',
 };
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -187,28 +187,60 @@ const idxBody = `
 writeFileSync(SITE + '/c/index.html', page('Capabilities — weapon', idxDesc, BASE + '/c/index.html',
   [{ name: 'weapon', url: BASE + '/', rel: '../index.html' }, { name: 'Capabilities', url: BASE + '/c/', rel: 'index.html' }], idxBody));
 
-// Ecosystem / federation graph data for the landing's "Where weapon sits" section.
-// Federation peers are derived from weapon.site.toml (public, loopback placeholders only);
-// the offensive/defensive kit is the project's stated ecosystem. No private hosts here.
+// Graph projections for the landing, rendered by Cytoscape laid out by ELK
+// ("network live" style). Everything here is derived: the capability graph from
+// the discovered registry, the ecosystem from weapon.site.toml's federation
+// entries plus the project's stated offensive/defensive kit. Each node that has
+// a page carries its href, so a tap opens it. No private hosts (loopback only).
+
+// 1. Capability graph: a legible overview — the workspace at the root, one node
+//    per kind labelled with its count. The individual capabilities already have
+//    their own /c pages (a 20+ leaf hairball is unreadable in a small card), so
+//    every node here links to the capability index.
+const KIND_ORDER = ['just_recipe', 'cargo_bin', 'script', 'rhai_pipeline', 'plugin', 'mcp_server', 'exec'];
+const kindsPresent = [...new Set(caps.map((c) => c.kind))]
+  .sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
+const capNodes = [{ id: 'root', label: 'workspace', role: 'core', href: 'c/index.html' }];
+const capEdges = [];
+for (const k of kindsPresent) {
+  const n = caps.filter((c) => c.kind === k).length;
+  capNodes.push({ id: 'kind:' + k, label: (KIND_LABELS[k] || k) + ' · ' + n, role: 'kind', href: 'c/index.html' });
+  capEdges.push({ source: 'root', target: 'kind:' + k, kind: 'kind' });
+}
+const capabilityGraph = { nodes: capNodes, edges: capEdges };
+
+// 2. Ecosystem / federation graph.
 let fedPeers = [];
 try {
   const toml = readFileSync(ROOT + '/site/weapon.site.toml', 'utf8');
   const names = [...toml.matchAll(/\[\[federation\]\][\s\S]*?name\s*=\s*"([^"]+)"/g)].map((m) => m[1]);
   fedPeers = [...new Set(names)];
 } catch { fedPeers = []; }
+const PEER_HREF = {
+  masscan: 'https://github.com/korczis/masscan',
+  algoglyph: 'https://github.com/korczis/algoglyph',
+  waveglass: 'https://github.com/korczis/waveglass',
+  majordomus: 'https://github.com/korczis/prismatic-majordomus',
+};
 const ecoNodes = [
-  { id: 'weapon', label: 'weapon', role: 'core' },
-  { id: 'masscan', label: 'masscan recon', role: 'offense' },
+  { id: 'weapon', label: 'weapon', role: 'core', href: 'c/index.html' },
+  { id: 'masscan', label: 'masscan recon', role: 'offense', href: PEER_HREF.masscan },
   { id: 'osint', label: 'OSINT toolchain', role: 'offense' },
-  { id: 'ceh', label: 'CEH defensive catalog', role: 'defense' },
+  { id: 'ceh', label: 'CEH defensive catalog', role: 'defense', href: 'https://korczis.github.io/weapon-ceh-site/' },
 ];
-const ecoEdges = ecoNodes.filter((n) => n.role !== 'core').map((n) => ({ source: 'weapon', target: n.id }));
+const ecoEdges = ecoNodes.filter((n) => n.role !== 'core')
+  .map((n) => ({ source: 'weapon', target: n.id, kind: n.role }));
 for (const name of fedPeers) {
   const id = slugify(name);
   if (ecoNodes.some((n) => n.id === id)) continue;
-  ecoNodes.push({ id, label: name, role: 'peer' });
-  ecoEdges.push({ source: 'weapon', target: id });
+  ecoNodes.push({ id, label: name, role: 'peer', href: PEER_HREF[id] || PEER_HREF[name] });
+  ecoEdges.push({ source: 'weapon', target: id, kind: 'peer' });
 }
+const ecosystemGraph = { nodes: ecoNodes, edges: ecoEdges };
+
+writeFileSync(SITE + '/data/graph.json',
+  JSON.stringify({ capability: capabilityGraph, ecosystem: ecosystemGraph }, null, 2) + '\n');
+// Kept for backward compatibility with any external consumer of the old shape.
 writeFileSync(SITE + '/data/ecosystem.json', JSON.stringify({ nodes: ecoNodes, edges: ecoEdges }, null, 2) + '\n');
 
 // complete sitemap: landing, capabilities index, every capability page
