@@ -16,8 +16,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SITE = ROOT + '/site';
 const BASE = 'https://korczis.github.io/weapon';
 const KIND_LABELS = {
-  JustRecipe: 'just recipe', CargoBin: 'cargo binary', Script: 'script',
-  McpServer: 'MCP server', RhaiPipeline: 'Rhai pipeline', Plugin: 'native plugin', Exec: 'exec',
+  just_recipe: 'just recipe', cargo_bin: 'cargo binary', script: 'script',
+  mcp_server: 'MCP server', rhai_pipeline: 'Rhai pipeline', plugin: 'native plugin', exec: 'exec',
 };
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -193,16 +193,19 @@ writeFileSync(SITE + '/c/index.html', page('Capabilities — weapon', idxDesc, B
 // entries plus the project's stated offensive/defensive kit. Each node that has
 // a page carries its href, so a tap opens it. No private hosts (loopback only).
 
-// 1. Capability graph: one node per kind, every capability a leaf under its kind,
-//    each leaf linking to its own derived page.
-const KIND_ORDER = ['JustRecipe', 'CargoBin', 'Script', 'RhaiPipeline', 'Plugin', 'McpServer', 'Exec'];
+// 1. Capability graph: a legible overview — the workspace at the root, one node
+//    per kind labelled with its count. The individual capabilities already have
+//    their own /c pages (a 20+ leaf hairball is unreadable in a small card), so
+//    every node here links to the capability index.
+const KIND_ORDER = ['just_recipe', 'cargo_bin', 'script', 'rhai_pipeline', 'plugin', 'mcp_server', 'exec'];
 const kindsPresent = [...new Set(caps.map((c) => c.kind))]
   .sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
-const capNodes = kindsPresent.map((k) => ({ id: 'kind:' + k, label: KIND_LABELS[k] || k, role: 'kind' }));
+const capNodes = [{ id: 'root', label: 'workspace', role: 'core', href: 'c/index.html' }];
 const capEdges = [];
-for (const c of caps) {
-  capNodes.push({ id: 'cap:' + c._slug, label: (c.name || c.id || '').slice(0, 22), role: 'leaf', href: 'c/' + c._slug + '.html' });
-  capEdges.push({ source: 'kind:' + c.kind, target: 'cap:' + c._slug, kind: 'kind' });
+for (const k of kindsPresent) {
+  const n = caps.filter((c) => c.kind === k).length;
+  capNodes.push({ id: 'kind:' + k, label: (KIND_LABELS[k] || k) + ' · ' + n, role: 'kind', href: 'c/index.html' });
+  capEdges.push({ source: 'root', target: 'kind:' + k, kind: 'kind' });
 }
 const capabilityGraph = { nodes: capNodes, edges: capEdges };
 
