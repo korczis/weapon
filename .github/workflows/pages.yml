@@ -26,47 +26,15 @@ defaults:
 jobs:
   build:
     runs-on: [self-hosted, weapon]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
-        run: |
-          # The asdf rust shim and the ~/.cargo/bin rustup proxies are both broken
-          # on this self-hosted runner (no pinned asdf version, no rustup binary),
-          # which is what makes dtolnay/rust-toolchain flake. Put the real toolchain
-          # bin on PATH directly; it is self-contained and needs no rustup.
-          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
-          test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }
-          echo "$TC" >> "$GITHUB_PATH"
-      - name: Show toolchain
-        run: cargo --version && rustc --version
-      - uses: Swatinem/rust-cache@v2
-      - name: Derive capability data from the repo
-        run: |
-          mkdir -p site/data
-          cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > site/data/capabilities.json
-          test -s site/data/capabilities.json
-          # Validate without node (the runner has no node version): a non-empty JSON array of capabilities.
-          head -c1 site/data/capabilities.json | grep -q '\[' || { echo "capabilities.json is not a JSON array"; exit 1; }
-          grep -q '"id"' site/data/capabilities.json || { echo "empty capability data"; exit 1; }
-          echo "derived $(grep -o '"id"' site/data/capabilities.json | wc -l | tr -d ' ') capabilities"
-      - name: Stamp build metadata
-        run: |
-          printf '{"commit":"%s","built_at":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > site/data/build.json
-          cat site/data/build.json
-      - name: Regenerate entity pages + sitemap from the derived data
-        run: |
-          # gen-pages.mjs uses only Node built-ins (no npm); call the real Homebrew
-          # node directly so the asdf shim (which has no pinned version) is bypassed.
-          NODE=/usr/local/bin/node
-          [ -x "$NODE" ] || NODE=node
-          "$NODE" build-tools/gen-pages.mjs
-          echo "entity pages: $(ls site/c/*.html | wc -l | tr -d ' ')"
-      - name: Enforce meta / Open Graph / SEO bar
-        run: bash scripts/site-check.sh site
+      # Build, check and browser-test: the tested files are the deployed ones.
+      - uses: ./.github/actions/site
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: site/public
 
   deploy:
     needs: build
@@ -81,12 +49,9 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  # A production check that sees what a reader sees: a real browser (playwright-core,
-  # chromium-headless-shell) against the live URL, only after production serves this
-  # commit (site/data/build.json). Asserts the reframed CEH landing rendered, the
-  # capability dashboard populated from the derived data, no console or page error and
-  # no horizontal overflow at 390px. The hub (korczis.github.io) declares this job as
-  # weapon's `verify` and judges it on the served commit.
+  # A production check that sees what a reader sees: the build's browser suite, in both
+  # languages, on the live address, once production serves this commit (data/build.json). The
+  # hub (korczis.github.io) declares this job as weapon's `verify`, judged on the served commit.
   verify:
     name: Verify production
     needs: deploy
@@ -103,48 +68,14 @@ jobs:
           test -x /usr/local/bin/node && echo "/usr/local/bin" >> "$GITHUB_PATH" || true
           command -v node && node --version
           command -v npm && npm --version
-      - name: Install playwright-core from the public registry (NDA; no lockfile churn)
-        # Only the browser-check dep, pinned, from the public registry. Install into an
-        # isolated prefix so the repo's own devDeps are never pulled, bypass the machine's
-        # ~/.npmrc private mirror (user+global config), and hand node the system CA bundle
-        # (the runner's node has no default issuer store -> UNABLE_TO_GET_ISSUER_CERT_LOCALLY).
-        # Then expose the package at the repo root for the script's ESM bare import.
+      - name: Install the locked test dependencies and a browser
         env:
           NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
-        run: |
-          DIR="${{ runner.temp }}/pwinstall"
-          mkdir -p "$DIR"
-          # Isolate from the machine's ~/.npmrc private mirror with TWO EMPTY config files.
-          # npm 11 refuses `--userconfig /dev/null --globalconfig /dev/null` ("double-loading
-          # config /dev/null as global, previously loaded as user"); the paths must be distinct.
-          : > "$DIR/.npmrc-user"
-          : > "$DIR/.npmrc-global"
-          ( cd "$DIR" && npm init -y >/dev/null 2>&1 && npm install --no-audit --no-fund \
-              --userconfig "$DIR/.npmrc-user" --globalconfig "$DIR/.npmrc-global" \
-              --registry https://registry.npmjs.org playwright-core@1.63.0 )
-          mkdir -p node_modules
-          ln -sfn "$DIR/node_modules/playwright-core" node_modules/playwright-core
-      - name: Fetch a browser for the check (bundled where this OS has one)
-        env:
-          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
-        # Playwright dropped the chromium-headless-shell build for older macOS
-        # (mac13), so that install exits 1. Fall back to the full chromium build,
-        # and if this OS has neither, carry on without failing the job: the check
-        # (scripts/verify-production.mjs) then launches the system Chrome channel.
-        run: |
-          CLI=node_modules/playwright-core/cli.js
-          node "$CLI" install chromium-headless-shell \
-            || node "$CLI" install chromium \
-            || echo "no bundled Chromium for this runner OS; the check uses the system Chrome channel"
+        run: bash scripts/site-deps.sh --browser
       - name: Verify production in a real browser
         env:
           SHOTS: ${{ runner.temp }}/shots
-          # The check's first step polls data/build.json over HTTPS with node's global
-          # fetch() (undici), which uses node's TLS stack. This runner's node has no
-          # default CA issuer store, so without the system bundle every poll throws
-          # UNABLE_TO_GET_ISSUER_CERT_LOCALLY; waitForCommit() swallows it in its retry
-          # catch and the job times out at 900s having never seen the already-live
-          # commit. The npm install steps above already hand node this same bundle.
+          # This runner's node has no default CA store; without the bundle every poll throws.
           NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
         run: node scripts/verify-production.mjs
       - name: Keep the production screenshots

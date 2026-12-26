@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block main %}{% set e = x.item %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<h1 class="break-words text-4xl font-extrabold tracking-tight text-heading" translate="no">{{ e.name }}</h1>
+<p class="mt-3 max-w-3xl text-lg">{{ e.about }}</p>
+<div class="mt-8 grid gap-5 lg:grid-cols-3">
+  <dl class="divide-y divide-default rounded-base border border-default bg-neutral-primary px-6 shadow-xs">
+    <div class="py-3"><dt class="text-sm">{{ d.list.kind }}</dt><dd><a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="{{ e.kind_url }}">{{ e.kind_label }}</a></dd></div>
+    <div class="py-3"><dt class="mb-1 text-sm">{{ d.list.danger }}</dt><dd>{{<Risk danger={e.danger} label={e.danger_label} />}}</dd></div>
+    <div class="py-3"><dt class="text-sm">{{ d.capability.identifier }}</dt><dd class="break-words font-mono text-sm text-heading" translate="no">{{ e.id }}</dd></div>
+    <div class="py-3"><dt class="text-sm">{{ d.capability.source }}</dt><dd>{% if e.file %}<a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ e.file_url }}" translate="no">{{ e.file }}</a>{% else %}<p class="text-heading">{{ d.capability.endpoint }}</p>{% endif %}</dd></div>
+  </dl>
+  {% if e.runs %}<div class="min-w-0 space-y-6 lg:col-span-2">
+    <section><h2 class="mb-3 text-xl font-bold text-heading">{{ d.capability.call }}</h2>{{<Code id="call" code={"weapon invoke " ~ e.id} ui={d.ui} />}}</section>
+    <section><h2 class="mb-3 text-xl font-bold text-heading">{{ d.capability.runs }}</h2>{{<Code id="runs" code={e.runs} ui={d.ui} />}}</section>
+  </div>{% endif %}
+</div>
+{% if x.others | length > 0 %}<section class="mt-14"><h2 class="text-2xl font-bold text-heading">{{ d.capability.related }}</h2><ul class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for o in x.others %}{{<Tile e={o} />}}{% endfor %}</ul></section>{% endif %}
+{% endblock main %}

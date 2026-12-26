@@ -88,3 +88,13 @@ jobs:
       - name: Build proofs
         working-directory: lean
         run: lake build
+
+  # On the trunk the deploy runs the same action (pages.yml), so the site is built once.
+  site:
+    name: site in both languages
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, weapon]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/site

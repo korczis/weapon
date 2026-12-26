@@ -1,0 +1,14 @@
+[package]
+name = "weapon-site"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Derives the bilingual Zola site of weapon and refuses a build that is not whole in both languages."
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+toml.workspace = true

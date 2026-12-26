@@ -1,15 +1,21 @@
 {
   "name": "weapon-site-build",
   "private": true,
-  "description": "Local-only Tailwind 4 + Flowbite 4 CSS build for the weapon site (not shipped; site serves the compiled site/assets/app.css).",
+  "description": "Build and browser-test dependencies of the weapon site (Zola in site/, Tailwind 4 + Flowbite 4 + Alpine). Nothing here ships as a package.",
   "scripts": {
-    "css": "tailwindcss --input styles/app.css --output site/assets/app.css --minify",
+    "build": "bash scripts/site-build.sh",
+    "e2e": "node tests/site.e2e.mjs",
     "verify:prod": "node scripts/verify-production.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
+    "alpinejs": "3.17.6",
+    "axe-core": "4.11.0",
+    "cytoscape": "3.35.1",
+    "echarts": "6.1.0",
+    "elkjs": "0.12.2",
     "flowbite": "4.0.2",
-    "playwright-core": "^1.63.0",
+    "playwright-core": "1.63.0",
     "tailwindcss": "4.3.5"
   }
 }

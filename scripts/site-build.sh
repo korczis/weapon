@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Build the site into site/public: the one build, run by `just site`, by CI on every change
+# and by the deploy. It fails when a word lacks a language or the result is not whole.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+SHA="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+CAPS="target/capabilities.json"
+ASSETS="site/static/assets"
+
+bash scripts/site-deps.sh
+
+mkdir -p target "$ASSETS/vendor"
+cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$CAPS"
+cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)"
+
+cp node_modules/alpinejs/dist/cdn.min.js "$ASSETS/vendor/alpine.min.js"
+cp node_modules/flowbite/dist/flowbite.min.js "$ASSETS/vendor/flowbite.min.js"
+cp node_modules/cytoscape/dist/cytoscape.min.js "$ASSETS/vendor/cytoscape.min.js"
+cp node_modules/echarts/dist/echarts.min.js "$ASSETS/vendor/echarts.min.js"
+cp node_modules/elkjs/lib/elk.bundled.js "$ASSETS/vendor/elk.bundled.js"
+node_modules/.bin/tailwindcss --input styles/app.css --output "$ASSETS/site.css" --minify
+
+ZOLA="$(bash scripts/zola.sh)"
+"$ZOLA" --root site build --force
+cargo run -q -p weapon-site -- check site

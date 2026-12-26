@@ -1,0 +1,33 @@
+name: site
+description: Build the site and test it in a real browser, the same for a pull request and the deploy.
+runs:
+  using: composite
+  steps:
+    - name: Use the runner's pre-installed Rust 1.90.0 and Homebrew node (no network install)
+      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      run: |
+        # The asdf shims and the rustup proxies are broken on this runner; name the real tools.
+        TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
+        test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }
+        test -x /usr/local/bin/node || { echo "no Homebrew node"; exit 1; }
+        { echo /usr/local/bin; echo "$TC"; } >> "$GITHUB_PATH"
+        # This runner's node has no default issuer store.
+        echo "NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem" >> "$GITHUB_ENV"
+    - uses: Swatinem/rust-cache@v2
+    - name: Build the site and check both languages
+      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      run: bash scripts/site-build.sh
+    - name: Test both languages in a real browser
+      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      env:
+        SHOTS: ${{ runner.temp }}/shots
+      run: |
+        bash scripts/site-deps.sh --browser
+        node tests/site.e2e.mjs
+    - name: Keep the screenshots
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: site-screenshots
+        path: ${{ runner.temp }}/shots
+        if-no-files-found: ignore

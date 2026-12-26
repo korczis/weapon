@@ -1,0 +1,368 @@
+//! The projection and the gate, on a small site.
+
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::Command;
+use weapon_site::{check, model, project, run};
+
+const WORDS: &str = r##"
+[ui]
+lang_name = { en = "English", cs = "Čeština" }
+footer_note = { en = "Only yours.", cs = "Jen vaše." }
+explore = { en = "Explore", cs = "Prozkoumat" }
+[meta]
+title = { en = "weapon tools", cs = "weapon nástroje" }
+description = { en = "What it is", cs = "Co to je" }
+[[nav]]
+href = "#a"
+label = { en = "First", cs = "První" }
+about = { en = "One", cs = "Jedna" }
+[list]
+title = { en = "All", cs = "Vše" }
+description = { en = "Every one", cs = "Každá" }
+kind = { en = "Kind", cs = "Druh" }
+[danger]
+low = { en = "low", cs = "nízké" }
+[capabilities]
+workspace = { en = "here", cs = "tady" }
+[edges]
+kind_edge = { en = "contains", cs = "obsahuje" }
+peer = { en = "peer", cs = "server" }
+offense = { en = "attack", cs = "útok" }
+default = { en = "flow", cs = "tok" }
+surface = { en = "optional", cs = "volitelné" }
+[[ecosystem.nodes]]
+id = "x"
+kind = "offense"
+href = "https://example.org/"
+label = { en = "tool", cs = "nástroj" }
+[[architecture.nodes]]
+id = "from"
+kind = "core"
+href = "/llms.txt"
+to = ["end"]
+optional = ["end"]
+label = { en = "from", cs = "odkud" }
+[[architecture.nodes]]
+id = "end"
+kind = "core"
+label = { en = "to", cs = "kam" }
+[[faq.items]]
+q = { en = "Why?", cs = "Proč?" }
+a = { en = "Because.", cs = "Protože." }
+"##;
+
+const ABOUT: &str = r#"
+[kinds.script]
+label = { en = "script", cs = "skript" }
+about = { en = "A file", cs = "Soubor" }
+[kinds.mcp_server]
+label = { en = "server", cs = "obsluha" }
+about = { en = "A process", cs = "Proces" }
+[about]
+run-sh = { en = "Runs it", cs = "Spustí to" }
+peer = { en = "Another", cs = "Jiný" }
+"#;
+
+fn caps() -> Value {
+    json!([
+        { "id": "peer", "name": "peer", "kind": "mcp_server", "danger": "low", "source": "stdio://peer" },
+        { "id": "run-sh", "name": "run.sh", "kind": "script", "danger": "low",
+          "source": "./scripts/run.sh",
+          "invocation": { "program": "bash", "args": ["./scripts/run.sh"] } },
+    ])
+}
+
+fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> {
+    let words = model::load(WORDS).unwrap();
+    let about = model::load(about).unwrap();
+    project::files(caps, &words, &about, "0123456789", "now").map(|f| f.into_iter().collect())
+}
+
+#[test]
+fn every_capability_and_kind_gets_a_page_in_both_languages() {
+    let files = files(&caps(), ABOUT).unwrap();
+    for page in [
+        "_index",
+        "c/_index",
+        "c/run-sh",
+        "c/peer",
+        "kind/script",
+        "kind/mcp-server",
+    ] {
+        assert!(files.contains_key(&format!("content/{page}.md")), "{page}");
+        assert!(
+            files.contains_key(&format!("content/{page}.cs.md")),
+            "{page}.cs"
+        );
+    }
+    let page = &files["content/c/run-sh.cs.md"];
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    assert_eq!(front["title"].as_str(), Some("run.sh (skript) · weapon"));
+    assert_eq!(front["description"].as_str(), Some("Spustí to"));
+    assert!(!front.contains_key("aliases"));
+    assert!(files["content/c/run-sh.md"].contains("c/run-sh.html"));
+
+    let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
+    assert_eq!(cs["nav"][0]["href"], "/weapon/cs/#a");
+    assert_eq!(cs["short"], "01234567");
+    assert_eq!(cs["items"][0]["runs"], "bash ./scripts/run.sh");
+    assert_eq!(cs["items"][0]["file"], "scripts/run.sh");
+    assert_eq!(cs["items"][1]["file"], "");
+    let flow = &cs["graphs"]["architecture"];
+    assert_eq!(flow["data"]["nodes"][0]["href"], "/weapon/llms.txt");
+    assert_eq!(flow["legend"][1]["label"], "volitelné");
+    assert_eq!(flow["text"][0]["to"], json!(["kam", "kam"]));
+    assert_eq!(
+        cs["graphs"]["ecosystem"]["data"]["edges"][1]["kind"],
+        "peer"
+    );
+    let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
+    assert_eq!(same, ["peer"]);
+    let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
+    assert_eq!(search.as_array().unwrap().len(), 5);
+    assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
+}
+
+#[test]
+fn a_capability_without_words_and_words_without_a_capability_are_refused() {
+    assert!(files(&json!([]), ABOUT)
+        .unwrap_err()
+        .contains("no capability"));
+    let more = json!([{ "id": "new", "name": "new", "kind": "plugin" }]);
+    let said = files(&more, ABOUT).unwrap_err();
+    for why in [
+        "[about] lacks new",
+        "[kinds] lacks plugin",
+        "[about] explains run-sh",
+    ] {
+        assert!(said.contains(why), "{said}");
+    }
+}
+
+const TEXT: &str = "a description that is long enough to be read by a search engine";
+
+fn page(lang: &str, path: &str, said: &str, links: &str) -> String {
+    let bare = path.strip_prefix("cs/").unwrap_or(path);
+    let base = "https://korczis.github.io/weapon/";
+    format!(
+        r##"<html lang="{lang}"><head><title>T {said}</title>
+<meta name="viewport" content="w"><meta name="description" content="{lang} {TEXT}">
+<link rel="canonical" href="{base}{path}"><link rel="alternate" hreflang="en" href="{base}{bare}">
+<link rel="alternate" hreflang="cs" href="{base}cs/{bare}">
+<link rel="alternate" hreflang="x-default" href="{base}{bare}">
+<meta property="og:title" content="T {said}"><meta property="og:description" content="d">
+<meta property="og:url" content="{base}{path}"><meta property="og:image" content="i">
+<meta property="og:locale" content="{lang}_X"><meta name="twitter:card" content="c">
+<script type="application/ld+json">{{"@graph":[{{"inLanguage":"{lang}"}}]}}</script></head>
+<body><h1 id="main">{said}</h1><a href="#main">{said} top</a>{links}<code>same code</code>
+<b translate="no">same name</b><i>MCP</i><hr><p lang="de">Hallo dort</p></b></body></html>"##
+    )
+}
+
+fn built() -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut map = String::new();
+    for (lang, prefix, word) in [("en", "", "Hello"), ("cs", "cs/", "Ahoj")] {
+        let twin = if lang == "en" { "cs/" } else { "" };
+        let other = if lang == "en" { "cs" } else { "en" };
+        let links = format!(
+            "<a href=\"/weapon/{prefix}c/?q=1#main\">{word} c</a><a href=\"https://example.org\">{word} x</a>\
+             <a hreflang=\"{other}\" href=\"/weapon/{twin}\">{word} l</a><a href=\"/weapon/llms.txt\">{word} t</a>"
+        );
+        out.insert(
+            format!("{prefix}index.html"),
+            page(lang, prefix, word, &links),
+        );
+        let at = format!("{prefix}c/");
+        out.insert(format!("{at}index.html"), page(lang, &at, word, ""));
+        for p in [prefix, &at] {
+            map.push_str(&format!("<loc>https://korczis.github.io/weapon/{p}</loc>"));
+        }
+    }
+    out.insert("sitemap.xml".into(), map);
+    out.insert(
+        "404.html".into(),
+        "<html lang=\"en\"><a href=\"/weapon/cs/\">x</a>".into(),
+    );
+    out.insert(
+        "c/old.html".into(),
+        "<meta http-equiv=\"refresh\" content=\"0\">".into(),
+    );
+    for file in [
+        "robots.txt",
+        "llms.txt",
+        "assets/og.png",
+        "assets/og-cs.png",
+        "data/build.json",
+        "data/capabilities.json",
+    ] {
+        out.insert(file.into(), String::new());
+    }
+    out
+}
+
+#[test]
+fn a_whole_site_passes() {
+    assert_eq!(
+        check::faults(&built(), &["MCP".into()]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn each_fault_is_refused() {
+    let edit = |file: &str, from: &str, to: &str| {
+        let mut site = built();
+        let text = site[file].replace(from, to);
+        assert_ne!(text, site[file], "{from} is not in {file}");
+        site.insert(file.into(), text);
+        check::faults(&site, &["MCP".into()]).join("\n")
+    };
+    let cs = "cs/index.html";
+    for (file, from, to, why) in [
+        (
+            cs,
+            "Ahoj top",
+            "Hello top",
+            "same text in both languages: “Hello top”",
+        ),
+        (cs, "<i>", "<i title=\"Shared words\">", ""),
+        (cs, "lang=\"cs\"", "lang=\"en\"", "html lang"),
+        (cs, "<h1", "<h2", "exactly one h1"),
+        (
+            cs,
+            "<title>T Ahoj</title>",
+            "<title></title>",
+            "title is empty",
+        ),
+        (cs, TEXT, "short", "description is not 50"),
+        (cs, "viewport", "none", "no viewport"),
+        (cs, "rel=\"canonical\"", "rel=\"none\"", "canonical"),
+        (
+            cs,
+            "hreflang=\"en\" href=\"https",
+            "hreflang=\"fr\" href=\"https",
+            "hreflang does not",
+        ),
+        (cs, "x-default", "none", "x-default"),
+        (cs, "og:title", "none", "og:title"),
+        (cs, "og:url", "none", "og:url"),
+        (cs, "cs_X", "en_X", "og:locale"),
+        (cs, "og:image", "none", "no og:image"),
+        (cs, "inLanguage\":\"cs", "inLanguage\":\"en", "JSON-LD"),
+        (cs, "@graph", "\"", "JSON-LD"),
+        (cs, "llms.txt", "gone.txt", "leads nowhere"),
+        (cs, "#main\">Ahoj c", "#gone\">Ahoj c", "names no element"),
+        (
+            cs,
+            "href=\"#main\"",
+            "href=\"#gone\"",
+            "#gone names no element",
+        ),
+        (
+            cs,
+            "https://example.org",
+            "http://example.org",
+            "neither https nor",
+        ),
+        (
+            cs,
+            "hreflang=\"en\" href=\"/",
+            "href=\"/",
+            "without hreflang",
+        ),
+        (
+            cs,
+            "/weapon/cs/c/?q=1",
+            "/weapon/cs/",
+            "no page of its language links to it",
+        ),
+        (
+            "sitemap.xml",
+            "weapon/cs/c/",
+            "weapon/",
+            "not in sitemap.xml",
+        ),
+    ] {
+        let said = edit(file, from, to);
+        assert!(said.contains(why), "{from}: {said}");
+        assert!(!why.is_empty() || said.is_empty(), "{from}: {said}");
+    }
+    let mut site = built();
+    site.remove("cs/c/index.html");
+    site.remove("robots.txt");
+    let said = check::faults(&site, &["MCP".into()]).join("\n");
+    assert!(said.contains("c/index.html: no page in `cs`") && said.contains("robots.txt: missing"));
+    assert!(check::faults(&built(), &[]).join("\n").contains("“MCP”"));
+}
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("i18n")).unwrap();
+    std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
+    std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
+    std::fs::write(dir.join("caps.json"), caps().to_string()).unwrap();
+    dir
+}
+
+#[test]
+fn the_commands_write_the_data_and_judge_the_build() {
+    let dir = temp("run");
+    let (site, caps) = (dir.to_str().unwrap(), dir.join("caps.json"));
+    let data = ["data", caps.to_str().unwrap(), site, "abc", "now"];
+    assert!(run(&data).unwrap().starts_with("site data: "));
+    std::fs::write(dir.join("content/stale.md"), "").unwrap();
+    run(&data).unwrap();
+    assert!(
+        !dir.join("content/stale.md").exists(),
+        "a page of a gone capability stays"
+    );
+    assert!(run(&["check", site]).unwrap_err().contains("public"));
+
+    std::fs::write(dir.join("data/same.json"), "[\"MCP\"]").unwrap();
+    for (path, text) in built() {
+        let path = dir.join("public").join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    assert!(run(&["check", site]).unwrap().contains("4 pages"));
+    std::fs::remove_file(dir.join("public/llms.txt")).unwrap();
+    assert!(run(&["check", site])
+        .unwrap_err()
+        .contains("llms.txt: missing"));
+    std::fs::write(dir.join("data/same.json"), "no").unwrap();
+    assert!(run(&["check", site]).unwrap_err().contains("same.json"));
+
+    std::fs::remove_dir_all(dir.join("data")).unwrap();
+    std::fs::write(dir.join("data"), "a file in the way").unwrap();
+    assert!(run(&data).is_err());
+    std::fs::write(&caps, "no").unwrap();
+    assert!(run(&data).unwrap_err().contains("caps.json"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_binary_answers_with_its_exit_code() {
+    let dir = temp("bin");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_weapon-site"))
+            .args(args)
+            .output()
+    };
+    let help = run(&[]).unwrap();
+    assert!(!help.status.success());
+    assert!(String::from_utf8_lossy(&help.stderr).contains("usage"));
+    let caps = dir.join("caps.json");
+    let data = [
+        "data",
+        caps.to_str().unwrap(),
+        dir.to_str().unwrap(),
+        "abc",
+        "now",
+    ];
+    assert!(run(&data).unwrap().status.success());
+    std::fs::remove_dir_all(dir).unwrap();
+}

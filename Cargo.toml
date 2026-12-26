@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/weapon-core", "crates/weapon"]
+members = ["crates/weapon-core", "crates/weapon", "crates/weapon-site"]
 
 [workspace.package]
 version = "0.1.0"

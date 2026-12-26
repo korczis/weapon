@@ -20,12 +20,14 @@ capabilities.local.json
 *.swp
 .DS_Store
 
-# derived at build time, never committed
-site/data/capabilities.json
-site/data/build.json
-
-# site CSS build (local only; compiled site/assets/app.css is committed)
+# the site: everything `scripts/site-build.sh` derives, never committed
+/site/content/
+/site/data/
+/site/public/
+/site/static/data/
+/site/static/llms.txt
+/site/static/assets/site.css
+/site/static/assets/vendor/
 node_modules/
-package-lock.json
 .ai/local/
 .ai/repo/**/.tmp.*
