@@ -31,7 +31,7 @@
   }
 
   // mcp.rs, run and handle: the reply to one line, or null.
-  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'exec'].map((t) => 'weapon_' + t);
+  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'rhai_check', 'rhai_functions', 'exec'].map((t) => 'weapon_' + t);
   function rpc(line) {
     if (!line.trim()) return null;
     const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });

@@ -1,14 +1,17 @@
 //! Shared application state and operations used by both the HTTP and MCP
 //! surfaces, so the two front-ends stay DRY over one core.
 
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tokio::sync::RwLock;
+use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
 use weapon_core::registry::Filter;
-use weapon_core::{Config, Registry};
+use weapon_core::rhai_engine::{self, Event, Fault};
+use weapon_core::{scripts, Config, Registry};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -121,6 +124,39 @@ impl AppState {
         .await
         .map_err(message)?
         .map_err(message)
+    }
+
+    /// Start a script that tells what it does and can be stopped. Its `sh()` works only for a
+    /// caller that knows the exec token.
+    pub async fn rhai_run(
+        &self,
+        script: String,
+        token: &str,
+        caller: &'static str,
+        stop: Arc<AtomicBool>,
+        tell: impl Fn(Event) + Send + 'static,
+    ) -> Result<JoinHandle<Result<String, Fault>>, String> {
+        if !self.cfg.modes.orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        let mut cfg = (*self.cfg).clone();
+        cfg.modes.exec &= token == cfg.exec_token;
+        let (reg, audit) = (self.registry().await, self.audit.clone());
+        Ok(tokio::task::spawn_blocking(move || {
+            rhai_engine::run(&cfg, reg, audit, &script, caller, stop, tell)
+        }))
+    }
+
+    /// Save a script of the workspace; it is a capability from then on.
+    pub async fn save_script(&self, name: &str, script: &str) -> Result<(), String> {
+        if !self.cfg.modes.orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        scripts::save(&self.cfg, name, script).map_err(message)?;
+        self.audit
+            .record("rhai.save", "live", json!({ "name": name }));
+        self.rediscover().await;
+        Ok(())
     }
 
     pub async fn exec(&self, command: String, token: &str, caller: &str) -> Result<Value, String> {

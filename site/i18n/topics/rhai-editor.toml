@@ -1,0 +1,130 @@
+lab = "editor"
+sources = ["crates/weapon/src/live.rs", "crates/weapon/src/editor.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
+title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
+about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }
+[abstract]
+en = '''
+A script that composes capabilities is written by trying it. The editor on this page shortens the loop: it marks a fault while you type, completes the identifiers your workspace really has, and shows each call as it happens. It works through one WebSocket to a weapon on your own machine. The page explains the protocol, what stopping a script means, and why the server has to choose its visitors itself.
+'''
+cs = '''
+Skript, který skládá schopnosti, vzniká zkoušením. Editor na této stránce smyčku zkracuje: označí chybu už při psaní, doplňuje identifikátory, které váš workspace opravdu má, a ukazuje každé volání ve chvíli, kdy nastane. Pracuje přes jeden WebSocket s programem weapon na vašem stroji. Stránka vysvětluje protokol, co znamená zastavit skript a proč si server musí návštěvníky vybírat sám.
+'''
+[[sections]]
+id = "start"
+title = { en = "Two ways to open it", cs = "Dvě cesty, jak ho otevřít" }
+[sections.text]
+en = '''
+The server carries the editor with it. Start it and open its own page, which connects by itself:
+
+```
+weapon --root . serve
+open http://127.0.0.1:8787/editor
+```
+
+The editor above is the same component. To connect it, the server must first allow this site, because by default it accepts only its own page:
+
+```
+WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
+```
+
+An origin is a whole host, not one page: this setting lets in every page under that address. The browser may also ask whether the site may reach your local network, and some browsers refuse a plain connection from an encrypted page altogether. The server's own page has neither problem. Without a connection you can still write, highlight and complete; nothing is run or checked, and the page does not pretend otherwise.
+'''
+cs = '''
+Server má editor v sobě. Spusťte ho a otevřete jeho vlastní stránku, která se připojí sama:
+
+```
+weapon --root . serve
+open http://127.0.0.1:8787/editor
+```
+
+Editor výše je tatáž komponenta. Aby se připojil, musí server nejdřív tento web povolit, protože ve výchozím stavu přijímá jen vlastní stránku:
+
+```
+WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
+```
+
+Původ (origin) je celý hostitel, ne jedna stránka: toto nastavení pustí dovnitř každou stránku na dané adrese. Prohlížeč se také může zeptat, zda web smí do vaší místní sítě, a některé prohlížeče nešifrované spojení ze šifrované stránky odmítnou úplně. Vlastní stránka serveru nemá ani jeden z těch problémů. Bez spojení můžete dál psát, zvýrazňovat a doplňovat. Nic se ale nespouští ani nekontroluje a stránka nic takového nepředstírá.
+'''
+[[sections]]
+id = "protocol"
+title = { en = "The protocol", cs = "Protokol" }
+[sections.text]
+en = '''
+A WebSocket is one lasting connection in which either side may speak first [@websocket]. Each text frame holds one JSON object. A request has a number, and every answer to it carries the same number:
+
+- `check` parses the script and answers `diagnostics` with the line and column of a fault;
+- `run` answers with `print`, `log`, `call` and `done` as they happen, and ends with `result` or `error`;
+- `stop` ends the running script;
+- `files`, `open` and `save` work with the scripts of the workspace.
+
+The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
+
+Programs without a socket have the same parts: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
+'''
+cs = '''
+WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a každá odpověď na něj nese stejné:
+
+- `check` skript přečte a odpoví `diagnostics` s řádkem a sloupcem chyby;
+- `run` odpovídá průběžně pomocí `print`, `log`, `call` a `done` a končí `result` nebo `error`;
+- `stop` ukončí běžící skript;
+- `files`, `open` a `save` pracují se skripty ve workspace.
+
+Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
+
+Programy bez socketu mají k dispozici totéž: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
+'''
+[[sections]]
+id = "origin"
+title = { en = "Who may knock", cs = "Kdo smí zaklepat" }
+formula = "welcome(o, h) ⇔ o = ∅ ∨ (loopback(h) ∧ o = page(h)) ∨ o ∈ live_origins"
+[sections.text]
+en = '''
+A browser lets any page open a WebSocket to any address; the same-origin policy that guards ordinary requests does not apply. It only names the page in the `Origin` header and leaves the decision to the server [@websocket]. A server that does not decide gives every open tab the power to run scripts.
+
+weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that such a page is refused, and that a foreign page is refused while the list is empty.
+
+A client that sends no `Origin` is let in, because it is no browser and already runs on the machine. The rule guards this socket only: `/rhai` and `/invoke` still [accept every origin](topic:http-openapi).
+'''
+cs = '''
+Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
+
+weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že taková stránka je odmítnutá a že při prázdném seznamu je odmítnutá každá cizí.
+
+Klient, který `Origin` nepošle, projde, protože to není prohlížeč a na stroji už běží. Pravidlo hlídá jen tento socket: `/rhai` a `/invoke` dál [přijímají každý původ](topic:http-openapi).
+'''
+[[sections]]
+id = "stop"
+title = { en = "What stopping means", cs = "Co znamená zastavit" }
+[sections.text]
+en = '''
+The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore ends an endless loop at once. It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
+
+One script runs at a time on a connection. When it prints faster than the browser reads, it waits, so a flood of output cannot fill the memory of the server.
+'''
+cs = '''
+Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto nekonečnou smyčku ukončí hned. Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
+
+Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká, takže záplava výstupu nezaplní paměť serveru.
+'''
+[[sections]]
+id = "power"
+title = { en = "What it can do to you", cs = "Co vám může udělat" }
+[sections.text]
+en = '''
+Running a script here runs real programs with your rights. The editor adds no isolation to what the [pipeline topic](topic:rhai-pipelines) describes. Three things narrow it:
+
+- with orchestration off, the server refuses `run` and `save`;
+- `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; on this socket the caller's token is compared, which `/rhai` does not do;
+- a file name consists of letters, digits, hyphens and underscores, so a save cannot leave the scripts folder. It replaces a script of the same name without asking.
+
+Every call and every save is written to the [audit log](topic:audit-log) with the caller `live`.
+'''
+cs = '''
+Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to tři věci:
+
+- s vypnutým řízením schopností server odmítne `run` i `save`;
+- `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. Na tomto socketu se token volajícího porovnává, což `/rhai` nedělá;
+- název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
+
+Každé volání a každé uložení se zapíše do [auditního logu](topic:audit-log) s volajícím `live`.
+'''

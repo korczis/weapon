@@ -1,0 +1,54 @@
+/-
+  Who may open the editor's socket.
+
+  A web page can open a WebSocket to any address, and the browser's same-origin policy does not
+  stop it. `crates/weapon/src/live.rs` therefore decides by the `Origin` header itself. The model
+  below mirrors `welcome`; the unit tests of that file check the same facts on the real code.
+-/
+
+namespace Weapon
+
+/-- What the server knows about a client that knocks. `none` is a client that is no browser. -/
+structure Knock where
+  origin : Option String
+  host : String
+
+/-- `ownPage o h`: `o` is the page that the host `h` itself serves. `loopback h`: `h` names this
+machine and nothing else. Both are left open: the theorems hold for any reading of them. -/
+def welcome (ownPage : String → String → Bool) (loopback : String → Bool)
+    (listed : List String) (k : Knock) : Bool :=
+  match k.origin with
+  | none => true
+  | some o => (loopback k.host && ownPage o k.host) || listed.contains o
+
+variable (ownPage : String → String → Bool) (loopback : String → Bool)
+
+/-- A page is let in exactly when it is the server's own on loopback, or is listed. -/
+theorem page_welcome_iff (listed : List String) (o h : String) :
+    welcome ownPage loopback listed ⟨some o, h⟩ = true ↔
+      (loopback h = true ∧ ownPage o h = true) ∨ o ∈ listed := by
+  simp [welcome]
+
+/-- With nothing listed, a foreign page is refused, whatever it calls the host. -/
+theorem foreign_page_refused (o h : String) (foreign : ownPage o h = false) :
+    welcome ownPage loopback [] ⟨some o, h⟩ = false := by
+  simp [welcome, foreign]
+
+/-- DNS rebinding: a page whose own name resolves here agrees with its host and is still refused. -/
+theorem rebinding_refused (o h : String) (name : loopback h = false) :
+    welcome ownPage loopback [] ⟨some o, h⟩ = false := by
+  simp [welcome, name]
+
+/-- Listing one more origin shuts nobody out. -/
+theorem listing_is_monotone (listed : List String) (more : String) (k : Knock)
+    (h : welcome ownPage loopback listed k = true) :
+    welcome ownPage loopback (more :: listed) k = true := by
+  cases ho : k.origin with
+  | none => simp [welcome, ho]
+  | some o =>
+    simp only [welcome, ho, Bool.or_eq_true, List.contains_cons] at h ⊢
+    rcases h with h | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inr h)
+
+end Weapon

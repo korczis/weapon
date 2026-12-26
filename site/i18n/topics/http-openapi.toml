@@ -15,6 +15,7 @@ title = { en = "The routes", cs = "Cesty" }
 en = '''
 - `GET /capabilities` lists the [registry](topic:capability-contract), filtered by `kind`, `tag` and `query`; `GET /capabilities/{id}` describes one entry.
 - `POST /invoke` runs a capability, `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans again.
+- `GET /live` is the WebSocket of the [Rhai editor](topic:rhai-editor) and `GET /editor` its page.
 - `POST /exec` runs any command, with the token in the `x-weapon-token` header, behind the [exec gate](topic:exec-gate).
 - `GET /openapi.json` is an OpenAPI 3.0.3 document [@openapi] and `GET /swagger` its interactive page.
 
@@ -23,6 +24,7 @@ The Swagger page loads its script from a public content network. The API works o
 cs = '''
 - `GET /capabilities` vypíše [registr](topic:capability-contract) s filtry `kind`, `tag` a `query`, `GET /capabilities/{id}` popíše jeden záznam.
 - `POST /invoke` spustí schopnost, `POST /rhai` [pipeline](topic:rhai-pipelines), `POST /discover` provede zjišťování znovu.
+- `GET /live` je WebSocket [editoru Rhai](topic:rhai-editor) a `GET /editor` jeho stránka.
 - `POST /exec` spustí libovolný příkaz s tokenem v hlavičce `x-weapon-token` a stojí za [bránou exec](topic:exec-gate).
 - `GET /openapi.json` je dokument OpenAPI 3.0.3 [@openapi] a `GET /swagger` jeho interaktivní stránka.
 

@@ -42,12 +42,12 @@ id = "benchmarks"
 title = { en = "Benchmarks: a duration with its spread", cs = "Benchmarky: doba i s rozptylem" }
 [sections.text]
 en = '''
-Three operations are measured: making an identifier, [discovering](topic:read-only-discovery) a generated tree of fifty crates, and filtering the registry. Criterion repeats each many times and reports an interval instead of a single number [@criterion].
+Five operations are measured: making an identifier, [discovering](topic:read-only-discovery) a generated tree of fifty crates, filtering the registry, and for the [live editor](topic:rhai-editor) parsing a script of 200 lines and running one that prints a thousand. Criterion repeats each many times and reports an interval instead of a single number [@criterion].
 
 The page gives no figures, because a duration without its machine means little. Run `just bench` twice, once before a change and once after it, on the same quiet machine: the comparison is what the method is for. In CI the benchmarks run briefly, which shows that they work and is too short to judge speed.
 '''
 cs = '''
-Měří se tři operace: vytvoření identifikátoru, [zjišťování](topic:read-only-discovery) nad vygenerovaným stromem s padesáti balíčky a filtrování registru. Criterion každou mnohokrát zopakuje a místo jednoho čísla vydá interval [@criterion].
+Měří se pět operací: vytvoření identifikátoru, [zjišťování](topic:read-only-discovery) nad vygenerovaným stromem s padesáti balíčky, filtrování registru a pro [editor](topic:rhai-editor) čtení skriptu o 200 řádcích a běh skriptu, který jich tisíc vypíše. Criterion každou mnohokrát zopakuje a místo jednoho čísla vydá interval [@criterion].
 
 Stránka čísla neuvádí, protože doba bez údaje o stroji mnoho neznamená. Spusťte `just bench` dvakrát, před změnou a po ní, na stejném nezatíženém stroji: metoda je určená právě k porovnání. V CI běží benchmarky jen krátce, což ukáže, že fungují, ale na posouzení rychlosti to nestačí.
 '''

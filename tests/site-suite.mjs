@@ -39,6 +39,12 @@ async function open(browser, options, env) {
       assert.ok(answer === null || answer.ok(), `${path}: HTTP ${answer?.status()}`);
       await page.waitForFunction(() => window.Alpine?.version && window.FlowbiteInstances);
     },
+    /** The editor's page of a local server: no Alpine there. */
+    async visitOwn(url) {
+      await keep();
+      await start();
+      await page.goto(url, { waitUntil: 'load' });
+    },
     async close(what) {
       await keep();
       await context.close();
@@ -59,7 +65,7 @@ const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 async function accessible(page, what) {
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
   })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(' | ')}`));
@@ -276,8 +282,159 @@ const says = (page, selector, wanted) => page.waitForFunction(
 const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: 5000 });
 const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: 5000 });
 
+const shows = (page, kind) => page.waitForSelector(`[data-state=${kind}]`, { timeout: 5000 });
+const printed = (page, kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: 5000 });
+async function write(page, script) {
+  await page.evaluate((insert) => {
+    const { editor } = document.querySelector('[data-rhai-editor]');
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert }, selection: { anchor: insert.length } });
+    editor.focus();
+  }, script);
+}
+
+/** Every kind of token, a nested comment and code inside a text included. */
+async function tokens(page) {
+  await write(page, '/* a /* b */ c */ let x = 0x1f; // end\nif true { f(`n ${#{a: {1}}} m`, "s\\"", \'c\') }\n`two\nlines`\n/* open\nstill */ y');
+  const seen = await page.$$eval('.cm-line span[class^=tok]', (all) => all.map((s) => [s.className, s.textContent]));
+  for (const wanted of [['tok-comment', '/* a /* b */ c */'], ['tok-keyword', 'let'], ['tok-variableName', 'x'],
+    ['tok-number', '0x1f'], ['tok-comment', '// end'], ['tok-atom', 'true'], ['tok-macroName', 'f'], ['tok-string', '`n ${'],
+    ['tok-number', '1'], ['tok-string', ' m`'], ['tok-string', '"s\\""'], ['tok-string', "'c'"], ['tok-string', 'lines`'],
+    ['tok-comment', 'still */'], ['tok-variableName', 'y']]) {
+    assert.ok(seen.some(([c, t]) => c === wanted[0] && t === wanted[1]), `no ${wanted} in ${JSON.stringify(seen)}`);
+  }
+}
+
+/** The editor and a real `weapon serve` on this machine: its own page, then the site's. */
+async function live(browser, l, env) {
+  if (!env.live) return;
+  const view = await open(browser, { viewport: { width: 1280, height: 1000 }, locale: l.lang, colorScheme: l.lang === 'cs' ? 'dark' : 'light' }, env);
+  const { page } = view;
+  const act = (name) => page.locator(`[data-act=${name}]`);
+  await view.visitOwn(`${env.live}editor?lang=${l.lang}`);
+  await shows(page, 'on');
+  assert.equal(await page.getAttribute('html', 'lang'), l.lang);
+  await tokens(page);
+  await accessible(page, `${l.lang} /editor`);
+
+  // A fault is marked where it is while the reader types, and goes when it is mended.
+  await write(page, 'let a = 1;\nlet = 2;');
+  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  // So is one written while there was no connection, once there is.
+  await write(page, 'let a = 1;');
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await act('connect').click();
+  await shows(page, 'off');
+  await write(page, 'let = 2;');
+  await page.waitForTimeout(600); // past the delay of a check: nobody is there to answer it
+  assert.equal(await page.locator('.cm-lintRange-error').count(), 0);
+  await act('connect').click();
+  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  await write(page, 'let a = 1;\na + 41');
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await printed(page, 'result', '= 42');
+
+  // Completion knows the functions, and inside invoke("…") the capabilities of this workspace.
+  await write(page, '');
+  await page.keyboard.type('inv');
+  await page.locator('.cm-tooltip-autocomplete li', { hasText: 'invoke' }).first().waitFor();
+  await write(page, '');
+  await page.keyboard.type('print(invoke("say');
+  await page.locator('.cm-tooltip-autocomplete li', { hasText: 'local-say-sh' }).first().waitFor();
+  await page.waitForTimeout(150); // CodeMirror ignores a key right after the list opens
+  await page.keyboard.press('Enter');
+  await act('run').click();
+  await printed(page, 'call', 'local-say-sh');
+  await printed(page, 'done', 'exit 0');
+  await printed(page, 'print', 'said');
+  if (env.shots) await page.screenshot({ path: join(env.shots, `editor-${l.lang}-desktop.png`) });
+
+  // A fault of the run moves the cursor to its line; a flood keeps the last lines.
+  await write(page, 'log("n");\n\nnope()');
+  await act('run').click();
+  await printed(page, 'log', 'n');
+  await printed(page, 'error', 'nope');
+  assert.equal(await page.evaluate(() => {
+    const { state } = document.querySelector('[data-rhai-editor]').editor;
+    return state.doc.lineAt(state.selection.main.head).number;
+  }), 3);
+  await write(page, 'for i in 0..700 { print(i) }\nloop {}');
+  await act('run').click();
+  await shows(page, 'running');
+  await printed(page, 'print', '699');
+  assert.equal(await page.locator('[data-line]').count(), 500);
+  await page.keyboard.press('ControlOrMeta+s');
+  await printed(page, 'log', 'scratch.rhai');
+  await act('stop').click();
+  await printed(page, 'error', 'terminated');
+  await shows(page, 'on');
+
+  // Saved scripts are listed and opened; a name that leaves the folder is refused.
+  await write(page, '6 * 7');
+  await page.locator('[data-name]').fill(`answer-${l.lang}.rhai`);
+  await act('save').click();
+  await printed(page, 'log', `answer-${l.lang}.rhai`);
+  await page.locator('[data-name]').fill('../x.rhai');
+  await act('save').click();
+  await printed(page, 'error', '.rhai');
+  // The connection ends before the answer: the reader is told, nothing waits for ever.
+  await page.evaluate(() => ['save', 'connect'].forEach((name) => document.querySelector(`[data-act=${name}]`).click()));
+  await shows(page, 'off');
+  await printed(page, 'error', await page.locator('[data-state]').innerText());
+  await act('connect').click();
+  await shows(page, 'on');
+  await page.locator('[data-pick]').selectOption('example:count.rhai');
+  assert.equal(await page.locator('[data-name]').inputValue(), 'count.rhai');
+  await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);
+  await page.waitForFunction(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString() === '6 * 7');
+  await act('connect').click();
+  await shows(page, 'off');
+  await page.setViewportSize(PHONE.viewport);
+  assert.ok(await overflow(page) <= 0, 'the editor page scrolls sideways');
+  if (env.shots) await page.screenshot({ path: join(env.shots, `editor-${l.lang}-phone.png`), fullPage: true });
+
+  // The site's page, once the reader has allowed it on the server and in the browser. A Chrome
+  // without that question does not know the permission.
+  await view.context.grantPermissions(['local-network-access']).catch((e) => assert.match(e.message, /Unknown permission/));
+  await view.visit(`${l.prefix}topics/rhai-editor/`);
+  await page.locator('#lab').scrollIntoViewIfNeeded();
+  await page.locator('[data-address]').fill(`${env.live.replace('http', 'ws')}live`);
+  await act('connect').click();
+  await shows(page, 'on');
+  await act('run').click();
+  await printed(page, 'result', '=');
+  await view.close(`${l.lang} editor live`);
+}
+
 /** What a reader does in each lab. */
 const LABS = {
+  async editor(page) {
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    await tokens(page);
+    assert.ok(await page.locator('[data-act=run]').isDisabled(), 'run without a server');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await page.keyboard.press('ControlOrMeta+s');
+    await page.locator('[data-pick]').selectOption('example:careful.rhai');
+    await page.locator('.cm-line', { hasText: 'attempt' }).first().waitFor();
+    await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.focus());
+    // A new line after an opening brace is one step deeper; before a closing one it is not.
+    await write(page, 'if x {');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('y');
+    assert.equal(await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.state.doc.line(2).text), '    y');
+    await write(page, 'invoke("');
+    await page.keyboard.press('Control+Space');
+    await write(page, '1 + ');
+    await page.keyboard.press('Control+Space');
+    await page.locator('[data-act=full]').click();
+    await page.waitForSelector('.editor-full');
+    await page.locator('[data-act=full]').press('Escape');
+    await page.waitForSelector('.editor-full', { state: 'detached' });
+    await page.locator('[data-address]').fill('ws://[');
+    await page.locator('[data-act=connect]').click();
+    await shows(page, 'off');
+  },
   async recipes(page) {
     await says(page, '[data-count]', '3');
     await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\n');
@@ -466,7 +623,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [topics, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

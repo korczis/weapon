@@ -14,6 +14,7 @@ mkdir -p target "$ASSETS/vendor"
 cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$CAPS"
 cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)"
 
+node scripts/editor-build.mjs ${CI:+--check}
 cp node_modules/alpinejs/dist/cdn.min.js "$ASSETS/vendor/alpine.min.js"
 cp node_modules/flowbite/dist/flowbite.min.js "$ASSETS/vendor/flowbite.min.js"
 cp node_modules/cytoscape/dist/cytoscape.min.js "$ASSETS/vendor/cytoscape.min.js"

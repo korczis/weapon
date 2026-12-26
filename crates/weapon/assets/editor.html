@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title} · weapon</title>
+  <meta name="description" content="{about}">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/editor/editor.css">
+</head>
+<body class="bg-neutral-primary-soft text-base text-body antialiased">
+  <main class="mx-auto max-w-screen-xl px-4 py-6">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div><h1 class="text-2xl font-extrabold tracking-tight text-heading">{title}</h1><p class="max-w-3xl">{about}</p></div>
+      <a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="/editor?lang={other}" lang="{other}">{other_lang}</a>
+    </div>
+    <div data-rhai-editor data-own data-codemirror="/editor/codemirror.js"></div>
+  </main>
+  <script type="application/json" data-editor-data>{data}</script>
+  <script defer src="/editor/editor.js"></script>
+</body>
+</html>

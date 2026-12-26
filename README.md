@@ -95,8 +95,26 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 | Surface | How | Entry points |
 | --- | --- | --- |
 | CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/exec` |
-| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/exec`, `/openapi.json`, `/swagger` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/rhai_check/rhai_functions/exec` |
+| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger` |
+| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
+
+## Rhai editor
+
+`weapon serve` carries an editor for its Rhai scripts at <http://127.0.0.1:8787/editor>
+(`?lang=cs` for Czech): highlighting, completion of the capabilities found, faults as you type,
+run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
+is at the top of `crates/weapon/src/live.rs`. The server accepts its own page only. Name others in
+`live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
+exec mode and the caller's token.
+
+```sh
+weapon rhai examples/pipelines/count.rhai           # run a script
+weapon rhai --check examples/pipelines/count.rhai   # only say whether it parses
+```
+
+The examples in `examples/pipelines/` are the editor's own. `node scripts/editor-build.mjs` derives
+the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 
 ## Website
 

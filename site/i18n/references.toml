@@ -129,3 +129,7 @@ href = "https://jsonlines.org/"
 by = "MITRE CWE"
 work = "CWE-208: Observable Timing Discrepancy"
 href = "https://cwe.mitre.org/data/definitions/208.html"
+[websocket]
+by = "I. Fette, A. Melnikov, 2011"
+work = "RFC 6455: The WebSocket Protocol"
+href = "https://www.rfc-editor.org/rfc/rfc6455"

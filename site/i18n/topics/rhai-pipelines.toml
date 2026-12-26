@@ -29,7 +29,7 @@ for id in list() {
 failed
 ```
 
-The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name.
+The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name. The [live editor](topic:rhai-editor) writes, checks and runs such files.
 '''
 cs = '''
 - `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
@@ -47,7 +47,7 @@ for id in list() {
 failed
 ```
 
-Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem.
+Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem. Takové soubory píše, kontroluje a spouští [živý editor](topic:rhai-editor).
 '''
 [[sections]]
 id = "embedding"

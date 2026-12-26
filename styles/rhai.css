@@ -1,0 +1,22 @@
+/* The Rhai editor of static/assets/editor.js: CodeMirror in the page's tokens. */
+.editor > * { min-width: 0; }
+.editor label { flex: 1 1 12rem; }
+.editor .cm-editor { height: 24rem; font-size: 0.9375rem; color: var(--color-heading); }
+.editor .cm-editor.cm-focused { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.editor .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.6; }
+.editor .cm-content { caret-color: var(--color-heading); }
+.editor .cm-cursor { border-color: var(--color-heading); }
+.editor .cm-gutters { background: var(--color-neutral-secondary-soft); color: var(--color-body); border-color: var(--color-default); }
+.editor :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--color-brand) 7%, transparent); }
+.editor .cm-tooltip { background: var(--color-neutral-primary); color: var(--color-heading); border-color: var(--color-default); }
+.editor .cm-panels { background: var(--color-neutral-secondary-soft); color: var(--color-heading); }
+.editor-full { position: fixed; inset: 0; z-index: 60; overflow: auto; border-radius: 0; grid-template-rows: auto minmax(12rem, 1fr) auto; }
+.editor-full .cm-editor { height: 100%; min-height: 12rem; }
+
+.editor { --tok-keyword: #6d28d9; --tok-string: #166534; --tok-number: #9a3412; --tok-call: #1d4ed8; --tok-comment: #4b5563; }
+.dark .editor { --tok-keyword: #c4b5fd; --tok-string: #86efac; --tok-number: #fdba74; --tok-call: #93c5fd; --tok-comment: #9ca3af; }
+.tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+.tok-string { color: var(--tok-string); }
+:is(.tok-number, .tok-atom) { color: var(--tok-number); }
+.tok-macroName { color: var(--tok-call); }
+.tok-comment { color: var(--tok-comment); font-style: italic; }

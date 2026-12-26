@@ -311,6 +311,11 @@ title = { en = "Compose in Rhai", cs = "Skládejte v Rhai" }
 text = { en = "Chain what discovery found. A script in the scripts folder becomes a capability itself.", cs = "Řetězte, co zjišťování našlo. Skript ve složce skriptů se sám stane schopností." }
 code = "for id in list() {\n  log(id);\n}\ninvoke(\"local-root-just-test\");"
 [[extend.cards]]
+topic = "rhai-editor"
+title = { en = "Write it live", cs = "Pište naživo" }
+text = { en = "An editor in the browser marks faults as you type, completes your capabilities and runs the script over a WebSocket.", cs = "Editor v prohlížeči označí chyby při psaní, doplňuje vaše schopnosti a skript spustí přes WebSocket." }
+code = "weapon --root . serve\nopen http://127.0.0.1:8787/editor"
+[[extend.cards]]
 topic = "mcp-federation"
 title = { en = "Federate a server", cs = "Připojte server" }
 text = { en = "Name another MCP server in `weapon.toml` and it joins the registry.", cs = "Uveďte další MCP server ve `weapon.toml` a přidá se do registru." }
@@ -431,6 +436,43 @@ next = { en = "Next", cs = "Další" }
 more = { en = "Read the explanation", cs = "Přečíst výklad" }
 lab = { en = "Lab", cs = "Laboratoř" }
 lab_note = { en = "The model runs in your browser and sends nothing. Its answers are checked against the Rust code by shared test cases. The address keeps your settings.", cs = "Model běží ve vašem prohlížeči a nic neodesílá. Společné testovací případy ověřují, že odpovídá stejně jako kód v Rustu. Nastavení se ukládá do adresy." }
+
+[labs.editor]
+title = { en = "Rhai editor", cs = "Editor skriptů Rhai" }
+about = { en = "Write a pipeline over the capabilities of this workspace and watch it run.", cs = "Napište pipeline nad schopnostmi tohoto workspace a sledujte, jak běží." }
+other_lang = { en = "Česky", cs = "English" }
+note = { en = "Connect it to a weapon on your machine to check and run scripts. Until then it highlights and completes, and sends nothing.", cs = "Připojte ho k programu weapon na svém stroji a skripty půjde kontrolovat a spouštět. Do té doby zvýrazňuje a doplňuje a nic neodesílá." }
+loading = { en = "The editor loads when you reach it.", cs = "Editor se načte, až k němu dojdete." }
+script = { en = "Open", cs = "Otevřít" }
+choose = { en = "Choose a script", cs = "Vyberte skript" }
+files = { en = "In this workspace", cs = "V tomto workspace" }
+examples = { en = "Examples", cs = "Příklady" }
+name = { en = "File name", cs = "Název souboru" }
+run = { en = "Run", cs = "Spustit" }
+stop = { en = "Stop", cs = "Zastavit" }
+save = { en = "Save", cs = "Uložit" }
+full = { en = "Fill the screen", cs = "Na celou obrazovku" }
+back = { en = "Back to the page", cs = "Zpět na stránku" }
+editing = { en = "Rhai script", cs = "Skript v Rhai" }
+output = { en = "Output", cs = "Výstup" }
+address = { en = "Address of the server", cs = "Adresa serveru" }
+token = { en = "Exec token, only for sh()", cs = "Token exec, jen pro sh()" }
+connect = { en = "Connect", cs = "Připojit" }
+disconnect = { en = "Disconnect", cs = "Odpojit" }
+connecting = { en = "Connecting…", cs = "Připojuji…" }
+offline = { en = "Not connected: you can write, nothing runs.", cs = "Nepřipojeno: psát můžete, nic se nespouští." }
+closed = { en = "The connection is closed. Is the server running, and does it allow this page?", cs = "Spojení je zavřené. Běží server a povoluje tuto stránku?" }
+ready = { en = "Connected, {n} capabilities.", cs = "Připojeno, schopností: {n}." }
+running = { en = "Running…", cs = "Běží…" }
+saved = { en = "saved as {name}, now a capability", cs = "uloženo jako {name}, nově také schopnost" }
+keys = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab." }
+[labs.editor.functions]
+list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopností" }
+count = { en = "The number of capabilities", cs = "Počet schopností" }
+invoke = { en = "Runs a capability; answers its result as JSON text", cs = "Spustí schopnost a vrátí výsledek jako text JSON" }
+sh = { en = "Runs a shell command; exec mode and the token only", cs = "Spustí příkaz shellu, jen s režimem exec a tokenem" }
+log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditního logu" }
+print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 
 [labs.recipes]
 title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vyčte z justfile" }

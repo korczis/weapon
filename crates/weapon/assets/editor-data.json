@@ -1,0 +1,96 @@
+{
+ "en": {
+  "about": "Write a pipeline over the capabilities of this workspace and watch it run.",
+  "address": "Address of the server",
+  "back": "Back to the page",
+  "choose": "Choose a script",
+  "closed": "The connection is closed. Is the server running, and does it allow this page?",
+  "connect": "Connect",
+  "connecting": "Connecting…",
+  "disconnect": "Disconnect",
+  "editing": "Rhai script",
+  "examples": "Examples",
+  "files": "In this workspace",
+  "full": "Fill the screen",
+  "functions": {
+   "count": "The number of capabilities",
+   "invoke": "Runs a capability; answers its result as JSON text",
+   "list": "The ids of all capabilities",
+   "log": "Writes a line to the audit log",
+   "print": "Shows a value in the output",
+   "sh": "Runs a shell command; exec mode and the token only"
+  },
+  "keys": "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.",
+  "loading": "The editor loads when you reach it.",
+  "name": "File name",
+  "note": "Connect it to a weapon on your machine to check and run scripts. Until then it highlights and completes, and sends nothing.",
+  "offline": "Not connected: you can write, nothing runs.",
+  "other_lang": "Česky",
+  "output": "Output",
+  "ready": "Connected, {n} capabilities.",
+  "run": "Run",
+  "running": "Running…",
+  "save": "Save",
+  "saved": "saved as {name}, now a capability",
+  "script": "Open",
+  "stop": "Stop",
+  "title": "Rhai editor",
+  "token": "Exec token, only for sh()"
+ },
+ "cs": {
+  "about": "Napište pipeline nad schopnostmi tohoto workspace a sledujte, jak běží.",
+  "address": "Adresa serveru",
+  "back": "Zpět na stránku",
+  "choose": "Vyberte skript",
+  "closed": "Spojení je zavřené. Běží server a povoluje tuto stránku?",
+  "connect": "Připojit",
+  "connecting": "Připojuji…",
+  "disconnect": "Odpojit",
+  "editing": "Skript v Rhai",
+  "examples": "Příklady",
+  "files": "V tomto workspace",
+  "full": "Na celou obrazovku",
+  "functions": {
+   "count": "Počet schopností",
+   "invoke": "Spustí schopnost a vrátí výsledek jako text JSON",
+   "list": "Identifikátory všech schopností",
+   "log": "Zapíše řádek do auditního logu",
+   "print": "Ukáže hodnotu ve výstupu",
+   "sh": "Spustí příkaz shellu, jen s režimem exec a tokenem"
+  },
+  "keys": "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab.",
+  "loading": "Editor se načte, až k němu dojdete.",
+  "name": "Název souboru",
+  "note": "Připojte ho k programu weapon na svém stroji a skripty půjde kontrolovat a spouštět. Do té doby zvýrazňuje a doplňuje a nic neodesílá.",
+  "offline": "Nepřipojeno: psát můžete, nic se nespouští.",
+  "other_lang": "English",
+  "output": "Výstup",
+  "ready": "Připojeno, schopností: {n}.",
+  "run": "Spustit",
+  "running": "Běží…",
+  "save": "Uložit",
+  "saved": "uloženo jako {name}, nově také schopnost",
+  "script": "Otevřít",
+  "stop": "Zastavit",
+  "title": "Editor skriptů Rhai",
+  "token": "Token exec, jen pro sh()"
+ },
+ "examples": [
+  {
+   "name": "careful.rhai",
+   "script": "// Try what may fail, and leave a note in the audit log either way.\nfn attempt(id) {\n    try {\n        invoke(id);\n        \"ran\"\n    } catch (why) {\n        `refused: ${why}`\n    }\n}\n\nlet outcome = attempt(\"no-such-capability\");\nlog(`careful: ${outcome}`);\noutcome\n"
+  },
+  {
+   "name": "count.rhai",
+   "script": "// How large is the attack surface? Reads only.\nlet n = count();\nprint(`weapon sees ${n} capabilities`);\nn\n"
+  },
+  {
+   "name": "first-script.rhai",
+   "script": "// Run the first script capability and read its answer.\nlet scripts = list().filter(|id| id.ends_with(\"-sh\"));\n\nif scripts.is_empty() {\n    print(\"This workspace has no shell script\");\n} else {\n    let answer = parse_json(invoke(scripts[0]));\n    print(`exit ${answer.exit} after ${answer.duration_ms} ms`);\n    print(answer.stdout);\n}\n"
+  },
+  {
+   "name": "surface-map.rhai",
+   "script": "// Group the capabilities by a word in their name. Reads only.\nlet words = [\"build\", \"test\", \"deploy\", \"serve\", \"db\"];\nlet map = #{};\n\nfor id in list() {\n    for word in words {\n        if id.contains(word) {\n            map[word] = (map[word] ?? 0) + 1;\n        }\n    }\n}\n\nfor word in map.keys() {\n    print(`${word}: ${map[word]}`);\n}\nmap\n"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+/* The styles of the server's own editor page, `/editor`; the site's are app.css. */
+@import "tailwindcss" source(none);
+@import "flowbite/src/themes/default";
+@plugin "flowbite/plugin";
+@import "./rhai.css";
+@source "../crates/weapon/assets/editor.html";
+@source "../site/static/assets/editor.js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root { color-scheme: light; }
+}

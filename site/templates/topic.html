@@ -8,7 +8,7 @@
     <section class="{{ card }} mt-6" aria-labelledby="abstract"><h2 id="abstract" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2><div class="paper mt-2">{{ t.abstract | markdown | safe }}</div></section>
     {% if t.lab %}<section id="lab" class="mt-10 scroll-mt-24" aria-labelledby="lab-title" data-lab="{{ t.lab }}">
       <h2 id="lab-title" class="text-2xl font-bold text-heading">{{ d.topics.lab }}: {% if t.lab == "gate" %}{{ d.gate.title }}{% else %}{{ d.labs[t.lab].title }}{% endif %}</h2>
-      <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
+      <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% elif t.lab == "editor" %}{{ d.labs.editor.note }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
       {% include "partials/lab.html" %}
     </section>{% endif %}
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 text-2xl font-bold text-heading">{{ loop.index }}. {{ s.title }}</h2>

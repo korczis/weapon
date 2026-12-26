@@ -14,7 +14,7 @@ use weapon_core::registry::Filter;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::openapi;
+use crate::{editor, live, openapi};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -48,8 +48,13 @@ pub fn router(state: AppState) -> Router {
         .route("/capabilities/:id", get(describe_cap))
         .route("/invoke", post(invoke))
         .route("/rhai", post(rhai))
+        .route("/rhai/check", post(rhai_check))
+        .route("/rhai/functions", get(rhai_functions))
         .route("/exec", post(exec))
         .layer(CorsLayer::permissive())
+        .route("/live", get(live::upgrade))
+        .route("/editor", get(editor::page))
+        .route("/editor/:file", get(editor::file))
         .with_state(state)
 }
 
@@ -57,7 +62,7 @@ async fn root() -> Json<Value> {
     Json(json!({
         "name": "weapon",
         "version": env!("CARGO_PKG_VERSION"),
-        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/exec", "/openapi.json", "/swagger"],
+        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/openapi.json", "/swagger"],
         "mcp": "run `weapon mcp` for the stdio MCP surface",
     }))
 }
@@ -140,6 +145,16 @@ async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl 
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
+}
+
+async fn rhai_check(Json(body): Json<Value>) -> Json<Value> {
+    Json(openapi::checked(
+        body["script"].as_str().unwrap_or_default(),
+    ))
+}
+
+async fn rhai_functions() -> Json<Value> {
+    Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
 async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
@@ -410,6 +425,18 @@ mod tests {
         let (st, b) = post(test_state(), "/rhai", json!({"script":"@@"}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(b["error"].as_str().unwrap().contains("rhai error"));
+    }
+
+    #[tokio::test]
+    async fn a_script_is_checked_and_its_functions_are_listed() {
+        let body = json!({"script":"let = 1"});
+        let (st, b) = post(test_state(), "/rhai/check", body, None).await;
+        assert_eq!((st, &b["ok"]), (StatusCode::OK, &json!(false)));
+        assert_eq!(b["diagnostics"][0]["line"], 1);
+        let (_, b) = post(test_state(), "/rhai/check", json!({"script":"1"}), None).await;
+        assert_eq!(b, json!({ "ok": true, "diagnostics": [] }));
+        let (_, b) = get(test_state(), "/rhai/functions").await;
+        assert_eq!(b[2]["name"], "invoke");
     }
 
     #[tokio::test]
