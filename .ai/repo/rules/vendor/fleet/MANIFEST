@@ -1,0 +1,13 @@
+# ai-fleet-stamp/v1
+# version: 8
+# written by majordomus from the fleet pack; never edit: majordomus rules vendor update
+83521c145bc08dddabaad7915c262315f9de9fd204097ce5dbddcf261522b87a	.ai/repo/rules/vendor/fleet/rules/ui-uses-flowbite-pro.v1.md	rule	rules/ui-uses-flowbite-pro.v1.md
+1151ba4a31a093be74c4511c0acabaaafe465e9f34efd480359ea8d4d3e2a929	.ai/repo/skills/fleet-flowbite-pro/SKILL.md	skill	skills/flowbite-pro/SKILL.md
+3b667507eac3a73a476d2e237966826e24ab6ef0e0907253ad5d75681ae55767	.ai/repo/rules/vendor/fleet/rules/done-means-deployed-and-verified.v1.md	rule	rules/done-means-deployed-and-verified.v1.md
+89c5c4879a398ab38b453c613a889866fc09d5114ffb4f3824ca20057de3bdda	.ai/repo/rules/vendor/fleet/rules/a-missing-or-cancelled-check-is-not-a-verdict.v1.md	rule	rules/a-missing-or-cancelled-check-is-not-a-verdict.v1.md
+fb6f97f002883010d1c3b7f37794ba7334ff7a109d6dcf47d32b4d856e730690	.ai/repo/rules/vendor/fleet/rules/capability-exists-on-every-surface.v1.md	rule	rules/capability-exists-on-every-surface.v1.md
+cce56fce0b947fe290df147e1dfd6643f75ebda7ae06f6d9f0cbcf7049070c2d	.ai/repo/rules/vendor/fleet/rules/every-entity-has-a-page.v1.md	rule	rules/every-entity-has-a-page.v1.md
+0a000a1aacec972a3f354e7ba94ca9eca182de37ef60bfef4f7ae9f25a464a69	.ai/repo/rules/vendor/fleet/rules/generated-document-enforces-its-ia.v1.md	rule	rules/generated-document-enforces-its-ia.v1.md
+138d49545dc26ae5e69de59b9b86624626453785cff5578f9fc4ad28615c9b20	.ai/repo/rules/vendor/fleet/rules/ci-runs-once-per-change.v1.md	rule	rules/ci-runs-once-per-change.v1.md
+5a09a4a35d63c7186691b084ef9a49ecea7279d68eea9266892935ac7da321e9	.ai/repo/rules/vendor/fleet/rules/landed-work-names-its-issue.v1.md	rule	rules/landed-work-names-its-issue.v1.md
+2d1c35161fc0ac79405c23a6451452cd89974dd94811c9a087e6882fec802743	.ai/repo/rules/vendor/fleet/rules/public-surfaces-stay-modern.v1.md	rule	rules/public-surfaces-stay-modern.v1.md
