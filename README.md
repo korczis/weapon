@@ -39,6 +39,17 @@ systems or ones you are contracted to test.
   deadline budget, unexpired, and bound to that request by a nonce — the
   containment decision is proven in Lean4 (`lean/Weapon/Egress.lean`), and a
   static + runtime negative test proves nothing emits around the gate.
+- **Cross-layer correlation, scored against chance (ADR 0001 §3).** weapon can
+  join a physical (RF) [`Observation`](crates/weapon-core/src/observation.rs) to
+  a network one on device identity through a time window, but a lone vendor +
+  time-window coincidence is *capped* at a low confidence
+  ([`VENDOR_TIME_CAP`](crates/weapon-core/src/correlation.rs)) — weak evidence
+  stays weak — and the join is **refused** outright (not merely scored low) on a
+  same-layer pair, a simulated-vs-real mismatch, an unknown time (a replay), or a
+  clock error wider than the window. Time proximity can only lower the score,
+  never raise it; a join emits nothing. The cap and the time-monotonicity are
+  proven in Lean4 (`lean/Weapon/Correlation.lean`). weapon never decodes IQ: a
+  physical Observation is *ingested* from a decoded frame, never produced here.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
   of the tool against its own safety claims (CORS, the `sh()` token path, plugin
   loading) and the fixes.
@@ -127,7 +138,9 @@ capabilities that `weapon invoke` can run.
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
-  refused every other way.
+  refused every other way. The cross-layer correlation scoring
+  (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
+  at a low confidence and that a wider temporal gap never raises it.
 - **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a
