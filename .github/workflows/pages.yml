@@ -94,7 +94,6 @@ jobs:
     timeout-minutes: 20
     env:
       BASE_URL: ${{ needs.deploy.outputs.page_url }}
-      SHOTS: ${{ runner.temp }}/shots
     steps:
       - uses: actions/checkout@v4
       - name: Put Homebrew node/npm on PATH (the asdf shim is broken on this runner)
@@ -109,6 +108,8 @@ jobs:
       - name: Fetch a Chromium headless shell
         run: node node_modules/playwright-core/cli.js install chromium-headless-shell
       - name: Verify production in a real browser
+        env:
+          SHOTS: ${{ runner.temp }}/shots
         run: node scripts/verify-production.mjs
       - name: Keep the production screenshots
         if: ${{ !cancelled() }}
