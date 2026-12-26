@@ -24,7 +24,7 @@ import { join } from 'node:path';
 const BASE = (process.env.BASE_URL || 'https://korczis.github.io/weapon/').replace(/\/?$/, '/');
 const SHA = process.env.GITHUB_SHA || '';
 const SHOTS = process.env.SHOTS || join(process.env.RUNNER_TEMP || '.', 'shots');
-const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 600);
+const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 900);
 const BUST = `?nocache=${SHA || Date.now()}`;
 
 const fail = (msg) => { console.error(`verify-production: FAIL — ${msg}`); process.exit(1); };
@@ -36,7 +36,12 @@ async function waitForCommit() {
   const deadline = Date.now() + WAIT_SECONDS * 1000;
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(`${BASE}data/build.json${BUST}`);
+      // Bust per attempt: a constant key lets the Pages CDN cache the first
+      // (possibly pre-deploy) response for the whole window, so the poll never
+      // sees the new build.json even after it is live.
+      const res = await fetch(`${BASE}data/build.json?nocache=${SHA}-${attempt}-${Date.now()}`, {
+        cache: 'no-store',
+      });
       if (res.ok) {
         const { commit } = await res.json();
         if (commit === SHA) { ok(`production serves ${SHA} (attempt ${attempt})`); return; }
