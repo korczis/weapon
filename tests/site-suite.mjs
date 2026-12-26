@@ -45,6 +45,14 @@ async function open(browser, options, env) {
   };
 }
 
+// Alpine draws after the event, so what an action changes is awaited, never read at once.
+const shown = (locator) => locator.waitFor({ timeout: 5000 });
+const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 5000 });
+async function count(rows, wanted) {
+  for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
+  assert.equal(await rows.count(), wanted);
+}
+
 const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -86,9 +94,9 @@ async function landing(browser, l, env) {
 
   // The reader's language is offered, never forced; a dismissal is remembered.
   const hint = page.locator('[data-language-hint]');
-  assert.ok(await hint.isVisible(), 'the other language is offered');
+  await shown(hint);
   await hint.getByRole('button').click();
-  assert.ok(await hint.isHidden());
+  await gone(hint);
 
   await drawn(page);
   await accessible(page, `${l.lang} landing, light`);
@@ -103,13 +111,14 @@ async function landing(browser, l, env) {
 
   // Tabs, copy, accordion.
   await page.locator('#tab-mcp').click();
-  assert.ok(await page.locator('#panel-mcp').isVisible() && await page.locator('#panel-cli').isHidden());
+  await shown(page.locator('#panel-mcp'));
+  await gone(page.locator('#panel-cli'));
   await page.locator('#panel-mcp button').click();
   await page.locator('#panel-mcp [role=status]').waitFor();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_list/);
   await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
-  assert.ok(await page.locator('#a-2').isVisible());
+  await shown(page.locator('#a-2'));
 
   // The gate answers as the server does.
   const answer = page.locator('[data-gate-answer]');
@@ -124,7 +133,7 @@ async function landing(browser, l, env) {
 
   // Mega menu, then search by keyboard, diacritics or not.
   await page.locator('#mega-button').click();
-  assert.ok(await page.locator('#mega-menu a').first().isVisible());
+  await shown(page.locator('#mega-menu a').first());
   await page.keyboard.press('Escape');
   await page.keyboard.press('k');
   await page.keyboard.press('Control+k');
@@ -136,14 +145,14 @@ async function landing(browser, l, env) {
   await input.press('ArrowDown');
   await input.press('Enter');
   await input.fill(l.query);
-  assert.ok(await page.locator('#search-results [role=option]').count() > 0, `search ${l.query}`);
+  await shown(page.locator('#search-results [role=option]').first());
   await accessible(page, `${l.lang} search`);
   await input.fill('exec');
   await input.press('ArrowDown');
   await input.press('ArrowUp');
   await input.press('Enter');
   await page.waitForURL(/#/);
-  assert.ok(await page.locator('#search-modal').isHidden());
+  await gone(page.locator('#search-modal'));
 
   // A graph flips, fills the screen and gives it back.
   const figure = page.locator('figure', { has: page.locator('#ecosystem-graph') });
@@ -172,12 +181,13 @@ async function table(browser, l, env) {
   await view.visit(`${l.prefix}c/`);
   const rows = page.locator('tbody tr');
   const total = Number(await page.locator('[data-found]').innerText());
-  assert.ok(total > 10 && await rows.count() === 10, 'the first page of the table');
+  assert.ok(total > 10, 'the first page of the table');
+  await count(rows, 10);
   await page.locator('[data-next]').click();
-  assert.equal(await rows.count(), Math.min(total - 10, 10));
+  await count(rows, Math.min(total - 10, 10));
   for (const order of ['ascending', 'descending']) {
     await page.locator('th button').first().click();
-    assert.equal(await page.locator('th[aria-sort]').first().getAttribute('aria-sort'), order);
+    await shown(page.locator(`th[aria-sort]:first-child[aria-sort=${order}]`));
   }
   const names = await rows.locator('th').allInnerTexts();
   assert.deepEqual(names, [...names].sort((a, b) => b.localeCompare(a, l.lang)));
@@ -187,13 +197,13 @@ async function table(browser, l, env) {
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill(l.query);
   await page.waitForFunction(() => location.search.includes('kind=script') && location.search.includes('q='));
-  assert.equal(await rows.count(), 1);
+  await count(rows, 1);
   await view.visit(`${l.prefix}c/${new URL(page.url()).search}&down`);
-  assert.equal(await rows.count(), 1, 'the address keeps the filters');
+  await count(rows, 1);
   await page.locator('#filter').fill('zzzz');
   await page.locator('section p[role=status]').waitFor();
   await page.locator('[data-clear]').click();
-  assert.equal(await rows.count(), 10);
+  await count(rows, 10);
   await accessible(page, `${l.lang} table`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `list-${l.lang}-desktop.png`), fullPage: true });
   await view.close(`${l.lang} table`);
@@ -237,7 +247,7 @@ async function phone(browser, l, env) {
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
   await page.locator('[data-collapse-toggle]').click();
-  assert.ok(await page.locator('#mega-button').isVisible(), 'the menu opens on a phone');
+  await shown(page.locator('#mega-button'));
 
   // The switch leads to the same page in the other language and is remembered.
   await view.visit(`${l.prefix}c/mcp-algoglyph/`);
