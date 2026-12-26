@@ -15,7 +15,8 @@
 //   GITHUB_SHA   the commit production must serve before the browser check (optional
 //                locally; when set, the script polls build.json until it matches)
 //   SHOTS        directory for the screenshots (default $RUNNER_TEMP/shots or ./shots)
-//   WAIT_SECONDS how long to wait for production to serve GITHUB_SHA (default 600)
+//   WAIT_SECONDS how long to wait for production to serve GITHUB_SHA (default 1800;
+//                GitHub Pages deploy->edge propagation to the runner can exceed 15 min)
 
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -24,7 +25,7 @@ import { join } from 'node:path';
 const BASE = (process.env.BASE_URL || 'https://korczis.github.io/weapon/').replace(/\/?$/, '/');
 const SHA = process.env.GITHUB_SHA || '';
 const SHOTS = process.env.SHOTS || join(process.env.RUNNER_TEMP || '.', 'shots');
-const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 900);
+const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 1800);
 const BUST = `?nocache=${SHA || Date.now()}`;
 
 const fail = (msg) => { console.error(`verify-production: FAIL — ${msg}`); process.exit(1); };
