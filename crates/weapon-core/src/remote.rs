@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 use crate::audit::Audit;
 use crate::capability::Danger;
 use crate::config::{Config, RemoteMcp};
+use crate::egress::{self, EgressPermit};
 
 const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
@@ -261,6 +262,36 @@ impl Hub {
     pub fn tools(&mut self, remote: &str) -> Result<Vec<Tool>, String> {
         Ok(self.remote(remote)?.tools.values().cloned().collect())
     }
+
+    /// Put packets on the wire through the scope gate (ADR 0001 §4). This is the
+    /// only path to an [`egress::is_egress_tool`] tool: the generic [`Caller::call`]
+    /// refuses them, and this method takes an [`EgressPermit`] by value, which only
+    /// [`egress::authorize`] can mint. The permit is re-checked against the request
+    /// resolved from the *actual* arguments, so a permit granted for a narrow scope
+    /// cannot be spent on wider targets (the confused-deputy closure).
+    pub fn emit(
+        &mut self,
+        remote: &str,
+        tool: &str,
+        args: &Value,
+        permit: EgressPermit,
+    ) -> Result<Value, String> {
+        if !egress::is_egress_tool(tool) {
+            return Err(format!(
+                "`{tool}` is not an egress tool; call it the ordinary way"
+            ));
+        }
+        // Still subject to orchestrate mode and the per-endpoint allowlist.
+        self.check(remote, tool)?;
+        let resolved = egress::resolve_request(args)?;
+        if &resolved != permit.request() {
+            return Err("the scope permit does not authorize these resolved targets".into());
+        }
+        let detail =
+            json!({ "remote": remote, "tool": tool, "args": args, "scope": permit.request() });
+        self.audit.record("remote.emit", &self.caller, detail);
+        self.remote(remote)?.call(tool, args)
+    }
 }
 
 impl Caller for Hub {
@@ -272,6 +303,11 @@ impl Caller for Hub {
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        if egress::is_egress_tool(tool) {
+            return Err(format!(
+                "`{tool}` emits packets; it is reachable only through the scope-gated emit path"
+            ));
+        }
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
         self.audit.record("remote.call", &self.caller, detail);
@@ -492,5 +528,137 @@ mod tests {
             content(&json!({ "content": [{ "text": "{\"a\":1}" }] })),
             json!({ "a": 1 })
         );
+    }
+
+    fn masscan_listing() -> Value {
+        json!({ "tools": [
+            { "name": "masscan_scan_start",
+              "annotations": { "readOnlyHint": false, "destructiveHint": true } },
+            { "name": "masscan_scan_plan", "annotations": { "readOnlyHint": true } }
+        ] })
+    }
+
+    /// A permit for exactly `args`, granted by a token that covers 192.0.2.0/24.
+    fn grant(args: &Value) -> EgressPermit {
+        let request = egress::resolve_request(args).unwrap();
+        let token = egress::ScopeToken {
+            ranges: vec![egress::Ipv4Range::parse("192.0.2.0/24").unwrap()],
+            rate_pps: 1000,
+            deadline_s: 60,
+            expires_at_s: 1_000,
+            nonce: "n-1".into(),
+        };
+        egress::authorize(&token, &request, 0).unwrap()
+    }
+
+    fn scan_args() -> Value {
+        json!({ "ranges": ["192.0.2.0/25"], "rate": 100, "deadline_s": 10, "nonce": "n-1" })
+    }
+
+    #[test]
+    fn the_generic_call_path_refuses_an_egress_tool() {
+        let mut replies = hello();
+        replies.push(reply(2, masscan_listing()));
+        let (url, seen) = server(replies);
+        let (mut hub, _) = hub(&url, &["masscan_scan_start"], "");
+        let err = hub
+            .call("m", "masscan_scan_start", &scan_args())
+            .unwrap_err();
+        assert!(err.contains("emits packets"), "{err}");
+        // Refused before the server is even contacted: nothing went out.
+        assert_eq!(seen.lock().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn emit_scans_only_with_a_matching_permit() {
+        let mut replies = hello();
+        replies.push(reply(2, masscan_listing()));
+        replies.push(reply(3, json!({ "structuredContent": { "job": "j-1" } })));
+        let (url, _) = server(replies);
+        let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
+        let args = scan_args();
+        let out = hub
+            .emit("m", "masscan_scan_start", &args, grant(&args))
+            .unwrap();
+        assert_eq!(out, json!({ "job": "j-1" }));
+        let audit = std::fs::read_to_string(audit).unwrap();
+        assert!(audit.contains("remote.emit") && audit.contains("scope"));
+    }
+
+    #[test]
+    fn emit_refuses_wrong_tool_mismatched_permit_and_unresolvable_args() {
+        let mut replies = hello();
+        replies.push(reply(2, masscan_listing()));
+        let (url, seen) = server(replies);
+        let (mut hub, _) = hub(&url, &["masscan_scan_start"], "");
+        let args = scan_args();
+        // A non-egress tool is refused before the server is even touched.
+        let plan = hub
+            .emit("m", "masscan_scan_plan", &args, grant(&args))
+            .unwrap_err();
+        assert!(plan.contains("not an egress tool"), "{plan}");
+        // A permit granted for other targets does not authorize these.
+        let narrow =
+            json!({ "ranges": ["192.0.2.0/30"], "rate": 100, "deadline_s": 10, "nonce": "n-1" });
+        let mism = hub
+            .emit("m", "masscan_scan_start", &args, grant(&narrow))
+            .unwrap_err();
+        assert!(mism.contains("does not authorize"), "{mism}");
+        // Arguments that will not resolve fail closed, after the allowlist check.
+        let bad = json!({ "rate": 1, "deadline_s": 1, "nonce": "n-1" });
+        let unres = hub
+            .emit("m", "masscan_scan_start", &bad, grant(&args))
+            .unwrap_err();
+        assert!(unres.contains("no `ranges`"), "{unres}");
+        // Nothing but the handshake and listing ever reached the server.
+        assert_eq!(seen.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn emit_still_honours_the_allowlist_and_orchestrate_mode() {
+        let mut replies = hello();
+        replies.push(reply(2, masscan_listing()));
+        let (url, _) = server(replies);
+        let (mut hub, _) = hub(&url, &[], ""); // the scan tool is NOT allowed
+        let args = scan_args();
+        let blocked = hub
+            .emit("m", "masscan_scan_start", &args, grant(&args))
+            .unwrap_err();
+        assert!(blocked.contains("not in `allow`"), "{blocked}");
+        hub.orchestrate = false;
+        let off = hub
+            .emit("m", "masscan_scan_start", &args, grant(&args))
+            .unwrap_err();
+        assert!(off.contains("disabled"), "{off}");
+    }
+
+    #[test]
+    fn an_egress_tool_reaches_the_wire_only_through_the_scope_gate() {
+        // ADR 0001 §4 static guarantee. The generic path refuses egress tools,
+        // and the permit's one constructor lives in egress.rs, so no caller can
+        // emit without authorize() running on the resolved request.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let remote = std::fs::read_to_string(dir.join("remote.rs")).unwrap();
+        assert!(remote.contains("if egress::is_egress_tool(tool)"));
+        // The permit is constructed only inside authorize, which wraps it in an
+        // Ok(...). Build the needle from parts so this test's own source never
+        // contains it, and so a bare return-type mention does not false-match.
+        let ctor = ["Ok(", "EgressPermit"].join("");
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            if name == "egress.rs" {
+                assert!(text.contains(&ctor), "egress.rs must construct the permit");
+            } else {
+                assert!(
+                    !text.contains(&ctor),
+                    "{name} constructs the permit outside egress.rs"
+                );
+            }
+        }
     }
 }
