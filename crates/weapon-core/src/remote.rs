@@ -382,10 +382,8 @@ impl Hub {
         permit.covers(&plan)?;
         match answer.pointer(&tools.answer.refusal) {
             Some(Value::Null) => Ok(plan),
-            why => Err(format!(
-                "{remote} would refuse: {}",
-                why.unwrap_or(&Value::Null)
-            )),
+            Some(Value::String(why)) => Err(format!("{remote} would refuse: {why}")),
+            why => Err(format!("{remote} would refuse: {why:?}")),
         }
     }
 

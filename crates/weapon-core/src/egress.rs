@@ -20,6 +20,7 @@
 //! is what the type-level chokepoint and its negative tests guarantee.
 
 use serde::{Deserialize, Serialize};
+use std::net::Ipv4Addr;
 
 /// A closed, inclusive IPv4 range, as a pair of host-order `u32`s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,11 +138,8 @@ impl std::fmt::Display for Denied {
             Denied::Expired => write!(f, "the scope token has expired"),
             Denied::NonceMismatch => write!(f, "the scope token is for a different request"),
             Denied::OutOfScope { range } => {
-                write!(
-                    f,
-                    "range {}-{} is outside the granted scope",
-                    range.start, range.end
-                )
+                let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
+                write!(f, "{first}-{last} is outside the granted scope")
             }
             Denied::RateExceeded { requested, ceiling } => {
                 write!(f, "rate {requested} pps is over the ceiling of {ceiling}")
@@ -332,13 +330,13 @@ mod tests {
 
     #[test]
     fn denied_messages_name_the_cause() {
-        let stray = Ipv4Range { start: 1, end: 2 };
+        let stray = Ipv4Range::parse("192.0.2.9").unwrap();
         for (d, needle) in [
             (Denied::Expired, "expired"),
             (Denied::NonceMismatch, "different request"),
             (
                 Denied::OutOfScope { range: stray },
-                "outside the granted scope",
+                "192.0.2.9-192.0.2.9 is outside the granted scope",
             ),
             (
                 Denied::RateExceeded {

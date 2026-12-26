@@ -22,12 +22,15 @@
     return [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
   }
 
-  // remote.rs, danger_of and Remote::permitted.
-  function permission({ read_only, destructive, allowed }) {
+  // remote.rs, danger_of, effect_of and runs.
+  function permission({ read_only, destructive, open_world, allowed }) {
     let danger = 'high';
     if (read_only === 'true') danger = 'low';
     else if (destructive === 'false') danger = 'medium';
-    return { danger, permitted: danger === 'low' || allowed };
+    let effect = 'emit';
+    if (read_only === 'true') effect = 'read';
+    else if (open_world === 'false') effect = 'change';
+    return { danger, effect, permitted: effect === 'read' || (effect === 'change' && allowed) };
   }
 
   // mcp.rs, run and handle: the reply to one line, or null.
@@ -211,7 +214,7 @@
         };
       },
     }),
-    permissionLab: lab({ read_only: '', destructive: '', allowed: false }, {
+    permissionLab: lab({ read_only: '', destructive: '', open_world: '', allowed: false }, {
       get answer() { return permission(this); },
     }),
     rpcLab: lab({ line: EXAMPLES.ping }, {

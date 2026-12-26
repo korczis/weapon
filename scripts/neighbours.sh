@@ -20,10 +20,17 @@ if [ -z "${WEAPON_MASSCAND:-}" ]; then
 fi
 if [ -z "${WEAPON_WAVEGLASS:-}" ]; then
     source_of waveglass
+    # waveglass follows the current stable Rust, weapon and masscan pin theirs.
+    export RUSTUP_TOOLCHAIN="${WEAPON_WAVEGLASS_RUST:-stable}"
     cargo build --release --locked --manifest-path external/waveglass/native/server/Cargo.toml
     export WEAPON_WAVEGLASS="$root/external/waveglass/native/server/target/release/waveglass"
     export WEAPON_WAVEGLASS_CONTRACT="$root/external/waveglass/server/mcp.json"
+    cargo rustc --release --locked --manifest-path external/waveglass/native/survey/Cargo.toml \
+        --lib --crate-type cdylib --target wasm32-unknown-unknown
+    export WEAPON_WAVEGLASS_SURVEY="$root/external/waveglass/native/survey/target/wasm32-unknown-unknown/release/survey.wasm"
+    unset RUSTUP_TOOLCHAIN
 fi
 : "${WEAPON_WAVEGLASS_CONTRACT:?names the server/mcp.json of that waveglass}"
+: "${WEAPON_WAVEGLASS_SURVEY:?names its survey.wasm}"
 
 cargo test --locked -p weapon-core --test neighbours -- --ignored "$@"

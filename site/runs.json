@@ -1,0 +1,111 @@
+{
+  "engagement": {
+    "exclude": [
+      "192.0.2.4/30"
+    ],
+    "expires": "2999-01-01T00:00:00Z",
+    "ports": "80,443,U:53",
+    "rate": 100,
+    "reference": "letter 7",
+    "seconds": 30,
+    "targets": [
+      "192.0.2.0/24",
+      "198.51.100.0/24"
+    ]
+  },
+  "runs": [
+    {
+      "action": {
+        "exclude": [],
+        "offline": true,
+        "ports": "80,443",
+        "rate": 100,
+        "seconds": 20,
+        "targets": [
+          "192.0.2.0/28"
+        ]
+      },
+      "end": {
+        "probes": 24,
+        "state": "succeeded"
+      },
+      "id": "agreed",
+      "plan": {
+        "ports": "80,443",
+        "probes": "24",
+        "ranges": [
+          "192.0.2.0/30",
+          "192.0.2.8/29"
+        ]
+      }
+    },
+    {
+      "action": {
+        "exclude": [],
+        "offline": true,
+        "ports": "80,443",
+        "rate": 100,
+        "seconds": 20,
+        "targets": [
+          "203.0.113.0/28"
+        ]
+      },
+      "id": "network",
+      "refused": {
+        "by": "weapon",
+        "why": "203.0.113.0-203.0.113.15 is outside the granted scope"
+      }
+    },
+    {
+      "action": {
+        "exclude": [],
+        "offline": true,
+        "ports": "22,80",
+        "rate": 100,
+        "seconds": 20,
+        "targets": [
+          "192.0.2.0/28"
+        ]
+      },
+      "id": "port",
+      "refused": {
+        "by": "weapon",
+        "why": "ports 22,80 are not all within 80,443,U:53"
+      }
+    },
+    {
+      "action": {
+        "exclude": [],
+        "offline": true,
+        "ports": "80,443",
+        "rate": 5000,
+        "seconds": 20,
+        "targets": [
+          "192.0.2.0/28"
+        ]
+      },
+      "id": "rate",
+      "refused": {
+        "by": "weapon",
+        "why": "rate 5000 pps is over the ceiling of 100"
+      }
+    },
+    {
+      "action": {
+        "exclude": [],
+        "offline": true,
+        "ports": "80,443",
+        "rate": 100,
+        "seconds": 20,
+        "targets": [
+          "198.51.100.0/28"
+        ]
+      },
+      "id": "scanner",
+      "refused": {
+        "by": "masscan",
+        "why": "masscan would refuse: outside the scope the operator allows with --allow"
+      }
+    }
+  ]
+}

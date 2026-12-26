@@ -98,4 +98,43 @@ theorem out_of_scope_refused (t : Token) (r : Request) (now : Nat)
   obtain ⟨g, hg, hin⟩ := hp.2.2.2.2.2 rng hmem
   exact hout g hg hin
 
+/-! ## The scanner's plan (`Permit::covers`)
+
+  After the decision the scanner says what it understood. weapon goes on only when every planned
+  range lies in a permitted one and meets no excluded one. -/
+
+/-- Two closed ranges share an address. -/
+def meets (a b : Range) : Prop := a.1 ≤ b.2 ∧ b.1 ≤ a.2
+
+/-- An address lies in a range. -/
+def holds (r : Range) (x : Nat) : Prop := r.1 ≤ x ∧ x ≤ r.2
+
+/-- The comparison of a plan, ranges only. -/
+def covers (scope excluded planned : List Range) : Prop :=
+  (∀ p ∈ planned, ∃ g ∈ scope, within p g) ∧ (∀ p ∈ planned, ∀ e ∈ excluded, ¬ meets p e)
+
+/-- An address the scanner plans was permitted. -/
+theorem planned_address_permitted (scope excluded planned : List Range)
+    (h : covers scope excluded planned) (p : Range) (hp : p ∈ planned) (x : Nat)
+    (hx : holds p x) : ∃ g ∈ scope, holds g x := by
+  obtain ⟨g, hg, hin⟩ := h.1 p hp
+  exact ⟨g, hg, Nat.le_trans hin.1 hx.1, Nat.le_trans hx.2 hin.2⟩
+
+/-- An excluded address is never planned. -/
+theorem excluded_address_unplanned (scope excluded planned : List Range)
+    (h : covers scope excluded planned) (e : Range) (he : e ∈ excluded) (x : Nat)
+    (hx : holds e x) : ∀ p ∈ planned, ¬ holds p x := by
+  intro p hp hpx
+  exact h.2 p hp e he ⟨Nat.le_trans hpx.1 hx.2, Nat.le_trans hx.1 hpx.2⟩
+
+/-- Permission is transitive: a plan inside the request, and the request inside the engagement,
+    puts every planned address inside the engagement. -/
+theorem plan_stays_in_engagement (t : Token) (r : Request) (now : Nat)
+    (excluded planned : List Range) (hp : permits t r now)
+    (hc : covers r.ranges excluded planned) (p : Range) (hm : p ∈ planned) (x : Nat)
+    (hx : holds p x) : ∃ g ∈ t.ranges, holds g x := by
+  obtain ⟨a, ha, hax⟩ := planned_address_permitted r.ranges excluded planned hc p hm x hx
+  obtain ⟨g, hg, hin⟩ := hp.2.2.2.2.2 a ha
+  exact ⟨g, hg, Nat.le_trans hin.1 hax.1, Nat.le_trans hax.2 hin.2⟩
+
 end Weapon

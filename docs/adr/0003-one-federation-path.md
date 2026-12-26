@@ -73,6 +73,15 @@ libraries, Rhai or config); every surface is derived from one registry, as Major
 9. **Compiled on purpose:** the grant, the permit, the comparison, the pin check and the audit.
    Configuration can narrow them and never loosen them.
 
+## State on 2026-12-27
+
+Built: 1, 2, 3 (without the pin's re-reading), 5, 6 and the lock-free half of 8, for the command line.
+Also built, at the owner's order that the libraries be integrated too: a library of a neighbour is a
+WebAssembly module that imports nothing, pinned by its hash (`library.rs`). waveglass's survey runs
+this way. Not built: the pin of a server's contract (4), `scan` and `library` on HTTP, MCP and Rhai (7).
+Measured on the way: in `offline` mode masscan admits a range outside its own scope, since nothing is
+sent, so `admitted` is never read as scope.
+
 ## Proof and tests
 
 - Lean: a permit exists only for an action inside a live engagement; a planned range outside it is

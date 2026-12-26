@@ -15,6 +15,7 @@ pub mod egress;
 pub mod engagement;
 pub mod federation;
 pub mod guard;
+pub mod library;
 pub mod masscan;
 pub mod observation;
 pub mod plugin;

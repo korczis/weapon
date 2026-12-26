@@ -455,10 +455,13 @@ const LABS = {
     await green(page, '[data-answer]');
     await page.locator('#lab-read_only').selectOption('');
     await page.locator('#lab [type=checkbox]').check();
+    await red(page, '[data-answer]');
+    await page.locator('#lab-open_world').selectOption('false');
     await green(page, '[data-answer]');
+    await page.locator('#lab-open_world').selectOption('');
     // The setting is in the address, and a reload keeps it.
     await page.waitForFunction(() => location.search === '?allowed=true');
-    await view.visit(`${path}?allowed=true`);
+    await view.visit(`${path}?allowed=true&open_world=false`);
     await green(page, '[data-answer]');
   },
   async rpc(page) {

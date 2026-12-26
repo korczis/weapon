@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::library::LibraryEntry;
 use crate::remote::Effect;
 
 /// Which exposure modes the server offers.
@@ -129,6 +130,9 @@ pub struct Config {
     pub root: PathBuf,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
     pub engagement: PathBuf,
+    /// Libraries of other projects, loaded when they are first asked.
+    #[serde(rename = "library")]
+    pub libraries: Vec<LibraryEntry>,
     /// Directory holding vendored submodules (scanned in addition to `root`).
     pub modules_dir: PathBuf,
     /// HTTP bind address. Keep it on loopback unless you know what you are doing.
@@ -159,6 +163,7 @@ impl Default for Config {
         Self {
             root: home_dir().join("dev"),
             engagement: PathBuf::new(),
+            libraries: Vec::new(),
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),

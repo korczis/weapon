@@ -5,6 +5,7 @@
 //! `scripts/neighbours.sh` finds or builds the programs, names them in the environment and runs
 //! this. The tests are marked ignored so that a plain `cargo test` says it left them out.
 
+use std::collections::BTreeSet;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -15,6 +16,7 @@ use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 use weapon_core::config::{Config, RemoteMcp};
 use weapon_core::engagement::{Action, Engagement};
+use weapon_core::library::{hash, Library, LibraryEntry};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 struct Neighbour {
@@ -261,4 +263,134 @@ fn a_neighbour_that_dies_is_an_error_and_the_other_goes_on() {
     assert!(gone.scan("masscan", permit).is_err());
     assert!(!dead.audit().contains("remote.emit"));
     assert!(alive.tools("waveglass").unwrap().len() > 10);
+}
+
+/// waveglass's own memory of the air, run inside weapon and fed by waveglass's own radio.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn the_library_of_waveglass_remembers_what_its_radio_showed() {
+    let path =
+        PathBuf::from(std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh"));
+    let entry: LibraryEntry = serde_json::from_value(json!({
+        "name": "survey", "path": path, "entry": "wg_call",
+        "sha256": hash(&std::fs::read(&path).unwrap()),
+        "begin": { "op": "begin", "bands": [{ "label": "FM", "width": 220_000, "step": 100_000,
+            "parts": [{ "from": 87.5, "to": 108, "name": "Radio" }] }] },
+    }))
+    .unwrap();
+    let mut survey = Library::open(&entry).unwrap();
+    let (_radio, mut hub) = waveglass();
+    let end = Instant::now() + Duration::from_secs(60);
+    let mut seen = 0;
+    while seen < 5 {
+        assert!(Instant::now() < end, "the radio showed {seen} frames");
+        if let Ok(told) = hub.call("waveglass", "spectrum", &json!({ "points": 1024 })) {
+            let at = f64::from(seen);
+            // The tool tells people MHz; the library wants the radio's own frame, in Hz.
+            let hz = |v: &Value| v.as_f64().unwrap() * 1e6;
+            let peaks: Vec<Value> = told["peaks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| json!({ "hz": hz(&p["mhz"]), "db": p["dbfs"], "name": p["station"] }))
+                .collect();
+            let frame = json!({ "t": at, "freq": hz(&told["centre_mhz"]), "rate": hz(&told["span_mhz"]),
+                "floor": told["floor_dbfs"], "db": told["db"], "peaks": peaks });
+            survey
+                .call(&json!({ "op": "see", "frame": frame, "here": at }))
+                .unwrap();
+            seen += 1;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let told = survey
+        .call(&json!({ "op": "ask", "question": "emissions", "args": {}, "here": 5.0 }))
+        .unwrap();
+    // The library inside weapon and the server beside it found the same stations, to 10 kHz.
+    let served = hub
+        .call("waveglass", "emissions", &json!({ "seconds": 3 }))
+        .unwrap();
+    let stations = |told: &Value| -> BTreeSet<i64> {
+        let all = told["emissions"].as_array().unwrap().iter();
+        all.map(|e| (e["mhz"].as_f64().unwrap() * 100.0).round() as i64)
+            .collect()
+    };
+    let (ours, theirs) = (stations(&told), stations(&served));
+    assert!(ours.intersection(&theirs).count() >= 2, "{told}\n{served}");
+    let wrong = survey.call(&json!({ "op": "ask", "question": "transmit", "args": {} }));
+    assert!(wrong.is_err());
+}
+
+/// The landing shows these runs. `WEAPON_RECORD=1` writes them; otherwise the committed record
+/// must still be what the real scanner does.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn the_recorded_runs_are_what_happens() {
+    let (_server, mut hub) = masscan();
+    let engagement = json!({
+        "reference": "letter 7", "targets": ["192.0.2.0/24", "198.51.100.0/24"],
+        "exclude": ["192.0.2.4/30"], "ports": "80,443,U:53", "rate": 100, "seconds": 30,
+        "expires": "2999-01-01T00:00:00Z",
+    });
+    let granted: Engagement = serde_json::from_value(engagement.clone()).unwrap();
+    let mut runs = Vec::new();
+    for (id, target, ports, rate) in [
+        ("agreed", "192.0.2.0/28", "80,443", 100),
+        ("network", "203.0.113.0/28", "80,443", 100),
+        ("port", "192.0.2.0/28", "22,80", 100),
+        ("rate", "192.0.2.0/28", "80,443", 5000),
+        ("scanner", "198.51.100.0/28", "80,443", 100),
+    ] {
+        let mut asked = action(target);
+        asked.ports = ports.into();
+        asked.rate = rate;
+        let mut run = json!({ "id": id, "action": asked });
+        // masscan judges its own scope only for a scan that would transmit, so that case asks
+        // for the plan alone.
+        asked.offline = id != "scanner";
+        let outcome = granted
+            .permit(asked, Utc::now())
+            .map_err(|e| ("weapon", e))
+            .and_then(|p| {
+                if id == "scanner" {
+                    hub.plan("masscan", &p)
+                        .map(|_| json!({}))
+                        .map_err(|e| ("masscan", e))
+                } else {
+                    hub.scan("masscan", p).map_err(|e| ("masscan", e))
+                }
+            });
+        match outcome {
+            Err((by, why)) => run["refused"] = json!({ "by": by, "why": why }),
+            Ok(job) => {
+                run["plan"] = json!({ "ranges": job["plan"]["ranges"], "ports": job["plan"]["ports"],
+                    "probes": job["plan"]["probes"] });
+                let read = |cursor| {
+                    let id = job["id"].as_str().unwrap();
+                    weapon_core::masscan::page(&mut hub, "masscan", id, cursor)
+                };
+                weapon_core::masscan::follow("masscan", job["id"].as_str().unwrap(), read, |_| ())
+                    .unwrap();
+                let end = hub
+                    .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
+                    .unwrap();
+                run["end"] = json!({ "state": end["state"], "probes": end["progress"]["sent"] });
+            }
+        }
+        runs.push(run);
+    }
+    let version = hub
+        .call("masscan", "masscan_system_version", &json!({}))
+        .unwrap();
+    let told = json!({ "engagement": engagement, "runs": runs });
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/runs.json");
+    if std::env::var_os("WEAPON_RECORD").is_some() {
+        std::fs::write(path, serde_json::to_string_pretty(&told).unwrap() + "\n").unwrap();
+        println!("{version}");
+    }
+    let kept: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(
+        kept, told,
+        "record again with WEAPON_RECORD=1 scripts/neighbours.sh"
+    );
 }
