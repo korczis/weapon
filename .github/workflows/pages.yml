@@ -112,8 +112,13 @@ jobs:
         run: |
           DIR="${{ runner.temp }}/pwinstall"
           mkdir -p "$DIR"
+          # Isolate from the machine's ~/.npmrc private mirror with TWO EMPTY config files.
+          # npm 11 refuses `--userconfig /dev/null --globalconfig /dev/null` ("double-loading
+          # config /dev/null as global, previously loaded as user"); the paths must be distinct.
+          : > "$DIR/.npmrc-user"
+          : > "$DIR/.npmrc-global"
           ( cd "$DIR" && npm init -y >/dev/null 2>&1 && npm install --no-audit --no-fund \
-              --userconfig /dev/null --globalconfig /dev/null \
+              --userconfig "$DIR/.npmrc-user" --globalconfig "$DIR/.npmrc-global" \
               --registry https://registry.npmjs.org playwright-core@1.63.0 )
           mkdir -p node_modules
           ln -sfn "$DIR/node_modules/playwright-core" node_modules/playwright-core
