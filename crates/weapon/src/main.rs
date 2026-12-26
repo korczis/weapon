@@ -12,7 +12,11 @@ use clap::{Parser, Subcommand};
 use weapon_core::{Config, Registry};
 
 #[derive(Parser, Debug)]
-#[command(name = "weapon", version, about = "Weaponize a dev workspace over MCP and Swagger")]
+#[command(
+    name = "weapon",
+    version,
+    about = "Weaponize a dev workspace over MCP and Swagger"
+)]
 struct Cli {
     /// Path to a TOML config file.
     #[arg(long, global = true, env = "WEAPON_CONFIG")]
@@ -80,7 +84,10 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::List { query } => {
             let reg = Registry::discover(&cfg);
-            let filter = weapon_core::registry::Filter { query, ..Default::default() };
+            let filter = weapon_core::registry::Filter {
+                query,
+                ..Default::default()
+            };
             for c in reg.list(&filter) {
                 println!("{:<40}  {:<12}  {}", c.id, format!("{:?}", c.kind), c.name);
             }
@@ -106,7 +113,10 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Mcp => {
             let state = app::AppState::new(cfg);
-            tracing::info!(capabilities = state.registry().await.len(), "MCP stdio ready");
+            tracing::info!(
+                capabilities = state.registry().await.len(),
+                "MCP stdio ready"
+            );
             mcp::run(state, tokio::io::stdin(), tokio::io::stdout()).await?;
         }
     }

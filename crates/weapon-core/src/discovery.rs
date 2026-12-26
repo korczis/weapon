@@ -14,15 +14,28 @@ use crate::capability::{slug, Capability, CapabilityKind, Danger, Invocation};
 use crate::config::Config;
 
 const SKIP_DIRS: &[&str] = &[
-    ".git", "target", "_build", "node_modules", ".direnv", ".venv", "dist",
-    ".next", ".cache", "vendor", ".weapon", "deps", "osint-stack",
+    ".git",
+    "target",
+    "_build",
+    "node_modules",
+    ".direnv",
+    ".venv",
+    "dist",
+    ".next",
+    ".cache",
+    "vendor",
+    ".weapon",
+    "deps",
+    "osint-stack",
 ];
 
 fn recipe_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     // A just recipe header: optional `@`, a name, optional parameters, then `:`
     // not followed by `=` (which would be an assignment).
-    RE.get_or_init(|| Regex::new(r"^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])").unwrap())
+    RE.get_or_init(|| {
+        Regex::new(r"^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])").unwrap()
+    })
 }
 
 /// Scan the configured root and modules directory for capabilities.
@@ -31,15 +44,13 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
     scan_tree(&cfg.root, cfg.max_depth, None, &mut caps);
 
     let modules_root = cfg.root.join(&cfg.modules_dir);
-    if modules_root.is_dir() {
-        if let Ok(entries) = std::fs::read_dir(&modules_root) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    let module = path.file_name().map(|n| n.to_string_lossy().into_owned());
-                    scan_tree(&path, cfg.max_depth, module, &mut caps);
-                }
-            }
+    // Without a modules directory there is nothing to walk.
+    let modules = std::fs::read_dir(&modules_root).into_iter().flatten();
+    for entry in modules.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            let module = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            scan_tree(&path, cfg.max_depth, module, &mut caps);
         }
     }
 
@@ -47,7 +58,9 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
     discover_rhai(&cfg.root.join(&cfg.rhai_dir), &mut caps);
 
     // Native plugins (.so/.dll/.dylib) contribute capabilities via the C ABI.
-    caps.extend(crate::plugin_ffi::load_dir(&cfg.root.join(&cfg.plugins_dir)));
+    caps.extend(crate::plugin_ffi::load_dir(
+        &cfg.root.join(&cfg.plugins_dir),
+    ));
 
     dedupe(&mut caps);
     caps
@@ -64,7 +77,10 @@ fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) {
         if path.extension().and_then(|e| e.to_str()) != Some("rhai") {
             continue;
         }
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("pipeline");
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("pipeline");
         out.push(Capability {
             id: slug(&["rhai", stem]),
             kind: CapabilityKind::RhaiPipeline,
@@ -92,9 +108,7 @@ fn scan_tree(root: &Path, max_depth: usize, module: Option<String>, out: &mut Ve
             None => continue,
         };
         match fname {
-            "justfile" | "Justfile" | ".justfile" => {
-                discover_just(path, module.as_deref(), out)
-            }
+            "justfile" | "Justfile" | ".justfile" => discover_just(path, module.as_deref(), out),
             "Cargo.toml" => discover_cargo(path, module.as_deref(), out),
             _ => {
                 if is_script(fname) && in_scripts_dir(path) {
@@ -121,7 +135,10 @@ fn is_script(fname: &str) -> bool {
 
 fn in_scripts_dir(path: &Path) -> bool {
     path.components().any(|c| {
-        matches!(c.as_os_str().to_str(), Some("scripts") | Some("bin") | Some("tools"))
+        matches!(
+            c.as_os_str().to_str(),
+            Some("scripts") | Some("bin") | Some("tools")
+        )
     })
 }
 
@@ -215,7 +232,13 @@ fn discover_cargo(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) 
             danger: Danger::Medium,
             invocation: Some(Invocation {
                 program: "cargo".into(),
-                args: vec!["run".into(), "--quiet".into(), "--bin".into(), bin, "--".into()],
+                args: vec![
+                    "run".into(),
+                    "--quiet".into(),
+                    "--bin".into(),
+                    bin,
+                    "--".into(),
+                ],
                 cwd: dir.clone(),
             }),
         });
@@ -223,8 +246,14 @@ fn discover_cargo(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) 
 }
 
 fn discover_script(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
-    let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("script");
-    let ext = Path::new(fname).extension().and_then(|e| e.to_str()).unwrap_or("");
+    let fname = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("script");
+    let ext = Path::new(fname)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
     let program = match ext {
         "mjs" | "js" => "node",
         _ => "bash",
@@ -260,7 +289,11 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("weapon-disc-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "weapon-disc-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -288,7 +321,11 @@ mod tests {
         let dir = scratch();
         let crate_dir = dir.join("mytool");
         fs::create_dir_all(crate_dir.join("src")).unwrap();
-        fs::write(crate_dir.join("Cargo.toml"), "[package]\nname = \"mytool\"\nversion = \"0.1.0\"\n").unwrap();
+        fs::write(
+            crate_dir.join("Cargo.toml"),
+            "[package]\nname = \"mytool\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
         fs::write(crate_dir.join("src/main.rs"), "fn main() {}\n").unwrap();
         let mut caps = Vec::new();
         discover_cargo(&crate_dir.join("Cargo.toml"), None, &mut caps);
@@ -311,7 +348,11 @@ mod tests {
         let dir = scratch();
         fs::create_dir_all(dir.join("proj")).unwrap();
         fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();
-        let cfg = Config { root: dir.clone(), max_depth: 4, ..Config::default() };
+        let cfg = Config {
+            root: dir.clone(),
+            max_depth: 4,
+            ..Config::default()
+        };
         let caps = discover(&cfg);
         assert!(caps.iter().any(|c| c.name == "serve"));
     }
@@ -348,6 +389,64 @@ mod tests {
             ..Config::default()
         };
         let caps = discover(&cfg);
-        assert!(caps.iter().any(|c| c.kind == CapabilityKind::RhaiPipeline && c.name == "hello"));
+        assert!(caps
+            .iter()
+            .any(|c| c.kind == CapabilityKind::RhaiPipeline && c.name == "hello"));
+    }
+
+    #[test]
+    fn scripts_binaries_and_modules_are_found() {
+        let dir = scratch();
+        let write = |path: &str, text: &str| {
+            let path = dir.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        write("scripts/run.sh", "echo hi\n");
+        write("scripts/page.mjs", "");
+        write("scripts/notes.txt", "");
+        write("notes/run.js", "");
+        write(
+            "app/Cargo.toml",
+            "[package]\nname = \"app\"\n[[bin]]\nname = \"one\"\n[[bin]]\npath = \"x.rs\"\n",
+        );
+        write("mods/tool/justfile", "scan:\n\techo hi\n");
+        write("mods/README.md", "");
+        let cfg = Config {
+            root: dir.clone(),
+            modules_dir: PathBuf::from("mods"),
+            ..Config::default()
+        };
+        let caps = discover(&cfg);
+        let program = |name: &str| {
+            let cap = caps.iter().find(|c| c.name == name)?;
+            Some(cap.invocation.as_ref()?.program.clone())
+        };
+        assert_eq!(program("run.sh").as_deref(), Some("bash"));
+        assert_eq!(program("page.mjs").as_deref(), Some("node"));
+        assert_eq!(program("one").as_deref(), Some("cargo"));
+        assert_eq!(program("notes.txt"), None);
+        assert_eq!(program("run.js"), None);
+        assert!(caps.iter().any(|c| c.module.as_deref() == Some("tool")));
+    }
+
+    #[test]
+    fn unreadable_and_invalid_files_yield_nothing() {
+        let dir = scratch();
+        fs::write(dir.join("Cargo.toml"), "not toml [").unwrap();
+        fs::write(dir.join("justfile"), "import:\n").unwrap();
+        let mut caps = Vec::new();
+        discover_cargo(&dir.join("Cargo.toml"), None, &mut caps);
+        discover_cargo(&dir.join("absent.toml"), None, &mut caps);
+        discover_just(&dir.join("justfile"), None, &mut caps);
+        discover_just(&dir.join("absent"), None, &mut caps);
+        // The path "." has no file name.
+        scan_tree(Path::new("."), 0, None, &mut caps);
+        assert!(caps.is_empty());
+    }
+
+    #[test]
+    fn a_file_without_a_named_directory_is_labelled_root() {
+        assert_eq!(rel_label(Path::new("justfile")), "root");
     }
 }

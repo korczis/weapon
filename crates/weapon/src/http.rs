@@ -105,25 +105,36 @@ async fn list_caps(
     Json(state.list_json(filter).await)
 }
 
-async fn describe_cap(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
+async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.describe_json(&id).await {
         Some(v) => (StatusCode::OK, Json(v)),
-        None => (StatusCode::NOT_FOUND, Json(json!({ "error": format!("unknown capability: {id}") }))),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("unknown capability: {id}") })),
+        ),
     }
 }
 
 async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
-    let id = body.get("id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    let id = body
+        .get("id")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
     if id.is_empty() {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing id" })));
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "missing id" })),
+        );
     }
     let args = body
         .get("args")
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     match state.invoke(id, args, "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
@@ -132,9 +143,16 @@ async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl 
 }
 
 async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
-    let script = body.get("script").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    let script = body
+        .get("script")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
     if script.is_empty() {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing script" })));
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "missing script" })),
+        );
     }
     match state.rhai(script, "http").await {
         Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
@@ -147,11 +165,21 @@ async fn exec(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> impl IntoResponse {
-    let command = body.get("command").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    let command = body
+        .get("command")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
     if command.is_empty() {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "missing command" })));
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "missing command" })),
+        );
     }
-    let token = headers.get("x-weapon-token").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let token = headers
+        .get("x-weapon-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
     match state.exec(command, token, "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (StatusCode::FORBIDDEN, Json(json!({ "error": e }))),
@@ -166,11 +194,20 @@ mod tests {
     use tower::ServiceExt;
 
     fn test_state() -> AppState {
-        let dir = std::env::temp_dir().join(format!("weapon-http-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "weapon-http-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("proj")).unwrap();
         std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();
-        AppState::new(Config { root: dir, ..Config::default() })
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
+        AppState::new(Config {
+            root: dir,
+            ..Config::default()
+        })
     }
 
     async fn get(state: AppState, uri: &str) -> (StatusCode, Value) {
@@ -179,13 +216,23 @@ mod tests {
             .await
             .unwrap();
         let status = resp.status();
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let val = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         (status, val)
     }
 
-    async fn post(state: AppState, uri: &str, body: Value, token: Option<&str>) -> (StatusCode, Value) {
-        let mut req = Request::builder().method("POST").uri(uri).header("content-type", "application/json");
+    async fn post(
+        state: AppState,
+        uri: &str,
+        body: Value,
+        token: Option<&str>,
+    ) -> (StatusCode, Value) {
+        let mut req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header("content-type", "application/json");
         if let Some(t) = token {
             req = req.header("x-weapon-token", t);
         }
@@ -194,8 +241,13 @@ mod tests {
             .await
             .unwrap();
         let status = resp.status();
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     #[tokio::test]
@@ -212,7 +264,12 @@ mod tests {
         assert_eq!(body["name"], "weapon");
 
         let resp = router(test_state())
-            .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/healthz")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -222,7 +279,12 @@ mod tests {
         assert_eq!(doc["openapi"], "3.0.3");
 
         let resp = router(test_state())
-            .oneshot(Request::builder().uri("/swagger").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/swagger")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -232,7 +294,10 @@ mod tests {
     async fn capabilities_list_describe_and_404() {
         let (st, arr) = get(test_state(), "/capabilities?query=serve&kind=just").await;
         assert_eq!(st, StatusCode::OK);
-        let id = arr.as_array().unwrap()[0]["id"].as_str().unwrap().to_string();
+        let id = arr.as_array().unwrap()[0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
 
         let (st, cap) = get(test_state(), &format!("/capabilities/{id}")).await;
         assert_eq!(st, StatusCode::OK);
@@ -269,7 +334,13 @@ mod tests {
     async fn exec_forbidden_without_token() {
         let (st, _b) = post(test_state(), "/exec", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST); // missing command
-        let (st, _b) = post(test_state(), "/exec", json!({"command":"echo x"}), Some("wrong")).await;
+        let (st, _b) = post(
+            test_state(),
+            "/exec",
+            json!({"command":"echo x"}),
+            Some("wrong"),
+        )
+        .await;
         assert_eq!(st, StatusCode::FORBIDDEN); // exec disabled
     }
 
@@ -279,7 +350,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("weapon-serve-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let cfg = Config { root: dir, ..Config::default() };
+        let cfg = Config {
+            root: dir,
+            ..Config::default()
+        };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (tx, rx) = tokio::sync::oneshot::channel::<()>();
@@ -317,7 +391,35 @@ mod tests {
             }],
             ..Config::default()
         };
-        let (st, _b) = post(AppState::new(cfg), "/invoke", json!({"id":"mcp-majordomus"}), None).await;
+        let (st, _b) = post(
+            AppState::new(cfg),
+            "/invoke",
+            json!({"id":"mcp-majordomus"}),
+            None,
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn invoke_with_arguments_and_a_failing_script() {
+        let body = json!({"id":"local-say-sh","args":["x"]});
+        let (st, b) = post(test_state(), "/invoke", body, None).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(b["stdout"], "said x\n");
+        let (st, b) = post(test_state(), "/rhai", json!({"script":"@@"}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        assert!(b["error"].as_str().unwrap().contains("rhai error"));
+    }
+
+    #[tokio::test]
+    async fn exec_runs_with_the_token() {
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.modes.exec = true;
+        cfg.exec_token = "secret".into();
+        let body = json!({"command":"printf ok"});
+        let (st, b) = post(AppState::new(cfg), "/exec", body, Some("secret")).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(b["stdout"], "ok");
     }
 }
