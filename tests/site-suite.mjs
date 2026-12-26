@@ -377,6 +377,12 @@ async function live(browser, l, env) {
   await page.locator('[data-name]').fill('../x.rhai');
   await act('save').click();
   await printed(page, 'error', '.rhai');
+  // The connection ends before the answer: the reader is told, nothing waits for ever.
+  await page.evaluate(() => ['save', 'connect'].forEach((name) => document.querySelector(`[data-act=${name}]`).click()));
+  await shows(page, 'off');
+  await printed(page, 'error', await page.locator('[data-state]').innerText());
+  await act('connect').click();
+  await shows(page, 'on');
   await page.locator('[data-pick]').selectOption('example:count.rhai');
   assert.equal(await page.locator('[data-name]').inputValue(), 'count.rhai');
   await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);

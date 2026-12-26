@@ -18,12 +18,12 @@
   const RHAI = {
     name: 'rhai',
     startState: () => ({ stack: [] }),
-    copyState: (s) => ({ stack: s.stack.map((x) => ({ ...x })) }),
+    copyState: (s) => ({ stack: structuredClone(s.stack) }),
     languageData: { commentTokens: { line: '//', block: { open: '/*', close: '*/' } }, closeBrackets: { brackets: ['(', '[', '{', '"', '`'] } },
     indent(state, after, cx) {
       const above = cx.state.doc.lineAt(Math.max(0, cx.pos - 1)).text;
-      const deeper = /[{([]\s*$/.test(above) ? 1 : 0;
-      const closing = /^[})\]]/.test(after) ? 1 : 0;
+      const deeper = Number(/[{([]\s*$/.test(above));
+      const closing = Number(/^[})\]]/.test(after));
       return Math.max(0, /^\s*/.exec(above)[0].length + (deeper - closing) * cx.unit);
     },
     token(stream, state) {
@@ -209,16 +209,16 @@
 
     /** A fault of the server as CodeMirror marks it: from its place to the end of the word or sign. */
     function mark(doc, fault) {
-      const at = doc.line(Math.min(fault.line || 1, doc.lines));
-      const from = Math.min(at.from + (fault.column || 1) - 1, at.to);
+      const at = doc.line(Math.min(Math.max(fault.line, 1), doc.lines));
+      const from = Math.min(at.from + Math.max(fault.column, 1) - 1, at.to);
       const rest = /^[\p{L}\p{N}_]*/u.exec(doc.sliceString(from, at.to))[0];
       return { from, to: Math.min(from + (rest.length || 1), at.to), severity: 'error', message: fault.message };
     }
 
     async function faults(view) {
       if (!live?.open()) return []; // none, or still connecting; hello checks the text again
-      const said = await live.ask({ type: 'check', script: view.state.doc.toString() });
-      return (said.items || []).map((fault) => mark(view.state.doc, fault));
+      const { items = [] } = await live.ask({ type: 'check', script: view.state.doc.toString() });
+      return items.map((fault) => mark(view.state.doc, fault));
     }
 
     function start() {
@@ -249,7 +249,6 @@
       done: (f) => `← ${f.name}: exit ${f.exit}, ${f.duration_ms} ms`,
       result: (f) => `= ${f.value}`,
       error: (f) => f.message,
-      refused: (f) => f.message,
     };
 
     function hear(frame) {
@@ -266,7 +265,8 @@
         view.dispatch({ effects: greeted.of(null) }); // what was written before is checked too
         return;
       }
-      line(frame.type === 'refused' ? 'error' : frame.type, LINES[frame.type](frame));
+      const kind = { refused: 'error' }[frame.type] || frame.type;
+      line(kind, LINES[kind](frame));
       if (frame.id === running && ['result', 'error', 'refused'].includes(frame.type)) {
         running = 0;
         ready();
@@ -299,7 +299,10 @@
       const [kind, file] = pick.value.split(/:(.*)/);
       const example = examples.find((e) => e.name === file);
       if (kind === 'example') fill(example.script, file);
-      if (kind === 'file') fill((await live.ask({ type: 'open', name: file })).script || '', file);
+      if (kind === 'file') {
+        const { script = '' } = await live.ask({ type: 'open', name: file });
+        fill(script, file);
+      }
     }
 
     const view = new cm.EditorView({
@@ -358,10 +361,11 @@
     const { words, examples } = JSON.parse(document.querySelector('[data-editor-data]').textContent);
     const url = !own ? '' : `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
     const near = new IntersectionObserver(async (seen) => {
-      if (!seen.some((s) => s.isIntersecting)) return;
-      near.disconnect();
-      await load(root.dataset.codemirror);
-      mount(root, { words, examples, url });
+      if (seen.some((s) => s.isIntersecting)) {
+        near.disconnect();
+        await load(root.dataset.codemirror);
+        mount(root, { words, examples, url });
+      }
     }, { rootMargin: '400px' });
     near.observe(root);
   }
