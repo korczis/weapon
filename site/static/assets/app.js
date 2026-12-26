@@ -205,9 +205,7 @@
     },
   });
 
-  const RADIAL = { 'elk.algorithm': 'radial', 'elk.radial.radius': '160', 'elk.spacing.nodeNode': '44' };
-
-  const graph = (id) => ({
+  const graph = () => ({
     dir: '',
     full: false,
     init() {
@@ -217,20 +215,14 @@
     async draw() {
       await Promise.all(['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script));
       const box = this.$refs.box;
-      // A hub with spokes is narrow from left to right; a flow is narrow from top to bottom.
-      const star = this.data.edges.every((e) => e.source === this.data.nodes[0].id);
-      this.dir = this.dir || (star || box.clientWidth >= 520 ? 'RIGHT' : 'DOWN');
-      const hub = star && id === 'ecosystem-graph' && box.clientWidth >= 520 && !this.flipped;
       window.weaponGraph.render(window.ELK, window.cytoscape, box, this.data, {
         dark: isDark(),
         dir: this.dir,
-        curve: hub ? 'straight' : 'taxi',
-        layoutOptions: hub ? RADIAL : null,
+        full: this.full,
       });
     },
     flip() {
-      this.flipped = true;
-      this.dir = this.dir === 'RIGHT' ? 'DOWN' : 'RIGHT';
+      this.dir = this.dir === 'DOWN' ? 'RIGHT' : 'DOWN';
       this.draw();
     },
     maximize() {

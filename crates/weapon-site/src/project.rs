@@ -3,10 +3,11 @@
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
 use crate::model::Words;
+use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
 
-const REPO: &str = "https://github.com/korczis/weapon";
+pub(crate) const REPO: &str = "https://github.com/korczis/weapon";
 const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
 
 /// Every generated file, its path under the site directory first.
@@ -14,12 +15,14 @@ pub fn files(
     caps: &Value,
     words: &Words,
     about: &Words,
+    topics: &Topics,
     commit: &str,
     built_at: &str,
 ) -> Result<Vec<(String, String)>, String> {
     let caps = caps.as_array().filter(|c| !c.is_empty());
     let caps = caps.ok_or("discovery found no capability")?;
     explained(caps, &about.by_lang[0])?;
+    let order = topics.order(&words.by_lang[0])?;
     let mut out = Vec::new();
     let mut llms = String::from("# weapon\n");
     for (i, (lang, prefix)) in LANGS.iter().enumerate() {
@@ -32,13 +35,18 @@ pub fn files(
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
-        out.push((format!("data/{lang}.json"), site.shared(&entries, &kinds)));
+        let told = topics.told(i, &order, commit, |path| site.url(path));
+        out.push((
+            format!("data/{lang}.json"),
+            site.shared(&entries, &kinds, &told),
+        ));
         out.extend(site.pages(&entries, &kinds));
+        out.extend(site.topic_pages(&told));
         out.push((
             format!("static/data/search.{lang}.json"),
-            site.search(&entries, &kinds),
+            site.search(&entries, &kinds, &told),
         ));
-        llms.push_str(&site.llms(&entries));
+        llms.push_str(&site.llms(&entries, &told));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
     let terms = words.same.iter().chain(&about.same).map(String::as_str);
@@ -144,13 +152,16 @@ impl Lang<'_> {
     }
 
     /// What every template of this language reads.
-    fn shared(&self, entries: &[Value], kinds: &[Value]) -> String {
+    fn shared(&self, entries: &[Value], kinds: &[Value], topics: &[Value]) -> String {
         let mut all = self.words.clone();
         self.links(&mut all);
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
         all["home"] = json!(self.url(""));
         all["list_url"] = json!(self.url("c/"));
+        all["topics_url"] = json!(self.url("topics/"));
+        let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
+        all["topics_list"] = topics.iter().map(short).collect();
         all["repo"] = json!(REPO);
         all["commit"] = json!(self.commit);
         all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
@@ -164,10 +175,14 @@ impl Lang<'_> {
         pretty(&all)
     }
 
-    /// Point every `href` at this language's own pages.
+    /// Point every `href` at this language's own pages, and every tile at its topic.
     fn links(&self, value: &mut Value) {
         match value {
             Value::Object(map) => {
+                if let Some(topic) = map.get("topic").and_then(Value::as_str) {
+                    let url = self.url(&format!("topics/{topic}/"));
+                    map.insert("url".into(), json!(url));
+                }
                 for (key, inner) in map {
                     match inner.as_str().filter(|_| key == "href") {
                         Some(href) => *inner = json!(self.href(href)),
@@ -183,7 +198,7 @@ impl Lang<'_> {
     fn href(&self, href: &str) -> String {
         match href.strip_prefix('/') {
             Some(file) => format!("{ROOT}{file}"),
-            None if href.starts_with('#') => self.url(href),
+            None if !href.starts_with("https://") => self.url(href),
             None => href.into(),
         }
     }
@@ -237,7 +252,9 @@ impl Lang<'_> {
 
     fn node(&self, n: &Value) -> Value {
         let mut node = json!({ "id": n["id"], "label": n["label"], "role": n["kind"] });
-        if let Some(href) = n["href"].as_str() {
+        if let Some(topic) = n["topic"].as_str() {
+            node["href"] = json!(self.url(&format!("topics/{topic}/")));
+        } else if let Some(href) = n["href"].as_str() {
             node["href"] = json!(self.href(href));
         }
         node
@@ -324,6 +341,50 @@ impl Lang<'_> {
                 &trail,
                 json!({ "item": e, "others": others }),
                 json!([]),
+            ));
+        }
+        out
+    }
+
+    /// The list of topics and a page for each, with its neighbours in reading order.
+    fn topic_pages(&self, topics: &[Value]) -> Vec<(String, String)> {
+        let list = (self.word("topics", "title"), "topics/".to_string());
+        let mut out = vec![self.page(
+            "topics/_index",
+            "topics.html",
+            "topics/",
+            list.0,
+            self.word("topics", "description"),
+            &[],
+            json!({}),
+            json!([]),
+        )];
+        for (i, topic) in topics.iter().enumerate() {
+            let mut model = json!({ "topic": topic });
+            for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
+                if let Some(near) = at.and_then(|at| topics.get(at)) {
+                    model[key] = json!({ "title": near["title"], "url": near["url"] });
+                }
+            }
+            let path = format!("topics/{}/", s(topic, "id"));
+            let cited = topic["refs"].as_array().into_iter().flatten();
+            let cited: Vec<Value> = cited
+                .map(|r| json!({ "@type": "CreativeWork", "name": r["work"], "url": r["href"] }))
+                .collect();
+            out.push(self.page(
+                &format!("topics/{}", s(topic, "id")),
+                "topic.html",
+                &path,
+                s(topic, "title"),
+                s(topic, "about"),
+                std::slice::from_ref(&list),
+                model,
+                json!([{ "@type": "TechArticle", "headline": topic["title"],
+                         "abstract": topic["about"], "inLanguage": self.lang,
+                         "mainEntityOfPage": format!("{ORIGIN}{}", self.url(&path)),
+                         "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
+                         "author": { "@type": "Person", "name": "Tomas Korcak" },
+                         "wordCount": topic["words"], "citation": cited }]),
             ));
         }
         out
@@ -427,7 +488,7 @@ impl Lang<'_> {
         ])
     }
 
-    fn search(&self, entries: &[Value], kinds: &[Value]) -> String {
+    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value]) -> String {
         let nav = self.words["nav"].as_array().into_iter().flatten();
         let mut rows: Vec<Value> = nav
             .map(|n| {
@@ -435,6 +496,10 @@ impl Lang<'_> {
                     "kind": self.word("ui", "explore") })
             })
             .collect();
+        rows.extend(topics.iter().map(|t| {
+            json!({ "name": t["title"], "about": t["about"], "url": t["url"],
+                    "kind": self.word("topics", "one") })
+        }));
         rows.extend(kinds.iter().map(|k| {
             json!({ "name": k["label"], "about": k["about"], "url": k["url"],
                     "kind": self.word("list", "kind") })
@@ -446,13 +511,17 @@ impl Lang<'_> {
         json!(rows).to_string()
     }
 
-    fn llms(&self, entries: &[Value]) -> String {
+    fn llms(&self, entries: &[Value], topics: &[Value]) -> String {
         let mut out = format!(
             "\n## {}\n\n> {}\n\n{}\n\n",
             self.word("ui", "lang_name"),
             self.word("meta", "description"),
             self.word("ui", "footer_note"),
         );
+        for t in topics {
+            let (name, about) = (s(t, "title"), s(t, "about"));
+            out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(t, "url")));
+        }
         for e in entries {
             let (name, about) = (s(e, "name"), s(e, "about"));
             out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(e, "url")));
@@ -480,7 +549,7 @@ fn kind_path(kind: &str) -> String {
     format!("kind/{}/", slug(kind))
 }
 
-fn s<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
 

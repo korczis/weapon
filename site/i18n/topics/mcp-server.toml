@@ -1,0 +1,73 @@
+lab = "rpc"
+sources = ["crates/weapon/src/mcp.rs", "crates/weapon/src/app.rs"]
+title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
+about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its seven tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, sedm nástrojů a jejich mezery." }
+[abstract]
+en = '''
+The Model Context Protocol gives language-model agents a uniform way to find and call tools. weapon implements the part it needs, tools, as a process that reads requests from standard input and writes replies to standard output. The page explains the messages, separates protocol errors from tool errors, and lists where the implementation is narrower than the protocol.
+'''
+cs = '''
+Model Context Protocol dává agentům s jazykovým modelem jednotný způsob, jak najít a zavolat nástroje. weapon z něj implementuje část, kterou potřebuje, tedy nástroje, jako proces, který čte požadavky ze standardního vstupu a odpovědi píše na standardní výstup. Stránka vysvětluje zprávy, odlišuje chyby protokolu od chyb nástroje a uvádí, kde je implementace užší než protokol.
+'''
+[[sections]]
+id = "framing"
+title = { en = "One line, one message", cs = "Jeden řádek, jedna zpráva" }
+[sections.text]
+en = '''
+MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output each message takes one line, so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and gets none.
+
+Because standard output carries the protocol, everything else has to stay away from it: weapon writes its own log to standard error. The process inherits the rights of whoever started it, and no port is opened.
+'''
+cs = '''
+Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup zabírá každá zpráva jeden řádek, takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a nedostane žádnou.
+
+Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní hlášení píše weapon na chybový výstup. Proces dědí práva toho, kdo ho spustil, a neotevírá žádný port.
+'''
+[[sections]]
+id = "failures"
+title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
+[sections.text]
+en = '''
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON has the code -32700, an unknown method -32601. A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command and an unknown tool end this way.
+
+The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
+'''
+cs = '''
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON má kód -32700, neznámá metoda -32601. **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz i neznámý nástroj.
+
+Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
+'''
+[[sections]]
+id = "tools"
+title = { en = "Seven tools", cs = "Sedm nástrojů" }
+[sections.text]
+en = '''
+- `weapon_summary`, `weapon_list` and `weapon_describe` read the [registry](topic:capability-contract); `weapon_discover` builds it again.
+- `weapon_invoke` runs a capability and `weapon_rhai` a [Rhai pipeline](topic:rhai-pipelines). Both need orchestration to be on.
+- `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
+
+The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
+'''
+cs = '''
+- `weapon_summary`, `weapon_list` a `weapon_describe` čtou [registr](topic:capability-contract), `weapon_discover` ho sestaví znovu.
+- `weapon_invoke` spustí schopnost a `weapon_rhai` [pipeline](topic:rhai-pipelines). Obojí vyžaduje zapnuté řízení schopností.
+- `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
+
+Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
+'''
+[[sections]]
+id = "gaps"
+title = { en = "Where it is narrower than the protocol", cs = "Kde je užší než protokol" }
+[sections.text]
+en = '''
+- The tools carry no annotations. By the rule that weapon applies to [other servers](topic:mcp-federation), its own tools would all count as high risk.
+- `weapon_list` declares a `kind` argument and ignores it. Filtering by kind works over [HTTP](topic:http-openapi).
+- Requests are served one after another. A long build holds back the next reply, a `ping` included.
+- The server does not check that `initialize` came first.
+'''
+cs = '''
+- Nástroje nemají anotace. Podle pravidla, které weapon používá na [jiné servery](topic:mcp-federation), by všechny jeho vlastní nástroje měly vysoké riziko.
+- `weapon_list` deklaruje argument `kind` a ignoruje ho. Filtrování podle druhu funguje přes [HTTP](topic:http-openapi).
+- Požadavky se obsluhují jeden po druhém. Dlouhý překlad zdrží další odpověď, i odpověď na `ping`.
+- Server nekontroluje, zda jako první přišlo `initialize`.
+'''

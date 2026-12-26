@@ -1,48 +1,29 @@
 /*
- * weapon — "network live" graphs.
+ * weapon — node graphs in the owner's one look, ported from waveglass (src/graph.js).
  *
- * One projection → ELK (in elk.bundled.js) → fixed positions on Cytoscape.js.
- * The owner's standard: node graphs are Cytoscape laid out by ELK everywhere, in
- * the homenet "network live" style — nodes as cards that link to their page,
- * edges coloured and dashed by role, a node's edges lit on hover/focus/tap, a
- * layout the reader can flip. The drawing fits its box and the page never scrolls
- * sideways; an accessible text version comes from the same projection.
+ * One projection → ELK Layered → fixed positions on Cytoscape.js. A node is a card on the page's
+ * surface with a stripe in the colour of its role; an edge follows the route ELK found, coloured
+ * and dashed by kind. Hover, focus or a tap lights a node's edges and fades the rest. The drawing
+ * goes left to right where that reads at full size and top to bottom otherwise, fits its box, and
+ * the box takes its height. The page never scrolls sideways.
  *
- * Vanilla, self-hosted, loaded on use. ELK and Cytoscape are provided by the
- * caller (loaded lazily); this module only wires them together.
+ * Vanilla, self-hosted, loaded on use. The caller loads ELK and Cytoscape.
  */
 (function () {
   'use strict';
 
-  // Role → node colour and size.
-  var ROLE = {
-    core: { fill: '#1a56db', w: 150, h: 46 },
-    offense: { fill: '#e02424', w: 134, h: 42 },
-    defense: { fill: '#0e9f6e', w: 134, h: 42 },
-    surface: { fill: '#9333ea', w: 128, h: 42 },
-    peer: { fill: '#5850ec', w: 128, h: 42 },
-    kind: { fill: '#1f3a8a', w: 152, h: 40 },
-    leaf: { fill: '#e5edff', w: 120, h: 32 },
-  };
-  // Edge role → colour + dash, and a human label for the legend.
-  var EDGE = {
-    offense: { color: '#e02424', dashed: false, label: 'offensive / recon' },
-    defense: { color: '#0e9f6e', dashed: false, label: 'defensive' },
-    surface: { color: '#9333ea', dashed: true, label: 'surface' },
-    peer: { color: '#8b93f8', dashed: true, label: 'federated peer' },
-    kind: { color: '#94a3b8', dashed: false, label: 'capability kind' },
-    default: { color: '#cbd5e1', dashed: false, label: 'link' },
-  };
-  // Dark-mode node fills chosen so the label text (see labelColor) clears WCAG AA.
-  var ROLE_DARK = {
-    core: '#3b82f6', offense: '#f05252', defense: '#31c48d', surface: '#ac6bff',
-    peer: '#8da2fb', kind: '#1e40af', leaf: '#1e293b',
-  };
-  // In dark mode these fills are light enough that white text fails contrast, so
-  // they take dark text instead.
-  var DARK_NEEDS_DARK_TEXT = { defense: 1, peer: 1, surface: 1 };
-
-  function dims(role) { return ROLE[role] || ROLE.leaf; }
+  // The palette of waveglass, validated on both surfaces: [light, dark].
+  var BLUE = ['#2a78d6', '#3987e5'], ORANGE = ['#eb6834', '#d95926'], GREEN = ['#1baf7a', '#199e70'];
+  var PINK = ['#e87ba4', '#d55181'], VIOLET = ['#6250d6', '#9085e9'], RED = ['#e34948', '#e66767'];
+  var MUTED = ['#4b5563', '#9ca3af'], INK = ['#111827', '#f9fafb'], SURFACE = ['#ffffff', '#111827'];
+  // The stripe of a card says its role; the edge of a kind is dashed when it is optional.
+  var ROLE = { core: BLUE, offense: RED, defense: GREEN, surface: PINK, peer: VIOLET, kind: ORANGE };
+  var EDGE = { offense: RED, defense: GREEN, surface: PINK, peer: VIOLET };
+  var DASHED = { surface: 1, peer: 1 };
+  var FONT = 'Inter, ui-sans-serif, system-ui, sans-serif';
+  var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
+  var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
+  var READABLE = 0.85; // under this scale the other direction is tried
 
   function reduceMotion() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -51,100 +32,100 @@
     return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
 
-  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN'; `extra` overrides
-  // or adds layout options (e.g. a radial algorithm for a pure hub-and-spoke).
-  function layout(ELK, proj, dir, extra) {
-    var elk = new ELK();
-    var lo = {
-      'elk.algorithm': 'layered',
-      'elk.direction': dir,
-      'elk.layered.spacing.nodeNodeBetweenLayers': '48',
-      'elk.spacing.nodeNode': '22',
-      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      'elk.edgeRouting': 'ORTHOGONAL',
-    };
-    if (extra) { Object.keys(extra).forEach(function (k) { lo[k] = extra[k]; }); }
-    var graph = {
+  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN'.
+  function layout(ELK, proj, dir, size) {
+    return new ELK().layout({
       id: 'root',
-      layoutOptions: lo,
-      children: proj.nodes.map(function (n) {
-        var d = dims(n.role);
-        return { id: n.id, width: d.w, height: d.h };
-      }),
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': dir,
+        'elk.edgeRouting': 'ORTHOGONAL',
+        'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(size.gap),
+        'elk.spacing.nodeNode': '20',
+      },
+      children: proj.nodes.map(function (n) { return { id: n.id, width: size.w, height: size.h }; }),
       edges: proj.edges.map(function (e, i) {
         return { id: 'e' + i, sources: [e.source], targets: [e.target] };
       }),
-    };
-    return elk.layout(graph).then(function (laid) {
-      var pos = {};
-      (laid.children || []).forEach(function (c) {
-        pos[c.id] = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
-      });
-      return pos;
     });
   }
 
-  function labelColor(dark) {
-    return function (n) {
-      var role = n.data('role');
-      if (!dark) return role === 'leaf' ? '#0b1020' : '#ffffff';
-      return DARK_NEEDS_DARK_TEXT[role] || role === 'leaf' ? '#0b1020' : '#ffffff';
+  // Cytoscape's weights and distances of the bend points, relative to the line between the ends.
+  function segments(s, t, points) {
+    var dx = t.x - s.x, dy = t.y - s.y, len2 = dx * dx + dy * dy;
+    return {
+      weights: points.map(function (p) { return ((p.x - s.x) * dx + (p.y - s.y) * dy) / len2; }),
+      distances: points.map(function (p) { return ((p.y - s.y) * dx - (p.x - s.x) * dy) / Math.sqrt(len2); }),
     };
   }
 
-  function styles(dark, curve, dir, narrow) {
-    var rc = function (role) { return dark ? (ROLE_DARK[role] || ROLE_DARK.leaf) : dims(role).fill; };
+  function elements(proj, laid, size) {
+    var at = {};
+    laid.children.forEach(function (c) { at[c.id] = { x: c.x + c.width / 2, y: c.y + c.height / 2 }; });
+    var nodes = proj.nodes.map(function (n) {
+      return { data: { id: n.id, label: n.label, role: n.role, href: n.href || '', w: size.w, h: size.h, font: size.font }, position: at[n.id] };
+    });
+    return nodes.concat(laid.edges.map(function (l, i) {
+      var e = proj.edges[i], way = l.sections[0], bends = way.bendPoints || [];
+      var a = at[e.source], b = at[e.target], bent = segments(way.startPoint, way.endPoint, bends);
+      return {
+        classes: bends.length ? 'bent' : '',
+        data: {
+          id: l.id, source: e.source, target: e.target, kind: e.kind || 'default',
+          weights: bent.weights, distances: bent.distances,
+          from: (way.startPoint.x - a.x) + 'px ' + (way.startPoint.y - a.y) + 'px',
+          to: (way.endPoint.x - b.x) + 'px ' + (way.endPoint.y - b.y) + 'px',
+        },
+      };
+    }));
+  }
+
+  function styles(dark) {
+    var pick = function (pair) { return pair[dark ? 1 : 0]; };
+    var line = function (e) { return pick(EDGE[e.data('kind')] || MUTED); };
+    var surface = pick(SURFACE);
     var dur = reduceMotion() ? '0' : '140ms';
     return [
       {
         selector: 'node',
         style: {
-          shape: 'round-rectangle',
-          'background-color': function (n) { return rc(n.data('role')); },
-          label: 'data(label)',
-          color: labelColor(dark),
-          'font-size': narrow ? 16 : 12,
-          'font-weight': 600,
-          'text-valign': 'center',
-          'text-halign': 'center',
-          'text-wrap': 'ellipsis',
-          'text-max-width': function (n) { return (dims(n.data('role')).w - 16) + 'px'; },
-          width: function (n) { return dims(n.data('role')).w; },
-          height: function (n) { return dims(n.data('role')).h; },
-          'border-width': 1,
-          'border-color': dark ? '#0b1020' : 'rgba(15,23,42,0.08)',
-          'transition-property': 'opacity, border-color, border-width',
-          'transition-duration': dur,
+          shape: 'round-rectangle', width: 'data(w)', height: 'data(h)',
+          'border-width': 1.5, 'border-color': pick(MUTED),
+          'background-fill': 'linear-gradient',
+          'background-gradient-direction': 'to-right',
+          'background-gradient-stop-positions': [0, 3, 3, 100],
+          'background-gradient-stop-colors': function (n) {
+            var stripe = pick(ROLE[n.data('role')] || MUTED);
+            return [stripe, stripe, surface, surface];
+          },
+          label: 'data(label)', color: pick(INK),
+          'font-family': FONT, 'font-size': 'data(font)', 'font-weight': 600, 'line-height': 1.2,
+          'text-valign': 'center', 'text-halign': 'center', 'text-wrap': 'wrap',
+          'text-max-width': function (n) { return (n.data('w') - 18) + 'px'; },
+          'overlay-opacity': 0,
+          'transition-property': 'opacity', 'transition-duration': dur,
         },
       },
-      // Hub/kind/role nodes are few and important: let their label use two lines.
-      {
-        selector: 'node[role != "leaf"]',
-        style: { 'text-wrap': 'wrap', 'text-max-width': function (n) { return (dims(n.data('role')).w - 14) + 'px'; } },
-      },
-      { selector: 'node[href]', style: { 'overlay-opacity': 0 } },
       {
         selector: 'edge',
         style: {
-          width: 1.8,
-          'curve-style': curve || 'taxi',
-          'taxi-direction': dir === 'DOWN' ? 'downward' : 'rightward',
-          'taxi-turn': '50%',
-          'line-color': function (e) { return (EDGE[e.data('kind')] || EDGE.default).color; },
-          'line-style': function (e) { return (EDGE[e.data('kind')] || EDGE.default).dashed ? 'dashed' : 'solid'; },
-          'target-arrow-shape': 'triangle',
-          'target-arrow-color': function (e) { return (EDGE[e.data('kind')] || EDGE.default).color; },
-          'arrow-scale': 0.8,
-          opacity: 0.85,
-          'transition-property': 'opacity, width',
-          'transition-duration': dur,
+          width: 1.5, 'curve-style': 'straight',
+          'source-endpoint': 'data(from)', 'target-endpoint': 'data(to)',
+          'line-color': line, 'target-arrow-color': line,
+          'line-style': function (e) { return DASHED[e.data('kind')] ? 'dashed' : 'solid'; },
+          'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
+          'transition-property': 'opacity', 'transition-duration': dur,
         },
       },
-      // A parent→child "kind" edge needs no arrow: direction is obvious.
-      { selector: 'edge[kind = "kind"]', style: { 'target-arrow-shape': 'none' } },
-      { selector: '.dim', style: { opacity: 0.12 } },
-      { selector: 'edge.lit', style: { width: 3, opacity: 1 } },
-      { selector: 'node.lit', style: { 'border-width': 3, 'border-color': dark ? '#f1f5f9' : '#1a56db' } },
+      {
+        selector: 'edge.bent',
+        style: { 'curve-style': 'segments', 'edge-distances': 'endpoints', 'segment-weights': 'data(weights)', 'segment-distances': 'data(distances)' },
+      },
+      { selector: '.dim', style: { opacity: 0.25 } },
+      { selector: 'edge.lit', style: { width: 3.5, 'line-color': pick(BLUE), 'target-arrow-color': pick(BLUE), 'z-index': 9 } },
+      { selector: 'node.lit', style: { 'border-color': pick(BLUE) } },
     ];
   }
 
@@ -161,44 +142,31 @@
     return out.join('\n');
   }
 
-  // The distinct edge roles present in a projection, as legend chips.
-  function legendItems(proj) {
-    var seen = {};
-    (proj.edges || []).forEach(function (e) { seen[e.kind || 'default'] = 1; });
-    return Object.keys(seen).map(function (k) {
-      var d = EDGE[k] || EDGE.default;
-      return { kind: k, color: d.color, dashed: d.dashed, label: d.label };
-    });
-  }
-
-  // Render `proj` into `el`. opts: { dark, dir, layoutOptions, curve, onReady }.
+  // Render `proj` into `el`. opts: { dark, dir, full }; without `dir` the more readable one is taken.
   function render(ELK, cytoscape, el, proj, opts) {
     opts = opts || {};
     if (!ELK || !cytoscape || !el || !proj || !proj.nodes || !proj.nodes.length) return;
     var dark = !!opts.dark;
-    var wide = el.clientWidth >= 520;
-    var dir = opts.dir || (wide ? 'RIGHT' : 'DOWN');
+    var width = el.clientWidth;
+    var size = width < 640 ? COMPACT : WIDE;
     var touch = coarsePointer();
-    var FLOOR = 0.5;
-    var pad = wide ? 18 : 8;
+    var FLOOR = 0.3;
+    var pad = 12;
 
-    layout(ELK, proj, dir, opts.layoutOptions).then(function (pos) {
+    layout(ELK, proj, opts.dir || 'RIGHT', size).then(function (laid) {
+      if (opts.dir || width / laid.width >= READABLE) return laid;
+      return layout(ELK, proj, 'DOWN', size).then(function (down) { return down.width < laid.width ? down : laid; });
+    }).then(function (laid) {
       el.textContent = '';
       el.removeAttribute('data-graph-fallback');
-      var elements = proj.nodes.map(function (n) {
-        return {
-          data: { id: n.id, label: n.label, role: n.role || 'leaf', href: n.href || '' },
-          position: pos[n.id] || { x: 0, y: 0 },
-        };
-      }).concat(proj.edges.map(function (e, i) {
-        return { data: { id: 'e' + i, source: e.source, target: e.target, kind: e.kind || 'default' } };
-      }));
+      var scale = Math.min(1, (width - 2 * pad) / laid.width);
+      el.style.height = opts.full ? '' : Math.ceil(laid.height * scale) + 2 * pad + 'px';
 
       var cy = cytoscape({
         container: el,
-        elements: elements,
+        elements: elements(proj, laid, size),
         layout: { name: 'preset', fit: true, padding: pad },
-        style: styles(dark, opts.curve, dir, !wide),
+        style: styles(dark),
         minZoom: FLOOR,
         maxZoom: 2.5,
         wheelSensitivity: 0.2,
@@ -247,8 +215,7 @@
       cy.nodes('[href]').forEach(function (n) { n.style('cursor', 'pointer'); });
 
       cy.fit(undefined, pad);
-      if (cy.zoom() < FLOOR) cy.zoom(FLOOR);
-      if (opts.onReady) opts.onReady(cy);
+      if (cy.zoom() > 1 && !opts.full) { cy.zoom(1); cy.center(); }
       el._cy = cy;
     }).catch(function () {
       // ELK failed: leave the text version in place.
@@ -257,5 +224,5 @@
     });
   }
 
-  window.weaponGraph = { render: render, textVersion: textVersion, legendItems: legendItems };
+  window.weaponGraph = { render: render, textVersion: textVersion };
 })();

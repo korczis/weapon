@@ -1,0 +1,93 @@
+lab = "doors"
+sources = ["crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/reactor.rs", "demo/pipelines/recon.rhai", "demo/pipelines/pivot-map.rhai"]
+title = { en = "Rhai pipelines: composing capabilities", cs = "Pipeline v Rhai: skládání schopností" }
+about = { en = "The small language in which weapon composes capabilities, the functions a script receives, and the difference between a pipeline and a bounded reaction.", cs = "Malý jazyk, ve kterém weapon skládá schopnosti, funkce, které skript dostane, a rozdíl mezi pipeline a reakcí s mezemi." }
+[abstract]
+en = '''
+Some tasks need several capabilities and a decision between them. weapon embeds Rhai, a scripting language that can do nothing by itself and receives each power as a function from its host. The page lists those functions, compares the two engines weapon builds from the same language, and explains with a lab why a script can reach a shell that its author has no token for.
+'''
+cs = '''
+Některé úlohy potřebují několik schopností a rozhodnutí mezi nimi. weapon má zabudovaný Rhai, skriptovací jazyk, který sám o sobě nic neumí a každou pravomoc dostává od hostitele jako funkci. Stránka tyto funkce vyjmenovává, porovnává dva enginy, které weapon z téhož jazyka staví, a v laboratoři vysvětluje, proč se skript dostane k shellu, ke kterému jeho autor nemá token.
+'''
+[[sections]]
+id = "api"
+title = { en = "What a script can do", cs = "Co skript umí" }
+[sections.text]
+en = '''
+- `list()` returns the identifiers in the [registry](topic:capability-contract), `count()` their number;
+- `invoke(id)` and `invoke(id, args)` run a capability and return its result as JSON text;
+- `log(message)` writes to the [audit log](topic:audit-log);
+- `sh(command)` runs a shell command when exec is allowed, and otherwise fails.
+
+```
+let failed = [];
+for id in list() {
+    if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {
+        failed.push(id);
+    }
+}
+failed
+```
+
+The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name.
+'''
+cs = '''
+- `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
+- `invoke(id)` a `invoke(id, args)` spustí schopnost a výsledek vrátí jako text JSON;
+- `log(message)` zapíše do [auditního logu](topic:audit-log);
+- `sh(command)` spustí příkaz shellu, když je exec povolený, jinak selže.
+
+```
+let failed = [];
+for id in list() {
+    if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {
+        failed.push(id);
+    }
+}
+failed
+```
+
+Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem.
+'''
+[[sections]]
+id = "embedding"
+title = { en = "Power by gift", cs = "Pravomoc darem" }
+[sections.text]
+en = '''
+An embedded language begins with no files, no network and no processes. What a script can do is the list above and nothing more, and the list is short enough to audit. Compare a shell script, which begins with everything its user has. This is least privilege [@saltzer] by construction.
+
+It is not isolation. `invoke` starts real programs with the full rights of the user, and a recipe does whatever its author wrote.
+'''
+cs = '''
+Vestavěný jazyk začíná bez souborů, bez sítě a bez procesů. Skript umí to, co je v seznamu výše, a nic víc, a seznam je dost krátký na to, aby se dal zkontrolovat. Srovnejte to se shellovým skriptem, který začíná se vším, co má jeho uživatel. Je to zásada nejmenších oprávnění [@saltzer] daná konstrukcí.
+
+Není to ale izolace. `invoke` spouští skutečné programy s plnými právy uživatele a recept udělá, cokoli do něj jeho autor napsal.
+'''
+[[sections]]
+id = "engines"
+title = { en = "Two engines, two levels of trust", cs = "Dva enginy, dvě úrovně důvěry" }
+[sections.text]
+en = '''
+A **pipeline** is started by someone and is trusted accordingly: only the depth of its expressions is limited. It has no time limit and no cap on steps, so an endless loop runs until the process is stopped.
+
+A [reaction](topic:event-reactions) runs unattended on data from strangers, and gets a stricter engine: a cap on steps, a deadline, limits on the size of values, and no `eval` or `import` [@rhai-safety]. It has neither `invoke` nor `sh`. Do not assume that a safeguard described for one engine holds in the other.
+'''
+cs = '''
+**Pipeline** někdo spouští a podle toho se jí věří: omezená je jen hloubka výrazů. Nemá časový limit ani strop kroků, takže nekonečná smyčka poběží, dokud proces někdo nezastaví.
+
+[Reakce](topic:event-reactions) běží bez dozoru nad daty od cizích lidí a dostává přísnější engine: strop kroků, časový limit, omezenou velikost hodnot a žádné `eval` ani `import` [@rhai-safety]. Nemá `invoke` ani `sh`. Nepředpokládejte, že pojistka popsaná u jednoho enginu platí i ve druhém.
+'''
+[[sections]]
+id = "shell"
+title = { en = "Two doors to one shell", cs = "Dvoje dveře k jednomu shellu" }
+[sections.text]
+en = '''
+The lab compares `/exec` with `sh()`. Both need the flag and a token on the server. Only the first compares the token that the caller sent; the second has no place where a caller could give one. With exec on, the token protects one door out of two.
+
+The cause is ordinary. The [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. The remedy the paper proposes is to pass the caller's token down to the script engine and to test the refusal through this door too.
+'''
+cs = '''
+Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač a token na serveru. Jen první porovná token, který poslal volající, druhé nemá místo, kam by ho volající zadal. Při zapnutém režimu exec chrání token jedny dveře ze dvou.
+
+Příčina je všední. [Brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Článek jako nápravu navrhuje předat token volajícího až do skriptovacího enginu a odmítnutí otestovat i těmito dveřmi.
+'''

@@ -1,0 +1,72 @@
+lab = "gate"
+sources = ["crates/weapon-core/src/config.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean"]
+title = { en = "The exec gate: closed until opened twice", cs = "Brána exec: zavřená, dokud se neotevře dvakrát" }
+about = { en = "Arbitrary commands need a flag and a secret. What Lean proves about that rule, what the running code adds, and the path that goes around the token.", cs = "Libovolné příkazy vyžadují přepínač a tajemství. Co o tom pravidle dokazuje Lean, co přidává běžící kód a která cesta token obchází." }
+[abstract]
+en = '''
+Invoking a named recipe and running an arbitrary command are different powers. weapon offers the first by default and the second only when a flag is on and a token is set. The rule fits on one line and is proven in Lean 4. The page states the theorem, shows what it leaves to the code around it, and describes a path that satisfies the theorem and still disappoints its reader.
+'''
+cs = '''
+Zavolat pojmenovaný recept a spustit libovolný příkaz jsou různě velké pravomoci. weapon první nabízí ve výchozím stavu a druhou, jen když je zapnutý přepínač a nastavený token. Pravidlo se vejde na jeden řádek a je dokázané v Leanu 4. Stránka větu uvádí, ukazuje, co nechává na okolním kódu, a popisuje cestu, která větu splňuje, a přesto jejího čtenáře zklame.
+'''
+[[sections]]
+id = "modes"
+title = { en = "Three modes", cs = "Tři režimy" }
+[sections.text]
+en = '''
+- **Introspection** lets a caller read the [registry](topic:capability-contract). It is on.
+- **Orchestration** lets a caller invoke what was found and run [pipelines](topic:rhai-pipelines). It is on.
+- **Exec** lets a caller run any command in a shell. It is off.
+
+The line between the last two is the difference between a list written by the owners of the workspace and the whole language of the shell [@t1059]. It is a difference of degree, not a wall: a recipe can itself do anything, and one that passes its arguments to a shell opens the same power under another name.
+'''
+cs = '''
+- **Introspekce** dovoluje číst [registr](topic:capability-contract). Je zapnutá.
+- **Řízení schopností** dovoluje volat, co se našlo, a spouštět [pipeline](topic:rhai-pipelines). Je zapnuté.
+- **Exec** dovoluje spustit v shellu libovolný příkaz. Je vypnutý.
+
+Hranice mezi posledními dvěma dělí seznam, který napsali vlastníci workspace, od celého jazyka shellu [@t1059]. Je to rozdíl v míře, ne zeď: recept sám může dělat cokoli a ten, který své argumenty předá shellu, otevírá tutéž pravomoc pod jiným jménem.
+'''
+[[sections]]
+id = "theorem"
+title = { en = "The theorem", cs = "Věta" }
+formula = "execAllowed(c) ⇔ c.modes.exec = true ∧ c.execToken ≠ \"\""
+[sections.text]
+en = '''
+The [Lean file](src:lean/Weapon/Basic.lean) proves the equivalence and its useful corollaries for every configuration: the default never allows exec whatever the token, a disabled flag cannot be overridden by any token, and an empty token blocks. Two conditions are asked for because each has its own failure. A flag alone is switched on by one careless line; a token alone would leave the feature waiting for a guess.
+
+That a missing setting means refusal is the principle of fail-safe defaults, and that two keys are needed is separation of privilege [@saltzer].
+'''
+cs = '''
+[Soubor v Leanu](src:lean/Weapon/Basic.lean) dokazuje ekvivalenci a její užitečné důsledky pro každou konfiguraci: výchozí nastavení exec nikdy nedovolí, ať je token jakýkoli, vypnutý přepínač žádný token nepřebije a prázdný token blokuje. Podmínky jsou dvě, protože každá selhává jinak. Samotný přepínač zapne jeden neopatrný řádek, samotný token by nechal funkci čekat na uhodnutí.
+
+Že chybějící nastavení znamená odmítnutí, je zásada bezpečných výchozích hodnot, a že jsou potřeba dva klíče, je oddělení pravomocí [@saltzer].
+'''
+[[sections]]
+id = "comparison"
+title = { en = "What the code adds", cs = "Co přidává kód" }
+[sections.text]
+en = '''
+The theorem speaks of the server's configuration. That the **caller** knows the token is a separate comparison in the code, and the lab above models it as its third input. The comparison is an ordinary one, which stops at the first difference, so its duration depends in principle on how much of the guess is right [@cwe208]. On a loopback socket the effect is hard to measure, and a long random token makes it irrelevant in practice.
+
+A refused attempt is answered with 403 over HTTP and leaves no line in the [audit log](topic:audit-log).
+'''
+cs = '''
+Věta mluví o konfiguraci serveru. Že token zná i **volající**, je samostatné porovnání v kódu a laboratoř výše ho modeluje jako třetí vstup. Porovnání je obyčejné a končí u prvního rozdílu, takže jeho trvání v zásadě závisí na tom, jak velká část odhadu je správně [@cwe208]. Na loopbacku se to těžko měří a dlouhý náhodný token z toho dělá zanedbatelný problém.
+
+Odmítnutý pokus dostane přes HTTP odpověď 403 a v [auditním logu](topic:audit-log) nezanechá řádek.
+'''
+[[sections]]
+id = "bypass"
+title = { en = "The path around the token", cs = "Cesta kolem tokenu" }
+[sections.text]
+en = '''
+A [Rhai pipeline](topic:rhai-pipelines) can call `sh()`. That function asks whether exec is allowed, which is exactly the proven condition, and does not ask the caller for the token. Whoever may run a script may then run a command without knowing the secret.
+
+Nothing in the theorem is false. It proves a condition about the configuration, and the reader expected a statement about every way to a shell. The paper lists this as finding F2. Until it is fixed, treat exec mode as open to everyone who can reach the server, and switch it on only for as long as you need it.
+'''
+cs = '''
+[Pipeline v Rhai](topic:rhai-pipelines) může zavolat `sh()`. Tato funkce se zeptá, zda je exec povolený, tedy přesně na dokázanou podmínku, a token po volajícím nechce. Kdo smí spustit skript, smí pak spustit i příkaz, aniž by tajemství znal.
+
+Ve větě není nic nepravdivého. Dokazuje podmínku o konfiguraci, kdežto čtenář čekal výrok o každé cestě k shellu. Článek to uvádí jako nález F2. Dokud není opravený, berte režim exec jako otevřený každému, kdo na server dosáhne, a zapínejte ho jen na dobu, kdy ho potřebujete.
+'''

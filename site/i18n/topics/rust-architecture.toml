@@ -1,0 +1,74 @@
+sources = ["Cargo.toml", "crates/weapon-core/src/lib.rs", "crates/weapon-core/src/capability.rs", "crates/weapon/src/app.rs", "rust-toolchain.toml"]
+title = { en = "Architecture: a core that knows no surface", cs = "Architektura: jádro, které nezná rozhraní" }
+about = { en = "How weapon divides into a library and thin front ends, where a process may start, how a new scan replaces the old one, and what the type system enforces.", cs = "Jak se weapon dělí na knihovnu a tenká rozhraní, kde smí vzniknout proces, jak nové zjištění nahradí staré a co vynucuje typový systém." }
+[abstract]
+en = '''
+weapon is small enough to read in a day, and its structure is meant to keep it so. The library holds everything worth testing and knows nothing of HTTP, MCP or a terminal. The page explains the division, the few places where effects happen, the handling of concurrent readers, and one case where a type replaces a convention.
+'''
+cs = '''
+weapon je tak malý, že se dá přečíst za den, a jeho struktura to má udržet. Knihovna obsahuje všechno, co stojí za testování, a neví nic o HTTP, MCP ani terminálu. Stránka vysvětluje toto rozdělení, několik míst, kde vznikají účinky, zacházení se souběžnými čtenáři a jeden případ, kdy typ nahrazuje dohodu.
+'''
+[[sections]]
+id = "crates"
+title = { en = "The division", cs = "Rozdělení" }
+[sections.text]
+en = '''
+The repository is a Cargo workspace [@workspaces], so its crates share one lockfile and one set of versions:
+
+- `weapon-core` holds discovery, the [registry](topic:capability-contract), the gates, the audit log, scripting and the federation client;
+- `weapon` holds the [command line](topic:command-line), the [MCP server](topic:mcp-server) and the [HTTP server](topic:http-openapi);
+- `weapon-site` derives this website, the lists and links of this page included.
+
+Dependencies point one way, from the surfaces to the core. A fourth surface would need no change in the library.
+'''
+cs = '''
+Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jeden lockfile a jednu sadu verzí:
+
+- `weapon-core` obsahuje zjišťování, [registr](topic:capability-contract), brány, auditní log, skriptování a klienta federace;
+- `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
+- `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
+
+Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.
+'''
+[[sections]]
+id = "effects"
+title = { en = "Where effects happen", cs = "Kde vznikají účinky" }
+[sections.text]
+en = '''
+A review of a security tool begins with the question where it acts. Processes start in one module, `capability`, in two functions: one for a discovered capability and one for a [shell command](topic:exec-gate). Network calls leave from `remote`. Foreign machine code is loaded in one file, which holds the only `unsafe` code of the [plugin loader](topic:native-plugins).
+
+The core is synchronous. The servers run it on threads reserved for blocking work, so a long build does not stop the HTTP server from answering others.
+'''
+cs = '''
+Kontrola bezpečnostního nástroje začíná otázkou, kde nástroj jedná. Procesy vznikají v jediném modulu `capability`, ve dvou funkcích: jedna je pro nalezenou schopnost, druhá pro [příkaz shellu](topic:exec-gate). Síťová volání odcházejí z `remote`. Cizí strojový kód se načítá v jediném souboru, kde je i jediný kód `unsafe` pro [načítání pluginů](topic:native-plugins).
+
+Jádro je synchronní. Servery ho spouštějí na vláknech vyhrazených pro blokující práci, takže dlouhý překlad nebrání serveru HTTP odpovídat ostatním.
+'''
+[[sections]]
+id = "snapshot"
+title = { en = "Readers keep their snapshot", cs = "Čtenář si drží svůj snímek" }
+[sections.text]
+en = '''
+A new scan does not change the registry; it builds another and swaps a shared pointer. A request that began earlier finishes with the registry it started with, and nobody sees a half-built list. The lock is held only for the exchange.
+
+The cost is memory for two registries during the swap, and an identifier that a caller read a moment ago may be gone when it is used. The second is unavoidable, since files can disappear in any case, and it ends in an ordinary error.
+'''
+cs = '''
+Nové zjišťování registr nemění, sestaví jiný a vymění sdílený ukazatel. Požadavek, který začal dřív, doběhne s registrem, se kterým začal, a nikdo nevidí napůl sestavený seznam. Zámek se drží jen po dobu výměny.
+
+Cenou je paměť na dva registry během výměny a to, že identifikátor přečtený před chvílí už při použití nemusí existovat. Tomu druhému se vyhnout nedá, protože soubory mohou zmizet tak jako tak, a skončí to běžnou chybou.
+'''
+[[sections]]
+id = "types"
+title = { en = "A type in place of a rule", cs = "Typ místo pravidla" }
+[sections.text]
+en = '''
+“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and only the check creates one. The compiler then does what a reviewer would have to.
+
+The [exec gate](topic:exec-gate) does not work this way. There the check is a function that returns true or false, each path has to call it, and one path asks for less than the others. The two gates in one code base make a useful comparison.
+'''
+cs = '''
+„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a vytváří ho jen kontrola. Překladač pak odvede práci, kterou by jinak musel recenzent.
+
+[Brána exec](topic:exec-gate) takhle nefunguje. Kontrolou je tam funkce, která vrací ano nebo ne, každá cesta ji musí zavolat a jedna z nich žádá méně než ostatní. Dvě brány v jednom kódu tak nabízejí užitečné srovnání.
+'''

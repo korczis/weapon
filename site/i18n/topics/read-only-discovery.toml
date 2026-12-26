@@ -1,0 +1,88 @@
+lab = "recipes"
+preset = '''
+set shell := ["bash", "-c"]
+
+# Build everything
+build:
+    cargo build
+
+test: build
+    cargo test
+
+deploy target:
+    ./scripts/deploy.sh {{target}}
+
+serve root=".":
+    python3 -m http.server
+'''
+sources = ["crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/capability.rs", "crates/weapon-core/benches/discovery.rs"]
+title = { en = "Discovery that only reads: static analysis", cs = "Zjišťování, které jen čte: statická analýza" }
+about = { en = "How weapon turns justfiles, Cargo manifests and scripts into a list of capabilities without running them, and what a reading of the text alone must miss.", cs = "Jak weapon udělá z justfile, manifestů Cargo a skriptů seznam schopností, aniž je spustí, a co pouhému čtení textu nutně unikne." }
+[abstract]
+en = '''
+Discovery answers one question: what can be run here? weapon answers it by reading files, not by asking the tools that own them. That keeps the act of looking free of side effects, and it costs precision: a pattern over text is an approximation of the tool's own parser. This page describes the approximation, shows where it errs, and names the one source of capabilities that is not only read.
+'''
+cs = '''
+Zjišťování odpovídá na jedinou otázku: co se tu dá spustit? weapon na ni odpovídá čtením souborů, neptá se nástrojů, kterým patří. Samotné dívání tak nemá vedlejší účinky, platí se za to ale přesností: vzor nad textem je jen přiblížením parseru, který má nástroj sám. Tato stránka přiblížení popisuje, ukazuje, kde se mýlí, a jmenuje jediný zdroj schopností, který se nejen čte.
+'''
+[[sections]]
+id = "walk"
+title = { en = "The walk through the tree", cs = "Průchod stromem" }
+[sections.text]
+en = '''
+The walk starts at the configured root and descends to a bounded depth, four levels by default. It skips directories that hold products rather than sources, such as `.git`, `target` and `node_modules`. Three kinds of file matter:
+
+- a `justfile` contributes its recipes [@just];
+- a `Cargo.toml` contributes its binary targets: the declared ones, or the package's name when `src/main.rs` exists [@cargo-targets];
+- a file ending in `.sh`, `.bash`, `.mjs` or `.js` counts when one of its parent folders is called `scripts`, `bin` or `tools`.
+
+Submodules under `external/` are walked on their own, so that each capability names the module it came from.
+'''
+cs = '''
+Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho tři druhy souborů:
+
+- `justfile` přispívá svými recepty [@just];
+- `Cargo.toml` přispívá binárními cíli: těmi, které deklaruje, nebo názvem balíčku, pokud existuje `src/main.rs` [@cargo-targets];
+- soubor s příponou `.sh`, `.bash`, `.mjs` nebo `.js` se počítá, když se některá z nadřazených složek jmenuje `scripts`, `bin` nebo `tools`.
+
+Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost uvádí modul, ze kterého pochází.
+'''
+[[sections]]
+id = "pattern"
+title = { en = "A recipe is a pattern", cs = "Recept je vzor" }
+formula = '^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])'
+[sections.text]
+en = '''
+A line is a recipe header when it does not start with white space, does not contain `:=` and matches the expression above. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
+
+The parameter part of the expression excludes the equals sign, which keeps assignments out. It also keeps out every recipe whose parameter has a default value. The lab above shows it, and so does this repository: its `justfile` defines `discover`, `serve` and `mcp` with such parameters, and none of the three is in the [list of capabilities](topic:capability-contract) that the site is built from.
+'''
+cs = '''
+Řádek je hlavičkou receptu, když nezačíná mezerou, neobsahuje `:=` a odpovídá výrazu výše. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
+
+Část výrazu pro parametry nepřipouští rovnítko, a tím vylučuje přiřazení. Vylučuje ale i každý recept, jehož parametr má výchozí hodnotu. Ukazuje to laboratoř výše i tento repozitář: jeho `justfile` definuje s takovými parametry `discover`, `serve` a `mcp` a ani jeden z nich není v [seznamu schopností](topic:capability-contract), z něhož je web sestaven.
+'''
+[[sections]]
+id = "errors"
+title = { en = "Two kinds of error", cs = "Dva druhy chyb" }
+[sections.text]
+en = '''
+Any static reading can err in two ways. It can **miss** what exists, as with default values, and it can **report** what does not, for instance a line inside a multi-line string that looks like a header. For an inventory of an attack surface the first error is the worse one: a capability that is absent from the list is also absent from the review.
+
+There is a third, quieter loss. An identifier is built from the module, the name of the containing folder and the recipe; for a script, from the module and the file name. Two folders with the same name in different places therefore collide, and only the first capability found is kept.
+'''
+cs = '''
+Každé statické čtení se může mýlit dvěma způsoby. Může **přehlédnout**, co existuje, jako u výchozích hodnot, a může **ohlásit**, co neexistuje, třeba řádek uvnitř víceřádkového řetězce, který vypadá jako hlavička. U soupisu plochy útoku je horší první chyba: schopnost, která chybí v seznamu, chybí i při jeho kontrole.
+
+Je tu i třetí, tišší ztráta. Identifikátor se skládá z modulu, názvu nadřazené složky a receptu, u skriptu z modulu a názvu souboru. Dvě stejně pojmenované složky na různých místech se proto střetnou a zůstane jen schopnost, která se našla jako první.
+'''
+[[sections]]
+id = "exception"
+title = { en = "The source that is not only read", cs = "Zdroj, který se nejen čte" }
+[sections.text]
+en = '''
+The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). A library in the plugin folder is loaded during the scan, and loading a library runs its code. The folder is empty unless someone fills it, so the exception is easy to forget, which is the reason to state it.
+'''
+cs = '''
+Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Knihovna ve složce pluginů se během průchodu načte a načtení knihovny spustí její kód. Dokud do složky někdo něco nedá, je prázdná, takže se na výjimku snadno zapomene. Právě proto je dobré ji uvést.
+'''

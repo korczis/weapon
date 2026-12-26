@@ -39,7 +39,7 @@ hand-written English page and pages from a script, and no pull request built it.
 languages, a wrong `lang`, canonical or `hreflang`, a link that leads nowhere or leaves the
 language unmarked, an orphan, and missing metadata. `tests/site.e2e.mjs` exits 1 on a failed
 interaction in either language, an axe violation, sideways scrolling, a console error, a request
-to another host, and a line of `app.js` no test ran.
+to another host, and a line of `app.js` or `labs.js` no test ran.
 
 The gate compares the languages; it cannot judge a translation. A reviewer reads the Czech.
 

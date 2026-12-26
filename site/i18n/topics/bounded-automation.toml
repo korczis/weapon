@@ -1,0 +1,65 @@
+lab = "guard"
+sources = ["crates/weapon-core/src/guard.rs", "crates/weapon-core/src/reactor.rs", "lean/Weapon/Guard.lean"]
+title = { en = "Bounded automation: why reactions stop", cs = "Automatizace s mezemi: proč se reakce zastaví" }
+about = { en = "Events that cause events can grow without end. A depth bound, a sliding window and a budget per firing keep them finite, and Lean proves two of them.", cs = "Události, které vyvolávají události, mohou růst bez konce. Drží je mez hloubky, klouzavé okno a rozpočet na spuštění. Dvě z mezí dokazuje Lean." }
+[abstract]
+en = '''
+Automation fails differently from a person: not by stopping, but by going on. A reaction that emits an event which triggers a reaction is a loop, and no one is there to notice. weapon limits such chains in depth, in rate and in work per step. The page derives what each limit guarantees, shows why depth alone is not enough, and separates what is proven from what is only configured.
+'''
+cs = '''
+Automatizace selhává jinak než člověk: ne tím, že přestane, ale tím, že pokračuje. Reakce, která vyvolá událost, jež spustí reakci, je smyčka a nikdo u ní nesedí. weapon takové řetězce omezuje v hloubce, v četnosti a v práci na jeden krok. Stránka odvozuje, co která mez zaručuje, ukazuje, proč hloubka sama nestačí, a odlišuje dokázané od pouze nastaveného.
+'''
+[[sections]]
+id = "depth"
+title = { en = "Depth", cs = "Hloubka" }
+formula = "length(chain) ≤ maxDepth + 1,     firings(one event) ≤ Σ kᵈ  for d = 0 … maxDepth"
+[sections.text]
+en = '''
+An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. Events deeper than the bound, 4 by default, are refused. Every chain of causes therefore ends after five events; the theorem is called `chain_bounded`.
+
+A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. The lab calculates the sum: at the permitted 20 events per firing, depth 4 alone would allow 168,421 firings from one event. The depth bound makes the process finite, and something else has to make it small.
+'''
+cs = '''
+Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. Události hlubší než mez, ve výchozím stavu 4, se odmítnou. Každý řetězec příčin proto skončí po pěti událostech, věta se jmenuje `chain_bounded`.
+
+Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Laboratoř součet počítá: při povolených 20 událostech na spuštění by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Mez hloubky dělá proces konečným, malým ho musí udělat něco jiného.
+'''
+[[sections]]
+id = "rate"
+title = { en = "Rate", cs = "Četnost" }
+formula = "kept(now) = { t ∈ recent : now < t + window },     admit ⇔ |kept(now)| < limit"
+[sections.text]
+en = '''
+Each handler remembers when it ran within the last minute and refuses once the count reaches its limit, 60 by default; a script may ask for less, never for more. This is a sliding window. A counter that is reset every full minute would let two full bursts meet at the boundary; here any minute contains at most the limit.
+
+The theorem `step_bounded` states it as an invariant: if the memory is within the limit before an event, it is within the limit after it, whatever the event. In the lab, shorten the interval between events and see the pattern of a burst followed by silence.
+'''
+cs = '''
+Každá obsluha si pamatuje, kdy během poslední minuty běžela, a jakmile počet dosáhne jejího limitu, ve výchozím stavu 60, odmítá. Skript si může říct o méně, nikdy o více. Jde o klouzavé okno. Počítadlo nulované každou celou minutu by na hranici dovolilo dvě plné dávky za sebou, tady žádná minuta neobsahuje víc než limit.
+
+Věta `step_bounded` to vyjadřuje jako invariant: je-li paměť v mezích před událostí, je v mezích i po ní, ať je událost jakákoli. Zkraťte v laboratoři rozestup událostí a uvidíte dávku, po které následuje ticho.
+'''
+[[sections]]
+id = "work"
+title = { en = "Work per firing", cs = "Práce na jedno spuštění" }
+[sections.text]
+en = '''
+A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so an empty loop ends as well; the scripting language is built for such limits [@rhai-safety].
+
+One thing the time limit does not interrupt is a remote call already under way. That ends by the time limit of its own [federation entry](topic:mcp-federation).
+'''
+cs = '''
+I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže skončí i prázdná smyčka. Skriptovací jazyk je na taková omezení stavěný [@rhai-safety].
+
+Časový limit nepřeruší vzdálené volání, které už probíhá. To ukončí až limit příslušného [záznamu federace](topic:mcp-federation).
+'''
+[[sections]]
+id = "proof"
+title = { en = "What the proof covers", cs = "Co důkaz pokrývá" }
+[sections.text]
+en = '''
+The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events. It does not model the [memory of keys](topic:event-reactions), the clock or the script engine; those are covered by tests. The model is written by hand after the Rust code, so its worth depends on the two staying alike. [Proven and measured](topic:proofs-and-measurements) explains this gap.
+'''
+cs = '''
+[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí. Nemodeluje [paměť klíčů](topic:event-reactions), hodiny ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu, takže jeho cena závisí na tom, že si oba zůstanou podobné. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
+'''

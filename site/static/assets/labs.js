@@ -1,0 +1,271 @@
+/*
+ * The labs of the topic pages: small models of the Rust code, and an Alpine component for each.
+ * tests/lab-vectors.json holds cases that both sides must answer alike: the Rust tests run the
+ * real functions on them, the browser suite these models. No text lives here.
+ */
+(function () {
+  'use strict';
+
+  const slug = (parts) => parts.join('-').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '');
+
+  // discovery.rs, discover_just: the names of a justfile's recipes, as capability ids.
+  const RESERVED = ['set', 'export', 'alias', 'import', 'mod'];
+  function recipes(text) {
+    const seen = new Map();
+    for (const line of text.split(/\r?\n/)) {
+      if (/^\s/.test(line) || line.includes(':=')) continue;
+      const found = /^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])/.exec(line);
+      if (!found || RESERVED.includes(found[1])) continue;
+      const id = slug(['local', 'repo', 'just', found[1]]);
+      if (!seen.has(id)) seen.set(id, { id, name: found[1] });
+    }
+    return [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
+
+  // remote.rs, danger_of and Remote::permitted.
+  function permission({ read_only, destructive, allowed }) {
+    let danger = 'high';
+    if (read_only === 'true') danger = 'low';
+    else if (destructive === 'false') danger = 'medium';
+    return { danger, permitted: danger === 'low' || allowed };
+  }
+
+  // mcp.rs, run and handle: the reply to one line, or null.
+  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'exec'].map((t) => 'weapon_' + t);
+  function rpc(line) {
+    if (!line.trim()) return null;
+    const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
+    let request;
+    try { request = JSON.parse(line); } catch { return error(null, -32700, 'parse error'); }
+    if (request?.id === undefined) return null;
+    const { id, method = '', params } = request;
+    const result = (value) => ({ jsonrpc: '2.0', id, result: value });
+    if (method === 'ping') return result({});
+    if (method === 'initialize') {
+      return result({
+        protocolVersion: '2024-11-05',
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: 'weapon' },
+      });
+    }
+    if (method === 'tools/list') return result({ tools: TOOLS.map((name) => ({ name })) });
+    if (method !== 'tools/call') return error(id, -32601, 'method not found: ' + method);
+    const name = params?.name || '';
+    const known = TOOLS.includes(name);
+    return result({
+      content: [{ type: 'text', text: known ? '…' : 'unknown tool: ' + name }],
+      isError: !known,
+    });
+  }
+
+  // egress.rs, Ipv4Range::parse: [first, last] or null.
+  function address(text) {
+    const bytes = text.trim().split('.');
+    if (bytes.length !== 4 || !bytes.every((b) => /^\+?\d+$/.test(b) && Number(b) < 256)) return null;
+    return bytes.reduce((sum, b) => sum * 256 + Number(b), 0);
+  }
+  function range(text) {
+    if (text.includes('/')) {
+      const [base, ...rest] = text.split('/');
+      const [at, bits] = [address(base), rest.join('/').trim()];
+      if (at === null || !/^\+?\d+$/.test(bits) || Number(bits) > 32) return null;
+      const size = 2 ** (32 - Number(bits));
+      const first = Math.floor(at / size) * size;
+      return [first, first + size - 1];
+    }
+    const [low, ...rest] = text.split('-');
+    const first = address(low);
+    const last = rest.length ? address(rest.join('-')) : first;
+    return first === null || last === null || last < first ? null : [first, last];
+  }
+
+  // egress.rs, authorize: the first condition that fails, in its order.
+  function scope(asked) {
+    const [granted, target] = [range(asked.granted), range(asked.target)];
+    if (!granted || !target) return 'invalid';
+    if (asked.expired) return 'is_expired';
+    if (asked.other) return 'nonce_mismatch';
+    if (asked.rate > asked.rate_max) return 'rate_exceeded';
+    if (asked.time > asked.time_max) return 'deadline_exceeded';
+    return granted[0] <= target[0] && target[1] <= granted[1] ? 'permit' : 'out_of_scope';
+  }
+
+  // guard.rs, Guard::admit without keys: which of `count` events run.
+  function guard({ limit, window, every, count }) {
+    let recent = [];
+    return Array.from({ length: Math.min(count, 200) }, (_, i) => {
+      const now = i * every;
+      recent = recent.filter((t) => now < t + window);
+      const runs = recent.length < limit;
+      if (runs) recent.push(now);
+      return runs;
+    });
+  }
+
+  // reactor.rs, matches and key, then the guard, for events within one window.
+  function reactions({ pattern, once, limit, events }) {
+    const fields = once.split(',').map((f) => f.trim()).filter(Boolean);
+    const seen = new Set();
+    let ran = 0;
+    return events.split('\n').filter((line) => line.trim()).map((line) => {
+      const [, name, json] = /^\s*(\S+)\s*(.*)$/.exec(line);
+      const fits = pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
+      let data;
+      try { data = JSON.parse(json || '{}'); } catch { return { line, verdict: 'invalid' }; }
+      if (!fits) return { line, verdict: 'ignored' };
+      const key = JSON.stringify(fields.map((f) => data?.[f] ?? null));
+      if (fields.length && seen.has(key)) return { line, verdict: 'duplicate' };
+      if (ran >= Math.min(limit, 60)) return { line, verdict: 'rate_limited' };
+      ran += 1;
+      seen.add(key);
+      return { line, verdict: 'run' };
+    });
+  }
+
+  // app.rs and rhai_engine.rs: the records one action leaves, as [action, detail].
+  const RECORDS = {
+    invoke: [['invoke', { id: 'local-root-just-test', args: [] }]],
+    unknown: [['invoke', { id: 'no-such-id', args: [] }]],
+    script: [['rhai.invoke', { id: 'local-root-just-test', args: [] }]],
+    exec_ok: [['exec', { command: 'uname' }]],
+    exec_bad: [],
+    list: [],
+  };
+  const audit = (action) => RECORDS[action];
+
+  // demo/detect/weapon-lotl.bt: the callers it reports.
+  const detect = (parent) => ['weapon', 'node', 'python3', 'sh'].includes(parent);
+
+  // Bayes: of the alerts a rule raises in a day, how many are real.
+  function odds({ events, share, hit, noise }) {
+    const real = events * (share / 10000) * (hit / 100);
+    const alerts = real + events * (1 - share / 10000) * (noise / 100);
+    return { alerts, precision: alerts ? real / alerts : 0 };
+  }
+
+  // app.rs, exec, beside rhai_engine.rs, sh: only the first compares the token.
+  const doors = ({ on, set, sent }) => ({ exec: on && set && sent, sh: on && set });
+
+  // plugin.rs, abi_ok and parse_manifest.
+  function plugin({ abi, json }) {
+    if (abi !== 1) return { error: 'abi' };
+    const texts = (value, keys) => keys.every((k) => typeof value?.[k] === 'string');
+    try {
+      const manifest = JSON.parse(json);
+      const list = manifest.capabilities ?? [];
+      if (!texts(manifest, ['name']) || !list.every((c) => texts(c, ['id', 'name', 'program']))) throw json;
+      return { ids: list.map((c) => slug(['plugin', manifest.name, c.id])) };
+    } catch {
+      return { error: 'manifest' };
+    }
+  }
+
+  window.weaponLabs = { recipes, permission, rpc, scope, guard, reactions, audit, detect, odds, doors, plugin };
+
+  const number = (value) => value.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 });
+
+  /** A component whose starting fields live in the address, so that a setting can be shared. */
+  const lab = (start, rest) => () => Object.defineProperties({
+    ...start,
+    init() {
+      const state = new URLSearchParams(location.search);
+      const kept = { ...start, ...this.preset?.(this.$root.dataset.preset) };
+      for (const [name, first] of Object.entries(kept)) {
+        const said = state.get(name);
+        if (said === null) this[name] = first;
+        else if (typeof first === 'boolean') this[name] = said === 'true';
+        else this[name] = typeof first === 'number' ? Number(said) || 0 : said;
+        this.$watch(name, (value) => {
+          const next = new URLSearchParams(location.search);
+          if (value === first) next.delete(name);
+          else next.set(name, value);
+          history.replaceState(null, '', location.pathname + (next.size ? '?' + next : '') + location.hash);
+        });
+      }
+    },
+    number,
+  }, Object.getOwnPropertyDescriptors(rest));
+
+  const EXAMPLES = {
+    ping: '{"jsonrpc":"2.0","id":1,"method":"ping"}',
+    note: '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+    method: '{"jsonrpc":"2.0","id":2,"method":"resources/list"}',
+    tool: '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nmap"}}',
+    broken: '{"jsonrpc":"2.0","id":4,',
+  };
+
+  const labs = {
+    recipesLab: lab({ text: '' }, {
+      preset: (text) => ({ text }),
+      get found() { return recipes(this.text); },
+    }),
+    callsLab: lab({ id: 'local-root-just-test', args: '' }, {
+      get calls() {
+        const args = this.args.split(/\s+/).filter(Boolean);
+        const body = { id: this.id, args };
+        const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'weapon_invoke', arguments: body } };
+        return {
+          cli: ['weapon invoke', this.id, ...args].join(' '),
+          mcp: JSON.stringify(call),
+          http: `POST /invoke\ncontent-type: application/json\n\n${JSON.stringify(body)}`,
+        };
+      },
+    }),
+    permissionLab: lab({ read_only: '', destructive: '', allowed: false }, {
+      get answer() { return permission(this); },
+    }),
+    rpcLab: lab({ line: EXAMPLES.ping }, {
+      get reply() { return JSON.stringify(rpc(this.line)).replace(/^null$/, ''); },
+      example(name) { this.line = EXAMPLES[name]; },
+    }),
+    scopeLab: lab({
+      granted: '192.0.2.0/24', target: '192.0.2.128/25', rate_max: 1000, rate: 100, time_max: 600, time: 60,
+      ports: 100, expired: false, other: false,
+    }, {
+      get answer() { return scope(this); },
+      get addresses() {
+        const target = range(this.target);
+        return target ? target[1] - target[0] + 1 : 0;
+      },
+      get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
+    }),
+    reactionsLab: lab({ pattern: 'masscan.record', once: 'ip, port', limit: 5, events: '' }, {
+      preset: (events) => ({ events }),
+      get verdicts() { return reactions(this); },
+    }),
+    guardLab: lab({ limit: 5, window: 60, every: 5, count: 60, fanout: 2, depth: 4 }, {
+      get fired() { return guard(this); },
+      get ran() { return this.fired.filter(Boolean).length; },
+      get cascade() {
+        let [sum, level] = [0, 1];
+        for (let d = 0; d <= Math.min(this.depth, 20); d++, level *= this.fanout) sum += level;
+        return sum;
+      },
+    }),
+    auditLab: () => ({
+      lines: [],
+      last: '',
+      act(name) {
+        const wrote = audit(name).map(([action, detail]) =>
+          JSON.stringify({ action, caller: 'http', detail, ts: new Date().toISOString() }));
+        this.lines.push(...wrote);
+        this.last = wrote.length ? 'wrote' : 'silent';
+      },
+    }),
+    detectionLab: lab({ parent: 'weapon', events: 2000, share: 5, hit: 90, noise: 2 }, {
+      get flagged() { return detect(this.parent); },
+      get odds() { return odds(this); },
+    }),
+    doorsLab: lab({ on: true, set: true, sent: false }, {
+      get doors() { return doors(this); },
+    }),
+    pluginLab: lab({ abi: 1, json: '' }, {
+      preset: (json) => ({ json }),
+      get answer() { return plugin(this); },
+    }),
+  };
+
+  document.addEventListener('alpine:init', () => {
+    Object.entries(labs).forEach(([name, component]) => window.Alpine.data(name, component));
+  });
+})();

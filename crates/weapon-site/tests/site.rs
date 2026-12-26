@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Command;
-use weapon_site::{check, model, project, run};
+use weapon_site::{check, model, project, run, topics};
 
 const WORDS: &str = r##"
 [ui]
@@ -18,6 +18,16 @@ description = { en = "What it is", cs = "Co to je" }
 href = "#a"
 label = { en = "First", cs = "První" }
 about = { en = "One", cs = "Jedna" }
+[[what.cards]]
+topic = "one"
+title = { en = "Tile", cs = "Dlaždice" }
+[[what.cards]]
+topic = "two"
+title = { en = "Tile 2", cs = "Dlaždice 2" }
+[topics]
+title = { en = "Topics", cs = "Témata" }
+description = { en = "All topics", cs = "Všechna témata" }
+one = { en = "Topic", cs = "Téma" }
 [list]
 title = { en = "All", cs = "Vše" }
 description = { en = "Every one", cs = "Každá" }
@@ -47,6 +57,7 @@ label = { en = "from", cs = "odkud" }
 [[architecture.nodes]]
 id = "end"
 kind = "core"
+topic = "one"
 label = { en = "to", cs = "kam" }
 [[faq.items]]
 q = { en = "Why?", cs = "Proč?" }
@@ -65,6 +76,19 @@ run-sh = { en = "Runs it", cs = "Spustí to" }
 peer = { en = "Another", cs = "Jiný" }
 "#;
 
+const WORKS: &str = "[book]\nby = \"A\"\nwork = \"B\"\nhref = \"https://example.org/\"";
+const TOPIC: &str = r#"
+lab = "guard"
+sources = ["a.rs"]
+title = { en = "First topic", cs = "První téma" }
+about = { en = "On one", cs = "O jedné" }
+abstract = { en = "Short [@book].", cs = "Krátce [@book]." }
+[[sections]]
+id = "s"
+title = { en = "Start", cs = "Začátek" }
+text = { en = "Text.", cs = "Věta." }
+"#;
+
 fn caps() -> Value {
     json!([
         { "id": "peer", "name": "peer", "kind": "mcp_server", "danger": "low", "source": "stdio://peer" },
@@ -77,7 +101,11 @@ fn caps() -> Value {
 fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> {
     let words = model::load(WORDS).unwrap();
     let about = model::load(about).unwrap();
-    project::files(caps, &words, &about, "0123456789", "now").map(|f| f.into_iter().collect())
+    let more = TOPIC.replace("First topic", "Second topic");
+    let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
+    let topics = topics::load(WORKS, &topics).unwrap();
+    project::files(caps, &words, &about, &topics, "0123456789", "now")
+        .map(|f| f.into_iter().collect())
 }
 
 #[test]
@@ -90,6 +118,9 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "c/peer",
         "kind/script",
         "kind/mcp-server",
+        "topics/_index",
+        "topics/one",
+        "topics/two",
     ] {
         assert!(files.contains_key(&format!("content/{page}.md")), "{page}");
         assert!(
@@ -121,7 +152,23 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
     assert_eq!(same, ["peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
-    assert_eq!(search.as_array().unwrap().len(), 5);
+    assert_eq!(search.as_array().unwrap().len(), 7);
+    assert_eq!(cs["what"]["cards"][0]["url"], "/weapon/cs/topics/one/");
+    assert_eq!(flow["data"]["nodes"][1]["href"], "/weapon/cs/topics/one/");
+    assert_eq!(cs["topics_list"][1]["lab"], "guard");
+    let page = &files["content/topics/one.cs.md"];
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    let extra = &front["extra"];
+    assert_eq!(
+        extra["next"]["url"].as_str(),
+        Some("/weapon/cs/topics/two/")
+    );
+    assert!(extra.get("prev").is_none());
+    let ld = extra["jsonld"].as_str().unwrap();
+    assert!(
+        ld.contains("TechArticle") && ld.contains("\"citation\":[{"),
+        "{ld}"
+    );
     assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
 }
 
@@ -301,7 +348,11 @@ fn each_fault_is_refused() {
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("i18n")).unwrap();
+    std::fs::create_dir_all(dir.join("i18n/topics")).unwrap();
+    std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
+    std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
+    std::fs::write(dir.join("i18n/topics/notes.txt"), "not a topic").unwrap();
+    std::fs::write(dir.join("i18n/references.toml"), WORKS).unwrap();
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
     std::fs::write(dir.join("caps.json"), caps().to_string()).unwrap();
@@ -339,6 +390,9 @@ fn the_commands_write_the_data_and_judge_the_build() {
     std::fs::remove_dir_all(dir.join("data")).unwrap();
     std::fs::write(dir.join("data"), "a file in the way").unwrap();
     assert!(run(&data).is_err());
+    std::fs::write(dir.join("i18n/references.toml"), "").unwrap();
+    let said = run(&data).unwrap_err();
+    assert!(said.contains("book is no known work"), "{said}");
     std::fs::write(&caps, "no").unwrap();
     assert!(run(&data).unwrap_err().contains("caps.json"));
     std::fs::remove_dir_all(dir).unwrap();

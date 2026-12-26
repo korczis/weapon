@@ -1,0 +1,92 @@
+lab = "permission"
+sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "docs/reactions.md", "weapon.example.toml"]
+title = { en = "Federation: calling another server's tools", cs = "Federace: volání nástrojů jiného serveru" }
+about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }
+[abstract]
+en = '''
+Federation lets one agent use several servers through one front. Each neighbour stays its own process with its own licence, scope and policy; weapon is a client that adds a rule of its own. A tool runs when its server declares it read-only, or when the operator has named it. The page derives that rule from the MCP annotations and discusses how far a declaration by the other side can be trusted.
+'''
+cs = '''
+Díky federaci používá jeden agent několik serverů přes jedno místo. Každý soused zůstává samostatným procesem s vlastní licencí, rozsahem a pravidly a weapon je klient, který přidává pravidlo vlastní. Nástroj se spustí, když ho jeho server prohlásí za pouze čtoucí, nebo když ho výslovně uvedl správce. Stránka toto pravidlo odvozuje z anotací MCP a rozebírá, nakolik se dá prohlášení druhé strany věřit.
+'''
+[[sections]]
+id = "listing"
+title = { en = "Listed, then connected", cs = "Nejdřív v seznamu, pak spojený" }
+[sections.text]
+en = '''
+A `[[federation]]` entry in the configuration does two things. It adds a descriptive record to the [registry](topic:capability-contract), without contacting anyone. And it allows the commands `weapon tools` and `weapon call`, which connect when they are used, perform the MCP handshake and read the server's tool list.
+
+```
+[[federation]]
+name = "masscan"
+url = "http://127.0.0.1:8642/mcp"
+allow = []
+```
+
+Only `http://` addresses can be called. An entry such as `stdio://algoglyph` is listed and stays a listing. A server on another machine is reached through a tunnel, which also provides the encryption that plain HTTP lacks.
+'''
+cs = '''
+Záznam `[[federation]]` v konfiguraci dělá dvě věci. Přidá do [registru](topic:capability-contract) popisný záznam, aniž by kohokoli kontaktoval. A umožní příkazy `weapon tools` a `weapon call`, které se připojí až při použití, provedou úvodní domluvu MCP a přečtou seznam nástrojů serveru.
+
+```
+[[federation]]
+name = "masscan"
+url = "http://127.0.0.1:8642/mcp"
+allow = []
+```
+
+Volat lze jen adresy `http://`. Záznam jako `stdio://algoglyph` je v seznamu a tím to končí. K serveru na jiném stroji se jde tunelem, který zároveň zajistí šifrování, jež samotné HTTP nemá.
+'''
+[[sections]]
+id = "rule"
+title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
+formula = "permitted(t) ⇔ readOnlyHint(t) = true ∨ t ∈ allow"
+[sections.text]
+en = '''
+MCP lets a server annotate a tool with hints [@mcp-tools]. weapon turns two of them into a risk: read-only is `low`, explicitly not destructive is `medium`, and everything else is `high`. An absent hint falls into the last group, because the specification gives the missing value the pessimistic meaning: the tool may write, and may destroy.
+
+This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
+'''
+cs = '''
+MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon ze dvou z nich odvozuje riziko: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. Chybějící nápověda patří do poslední skupiny, protože specifikace dává chybějící hodnotě pesimistický význam: nástroj může zapisovat a může ničit.
+
+Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
+'''
+[[sections]]
+id = "trust"
+title = { en = "What a hint is worth", cs = "Jakou váhu má nápověda" }
+[sections.text]
+en = '''
+A hint is a statement by the server about itself. A dishonest or careless server can call a destructive tool read-only, and weapon would let it run. The annotation is thus useful against accidents and useless against a malicious neighbour; whom to federate with remains the operator's decision.
+
+For one class of tools the statement is not accepted at all. A tool that [puts packets on the network](topic:scoped-recon) is known to weapon by name and is refused on the ordinary path even when it appears in `allow`.
+'''
+cs = '''
+Nápověda je výrok serveru o sobě samém. Nepoctivý nebo nedbalý server může ničící nástroj označit za pouze čtoucí a weapon by ho nechal proběhnout. Anotace tedy pomáhá proti nehodám a nepomáhá proti zlému sousedovi. S kým se propojit, zůstává na rozhodnutí správce.
+
+U jedné skupiny nástrojů se výrok nepřijímá vůbec. Nástroj, který [vysílá pakety do sítě](topic:scoped-recon), zná weapon podle jména a běžnou cestou ho odmítne, i když je uvedený v `allow`.
+'''
+[[sections]]
+id = "client"
+title = { en = "A careful client", cs = "Opatrný klient" }
+[sections.text]
+en = '''
+The client treats the other side as a possible fault:
+
+- a reply is read up to 16 MiB and a list of tools up to 50 pages, so neither can run without end;
+- redirects are not followed, because they would carry the access token to another host;
+- the token comes from an environment variable, and the configuration holds only that variable's name;
+- each call has a time limit, 60 seconds unless the entry says otherwise.
+
+Every permitted call is written to the [audit log](topic:audit-log) before it is sent.
+'''
+cs = '''
+Klient počítá s tím, že druhá strana může selhat:
+
+- odpověď čte nejvýše do 16 MiB a seznam nástrojů nejvýše do 50 stránek, takže ani jedno nemůže běžet donekonečna;
+- přesměrování nenásleduje, protože by přístupový token odneslo na jiný stroj;
+- token bere z proměnné prostředí a v konfiguraci je jen název té proměnné;
+- každé volání má časový limit, 60 sekund, pokud záznam neurčí jinak.
+
+Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log).
+'''

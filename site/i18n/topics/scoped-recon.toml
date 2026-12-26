@@ -1,0 +1,68 @@
+lab = "scope"
+sources = ["crates/weapon-core/src/egress.rs", "crates/weapon-core/src/masscan.rs", "crates/weapon-core/src/remote.rs", "lean/Weapon/Egress.lean", "docs/adr/0001-cross-layer-rf-network-federation.md"]
+title = { en = "Reconnaissance inside a declared scope", cs = "Průzkum v deklarovaném rozsahu" }
+about = { en = "Why finding a scanner must not mean being allowed to scan: the scope grant, the order of its checks and the proof behind weapon's egress gate.", cs = "Proč nalezený skener ještě neznamená povolení skenovat: povolený rozsah, pořadí jeho kontrol a důkaz za odchozí bránou weapon." }
+[abstract]
+en = '''
+A port scan is the first act in a test that touches someone else's machine, so its limits must hold before the first packet leaves. weapon leaves scanning to a separate masscan server and puts one gate between the two. A request passes only when its resolved targets lie inside a granted range and its rate and duration inside a budget. The page explains the decision, its proof, and what is still missing.
+'''
+cs = '''
+Sken portů je první krok testu, který se dotkne cizího stroje, takže jeho meze musí platit dřív, než odejde první paket. weapon skenování přenechává samostatnému serveru masscan a mezi oba staví jednu bránu. Požadavek projde, jen když jeho skutečné cíle leží v povoleném rozsahu a rychlost i trvání v mezích rozpočtu. Stránka vysvětluje rozhodnutí, jeho důkaz a to, co zatím chybí.
+'''
+[[sections]]
+id = "why"
+title = { en = "Speed is the hazard", cs = "Nebezpečná je rychlost" }
+[sections.text]
+en = '''
+Network service discovery asks which ports of which addresses answer [@t1046]. masscan does it without keeping a connection for each probe, and can therefore reach rates at which the limit is the network and not the program [@masscan]. The same property turns a typing error into an incident: one digit in a prefix length doubles or halves the range, and two digits can change it a thousandfold.
+
+Guides to security testing ask for written rules of engagement, with targets and times agreed in advance [@nist-testing]. The gate below is such an agreement in a form that a program can check.
+'''
+cs = '''
+Zjišťování síťových služeb se ptá, které porty na kterých adresách odpovídají [@t1046]. masscan to dělá, aniž by pro každou sondu držel spojení, a dosáhne tak rychlostí, kde je mezí síť, a ne program [@masscan]. Tatáž vlastnost udělá z překlepu incident: změna délky prefixu o jedničku rozsah zdvojnásobí nebo zmenší na polovinu a záměna číslic ho může změnit tisíckrát.
+
+Příručky k bezpečnostnímu testování žádají písemná pravidla, v nichž jsou cíle a časy domluvené předem [@nist-testing]. Brána popsaná níže je taková dohoda v podobě, kterou dokáže zkontrolovat program.
+'''
+[[sections]]
+id = "decision"
+title = { en = "The decision", cs = "Rozhodnutí" }
+formula = "permits(t, r, now) ⇔ now < t.expires ∧ r.nonce = t.nonce ∧ r.ranges ≠ ∅\n  ∧ r.rate ≤ t.rate ∧ r.deadline ≤ t.deadline\n  ∧ ∀ x ∈ r.ranges ∃ g ∈ t.ranges: g.start ≤ x.start ∧ x.end ≤ g.end"
+[sections.text]
+en = '''
+A target is a CIDR block [@cidr], a pair of addresses or one address. Each becomes a closed interval of integers, and “inside the scope” becomes two comparisons. Text that does not parse is an error, never an empty range, so a mistake cannot widen or silently empty the request.
+
+One consequence is worth trying in the lab: a target that spans two adjacent granted blocks is refused, since no single granted range contains it. The rule is stricter than the union of the grants and simpler to verify. The lab uses addresses reserved for documentation [@docnets].
+'''
+cs = '''
+Cílem je blok CIDR [@cidr], dvojice adres nebo jedna adresa. Z každého se stane uzavřený interval celých čísel a z „uvnitř rozsahu“ dvě porovnání. Text, který nelze přečíst, je chyba, nikdy prázdný rozsah, takže omyl nemůže požadavek rozšířit ani potichu vyprázdnit.
+
+Jeden důsledek stojí za vyzkoušení v laboratoři: cíl, který přesahuje přes dva sousední povolené bloky, je odmítnutý, protože ho celý neobsahuje žádný z nich. Pravidlo je přísnější než sjednocení povolených rozsahů a snáz se ověřuje. Laboratoř používá adresy vyhrazené pro dokumentaci [@docnets].
+'''
+[[sections]]
+id = "deputy"
+title = { en = "The confused deputy", cs = "Zmatený zástupce" }
+[sections.text]
+en = '''
+A program that acts with its own authority on another's request can be led to misuse it; the classic name is the confused deputy [@hardy]. Here the deputy would be weapon, which may scan, and the misleading party an event with an address nobody approved.
+
+Two measures close the gap. The decision is made on the arguments that will really be sent, not on a description of them, and it is compared with them again just before sending. And its result is a value of the type `EgressPermit`, which only the deciding function can create. The function that emits demands that value, so code that forgets the check does not compile. The [ordinary path](topic:mcp-federation) refuses the scanning tools by name.
+'''
+cs = '''
+Program, který na cizí žádost jedná s vlastní pravomocí, lze přimět k jejímu zneužití. Klasicky se mu říká zmatený zástupce [@hardy]. Tady by zástupcem byl weapon, který skenovat smí, a na scestí by ho přivedla událost s adresou, kterou nikdo neschválil.
+
+Mezeru zavírají dvě opatření. Rozhoduje se podle argumentů, které se opravdu odešlou, ne podle jejich popisu, a těsně před odesláním se s nimi rozhodnutí znovu porovná. Výsledkem je navíc hodnota typu `EgressPermit`, kterou umí vytvořit jen rozhodující funkce. Funkce, která vysílá, tuto hodnotu vyžaduje, takže kód, který na kontrolu zapomene, se nepřeloží. [Běžná cesta](topic:mcp-federation) skenovací nástroje odmítá podle jména.
+'''
+[[sections]]
+id = "proof"
+title = { en = "What is proven and what is missing", cs = "Co je dokázáno a co chybí" }
+[sections.text]
+en = '''
+A [Lean model](src:lean/Weapon/Egress.lean) proves both directions: a request that meets every condition is permitted, and each single violation is enough for a refusal. It proves the condition, not that every caller asks. That part rests on the type and on tests that try to get around it; see [what proofs cover](topic:proofs-and-measurements).
+
+Three limits are open. The gate knows IPv4 only. It compares the requested duration with the allowed one and does not calculate whether the scan can finish in that time, as the lab does. And no command issues a grant yet: the gate exists in the library, so today weapon can plan a scan and follow one, but cannot start one.
+'''
+cs = '''
+[Model v Leanu](src:lean/Weapon/Egress.lean) dokazuje oba směry: požadavek, který splní všechny podmínky, je povolený a k odmítnutí stačí porušit jedinou. Dokazuje podmínku, ne to, že se na ni každý volající zeptá. Tuto část drží typ a testy, které se ho snaží obejít. Více říká výklad o tom, [co důkazy pokrývají](topic:proofs-and-measurements).
+
+Tři meze zůstávají otevřené. Brána zná jen IPv4. Požadované trvání porovnává s povoleným, ale nepočítá, zda se sken za tu dobu stihne, jak to dělá laboratoř. A povolení zatím žádný příkaz nevydává: brána je v knihovně, takže dnes weapon umí sken naplánovat a sledovat, ale ne spustit.
+'''

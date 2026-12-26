@@ -4,9 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
 const SECTIONS = ['surfaces', 'what', 'instrument', 'gate', 'capabilities', 'ecosystem',
   'architecture', 'stack', 'extend', 'faq'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -174,6 +176,195 @@ async function landing(browser, l, env) {
   await view.close(`${l.lang} landing`);
 }
 
+/** The models of the labs answer as the Rust code does: the same cases, tests/lab-vectors.json. */
+async function models(page) {
+  const wrong = await page.evaluate((all) => {
+    const labs = window.weaponLabs;
+    const facts = (reply) => reply && {
+      id: reply.id,
+      code: reply.error?.code,
+      version: reply.result?.protocolVersion,
+      failed: reply.result?.isError,
+      tools: reply.result?.tools?.map((t) => t.name),
+    };
+    const answer = {
+      recipes: (x) => labs.recipes(x).map((r) => r.name.toLowerCase().replaceAll('_', '-')),
+      permission: labs.permission,
+      rpc: (x) => facts(labs.rpc(x)),
+      scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
+      guard: labs.guard,
+      reactions: (x) => labs.reactions(x).map((e) => e.verdict),
+      audit: (x) => labs.audit(x).map(([action]) => action),
+      doors: labs.doors,
+      plugin: labs.plugin,
+    };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const out = [];
+    for (const [name, ask] of Object.entries(answer)) {
+      for (const c of all[name]) {
+        const wanted = name === 'rpc' && c.out ? facts({
+          id: c.out.id,
+          error: { code: c.out.code },
+          result: { protocolVersion: c.out.version, isError: c.out.failed, tools: c.out.tools?.map((t) => ({ name: t })) },
+        }) : c.out;
+        if (!same(ask(c.in), wanted)) out.push(`${name} ${JSON.stringify(c.in)}: ${JSON.stringify(ask(c.in))}`);
+      }
+    }
+    for (const parent of all.detect) if (!labs.detect(parent)) out.push(`detect ${parent}`);
+    if (labs.detect('zsh')) out.push('detect zsh');
+    return out;
+  }, VECTORS);
+  assert.deepEqual(wrong, [], 'a lab answers unlike the Rust code');
+}
+
+/** Every tile leads to a topic, every topic is a whole paper, and every lab does what it says. */
+async function topics(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  const bare = await page.$$eval('[data-tile]', (all) => all.filter((t) => !t.querySelector('a.stretched')).length);
+  assert.equal(bare, 0, 'tiles without a link');
+  const tiles = await page.$$eval('a.stretched', (all) => all.map((a) => a.pathname));
+  assert.ok(tiles.length > 20, `only ${tiles.length} tiles`);
+  // The whole box of a tile is the target, not only its title.
+  const tile = page.locator('#what [data-tile]').first();
+  await tile.scrollIntoViewIfNeeded();
+  const box = await tile.boundingBox();
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.pathname, [box.x + 12, box.y + box.height - 12]);
+  assert.equal(hit, tiles.find((t) => t.includes('/topics/read-only-discovery/')));
+
+  await view.visit(`${l.prefix}topics/`);
+  const list = await page.$$eval('main ul a', (all) => all.map((a) => a.href));
+  for (const path of tiles) assert.ok(path.endsWith('/c/') || list.some((h) => h.endsWith(path)), `${path} is not in the list`);
+  await accessible(page, `${l.lang} topics`);
+  for (const url of list) {
+    await view.visit(url.slice(env.base.length));
+    const facts = await page.evaluate(() => ({
+      words: document.querySelector('article').innerText.split(/\s+/).length,
+      sections: document.querySelectorAll('article .paper').length,
+      article: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'].some((g) => g['@type'] === 'TechArticle'),
+      marks: /\[@|\]\((topic|src):/.test(document.body.innerText),
+    }));
+    assert.ok(facts.words > 300 && facts.sections >= 4 && facts.article && !facts.marks, `${url}: ${JSON.stringify(facts)}`);
+    await accessible(page, url);
+  }
+  if (env.shots) await page.screenshot({ path: join(env.shots, `topic-${l.lang}-desktop.png`), fullPage: true });
+  await view.close(`${l.lang} topics`);
+}
+
+/** Every lab does what it says. The list of topics says where each one is. */
+async function labs(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}topics/`);
+  const listed = await page.$$eval('[data-has-lab]', (all) => all.map((a) => [a.dataset.hasLab, a.href]));
+  const at = new Map(listed.reverse().map(([name, url]) => [name, url.slice(env.base.length)]));
+  assert.deepEqual([...at.keys()].filter((name) => name !== 'gate').sort(), Object.keys(LABS).sort(), 'labs without a test');
+  await view.visit(at.get('scope'));
+  await models(page);
+  for (const [name, use] of Object.entries(LABS)) {
+    await view.visit(at.get(name));
+    await use(page, view, at.get(name));
+    if (env.shots) await page.locator('#lab').screenshot({ path: join(env.shots, `lab-${name}-${l.lang}.png`) });
+  }
+  await view.close(`${l.lang} labs`);
+}
+
+const says = (page, selector, wanted) => page.waitForFunction(
+  ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
+  [selector, wanted], { timeout: 5000 });
+const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: 5000 });
+const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: 5000 });
+
+/** What a reader does in each lab. */
+const LABS = {
+  async recipes(page) {
+    await says(page, '[data-count]', '3');
+    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\n');
+    await says(page, '[data-count]', '2');
+    await page.locator('#lab-text').fill('');
+    await says(page, '[data-count]', '0');
+  },
+  async calls(page) {
+    await page.locator('#lab-id').selectOption('local-root-just-build');
+    await page.locator('#lab-args').fill('--release  -v');
+    await says(page, '[data-call=cli]', 'invokelocal-root-just-build--release-v');
+    await says(page, '[data-call=mcp]', '"weapon_invoke"');
+    await says(page, '[data-call=http]', '"args":["--release","-v"]');
+  },
+  async permission(page, view, path) {
+    await red(page, '[data-answer]');
+    await page.locator('#lab-read_only').selectOption('true');
+    await green(page, '[data-answer]');
+    await page.locator('#lab-read_only').selectOption('');
+    await page.locator('#lab [type=checkbox]').check();
+    await green(page, '[data-answer]');
+    // The setting is in the address, and a reload keeps it.
+    await page.waitForFunction(() => location.search === '?allowed=true');
+    await view.visit(`${path}?allowed=true`);
+    await green(page, '[data-answer]');
+  },
+  async rpc(page) {
+    for (const [name, wanted] of [['method', '-32601'], ['tool', '"isError":true'], ['broken', '-32700'], ['ping', '"result":{}']]) {
+      await page.locator(`[data-example=${name}]`).click();
+      await says(page, '[data-reply]', wanted);
+    }
+    await page.locator('[data-example=note]').click();
+    await gone(page.locator('[data-reply]'));
+  },
+  async scope(page, view, path) {
+    await green(page, '[data-answer]');
+    await says(page, '[data-answer]', '128');
+    await page.locator('#lab-target').fill('192.0.2.0/23');
+    await red(page, '[data-answer]');
+    await page.locator('#lab-target').fill('nonsense');
+    await gone(page.locator('[data-answer] dl'));
+    await view.visit(`${path}?target=192.0.2.1&rate=0`);
+    await says(page, '[data-answer]', '∞');
+  },
+  async reactions(page) {
+    await page.waitForSelector('[data-verdict=duplicate]');
+    await page.locator('#lab-once').fill('ip');
+    await count(page.locator('[data-verdict=duplicate]'), 2);
+    await page.locator('#lab-events').fill('masscan.record {');
+    await count(page.locator('[data-verdict=invalid]'), 1);
+  },
+  async guard(page) {
+    await says(page, '[data-ran]', '25');
+    await page.locator('#lab-limit').fill('60');
+    await says(page, '[data-ran]', '60');
+    await page.locator('#lab-fanout').fill('20');
+    await says(page, '[data-cascade]', (168421).toLocaleString(await page.getAttribute('html', 'lang')).replace(/\s/g, ''));
+  },
+  async audit(page) {
+    for (const [name, lines] of [['invoke', 1], ['script', 2], ['exec_bad', 2], ['exec_ok', 3]]) {
+      await page.locator(`[data-act=${name}]`).click();
+      await page.waitForFunction((n) => document.querySelector('[data-lines]').textContent.split('\n').filter(Boolean).length === n, lines);
+    }
+    await page.locator('[data-restart]').click();
+    await gone(page.locator('[data-restart]'));
+  },
+  async detection(page) {
+    await says(page, '[data-alerts]', '4');
+    await page.locator('#lab-parent').selectOption('zsh');
+    await page.locator('#lab-hit').fill('0');
+    await page.locator('#lab-noise').fill('0');
+    await says(page, '[data-precision]', '0%');
+  },
+  async doors(page) {
+    await green(page, '[data-door=sh]');
+    await red(page, '[data-door=exec]');
+    await page.locator('#lab [type=checkbox]').last().check();
+    await green(page, '[data-door=exec]');
+  },
+  async plugin(page) {
+    await green(page, '[data-answer]');
+    await says(page, '[data-answer]', 'plugin-acme-lint');
+    await page.locator('#lab-abi').fill('2');
+    await red(page, '[data-answer]');
+  },
+};
+
 /** The table: filter, kinds, sort, pages, and a state that survives a reload. */
 async function table(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang }, env);
@@ -275,8 +466,9 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [topics, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
+  if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];
   const worker = async () => {
     for (let next = parts.shift(); next; next = parts.shift()) {

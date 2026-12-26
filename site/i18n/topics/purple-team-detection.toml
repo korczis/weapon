@@ -1,0 +1,70 @@
+lab = "detection"
+sources = ["demo/detect/README.md", "demo/detect/weapon-lotl.bt", "demo/detect/auditd.rules", "demo/detect/sysmon-weapon.xml", "PAPER.md"]
+title = { en = "Detection without signatures", cs = "Detekce bez signatur" }
+about = { en = "When trusted tools do the harm there is no malware to match. Watching what starts a tool helps, and the base rate decides whether the alerts are usable.", cs = "Když škodí důvěryhodné nástroje, není malware, který by šlo poznat. Pomáhá sledovat, co nástroj spustilo, a o použitelnosti poplachů rozhoduje základní četnost." }
+[abstract]
+en = '''
+The defensive half of a purple team asks how the offensive half would have been noticed. For an agent that uses a team's own recipes, the programs and their files are the usual ones. This page describes signals that remain, tests one of them against the arithmetic of rare events, and explains why a rule that catches nine attacks in ten can still be unusable.
+'''
+cs = '''
+Obranná polovina purple teamu se ptá, podle čeho by se na útočnou přišlo. Když agent používá vlastní recepty týmu, jsou programy i jejich soubory obvyklé. Stránka popisuje signály, které přesto zbývají, jeden z nich podrobuje aritmetice vzácných jevů a vysvětluje, proč může být pravidlo, které zachytí devět útoků z deseti, přesto nepoužitelné.
+'''
+[[sections]]
+id = "parent"
+title = { en = "Who started it", cs = "Kdo to spustil" }
+[sections.text]
+en = '''
+A developer starts `just` from a shell in a terminal or from an editor. An agent starts it through a server process. The program is the same; its parent differs. The repository contains the [probe for Linux](src:demo/detect/weapon-lotl.bt) that the lab models: it reports a program start when the calling process is `weapon`, `node`, `python3` or `sh`.
+
+Its weakness is visible in the list. Build tools start `sh` and `node` all day, so honest work matches as well. And whoever renames the server is not in the list at all. The rule is a starting point to be fitted to one environment, and the repository says so.
+'''
+cs = '''
+Vývojář spouští `just` ze shellu v terminálu nebo z editoru. Agent ho spouští přes proces serveru. Program je týž, liší se jeho rodič. Repozitář obsahuje [sondu pro Linux](src:demo/detect/weapon-lotl.bt), kterou laboratoř modeluje: ohlásí spuštění programu, když je volajícím procesem `weapon`, `node`, `python3` nebo `sh`.
+
+Slabina je vidět v tom seznamu. Sestavovací nástroje spouštějí `sh` a `node` celý den, takže vyhoví i poctivá práce. A kdo server přejmenuje, v seznamu vůbec není. Pravidlo je výchozí bod, který se musí přizpůsobit konkrétnímu prostředí, a repozitář to říká.
+'''
+[[sections]]
+id = "base-rate"
+title = { en = "The arithmetic of rare events", cs = "Aritmetika vzácných jevů" }
+formula = "P(attack | alert) = p·h / (p·h + (1 − p)·f)"
+[sections.text]
+en = '''
+Let `p` be the share of starts driven by an attacker, `h` the share of those the rule catches and `f` the share of normal starts it reports by mistake. The formula gives the share of alerts that are real. When attacks are rare, the second term of the denominator dominates, and the result depends almost only on `f`.
+
+The lab starts with 5 attacks in 10,000 starts, a rule that catches 90 % of them and a false alarm in 2 % of normal starts. That sounds good and means about 41 alerts a day, of which about 2 % are real. Improving `h` to 100 % changes little; lowering `f` to 0.1 % raises the share to about 31 %. This is the base-rate fallacy in intrusion detection [@axelsson].
+'''
+cs = '''
+Ať `p` je podíl spuštění, která řídí útočník, `h` podíl těch, která pravidlo zachytí, a `f` podíl běžných spuštění, která ohlásí omylem. Vzorec dává podíl poplachů, které jsou skutečné. Když jsou útoky vzácné, převáží ve jmenovateli druhý člen a výsledek závisí téměř jen na `f`.
+
+Laboratoř začíná s 5 útoky na 10 000 spuštění, pravidlem, které jich zachytí 90 %, a planým poplachem u 2 % běžných spuštění. Zní to dobře a znamená to asi 41 poplachů denně, z nichž jsou skutečná asi 2 %. Zlepšit `h` na 100 % změní málo, snížit `f` na 0,1 % zvedne podíl asi na 31 %. Jde o klam základní četnosti při detekci průniků [@axelsson].
+'''
+[[sections]]
+id = "combine"
+title = { en = "Signals that combine", cs = "Signály, které se doplňují" }
+[sections.text]
+en = '''
+A rare false alarm is easier to reach with several signals than with one better rule:
+
+- weapon's own [audit log](topic:audit-log): an `exec` or a `rhai.sh` line is rare in normal work;
+- an unusual time, or a burst of calls no person could type;
+- a local server that this machine has never run before;
+- a decoy: a recipe or a credential without a legitimate use. Its false alarm rate is close to zero, because nobody has a reason to touch it.
+'''
+cs = '''
+Vzácného planého poplachu se snáz dosáhne několika signály než jedním lepším pravidlem:
+
+- vlastní [auditní log](topic:audit-log) weapon: řádek `exec` nebo `rhai.sh` je při běžné práci vzácný;
+- neobvyklá hodina nebo dávka volání, kterou by člověk nenapsal;
+- místní server, který na tomto stroji nikdy předtím neběžel;
+- návnada: recept nebo přihlašovací údaj bez oprávněného použití. Plané poplachy jsou u ní téměř nulové, protože na ni nikdo nemá důvod sahat.
+'''
+[[sections]]
+id = "catalogue"
+title = { en = "From a finding to coverage", cs = "Od nálezu k pokrytí" }
+[sections.text]
+en = '''
+A single detection answers a single technique. The neighbouring [defensive catalogue](https://korczis.github.io/weapon-ceh-site/) goes the other way: it starts from the techniques, maps them to published frameworks and asks which of them your controls cover. Use the two together: the [map of your workspace](topic:workspace-attack-surface) says what can happen here, and the catalogue says what you would notice.
+'''
+cs = '''
+Jedna detekce odpovídá na jednu techniku. Sousední [obranný katalog](https://korczis.github.io/weapon-ceh-site/) jde opačně: začíná u technik, přiřazuje je k publikovaným rámcům a ptá se, které z nich vaše opatření pokrývají. Používejte obojí spolu: [mapa vašeho workspace](topic:workspace-attack-surface) říká, co se tu může stát, a katalog, čeho byste si všimli.
+'''

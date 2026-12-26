@@ -12,3 +12,6 @@ publish = false
 [dependencies]
 serde_json.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+weapon-core = { path = "../weapon-core" }

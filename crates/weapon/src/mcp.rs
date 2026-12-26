@@ -310,4 +310,38 @@ mod tests {
         assert!(!is_error);
         assert!(text.contains("\"ok\""), "got: {text}");
     }
+
+    /// The site's lab answers these lines with its own model of `run` and `handle`.
+    #[tokio::test]
+    async fn the_rpc_lab_agrees() {
+        let all: Value =
+            serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
+        let root = std::env::temp_dir().join(format!("weapon-rpc-lab-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for case in all["rpc"].as_array().unwrap() {
+            let state = AppState::new(weapon_core::Config {
+                root: root.clone(),
+                audit_log: root.join("audit.jsonl"),
+                ..Default::default()
+            });
+            let mut out = Vec::new();
+            let line = case["in"].as_str().unwrap();
+            run(state, line.as_bytes(), &mut out).await.unwrap();
+            let reply: Value = serde_json::from_slice(&out).unwrap_or_default();
+            let wanted = &case["out"];
+            assert_eq!(reply["id"], wanted["id"], "{line}");
+            assert_eq!(reply["error"]["code"], wanted["code"], "{line}");
+            let result = &reply["result"];
+            assert_eq!(result["protocolVersion"], wanted["version"], "{line}");
+            assert_eq!(result["isError"], wanted["failed"], "{line}");
+            if let Some(tools) = wanted["tools"].as_array() {
+                let names = result["tools"].as_array().unwrap().iter();
+                assert!(names.map(|t| &t["name"]).eq(tools), "{line}");
+            }
+            if !wanted["text"].is_null() {
+                assert_eq!(result["content"][0]["text"], wanted["text"], "{line}");
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

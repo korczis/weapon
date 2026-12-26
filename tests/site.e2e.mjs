@@ -1,6 +1,6 @@
 // The browser suite on the build in site/public, served under its production address by the
 // browser itself, so the tested bytes are the deployed ones. Refuses any request to another
-// host and any line of app.js that no test ran.
+// host and any line of app.js or labs.js that no test ran.
 
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -28,9 +28,9 @@ async function prepare(context, errors) {
   });
 }
 
-/** The lines of app.js that ran in no load: a byte counts when any load ran it. */
-function missed(coverage) {
-  const loads = coverage.filter((c) => c.url.includes('assets/app.js'));
+/** The lines of a script that ran in no load: a byte counts when any load ran it. */
+function missed(coverage, name) {
+  const loads = coverage.filter((c) => c.url.includes(`assets/${name}`));
   const { source } = loads[0];
   const ran = new Uint8Array(source.length);
   for (const load of loads) {
@@ -45,18 +45,20 @@ function missed(coverage) {
     const from = at;
     at += line.length + 1;
     const lost = [...line].some((c, j) => !ran[from + j] && /[^\s{}();,]/.test(c));
-    return lost ? [`app.js:${i + 1}: ${line.trim()}`] : [];
+    return lost ? [`${name}:${i + 1}: ${line.trim()}`] : [];
   });
 }
 
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const browser = await launch(chromium);
+// `node tests/site.e2e.mjs "cs labs"` runs one part while writing; only the whole judges coverage.
+const only = process.argv.slice(2);
 const coverage = [];
 try {
-  await suite(browser, { base: BASE, prepare, coverage, shots: SHOTS });
-  const lines = missed(coverage);
+  await suite(browser, { base: BASE, prepare, coverage, shots: SHOTS, only });
+  const lines = only.length ? [] : ['app.js', 'labs.js'].flatMap((name) => missed(coverage, name));
   if (lines.length) throw new Error(`${lines.length} line(s) no test ran:\n  ${lines.join('\n  ')}`);
-  console.log('site e2e: OK, both languages, every line of app.js ran');
+  console.log(only.length ? 'site e2e: the chosen parts pass' : 'site e2e: OK, both languages, every line of app.js and labs.js ran');
 } catch (e) {
   console.error(`site e2e: ${e.message}`);
   process.exitCode = 1;
