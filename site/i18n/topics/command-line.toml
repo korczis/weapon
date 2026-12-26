@@ -17,6 +17,8 @@ en = '''
 - `invoke` runs one capability and passes further arguments on to it.
 - `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
+- `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
+- `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `react` follows a masscan job and runs [reactions](topic:event-reactions) on its events.
 - `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi).
 
@@ -27,6 +29,8 @@ cs = '''
 - `invoke` spustí jednu schopnost a předá jí další argumenty.
 - `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru.
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
+- `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
+- `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `react` sleduje úlohu masscan a nad jejími událostmi spouští [reakce](topic:event-reactions).
 - `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi).
 

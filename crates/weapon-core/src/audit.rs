@@ -18,15 +18,25 @@ impl Audit {
 
     /// Record an event. Failures to write are logged but never fatal.
     pub fn record(&self, action: &str, caller: &str, detail: serde_json::Value) {
+        if let Err(e) = self.write(action, caller, detail) {
+            tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
+        }
+    }
+
+    /// Record an event that must not happen unrecorded: the caller stops on an error.
+    pub fn write(
+        &self,
+        action: &str,
+        caller: &str,
+        detail: serde_json::Value,
+    ) -> std::io::Result<()> {
         let entry = json!({
             "ts": chrono::Utc::now().to_rfc3339(),
             "action": action,
             "caller": caller,
             "detail": detail,
         });
-        if let Err(e) = self.append(&entry) {
-            tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
-        }
+        self.append(&entry)
     }
 
     fn append(&self, entry: &serde_json::Value) -> std::io::Result<()> {

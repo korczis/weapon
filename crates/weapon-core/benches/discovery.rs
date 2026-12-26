@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_core::audit::Audit;
 use weapon_core::capability::slug;
+use weapon_core::engagement::{Action, Engagement, Planned};
+use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
 use weapon_core::rhai_engine::{check, run};
 use weapon_core::{Config, Registry};
@@ -93,12 +95,62 @@ fn bench_run(c: &mut Criterion) {
     });
 }
 
+/// What the gate costs one scan: judge the action, then compare the scanner's plan with it.
+fn bench_permit(c: &mut Criterion) {
+    let engagement: Engagement =
+        toml::from_str(include_str!("../../../engagement.example.toml")).unwrap();
+    let now = engagement.expires - chrono::TimeDelta::days(1);
+    let action = Action {
+        targets: vec![engagement.targets[0].clone()],
+        exclude: vec![],
+        ports: engagement.ports.clone(),
+        rate: engagement.rate,
+        seconds: engagement.seconds,
+        offline: true,
+    };
+    let plan = Planned {
+        ranges: action.targets.clone(),
+        ports: action.ports.clone(),
+        rate: action.rate as f64,
+        fingerprint: "f".into(),
+    };
+    c.bench_function("engagement_permit_and_cover", |b| {
+        b.iter(|| {
+            engagement
+                .permit(action.clone(), now)
+                .map(|p| p.covers(&plan))
+        })
+    });
+}
+
+/// One frame into waveglass's survey library, when scripts/neighbours.sh has built it.
+fn bench_library(c: &mut Criterion) {
+    let Ok(path) = std::env::var("WEAPON_WAVEGLASS_SURVEY") else {
+        return;
+    };
+    let entry = serde_json::json!({ "name": "survey", "entry": "wg_call",
+        "sha256": hash(&fs::read(&path).unwrap()), "path": path,
+        "begin": { "op": "begin", "bands": [] } });
+    let mut survey = Library::open(&serde_json::from_value(entry).unwrap()).unwrap();
+    let mut t = 0.0;
+    c.bench_function("library_survey_frame_1024", |b| {
+        b.iter(|| {
+            t += 1.0;
+            let frame = serde_json::json!({ "t": t, "freq": 98e6, "rate": 2e6, "floor": -90.0,
+                "db": vec![-90.0; 1024], "peaks": [{ "hz": 98.8e6, "db": -40.0 }] });
+            survey.call(&serde_json::json!({ "op": "see", "frame": frame, "here": t }))
+        })
+    });
+}
+
 criterion_group!(
     benches,
     bench_slug,
     bench_discover,
     bench_filter,
     bench_check,
-    bench_run
+    bench_run,
+    bench_permit,
+    bench_library
 );
 criterion_main!(benches);

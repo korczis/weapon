@@ -534,6 +534,7 @@ http = { en = "From a program, over HTTP", cs = "Z programu přes HTTP" }
 title = { en = "May weapon call this tool?", cs = "Smí weapon tento nástroj zavolat?" }
 read_only = { en = "What the server says in `readOnlyHint`", cs = "Co server uvádí v `readOnlyHint`" }
 destructive = { en = "What the server says in `destructiveHint`", cs = "Co server uvádí v `destructiveHint`" }
+open_world = { en = "What the server says in `openWorldHint`", cs = "Co server uvádí v `openWorldHint`" }
 absent = { en = "nothing", cs = "nic" }
 yes = { en = "true", cs = "ano" }
 no = { en = "false", cs = "ne" }
@@ -541,6 +542,11 @@ allowed = { en = "The operator lists the tool in `allow`", cs = "Správce uvedl 
 risk = { en = "Derived risk", cs = "Odvozené riziko" }
 ok = { en = "The call goes through", cs = "Volání projde" }
 refused = { en = "Refused: it can change something and is not in the list", cs = "Odmítnuto: může něco změnit a v seznamu není" }
+effect = { en = "What it does", cs = "Co dělá" }
+read = { en = "reads", cs = "čte" }
+change = { en = "changes its own server", cs = "mění vlastní server" }
+emit = { en = "may reach the network", cs = "může vysílat do sítě" }
+gated = { en = "Refused here: it runs only as `weapon scan`, inside an engagement", cs = "Tudy ne: spustí se jen jako `weapon scan` v rozsahu zakázky" }
 
 [labs.rpc]
 title = { en = "Talk to the MCP server", cs = "Promluvte si se serverem MCP" }
