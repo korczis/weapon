@@ -15,7 +15,7 @@
   "rpc": [
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "out": { "id": 1 } },
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}", "out": { "id": "a", "version": "2024-11-05" } },
-    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_exec"] } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec"] } },
     { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
     { "in": "  ", "out": null },
     { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },

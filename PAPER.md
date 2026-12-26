@@ -141,7 +141,7 @@ and an append-only audit log.
         ▼                   ▼                     ▼
       CLI             MCP (stdio,            HTTP (axum):
    discover/          JSON-RPC 2.0)          /capabilities /invoke
-   list/invoke/       7 tools                /rhai /exec + OpenAPI
+   list/invoke/       9 tools                /rhai /exec + OpenAPI
    rhai/serve/mcp                            + Swagger UI
         └───────────────────┼────────────────────┘
                             ▼
@@ -185,8 +185,9 @@ for a discovered capability; raw shell goes through `execute_raw`.
 
 ### 3.4 Surfaces
 
-The CLI, the MCP stdio server (newline-delimited JSON-RPC 2.0 with seven tools:
-`summary`, `discover`, `list`, `describe`, `invoke`, `rhai`, `exec`) and the HTTP
+The CLI, the MCP stdio server (newline-delimited JSON-RPC 2.0 with nine tools:
+`summary`, `discover`, `list`, `describe`, `invoke`, `rhai`, `rhai_check`,
+`rhai_functions`, `exec`) and the HTTP
 server share one `AppState`, so behavior and gating are identical across
 surfaces. The HTTP surface ships a hand-built OpenAPI 3.0 document and a
 dependency-free Swagger UI, chosen so the binary builds offline from the public

@@ -88,6 +88,9 @@ pub struct Config {
     /// Token required to use exec mode over HTTP (empty means exec stays off).
     #[serde(default)]
     pub exec_token: String,
+    /// Origins of web pages, besides this server's own, that may open `/live`.
+    #[serde(default)]
+    pub live_origins: Vec<String>,
     /// Federated MCP endpoints.
     #[serde(default)]
     pub federation: Vec<RemoteMcp>,
@@ -105,6 +108,7 @@ impl Default for Config {
             plugins_dir: PathBuf::from(".weapon/plugins"),
             max_depth: 4,
             exec_token: String::new(),
+            live_origins: Vec::new(),
             federation: Vec::new(),
         }
     }
@@ -142,6 +146,9 @@ impl Config {
         }
         if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
             self.exec_token = v;
+        }
+        if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
+            self.live_origins = v.split_whitespace().map(String::from).collect();
         }
         if let Ok(v) = std::env::var("WEAPON_MAX_DEPTH") {
             if let Ok(n) = v.parse() {
@@ -225,9 +232,11 @@ mod tests {
         std::env::set_var("WEAPON_EXEC", "yes");
         std::env::set_var("WEAPON_EXEC_TOKEN", "tok");
         std::env::set_var("WEAPON_MAX_DEPTH", "7");
+        std::env::set_var("WEAPON_LIVE_ORIGINS", "https://a.example https://b.example");
         let mut cfg = Config::default();
         cfg.apply_env();
         assert_eq!(cfg.root, PathBuf::from("/tmp/wr"));
+        assert_eq!(cfg.live_origins, ["https://a.example", "https://b.example"]);
         assert_eq!(cfg.bind, "0.0.0.0:9");
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
@@ -241,6 +250,7 @@ mod tests {
             "WEAPON_EXEC",
             "WEAPON_EXEC_TOKEN",
             "WEAPON_MAX_DEPTH",
+            "WEAPON_LIVE_ORIGINS",
         ] {
             std::env::remove_var(k);
         }

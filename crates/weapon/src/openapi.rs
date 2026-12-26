@@ -73,6 +73,36 @@ pub fn document(version: &str) -> Value {
                     "responses": { "200": { "description": "script result" }, "400": { "description": "disabled or failed" } }
                 }
             },
+            "/rhai/check": {
+                "post": {
+                    "summary": "Say whether a Rhai script parses, without running it",
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
+                        "type": "object",
+                        "required": ["script"],
+                        "properties": { "script": { "type": "string" } }
+                    } } } },
+                    "responses": { "200": { "description": "ok and diagnostics with message, line and column" } }
+                }
+            },
+            "/rhai/functions": {
+                "get": {
+                    "summary": "The functions weapon gives to a Rhai script",
+                    "responses": { "200": { "description": "array of name, signature and about" } }
+                }
+            },
+            "/live": {
+                "get": {
+                    "summary": "WebSocket of the Rhai editor: check, run, stop, files, open, save; one JSON object per text frame",
+                    "responses": { "101": { "description": "switched to WebSocket" }, "403": { "description": "origin not in live_origins" } }
+                }
+            },
+            "/editor": {
+                "get": {
+                    "summary": "The Rhai editor, a page that talks to /live",
+                    "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
+                    "responses": { "200": { "description": "HTML" } }
+                }
+            },
             "/exec": {
                 "post": {
                     "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
@@ -87,6 +117,13 @@ pub fn document(version: &str) -> Value {
             }
         }
     })
+}
+
+/// The answer of `/rhai/check` and of the MCP tool.
+pub fn checked(script: &str) -> Value {
+    let fault = weapon_core::rhai_engine::check(script);
+    let diagnostics: Vec<_> = fault.into_iter().collect();
+    json!({ "ok": diagnostics.is_empty(), "diagnostics": diagnostics })
 }
 
 pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
@@ -109,6 +146,18 @@ pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_route_is_documented() {
+        let doc = document("0.1.0");
+        let source = include_str!("http.rs");
+        let routes = source.split(".route(\"").skip(1);
+        for route in routes.map(|r| r.split('"').next().unwrap()) {
+            let path = route.replace(":id", "{id}");
+            let own = ["/", "/openapi.json", "/swagger", "/editor/:file"].contains(&route);
+            assert!(own || doc["paths"][&path].is_object(), "{route}");
+        }
+    }
 
     #[test]
     fn document_is_valid_shape() {

@@ -1,24 +1,123 @@
 //! Rhai is weapon's extensibility layer: pipelines that compose capabilities.
 //!
-//! Scripts get a small, safe API:
-//!   * `list()`            -> array of capability ids
-//!   * `count()`           -> number of capabilities
-//!   * `invoke(id)`        -> JSON string of the run result
-//!   * `invoke(id, args)`  -> same, with extra string arguments
-//!   * `sh(command)`       -> JSON string (exec mode only, otherwise throws)
-//!   * `log(message)`      -> record a line in the audit log
-//!
-//! A fresh engine is built per run; the registry is shared read-only.
+//! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
+//! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
+//! what it does while it runs and can be stopped, and [`run_script`] only answers its value.
 
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use rhai::{Array, Engine, EvalAltResult};
+use rhai::{Array, Engine, EvalAltResult, Position};
+use serde::Serialize;
 use serde_json::json;
 
 use crate::audit::Audit;
-use crate::capability::execute_raw;
+use crate::capability::{execute_raw, InvokeResult};
 use crate::config::Config;
 use crate::registry::Registry;
+
+/// One function weapon gives to a script.
+#[derive(Debug, Clone, Serialize)]
+pub struct Function {
+    pub name: &'static str,
+    pub signature: &'static str,
+    pub about: &'static str,
+}
+
+/// The API of a script, for editors, agents and the OpenAPI document.
+pub const FUNCTIONS: [Function; 6] = [
+    Function {
+        name: "list",
+        signature: "list() -> array",
+        about: "The ids of all capabilities",
+    },
+    Function {
+        name: "count",
+        signature: "count() -> int",
+        about: "The number of capabilities",
+    },
+    Function {
+        name: "invoke",
+        signature: "invoke(id, args = []) -> string",
+        about: "Run a capability; answers its result as JSON text",
+    },
+    Function {
+        name: "sh",
+        signature: "sh(command) -> string",
+        about: "Run a shell command; exec mode only",
+    },
+    Function {
+        name: "log",
+        signature: "log(message)",
+        about: "Write a line to the audit log",
+    },
+    Function {
+        name: "print",
+        signature: "print(value)",
+        about: "Show a value in the output",
+    },
+];
+
+/// What a script does while it runs.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    Print {
+        text: String,
+    },
+    Log {
+        message: String,
+    },
+    Call {
+        name: String,
+        args: Vec<String>,
+    },
+    Done {
+        name: String,
+        exit: Option<i32>,
+        duration_ms: u128,
+    },
+}
+
+/// Why a script did not parse or did not finish, and where, counted from 1.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Fault {
+    pub message: String,
+    pub line: Option<usize>,
+    pub column: Option<usize>,
+}
+
+impl Fault {
+    fn new(error: &dyn std::fmt::Display, at: Position) -> Self {
+        Self {
+            message: error.to_string(),
+            line: at.line(),
+            column: at.position(),
+        }
+    }
+}
+
+/// A fault that has no place in the script.
+impl From<String> for Fault {
+    fn from(message: String) -> Self {
+        Self::new(&message, Position::NONE)
+    }
+}
+
+type Answer = Result<String, Box<EvalAltResult>>;
+
+fn engine() -> Engine {
+    let mut engine = Engine::new();
+    engine.set_max_expr_depths(128, 128);
+    engine
+}
+
+/// Parse a script without running it.
+pub fn check(script: &str) -> Option<Fault> {
+    let parsed = engine().compile(script);
+    parsed.err().map(|e| Fault::new(&e, e.position()))
+}
 
 /// Run a Rhai pipeline. Blocking; call from a blocking context.
 pub fn run_script(
@@ -28,92 +127,130 @@ pub fn run_script(
     script: &str,
     caller: &str,
 ) -> anyhow::Result<String> {
-    let mut engine = Engine::new();
-    engine.set_max_expr_depths(128, 128);
+    run(cfg, reg, audit, script, caller, Arc::default(), |_| {})
+        .map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))
+}
 
-    let reg_list = reg.clone();
+/// What the functions of one run share.
+struct Host {
+    reg: Arc<Registry>,
+    audit: Audit,
+    caller: String,
+    stop: Arc<AtomicBool>,
+    tell: Box<dyn Fn(Event)>,
+}
+
+impl Host {
+    /// Record a call, tell it, run it and tell its end. A stopped run starts nothing more.
+    fn call(
+        &self,
+        action: &str,
+        detail: serde_json::Value,
+        name: &str,
+        args: &[String],
+        work: impl FnOnce() -> anyhow::Result<InvokeResult>,
+    ) -> Answer {
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(stopped());
+        }
+        self.audit.record(action, &self.caller, detail);
+        (self.tell)(Event::Call {
+            name: name.into(),
+            args: args.to_vec(),
+        });
+        let r = work().map_err(|e| e.to_string())?;
+        (self.tell)(Event::Done {
+            name: name.into(),
+            exit: r.exit,
+            duration_ms: r.duration_ms,
+        });
+        Ok(json!(r).to_string())
+    }
+
+    fn invoke(&self, orchestrate: bool, id: &str, args: &[String]) -> Answer {
+        if !orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        let detail = json!({ "id": id, "args": args });
+        self.call("rhai.invoke", detail, id, args, || {
+            self.reg.invoke(id, args)
+        })
+    }
+}
+
+fn stopped() -> Box<EvalAltResult> {
+    EvalAltResult::ErrorTerminated("stopped".into(), Position::NONE).into()
+}
+
+/// Run a script and `tell` what it does. Setting `stop` ends it at its next step; a capability
+/// that already runs is waited for, never killed. Blocking.
+pub fn run(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    script: &str,
+    caller: &str,
+    stop: Arc<AtomicBool>,
+    tell: impl Fn(Event) + 'static,
+) -> Result<String, Fault> {
+    let mut engine = engine();
+    let host = Rc::new(Host {
+        reg,
+        audit,
+        caller: caller.into(),
+        stop: stop.clone(),
+        tell: Box::new(tell),
+    });
+    engine.on_progress(move |_| stop.load(Ordering::Relaxed).then(|| "stopped".into()));
+
+    let h = host.clone();
+    engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
+
+    let h = host.clone();
     engine.register_fn("list", move || -> Array {
-        reg_list.all().iter().map(|c| c.id.clone().into()).collect()
+        h.reg.all().iter().map(|c| c.id.clone().into()).collect()
     });
 
-    let reg_count = reg.clone();
-    engine.register_fn("count", move || -> i64 { reg_count.len() as i64 });
+    let h = host.clone();
+    engine.register_fn("count", move || -> i64 { h.reg.len() as i64 });
 
-    let reg_inv = reg.clone();
     let orchestrate = cfg.modes.orchestrate;
-    let audit_inv = audit.clone();
-    let caller_inv = caller.to_string();
-    engine.register_fn(
-        "invoke",
-        move |id: &str| -> Result<String, Box<EvalAltResult>> {
-            invoke_impl(&reg_inv, orchestrate, &audit_inv, &caller_inv, id, &[])
-        },
-    );
+    let h = host.clone();
+    engine.register_fn("invoke", move |id: &str| -> Answer {
+        h.invoke(orchestrate, id, &[])
+    });
 
-    let reg_inv2 = reg.clone();
-    let audit_inv2 = audit.clone();
-    let caller_inv2 = caller.to_string();
-    engine.register_fn(
-        "invoke",
-        move |id: &str, args: Array| -> Result<String, Box<EvalAltResult>> {
-            let extra: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
-            invoke_impl(
-                &reg_inv2,
-                orchestrate,
-                &audit_inv2,
-                &caller_inv2,
-                id,
-                &extra,
-            )
-        },
-    );
+    let h = host.clone();
+    engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
+        let args: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
+        h.invoke(orchestrate, id, &args)
+    });
 
     let exec_allowed = cfg.exec_allowed();
-    let exec_root = cfg.root.clone();
-    let audit_sh = audit.clone();
-    let caller_sh = caller.to_string();
-    engine.register_fn(
-        "sh",
-        move |command: &str| -> Result<String, Box<EvalAltResult>> {
-            if !exec_allowed {
-                return Err("exec mode is disabled (set modes.exec and an exec token)".into());
-            }
-            audit_sh.record("rhai.sh", &caller_sh, json!({ "command": command }));
-            let r = execute_raw(command, &exec_root).map_err(|e| e.to_string())?;
-            Ok(result_json(&r))
-        },
-    );
-
-    let audit_log = audit.clone();
-    let caller_log = caller.to_string();
-    engine.register_fn("log", move |message: &str| {
-        audit_log.record("rhai.log", &caller_log, json!({ "message": message }));
+    let root = cfg.root.clone();
+    let h = host.clone();
+    engine.register_fn("sh", move |command: &str| -> Answer {
+        if !exec_allowed {
+            return Err("exec mode is disabled (set modes.exec and an exec token)".into());
+        }
+        let detail = json!({ "command": command });
+        h.call("rhai.sh", detail, "sh", &[command.into()], || {
+            Ok(execute_raw(command, &root)?)
+        })
     });
 
-    let value = engine
-        .eval::<rhai::Dynamic>(script)
-        .map_err(|e| anyhow::anyhow!("rhai error: {e}"))?;
-    Ok(value.to_string())
-}
+    engine.register_fn("log", move |message: &str| {
+        host.audit
+            .record("rhai.log", &host.caller, json!({ "message": message }));
+        (host.tell)(Event::Log {
+            message: message.into(),
+        });
+    });
 
-fn invoke_impl(
-    reg: &Registry,
-    orchestrate: bool,
-    audit: &Audit,
-    caller: &str,
-    id: &str,
-    extra: &[String],
-) -> Result<String, Box<EvalAltResult>> {
-    if !orchestrate {
-        return Err("orchestrate mode is disabled".into());
-    }
-    audit.record("rhai.invoke", caller, json!({ "id": id, "args": extra }));
-    let r = reg.invoke(id, extra).map_err(|e| e.to_string())?;
-    Ok(result_json(&r))
-}
-
-fn result_json(r: &crate::capability::InvokeResult) -> String {
-    json!(r).to_string()
+    let value = engine.eval::<rhai::Dynamic>(script);
+    value
+        .map(|v| v.to_string())
+        .map_err(|e| Fault::new(&e, e.position()))
 }
 
 #[cfg(test)]
@@ -121,6 +258,7 @@ mod tests {
     use super::*;
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
     use std::path::PathBuf;
+    use std::sync::Mutex;
 
     fn echo_registry() -> Arc<Registry> {
         Arc::new(Registry::new(vec![Capability {
@@ -201,6 +339,95 @@ mod tests {
         cfg.root = PathBuf::from("/does/not/exist");
         for script in [r#"sh("true")"#, r#"invoke("nope")"#] {
             assert!(run_script(&cfg, echo_registry(), audit(), script, "test").is_err());
+        }
+    }
+
+    fn told(cfg: &Config, script: &str) -> (Result<String, Fault>, Vec<Event>) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (sink, stop) = (seen.clone(), Arc::new(AtomicBool::new(false)));
+        let flag = stop.clone();
+        let said = run(
+            cfg,
+            echo_registry(),
+            audit(),
+            script,
+            "test",
+            stop,
+            move |e| {
+                // The script itself says when the reader presses Stop.
+                let halt = e
+                    == Event::Log {
+                        message: "halt".into(),
+                    };
+                flag.fetch_or(halt, Ordering::Relaxed);
+                sink.lock().unwrap().push(e);
+            },
+        );
+        let seen = seen.lock().unwrap().clone();
+        (said, seen)
+    }
+
+    #[test]
+    fn a_run_tells_what_it_does() {
+        let script = r#"print(41 + 1); log("note"); invoke("echo", ["there"]); 7"#;
+        let (value, seen) = told(&Config::default(), script);
+        assert_eq!(value.unwrap(), "7");
+        assert_eq!(seen[0], Event::Print { text: "42".into() });
+        assert_eq!(json!(seen[1]), json!({ "type": "log", "message": "note" }));
+        let call = json!({ "type": "call", "name": "echo", "args": ["there"] });
+        assert_eq!(json!(seen[2]), call);
+        assert_eq!(json!(seen[3])["exit"], 0);
+        assert_eq!(seen.len(), 4);
+    }
+
+    #[test]
+    fn a_stopped_run_ends_and_starts_nothing_more() {
+        for script in [
+            r#"log("halt"); loop {}"#,
+            r#"try { log("halt"); invoke("echo") } catch { } loop {}"#,
+        ] {
+            let (value, seen) = told(&Config::default(), script);
+            let why = value.unwrap_err().message;
+            assert!(why.contains("terminated"), "got: {why}");
+            assert_eq!(seen.len(), 1, "{seen:?}");
+        }
+        // The flag alone refuses a call, whatever the engine's own check does.
+        let host = Host {
+            reg: echo_registry(),
+            audit: audit(),
+            caller: "test".into(),
+            stop: Arc::new(AtomicBool::new(true)),
+            tell: Box::new(|_| {}),
+        };
+        (host.tell)(Event::Print { text: "".into() });
+        assert!(host.invoke(true, "echo", &[]).is_err());
+    }
+
+    #[test]
+    fn a_fault_says_where() {
+        assert_eq!(check("let a = 1;\na + 1"), None);
+        let fault = check("let a = 1;\nlet = 2;").unwrap();
+        assert_eq!((fault.line, fault.column), (Some(2), Some(5)));
+        let (value, _) = told(&Config::default(), "let a = 1;\nnope(a)");
+        assert_eq!(value.unwrap_err().line, Some(2));
+        assert_eq!(Fault::from("lost".to_string()).line, None);
+    }
+
+    #[test]
+    fn every_function_named_for_a_script_is_there() {
+        for f in FUNCTIONS {
+            let args = if f.signature.contains("()") {
+                ""
+            } else {
+                "\"echo\""
+            };
+            let mut cfg = Config::default();
+            cfg.modes.exec = true;
+            cfg.exec_token = "t".into();
+            cfg.root = std::env::temp_dir();
+            let (value, _) = told(&cfg, &format!("{}({args})", f.name));
+            assert!(value.is_ok(), "{}: {value:?}", f.name);
+            assert!(f.signature.starts_with(f.name) && !f.about.is_empty());
         }
     }
 }

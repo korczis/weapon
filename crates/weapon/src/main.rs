@@ -1,7 +1,9 @@
 //! weapon: weaponize a local dev workspace and re-expose it over MCP and HTTP.
 
 mod app;
+mod editor;
 mod http;
+mod live;
 mod mcp;
 mod openapi;
 
@@ -54,7 +56,12 @@ enum Command {
         args: Vec<String>,
     },
     /// Run a Rhai pipeline script from a file.
-    Rhai { file: PathBuf },
+    Rhai {
+        file: PathBuf,
+        /// Only say whether the script parses; exit 1 with the place when it does not.
+        #[arg(long)]
+        check: bool,
+    },
     /// List the tools of a federated MCP server.
     Tools { remote: String },
     /// Call a tool of a federated MCP server.
@@ -152,10 +159,14 @@ async fn main() -> anyhow::Result<()> {
                 std::process::exit(result.exit.unwrap_or(1));
             }
         }
-        Command::Rhai { file } => {
+        Command::Rhai { file, check } => {
+            let script = std::fs::read_to_string(&file)?;
+            if check {
+                let fault = weapon_core::rhai_engine::check(&script);
+                return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
+            }
             let reg = Arc::new(Registry::discover(&cfg));
             let audit = weapon_core::audit::Audit::new(&cfg.audit_log);
-            let script = std::fs::read_to_string(&file)?;
             let out = weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, "cli")?;
             println!("{out}");
         }

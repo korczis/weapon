@@ -16,6 +16,7 @@ label = { en = "MCP server", cs = "server MCP" }
 about = { en = "A neighbouring MCP server named in the configuration. It stays its own process, and weapon lists it with the rest.", cs = "Sousední MCP server uvedený v konfiguraci. Zůstává samostatným procesem a weapon ho uvádí mezi ostatními." }
 
 [about]
+local-editor-build-mjs = { en = "Derives what the Rhai editor embeds: CodeMirror, its words, its examples and its styles.", cs = "Odvodí, co má v sobě editor Rhai: CodeMirror, texty, příklady a styly." }
 local-coverage-sh = { en = "Runs every Rust test and refuses the change when a line outside the listed exemptions was not executed.", cs = "Spustí všechny testy v Rustu a změnu odmítne, když mimo vyjmenované výjimky zůstal nějaký řádek neprovedený." }
 local-lockfile-public-sh = { en = "Refuses a lockfile that names any registry but the public ones, so that no private address is published.", cs = "Odmítne lockfile, který jmenuje jiný než veřejný registr, aby se nezveřejnila žádná soukromá adresa." }
 local-site-build-sh = { en = "Builds this website: reads the capabilities, renders both languages with Zola, compiles the styles and checks the result.", cs = "Sestaví tento web: načte schopnosti, v Zole vykreslí oba jazyky, přeloží styly a výsledek zkontroluje." }

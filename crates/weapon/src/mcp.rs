@@ -111,6 +111,10 @@ pub(crate) fn tool_defs() -> Value {
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+        { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
+          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+        { "name": "weapon_rhai_functions", "description": "The functions weapon gives to a Rhai script",
+          "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_exec", "description": "Run a raw command (exec mode; requires token)",
           "inputSchema": { "type": "object", "required": ["command"], "properties": { "command": {"type":"string"}, "token": {"type":"string"} } } }
     ])
@@ -156,6 +160,11 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             Ok(out) => (out, false),
             Err(e) => (e, true),
         },
+        "weapon_rhai_check" => {
+            let said = crate::openapi::checked(&str_arg(args, "script"));
+            (said.to_string(), false)
+        }
+        "weapon_rhai_functions" => (pretty(&json!(weapon_core::rhai_engine::FUNCTIONS)), false),
         "weapon_exec" => {
             let token = str_arg(args, "token");
             match state.exec(str_arg(args, "command"), &token, "mcp").await {
@@ -208,10 +217,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tools_list_has_seven_tools() {
+    async fn tools_list_has_nine_tools() {
         let req = json!({"jsonrpc":"2.0","id":2,"method":"tools/list"});
         let resp = handle(&state(), &req).await.unwrap();
-        assert_eq!(resp["result"]["tools"].as_array().unwrap().len(), 7);
+        assert_eq!(resp["result"]["tools"].as_array().unwrap().len(), 9);
     }
 
     #[tokio::test]
@@ -343,5 +352,18 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_agent_checks_a_script_and_reads_its_functions() {
+        let state = AppState::new(weapon_core::Config {
+            root: std::env::temp_dir().join("weapon-no-such-root"),
+            ..Default::default()
+        });
+        let bad = json!({ "script": "let = 1" });
+        let (said, failed) = call_tool(&state, "weapon_rhai_check", &bad).await;
+        assert!(!failed && said.contains("\"ok\":false"), "{said}");
+        let (said, _) = call_tool(&state, "weapon_rhai_functions", &Value::Null).await;
+        assert!(said.contains("invoke(id, args = []) -> string"), "{said}");
     }
 }

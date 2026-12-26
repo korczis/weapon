@@ -1,7 +1,7 @@
 lab = "rpc"
 sources = ["crates/weapon/src/mcp.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
-about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its seven tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, sedm nástrojů a jejich mezery." }
+about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its nine tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, devět nástrojů a jejich mezery." }
 [abstract]
 en = '''
 The Model Context Protocol gives language-model agents a uniform way to find and call tools. weapon implements the part it needs, tools, as a process that reads requests from standard input and writes replies to standard output. The page explains the messages, separates protocol errors from tool errors, and lists where the implementation is narrower than the protocol.
@@ -39,11 +39,12 @@ Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klien
 '''
 [[sections]]
 id = "tools"
-title = { en = "Seven tools", cs = "Sedm nástrojů" }
+title = { en = "Nine tools", cs = "Devět nástrojů" }
 [sections.text]
 en = '''
 - `weapon_summary`, `weapon_list` and `weapon_describe` read the [registry](topic:capability-contract); `weapon_discover` builds it again.
 - `weapon_invoke` runs a capability and `weapon_rhai` a [Rhai pipeline](topic:rhai-pipelines). Both need orchestration to be on.
+- `weapon_rhai_check` says where a script does not parse and `weapon_rhai_functions` lists what it may call. They serve an agent as the [live editor](topic:rhai-editor) serves a person.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
 
 The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
@@ -51,6 +52,7 @@ The number of tools stays the same however many capabilities there are. An agent
 cs = '''
 - `weapon_summary`, `weapon_list` a `weapon_describe` čtou [registr](topic:capability-contract), `weapon_discover` ho sestaví znovu.
 - `weapon_invoke` spustí schopnost a `weapon_rhai` [pipeline](topic:rhai-pipelines). Obojí vyžaduje zapnuté řízení schopností.
+- `weapon_rhai_check` řekne, kde se skript nedá přečíst, a `weapon_rhai_functions` vypíše, co smí volat. Agentovi slouží tak jako člověku [editor](topic:rhai-editor).
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.

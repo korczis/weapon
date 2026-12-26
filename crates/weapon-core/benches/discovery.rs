@@ -1,12 +1,14 @@
 //! Benchmarks for the hot paths: slug generation, discovery over a synthetic
-//! tree, and registry filtering.
+//! tree, registry filtering, and the Rhai editor: parsing a script and running one that talks.
 
 use std::fs;
 use std::path::PathBuf;
 
 use criterion::{criterion_group, criterion_main, Criterion};
+use weapon_core::audit::Audit;
 use weapon_core::capability::slug;
 use weapon_core::registry::Filter;
+use weapon_core::rhai_engine::{check, run};
 use weapon_core::{Config, Registry};
 
 fn synthetic_tree(crates: usize) -> PathBuf {
@@ -69,5 +71,34 @@ fn bench_filter(c: &mut Criterion) {
     let _ = fs::remove_dir_all(&root);
 }
 
-criterion_group!(benches, bench_slug, bench_discover, bench_filter);
+/// The editor parses the whole script after a pause in typing: 200 lines here.
+fn bench_check(c: &mut Criterion) {
+    let script = "let x = invoke(\"a\", [`b${1 + 2}`]);\n".repeat(200);
+    c.bench_function("rhai_check_200_lines", |b| b.iter(|| check(&script)));
+}
+
+/// What telling every event costs a run: 1000 printed lines.
+fn bench_run(c: &mut Criterion) {
+    let cfg = Config::default();
+    let reg = std::sync::Arc::new(Registry::new(vec![]));
+    let audit = Audit::new(std::env::temp_dir().join("weapon-bench-audit.jsonl"));
+    let script = "for i in 0..1000 { print(i) }";
+    c.bench_function("rhai_run_1000_events", |b| {
+        b.iter(|| {
+            let (reg, audit) = (reg.clone(), audit.clone());
+            run(&cfg, reg, audit, script, "bench", Default::default(), |e| {
+                std::hint::black_box(e);
+            })
+        })
+    });
+}
+
+criterion_group!(
+    benches,
+    bench_slug,
+    bench_discover,
+    bench_filter,
+    bench_check,
+    bench_run
+);
 criterion_main!(benches);

@@ -31,6 +31,10 @@ exec = false         # arbitrary command execution — off by default
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""
 
+# Web pages, besides this server's own /editor, that may open the /live socket and run
+# scripts. An origin is a whole host. WEAPON_LIVE_ORIGINS takes the same, separated by spaces.
+# live_origins = ["https://korczis.github.io"]
+
 # Federated MCP endpoints advertised alongside local capabilities.
 # Point this at a running Majordomus server (see `majordomus serve ensure`).
 [[federation]]

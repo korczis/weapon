@@ -1,9 +1,11 @@
 @import "tailwindcss" source(none);
 @import "flowbite/src/themes/default";
 @plugin "flowbite/plugin";
+@import "./rhai.css";
 @source "../site/templates";
 @source "../site/static/assets/app.js";
 @source "../site/static/assets/labs.js";
+@source "../site/static/assets/editor.js";
 @source "../node_modules/flowbite/lib/esm/components";
 
 @custom-variant dark (&:where(.dark, .dark *));

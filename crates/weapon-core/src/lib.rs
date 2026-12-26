@@ -22,6 +22,7 @@ pub mod reactor;
 pub mod registry;
 pub mod remote;
 pub mod rhai_engine;
+pub mod scripts;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 pub use config::{Config, Modes, RemoteMcp};
