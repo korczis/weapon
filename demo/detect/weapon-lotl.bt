@@ -1,0 +1,24 @@
+#!/usr/bin/env bpftrace
+/*
+ * weapon-lotl.bt — flag dev-tool execution driven by something other than a
+ * human shell/terminal/IDE. The agent-driven LOTL pattern (PAPER.md §7.2)
+ * shows up as `just`/`cargo`/node spawned under a network broker, not a tty.
+ *
+ * Heuristic, not ground truth: tune the parent allow-list for your environment.
+ * Run: sudo bpftrace demo/detect/weapon-lotl.bt
+ */
+tracepoint:syscalls:sys_enter_execve
+{
+    $p = comm;                       // parent process name
+    // Children we care about: the developer tool-chain.
+    // (bpftrace cannot read argv here portably; match on parent anomaly.)
+    if ($p == "weapon" || $p == "node" || $p == "python3" || $p == "sh") {
+        // Parent is itself a broker/interpreter, not a login shell/terminal:
+        // candidate agent-driven invocation.
+        printf("[weapon-lotl] pid=%d parent=%s (%d) — review: dev-tool exec not under a tty\n",
+               pid, $p, ppid);
+    }
+}
+
+/* Companion: a dev host opening a loopback listener it normally never serves is
+ * worth correlating with the above (see auditd/Sysmon for socket events). */

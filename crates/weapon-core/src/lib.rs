@@ -11,9 +11,13 @@ pub mod capability;
 pub mod config;
 pub mod discovery;
 pub mod federation;
+pub mod guard;
+pub mod masscan;
 pub mod plugin;
 pub mod plugin_ffi;
+pub mod reactor;
 pub mod registry;
+pub mod remote;
 pub mod rhai_engine;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
