@@ -41,16 +41,22 @@ fn recipe_re() -> &'static Regex {
 /// Scan the configured root and modules directory for capabilities.
 pub fn discover(cfg: &Config) -> Vec<Capability> {
     let mut caps = Vec::new();
-    scan_tree(&cfg.root, cfg.max_depth, None, &mut caps);
-
     let modules_root = cfg.root.join(&cfg.modules_dir);
+    scan_tree(
+        &cfg.root,
+        cfg.max_depth,
+        None,
+        Some(&modules_root),
+        &mut caps,
+    );
+
     // Without a modules directory there is nothing to walk.
     let modules = std::fs::read_dir(&modules_root).into_iter().flatten();
     for entry in modules.flatten() {
         let path = entry.path();
         if path.is_dir() {
             let module = path.file_name().map(|n| n.to_string_lossy().into_owned());
-            scan_tree(&path, cfg.max_depth, module, &mut caps);
+            scan_tree(&path, cfg.max_depth, module, None, &mut caps);
         }
     }
 
@@ -95,11 +101,19 @@ fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) {
     }
 }
 
-fn scan_tree(root: &Path, max_depth: usize, module: Option<String>, out: &mut Vec<Capability>) {
+/// Walk `root`, leaving out `except`: the submodules are walked on their own, so that
+/// each of their capabilities is found once and names its module.
+fn scan_tree(
+    root: &Path,
+    max_depth: usize,
+    module: Option<String>,
+    except: Option<&Path>,
+    out: &mut Vec<Capability>,
+) {
     let walker = WalkDir::new(root)
         .max_depth(max_depth)
         .into_iter()
-        .filter_entry(|e| !is_skipped(e.path()));
+        .filter_entry(|e| !is_skipped(e.path()) && Some(e.path()) != except);
 
     for entry in walker.flatten() {
         let path = entry.path();
@@ -358,6 +372,25 @@ mod tests {
     }
 
     #[test]
+    fn a_submodule_is_found_once_and_names_its_module() {
+        let dir = scratch().with_extension("external");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("external/tool")).unwrap();
+        fs::write(dir.join("external/tool/justfile"), "scan:\n\techo hi\n").unwrap();
+        let cfg = Config {
+            root: dir.clone(),
+            ..Config::default()
+        };
+        let found: Vec<_> = discover(&cfg)
+            .into_iter()
+            .filter(|c| c.name == "scan")
+            .collect();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].module.as_deref(), Some("tool"));
+    }
+
+    #[test]
     fn discovers_rhai_scripts() {
         let dir = scratch();
         let scripts = dir.join("scripts");
@@ -441,7 +474,7 @@ mod tests {
         discover_just(&dir.join("justfile"), None, &mut caps);
         discover_just(&dir.join("absent"), None, &mut caps);
         // The path "." has no file name.
-        scan_tree(Path::new("."), 0, None, &mut caps);
+        scan_tree(Path::new("."), 0, None, None, &mut caps);
         assert!(caps.is_empty());
     }
 

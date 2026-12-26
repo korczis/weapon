@@ -71,7 +71,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             root: home_dir().join("dev"),
-            modules_dir: PathBuf::from("modules"),
+            modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
