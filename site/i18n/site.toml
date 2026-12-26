@@ -384,6 +384,8 @@ all = { en = "All capabilities", cs = "Všechny schopnosti" }
 chart = { en = "Capabilities by kind", cs = "Schopnosti podle druhu" }
 
 [list]
+# Capabilities that had a page once.
+gone = ["mcp-algoglyph"]
 title = { en = "All capabilities", cs = "Všechny schopnosti" }
 description = { en = "Every capability weapon found in its own repository, each with its page: just recipes, Cargo binaries, scripts and federated MCP servers.", cs = "Každá schopnost, kterou weapon našel ve vlastním repozitáři, má svou stránku: recepty just, binárky Cargo, skripty a propojené MCP servery." }
 filter = { en = "Filter by name or purpose", cs = "Filtrovat podle názvu nebo účelu" }

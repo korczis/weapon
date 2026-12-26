@@ -9,12 +9,12 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const SECTIONS = ['top', 'registry', 'routes', 'start', 'surfaces', 'what', 'instrument', 'gate', 'capabilities', 'ecosystem',
-  'architecture', 'stack', 'extend', 'faq'];
+const RUNS = JSON.parse(readFileSync(new URL('../site/runs.json', import.meta.url), 'utf8')).runs;
+const SECTIONS = ['top', 'run', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
-  { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', word: 'capabilities' },
-  { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', word: 'schopností' },
+  { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
+  { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
@@ -73,20 +73,40 @@ async function accessible(page, what) {
 }
 
 async function drawn(page) {
-  for (const id of ['kind-graph', 'ecosystem-graph', 'architecture-graph']) {
-    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
-    await page.waitForFunction((at) => document.getElementById(at)._cy?.nodes().length > 1, id);
-    const cut = await page.evaluate((at) => {
-      const cy = document.getElementById(at)._cy;
-      return cy.nodes().filter((n) => {
-        const b = n.renderedBoundingBox();
-        return b.x1 < -1 || b.y1 < -1 || b.x2 > cy.width() + 1 || b.y2 > cy.height() + 1;
-      }).map((n) => n.id());
-    }, id);
-    assert.deepEqual(cut, [], `#${id}: nodes outside the frame`);
+  const id = 'tools-graph';
+  await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+  await page.waitForFunction((at) => document.getElementById(at)._cy?.nodes().length > 1, id);
+  const cut = await page.evaluate((at) => {
+    const cy = document.getElementById(at)._cy;
+    return cy.nodes().filter((n) => {
+      const b = n.renderedBoundingBox();
+      return b.x1 < -1 || b.y1 < -1 || b.x2 > cy.width() + 1 || b.y2 > cy.height() + 1;
+    }).map((n) => n.id());
+  }, id);
+  assert.deepEqual(cut, [], `#${id}: nodes outside the frame`);
+}
+
+/** The recorded scans: every one can be chosen, tells what the record says and has an address. */
+async function runs(view, l) {
+  const { page } = view;
+  const buttons = page.locator('#run [data-case]');
+  assert.deepEqual((await buttons.evaluateAll((all) => all.map((b) => b.dataset.case))).sort(), RUNS.map((r) => r.id).sort());
+  for (const run of RUNS) {
+    await page.locator(`#run [data-case="${run.id}"]`).click();
+    const told = page.locator(`[data-run="${run.id}"]`);
+    await shown(told);
+    assert.equal(await page.locator('#run [data-run]:visible').count(), 1);
+    assert.equal(await page.locator('#run [aria-pressed=true]').getAttribute('data-case'), run.id);
+    const wanted = { weapon: ['fails', 'waits', 'waits'], masscan: ['holds', 'fails', 'waits'] }[run.refused?.by] ?? ['holds', 'holds', 'holds'];
+    assert.deepEqual(await told.locator('[data-state]').evaluateAll((all) => all.map((one) => one.dataset.state)), wanted, run.id);
+    const text = await told.innerText();
+    assert.ok(text.includes(run.refused?.why ?? run.plan.ranges.join(', ')), `${run.id}: ${text}`);
+    assert.ok(text.includes(`"rate":${run.action.rate}`) && text.includes(run.action.targets[0]), text);
   }
-  await page.locator('[data-chart]').scrollIntoViewIfNeeded();
-  await page.waitForSelector('[data-chart] canvas');
+  await view.visit(`${l.prefix}?case=rate`);
+  await shown(page.locator('[data-run=rate]'));
+  await view.visit(`${l.prefix}?case=nothing`);
+  await shown(page.locator(`[data-run=${RUNS[0].id}]`));
 }
 
 /** The register on the landing: filter it, choose an entry, come back to it by its address. */
@@ -129,8 +149,6 @@ async function landing(browser, l, env) {
   await view.visit(l.prefix);
   assert.equal(await page.getAttribute('html', 'lang'), l.lang);
   for (const id of SECTIONS) assert.equal(await page.locator(`section#${id}, div#${id}`).count(), 1, `#${id}`);
-  const stats = await page.locator('dl').first().innerText();
-  assert.ok(stats.includes(l.word) && /[1-9]/.test(stats), stats);
 
   // The reader's language is offered, never forced; a dismissal is remembered.
   const hint = page.locator('[data-language-hint]');
@@ -179,6 +197,7 @@ async function landing(browser, l, env) {
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
   await register(view, l);
+  await runs(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not.
   await page.locator('#mega-button').click();
@@ -196,32 +215,25 @@ async function landing(browser, l, env) {
   await input.fill(l.query);
   await shown(page.locator('#search-results [role=option]').first());
   await accessible(page, `${l.lang} search`);
-  await input.fill('exec');
+  // A section of this page: the document stays, and with it the coverage.
+  await input.fill(l.gate);
   await input.press('ArrowDown');
   await input.press('ArrowUp');
   await input.press('Enter');
-  await page.waitForURL(/#/);
+  await page.waitForURL(/#gate$/);
   await gone(page.locator('#search-modal'));
 
   // A graph flips, fills the screen and gives it back.
-  const figure = page.locator('figure', { has: page.locator('#ecosystem-graph') });
+  const figure = page.locator('figure', { has: page.locator('#tools-graph') });
   await figure.locator('[data-flip]').click();
   await figure.locator('[data-flip]').click();
-  const width = () => page.evaluate(() => document.getElementById('ecosystem-graph').clientWidth);
+  const width = () => page.evaluate(() => document.getElementById('tools-graph').clientWidth);
   const before = await width();
   await figure.locator('[data-maximize]').click();
-  await page.waitForFunction((was) => document.getElementById('ecosystem-graph').clientWidth > was, before);
+  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth > was, before);
   await page.keyboard.press('Escape');
-  await page.waitForFunction((was) => document.getElementById('ecosystem-graph').clientWidth === was, before);
+  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth === was, before);
   await page.keyboard.press('Escape');
-
-  // A bar leads to its kind.
-  const box = await page.locator('[data-chart]').boundingBox();
-  await page.locator('[data-chart]').scrollIntoViewIfNeeded();
-  await page.route('**/kind/**', (route) => route.abort('aborted')); // leaving would drop the coverage
-  const kind = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/kind/'));
-  await page.locator('[data-chart]').click({ position: { x: box.width / 2, y: 28 } });
-  assert.ok((await kind).url().startsWith(`${env.base}${l.prefix}kind/`));
   await view.close(`${l.lang} landing`);
 }
 
@@ -274,23 +286,25 @@ async function topics(browser, l, env) {
   const bare = await page.$$eval('[data-tile]', (all) => all.filter((t) => !t.querySelector('a.stretched')).length);
   assert.equal(bare, 0, 'tiles without a link');
   const tiles = await page.$$eval('a.stretched', (all) => all.map((a) => a.pathname));
-  assert.ok(tiles.length > 20, `only ${tiles.length} tiles`);
+  assert.ok(tiles.length > 3, `only ${tiles.length} tiles`);
+  const papers = await page.$$eval('[data-paper]', (all) => all.map((a) => a.pathname));
   // The whole box of a tile is the target, not only its title.
-  const tile = page.locator('#what [data-tile]').first();
+  const tile = page.locator('#yours [data-tile]').first();
   await tile.scrollIntoViewIfNeeded();
   const box = await tile.boundingBox();
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.pathname, [box.x + 12, box.y + box.height - 12]);
-  assert.equal(hit, tiles.find((t) => t.includes('/topics/read-only-discovery/')));
+  assert.equal(hit, tiles[0]);
 
   await view.visit(`${l.prefix}topics/`);
   const list = await page.$$eval('main ul a', (all) => all.map((a) => a.href));
-  for (const path of tiles) assert.ok(path.endsWith('/c/') || list.some((h) => h.endsWith(path)), `${path} is not in the list`);
+  for (const path of [...tiles, ...papers]) assert.ok(list.some((h) => h.endsWith(path)), `${path} is not in the list`);
+  assert.equal(new Set(papers).size, list.length, 'the landing names every paper');
   await accessible(page, `${l.lang} topics`);
   for (const url of list) {
     await view.visit(url.slice(env.base.length));
     const facts = await page.evaluate(() => ({
       words: document.querySelector('article').innerText.split(/\s+/).length,
-      sections: document.querySelectorAll('article .paper').length,
+      sections: document.querySelectorAll('article .prose').length,
       article: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'].some((g) => g['@type'] === 'TechArticle'),
       marks: /\[@|\]\((topic|src):/.test(document.body.innerText),
     }));
@@ -652,9 +666,9 @@ async function phone(browser, l, env) {
   await shown(page.locator('#mega-button'));
 
   // The switch leads to the same page in the other language and is remembered.
-  await view.visit(`${l.prefix}c/mcp-algoglyph/`);
+  await view.visit(`${l.prefix}c/mcp-masscan/`);
   await page.locator('[data-language-switch]').click();
-  await page.waitForURL(`${env.base}${l.otherPrefix}c/mcp-algoglyph/`);
+  await page.waitForURL(`${env.base}${l.otherPrefix}c/mcp-masscan/`);
   assert.equal(await page.getAttribute('html', 'lang'), l.other);
   assert.equal(await page.evaluate(() => localStorage.getItem('language')), l.other);
   await view.close(`${l.lang} phone`);
@@ -668,8 +682,12 @@ async function old(browser, env) {
   const answer = await page.goto(`${env.base}no-such-page/`);
   assert.equal(answer.status(), 404);
   assert.equal(await page.locator('section[lang=cs], section[lang=en]').count(), 2);
-  await page.goto(`${env.base}c/mcp-algoglyph.html`);
-  await page.waitForURL(`${env.base}c/mcp-algoglyph/`);
+  await page.goto(`${env.base}c/mcp-majordomus.html`);
+  await page.waitForURL(`${env.base}c/mcp-majordomus/`);
+  for (const l of LANGS) {
+    await page.goto(`${env.base}${l.prefix}c/mcp-algoglyph/`);
+    await page.waitForURL(`${env.base}${l.prefix}c/`);
+  }
   await context.close();
 }
 

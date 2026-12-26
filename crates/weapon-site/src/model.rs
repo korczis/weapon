@@ -5,9 +5,9 @@ use serde_json::{Map, Value};
 use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
-const RAW: [&str; 14] = [
-    "href", "id", "icon", "code", "kind", "to", "optional", "topic", "lab", "preset", "sources",
-    "formula", "work", "by",
+const RAW: [&str; 16] = [
+    "gone", "href", "id", "code", "kind", "to", "scans", "limits", "optional", "topic", "lab",
+    "preset", "sources", "formula", "work", "by",
 ];
 /// A term that is the same in both languages is a name, not a sentence.
 const SAME_MAX_WORDS: usize = 4;

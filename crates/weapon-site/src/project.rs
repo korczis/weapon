@@ -8,6 +8,13 @@ use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
 
 pub(crate) const REPO: &str = "https://github.com/korczis/weapon";
+/// What a node of the graph may say it does to another, and the look of that edge.
+const EDGES: [(&str, &str); 4] = [
+    ("to", "default"),
+    ("scans", "offense"),
+    ("limits", "defense"),
+    ("optional", "surface"),
+];
 const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
 
 /// Every generated file, its path under the site directory first.
@@ -172,11 +179,7 @@ impl Lang<'_> {
         all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
         all["items"] = json!(entries);
         all["kinds"] = json!(kinds);
-        all["graphs"] = json!({
-            "kinds": self.kind_graph(kinds),
-            "ecosystem": self.ecosystem(entries),
-            "architecture": self.architecture(),
-        });
+        all["graphs"] = json!({ "tools": self.tools() });
         pretty(&all)
     }
 
@@ -208,43 +211,13 @@ impl Lang<'_> {
         }
     }
 
-    fn kind_graph(&self, kinds: &[Value]) -> Value {
-        let label = self.word("capabilities", "workspace");
-        let root = json!({ "id": "root", "label": label, "role": "core", "href": self.url("c/") });
-        let nodes = kinds.iter().map(|k| {
-            let label = format!("{} · {}", s(k, "label"), k["count"]);
-            json!({ "id": k["id"], "label": label, "role": "kind", "href": k["url"] })
-        });
-        let edges = kinds.iter().map(|k| edge("root", s(k, "id"), "kind"));
-        self.graph(
-            std::iter::once(root).chain(nodes).collect(),
-            edges.collect(),
-        )
-    }
-
-    fn ecosystem(&self, entries: &[Value]) -> Value {
-        let mut nodes = vec![json!({ "id": "weapon", "label": "weapon", "role": "core",
-                                     "href": self.url("") })];
-        let stated = self.words["ecosystem"]["nodes"].as_array();
-        for n in stated.into_iter().flatten() {
-            nodes.push(self.node(n));
-        }
-        for e in entries.iter().filter(|e| e["kind"] == "mcp_server") {
-            nodes.push(json!({ "id": e["id"], "label": e["name"], "role": "peer",
-                               "href": e["url"] }));
-        }
-        let spokes = nodes.iter().skip(1);
-        let edges = spokes.map(|n| edge("weapon", s(n, "id"), s(n, "role")));
-        let edges = edges.collect();
-        self.graph(nodes, edges)
-    }
-
-    fn architecture(&self) -> Value {
-        let stated = self.words["architecture"]["nodes"].as_array();
+    /// How the tools fit together, from `[[tools.nodes]]`: each edge is named by what it does.
+    fn tools(&self) -> Value {
+        let stated = self.words["tools"]["nodes"].as_array();
         let (mut nodes, mut edges) = (Vec::new(), Vec::new());
         for n in stated.into_iter().flatten() {
             nodes.push(self.node(n));
-            for (key, kind) in [("to", "default"), ("optional", "surface")] {
+            for (key, kind) in EDGES {
                 let ends = n[key].as_array().into_iter().flatten();
                 edges.extend(
                     ends.filter_map(Value::as_str)
@@ -271,8 +244,7 @@ impl Lang<'_> {
         for e in &edges {
             let kind = s(e, "kind");
             if !legend.iter().any(|l| l["kind"] == kind) {
-                let word = if kind == "kind" { "kind_edge" } else { kind };
-                legend.push(json!({ "kind": kind, "label": self.word("edges", word) }));
+                legend.push(json!({ "kind": kind, "label": self.word("edges", kind) }));
             }
         }
         let label = |id: &Value| {
@@ -446,11 +418,20 @@ impl Lang<'_> {
         }
         // The addresses before the move to Zola were `c/<id>.html`.
         let old = file.starts_with("c/") && !file.ends_with("_index") && self.prefix.is_empty();
-        let aliases = if old {
-            vec![format!("{file}.html")]
-        } else {
-            vec![]
-        };
+        // The page of a capability that is gone leads to the list of those there are.
+        let gone = self.words["list"]["gone"].as_array();
+        let gone = gone.filter(|_| file == "c/_index").into_iter().flatten();
+        let prefix = self.prefix;
+        let mut aliases: Vec<String> = gone
+            .filter_map(Value::as_str)
+            .map(|id| format!("{prefix}c/{id}"))
+            .collect();
+        if old {
+            aliases.push(format!("{file}.html"));
+        } else if self.prefix.is_empty() {
+            let html: Vec<String> = aliases.iter().map(|a| format!("{a}.html")).collect();
+            aliases.extend(html);
+        }
         let title = if path.is_empty() {
             title.into()
         } else {
@@ -458,7 +439,7 @@ impl Lang<'_> {
         };
         let mut front = json!({ "title": title, "description": description,
                                 "template": template, "extra": extra });
-        if old {
+        if !aliases.is_empty() {
             front["aliases"] = json!(aliases);
         }
         let suffix = if self.prefix.is_empty() {

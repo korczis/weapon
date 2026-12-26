@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "weapon CLI: MCP (stdio) and OpenAPI/Swagger (HTTP) surfaces over a weaponized dev workspace."
+description = "weapon: your penetration testing tools from one command line, HTTP API and MCP server."
 
 [[bin]]
 name = "weapon"

@@ -15,6 +15,11 @@ url = "http://127.0.0.1:51572/mcp"
 description = "Majordomus supervisory control layer"
 
 [[federation]]
-name = "algoglyph"
-url = "stdio://algoglyph"
-description = "Algorithm visualizations and MCP tools"
+name = "masscan"
+url = "http://127.0.0.1:8642/mcp"
+description = "Port scans as jobs with events"
+
+[[federation]]
+name = "waveglass"
+url = "http://127.0.0.1:8073/mcp"
+description = "What a software radio hears"
