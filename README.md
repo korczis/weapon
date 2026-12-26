@@ -130,6 +130,11 @@ just site       # derive, render and check, into site/public
 just site-e2e   # both languages in a real browser
 ```
 
+The look is one file, `styles/theme.css`: colours for light and dark, IBM Plex, corners, focus and
+the parts pages are made of. `weapon-site look site` runs with every build and refuses a class, a
+style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
+landing opens with the live register of this repository; `?cap=<id>` in the address opens an entry.
+
 ## Federation and submodules (DRY)
 
 `weapon` does not re-implement its neighbours. Each one stays its own process, reached over

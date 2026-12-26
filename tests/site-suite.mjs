@@ -207,10 +207,12 @@ async function landing(browser, l, env) {
   const figure = page.locator('figure', { has: page.locator('#ecosystem-graph') });
   await figure.locator('[data-flip]').click();
   await figure.locator('[data-flip]').click();
+  const width = () => page.evaluate(() => document.getElementById('ecosystem-graph').clientWidth);
+  const before = await width();
   await figure.locator('[data-maximize]').click();
-  await page.waitForFunction(() => document.getElementById('ecosystem-graph').clientWidth > 1100);
+  await page.waitForFunction((was) => document.getElementById('ecosystem-graph').clientWidth > was, before);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.getElementById('ecosystem-graph').clientWidth < 1100);
+  await page.waitForFunction((was) => document.getElementById('ecosystem-graph').clientWidth === was, before);
   await page.keyboard.press('Escape');
 
   // A bar leads to its kind.
@@ -218,7 +220,7 @@ async function landing(browser, l, env) {
   await page.locator('[data-chart]').scrollIntoViewIfNeeded();
   await page.route('**/kind/**', (route) => route.abort('aborted')); // leaving would drop the coverage
   const kind = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/kind/'));
-  await page.locator('[data-chart]').click({ position: { x: box.width / 2, y: 40 } });
+  await page.locator('[data-chart]').click({ position: { x: box.width / 2, y: 28 } });
   assert.ok((await kind).url().startsWith(`${env.base}${l.prefix}kind/`));
   await view.close(`${l.lang} landing`);
 }

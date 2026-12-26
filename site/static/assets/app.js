@@ -224,7 +224,7 @@
           data: links.map((a) => a.firstElementChild.textContent),
         },
         series: [{
-          type: 'bar', barWidth: 14,
+          type: 'bar', barWidth: '55%',
           label: { show: true, position: 'right', color: ink, fontSize: 14 },
           data: links.map((a) => Number(a.dataset.kindCount)),
         }],
