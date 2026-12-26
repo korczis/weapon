@@ -9,11 +9,13 @@
 pub mod audit;
 pub mod capability;
 pub mod config;
+pub mod correlation;
 pub mod discovery;
 pub mod egress;
 pub mod federation;
 pub mod guard;
 pub mod masscan;
+pub mod observation;
 pub mod plugin;
 pub mod plugin_ffi;
 pub mod reactor;
@@ -23,5 +25,7 @@ pub mod rhai_engine;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 pub use config::{Config, Modes, RemoteMcp};
+pub use correlation::{correlate, Correlation, Refused, VENDOR_TIME_CAP};
 pub use egress::{authorize, is_egress_tool, Denied, EgressPermit, Ipv4Range, Request, ScopeToken};
+pub use observation::{Kind, Observation, Provenance, TimeSpan};
 pub use registry::Registry;
