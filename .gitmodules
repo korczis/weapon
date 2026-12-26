@@ -1,10 +1,20 @@
-[submodule "modules/majordomus"]
-	path = modules/majordomus
+[submodule "external/masscan"]
+	path = external/masscan
+	url = https://github.com/korczis/masscan.git
+	branch = master
+	shallow = true
+[submodule "external/waveglass"]
+	path = external/waveglass
+	url = https://github.com/korczis/waveglass.git
+	branch = main
+	shallow = true
+[submodule "external/majordomus"]
+	path = external/majordomus
 	url = https://github.com/korczis/prismatic-majordomus.git
 	branch = master
 	shallow = true
-[submodule "modules/algoglyph"]
-	path = modules/algoglyph
+[submodule "external/algoglyph"]
+	path = external/algoglyph
 	url = https://github.com/korczis/algoglyph.git
 	branch = main
 	shallow = true
