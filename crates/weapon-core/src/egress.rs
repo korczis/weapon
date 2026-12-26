@@ -3,13 +3,11 @@
 //!
 //! ADR 0001 §4. The structural guarantee comes before the proof: an
 //! [`EgressPermit`] is unforgeable outside this module — its field is private
-//! and the one and only constructor is [`authorize`] — and the sole path that
-//! invokes an emitting federated tool ([`crate::remote::Hub::emit`]) takes the
-//! permit by value. The generic call path ([`crate::remote::Hub::call`])
-//! refuses every tool [`is_egress_tool`] names, so "found a scan tool" never
-//! means "may scan". Because [`authorize`] runs on the [`Request`] resolved
-//! from the actual arguments (never the requested ones), an IP inferred from an
-//! RF frame cannot smuggle itself past the scope — the confused-deputy closure.
+//! and the one and only constructor is [`authorize`]. [`crate::engagement`] wraps it with
+//! ports, exclusions and the operator's file, and the sole path to an emitting federated
+//! tool ([`crate::remote::Hub::scan`]) spends that permit. The ordinary call path refuses
+//! every tool whose [`crate::remote::Effect`] is `emit`, so "found a scan tool" never means
+//! "may scan".
 //!
 //! Scope here is IPv4 ranges, a packet-rate ceiling and a deadline, which is
 //! what the masscan emit path needs today. RF bands (ADR 0001 §2) join the
@@ -22,21 +20,6 @@
 //! is what the type-level chokepoint and its negative tests guarantee.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-
-/// The masscan tools that emit packets. Everything else on the masscan server
-/// (planning, reading a job's events, parsing captures) is not egress.
-const EGRESS_TOOLS: &[&str] = &[
-    "masscan_scan_start",
-    "masscan_scan_run",
-    "masscan_scan_resume",
-];
-
-/// True when calling `tool` would put packets on the wire and therefore must go
-/// through the scope gate rather than the generic call path.
-pub fn is_egress_tool(tool: &str) -> bool {
-    EGRESS_TOOLS.contains(&tool)
-}
 
 /// A closed, inclusive IPv4 range, as a pair of host-order `u32`s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,49 +208,9 @@ pub fn authorize(
     })
 }
 
-/// Resolve the request from an emitting tool's *actual* arguments. Reads the
-/// targets from `ranges`/`targets` (an array of CIDR/range/address strings),
-/// the rate from `rate`/`rate_pps`, the deadline from `deadline_s`/`deadline`,
-/// and the `nonce`. Fail-closed: a target that will not parse is an error, so an
-/// emit never proceeds on a silently empty scope.
-pub fn resolve_request(args: &Value) -> Result<Request, String> {
-    let targets = args
-        .get("ranges")
-        .or_else(|| args.get("targets"))
-        .and_then(Value::as_array)
-        .ok_or("no `ranges`/`targets` array in the emit arguments")?;
-    let mut ranges = Vec::with_capacity(targets.len());
-    for target in targets {
-        let text = target.as_str().ok_or("a target is not a string")?;
-        ranges.push(Ipv4Range::parse(text)?);
-    }
-    let rate_pps = args
-        .get("rate")
-        .or_else(|| args.get("rate_pps"))
-        .and_then(Value::as_u64)
-        .ok_or("no `rate` in the emit arguments")?;
-    let deadline_s = args
-        .get("deadline_s")
-        .or_else(|| args.get("deadline"))
-        .and_then(Value::as_u64)
-        .ok_or("no `deadline_s` in the emit arguments")?;
-    let nonce = args
-        .get("nonce")
-        .and_then(Value::as_str)
-        .ok_or("no `nonce` in the emit arguments")?
-        .to_string();
-    Ok(Request {
-        ranges,
-        rate_pps,
-        deadline_s,
-        nonce,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn token() -> ScopeToken {
         ScopeToken {
@@ -344,15 +287,6 @@ mod tests {
     }
 
     #[test]
-    fn names_the_egress_tools_only() {
-        assert!(is_egress_tool("masscan_scan_start"));
-        assert!(is_egress_tool("masscan_scan_run"));
-        assert!(is_egress_tool("masscan_scan_resume"));
-        assert!(!is_egress_tool("masscan_scan_plan"));
-        assert!(!is_egress_tool("masscan_jobs_events"));
-    }
-
-    #[test]
     fn grants_a_contained_in_budget_request() {
         let permit = authorize(&token(), &request(), 0).unwrap();
         assert_eq!(permit.request(), &request());
@@ -394,39 +328,6 @@ mod tests {
             authorize(&t, &outside, 0),
             Err(Denied::OutOfScope { range: stray })
         );
-    }
-
-    #[test]
-    fn resolves_a_request_from_tool_arguments() {
-        let args = json!({
-            "ranges": ["192.0.2.0/25", "198.51.100.200"],
-            "rate": 500,
-            "deadline_s": 30,
-            "nonce": "n-1"
-        });
-        let resolved = resolve_request(&args).unwrap();
-        assert_eq!(resolved.ranges.len(), 2);
-        assert_eq!(resolved.rate_pps, 500);
-        assert_eq!(resolved.deadline_s, 30);
-        assert_eq!(resolved.nonce, "n-1");
-        // The aliases are accepted too.
-        let aliased =
-            json!({ "targets": ["10.0.0.0/8"], "rate_pps": 1, "deadline": 1, "nonce": "x" });
-        assert_eq!(resolve_request(&aliased).unwrap().rate_pps, 1);
-    }
-
-    #[test]
-    fn resolution_fails_closed() {
-        for bad in [
-            json!({ "rate": 1, "deadline_s": 1, "nonce": "x" }),
-            json!({ "ranges": [1], "rate": 1, "deadline_s": 1, "nonce": "x" }),
-            json!({ "ranges": ["bad"], "rate": 1, "deadline_s": 1, "nonce": "x" }),
-            json!({ "ranges": ["10.0.0.0/8"], "deadline_s": 1, "nonce": "x" }),
-            json!({ "ranges": ["10.0.0.0/8"], "rate": 1, "nonce": "x" }),
-            json!({ "ranges": ["10.0.0.0/8"], "rate": 1, "deadline_s": 1 }),
-        ] {
-            assert!(resolve_request(&bad).is_err(), "{bad} should not resolve");
-        }
     }
 
     #[test]

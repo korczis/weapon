@@ -1,0 +1,390 @@
+//! The engagement: the written authorization of a test, as a file the code can check.
+//!
+//! It is the only source of permission to emit. The operator writes it and the configuration
+//! names it; no request can carry one, so no caller can authorise itself. [`Engagement::permit`]
+//! judges one [`Action`] and gives a [`Permit`], which cannot be built elsewhere, cannot be
+//! copied and is spent by one run. The decision on ranges, rate, duration and expiry is
+//! [`crate::egress::authorize`], proven on a model in `lean/Weapon/Egress.lean`.
+
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
+use std::path::Path;
+
+use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
+
+use crate::egress::{authorize, EgressPermit, Ipv4Range, Request, ScopeToken};
+
+/// What the client agreed to. An unknown field is an error: a misspelt limit is no limit.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Engagement {
+    /// Where the signed authorization is. It is written into every audit line.
+    pub reference: String,
+    /// IPv4 networks, ranges and addresses that may be scanned.
+    pub targets: Vec<String>,
+    /// Addresses inside them that may not.
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// Ports that may be probed: `80,443,8000-8099,U:53`.
+    pub ports: String,
+    /// Packets per second.
+    pub rate: u64,
+    /// The longest one run may last.
+    pub seconds: u64,
+    /// The end of the engagement, RFC 3339. A run may not outlast it.
+    pub expires: DateTime<Utc>,
+}
+
+/// One scan, as it is asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Action {
+    pub targets: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    pub ports: String,
+    pub rate: u64,
+    pub seconds: u64,
+    /// Do everything except transmit.
+    #[serde(default)]
+    pub offline: bool,
+}
+
+/// What a scanner says it would do, or does.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Planned {
+    pub ranges: Vec<String>,
+    pub ports: String,
+    pub rate: f64,
+    pub fingerprint: String,
+}
+
+/// The right to run one action once.
+#[derive(Debug)]
+pub struct Permit {
+    reference: String,
+    action: Action,
+    scope: EgressPermit,
+    ports: Vec<Ports>,
+    exclude: Vec<Ipv4Range>,
+    expires: DateTime<Utc>,
+}
+
+/// A closed range of ports of one protocol.
+type Ports = (char, u32, u32);
+
+fn ports(text: &str) -> Result<Vec<Ports>, String> {
+    let one = |item: &str| {
+        let (kind, range) = item.split_once(':').unwrap_or(("T", item));
+        let (low, high) = range.split_once('-').unwrap_or((range, range));
+        let port = |n: &str| n.parse::<u16>().ok().map(u32::from);
+        match (kind, port(low), port(high)) {
+            ("T" | "U" | "S", Some(low), Some(high)) if low <= high => {
+                Ok((kind.as_bytes()[0] as char, low, high))
+            }
+            _ => Err(format!("`{item}` is not a port or a range of ports")),
+        }
+    };
+    text.split(',').map(|item| one(item.trim())).collect()
+}
+
+/// Neighbouring and overlapping ranges as one, so that a split never looks like a gap.
+fn merged<K: Ord + Copy>(mut ranges: Vec<(K, u32, u32)>) -> Vec<(K, u32, u32)> {
+    ranges.sort_unstable();
+    let mut out: Vec<(K, u32, u32)> = Vec::new();
+    for (kind, low, high) in ranges {
+        match out.last_mut() {
+            Some(last) if last.0 == kind && low <= last.2.saturating_add(1) => {
+                last.2 = last.2.max(high);
+            }
+            _ => out.push((kind, low, high)),
+        }
+    }
+    out
+}
+
+fn inside<K: Ord + Copy>(inner: &[(K, u32, u32)], outer: &[(K, u32, u32)]) -> bool {
+    inner.iter().all(|i| {
+        let holds = |o: &(K, u32, u32)| o.0 == i.0 && o.1 <= i.1 && i.2 <= o.2;
+        outer.iter().any(holds)
+    })
+}
+
+fn ranges(texts: &[String]) -> Result<Vec<Ipv4Range>, String> {
+    let parsed: Result<Vec<_>, _> = texts.iter().map(|t| Ipv4Range::parse(t)).collect();
+    let flat = parsed?.iter().map(|r| ((), r.start, r.end)).collect();
+    let whole = merged(flat).into_iter();
+    Ok(whole
+        .map(|((), start, end)| Ipv4Range { start, end })
+        .collect())
+}
+
+/// A name for one run, so that a server can tell a repeated request from a new one.
+fn nonce() -> String {
+    let word = || RandomState::new().build_hasher().finish();
+    format!("weapon-{:016x}{:016x}", word(), word())
+}
+
+impl Engagement {
+    pub fn load(path: &Path) -> Result<Self, String> {
+        if path.as_os_str().is_empty() {
+            return Err("no engagement is configured, so nothing may be sent".into());
+        }
+        let named = |e: String| format!("engagement {}: {e}", path.display());
+        let text = std::fs::read_to_string(path).map_err(|e| named(e.to_string()))?;
+        toml::from_str(&text).map_err(|e| named(e.to_string()))
+    }
+
+    /// Judge one action. Every limit of the engagement is asked before anything is sent.
+    pub fn permit(&self, action: Action, now: DateTime<Utc>) -> Result<Permit, String> {
+        let asked = ports(&action.ports)?;
+        if !inside(&merged(asked.clone()), &merged(ports(&self.ports)?)) {
+            let (asked, granted) = (&action.ports, &self.ports);
+            return Err(format!("ports {asked} are not all within {granted}"));
+        }
+        let nonce = nonce();
+        let second = |t: DateTime<Utc>| u64::try_from(t.timestamp()).unwrap_or(0);
+        let token = ScopeToken {
+            ranges: ranges(&self.targets)?,
+            rate_pps: self.rate,
+            deadline_s: self.seconds,
+            expires_at_s: second(self.expires),
+            nonce: nonce.clone(),
+        };
+        let request = Request {
+            ranges: ranges(&action.targets)?,
+            rate_pps: action.rate,
+            deadline_s: action.seconds,
+            nonce,
+        };
+        let scope = authorize(&token, &request, second(now)).map_err(|e| e.to_string())?;
+        let excluded = [self.exclude.as_slice(), &action.exclude].concat();
+        let permit = Permit {
+            reference: self.reference.clone(),
+            exclude: ranges(&excluded)?,
+            action: Action {
+                exclude: excluded,
+                ..action
+            },
+            scope,
+            ports: merged(asked),
+            expires: self.expires,
+        };
+        permit.in_time(now)?;
+        Ok(permit)
+    }
+}
+
+impl Permit {
+    pub fn action(&self) -> &Action {
+        &self.action
+    }
+
+    pub fn reference(&self) -> &str {
+        &self.reference
+    }
+
+    /// The run's own name.
+    pub fn key(&self) -> &str {
+        &self.scope.request().nonce
+    }
+
+    /// Whether a run started now would end before the engagement does.
+    pub fn in_time(&self, now: DateTime<Utc>) -> Result<(), String> {
+        let length = i64::try_from(self.action.seconds).ok();
+        let end = length
+            .and_then(TimeDelta::try_seconds)
+            .and_then(|s| now.checked_add_signed(s));
+        match end {
+            Some(end) if end <= self.expires => Ok(()),
+            _ => Err(format!(
+                "the run could outlast the engagement, which ends {}",
+                self.expires
+            )),
+        }
+    }
+
+    /// Whether what the scanner says it will do is what was permitted. The scanner's own words
+    /// are read, so a target that is understood differently there is found here.
+    pub fn covers(&self, plan: &Planned) -> Result<(), String> {
+        let scope = &self.scope.request().ranges;
+        let planned = ranges(&plan.ranges)?;
+        let flat =
+            |all: &[Ipv4Range]| -> Vec<_> { all.iter().map(|r| ((), r.start, r.end)).collect() };
+        if planned.is_empty() {
+            return Err("the scanner plans no target".into());
+        }
+        if !inside(&flat(&planned), &flat(scope)) {
+            return Err(format!(
+                "the scanner plans {:?}, more than was asked for",
+                plan.ranges
+            ));
+        }
+        let meets = |a: &Ipv4Range, b: &Ipv4Range| a.start <= b.end && b.start <= a.end;
+        if planned
+            .iter()
+            .any(|p| self.exclude.iter().any(|e| meets(p, e)))
+        {
+            return Err("the scanner plans an excluded address".into());
+        }
+        if !inside(&merged(ports(&plan.ports)?), &self.ports) {
+            return Err(format!(
+                "the scanner plans ports {}, more than was asked for",
+                plan.ports
+            ));
+        }
+        // A rate that is no number compares as false and is refused.
+        if plan.rate > 0.0 && plan.rate <= self.action.rate as f64 {
+            Ok(())
+        } else {
+            Err(format!("the scanner plans a rate of {}", plan.rate))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(text: &str) -> DateTime<Utc> {
+        text.parse().unwrap()
+    }
+
+    fn engagement() -> Engagement {
+        toml::from_str(
+            r#"
+            reference = "letter 7"
+            targets = ["192.0.2.0/25", "192.0.2.128/25"]
+            exclude = ["192.0.2.1"]
+            ports = "80,443,8000-8099,U:53"
+            rate = 100
+            seconds = 60
+            expires = "2030-01-02T00:00:00Z"
+            "#,
+        )
+        .unwrap()
+    }
+
+    fn action() -> Action {
+        Action {
+            targets: vec!["192.0.2.0/24".into()],
+            exclude: vec!["192.0.2.8/29".into()],
+            ports: "443,80".into(),
+            rate: 100,
+            seconds: 60,
+            offline: false,
+        }
+    }
+
+    const NOW: &str = "2030-01-01T00:00:00Z";
+
+    fn refused(change: impl Fn(&mut Action)) -> String {
+        let mut asked = action();
+        change(&mut asked);
+        engagement().permit(asked, at(NOW)).unwrap_err()
+    }
+
+    #[test]
+    fn an_action_inside_is_permitted_with_every_exclusion() {
+        let permit = engagement().permit(action(), at(NOW)).unwrap();
+        // Two neighbouring networks of the grant hold a target that spans both.
+        assert_eq!(permit.action().exclude, ["192.0.2.1", "192.0.2.8/29"]);
+        assert_eq!(permit.reference(), "letter 7");
+        let other = engagement().permit(action(), at(NOW)).unwrap();
+        assert_ne!(permit.key(), other.key());
+    }
+
+    #[test]
+    fn every_limit_is_asked() {
+        for (said, wanted) in [
+            (
+                refused(|a| a.targets.push("198.51.100.1".into())),
+                "outside",
+            ),
+            (refused(|a| a.targets.clear()), "no target"),
+            (
+                refused(|a| a.targets = vec!["2001:db8::1".into()]),
+                "not a dotted-quad",
+            ),
+            (refused(|a| a.exclude = vec!["x".into()]), "not a dotted"),
+            (refused(|a| a.ports = "22".into()), "not all within"),
+            (refused(|a| a.ports = "53".into()), "not all within"),
+            (refused(|a| a.ports = "7999-8001".into()), "not all within"),
+            (refused(|a| a.ports = "9-1".into()), "not a port"),
+            (refused(|a| a.ports = "I:1".into()), "not a port"),
+            (refused(|a| a.ports = String::new()), "not a port"),
+            (refused(|a| a.rate = 101), "rate"),
+            (refused(|a| a.seconds = 61), "deadline"),
+        ] {
+            assert!(said.contains(wanted), "{said} / {wanted}");
+        }
+        assert!(engagement()
+            .permit(action(), at("2030-01-02T00:00:00Z"))
+            .unwrap_err()
+            .contains("expired"));
+        assert!(engagement()
+            .permit(action(), at("2030-01-01T23:59:01Z"))
+            .unwrap_err()
+            .contains("outlast"));
+    }
+
+    #[test]
+    fn a_length_no_clock_can_hold_is_refused() {
+        let mut wide = engagement();
+        wide.seconds = u64::MAX;
+        for seconds in [u64::MAX, i64::MAX as u64, 9_000_000_000_000] {
+            let asked = Action {
+                seconds,
+                ..action()
+            };
+            assert!(wide.permit(asked, at(NOW)).unwrap_err().contains("outlast"));
+        }
+    }
+
+    #[test]
+    fn a_plan_is_judged_by_what_the_scanner_says() {
+        let permit = engagement().permit(action(), at(NOW)).unwrap();
+        let plan = |ranges: &[&str], ports: &str, rate: f64| Planned {
+            ranges: ranges.iter().map(|r| r.to_string()).collect(),
+            ports: ports.into(),
+            rate,
+            fingerprint: "f".into(),
+        };
+        let good = ["192.0.2.2-192.0.2.7", "192.0.2.16/28"];
+        permit.covers(&plan(&good, "80,443", 100.0)).unwrap();
+        for (plan, wanted) in [
+            (plan(&[], "80", 1.0), "no target"),
+            (plan(&["192.0.2.0/23"], "80", 1.0), "more than was asked"),
+            (plan(&["192.0.2.1"], "80", 1.0), "excluded"),
+            (plan(&["192.0.2.12"], "80", 1.0), "excluded"),
+            (plan(&good, "80,U:53", 1.0), "ports"),
+            (plan(&good, "80", 100.5), "rate"),
+            (plan(&good, "80", 0.0), "rate"),
+            (plan(&good, "80", f64::NAN), "rate"),
+            (plan(&["::1"], "80", 1.0), "dotted"),
+            (plan(&good, "", 1.0), "not a port"),
+        ] {
+            let said = permit.covers(&plan).unwrap_err();
+            assert!(said.contains(wanted), "{said} / {wanted}");
+        }
+    }
+
+    #[test]
+    fn the_file_is_read_strictly() {
+        assert!(Engagement::load(Path::new(""))
+            .unwrap_err()
+            .contains("no engagement"));
+        assert!(Engagement::load(Path::new("/nowhere/e.toml"))
+            .unwrap_err()
+            .contains("/nowhere/e.toml"));
+        let path = std::env::temp_dir().join(format!("weapon-eng-{}.toml", std::process::id()));
+        std::fs::write(&path, "reference = 'x'\nrates = 5\n").unwrap();
+        assert!(Engagement::load(&path)
+            .unwrap_err()
+            .contains("unknown field"));
+        std::fs::remove_file(path).unwrap();
+        let example = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engagement.example.toml");
+        Engagement::load(Path::new(example)).unwrap();
+    }
+}

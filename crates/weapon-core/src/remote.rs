@@ -1,19 +1,23 @@
 //! A client for federated MCP servers over HTTP.
 //!
 //! Each neighbour stays its own process with its own licence, scope and policy;
-//! weapon only calls the tools it publishes. A tool runs when its server marks it
-//! read-only, or when the operator lists it in `allow` for that endpoint.
+//! weapon only calls the tools it publishes. What a tool does is its [`Effect`], read
+//! from the contract its server publishes, never from its name. A tool that reads runs;
+//! one that changes the server runs when the operator lists it in `allow`; one that may
+//! reach the network runs only through [`Hub::scan`].
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use std::time::Duration;
 
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::audit::Audit;
 use crate::capability::Danger;
-use crate::config::{Config, RemoteMcp};
-use crate::egress::{self, EgressPermit};
+use crate::config::{Config, RemoteMcp, ScanAnswer, ScanTools};
+use crate::engagement::{Permit, Planned};
 
 const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
@@ -21,13 +25,26 @@ const MAX_REPLY: u64 = 16 * 1024 * 1024;
 /// The most pages of a tool list that are read, so a repeated cursor ends.
 const MAX_PAGES: usize = 50;
 
+/// What a call does, from the least to the most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Effect {
+    /// It answers and changes nothing.
+    Read,
+    /// It changes something inside its own server.
+    Change,
+    /// It may act on the world outside its server, for example send packets.
+    Emit,
+}
+
 /// A tool a remote server publishes.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Tool {
     pub name: String,
     pub description: String,
     pub danger: Danger,
-    /// Whether weapon's configuration lets it run.
+    pub effect: Effect,
+    /// Whether weapon's configuration lets it run on the ordinary path.
     pub permitted: bool,
     #[serde(rename = "inputSchema")]
     pub input_schema: Value,
@@ -50,6 +67,25 @@ fn danger_of(tool: &Value) -> Danger {
         (_, Some(false)) => Danger::Medium,
         _ => Danger::High,
     }
+}
+
+/// Whether the ordinary path may call a tool of this effect.
+fn runs(effect: Effect, allowed: bool) -> bool {
+    effect == Effect::Read || effect == Effect::Change && allowed
+}
+
+/// What the server says the tool does. An absent `openWorldHint` means true in the MCP
+/// specification, so a tool that says nothing counts as one that emits. The operator's
+/// word fills that silence, and otherwise only raises the effect.
+fn effect_of(tool: &Value, operator: Option<Effect>) -> Effect {
+    let hint = |name: &str| tool["annotations"][name].as_bool();
+    let said = match (hint("readOnlyHint"), hint("openWorldHint")) {
+        (Some(true), _) => Some(Effect::Read),
+        (_, Some(false)) => Some(Effect::Change),
+        (None, None) => None,
+        _ => Some(Effect::Emit),
+    };
+    said.max(operator).unwrap_or(Effect::Emit)
 }
 
 /// One connected MCP server.
@@ -118,11 +154,14 @@ impl Remote {
             for tool in page["tools"].as_array().into_iter().flatten() {
                 let name = tool["name"].as_str().unwrap_or_default().to_string();
                 let danger = danger_of(tool);
+                let effect = effect_of(tool, self.cfg.effects.get(&name).copied());
+                let allowed = self.cfg.allow.contains(&name);
                 let entry = Tool {
                     description: tool["description"].as_str().unwrap_or_default().into(),
-                    permitted: danger == Danger::Low || self.cfg.allow.contains(&name),
+                    permitted: runs(effect, allowed),
                     input_schema: tool["inputSchema"].clone(),
                     danger,
+                    effect,
                     name: name.clone(),
                 };
                 self.tools.insert(name, entry);
@@ -170,19 +209,65 @@ impl Remote {
         }
     }
 
+    fn tool(&self, tool: &str) -> Result<&Tool, String> {
+        let missing = || format!("{} has no tool `{tool}`", self.cfg.name);
+        self.tools.get(tool).ok_or_else(missing)
+    }
+
+    /// The danger of a tool the ordinary path may call, or why it may not.
     fn permitted(&self, tool: &str) -> Result<Danger, String> {
-        let name = &self.cfg.name;
-        match self.tools.get(tool) {
-            None => Err(format!("{name} has no tool `{tool}`")),
-            Some(t) if !t.permitted => Err(format!(
-                "`{tool}` can change something and is not in `allow` for {name}"
+        match self.tool(tool)? {
+            t if t.permitted => Ok(t.danger),
+            t if t.effect == Effect::Emit => Err(format!(
+                "`{tool}` may reach the network; it runs only through the scope-gated path, `weapon scan`"
             )),
-            Some(t) => Ok(t.danger),
+            _ => Err(self.unlisted(tool)),
         }
     }
 
-    fn call(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
-        self.permitted(tool)?;
+    fn unlisted(&self, tool: &str) -> String {
+        let name = &self.cfg.name;
+        format!("`{tool}` can change something and is not in `allow` for {name}")
+    }
+
+    fn scanner(&self) -> Result<ScanTools, String> {
+        let none = || format!("{} is not configured as a scanner", self.cfg.name);
+        self.cfg.scan.clone().ok_or_else(none)
+    }
+
+    /// What was permitted, under the names `tool` takes. A name its schema does not know is
+    /// left out: the plan then shows what is missing, and [`Permit::covers`] judges it.
+    fn scan_arguments(
+        &self,
+        tools: &ScanTools,
+        tool: &str,
+        permit: &Permit,
+    ) -> Result<Value, String> {
+        let known = &self.tool(tool)?.input_schema["properties"];
+        let (names, action) = (&tools.arguments, permit.action());
+        let all = [
+            (&names.targets, json!(action.targets)),
+            (&names.exclude, json!(action.exclude)),
+            (&names.ports, json!(action.ports)),
+            (&names.rate, json!(action.rate)),
+            (&names.seconds, json!(action.seconds)),
+            (&names.offline, json!(action.offline)),
+            (&names.key, json!(permit.key())),
+        ];
+        let mut args = Map::new();
+        for (name, value) in all {
+            if known.get(name).is_some() {
+                args.insert(name.clone(), value);
+            }
+        }
+        if action.offline && !args.contains_key(&names.offline) {
+            return Err(format!("`{tool}` cannot run without transmitting"));
+        }
+        Ok(Value::Object(args))
+    }
+
+    /// Send the call. Whether it may be sent was decided by the caller, in [`Hub`].
+    fn send(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         let result = self.request("tools/call", json!({ "name": tool, "arguments": args }))?;
         let value = content(&result);
         if result["isError"] == true {
@@ -192,6 +277,27 @@ impl Remote {
         }
         Ok(value)
     }
+}
+
+/// What a scanner says it will do, read at the places the configuration names.
+fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
+    let read = |place: &str| {
+        let found = answer.pointer(place);
+        found.ok_or_else(|| format!("the scanner's answer has nothing at `{place}`"))
+    };
+    let text = |place: &str| {
+        let value = read(place)?.as_str().map(String::from);
+        value.ok_or_else(|| format!("the scanner's answer has no text at `{place}`"))
+    };
+    let ranges = read(&at.ranges)?.clone();
+    Ok(Planned {
+        ranges: serde_json::from_value(ranges).map_err(|e| format!("the planned ranges: {e}"))?,
+        ports: text(&at.ports)?,
+        rate: read(&at.rate)?
+            .as_f64()
+            .ok_or("the planned rate is no number")?,
+        fingerprint: text(&at.fingerprint)?,
+    })
 }
 
 /// The structured content of a tool result, else its text, parsed when it is JSON.
@@ -263,63 +369,114 @@ impl Hub {
         Ok(self.remote(remote)?.tools.values().cloned().collect())
     }
 
-    /// Put packets on the wire through the scope gate (ADR 0001 §4). This is the
-    /// only path to an [`egress::is_egress_tool`] tool: the generic [`Caller::call`]
-    /// refuses them, and this method takes an [`EgressPermit`] by value, which only
-    /// [`egress::authorize`] can mint. The permit is re-checked against the request
-    /// resolved from the *actual* arguments, so a permit granted for a narrow scope
-    /// cannot be spent on wider targets (the confused-deputy closure).
-    pub fn emit(
-        &mut self,
-        remote: &str,
-        tool: &str,
-        args: &Value,
-        permit: EgressPermit,
-    ) -> Result<Value, String> {
-        if !egress::is_egress_tool(tool) {
-            return Err(format!(
-                "`{tool}` is not an egress tool; call it the ordinary way"
-            ));
+    /// Ask a scanner what it would do, and judge the answer. Nothing is started.
+    pub fn plan(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
+        let server = self.open_for_calls(remote)?;
+        let tools = server.scanner()?;
+        if server.tool(&tools.plan)?.effect != Effect::Read {
+            return Err(format!("`{}` does more than plan", tools.plan));
         }
-        // Still subject to orchestrate mode and the per-endpoint allowlist.
-        self.check(remote, tool)?;
-        let resolved = egress::resolve_request(args)?;
-        if &resolved != permit.request() {
-            return Err("the scope permit does not authorize these resolved targets".into());
+        let args = server.scan_arguments(&tools, &tools.plan, permit)?;
+        let answer = server.send(&tools.plan, &args)?;
+        let plan = planned(&answer, &tools.answer)?;
+        permit.covers(&plan)?;
+        match answer.pointer(&tools.answer.refusal) {
+            Some(Value::Null) => Ok(plan),
+            why => Err(format!(
+                "{remote} would refuse: {}",
+                why.unwrap_or(&Value::Null)
+            )),
         }
-        let detail =
-            json!({ "remote": remote, "tool": tool, "args": args, "scope": permit.request() });
-        self.audit.record("remote.emit", &self.caller, detail);
-        self.remote(remote)?.call(tool, args)
+    }
+
+    /// Run one permitted scan: the only path to a tool whose effect is [`Effect::Emit`]. The
+    /// permit is spent. The scanner's own plan is judged before the start and again on the
+    /// job it started, and a job that differs is cancelled. A start is never sent twice.
+    pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
+        let server = self.open_for_calls(remote)?;
+        let tools = server.scanner()?;
+        // A permit is for the targets. The operator still lists the tool.
+        if !server.cfg.allow.contains(&tools.start) {
+            return Err(server.unlisted(&tools.start));
+        }
+        if server.tool(&tools.cancel)?.effect == Effect::Emit {
+            return Err(format!("`{}` does more than cancel", tools.cancel));
+        }
+        let args = server.scan_arguments(&tools, &tools.start, &permit)?;
+        for (field, name) in [
+            ("seconds", &tools.arguments.seconds),
+            ("key", &tools.arguments.key),
+        ] {
+            if args.get(name).is_none() {
+                return Err(format!("`{}` takes no {field} as `{name}`", tools.start));
+            }
+        }
+        let plan = self.plan(remote, &permit)?;
+        permit.in_time(Utc::now())?;
+        let detail = json!({
+            "remote": remote, "tool": tools.start, "args": args, "plan": plan,
+            "engagement": permit.reference(),
+        });
+        let unwritten = |e| format!("nothing was sent, the audit log cannot be written: {e}");
+        self.audit
+            .write("remote.emit", &self.caller, detail)
+            .map_err(unwritten)?;
+        let server = self.remote(remote)?;
+        let started = server
+            .send(&tools.start, &args)
+            .map_err(|e| format!("{e}; if it did start, its key is {}", permit.key()))?;
+        let same = started
+            .pointer(&tools.job_plan)
+            .ok_or_else(|| "the job names no plan".to_string())
+            .and_then(|p| planned(p, &tools.answer))
+            .and_then(|p| {
+                if p == plan {
+                    Ok(())
+                } else {
+                    Err("the job is not what was planned".into())
+                }
+            });
+        if let Err(why) = same {
+            let job = started.pointer(&tools.job).cloned().unwrap_or_default();
+            let ended = server.send(&tools.cancel, &json!({ &tools.cancel_job: job }));
+            let ended = ended.map_or_else(
+                |e| format!("it could not be cancelled: {e}"),
+                |_| "it was cancelled".into(),
+            );
+            let detail = json!({ "remote": remote, "job": job, "why": why, "end": ended });
+            self.audit
+                .record("remote.emit.stopped", &self.caller, detail);
+            return Err(format!("{why}; {ended}"));
+        }
+        Ok(started)
+    }
+
+    fn open_for_calls(&mut self, remote: &str) -> Result<&mut Remote, String> {
+        if !self.orchestrate {
+            return Err("orchestrate mode is disabled".into());
+        }
+        self.remote(remote)
     }
 }
 
 impl Caller for Hub {
     fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String> {
-        if !self.orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
-        self.remote(remote)?.permitted(tool)
+        self.open_for_calls(remote)?.permitted(tool)
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
-        if egress::is_egress_tool(tool) {
-            return Err(format!(
-                "`{tool}` emits packets; it is reachable only through the scope-gated emit path"
-            ));
-        }
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
         self.audit.record("remote.call", &self.caller, detail);
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
-        self.remote(remote)?.call(tool, args)
+        self.remote(remote)?.send(tool, args)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    /// The site's lab answers these cases with its own model of `danger_of`.
+    /// The site's lab answers these cases with its own model of these functions.
     #[test]
     fn the_permission_lab_agrees() {
         let all: super::Value =
@@ -329,15 +486,48 @@ mod tests {
             for (key, hint) in [
                 ("read_only", "readOnlyHint"),
                 ("destructive", "destructiveHint"),
+                ("open_world", "openWorldHint"),
             ] {
                 if let Ok(said) = case["in"][key].as_str().unwrap().parse::<bool>() {
                     hints.insert(hint.into(), said.into());
                 }
             }
-            let danger = super::danger_of(&super::json!({ "annotations": hints }));
-            let permitted = danger == super::Danger::Low || case["in"]["allowed"] == true;
-            let said = super::json!({ "danger": danger, "permitted": permitted });
+            let tool = super::json!({ "annotations": hints });
+            let effect = super::effect_of(&tool, None);
+            let permitted = super::runs(effect, case["in"]["allowed"] == true);
+            let danger = super::danger_of(&tool);
+            let said = super::json!({ "danger": danger, "effect": effect, "permitted": permitted });
             assert_eq!(said, case["out"], "{case}");
+        }
+    }
+
+    #[test]
+    fn the_operator_fills_a_silence_and_never_lowers_an_effect() {
+        let silent = json!({ "name": "t" });
+        let says = |read: Value, open: Value| json!({ "annotations": { "readOnlyHint": read, "openWorldHint": open } });
+        for (tool, operator, wanted) in [
+            (&silent, None, Effect::Emit),
+            (&silent, Some(Effect::Read), Effect::Read),
+            (
+                &says(true.into(), false.into()),
+                Some(Effect::Emit),
+                Effect::Emit,
+            ),
+            (
+                &says(false.into(), true.into()),
+                Some(Effect::Read),
+                Effect::Emit,
+            ),
+            (
+                &says(false.into(), false.into()),
+                Some(Effect::Read),
+                Effect::Change,
+            ),
+            // A hint that is no boolean says nothing.
+            (&says("yes".into(), Value::Null), None, Effect::Emit),
+        ] as [(&Value, _, _); 6]
+        {
+            assert_eq!(effect_of(tool, operator), wanted, "{tool} {operator:?}");
         }
     }
 
@@ -403,7 +593,8 @@ mod tests {
     fn listing() -> Value {
         json!({ "tools": [
             { "name": "plan", "description": "Plan", "annotations": { "readOnlyHint": true } },
-            { "name": "scan", "annotations": { "readOnlyHint": false, "destructiveHint": false } },
+            { "name": "scan", "annotations":
+                { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false } },
             { "name": "wipe" }
         ] })
     }
@@ -555,26 +746,10 @@ mod tests {
     fn masscan_listing() -> Value {
         json!({ "tools": [
             { "name": "masscan_scan_start",
-              "annotations": { "readOnlyHint": false, "destructiveHint": true } },
+              "annotations": { "readOnlyHint": false, "openWorldHint": true } },
+            { "name": "a_scan_nobody_named_here" },
             { "name": "masscan_scan_plan", "annotations": { "readOnlyHint": true } }
         ] })
-    }
-
-    /// A permit for exactly `args`, granted by a token that covers 192.0.2.0/24.
-    fn grant(args: &Value) -> EgressPermit {
-        let request = egress::resolve_request(args).unwrap();
-        let token = egress::ScopeToken {
-            ranges: vec![egress::Ipv4Range::parse("192.0.2.0/24").unwrap()],
-            rate_pps: 1000,
-            deadline_s: 60,
-            expires_at_s: 1_000,
-            nonce: "n-1".into(),
-        };
-        egress::authorize(&token, &request, 0).unwrap()
-    }
-
-    fn scan_args() -> Value {
-        json!({ "ranges": ["192.0.2.0/25"], "rate": 100, "deadline_s": 10, "nonce": "n-1" })
     }
 
     #[test]
@@ -582,75 +757,209 @@ mod tests {
         let mut replies = hello();
         replies.push(reply(2, masscan_listing()));
         let (url, seen) = server(replies);
-        let (mut hub, _) = hub(&url, &["masscan_scan_start"], "");
-        let err = hub
-            .call("m", "masscan_scan_start", &scan_args())
-            .unwrap_err();
-        assert!(err.contains("emits packets"), "{err}");
-        // Refused before the server is even contacted: nothing went out.
-        assert_eq!(seen.lock().unwrap().len(), 0);
-    }
-
-    #[test]
-    fn emit_scans_only_with_a_matching_permit() {
-        let mut replies = hello();
-        replies.push(reply(2, masscan_listing()));
-        replies.push(reply(3, json!({ "structuredContent": { "job": "j-1" } })));
-        let (url, _) = server(replies);
-        let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
-        let args = scan_args();
-        let out = hub
-            .emit("m", "masscan_scan_start", &args, grant(&args))
-            .unwrap();
-        assert_eq!(out, json!({ "job": "j-1" }));
-        let audit = std::fs::read_to_string(audit).unwrap();
-        assert!(audit.contains("remote.emit") && audit.contains("scope"));
-    }
-
-    #[test]
-    fn emit_refuses_wrong_tool_mismatched_permit_and_unresolvable_args() {
-        let mut replies = hello();
-        replies.push(reply(2, masscan_listing()));
-        let (url, seen) = server(replies);
-        let (mut hub, _) = hub(&url, &["masscan_scan_start"], "");
-        let args = scan_args();
-        // A non-egress tool is refused before the server is even touched.
-        let plan = hub
-            .emit("m", "masscan_scan_plan", &args, grant(&args))
-            .unwrap_err();
-        assert!(plan.contains("not an egress tool"), "{plan}");
-        // A permit granted for other targets does not authorize these.
-        let narrow =
-            json!({ "ranges": ["192.0.2.0/30"], "rate": 100, "deadline_s": 10, "nonce": "n-1" });
-        let mism = hub
-            .emit("m", "masscan_scan_start", &args, grant(&narrow))
-            .unwrap_err();
-        assert!(mism.contains("does not authorize"), "{mism}");
-        // Arguments that will not resolve fail closed, after the allowlist check.
-        let bad = json!({ "rate": 1, "deadline_s": 1, "nonce": "n-1" });
-        let unres = hub
-            .emit("m", "masscan_scan_start", &bad, grant(&args))
-            .unwrap_err();
-        assert!(unres.contains("no `ranges`"), "{unres}");
-        // Nothing but the handshake and listing ever reached the server.
+        let allow = ["masscan_scan_start", "a_scan_nobody_named_here"];
+        let (mut hub, _) = hub(&url, &allow, "");
+        for tool in ["masscan_scan_start", "a_scan_nobody_named_here"] {
+            let err = hub.call("m", tool, &json!({})).unwrap_err();
+            assert!(err.contains("may reach the network"), "{err}");
+        }
+        // Only the handshake and the list were asked for: no call went out.
         assert_eq!(seen.lock().unwrap().len(), 3);
     }
 
-    #[test]
-    fn emit_still_honours_the_allowlist_and_orchestrate_mode() {
+    fn tools_of_a_scanner() -> ScanTools {
+        toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap()
+    }
+
+    fn permit(offline: bool) -> Permit {
+        let engagement: crate::engagement::Engagement = toml::from_str(
+            "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 100\n\
+             seconds = 60\nexpires = '2999-01-01T00:00:00Z'",
+        )
+        .unwrap();
+        let asked = json!({ "targets": ["192.0.2.0/25"], "ports": "80", "rate": 50,
+            "seconds": 10, "offline": offline });
+        let action = serde_json::from_value(asked).unwrap();
+        engagement.permit(action, Utc::now()).unwrap()
+    }
+
+    /// A scanner's tools, all with the arguments `known`.
+    fn scanner(known: &[&str], plan: Value, cancel: Value) -> Value {
+        let known: Map<String, Value> = known.iter().map(|k| (k.to_string(), json!({}))).collect();
+        let tool = |name: &str, hints: Value| json!({ "name": name, "annotations": hints, "inputSchema": { "properties": known } });
+        json!({ "tools": [
+            tool("masscan_scan_plan", plan),
+            tool("masscan_scan_start", json!({ "readOnlyHint": false, "openWorldHint": true })),
+            tool("masscan_jobs_cancel", cancel),
+        ] })
+    }
+
+    const ALL: [&str; 7] = [
+        "range",
+        "exclude",
+        "ports",
+        "rate",
+        "deadline-seconds",
+        "offline",
+        "idempotency-key",
+    ];
+
+    fn usual(known: &[&str]) -> Value {
+        let inner = json!({ "readOnlyHint": false, "openWorldHint": false });
+        scanner(known, json!({ "readOnlyHint": true }), inner)
+    }
+
+    fn plan(ranges: &str, print: &str) -> Value {
+        json!({ "ranges": [ranges], "ports": "80", "rate": 50.0, "fingerprint": print, "refusal": null })
+    }
+
+    fn told(value: Value) -> Value {
+        json!({ "structuredContent": value })
+    }
+
+    /// One scan against canned answers: what came of it, what the server saw, what was logged.
+    fn scan(
+        tools: Value,
+        answers: Vec<Value>,
+        set: impl Fn(&mut Hub),
+    ) -> (Result<Value, String>, Vec<String>, String) {
         let mut replies = hello();
-        replies.push(reply(2, masscan_listing()));
+        replies.push(reply(2, tools));
+        for (i, answer) in answers.into_iter().enumerate() {
+            replies.push(reply(i as u64 + 3, answer));
+        }
+        let (url, seen) = server(replies);
+        let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        set(&mut hub);
+        let out = hub.scan("m", permit(false));
+        let seen = seen.lock().unwrap().clone();
+        (
+            out,
+            seen,
+            std::fs::read_to_string(audit).unwrap_or_default(),
+        )
+    }
+
+    #[test]
+    fn a_permitted_scan_is_planned_logged_and_started_once() {
+        let job = json!({ "id": "j", "plan": plan("192.0.2.0/25", "f") });
+        let answers = vec![told(plan("192.0.2.0/25", "f")), told(job)];
+        let (out, seen, audit) = scan(usual(&ALL), answers, |_| ());
+        assert_eq!(out.unwrap()["id"], "j");
+        assert_eq!(seen.len(), 5);
+        assert!(seen[4].contains("masscan_scan_start") && seen[4].contains("weapon-"));
+        assert!(audit.contains("remote.emit") && audit.contains("letter"));
+    }
+
+    #[test]
+    fn a_plan_that_is_not_what_was_permitted_starts_nothing() {
+        let mut refusal = plan("192.0.2.0/25", "f");
+        refusal["refusal"] = "not today".into();
+        let mut wordless = plan("192.0.2.0/25", "f");
+        wordless.as_object_mut().unwrap().remove("refusal");
+        let mut unnamed = plan("192.0.2.0/25", "f");
+        unnamed["fingerprint"] = 7.into();
+        let mut rateless = plan("192.0.2.0/25", "f");
+        rateless["rate"] = "fast".into();
+        let mut odd = plan("192.0.2.0/25", "f");
+        odd["ranges"] = "all".into();
+        for (answer, wanted) in [
+            (plan("192.0.2.0/23", "f"), "more than was asked"),
+            (refusal, "not today"),
+            (wordless, "would refuse"),
+            (unnamed, "no text at"),
+            (rateless, "no number"),
+            (odd, "planned ranges"),
+            (json!({}), "has nothing at"),
+        ] {
+            let (out, seen, audit) = scan(usual(&ALL), vec![told(answer)], |_| ());
+            let why = out.unwrap_err();
+            assert!(why.contains(wanted), "{why} / {wanted}");
+            assert_eq!(seen.len(), 4, "only the plan was asked for");
+            assert!(!audit.contains("remote.emit"));
+        }
+    }
+
+    #[test]
+    fn a_job_that_differs_from_its_plan_is_cancelled() {
+        for (job, wanted) in [
+            (
+                json!({ "id": "j", "plan": plan("192.0.2.0/25", "other") }),
+                "not what was planned",
+            ),
+            (json!({ "id": "j" }), "names no plan"),
+        ] {
+            let answers = vec![told(plan("192.0.2.0/25", "f")), told(job), told(json!({}))];
+            let (out, seen, audit) = scan(usual(&ALL), answers, |_| ());
+            let why = out.unwrap_err();
+            assert!(
+                why.contains(wanted) && why.contains("was cancelled"),
+                "{why}"
+            );
+            assert!(seen[5].contains("masscan_jobs_cancel") && seen[5].contains(r#""job":"j""#));
+            assert!(audit.contains("remote.emit.stopped"));
+        }
+        // The server is gone when it should cancel.
+        let job = json!({ "id": "j", "plan": plan("192.0.2.0/25", "other") });
+        let answers = vec![told(plan("192.0.2.0/25", "f")), told(job)];
+        let (out, _, _) = scan(usual(&ALL), answers, |_| ());
+        assert!(out.unwrap_err().contains("could not be cancelled"));
+    }
+
+    #[test]
+    fn a_lost_answer_is_not_sent_again_and_names_the_run() {
+        let (out, seen, audit) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], |_| ());
+        assert!(out.unwrap_err().contains("its key is weapon-"));
+        assert_eq!(seen.len(), 4);
+        assert_eq!(audit.matches("remote.emit").count(), 1);
+    }
+
+    #[test]
+    fn a_scan_without_every_safeguard_starts_nothing() {
+        let read = json!({ "readOnlyHint": true });
+        let inner = json!({ "openWorldHint": false });
+        for (tools, set, wanted) in [
+            (
+                usual(&ALL),
+                (|h| h.orchestrate = false) as fn(&mut Hub),
+                "disabled",
+            ),
+            (
+                usual(&ALL),
+                |h| h.endpoints[0].scan = None,
+                "not configured as a scanner",
+            ),
+            (
+                usual(&ALL),
+                |h| h.endpoints[0].allow.clear(),
+                "not in `allow`",
+            ),
+            (usual(&ALL[..4]), |_| (), "takes no seconds"),
+            (usual(&ALL[..6]), |_| (), "takes no key"),
+            (scanner(&ALL, json!({}), inner), |_| (), "more than plan"),
+            (scanner(&ALL, read, json!({})), |_| (), "more than cancel"),
+            (json!({ "tools": [] }), |_| (), "has no tool"),
+        ] {
+            let (out, _, audit) = scan(tools, vec![], set);
+            let why = out.unwrap_err();
+            assert!(why.contains(wanted), "{why} / {wanted}");
+            assert!(audit.is_empty());
+        }
+        let deaf = |h: &mut Hub| h.audit = Audit::new("src");
+        let (out, seen, _) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], deaf);
+        assert!(out.unwrap_err().contains("nothing was sent"));
+        assert_eq!(seen.len(), 4);
+    }
+
+    #[test]
+    fn a_scanner_that_can_only_transmit_is_not_asked_to_pretend() {
+        let mut replies = hello();
+        replies.push(reply(2, usual(&ALL[..5])));
         let (url, _) = server(replies);
-        let (mut hub, _) = hub(&url, &[], ""); // the scan tool is NOT allowed
-        let args = scan_args();
-        let blocked = hub
-            .emit("m", "masscan_scan_start", &args, grant(&args))
-            .unwrap_err();
-        assert!(blocked.contains("not in `allow`"), "{blocked}");
-        hub.orchestrate = false;
-        let off = hub
-            .emit("m", "masscan_scan_start", &args, grant(&args))
-            .unwrap_err();
-        assert!(off.contains("disabled"), "{off}");
+        let (mut hub, _) = hub(&url, &[], "");
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        let why = hub.plan("m", &permit(true)).unwrap_err();
+        assert!(why.contains("without transmitting"), "{why}");
     }
 }
