@@ -1,11 +1,9 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "flowbite/src/themes/default";
-
-@source "../site/**/*.html";
-@source "../site/assets/*.js";
-@source "../node_modules/flowbite/lib/esm/components";
-
 @plugin "flowbite/plugin";
+@source "../site/templates";
+@source "../site/static/assets/app.js";
+@source "../node_modules/flowbite/lib/esm/components";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -14,3 +12,15 @@
   html { scroll-padding-top: 5rem; scroll-behavior: smooth; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 }
+
+/* Inline Markdown of the content model. */
+.prose-links a { color: var(--color-fg-brand); text-decoration: underline; }
+:is(p, dd) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
+
+/* A graph's legend, in the edge colours of static/assets/graph.js. */
+.edge { display: inline-block; width: 1.5rem; border-top: 2px solid #cbd5e1; }
+.edge-offense { border-color: #e02424; }
+.edge-defense { border-color: #0e9f6e; }
+.edge-surface { border-color: #9333ea; border-top-style: dashed; }
+.edge-peer { border-color: #8b93f8; border-top-style: dashed; }
+.edge-kind { border-color: #94a3b8; }

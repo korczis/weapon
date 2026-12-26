@@ -1,0 +1,369 @@
+# Every word of the site, in both languages, side by side (rule project.site-is-zola-and-bilingual).
+#
+# A text is `{ en = "...", cs = "..." }`. A term that reads the same in both languages is
+# `{ same = "..." }` and stays short. A plain string is allowed only for a key that is no text
+# (href, id, icon, code, kind). `weapon-site data` refuses anything else, so a text in one
+# language cannot reach a page. Backticks and links are Markdown.
+
+# Names of products, the same in every language. A federated server adds its own.
+[names]
+weapon = { same = "weapon" }
+masscan = { same = "masscan" }
+
+[ui]
+lang_name = { en = "English", cs = "Čeština" }
+other_lang = { en = "Česky", cs = "English" }
+other_lang_hint = { en = "Tato stránka je i v češtině.", cs = "This page is also in English." }
+other_lang_go = { en = "Přepnout do češtiny", cs = "Switch to English" }
+dismiss = { en = "Dismiss", cs = "Zavřít" }
+skip = { en = "Skip to the content", cs = "Přeskočit na obsah" }
+home = { en = "weapon, home page", cs = "weapon, úvodní stránka" }
+main_nav = { en = "Main", cs = "Hlavní" }
+theme = { en = "Switch between light and dark", cs = "Přepnout světlý a tmavý režim" }
+menu = { en = "Open the main menu", cs = "Otevřít hlavní nabídku" }
+explore = { en = "Explore", cs = "Prozkoumat" }
+source = { en = "Source code", cs = "Zdrojový kód" }
+search = { en = "Search", cs = "Hledat" }
+search_placeholder = { en = "Search capabilities and sections", cs = "Hledat schopnosti a sekce" }
+search_empty = { en = "Nothing matches. Try a kind, such as “script”.", cs = "Nic neodpovídá. Zkuste druh, třeba „skript“." }
+search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipky vybírají, Enter otevře, Escape zavře." }
+close = { en = "Close", cs = "Zavřít okno" }
+copy = { en = "Copy", cs = "Kopírovat" }
+copied = { en = "Copied", cs = "Zkopírováno" }
+breadcrumb = { en = "Breadcrumb", cs = "Drobečková navigace" }
+flip = { en = "Flip layout", cs = "Otočit rozložení" }
+maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
+restore = { en = "Back to the page", cs = "Zpět na stránku" }
+loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
+graph_help = { en = "Hover or tap a node to light its links, tap again to open it. Zoom with a pinch or Ctrl/⌘ and the wheel.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby, dalším klepnutím ho otevřete. Přibližuje se dvěma prsty nebo kolečkem s Ctrl/⌘." }
+graph_text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
+leads_to = { en = "leads to", cs = "vede na" }
+built = { en = "Built from commit", cs = "Sestaveno z commitu" }
+footer_note = { en = "For authorized targets only: your own systems, or ones you are contracted to test.", cs = "Jen pro autorizované cíle: vlastní systémy, nebo ty, které máte smluvně testovat." }
+footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
+
+[meta]
+title = { en = "weapon: a CEH and purple-team toolkit over MCP and Swagger", cs = "weapon: CEH a purple-team nástroje přes MCP a Swagger" }
+description = { en = "weapon discovers what an authorized developer workspace can do and re-exposes it over MCP, OpenAPI/Swagger, a command line and Rhai scripts.", cs = "weapon zjistí, co autorizovaný vývojářský workspace umí, a zpřístupní to přes MCP, OpenAPI/Swagger, příkazovou řádku a skripty v Rhai." }
+og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
+og_alt = { en = "weapon, a CEH and purple-team toolkit", cs = "weapon, nástroje pro CEH a purple team" }
+
+[[nav]]
+href = "#what"
+label = { en = "What it is", cs = "Co to je" }
+about = { en = "One registry, read-only discovery", cs = "Jeden registr, zjišťování jen čte" }
+[[nav]]
+href = "#surfaces"
+label = { en = "Surfaces", cs = "Rozhraní" }
+about = { en = "Command line, MCP and HTTP", cs = "Příkazová řádka, MCP a HTTP" }
+[[nav]]
+href = "#instrument"
+label = { en = "Instrument", cs = "Nástroj" }
+about = { en = "Reach on one side, control on the other", cs = "Na jedné straně dosah, na druhé kontrola" }
+[[nav]]
+href = "#gate"
+label = { en = "The exec gate", cs = "Brána pro exec" }
+about = { en = "Try the rule Lean proves", cs = "Vyzkoušejte pravidlo dokázané v Leanu" }
+[[nav]]
+href = "#ecosystem"
+label = { en = "Ecosystem", cs = "Ekosystém" }
+about = { en = "What weapon federates with", cs = "S čím se weapon propojuje" }
+[[nav]]
+href = "#architecture"
+label = { en = "Architecture", cs = "Architektura" }
+about = { en = "From workspace to surface", cs = "Od workspace k rozhraní" }
+[[nav]]
+href = "#faq"
+label = { en = "Questions", cs = "Otázky" }
+about = { en = "Scope, safety and licence", cs = "Rozsah, bezpečnost a licence" }
+
+[hero]
+badge = { en = "CEH · purple team · pure Rust", cs = "CEH · purple team · čistý Rust" }
+title = { en = "A CEH and purple-team toolkit for your dev workspace", cs = "CEH a purple-team nástroje pro váš vývojářský workspace" }
+lead = { en = "weapon turns an **authorized** workspace into an instrument for ethical hacking. It finds what is already there and makes it reachable through one registry: recon on the offensive side, the same discipline turned to defence.", cs = "weapon udělá z **autorizovaného** workspace nástroj pro etický hacking. Najde, co v něm už je, a zpřístupní to přes jeden registr: na útočné straně průzkum, na obranné tatáž disciplína." }
+primary = { en = "Get the source", cs = "Získat zdrojový kód" }
+secondary = { en = "Browse the capabilities", cs = "Projít schopnosti" }
+note = { en = "Safe by default: discovery only reads, running arbitrary commands is off, and every call goes to an append-only log. Read the [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) and the [talk](https://github.com/korczis/weapon/blob/main/TALK.md).", cs = "Ve výchozím stavu bezpečný: zjišťování jen čte, spouštění libovolných příkazů je vypnuté a každé volání se připisuje do logu. Přečtěte si [článek](https://github.com/korczis/weapon/blob/main/PAPER.md) a [přednášku](https://github.com/korczis/weapon/blob/main/TALK.md) (obojí anglicky)." }
+
+[stats]
+capabilities = { en = "capabilities found in this repository", cs = "schopností nalezených v tomto repozitáři" }
+kinds = { en = "kinds of capability", cs = "druhy schopností" }
+surfaces = { en = "surfaces over one registry", cs = "rozhraní nad jedním registrem" }
+
+[what]
+eyebrow = { en = "Overview", cs = "Přehled" }
+title = { en = "What weapon is", cs = "Co je weapon" }
+lead = { en = "A single Rust core reads a workspace the way a tester reads a target: it lists what is there, then makes each capability reachable through one contract.", cs = "Jedno jádro v Rustu čte workspace tak, jako tester čte cíl: vypíše, co v něm je, a každou schopnost zpřístupní přes jeden kontrakt." }
+[[what.cards]]
+title = { en = "Discovery that only reads", cs = "Zjišťování, které jen čte" }
+text = { en = "It parses just recipes, Cargo binaries, scripts and Rhai pipelines into a registry. Discovery never runs anything it finds.", cs = "Z receptů just, binárek Cargo, skriptů a pipeline v Rhai sestaví registr. Nic z toho, co najde, při tom nespustí." }
+[[what.cards]]
+title = { en = "One contract for all", cs = "Jeden kontrakt pro všechny" }
+text = { en = "Every capability can be called over MCP by an agent, over OpenAPI by a program and from the shell by you.", cs = "Každou schopnost zavolá agent přes MCP, program přes OpenAPI a vy ze shellu." }
+[[what.cards]]
+title = { en = "Federated", cs = "Propojený" }
+text = { en = "Neighbouring MCP servers join the same registry, so one agent sees the whole kit.", cs = "Sousední MCP servery patří do téhož registru, takže jeden agent vidí celou sadu." }
+
+[surfaces]
+eyebrow = { en = "Surfaces", cs = "Rozhraní" }
+title = { en = "One core, three surfaces", cs = "Jedno jádro, tři rozhraní" }
+lead = { en = "Whatever discovery finds is reachable the same way from a terminal, an AI agent or HTTP.", cs = "Co zjišťování najde, to je stejně dostupné z terminálu, od AI agenta i přes HTTP." }
+[[surfaces.tabs]]
+id = "cli"
+label = { en = "Command line", cs = "Příkazová řádka" }
+text = { en = "Discover, list and invoke capabilities, and run Rhai pipelines, from the shell.", cs = "Ze shellu schopnosti zjistíte, vypíšete a zavoláte a spustíte pipeline v Rhai." }
+code = "weapon --root ~/dev discover\nweapon --root ~/dev list\nweapon --root ~/dev invoke local-root-just-test"
+[[surfaces.tabs]]
+id = "mcp"
+label = { en = "MCP server", cs = "Server MCP" }
+text = { en = "JSON-RPC 2.0 over standard input and output, so an AI agent drives the same capabilities.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup, takže tytéž schopnosti ovládá AI agent." }
+code = "weapon --root ~/dev mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_list\",\"arguments\":{\"query\":\"test\"}}}"
+[[surfaces.tabs]]
+id = "http"
+label = { en = "HTTP and Swagger", cs = "HTTP a Swagger" }
+text = { en = "An HTTP API with an OpenAPI 3 document and Swagger UI at `/swagger`. By default it listens on loopback only.", cs = "HTTP API s dokumentem OpenAPI 3 a se Swagger UI na `/swagger`. Ve výchozím stavu poslouchá jen na loopbacku." }
+code = "weapon --root ~/dev serve\n\ncurl http://127.0.0.1:8787/capabilities\nopen http://127.0.0.1:8787/swagger"
+
+[instrument]
+eyebrow = { en = "Instrument", cs = "Nástroj" }
+title = { en = "The purple-team instrument", cs = "Nástroj pro purple team" }
+lead = { en = "A penetration tool is only as good as its discipline. weapon pairs reach with the controls a blue team needs to trust what happened.", cs = "Penetrační nástroj je jen tak dobrý, jak dobrou má disciplínu. weapon spojuje dosah s kontrolami, díky nimž blue team může věřit tomu, co se stalo." }
+[[instrument.cards]]
+icon = "search"
+title = { en = "Recon by federation", cs = "Průzkum přes federaci" }
+text = { en = "A separate masscan server plans and runs port sweeps as jobs and judges their scope itself. weapon reads their events.", cs = "Samostatný server masscan plánuje a spouští sken portů jako úlohy a sám hlídá jejich rozsah. weapon čte jejich události." }
+[[instrument.cards]]
+icon = "code"
+title = { en = "Scripts that react", cs = "Skripty, které reagují" }
+text = { en = "Rhai reacts to events and chains capabilities into a pipeline, with no recompile and no change to the core.", cs = "Rhai reaguje na události a řetězí schopnosti do pipeline, bez překladu a bez zásahu do jádra." }
+[[instrument.cards]]
+icon = "bound"
+title = { en = "Bounded automation", cs = "Automatizace s mezemi" }
+text = { en = "A reaction has a deadline, a cap on operations, and a depth and a rate it cannot exceed. Lean proves the last two.", cs = "Reakce má časový limit, strop počtu operací a hloubku i četnost, kterou nepřekročí. Poslední dvě meze dokazuje Lean." }
+[[instrument.cards]]
+icon = "shield"
+title = { en = "Closed by default", cs = "Ve výchozím stavu zavřeno" }
+text = { en = "The API stays on loopback. Arbitrary commands are off, and the rule that opens them is proven in Lean 4.", cs = "API zůstává na loopbacku. Libovolné příkazy jsou vypnuté a pravidlo, které je povolí, je dokázané v Leanu 4." }
+[[instrument.cards]]
+icon = "log"
+title = { en = "One record for both sides", cs = "Jeden záznam pro obě strany" }
+text = { en = "Every invocation is appended to a log. What the red side did and what the blue side can prove is the same record.", cs = "Každé volání se připíše do logu. Co udělala červená strana a co může doložit modrá, je tentýž záznam." }
+[[instrument.cards]]
+icon = "pulse"
+title = { en = "Your own surface, seen first", cs = "Vlastní plocha útoku dřív než ostatní" }
+text = { en = "It lists what a workspace already hands an attacker, so that you see it before someone else does.", cs = "Vypíše, co workspace útočníkovi už teď nabízí, abyste to viděli dřív než někdo jiný." }
+
+[gate]
+eyebrow = { en = "Try it", cs = "Vyzkoušejte" }
+title = { en = "The gate in front of arbitrary commands", cs = "Brána před libovolnými příkazy" }
+lead = { en = "Change the three inputs and see what `/exec` answers. The model runs in your browser and sends nothing.", cs = "Změňte tři vstupy a uvidíte, co odpoví `/exec`. Model běží ve vašem prohlížeči a nic neodesílá." }
+flag = { en = "Exec mode is on in the configuration", cs = "Režim exec je v konfiguraci zapnutý" }
+token = { en = "Token the server was started with", cs = "Token, se kterým server běží" }
+sent = { en = "Token the caller sends", cs = "Token, který posílá volající" }
+token_hint = { en = "Any text. Empty means no token is set.", cs = "Libovolný text. Prázdné pole znamená, že token není nastaven." }
+answer = { en = "The server answers", cs = "Server odpoví" }
+ok = { en = "200: the command runs and is logged", cs = "200: příkaz proběhne a zapíše se do logu" }
+off = { en = "403: exec mode is off, and no token can turn it on", cs = "403: režim exec je vypnutý a žádný token ho nezapne" }
+unset = { en = "403: exec mode is on, but no token protects it", cs = "403: režim exec je zapnutý, ale nechrání ho žádný token" }
+wrong = { en = "403: the caller’s token does not match", cs = "403: token volajícího nesouhlasí" }
+proof = { en = "Lean proves the first two conditions for every possible input: [the theorem](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Unit tests check the same facts and the token comparison on the Rust code.", cs = "První dvě podmínky dokazuje Lean pro každý možný vstup: [věta](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Tytéž skutečnosti a porovnání tokenu ověřují testy na kódu v Rustu." }
+
+[capabilities]
+eyebrow = { en = "Capabilities", cs = "Schopnosti" }
+title = { en = "What it finds here", cs = "Co najde tady" }
+lead = { en = "Read from this very repository when the site was built. Nothing here is typed by hand.", cs = "Přečteno přímo z tohoto repozitáře při sestavení webu. Nic tu není napsané ručně." }
+all = { en = "All capabilities", cs = "Všechny schopnosti" }
+chart = { en = "Capabilities by kind", cs = "Schopnosti podle druhu" }
+graph = { en = "From the workspace to its kinds", cs = "Od workspace k druhům" }
+workspace = { en = "this repository", cs = "tento repozitář" }
+
+[list]
+title = { en = "All capabilities", cs = "Všechny schopnosti" }
+description = { en = "Every capability weapon found in its own repository, each with its page: just recipes, Cargo binaries, scripts and federated MCP servers.", cs = "Každá schopnost, kterou weapon našel ve vlastním repozitáři, má svou stránku: recepty just, binárky Cargo, skripty a propojené MCP servery." }
+filter = { en = "Filter by name or purpose", cs = "Filtrovat podle názvu nebo účelu" }
+kind_filter = { en = "Kind", cs = "Druh" }
+clear = { en = "Clear the filters", cs = "Zrušit filtry" }
+name = { en = "Name", cs = "Název" }
+kind = { en = "Kind of capability", cs = "Druh schopnosti" }
+about = { en = "What it does", cs = "Co dělá" }
+danger = { en = "Risk", cs = "Riziko" }
+none = { en = "No capability matches the filters.", cs = "Filtrům neodpovídá žádná schopnost." }
+shown = { en = "shown of", cs = "zobrazeno z" }
+sort = { en = "Sort by", cs = "Seřadit podle" }
+prev = { en = "Previous", cs = "Předchozí" }
+next = { en = "Next", cs = "Další" }
+
+[capability]
+identifier = { en = "Identifier", cs = "Identifikátor" }
+source = { en = "Defined in", cs = "Definováno v" }
+endpoint = { en = "Federated over MCP; its address is set in the configuration.", cs = "Propojeno přes MCP, adresu určuje konfigurace." }
+call = { en = "Call it through weapon", cs = "Zavolat přes weapon" }
+runs = { en = "What it runs", cs = "Co spustí" }
+related = { en = "Others of this kind", cs = "Další téhož druhu" }
+
+[danger]
+low = { en = "low", cs = "nízké" }
+medium = { en = "medium", cs = "střední" }
+high = { en = "high", cs = "vysoké" }
+
+[ecosystem]
+eyebrow = { en = "Ecosystem", cs = "Ekosystém" }
+title = { en = "Where weapon sits", cs = "Kde weapon stojí" }
+lead = { en = "weapon is the hub of a small kit. Recon feeds it from the offensive side, a defensive catalogue maps findings to detections, and two more servers share the same federation.", cs = "weapon je střed malé sady. Z útočné strany ho plní průzkum, obranný katalog převádí nálezy na detekce a další dva servery sdílejí tutéž federaci." }
+graph = { en = "The federation", cs = "Federace" }
+offense = { en = "Offensive side", cs = "Útočná strana" }
+offense_text = { en = "[masscan](https://github.com/korczis/masscan) does fast port recon inside a declared scope, and an OSINT toolchain gathers open-source context.", cs = "[masscan](https://github.com/korczis/masscan) dělá rychlý průzkum portů v deklarovaném rozsahu a sada OSINT sbírá souvislosti z otevřených zdrojů." }
+defense = { en = "Defensive side", cs = "Obranná strana" }
+defense_text = { en = "The [CEH defensive catalogue](https://korczis.github.io/weapon-ceh-site/) maps techniques to ATT&CK, ATLAS, DISARM and OWASP LLM and scores how well controls cover them.", cs = "[Obranný katalog CEH](https://korczis.github.io/weapon-ceh-site/) mapuje techniky na ATT&CK, ATLAS, DISARM a OWASP LLM a hodnotí, jak je pokrývají opatření." }
+[[ecosystem.nodes]]
+id = "masscan"
+kind = "offense"
+href = "https://github.com/korczis/masscan"
+label = { en = "masscan recon", cs = "průzkum masscan" }
+[[ecosystem.nodes]]
+id = "osint"
+kind = "offense"
+label = { en = "OSINT toolchain", cs = "sada OSINT" }
+[[ecosystem.nodes]]
+id = "ceh"
+kind = "defense"
+href = "https://korczis.github.io/weapon-ceh-site/"
+label = { en = "CEH defensive catalogue", cs = "obranný katalog CEH" }
+
+[edges]
+offense = { en = "offensive, recon", cs = "útok, průzkum" }
+defense = { en = "defensive", cs = "obrana" }
+peer = { en = "federated peer", cs = "propojený server" }
+kind_edge = { en = "contains", cs = "obsahuje" }
+surface = { en = "optional or federated", cs = "volitelné nebo propojené" }
+default = { en = "data flow", cs = "tok dat" }
+
+[stack]
+eyebrow = { en = "Stack", cs = "Technologie" }
+title = { en = "What it is built with", cs = "Z čeho je postavený" }
+lead = { en = "Pure Rust, held to its standard by proofs, tests and measurements.", cs = "Čistý Rust, jehož kvalitu drží důkazy, testy a měření." }
+[[stack.items]]
+title = { en = "Rust workspace", cs = "Workspace v Rustu" }
+text = { en = "A library, `weapon-core`, and the `weapon` binary, on a pinned toolchain.", cs = "Knihovna `weapon-core` a binárka `weapon` na pevně dané verzi nástrojů." }
+[[stack.items]]
+title = { same = "MCP (JSON-RPC 2.0)" }
+text = { en = "The Model Context Protocol: the same set of tools for every agent.", cs = "Model Context Protocol: tatáž sada nástrojů pro každého agenta." }
+[[stack.items]]
+title = { same = "OpenAPI 3 + Swagger" }
+text = { en = "The API describes itself, and Swagger UI lets you try it.", cs = "API popisuje samo sebe a ve Swagger UI si ho vyzkoušíte." }
+[[stack.items]]
+title = { en = "Rhai scripting", cs = "Skriptování v Rhai" }
+text = { en = "Reactions run with a cap on operations, a deadline and no `eval` or `import`; in a pipeline `sh()` works only when exec is allowed.", cs = "Reakce běží se stropem operací, časovým limitem a bez `eval` a `import`; v pipeline funguje `sh()`, jen když je povolený exec." }
+[[stack.items]]
+title = { en = "Native plugins", cs = "Nativní pluginy" }
+text = { en = "A stable C interface loads `.so`, `.dll` and `.dylib` files, only when you ask for it.", cs = "Stabilní rozhraní v C načítá soubory `.so`, `.dll` a `.dylib`, jen když o to požádáte." }
+[[stack.items]]
+title = { en = "Proven and measured", cs = "Dokázáno a změřeno" }
+text = { en = "Lean 4 proofs, Criterion benchmarks and a line-coverage gate in CI.", cs = "Důkazy v Leanu 4, benchmarky Criterion a kontrola pokrytí řádků v CI." }
+
+[extend]
+eyebrow = { en = "Extend", cs = "Rozšíření" }
+title = { en = "Add your own", cs = "Přidejte vlastní" }
+lead = { en = "New capabilities come from the outside; the core stays as it is.", cs = "Nové schopnosti přicházejí zvenčí, jádro zůstává beze změny." }
+[[extend.cards]]
+title = { en = "Compose in Rhai", cs = "Skládejte v Rhai" }
+text = { en = "Chain what discovery found. A script in the scripts folder becomes a capability itself.", cs = "Řetězte, co zjišťování našlo. Skript ve složce skriptů se sám stane schopností." }
+code = "for id in list() {\n  log(id);\n}\ninvoke(\"local-root-just-test\");"
+[[extend.cards]]
+title = { en = "Federate a server", cs = "Připojte server" }
+text = { en = "Name another MCP server in `weapon.toml` and it joins the registry.", cs = "Uveďte další MCP server ve `weapon.toml` a přidá se do registru." }
+code = "[[federation]]\nname = \"algoglyph\"\nurl = \"stdio://algoglyph\""
+
+[architecture]
+eyebrow = { en = "Architecture", cs = "Architektura" }
+title = { en = "How it fits together", cs = "Jak to do sebe zapadá" }
+lead = { en = "Data flows from the workspace through one registry to every surface.", cs = "Data tečou z workspace přes jeden registr ke každému rozhraní." }
+graph = { en = "From the workspace to the surfaces", cs = "Od workspace k rozhraním" }
+[[architecture.nodes]]
+id = "workspace"
+kind = "kind"
+label = { en = "authorized workspace", cs = "autorizovaný workspace" }
+to = ["discovery"]
+[[architecture.nodes]]
+id = "plugins"
+kind = "peer"
+label = { en = "native plugins", cs = "nativní pluginy" }
+optional = ["registry"]
+[[architecture.nodes]]
+id = "servers"
+kind = "peer"
+label = { en = "federated servers", cs = "propojené servery" }
+optional = ["registry"]
+[[architecture.nodes]]
+id = "discovery"
+kind = "kind"
+label = { en = "discovery, read-only", cs = "zjišťování, jen čte" }
+to = ["registry"]
+[[architecture.nodes]]
+id = "registry"
+kind = "core"
+label = { en = "capability registry", cs = "registr schopností" }
+to = ["cli", "mcp", "http", "rhai"]
+[[architecture.nodes]]
+id = "cli"
+kind = "surface"
+href = "#surfaces"
+label = { en = "command line", cs = "příkazová řádka" }
+[[architecture.nodes]]
+id = "mcp"
+kind = "surface"
+href = "#surfaces"
+label = { en = "MCP server", cs = "server MCP" }
+[[architecture.nodes]]
+id = "http"
+kind = "surface"
+href = "#surfaces"
+label = { en = "HTTP and Swagger", cs = "HTTP a Swagger" }
+[[architecture.nodes]]
+id = "rhai"
+kind = "surface"
+href = "#extend"
+label = { en = "Rhai pipelines", cs = "pipeline v Rhai" }
+
+[faq]
+eyebrow = { en = "Questions", cs = "Otázky" }
+title = { en = "Before you point it at anything", cs = "Než ho na cokoli namíříte" }
+[[faq.items]]
+q = { en = "What may I test with it?", cs = "Co s ním smím testovat?" }
+a = { en = "Your own systems, or ones you are contracted to test. Without the owner’s agreement, scanning a network can be a crime.", cs = "Vlastní systémy, nebo ty, které máte smluvně testovat. Skenovat síť bez souhlasu vlastníka může být trestný čin." }
+[[faq.items]]
+q = { en = "Does it ship exploits?", cs = "Obsahuje exploity?" }
+a = { en = "No. It discovers and orchestrates tools a workspace already has, and carries no exploitation payloads.", cs = "Ne. Zjišťuje a řídí nástroje, které workspace už má, a žádný útočný kód neobsahuje." }
+[[faq.items]]
+q = { en = "Can discovery change my files?", cs = "Může zjišťování změnit moje soubory?" }
+a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. Something runs only when you invoke it.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty. Něco se spustí, až když to zavoláte." }
+[[faq.items]]
+q = { en = "Where do I read about the risks?", cs = "Kde se dočtu o rizicích?" }
+a = { en = "The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weapon/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
+
+[[footer]]
+title = { en = "Project", cs = "Projekt" }
+links = [
+  { href = "https://github.com/korczis/weapon", label = { en = "Source on GitHub", cs = "Zdroj na GitHubu" } },
+  { href = "https://github.com/korczis/weapon/wiki", label = { same = "Wiki" } },
+  { href = "https://github.com/korczis/weapon/blob/main/LICENSE", label = { en = "Licence", cs = "Licence MIT" } },
+]
+[[footer]]
+title = { en = "Reading", cs = "Ke čtení" }
+links = [
+  { href = "https://github.com/korczis/weapon/blob/main/PAPER.md", label = { en = "Paper", cs = "Článek (anglicky)" } },
+  { href = "https://github.com/korczis/weapon/blob/main/TALK.md", label = { en = "Talk", cs = "Přednáška (anglicky)" } },
+  { href = "https://github.com/korczis/weapon/tree/main/demo", label = { en = "Demo lab", cs = "Ukázková laboratoř" } },
+]
+[[footer]]
+title = { en = "For programs", cs = "Pro programy" }
+links = [
+  { href = "/llms.txt", label = { same = "llms.txt" } },
+  { href = "/data/capabilities.json", label = { same = "capabilities.json" } },
+  { href = "/sitemap.xml", label = { same = "sitemap.xml" } },
+]
+
+[missing]
+title = { en = "This page does not exist", cs = "Tato stránka neexistuje" }
+text = { en = "The address may be old. Capabilities now live under their own pages.", cs = "Adresa může být stará. Schopnosti teď mají vlastní stránky." }
+home = { en = "Home page", cs = "Úvodní stránka" }

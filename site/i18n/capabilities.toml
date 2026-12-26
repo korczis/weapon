@@ -1,0 +1,43 @@
+# What each kind and each discovered capability is, in both languages. Discovery decides which
+# capabilities exist; `weapon-site data` refuses one that is missing here, and an entry here that
+# discovery no longer finds. Each `about` becomes its page's description: 50 to 170 characters.
+
+[kinds.just_recipe]
+label = { en = "just recipe", cs = "recept just" }
+about = { en = "A task from the repository’s justfile. weapon reads its name and arguments and runs it only when it is invoked.", cs = "Úloha z justfile repozitáře. weapon přečte její název a argumenty a spustí ji, jen když ji někdo zavolá." }
+[kinds.cargo_bin]
+label = { en = "Cargo binary", cs = "binárka Cargo" }
+about = { en = "A program declared in a Cargo.toml of the workspace. weapon runs it through cargo when it is invoked.", cs = "Program deklarovaný v některém Cargo.toml ve workspace. Po zavolání ho weapon spustí přes cargo." }
+[kinds.script]
+label = { en = "script", cs = "skript" }
+about = { en = "An executable file in the scripts folder. weapon picks the interpreter from its type and runs it only when invoked.", cs = "Spustitelný soubor ve složce scripts. weapon podle typu zvolí interpret a spustí ho, jen když ho někdo zavolá." }
+[kinds.mcp_server]
+label = { en = "MCP server", cs = "server MCP" }
+about = { en = "A neighbouring MCP server named in the configuration. It stays its own process, and weapon lists it with the rest.", cs = "Sousední MCP server uvedený v konfiguraci. Zůstává samostatným procesem a weapon ho uvádí mezi ostatními." }
+
+[about]
+local-coverage-sh = { en = "Runs every Rust test and refuses the change when a line outside the listed exemptions was not executed.", cs = "Spustí všechny testy v Rustu a změnu odmítne, když mimo vyjmenované výjimky zůstal nějaký řádek neprovedený." }
+local-lockfile-public-sh = { en = "Refuses a lockfile that names any registry but the public ones, so that no private address is published.", cs = "Odmítne lockfile, který jmenuje jiný než veřejný registr, aby se nezveřejnila žádná soukromá adresa." }
+local-site-build-sh = { en = "Builds this website: reads the capabilities, renders both languages with Zola, compiles the styles and checks the result.", cs = "Sestaví tento web: načte schopnosti, v Zole vykreslí oba jazyky, přeloží styly a výsledek zkontroluje." }
+local-site-deps-sh = { en = "Installs the locked packages of this website from the public registry, and on request a browser for its tests.", cs = "Z veřejného registru nainstaluje přesně dané balíčky tohoto webu a na vyžádání i prohlížeč pro jeho testy." }
+local-zola-sh = { en = "Provides the pinned version of Zola, downloaded once and verified by its checksum before it runs.", cs = "Zajistí pevně danou verzi Zoly, kterou jednou stáhne a před spuštěním ověří podle kontrolního součtu." }
+local-verify-production-mjs = { en = "Opens the published site in a real browser, in both languages, once production serves the expected commit.", cs = "Jakmile produkce vydává očekávaný commit, otevře zveřejněný web ve skutečném prohlížeči, v obou jazycích." }
+local-root-just-bench = { en = "Measures how fast discovery, naming and filtering are, with Criterion benchmarks of the core library.", cs = "Změří rychlost zjišťování, pojmenování a filtrování pomocí benchmarků Criterion nad knihovnou jádra." }
+local-root-just-build = { en = "Compiles the whole Rust workspace, tests and benchmarks included, without running any of them.", cs = "Přeloží celý workspace v Rustu včetně testů a benchmarků, ale nic z toho nespustí." }
+local-root-just-coverage = { en = "Runs the line-coverage gate the way CI does, so that an untested line is found before the push.", cs = "Spustí kontrolu pokrytí řádků stejně jako CI, aby se netestovaný řádek našel ještě před odesláním." }
+local-root-just-default = { en = "Lists every recipe of the repository with its description. It is what a bare just command runs.", cs = "Vypíše všechny recepty repozitáře s popisem. Spustí se, když napíšete jen samotné just." }
+local-root-just-demo = { en = "Plays the whole demonstration, from discovery to detection, against a synthetic lab it generates first.", cs = "Přehraje celou ukázku od zjišťování po detekci proti umělé laboratoři, kterou si předem vygeneruje." }
+local-root-just-demo-clean = { en = "Deletes the generated demonstration lab from the build folder. It touches nothing outside that folder.", cs = "Smaže vygenerovanou ukázkovou laboratoř ze složky sestavení. Mimo tuto složku nic nemění." }
+local-root-just-demo-test = { en = "Checks the demonstration: discovery, the pipelines and the audit log must all give the expected result.", cs = "Ověří ukázku: zjišťování, pipeline i auditní log musí dát očekávaný výsledek." }
+local-root-just-lean = { en = "Builds the Lean 4 proofs of the exec gate and of the bounds that keep reactions finite.", cs = "Sestaví důkazy v Leanu 4 o bráně pro exec a o mezích, díky nimž jsou reakce konečné." }
+local-root-just-lint = { en = "Checks the formatting and runs clippy over the whole workspace, treating every warning as an error.", cs = "Zkontroluje formátování a nad celým workspace spustí clippy, přičemž každé varování bere jako chybu." }
+local-root-just-lockfile-public = { en = "Runs the check that both lockfiles name public registries only. Run it before every push.", cs = "Spustí kontrolu, že oba lockfily jmenují jen veřejné registry. Patří před každé odeslání." }
+local-root-just-site = { en = "Builds this website exactly as CI does, with the same script and the same checks, into the public folder.", cs = "Sestaví tento web přesně jako CI, týmž skriptem a s týmiž kontrolami, do složky public." }
+local-root-just-site-check = { en = "Checks the built website: both languages on every page, links, titles, descriptions and structured data.", cs = "Zkontroluje sestavený web: oba jazyky na každé stránce, odkazy, titulky, popisy a strukturovaná data." }
+local-root-just-site-e2e = { en = "Clicks through the built website in a real browser, in both languages, on a phone and on a desktop.", cs = "Prokliká sestavený web ve skutečném prohlížeči, v obou jazycích, na telefonu i na počítači." }
+local-root-just-test = { en = "Runs the unit and integration tests of every crate in the workspace.", cs = "Spustí jednotkové a integrační testy všech crate ve workspace." }
+local-root-just-verify = { en = "Runs every local gate in turn, from formatting to the demonstration, as the last step before a push.", cs = "Spustí postupně všechny místní kontroly od formátování po ukázku, jako poslední krok před odesláním." }
+local-weapon-cargo-weapon = { en = "The weapon program itself: the command line, the MCP server and the HTTP API in one binary.", cs = "Samotný program weapon: příkazová řádka, server MCP a HTTP API v jedné binárce." }
+mcp-majordomus = { en = "Majordomus supervises AI-assisted work in a repository: its rules, tasks, evidence and handovers.", cs = "Majordomus dohlíží na práci s AI v repozitáři: na jeho pravidla, úlohy, doklady a předávky." }
+mcp-algoglyph = { en = "Algoglyph draws and computes algorithms, from sorting to graphs, and offers each one as an MCP tool.", cs = "Algoglyph kreslí a počítá algoritmy od řazení po grafy a každý nabízí jako nástroj MCP." }
+local-weapon-site-cargo-weapon-site = { en = "Turns the discovered capabilities and the two languages into this website, and refuses a page that lacks one of them.", cs = "Ze zjištěných schopností a obou jazyků vytvoří tento web a odmítne stránku, které některý z jazyků chybí." }

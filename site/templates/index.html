@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block main %}{% set card = "rounded-base border border-default bg-neutral-primary p-6 shadow-xs" %}{% set primary = "inline-flex min-h-12 items-center justify-center rounded-base bg-brand px-5 font-medium text-white shadow-xs hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-medium" %}{% set field = "mt-2 block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading focus:border-brand focus:ring-brand" %}
+<section id="top" class="grid items-center gap-10 py-6 lg:grid-cols-2 lg:py-14">
+  <div class="min-w-0">
+    <p class="inline-flex rounded-full border border-brand-subtle bg-brand-softer px-3 py-1 text-sm font-medium text-fg-brand-strong">{{ d.hero.badge }}</p>
+    <h1 class="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-heading md:text-5xl">{{ d.hero.title }}</h1>
+    <p class="mt-5 text-lg">{{ d.hero.lead | markdown(inline=true) | safe }}</p>
+    <div class="mt-7 flex flex-col gap-3 sm:flex-row">
+      <a href="{{ d.repo }}" class="{{ primary }}">{{ d.hero.primary }}</a>
+      <a href="{{ d.list_url }}" class="inline-flex min-h-12 items-center justify-center rounded-base border border-default-medium bg-neutral-primary px-5 font-medium text-heading shadow-xs hover:bg-neutral-tertiary-medium focus:outline-none focus:ring-4 focus:ring-neutral-tertiary">{{ d.hero.secondary }}</a>
+    </div>
+    <p class="prose-links mt-5 text-sm">{{ d.hero.note | markdown(inline=true) | safe }}</p>
+  </div>
+  <div id="surfaces" class="min-w-0 scroll-mt-24 {{ card }}">
+    <h2 class="text-xl font-bold text-heading">{{ d.surfaces.title }}</h2>
+    <p class="mt-1">{{ d.surfaces.lead }}</p>
+    <ul class="mt-4 flex flex-wrap border-b border-default text-sm font-medium" data-tabs-toggle="#surface-panels" data-tabs-active-classes="text-fg-brand border-brand" data-tabs-inactive-classes="text-body border-transparent hover:text-heading" role="tablist" aria-label="{{ d.surfaces.eyebrow }}">
+      {% for t in d.surfaces.tabs %}<li role="presentation"><button type="button" id="tab-{{ t.id }}" data-tabs-target="#panel-{{ t.id }}" role="tab" aria-controls="panel-{{ t.id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" class="inline-flex min-h-11 items-center border-b-2 px-3">{{ t.label }}</button></li>{% endfor %}
+    </ul>
+    <div id="surface-panels">{% for t in d.surfaces.tabs %}<div id="panel-{{ t.id }}" role="tabpanel" aria-labelledby="tab-{{ t.id }}" class="pt-4{% if not loop.first %} hidden{% endif %}"><p class="mb-3">{{ t.text | markdown(inline=true) | safe }}</p>{{<Code id={"code-" ~ t.id} code={t.code} ui={d.ui} />}}</div>{% endfor %}</div>
+  </div>
+</section>
+
+<dl class="grid gap-4 sm:grid-cols-3">
+  {% for n in [[d.items | length, d.stats.capabilities], [d.kinds | length, d.stats.kinds], [d.surfaces.tabs | length, d.stats.surfaces]] %}<div class="{{ card }} flex flex-col-reverse"><dt>{{ n[1] }}</dt><dd class="text-4xl font-extrabold text-heading">{{ n[0] }}</dd></div>{% endfor %}
+</dl>
+
+<section id="what" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.what} />}}
+  <div class="mt-8 grid gap-5 md:grid-cols-3">{% for c in d.what.cards %}<article class="{{ card }}"><h3 class="text-lg font-semibold text-heading">{{ c.title }}</h3><p class="mt-2">{{ c.text }}</p></article>{% endfor %}</div>
+</section>
+
+<section id="instrument" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.instrument} />}}
+  <div class="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{% for c in d.instrument.cards %}<div>
+    <span class="inline-flex h-12 w-12 items-center justify-center rounded-base bg-brand-soft text-fg-brand-strong" aria-hidden="true"><svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">{% if c.icon == "search" %}<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>{% elif c.icon == "code" %}<path d="m8 9-4 3 4 3m8-6 4 3-4 3M13 6l-2 12"/>{% elif c.icon == "bound" %}<path d="M4 4h4M4 4v4m16-4h-4m4 0v4M4 20h4m-4 0v-4m16 4h-4m4 0v-4"/><circle cx="12" cy="12" r="3"/>{% elif c.icon == "shield" %}<path d="m12 3 7 3v5c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/>{% elif c.icon == "log" %}<path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h3"/>{% else %}<path d="M3 12h4l3 8 4-16 3 8h4"/>{% endif %}</svg></span>
+    <h3 class="mt-4 text-lg font-semibold text-heading">{{ c.title }}</h3><p class="mt-2">{{ c.text }}</p></div>{% endfor %}</div>
+</section>
+
+<section id="gate" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.gate} />}}
+  <form class="{{ card }} mt-8 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
+    <div class="space-y-5">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" class="peer sr-only" x-model="on" data-gate-flag><span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-quaternary-medium after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5 peer-focus-visible:ring-4 peer-focus-visible:ring-brand-medium" aria-hidden="true"></span><span class="font-medium text-heading">{{ d.gate.flag }}</span></label>
+      <div><label for="gate-token" class="font-medium text-heading">{{ d.gate.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="{{ field }}"><p id="gate-hint" class="mt-1 text-sm">{{ d.gate.token_hint }}</p></div>
+      <div><label for="gate-sent" class="font-medium text-heading">{{ d.gate.sent }}</label><input id="gate-sent" type="text" x-model="sent" autocomplete="off" spellcheck="false" class="{{ field }}"></div>
+    </div>
+    <div class="flex flex-col justify-center rounded-base border p-6" :class="answer === 'ok' ? 'border-success-subtle bg-success-soft' : 'border-danger-subtle bg-danger-soft'">
+      <p class="text-heading">{{ d.gate.answer }}</p>
+      <output for="gate-token gate-sent" class="mt-2 block text-xl font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ d.gate[a] }}</span>{% endfor %}</output>
+    </div>
+  </form>
+  <p class="prose-links mt-4 max-w-3xl">{{ d.gate.proof | markdown(inline=true) | safe }}</p>
+</section>
+
+<section id="capabilities" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.capabilities} />}}
+  <p class="mt-4"><a href="{{ d.list_url }}" class="{{ primary }}">{{ d.capabilities.all }}</a></p>
+  <div class="mt-8 grid gap-5 lg:grid-cols-2">
+    <figure class="{{ card }}" x-data="chart"><figcaption><h3 class="text-lg font-semibold text-heading">{{ d.capabilities.chart }}</h3></figcaption>
+      <div x-ref="box" class="mt-3 h-72 w-full" role="img" aria-label="{{ d.capabilities.chart }}" data-chart></div>
+      <ul class="mt-3">{% for k in d.kinds %}<li><a href="{{ k.url }}" class="flex min-h-11 items-center justify-between rounded-base px-3 font-medium text-heading hover:bg-neutral-tertiary-medium" data-kind-count="{{ k.count }}"><span>{{ k.label }}</span><span>{{ k.count }}</span></a></li>{% endfor %}</ul>
+    </figure>
+    {{<Graph id="kind-graph" title={d.capabilities.graph} graph={d.graphs.kinds} ui={d.ui} />}}
+  </div>
+</section>
+
+<section id="ecosystem" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.ecosystem} />}}
+  <div class="mt-8 grid gap-5 lg:grid-cols-3">
+    <div class="min-w-0 lg:col-span-2">{{<Graph id="ecosystem-graph" title={d.ecosystem.graph} graph={d.graphs.ecosystem} ui={d.ui} />}}</div>
+    <div class="space-y-5"><article class="{{ card }}"><h3 class="text-lg font-semibold text-heading">{{ d.ecosystem.offense }}</h3><p class="prose-links mt-2">{{ d.ecosystem.offense_text | markdown(inline=true) | safe }}</p></article>
+      <article class="{{ card }}"><h3 class="text-lg font-semibold text-heading">{{ d.ecosystem.defense }}</h3><p class="prose-links mt-2">{{ d.ecosystem.defense_text | markdown(inline=true) | safe }}</p></article></div>
+  </div>
+</section>
+
+<section id="architecture" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.architecture} />}}
+  <div class="mt-8">{{<Graph id="architecture-graph" title={d.architecture.graph} graph={d.graphs.architecture} ui={d.ui} />}}</div>
+</section>
+
+<section id="stack" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.stack} />}}
+  <dl class="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">{% for i in d.stack.items %}<div class="border-t border-default-medium pt-4"><dt class="font-semibold text-heading">{{ i.title }}</dt><dd class="mt-1">{{ i.text | markdown(inline=true) | safe }}</dd></div>{% endfor %}</dl>
+</section>
+
+<section id="extend" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.extend} />}}
+  <div class="mt-8 grid gap-5 lg:grid-cols-2">{% for c in d.extend.cards %}<article class="min-w-0 {{ card }}"><h3 class="text-lg font-semibold text-heading">{{ c.title }}</h3><p class="mb-4 mt-2">{{ c.text | markdown(inline=true) | safe }}</p>{{<Code id={"extend-" ~ loop.index} code={c.code} ui={d.ui} />}}</article>{% endfor %}</div>
+</section>
+
+<section id="faq" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.faq} />}}
+  <div id="faq-list" class="mt-8 max-w-3xl divide-y divide-default border-y border-default" data-accordion="collapse" data-active-classes="text-fg-brand" data-inactive-classes="text-heading">
+    {% for i in d.faq.items %}<div><h3 id="q-{{ loop.index }}"><button type="button" data-accordion-target="#a-{{ loop.index }}" aria-expanded="{% if loop.first %}true{% else %}false{% endif %}" aria-controls="a-{{ loop.index }}" class="flex min-h-14 w-full items-center justify-between gap-4 py-4 text-start text-lg font-semibold">{{ i.q }}<svg data-accordion-icon class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m17 14-5-5-5 5"/></svg></button></h3><div id="a-{{ loop.index }}" class="{% if not loop.first %}hidden{% endif %}" aria-labelledby="q-{{ loop.index }}"><p class="prose-links pb-5">{{ i.a | markdown(inline=true) | safe }}</p></div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock main %}

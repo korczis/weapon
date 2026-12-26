@@ -1,0 +1,47 @@
+{# Every page: its head, the Flowbite Pro marketing navbar with a mega menu, a language switch and the search modal,
+   the page's content and the Pro sitemap footer. `x` is the page's own model, `d` the words and data of its language.
+   No template carries a text: each comes from i18n/ in both languages (rule project.site-is-zola-and-bilingual). #}
+{% set x = page?.extra or section?.extra %}{% set d = load_data(path="data/" ~ lang ~ ".json") %}{% set title = page?.title or section?.title %}{% set description = page?.description or section?.description %}<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ x.canonical | safe }}">
+  {% for a in x.alternates %}<link rel="alternate" hreflang="{{ a.lang }}" href="{{ a.url | safe }}">
+  {% if a.lang == "en" %}<link rel="alternate" hreflang="x-default" href="{{ a.url | safe }}">
+  {% endif %}{% endfor %}<meta property="og:type" content="website">
+  <meta property="og:site_name" content="weapon">
+  <meta property="og:locale" content="{% if lang == "cs" %}cs_CZ{% else %}en_US{% endif %}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ x.canonical | safe }}">
+  <meta property="og:image" content="https://korczis.github.io{{ d.root }}{{ d.meta.og_image }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ d.meta.og_alt }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="https://korczis.github.io{{ d.root }}{{ d.meta.og_image }}">
+  <meta name="theme-color" content="#1a56db">
+  <link rel="icon" type="image/svg+xml" href="{{ d.root }}assets/icon.svg">
+  <script type="application/ld+json">{{ x.jsonld | safe }}</script>
+  <script>(function(){try{var s=localStorage.getItem('color-theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}})()</script>
+  <link rel="stylesheet" href="{{ d.root }}assets/site.css?v={{ d.short }}">
+</head>
+<body class="bg-neutral-primary-soft text-base text-body antialiased">
+  <a href="#main" class="sr-only z-50 rounded-base bg-brand px-4 py-3 font-medium text-white focus:not-sr-only focus:fixed focus:start-4 focus:top-4">{{ d.ui.skip }}</a>
+  {% include "partials/navbar.html" %}
+  <main id="main" class="mx-auto max-w-screen-xl px-4 pb-20 pt-24 lg:px-6">
+    {% include "partials/language-hint.html" %}
+    {% block main %}{% endblock main %}
+  </main>
+  {% include "partials/footer.html" %}
+  {% include "partials/search.html" %}
+  <script defer src="{{ d.root }}assets/vendor/flowbite.min.js?v={{ d.short }}"></script>
+  <script defer src="{{ d.root }}assets/app.js?v={{ d.short }}"></script>
+  <script defer src="{{ d.root }}assets/vendor/alpine.min.js?v={{ d.short }}"></script>
+</body>
+</html>

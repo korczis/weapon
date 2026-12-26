@@ -78,6 +78,18 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 | MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/exec` |
 | HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/exec`, `/openapi.json`, `/swagger` |
 
+## Website
+
+<https://korczis.github.io/weapon/> in English and <https://korczis.github.io/weapon/cs/> in Czech.
+Zola renders it from `site/`, with Flowbite Pro components and Alpine.js. Every text is a pair of
+languages in `site/i18n/`; the build refuses one without the other, and a new recipe, script or
+server needs its sentence in both.
+
+```sh
+just site       # derive, render and check, into site/public
+just site-e2e   # both languages in a real browser
+```
+
 ## Federation and submodules (DRY)
 
 `weapon` does not re-implement its neighbours. Each one stays its own process, reached over

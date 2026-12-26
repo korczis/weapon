@@ -34,26 +34,17 @@ lean:
 lockfile-public:
     bash scripts/lockfile-public.sh
 
-# Enforce the site's meta / Open Graph / SEO bar.
+# Build the site as CI does: derive, compile, render both languages with Zola, check.
+site:
+    bash scripts/site-build.sh
+
+# Check the built site: both languages on every page, links, SEO.
 site-check:
-    bash scripts/site-check.sh site
+    cargo run -q -p weapon-site -- check site
 
-# Derive the site's capability data from this repo + its submodules.
-site-data:
-    mkdir -p site/data
-    cargo run -q -p weapon -- --root . discover > site/data/capabilities.json
-    @echo "wrote site/data/capabilities.json"
-
-# Build the public site locally: derive data, compile Tailwind 4 + Flowbite 4 CSS,
-# generate one page per capability + the sitemap. Installs from the PUBLIC npm
-# registry only (public-repo lockfile hygiene). The self-hosted runner has no npm,
-# so CI ships the committed CSS and regenerates the entity pages from the derived
-# data with node (built-ins only); keep this recipe and CI in step.
-site: site-data
-    npm install --no-audit --no-fund --registry https://registry.npmjs.org
-    node_modules/.bin/tailwindcss --input styles/app.css --output site/assets/app.css --minify
-    node build-tools/gen-pages.mjs
-    @echo "built site/ (CSS + entity pages + sitemap)"
+# Click through the built site in a real browser, in both languages.
+site-e2e:
+    node tests/site.e2e.mjs
 
 # End-to-end demo against a generated, synthetic, author-owned lab.
 demo: build
@@ -68,7 +59,7 @@ demo-clean:
     rm -rf target/weapon-lab
 
 # Full local verification, mirroring CI.
-verify: lint test coverage lean lockfile-public site-check site-data demo-test
+verify: lint test coverage lean lockfile-public site site-e2e demo-test
     @echo "weapon: all gates green"
 
 # Discovery / servers (local use).

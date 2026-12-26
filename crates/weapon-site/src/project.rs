@@ -1,0 +1,489 @@
+//! From the discovered capabilities and the words to the files Zola reads.
+//!
+//! Every page, link, graph, search entry and count is derived here, once per language.
+
+use crate::model::Words;
+use crate::{LANGS, ORIGIN, ROOT};
+use serde_json::{json, Map, Value};
+
+const REPO: &str = "https://github.com/korczis/weapon";
+const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
+
+/// Every generated file, its path under the site directory first.
+pub fn files(
+    caps: &Value,
+    words: &Words,
+    about: &Words,
+    commit: &str,
+    built_at: &str,
+) -> Result<Vec<(String, String)>, String> {
+    let caps = caps.as_array().filter(|c| !c.is_empty());
+    let caps = caps.ok_or("discovery found no capability")?;
+    explained(caps, &about.by_lang[0])?;
+    let mut out = Vec::new();
+    let mut llms = String::from("# weapon\n");
+    for (i, (lang, prefix)) in LANGS.iter().enumerate() {
+        let site = Lang {
+            lang,
+            prefix,
+            words: &words.by_lang[i],
+            about: &about.by_lang[i],
+            commit,
+        };
+        let entries = site.capabilities(caps);
+        let kinds = site.kinds(&entries);
+        out.push((format!("data/{lang}.json"), site.shared(&entries, &kinds)));
+        out.extend(site.pages(&entries, &kinds));
+        out.push((
+            format!("static/data/search.{lang}.json"),
+            site.search(&entries, &kinds),
+        ));
+        llms.push_str(&site.llms(&entries));
+    }
+    let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
+    let terms = words.same.iter().chain(&about.same).map(String::as_str);
+    let same: Vec<&str> = terms.chain(servers.map(|c| s(c, "name"))).collect();
+    out.push(("data/same.json".into(), json!(same).to_string()));
+    out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
+    out.push((
+        "static/data/build.json".into(),
+        json!({ "commit": commit, "built_at": built_at }).to_string(),
+    ));
+    out.push(("static/llms.txt".into(), llms));
+    Ok(out)
+}
+
+/// Discovery and the words must name the same capabilities and kinds.
+fn explained(caps: &[Value], about: &Value) -> Result<(), String> {
+    let ids: Vec<&str> = caps.iter().map(|c| s(c, "id")).collect();
+    let mut faults = Vec::new();
+    for cap in caps {
+        if about["about"][s(cap, "id")].is_null() {
+            faults.push(format!("[about] lacks {} (en and cs)", s(cap, "id")));
+        }
+        if about["kinds"][s(cap, "kind")].is_null() {
+            faults.push(format!("[kinds] lacks {} (en and cs)", s(cap, "kind")));
+        }
+    }
+    for id in about["about"].as_object().into_iter().flat_map(Map::keys) {
+        if !ids.contains(&id.as_str()) {
+            faults.push(format!(
+                "[about] explains {id}, which discovery does not find"
+            ));
+        }
+    }
+    if faults.is_empty() {
+        return Ok(());
+    }
+    faults.dedup();
+    Err(format!(
+        "i18n/capabilities.toml:\n  {}",
+        faults.join("\n  ")
+    ))
+}
+
+struct Lang<'a> {
+    lang: &'a str,
+    prefix: &'a str,
+    words: &'a Value,
+    about: &'a Value,
+    commit: &'a str,
+}
+
+impl Lang<'_> {
+    fn url(&self, path: &str) -> String {
+        format!("{ROOT}{}{path}", self.prefix)
+    }
+
+    fn word(&self, group: &str, key: &str) -> &str {
+        s(&self.words[group], key)
+    }
+
+    fn capabilities(&self, caps: &[Value]) -> Vec<Value> {
+        let mut out: Vec<Value> = caps.iter().map(|c| self.capability(c)).collect();
+        out.sort_by_key(|c| (order(s(c, "kind")), s(c, "name").to_string()));
+        out
+    }
+
+    fn capability(&self, cap: &Value) -> Value {
+        let (id, kind) = (s(cap, "id"), s(cap, "kind"));
+        let run = &cap["invocation"];
+        let args = run["args"].as_array().into_iter().flatten();
+        let runs: Vec<&str> = std::iter::once(s(run, "program"))
+            .chain(args.filter_map(Value::as_str))
+            .filter(|w| !w.is_empty())
+            .collect();
+        let file = s(cap, "source").strip_prefix("./").unwrap_or_default();
+        json!({
+            "id": id,
+            "name": s(cap, "name"),
+            "kind": kind,
+            "kind_label": s(&self.about["kinds"][kind], "label"),
+            "kind_url": self.url(&kind_path(kind)),
+            "about": s(&self.about["about"], id),
+            "danger": s(cap, "danger"),
+            "danger_label": self.word("danger", s(cap, "danger")),
+            "file": file,
+            "file_url": format!("{REPO}/blob/{}/{file}", self.commit),
+            "runs": runs.join(" "),
+            "url": self.url(&format!("c/{id}/")),
+        })
+    }
+
+    fn kinds(&self, entries: &[Value]) -> Vec<Value> {
+        KIND_ORDER
+            .iter()
+            .map(|k| (k, entries.iter().filter(|e| e["kind"] == **k).count()))
+            .filter(|(_, n)| *n > 0)
+            .map(|(k, n)| {
+                let words = &self.about["kinds"][*k];
+                json!({ "id": k, "label": s(words, "label"), "about": s(words, "about"),
+                        "count": n, "url": self.url(&kind_path(k)) })
+            })
+            .collect()
+    }
+
+    /// What every template of this language reads.
+    fn shared(&self, entries: &[Value], kinds: &[Value]) -> String {
+        let mut all = self.words.clone();
+        self.links(&mut all);
+        all["lang"] = json!(self.lang);
+        all["root"] = json!(ROOT);
+        all["home"] = json!(self.url(""));
+        all["list_url"] = json!(self.url("c/"));
+        all["repo"] = json!(REPO);
+        all["commit"] = json!(self.commit);
+        all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
+        all["items"] = json!(entries);
+        all["kinds"] = json!(kinds);
+        all["graphs"] = json!({
+            "kinds": self.kind_graph(kinds),
+            "ecosystem": self.ecosystem(entries),
+            "architecture": self.architecture(),
+        });
+        pretty(&all)
+    }
+
+    /// Point every `href` at this language's own pages.
+    fn links(&self, value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                for (key, inner) in map {
+                    match inner.as_str().filter(|_| key == "href") {
+                        Some(href) => *inner = json!(self.href(href)),
+                        None => self.links(inner),
+                    }
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(|v| self.links(v)),
+            _ => {}
+        }
+    }
+
+    fn href(&self, href: &str) -> String {
+        match href.strip_prefix('/') {
+            Some(file) => format!("{ROOT}{file}"),
+            None if href.starts_with('#') => self.url(href),
+            None => href.into(),
+        }
+    }
+
+    fn kind_graph(&self, kinds: &[Value]) -> Value {
+        let label = self.word("capabilities", "workspace");
+        let root = json!({ "id": "root", "label": label, "role": "core", "href": self.url("c/") });
+        let nodes = kinds.iter().map(|k| {
+            let label = format!("{} · {}", s(k, "label"), k["count"]);
+            json!({ "id": k["id"], "label": label, "role": "kind", "href": k["url"] })
+        });
+        let edges = kinds.iter().map(|k| edge("root", s(k, "id"), "kind"));
+        self.graph(
+            std::iter::once(root).chain(nodes).collect(),
+            edges.collect(),
+        )
+    }
+
+    fn ecosystem(&self, entries: &[Value]) -> Value {
+        let mut nodes = vec![json!({ "id": "weapon", "label": "weapon", "role": "core",
+                                     "href": self.url("") })];
+        let stated = self.words["ecosystem"]["nodes"].as_array();
+        for n in stated.into_iter().flatten() {
+            nodes.push(self.node(n));
+        }
+        for e in entries.iter().filter(|e| e["kind"] == "mcp_server") {
+            nodes.push(json!({ "id": e["id"], "label": e["name"], "role": "peer",
+                               "href": e["url"] }));
+        }
+        let spokes = nodes.iter().skip(1);
+        let edges = spokes.map(|n| edge("weapon", s(n, "id"), s(n, "role")));
+        let edges = edges.collect();
+        self.graph(nodes, edges)
+    }
+
+    fn architecture(&self) -> Value {
+        let stated = self.words["architecture"]["nodes"].as_array();
+        let (mut nodes, mut edges) = (Vec::new(), Vec::new());
+        for n in stated.into_iter().flatten() {
+            nodes.push(self.node(n));
+            for (key, kind) in [("to", "default"), ("optional", "surface")] {
+                let ends = n[key].as_array().into_iter().flatten();
+                edges.extend(
+                    ends.filter_map(Value::as_str)
+                        .map(|to| edge(s(n, "id"), to, kind)),
+                );
+            }
+        }
+        self.graph(nodes, edges)
+    }
+
+    fn node(&self, n: &Value) -> Value {
+        let mut node = json!({ "id": n["id"], "label": n["label"], "role": n["kind"] });
+        if let Some(href) = n["href"].as_str() {
+            node["href"] = json!(self.href(href));
+        }
+        node
+    }
+
+    /// A graph, its legend, and the same facts as rows of text.
+    fn graph(&self, nodes: Vec<Value>, edges: Vec<Value>) -> Value {
+        let mut legend: Vec<Value> = Vec::new();
+        for e in &edges {
+            let kind = s(e, "kind");
+            if !legend.iter().any(|l| l["kind"] == kind) {
+                let word = if kind == "kind" { "kind_edge" } else { kind };
+                legend.push(json!({ "kind": kind, "label": self.word("edges", word) }));
+            }
+        }
+        let label = |id: &Value| {
+            let found = nodes.iter().find(|n| n["id"] == *id);
+            found.map_or(Value::Null, |n| n["label"].clone())
+        };
+        let text: Vec<Value> = nodes
+            .iter()
+            .map(|n| {
+                let out = edges.iter().filter(|e| e["source"] == n["id"]);
+                let to: Vec<Value> = out.map(|e| label(&e["target"])).collect();
+                json!({ "label": n["label"], "href": s(n, "href"), "to": to })
+            })
+            .collect();
+        json!({ "data": { "nodes": nodes, "edges": edges }, "legend": legend, "text": text })
+    }
+
+    fn pages(&self, entries: &[Value], kinds: &[Value]) -> Vec<(String, String)> {
+        let list = (self.word("list", "title"), "c/".to_string());
+        let mut out = vec![
+            self.page(
+                "_index",
+                "index.html",
+                "",
+                self.word("meta", "title"),
+                self.word("meta", "description"),
+                &[],
+                json!({}),
+                self.landing(),
+            ),
+            self.page(
+                "c/_index",
+                "list.html",
+                "c/",
+                list.0,
+                self.word("list", "description"),
+                &[],
+                json!({}),
+                json!([]),
+            ),
+        ];
+        for k in kinds {
+            let mine: Vec<&Value> = entries.iter().filter(|e| e["kind"] == k["id"]).collect();
+            let path = kind_path(s(k, "id"));
+            let file = format!("kind/{}", slug(s(k, "id")));
+            out.push(self.page(
+                &file,
+                "kind.html",
+                &path,
+                s(k, "label"),
+                s(k, "about"),
+                std::slice::from_ref(&list),
+                json!({ "kind": k, "items": mine }),
+                json!([]),
+            ));
+        }
+        for e in entries {
+            let others = entries
+                .iter()
+                .filter(|o| o["kind"] == e["kind"] && o["id"] != e["id"]);
+            let others: Vec<&Value> = others.collect();
+            let trail = [list.clone(), (s(e, "kind_label"), kind_path(s(e, "kind")))];
+            let path = format!("c/{}/", s(e, "id"));
+            let title = format!("{} ({})", s(e, "name"), s(e, "kind_label"));
+            out.push(self.page(
+                &format!("c/{}", s(e, "id")),
+                "capability.html",
+                &path,
+                &title,
+                s(e, "about"),
+                &trail,
+                json!({ "item": e, "others": others }),
+                json!([]),
+            ));
+        }
+        out
+    }
+
+    /// One content file: its front matter is the page's whole model.
+    #[allow(clippy::too_many_arguments)]
+    fn page(
+        &self,
+        file: &str,
+        template: &str,
+        path: &str,
+        title: &str,
+        description: &str,
+        trail: &[(&str, String)],
+        model: Value,
+        more: Value,
+    ) -> (String, String) {
+        let full = |p: &str| format!("{ORIGIN}{}", self.url(p));
+        let mut crumbs = vec![json!({ "name": "weapon", "url": self.url("") })];
+        for (name, at) in trail {
+            crumbs.push(json!({ "name": name, "url": self.url(at) }));
+        }
+        if !path.is_empty() {
+            let item = &model["item"]["name"];
+            let name = item.as_str().unwrap_or(title);
+            crumbs.push(json!({ "name": name, "url": self.url(path), "code": item.is_string() }));
+        }
+        let steps: Vec<Value> = crumbs
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                json!({ "@type": "ListItem", "position": i + 1, "name": c["name"],
+                    "item": format!("{ORIGIN}{}", s(c, "url")) })
+            })
+            .collect();
+        let mut graph = vec![
+            json!({ "@type": "WebPage", "@id": full(path), "url": full(path), "name": title,
+                    "description": description, "inLanguage": self.lang }),
+            json!({ "@type": "BreadcrumbList", "itemListElement": steps }),
+        ];
+        graph.extend(more.as_array().cloned().unwrap_or_default());
+        let ld = json!({ "@context": "https://schema.org", "@graph": graph });
+        let mut extra = json!({
+            "crumbs": crumbs,
+            "canonical": full(path),
+            "alternates": LANGS.map(|(l, p)| json!({
+                "lang": l, "path": format!("{ROOT}{p}{path}"),
+                "url": format!("{ORIGIN}{ROOT}{p}{path}") })),
+            "jsonld": ld.to_string().replace("</", "<\\/"),
+        });
+        for (key, value) in model.as_object().into_iter().flatten() {
+            extra[key] = value.clone();
+        }
+        // The addresses before the move to Zola were `c/<id>.html`.
+        let old = file.starts_with("c/") && !file.ends_with("_index") && self.prefix.is_empty();
+        let aliases = if old {
+            vec![format!("{file}.html")]
+        } else {
+            vec![]
+        };
+        let title = if path.is_empty() {
+            title.into()
+        } else {
+            format!("{title} · weapon")
+        };
+        let mut front = json!({ "title": title, "description": description,
+                                "template": template, "extra": extra });
+        if old {
+            front["aliases"] = json!(aliases);
+        }
+        let suffix = if self.prefix.is_empty() {
+            String::new()
+        } else {
+            format!(".{}", self.lang)
+        };
+        let front = toml::to_string(&front).unwrap_or_default();
+        (
+            format!("content/{file}{suffix}.md"),
+            format!("+++\n{front}+++\n"),
+        )
+    }
+
+    fn landing(&self) -> Value {
+        let items = self.words["faq"]["items"].as_array().into_iter().flatten();
+        let asked: Vec<Value> = items
+            .map(|i| {
+                json!({ "@type": "Question", "name": i["q"],
+                    "acceptedAnswer": { "@type": "Answer", "text": i["a"] } })
+            })
+            .collect();
+        json!([
+            { "@type": "WebSite", "name": "weapon", "url": format!("{ORIGIN}{}", self.url("")),
+              "inLanguage": self.lang },
+            { "@type": "SoftwareApplication", "name": "weapon",
+              "applicationCategory": "SecurityApplication",
+              "operatingSystem": "macOS, Linux, Windows", "codeRepository": REPO,
+              "description": self.word("meta", "description"),
+              "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" } },
+            { "@type": "FAQPage", "mainEntity": asked },
+        ])
+    }
+
+    fn search(&self, entries: &[Value], kinds: &[Value]) -> String {
+        let nav = self.words["nav"].as_array().into_iter().flatten();
+        let mut rows: Vec<Value> = nav
+            .map(|n| {
+                json!({ "name": n["label"], "about": n["about"], "url": self.href(s(n, "href")),
+                    "kind": self.word("ui", "explore") })
+            })
+            .collect();
+        rows.extend(kinds.iter().map(|k| {
+            json!({ "name": k["label"], "about": k["about"], "url": k["url"],
+                    "kind": self.word("list", "kind") })
+        }));
+        rows.extend(entries.iter().map(|e| {
+            json!({ "name": e["name"], "about": e["about"], "url": e["url"],
+                    "kind": e["kind_label"] })
+        }));
+        json!(rows).to_string()
+    }
+
+    fn llms(&self, entries: &[Value]) -> String {
+        let mut out = format!(
+            "\n## {}\n\n> {}\n\n{}\n\n",
+            self.word("ui", "lang_name"),
+            self.word("meta", "description"),
+            self.word("ui", "footer_note"),
+        );
+        for e in entries {
+            let (name, about) = (s(e, "name"), s(e, "about"));
+            out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(e, "url")));
+        }
+        out
+    }
+}
+
+fn edge(source: &str, target: &str, kind: &str) -> Value {
+    json!({ "source": source, "target": target, "kind": kind })
+}
+
+fn order(kind: &str) -> usize {
+    KIND_ORDER
+        .iter()
+        .position(|k| *k == kind)
+        .unwrap_or(KIND_ORDER.len())
+}
+
+fn slug(kind: &str) -> String {
+    kind.replace('_', "-")
+}
+
+fn kind_path(kind: &str) -> String {
+    format!("kind/{}/", slug(kind))
+}
+
+fn s<'a>(value: &'a Value, key: &str) -> &'a str {
+    value[key].as_str().unwrap_or_default()
+}
+
+fn pretty(value: &Value) -> String {
+    format!("{value:#}\n")
+}

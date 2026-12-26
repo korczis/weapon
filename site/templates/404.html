@@ -1,0 +1,20 @@
+{# GitHub Pages serves this one file for every missing address, so it speaks both languages at once. #}
+{% set en = load_data(path="data/en.json") %}{% set cs = load_data(path="data/cs.json") %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 · weapon</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="{{ en.root }}assets/icon.svg">
+  <script>try{var s=localStorage.getItem('color-theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="{{ en.root }}assets/site.css?v={{ en.short }}">
+</head>
+<body class="bg-neutral-primary-soft text-base text-body antialiased">
+  <main id="main" class="mx-auto flex min-h-dvh max-w-screen-md flex-col justify-center gap-6 px-4 py-16">
+    <h1 class="text-7xl font-extrabold text-fg-brand">404</h1>
+    {% for d in [cs, en] %}<section lang="{{ d.lang }}" class="rounded-base border border-default bg-neutral-primary p-6 shadow-xs"><h2 class="text-2xl font-bold text-heading">{{ d.missing.title }}</h2><p class="mt-2">{{ d.missing.text }}</p><p class="mt-4 flex flex-wrap gap-x-6"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.home }}">{{ d.missing.home }}</a><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.list_url }}">{{ d.capabilities.all }}</a></p></section>
+    {% endfor %}
+  </main>
+</body>
+</html>

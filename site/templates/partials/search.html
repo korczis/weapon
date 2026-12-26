@@ -1,0 +1,20 @@
+{# The Pro search modal: Flowbite opens, traps and closes it; Alpine filters the index it fetches on first use. #}
+<div id="search-modal" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-50 hidden h-full w-full items-start justify-center overflow-y-auto p-4 md:pt-24" x-data="search('{{ d.root }}data/search.{{ lang }}.json')" @keydown.window="shortcut($event)">
+  <div class="relative w-full max-w-2xl rounded-base border border-default bg-neutral-primary shadow-lg">
+    <div class="flex items-center gap-2 border-b border-default p-3">
+      <label for="search-input" class="sr-only">{{ d.ui.search }}</label>
+      <input id="search-input" type="search" x-model="query" @focus="load()" @input="at = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="go()" autocomplete="off" placeholder="{{ d.ui.search_placeholder }}" role="combobox" aria-expanded="true" aria-controls="search-results" :aria-activedescendant="'hit-' + at" class="block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading placeholder:text-body focus:border-brand focus:ring-brand">
+      <button type="button" data-modal-hide="search-modal" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-base hover:bg-neutral-tertiary-medium"><span class="sr-only">{{ d.ui.close }}</span><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <ul id="search-results" role="listbox" aria-label="{{ d.ui.search }}" class="max-h-[60dvh] overflow-y-auto p-2">
+      <template x-for="(hit, i) in hits" :key="hit.url + hit.name">
+        <li role="option" :id="'hit-' + i" :aria-selected="i === at" @click="at = i; go()" @mousemove="at = i" :class="i === at && 'bg-neutral-tertiary-medium'" class="cursor-pointer rounded-base p-3">
+          <span class="flex justify-between gap-3"><span class="font-semibold text-heading" x-text="hit.name"></span><span class="text-sm" x-text="hit.kind"></span></span>
+          <span class="block text-sm" x-text="hit.about"></span>
+        </li>
+      </template>
+    </ul>
+    <p x-show="ready && !hits.length" x-cloak class="px-5 pb-4" role="status">{{ d.ui.search_empty }}</p>
+    <p class="border-t border-default px-5 py-3 text-sm">{{ d.ui.search_help }}</p>
+  </div>
+</div>

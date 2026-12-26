@@ -1,0 +1,44 @@
+{% set item = "flex min-h-11 w-full items-center rounded-base px-3 font-medium text-heading hover:bg-neutral-tertiary-medium focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-medium lg:w-auto" %}{% set icon = "inline-flex h-11 min-w-11 items-center justify-center rounded-base px-2 text-body hover:bg-neutral-tertiary-medium hover:text-heading focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-medium" %}<header>
+  <nav class="fixed start-0 top-0 z-40 w-full border-b border-default bg-neutral-primary/90 backdrop-blur-md" aria-label="{{ d.ui.main_nav }}">
+    <div class="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 lg:flex-nowrap lg:px-6">
+      <a href="{{ d.home }}" class="flex min-h-11 items-center gap-2.5 rounded-base focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-medium" aria-label="{{ d.ui.home }}">
+        <img src="{{ d.root }}assets/icon.svg" width="36" height="36" alt=""><span class="hidden text-xl font-bold tracking-tight text-heading min-[400px]:inline" translate="no">weapon</span>
+      </a>
+      <div class="flex items-center gap-1 lg:order-2">
+        <button type="button" data-modal-target="search-modal" data-modal-toggle="search-modal" class="{{ icon }}" aria-keyshortcuts="Control+K Meta+K">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4" stroke-linecap="round"/></svg>
+          <span class="sr-only xl:not-sr-only xl:ms-2">{{ d.ui.search }}</span><kbd class="ms-2 hidden rounded-base border border-default bg-neutral-secondary-soft px-1.5 text-sm text-body xl:inline">Ctrl K</kbd>
+        </button>
+        {% for a in x.alternates %}{% if a.lang != lang %}<a href="{{ a.path }}" hreflang="{{ a.lang }}" lang="{{ a.lang }}" x-data="language" @click="choose('{{ a.lang }}')" class="{{ icon }} font-medium" data-language-switch>{{ d.ui.other_lang }}</a>{% endif %}{% endfor %}
+        <button type="button" x-data="theme" @click="toggle()" class="{{ icon }}" aria-label="{{ d.ui.theme }}" data-theme-toggle>
+          <svg class="h-5 w-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.500 10.500z" stroke-linejoin="round"/></svg>
+          <svg class="hidden h-5 w-5 dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.400-6.400L17 7M7 17l-1.400 1.400m12.800 0L17 17M7 7 5.600 5.600" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" data-collapse-toggle="site-menu" class="{{ icon }} lg:hidden" aria-controls="site-menu" aria-expanded="false">
+          <span class="sr-only">{{ d.ui.menu }}</span><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h14"/></svg>
+        </button>
+      </div>
+      <div id="site-menu" class="hidden max-h-[calc(100dvh-4rem)] w-full overflow-y-auto lg:order-1 lg:flex lg:max-h-none lg:w-auto lg:flex-1 lg:overflow-visible">
+        <ul class="flex flex-col gap-1 border-t border-default py-3 lg:flex-row lg:items-center lg:border-0 lg:py-0">
+          <li>
+            <button id="mega-button" type="button" data-dropdown-toggle="mega-menu" data-dropdown-placement="bottom-start" class="{{ item }} justify-between">{{ d.ui.explore }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button>
+            <div id="mega-menu" class="z-50 hidden w-[calc(100vw-2rem)] max-w-3xl rounded-base border border-default bg-neutral-primary-medium shadow-lg">
+              <div class="grid max-h-[70dvh] overflow-y-auto p-3 md:grid-cols-3" aria-labelledby="mega-button">
+                <ul class="md:col-span-2 md:grid md:grid-cols-2 md:content-start">
+                  {% for n in d.nav %}<li><a href="{{ n.href }}" class="block min-h-11 rounded-base p-3 hover:bg-neutral-tertiary-medium"><span class="block font-semibold text-heading">{{ n.label }}</span><span class="block text-sm text-body">{{ n.about }}</span></a></li>
+                  {% endfor %}
+                </ul>
+                <div class="border-t border-default pt-3 md:border-s md:border-t-0 md:ps-3 md:pt-0">
+                  <p class="px-3 py-2 text-sm font-semibold text-heading">{{ d.capabilities.chart }}</p>
+                  <ul>{% for k in d.kinds %}<li><a href="{{ k.url }}" class="flex min-h-11 items-center justify-between rounded-base px-3 text-heading hover:bg-neutral-tertiary-medium">{{ k.label }}<span class="text-sm text-body">{{ k.count }}</span></a></li>{% endfor %}</ul>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li><a href="{{ d.list_url }}" class="{{ item }}">{{ d.capabilities.all }}</a></li>
+          <li><a href="{{ d.repo }}" class="{{ item }}">{{ d.ui.source }}</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+</header>

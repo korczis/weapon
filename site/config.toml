@@ -1,0 +1,8 @@
+# The site Zola renders, in English at the root and in Czech under /cs/. Its words are in
+# i18n/, its pages and data are derived by `weapon-site data` (scripts/site-build.sh).
+base_url = "https://korczis.github.io/weapon"
+default_language = "en"
+compile_sass = false
+build_search_index = false
+
+[languages.cs]

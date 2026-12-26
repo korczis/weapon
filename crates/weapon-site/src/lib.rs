@@ -1,0 +1,57 @@
+//! The weapon website, in Czech and English.
+//!
+//! `data` projects the discovered capabilities and the words of `site/i18n/` into what Zola
+//! reads; it refuses a word that lacks a language. `check` reads the built pages and refuses
+//! a site that is not whole in both. `scripts/site-build.sh` runs both around `zola build`.
+
+pub mod check;
+pub mod html;
+pub mod model;
+pub mod project;
+
+use std::fs;
+use std::path::Path;
+
+/// The languages, the default first. A language's pages live under its prefix.
+pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
+/// Where production serves the site.
+pub const ORIGIN: &str = "https://korczis.github.io";
+/// The path of the site under its origin.
+pub const ROOT: &str = "/weapon/";
+
+const USAGE: &str = "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at>
+       weapon-site check <site dir>";
+
+/// Run one command; the answer is what to print, the error why the build must stop.
+pub fn run(args: &[&str]) -> Result<String, String> {
+    match args {
+        ["data", caps, site, commit, built_at] => data(caps, Path::new(site), commit, built_at),
+        ["check", site] => check::site(Path::new(site)),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String, String> {
+    let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
+    let words = model::load(&read(&site.join("i18n/site.toml"))?)?;
+    let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
+    let files = project::files(&caps, &words, &about, commit, built_at)?;
+    for made in ["content", "data", "static/data"] {
+        let dir = site.join(made);
+        if dir.exists() {
+            fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+    }
+    for (path, text) in &files {
+        let path = site.join(path);
+        let dir = path.parent().unwrap_or(site);
+        fs::create_dir_all(dir)
+            .and_then(|()| fs::write(&path, text))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(format!("site data: {} files", files.len()))
+}
+
+pub(crate) fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+}
