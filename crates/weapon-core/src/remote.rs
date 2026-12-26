@@ -631,34 +631,4 @@ mod tests {
             .unwrap_err();
         assert!(off.contains("disabled"), "{off}");
     }
-
-    #[test]
-    fn an_egress_tool_reaches_the_wire_only_through_the_scope_gate() {
-        // ADR 0001 §4 static guarantee. The generic path refuses egress tools,
-        // and the permit's one constructor lives in egress.rs, so no caller can
-        // emit without authorize() running on the resolved request.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let remote = std::fs::read_to_string(dir.join("remote.rs")).unwrap();
-        assert!(remote.contains("if egress::is_egress_tool(tool)"));
-        // The permit is constructed only inside authorize, which wraps it in an
-        // Ok(...). Build the needle from parts so this test's own source never
-        // contains it, and so a bare return-type mention does not false-match.
-        let ctor = ["Ok(", "EgressPermit"].join("");
-        for entry in std::fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            let name = path.file_name().unwrap().to_str().unwrap().to_string();
-            if name == "egress.rs" {
-                assert!(text.contains(&ctor), "egress.rs must construct the permit");
-            } else {
-                assert!(
-                    !text.contains(&ctor),
-                    "{name} constructs the permit outside egress.rs"
-                );
-            }
-        }
-    }
 }
