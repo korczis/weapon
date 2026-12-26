@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# [@key] cites references.toml; [text](topic:id) links a topic page.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "assurance"
+audience = "assurance"
+status = "partial"
+capabilities = []
+applications = ["authorized-external-pentest"]
+
+title = { en = "Prove a scan stayed inside the signed scope", cs = "Dokázat, že sken nevybočil z podepsaného rozsahu" }
+about = { en = "An authorized scan that reaches an address outside the agreed ranges is a contract breach, and possibly a crime. weapon makes out-of-scope emission a property the type system refuses, not a rule an operator must remember — and names the one part of the evidence chain that is not fail-closed yet.", cs = "Autorizovaný sken, který zasáhne adresu mimo dohodnuté rozsahy, je porušení smlouvy a možná i trestný čin. weapon dělá z emise mimo rozsah vlastnost, kterou typový systém odmítne, ne pravidlo, které si operátor musí pamatovat — a pojmenuje tu část důkazního řetězce, která zatím není fail-closed." }
+
+[situation]
+en = '''
+You run a time-boxed, authorized engagement. The rules of engagement name a set of ranges, a packet-rate ceiling and a deadline. The risk you carry is not a missed finding; it is a packet that leaves for an address nobody authorized, because a client or their counsel can later ask you to prove that it did not happen.
+'''
+cs = '''
+Vedete časově ohraničenou, autorizovanou zakázku. Pravidla zapojení (rules of engagement) určují sadu rozsahů, strop rychlosti paketů a termín. Riziko, které nesete, není zmeškaný nález; je to paket, který odejde na adresu, kterou nikdo nepovolil, protože klient nebo jeho právní zástupce vás později může požádat, abyste dokázali, že se to nestalo.
+'''
+
+[outcome]
+en = '''
+Every emitting scan is bound to an [`EgressPermit`](topic:scoped-recon) whose single constructor runs the whole check — ranges, nonce, rate budget and deadline — against the resolved targets, not the ones a caller claims upstream. Out-of-scope targets are refused outright, not scored low; an expired or replayed permit is refused; the generic call path refuses the emitting tool entirely. The refusals are theorems in [Lean 4](topic:proofs-and-measurements), so the argument you hand a reviewer is "the tool could not do otherwise", not "we were careful".
+'''
+cs = '''
+Každý vysílající sken je vázán na [`EgressPermit`](topic:scoped-recon), jehož jediný konstruktor provede celou kontrolu — rozsahy, nonce, rozpočet rychlosti a termín — proti rozřešeným cílům, ne proti těm, které volající tvrdí výše v řetězci. Cíle mimo rozsah jsou odmítnuty rovnou, ne jen nízko ohodnoceny; vypršelý nebo přehraný permit je odmítnut; obecná cesta volání vysílající nástroj odmítne úplně. Odmítnutí jsou věty v [Leanu 4](topic:proofs-and-measurements), takže argument, který předáte posuzovateli, zní „nástroj jinak nemohl", ne „byli jsme opatrní".
+'''
+
+[boundary]
+en = '''
+weapon does the containment and the proof: the permit, the Lean theorems, and the test that the ordinary path emits nothing. It does **not** yet give you a fail-closed, tamper-evident chain of custody — a refused attempt is not written to the [audit log](topic:audit-log), and an audit-write failure is not fatal (paper finding F5). Lean also federates masscan but does not proxy its calls in v0.1, so the live scan runs in the masscan server, and weapon's claim is over the emit path, not over a packet captured on the wire. Pair the audit log with the permit's type-level guarantee, which is the stronger half, and say which is which.
+'''
+cs = '''
+weapon dělá to zadržení a ten důkaz: permit, věty v Leanu a test, že obyčejná cesta nevyšle nic. **Nedává** zatím fail-closed, proti neoprávněné změně odolný řetězec správy důkazů — odmítnutý pokus se nezapíše do [auditního logu](topic:audit-log) a selhání zápisu auditu není fatální (nález F5 v paperu). weapon také federuje masscan, ale v0.1 neproxuje jeho volání, takže živý sken běží v serveru masscan a tvrzení weaponu je o cestě emise, ne o paketu zachyceném na drátě. Spárujte auditní log s typovou zárukou permitu, která je silnější polovinou, a řekněte, co je co.
+'''
+
+[abstract]
+en = '''
+Scope adherence is usually a discipline: a careful operator, a reviewed target list, a hope that no address was fat-fingered. weapon moves it from discipline to construction. The permit that authorizes an emitting scan cannot be built off the checked path, and the check runs on the arguments the scanner will actually send. This page states what that buys — a defensible argument that out-of-scope emission was impossible — and the one gap that keeps it from being court-ready evidence today.
+'''
+cs = '''
+Dodržení rozsahu je obvykle disciplína: pozorný operátor, zkontrolovaný seznam cílů, naděje, že se žádná adresa nepřeklepla. weapon ho přesouvá z disciplíny do konstrukce. Permit, který autorizuje vysílající sken, nelze sestavit mimo kontrolovanou cestu a kontrola běží na argumentech, které skener skutečně odešle. Tato stránka uvádí, co to přináší — obhajitelný argument, že emise mimo rozsah byla nemožná — a tu jedinou mezeru, která tomu dnes brání být důkazem k soudu.
+'''
+
+[[sections]]
+id = "why-type-level"
+title = { en = "Why a type, not a check", cs = "Proč typ, ne kontrola" }
+[sections.text]
+en = '''
+A check an operator calls can be skipped, called too early, or fed a target that is later rewritten. The confused deputy is exactly this: an early decision made on data that changes before it is used. weapon answers it by giving the permit one private constructor, `authorize`, which takes the request and either returns a permit or a typed denial. There is no other way to get one. A function that emits packets demands a permit it cannot forge, so the check has already run on the right arguments by the time the first packet is built [@saltzer].
+'''
+cs = '''
+Kontrolu, kterou operátor volá, lze přeskočit, zavolat příliš brzy nebo jí podat cíl, který se později přepíše. Confused deputy je přesně tohle: časné rozhodnutí učiněné nad daty, která se před použitím změní. weapon na to odpovídá tím, že dá permitu jeden soukromý konstruktor, `authorize`, který přijme požadavek a buď vrátí permit, nebo typované odmítnutí. Jiná cesta k němu nevede. Funkce, která vysílá pakety, vyžaduje permit, který nemůže zfalšovat, takže kontrola už proběhla nad správnými argumenty v okamžiku, kdy se staví první paket [@saltzer].
+'''
+
+[[sections]]
+id = "what-lean-proves"
+title = { en = "What Lean proves", cs = "Co Lean dokazuje" }
+[sections.text]
+en = '''
+The [Lean file](src:lean/Weapon/Egress.lean) proves that `permits` grants only when the request is contained in the budget, and proves each refusal on its own: an expired permit, a mismatched nonce, an empty target set, an exceeded rate, an exceeded deadline, and a target outside the scope are each refused. The theorems are over the decision function the code calls, so the proof and the running gate are the same rule, not two descriptions of it [@lean4].
+'''
+cs = '''
+[Soubor v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že `permits` povolí jen tehdy, když je požadavek obsažen v rozpočtu, a dokazuje každé odmítnutí zvlášť: vypršelý permit, neodpovídající nonce, prázdná množina cílů, překročená rychlost, překročený termín a cíl mimo rozsah jsou pokaždé odmítnuty. Věty jsou nad rozhodovací funkcí, kterou kód volá, takže důkaz a běžící brána jsou totéž pravidlo, ne jeho dva popisy [@lean4].
+'''
+
+[[sections]]
+id = "evidence-and-its-gap"
+title = { en = "The evidence, and its gap", cs = "Důkaz a jeho mezera" }
+[sections.text]
+en = '''
+What you can defend today: the permit design and the proofs, reproduced on the reviewer's own hardware. What you cannot defend as a complete record: the [audit log](topic:audit-log) lists the scans that ran, but not the attempts that were refused, and a failed write to it does not stop the work. For a chain of custody you would want both — the action taken and the action refused, written to a store that fails closed. That is paper finding F5, tracked, not shipped. State the permit guarantee as proven and the audit trail as partial; do not let the second borrow the first's authority.
+'''
+cs = '''
+Co dnes obhájíte: návrh permitu a důkazy, zreprodukované na posuzovatelově vlastním železe. Co neobhájíte jako úplný záznam: [auditní log](topic:audit-log) uvádí skeny, které proběhly, ale ne pokusy, které byly odmítnuty, a neúspěšný zápis do něj práci nezastaví. Pro řetězec správy důkazů byste chtěli obojí — provedenou akci i odmítnutou akci, zapsané do úložiště, které selže uzavřením. To je nález F5 v paperu, sledovaný, ne dodaný. Uveďte záruku permitu jako dokázanou a auditní stopu jako částečnou; nenechte druhou půjčovat si autoritu první.
+'''
