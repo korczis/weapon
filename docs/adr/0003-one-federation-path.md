@@ -1,0 +1,114 @@
+---
+schema: adr/v1
+id: adr-0003
+kind: adr
+title: "One federation path: neighbours are data, one grant, nothing emits without it"
+status: proposed
+date: 2026-12-27
+tags:
+  - federation
+  - safety
+  - extensibility
+provenance:
+  origin: authored
+---
+
+# ADR 0003: one federation path — neighbours are data, one grant, nothing emits without it
+
+Builds on ADR 0001 and replaces its transport note (waveglass over stdio) and its list of emitting
+tools. Owner's order of 2026-12-26: masscan and waveglass are integrated cleanly and reliably, every
+part tested; nothing about a neighbour is hardcoded or needs a compile (introspection, dynamic
+libraries, Rhai or config); every surface is derived from one registry, as Majordomus does it.
+
+## Measured on 2026-12-26, weapon e214e9b0
+
+1. The gate knows emitting tools by a typed list of three names. The live masscan server marks five
+   as reaching the network. `masscan_scan_stream` and `masscan_system_adapter_check` are missing:
+   listed in `allow`, they run with no scope check.
+2. The gate requires `ranges|targets`, `rate`, `deadline_s` and `nonce`. masscan takes `range` and
+   `rate`, and refuses unknown fields. No request satisfies both, so a gated scan cannot run. The
+   tests used a stand-in server and could not notice.
+3. masscan can also be widened by `includefile`, `infinite`, `script`, an IPv6 `range`, and can send
+   results out through `redis`. The gate reads none of these.
+4. `Hub::emit` has no caller. Only the command line reaches a federated tool.
+5. waveglass declares no annotations, so every tool of it is rated high. Its `/mcp` exists on `web`
+   and `serve`, not on `bridge`. Over HTTP each request gets a new, empty survey memory.
+6. A public page could run any recipe through `weapon serve`. Closed by `door.rs`, before this.
+
+## Decision
+
+1. **A neighbour is one data file.** `federation/<id>.toml`, or a `.rhai` file that returns the same
+   map and defines no function. It names the server's address, how to check its health, limits, and
+   for an emitting tool: the plan tool, the start tool, which argument carries each field of the scan
+   plan, and JSON pointers to where the plan's answer states ranges, ports and rate. Search order: the
+   operator's folder, then the files installed beside the binary. The engine names no server.
+2. **Compiled code builds and reads.** A script must not both build the arguments and report how they
+   were understood: it could ask for everything and answer that it asked for little. The engine
+   applies the mapping, and the engine reads the answer. An argument outside the mapping does not exist
+   on the emitting path.
+3. **An effect per tool: `read`, `change`, `emit`.** `readOnlyHint` true is `read`; otherwise
+   `openWorldHint` false is `change`; otherwise `emit`, which is what silence means in the MCP
+   specification. A record may raise an effect and never lower it, with one exception that the
+   operator signs by pinning: a default effect for a server that declares nothing.
+4. **A pin.** `weapon federation pin <id>` writes `federation.lock`: the address, the hash of the
+   record, and for each tool the hash of its schema, annotations and effect, over all pages of the
+   list. An unpinned server runs nothing. A tool that is new or changed is refused until pinned again;
+   the others go on. The list is read again before every `change` and `emit`.
+5. **One grant.** The engagement (an operator's file: ranges, exclusions, ports, rate, duration,
+   expiry, reference of the written authorisation) is the only source of permission, for local tools
+   and federated ones. Its path comes from the configuration, never from a request, so no caller can
+   authorise itself. `authorize(engagement, action, now)` gives a permit that cannot be copied, is
+   consumed by one run, and covers targets minus exclusions, ports, rate, duration and seed.
+6. **Plan, compare, record, start, compare again.** weapon asks for the neighbour's plan, computes
+   itself that the planned addresses and ports lie in the permit, writes the intent to the audit log,
+   and starts. If the intent cannot be written, nothing starts. The started job's plan is compared once
+   more and cancelled on a difference. After a lost answer weapon looks the job up and never sends
+   twice. IPv6 is refused by name until the permit can hold it. Resuming a scan is a new action.
+7. **Surfaces are projections of the registry.** Tools are records of the registry, grouped by server
+   and paged, taken from the pin, so discovery does no network I/O. The command line, HTTP, OpenAPI,
+   Rhai and the pages are derived from it. Over MCP weapon offers one tool to list and one to call,
+   because a client cannot use three hundred. The public site shows shipped records only.
+8. **Neighbours fail alone.** A lock per server, never held across a call; separate limits for
+   connecting and calling; a bounded answer; one retry, only for `read`.
+9. **Compiled on purpose:** the grant, the permit, the comparison, the pin check and the audit.
+   Configuration can narrow them and never loosen them.
+
+## Proof and tests
+
+- Lean: a permit exists only for an action inside a live engagement; a planned range outside it is
+  refused; expiry holds at the start and not only at the decision.
+- The real servers, built from the pinned submodules, in CI: masscan with an allowed scope equal to
+  the test's, an in-scope plan that must be admitted and an out-of-scope one that must not, on a host
+  that cannot send raw packets; waveglass with its simulated radio.
+- A proxy that cuts, stalls, garbles, oversizes and repeats between them.
+- A refusal test for each reason, 100 % of lines, and benchmarks of the handshake, one call and the
+  pin check.
+
+## Needed from the neighbours first
+
+- masscan: a `not-after` that holds while a job waits in the queue.
+- waveglass: annotations and structured answers (branch ready), a survey memory held by the server,
+  output schemas for `devices` and `emissions`, with bridge, run and time in the answer.
+
+## Order of work, each step safe alone
+
+1. Foreign pages closed (`door.rs`). 2. Effects from annotations, the name list gone, `emit` refused
+everywhere. 3. One grant, durable audit. 4. The neighbours' changes. 5. Records and the pin. 6. The
+harness with real servers. 7. `read` and `change` on every surface. 8. `emit`, command line first.
+
+## Review
+
+Round 1, 2026-12-26: four reviewers besides the author (Sonnet reading the code of all three
+projects, two Claude sessions holding the masscan and the Majordomus/algoglyph context, gpt-oss:20b).
+
+- Taken: the script must not check itself; one gate instead of two; the grant is never built from a
+  request; ports, exclusions and seed in the permit; expiry in the queue; audit before the start;
+  unpinned runs nothing; two MCP tools instead of hundreds; IPv6 named; the test scope that would have
+  passed for the wrong reason.
+- Refused: "a tool without annotations is `read`" (gpt-oss), because silence would then open the gate;
+  automatic re-pinning, because the pin exists to stop unnoticed change.
+- Dropped as not yet needed: a circuit breaker, reloading records while running.
+
+## Out of scope
+
+Transmitting by radio, starting a scan from a correlation without a person, MCP over stdio.
