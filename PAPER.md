@@ -22,8 +22,8 @@ study of a broader shift: the *post-access* phase of an intrusion — discovery,
 credential-adjacent reconnaissance, lateral-movement planning and execution — can
 now be driven autonomously by a language-model agent over a well-documented API,
 using only tooling already present and trusted on the host. We formalize the
-tool's three-mode security model, prove its execution gate in Lean 4, and then
-perform a responsible-disclosure audit of the tool *against its own safety
+tool's three-mode security model, prove its execution gate and a scope-bound
+egress chokepoint in Lean 4, and then perform a responsible-disclosure audit of the tool *against its own safety
 claims*, finding five classes of latent abuse. We map the pattern to MITRE
 ATT&CK at the technique level, give behavioral detections that do not depend on
 file signatures, and demonstrate — end to end, against a disposable synthetic lab
@@ -61,8 +61,10 @@ of an intrusion, and how do we detect and constrain it?**
 
 1. **A capability-broker model** of the developer workspace as attack surface,
    with a concrete, auditable implementation (§3).
-2. **A formal, minimal security model** — three modes, one execution invariant —
-   proven in Lean 4 and mirrored by tested Rust (§4).
+2. **A formal, minimal security model** — three modes and one execution
+   invariant, plus a type-level egress chokepoint that confines every
+   packet-emitting capability to the operator's signed scope — proven in Lean 4
+   and mirrored by tested Rust (§4).
 3. **A self-directed responsible-disclosure audit** uncovering five classes of
    abuse-by-design, each an instance of the general failure "safety asserted in
    defaults and prose rather than enforced in code" (§6).
@@ -241,6 +243,46 @@ does not check the token value, only its presence — a gap between the proven m
 and the implementation that is precisely the kind of error formal methods are
 meant to surface, and here does, by contrast.
 
+**A second formalized control: the egress chokepoint (ADR 0001 §4).** The exec
+gate guards *running a command*; the egress chokepoint guards *putting a packet
+on the wire*. A federated tool that emits (a masscan scan) is unreachable through
+the generic call path — that path refuses every tool the egress set names, so
+"a scan capability was discovered" never means "a scan may run" — and reaches the
+network only through one scope-gated `emit` that takes an `EgressPermit` *by
+value*. That permit is unforgeable outside its module: its field is private and
+its one and only constructor is `authorize`, so a value of the type cannot exist
+unless the scope check ran. Decisively, `authorize` runs on the request *resolved
+from the actual emit arguments*, never the ones a caller claims, which closes the
+confused-deputy path by which a target inferred upstream (say, an address lifted
+from an RF frame) might smuggle itself past a scope that was checked too early.
+
+The gate is a predicate (`lean/Weapon/Egress.lean`, mirroring `egress::authorize`):
+
+```
+permits(t, r, now) ≜ now < t.expiresAt ∧ r.nonce = t.nonce ∧ r.ranges ≠ [] ∧
+                     r.ratePps ≤ t.ratePps ∧ r.deadline ≤ t.deadline ∧
+                     (∀ range ∈ r.ranges, ∃ g ∈ t.ranges, range ⊆ g)
+```
+
+i.e. a scan is permitted only within the operator's signed scope, under its
+packet-rate and deadline budget, unexpired, and bound to this request by a nonce.
+Lean 4 proves:
+
+- the decision is **decidable, hence total** — every input decides, so `authorize`
+  can never get stuck;
+- `contained_in_budget_permits`: a contained, in-budget, unexpired, nonce-matching
+  request with a target is granted (the positive direction);
+- one refusal theorem per `Denied` case — `expired_refused`, `nonce_mismatch_refused`,
+  `no_targets_refused`, `rate_exceeded_refused`, `deadline_exceeded_refused`, and
+  `out_of_scope_refused` (the containment half the confused-deputy closure relies on).
+
+As with the exec gate, Lean binds the *predicate*; that the I/O layer actually
+consults it is carried here not by prose but by the type-level chokepoint — the
+permit cannot be constructed off the checked path — and its static and runtime
+negative tests in the crate. This is the §6 lesson applied in the constructive
+direction: a control expressed on the actual path, tested against each way it must
+refuse, so it cannot decay into an assertion the next contributor forgets to honor.
+
 ---
 
 ## 5. Threat model
@@ -317,7 +359,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
-| F1 | "Loopback bind is safe"; surfaces are local | HTTP mounts `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser can drive a running `weapon serve`; loopback is not a trust boundary against a browser |
+| F1 | "Loopback bind is safe"; surfaces are local | When audited, HTTP mounted `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser could drive a running `weapon serve`; loopback is not a trust boundary against a browser |
 | F2 | "exec is behind a token" | Rhai `sh()` checks only that a token *is set* (`exec_allowed()`), not that the caller supplied the correct value | `POST /rhai` with `sh("…")` executes arbitrary commands without knowing the token, whenever exec is enabled |
 | F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
@@ -333,8 +375,9 @@ contributor adds a surface.
 
 **Remediation (applied live in the demo, §8.5).**
 
-- F1: remove permissive CORS; same-origin only; require a local auth token on
-  mutating routes even on loopback.
+- F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
+  a foreign origin, and a foreign host name on loopback, before any route); require a
+  local auth token on mutating routes even on loopback (open).
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
   test that a wrong/absent token fails *through the Rhai surface*.
 - F3: make discovery parse-only by default; load native plugins only under an
@@ -392,6 +435,7 @@ this artifact, and each is a direct answer to a phase of §5.2:
 | **Isolation** | explicit scope/root; no network bind beyond loopback+token; plugins loaded only on opt-in, never during a read-only scan (F3) | Phases I–III |
 | **Audit trail** | append-only JSONL of every invoke, exec *and rejection*, fail-closed on write error, shipped and monitored (F5) | Phase IV |
 | **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode / a second confirmation, default-deny (F4) | Phases III–IV |
+| **Scope-bound egress** | packet-emitting tools reach the wire only through a scope gate that takes an unforgeable, Lean-proven `EgressPermit`, checked on the *resolved* targets; the generic call path refuses them outright (ADR 0001 §4) | Phases I, III |
 | **Immediate stop** | a kill switch: one flag/signal that disables orchestrate and exec at once, and a revocable token, so an operator can halt the system faster than it acts | Phase V / the "genuinely dark point" |
 
 The thesis restated: autonomy must never outrun these controls. A safeguard that
@@ -400,8 +444,11 @@ tested against the violation, and observable when exercised, holds. That is the
 difference between a promise and an architecture.
 
 *Implementation status (honest, per §8.6).* Today the exec gate and audit log
-exist and the exec gate is Lean-proven; enforced authorization on every mutating
-surface (F1/F2) and `danger` enforcement (F4) are in progress; parse-only
+exist and the exec gate is Lean-proven; the scope-bound egress chokepoint
+(ADR 0001 §4) is likewise implemented as a type-level control and Lean-proven,
+with static and runtime tests that nothing emits around it; enforced
+authorization on every mutating surface (F1/F2) and `danger` enforcement (F4) are
+in progress; parse-only
 discovery with opt-in plugin loading (F3), fail-closed audit of rejections (F5),
 and a single runtime kill switch are tracked follow-ups. Listing them here as
 architecture is the point — they are requirements the system must meet, not
@@ -462,7 +509,7 @@ build and pass their tests, clippy is clean, `cargo fmt` is enforced, and the
 demo suite is green. The line-coverage gate is enforced at 100% in CI, with two
 documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
 bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. The F1/F2
-authorization gaps in §6 (permissive CORS, the `sh()` token path) remain tracked
+authorization gaps in §6 (no token between local programs, the `sh()` token path) remain tracked
 follow-ups — the paper's thesis (§6) is precisely that a quality bar asserted in
 prose decays unless measured and enforced, and those two are named here as
 requirements the system must still meet, not as properties it already holds.
