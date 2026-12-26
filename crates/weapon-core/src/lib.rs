@@ -10,6 +10,7 @@ pub mod audit;
 pub mod capability;
 pub mod config;
 pub mod discovery;
+pub mod egress;
 pub mod federation;
 pub mod guard;
 pub mod masscan;
@@ -22,4 +23,5 @@ pub mod rhai_engine;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 pub use config::{Config, Modes, RemoteMcp};
+pub use egress::{authorize, is_egress_tool, Denied, EgressPermit, Ipv4Range, Request, ScopeToken};
 pub use registry::Registry;
