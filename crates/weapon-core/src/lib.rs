@@ -16,6 +16,6 @@ pub mod plugin_ffi;
 pub mod registry;
 pub mod rhai_engine;
 
-pub use capability::{Capability, CapabilityKind, Danger, InvokeResult, Invocation};
+pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 pub use config::{Config, Modes, RemoteMcp};
 pub use registry::Registry;

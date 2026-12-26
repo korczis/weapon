@@ -66,4 +66,15 @@ mod tests {
         assert_eq!(first["detail"]["id"], "x");
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn a_failed_write_is_not_fatal() {
+        // Neither the empty path nor a directory can be opened for appending.
+        for path in ["", "src"] {
+            let audit = Audit::new(path);
+            assert!(audit.append(&json!({})).is_err());
+            audit.record("invoke", "test", json!({}));
+            assert_eq!(audit.path(), Path::new(path));
+        }
+    }
 }

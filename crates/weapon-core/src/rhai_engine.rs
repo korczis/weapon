@@ -43,9 +43,12 @@ pub fn run_script(
     let orchestrate = cfg.modes.orchestrate;
     let audit_inv = audit.clone();
     let caller_inv = caller.to_string();
-    engine.register_fn("invoke", move |id: &str| -> Result<String, Box<EvalAltResult>> {
-        invoke_impl(&reg_inv, orchestrate, &audit_inv, &caller_inv, id, &[])
-    });
+    engine.register_fn(
+        "invoke",
+        move |id: &str| -> Result<String, Box<EvalAltResult>> {
+            invoke_impl(&reg_inv, orchestrate, &audit_inv, &caller_inv, id, &[])
+        },
+    );
 
     let reg_inv2 = reg.clone();
     let audit_inv2 = audit.clone();
@@ -54,7 +57,14 @@ pub fn run_script(
         "invoke",
         move |id: &str, args: Array| -> Result<String, Box<EvalAltResult>> {
             let extra: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
-            invoke_impl(&reg_inv2, orchestrate, &audit_inv2, &caller_inv2, id, &extra)
+            invoke_impl(
+                &reg_inv2,
+                orchestrate,
+                &audit_inv2,
+                &caller_inv2,
+                id,
+                &extra,
+            )
         },
     );
 
@@ -62,14 +72,17 @@ pub fn run_script(
     let exec_root = cfg.root.clone();
     let audit_sh = audit.clone();
     let caller_sh = caller.to_string();
-    engine.register_fn("sh", move |command: &str| -> Result<String, Box<EvalAltResult>> {
-        if !exec_allowed {
-            return Err("exec mode is disabled (set modes.exec and an exec token)".into());
-        }
-        audit_sh.record("rhai.sh", &caller_sh, json!({ "command": command }));
-        let r = execute_raw(command, &exec_root).map_err(|e| e.to_string())?;
-        Ok(result_json(&r))
-    });
+    engine.register_fn(
+        "sh",
+        move |command: &str| -> Result<String, Box<EvalAltResult>> {
+            if !exec_allowed {
+                return Err("exec mode is disabled (set modes.exec and an exec token)".into());
+            }
+            audit_sh.record("rhai.sh", &caller_sh, json!({ "command": command }));
+            let r = execute_raw(command, &exec_root).map_err(|e| e.to_string())?;
+            Ok(result_json(&r))
+        },
+    );
 
     let audit_log = audit.clone();
     let caller_log = caller.to_string();
@@ -100,7 +113,7 @@ fn invoke_impl(
 }
 
 fn result_json(r: &crate::capability::InvokeResult) -> String {
-    serde_json::to_string(r).unwrap_or_else(|_| "{}".into())
+    json!(r).to_string()
 }
 
 #[cfg(test)]
@@ -160,5 +173,34 @@ mod tests {
         cfg.exec_token = "t".into();
         let out = run_script(&cfg, echo_registry(), audit(), r#"sh("printf ok")"#, "test").unwrap();
         assert!(out.contains("ok"));
+    }
+
+    #[test]
+    fn list_log_and_invoke_with_arguments() {
+        let script = r#"log("note"); list()[0] + invoke("echo", ["there"])"#;
+        let out = run_script(&Config::default(), echo_registry(), audit(), script, "test").unwrap();
+        assert!(out.starts_with("echo{"), "got: {out}");
+        assert!(out.contains("hi there"), "got: {out}");
+    }
+
+    #[test]
+    fn invoke_is_refused_when_orchestration_is_off() {
+        let mut cfg = Config::default();
+        cfg.modes.orchestrate = false;
+        let err = run_script(&cfg, echo_registry(), audit(), r#"invoke("echo")"#, "test")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("orchestrate mode is disabled"), "got: {err}");
+    }
+
+    #[test]
+    fn a_failed_run_is_an_error_of_the_script() {
+        let mut cfg = Config::default();
+        cfg.modes.exec = true;
+        cfg.exec_token = "t".into();
+        cfg.root = PathBuf::from("/does/not/exist");
+        for script in [r#"sh("true")"#, r#"invoke("nope")"#] {
+            assert!(run_script(&cfg, echo_registry(), audit(), script, "test").is_err());
+        }
     }
 }

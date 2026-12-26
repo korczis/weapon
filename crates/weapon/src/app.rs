@@ -21,7 +21,11 @@ impl AppState {
     pub fn new(cfg: Config) -> Self {
         let reg = Arc::new(Registry::discover(&cfg));
         let audit = Audit::new(&cfg.audit_log);
-        Self { cfg: Arc::new(cfg), reg: Arc::new(RwLock::new(reg)), audit }
+        Self {
+            cfg: Arc::new(cfg),
+            reg: Arc::new(RwLock::new(reg)),
+            audit,
+        }
     }
 
     pub async fn registry(&self) -> Arc<Registry> {
@@ -72,18 +76,24 @@ impl AppState {
         reg.get(id).and_then(|c| serde_json::to_value(c).ok())
     }
 
-    pub async fn invoke(&self, id: String, args: Vec<String>, caller: &str) -> Result<Value, String> {
+    pub async fn invoke(
+        &self,
+        id: String,
+        args: Vec<String>,
+        caller: &str,
+    ) -> Result<Value, String> {
         if !self.cfg.modes.orchestrate {
             return Err("orchestrate mode is disabled".into());
         }
-        self.audit.record("invoke", caller, json!({ "id": id, "args": args }));
+        self.audit
+            .record("invoke", caller, json!({ "id": id, "args": args }));
         let reg = self.registry().await;
 
         // A Rhai pipeline capability runs its script through the engine rather
         // than spawning a process.
         if let Some(cap) = reg.get(&id) {
             if cap.kind == CapabilityKind::RhaiPipeline {
-                let script = std::fs::read_to_string(&cap.source).map_err(|e| e.to_string())?;
+                let script = std::fs::read_to_string(&cap.source).map_err(message)?;
                 let out = self.rhai(script, caller).await?;
                 return Ok(json!({ "kind": "rhai_pipeline", "result": out }));
             }
@@ -92,9 +102,9 @@ impl AppState {
         let id2 = id.clone();
         let result = tokio::task::spawn_blocking(move || reg.invoke(&id2, &args))
             .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
-        serde_json::to_value(result).map_err(|e| e.to_string())
+            .map_err(message)?
+            .map_err(message)?;
+        serde_json::to_value(result).map_err(message)
     }
 
     pub async fn rhai(&self, script: String, caller: &str) -> Result<String, String> {
@@ -109,8 +119,8 @@ impl AppState {
             weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, &caller)
         })
         .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+        .map_err(message)?
+        .map_err(message)
     }
 
     pub async fn exec(&self, command: String, token: &str, caller: &str) -> Result<Value, String> {
@@ -120,14 +130,20 @@ impl AppState {
         if token.is_empty() || token != self.cfg.exec_token {
             return Err("invalid or missing exec token".into());
         }
-        self.audit.record("exec", caller, json!({ "command": command }));
+        self.audit
+            .record("exec", caller, json!({ "command": command }));
         let root = self.cfg.root.clone();
         let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root))
             .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
-        serde_json::to_value(result).map_err(|e| e.to_string())
+            .map_err(message)?
+            .map_err(message)?;
+        serde_json::to_value(result).map_err(message)
     }
+}
+
+/// What an error says, for a caller that gets text.
+fn message(e: impl std::fmt::Display) -> String {
+    e.to_string()
 }
 
 #[cfg(test)]
@@ -136,7 +152,11 @@ mod tests {
     use weapon_core::Modes;
 
     fn empty_root() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("weapon-app-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let dir = std::env::temp_dir().join(format!(
+            "weapon-app-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -153,7 +173,14 @@ mod tests {
 
     #[tokio::test]
     async fn orchestrate_disabled_blocks_invoke_and_rhai() {
-        let s = state_with(Modes { introspect: true, orchestrate: false, exec: false }, "");
+        let s = state_with(
+            Modes {
+                introspect: true,
+                orchestrate: false,
+                exec: false,
+            },
+            "",
+        );
         assert!(s.invoke("x".into(), vec![], "t").await.is_err());
         assert!(s.rhai("count()".into(), "t").await.is_err());
     }
@@ -161,10 +188,24 @@ mod tests {
     #[tokio::test]
     async fn exec_disabled_and_bad_token_and_success() {
         // disabled
-        let s = state_with(Modes { introspect: true, orchestrate: true, exec: false }, "");
+        let s = state_with(
+            Modes {
+                introspect: true,
+                orchestrate: true,
+                exec: false,
+            },
+            "",
+        );
         assert!(s.exec("echo x".into(), "", "t").await.is_err());
         // enabled but wrong token
-        let s = state_with(Modes { introspect: true, orchestrate: true, exec: true }, "secret");
+        let s = state_with(
+            Modes {
+                introspect: true,
+                orchestrate: true,
+                exec: true,
+            },
+            "secret",
+        );
         assert!(s.exec("echo x".into(), "wrong", "t").await.is_err());
         // enabled, right token
         let ok = s.exec("printf ok".into(), "secret", "t").await.unwrap();
@@ -175,7 +216,10 @@ mod tests {
     async fn invoke_and_rhai_and_describe_happy_paths() {
         let dir = empty_root();
         std::fs::write(dir.join("justfile"), "hello:\n\techo hi\n").unwrap();
-        let s = AppState::new(Config { root: dir, ..Config::default() });
+        let s = AppState::new(Config {
+            root: dir,
+            ..Config::default()
+        });
         let n = s.rediscover().await;
         assert!(n >= 1);
         let out = s.rhai("count()".into(), "t").await.unwrap();
@@ -191,9 +235,28 @@ mod tests {
         let scripts = dir.join(".weapon/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
         std::fs::write(scripts.join("counter.rhai"), "count()").unwrap();
-        let s = AppState::new(Config { root: dir, ..Config::default() });
+        let s = AppState::new(Config {
+            root: dir,
+            ..Config::default()
+        });
         let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
+    }
+
+    #[tokio::test]
+    async fn invoke_runs_a_discovered_script() {
+        let dir = empty_root();
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
+        let s = AppState::new(Config {
+            root: dir,
+            ..Config::default()
+        });
+        let out = s
+            .invoke("local-say-sh".into(), vec!["x".into()], "t")
+            .await
+            .unwrap();
+        assert_eq!(out["stdout"], "said x\n");
     }
 }

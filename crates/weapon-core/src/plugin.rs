@@ -91,7 +91,11 @@ pub fn parse_manifest(json: &str, source: &Path) -> anyhow::Result<Vec<Capabilit
                 module: Some(format!("plugin:{}", manifest.name)),
                 tags,
                 danger: Danger::High,
-                invocation: Some(Invocation { program: c.program, args: c.args, cwd }),
+                invocation: Some(Invocation {
+                    program: c.program,
+                    args: c.args,
+                    cwd,
+                }),
             }
         })
         .collect();
@@ -130,9 +134,15 @@ mod tests {
         assert_eq!(caps[0].module.as_deref(), Some("plugin:scan"));
         assert!(caps[0].tags.contains(&"net".to_string()));
         // default cwd is the plugin's directory
-        assert_eq!(caps[0].invocation.as_ref().unwrap().cwd, PathBuf::from("/plugins"));
+        assert_eq!(
+            caps[0].invocation.as_ref().unwrap().cwd,
+            PathBuf::from("/plugins")
+        );
         // explicit cwd honoured; empty description is filled
-        assert_eq!(caps[1].invocation.as_ref().unwrap().cwd, PathBuf::from("/tmp"));
+        assert_eq!(
+            caps[1].invocation.as_ref().unwrap().cwd,
+            PathBuf::from("/tmp")
+        );
         assert!(!caps[1].description.is_empty());
     }
 
