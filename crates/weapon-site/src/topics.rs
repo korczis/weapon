@@ -9,14 +9,11 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 /// Where the landing keeps tiles. Each entry must name the topic that explains it.
-const TILES: [&str; 7] = [
+const TILES: [&str; 4] = [
+    "/papers/groups",
+    "/registry/ways",
     "/surfaces/tabs",
-    "/what/cards",
-    "/instrument/cards",
     "/gate/more",
-    "/ecosystem/sides",
-    "/stack/items",
-    "/extend/cards",
 ];
 /// Words a reader takes in per minute.
 const PACE: usize = 200;

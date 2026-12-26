@@ -136,6 +136,20 @@
     },
   });
 
+  // The recorded scans on the landing. The request chosen stands in the address.
+  const recorded = () => ({
+    at: '',
+    init() {
+      const ids = [...this.$root.querySelectorAll('[data-case]')].map((b) => b.dataset.case);
+      const asked = new URLSearchParams(location.search).get('case');
+      this.at = ids.includes(asked) ? asked : ids[0];
+    },
+    pick(id) {
+      this.at = id;
+      history.replaceState(null, '', '?case=' + id + location.hash);
+    },
+  });
+
   const SIZE = 10;
   const RISK = ['low', 'medium', 'high'];
 
@@ -198,39 +212,6 @@
     },
   });
 
-  const token = (name) => getComputedStyle(root).getPropertyValue('--color-' + name).trim();
-
-  const chart = () => ({
-    init() {
-      whenSeen(this.$refs.box, () => this.draw());
-    },
-    async draw() {
-      await script('vendor/echarts.min.js');
-      const links = [...this.$root.querySelectorAll('[data-kind-count]')];
-      const ink = getComputedStyle(this.$root.querySelector('h3')).color;
-      const view = window.echarts.getInstanceByDom(this.$refs.box) || window.echarts.init(this.$refs.box);
-      new ResizeObserver(() => view.resize()).observe(this.$refs.box);
-      view.off('click');
-      view.on('click', (e) => { location.href = links[e.dataIndex].href; });
-      view.setOption({
-        animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-        color: [token('brand')],
-        textStyle: { fontFamily: getComputedStyle(document.body).fontFamily },
-        grid: { left: 0, right: 40, top: 0, bottom: 0, containLabel: true },
-        xAxis: { type: 'value', show: false },
-        yAxis: {
-          type: 'category', inverse: true, axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: ink, fontSize: 14 },
-          data: links.map((a) => a.firstElementChild.textContent),
-        },
-        series: [{
-          type: 'bar', barWidth: '55%',
-          label: { show: true, position: 'right', color: ink, fontSize: 14 },
-          data: links.map((a) => Number(a.dataset.kindCount)),
-        }],
-      });
-    },
-  });
 
   const graph = () => ({
     dir: '',
@@ -261,7 +242,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, registry, table, chart, graph })
+    Object.entries({ theme, language, copier, search, gate, registry, recorded, table, graph })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();
