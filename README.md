@@ -3,6 +3,7 @@
 [![ci](https://github.com/korczis/weapon/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/ci.yml)
 [![pages](https://github.com/korczis/weapon/actions/workflows/pages.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/pages.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
+[![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
 **A CEH / purple-team toolkit for an authorized dev workspace.** `weapon`
 discovers every capability under a dev tree — `just` recipes, Cargo binaries,
@@ -14,11 +15,24 @@ A research tool for ethical hacking, pure Rust, run on your **own authorized**
 systems or ones you are contracted to test.
 
 - **Site:** <https://korczis.github.io/weapon/>
-- **Discovery is read-only.** It parses files; it never executes anything.
+- **Paper:** [`PAPER.md`](PAPER.md) — threat model, ATT&CK, detections and a responsible-disclosure self-audit.
+- **Talk:** [`TALK.md`](TALK.md) — CEH / purple-team session outline.
+- **Demo:** [`demo/`](demo/) — a reproducible end-to-end run against a synthetic, credential-free lab. `just demo`.
+- **Paper:** [`PAPER.md`](PAPER.md) — academic write-up (threat model, ATT&CK,
+  detections, responsible-disclosure self-audit).
+- **Talk:** [`TALK.md`](TALK.md) — CEH / DEFCON-style session outline.
+- **Demo:** [`demo/`](demo/) — reproducible end-to-end run against a **synthetic,
+  credential-free** lab, with detections. `just demo` / `just demo-test`.
+- **Discovery is read-only** for file sources (it parses `justfile`, `Cargo.toml`
+  and scripts); native plugins are the one native-code path and load only on an
+  explicit opt-in, never during a scan.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
   gate is proven in Lean4.
+- **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
+  of the tool against its own safety claims (CORS, the `sh()` token path, plugin
+  loading) and the fixes.
 
 ## Architecture
 
@@ -93,15 +107,20 @@ capabilities that `weapon invoke` can run.
 
 ## Quality bar (enforced from day one)
 
-- **100% line coverage** — `just coverage` / CI gate (`cargo llvm-cov
-  --fail-under-lines 100`). The single documented exemption is `crates/weapon/src/main.rs`
-  (argument parsing and the stdin/stdout + socket bootstrap); everything it calls
-  is tested.
+- **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
+  llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
+  (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
+  boundary; everything they call is tested. *Current measured coverage is 92.35%*
+  (the tree did not compile its tests before); closing the gap to the enforced
+  100% is tracked work.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty).
 - **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
+- **End-to-end demo, tested** — `just demo` runs the full flow against a
+  generated synthetic lab; `just demo-test` asserts discovery, both Rhai
+  pipelines and the audit trail (part of `just verify`).
 
 Run everything with `just verify`.
 
@@ -113,7 +132,10 @@ crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)
 external/             pinned submodules: algoglyph, masscan, waveglass, majordomus
+demo/                 end-to-end demo: a synthetic lab, Rhai pipelines, detections
 scripts/              coverage and lockfile gates
+PAPER.md              academic working paper
+TALK.md               CEH / DEFCON-style talk outline
 ```
 
 ## Licence & scope

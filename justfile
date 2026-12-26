@@ -55,8 +55,20 @@ site: site-data
     node build-tools/gen-pages.mjs
     @echo "built site/ (CSS + entity pages + sitemap)"
 
+# End-to-end demo against a generated, synthetic, author-owned lab.
+demo: build
+    bash demo/e2e.sh
+
+# Assertions over the demo flow (discovery, pipelines, audit). Fail-closed.
+demo-test: build
+    bash demo/tests/e2e.test.sh
+
+# Remove the generated demo lab.
+demo-clean:
+    rm -rf target/weapon-lab
+
 # Full local verification, mirroring CI.
-verify: lint test coverage lean lockfile-public site-check site-data
+verify: lint test coverage lean lockfile-public site-check site-data demo-test
     @echo "weapon: all gates green"
 
 # Discovery / servers (local use).
