@@ -122,10 +122,18 @@ jobs:
               --registry https://registry.npmjs.org playwright-core@1.63.0 )
           mkdir -p node_modules
           ln -sfn "$DIR/node_modules/playwright-core" node_modules/playwright-core
-      - name: Fetch a Chromium headless shell
+      - name: Fetch a browser for the check (bundled where this OS has one)
         env:
           NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
-        run: node node_modules/playwright-core/cli.js install chromium-headless-shell
+        # Playwright dropped the chromium-headless-shell build for older macOS
+        # (mac13), so that install exits 1. Fall back to the full chromium build,
+        # and if this OS has neither, carry on without failing the job: the check
+        # (scripts/verify-production.mjs) then launches the system Chrome channel.
+        run: |
+          CLI=node_modules/playwright-core/cli.js
+          node "$CLI" install chromium-headless-shell \
+            || node "$CLI" install chromium \
+            || echo "no bundled Chromium for this runner OS; the check uses the system Chrome channel"
       - name: Verify production in a real browser
         env:
           SHOTS: ${{ runner.temp }}/shots
