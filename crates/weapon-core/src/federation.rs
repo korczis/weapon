@@ -47,4 +47,14 @@ mod tests {
         assert_eq!(caps[0].id, "mcp-majordomus");
         assert!(caps[0].invocation.is_none());
     }
+
+    #[test]
+    fn a_configured_description_is_kept() {
+        let caps = as_capabilities(&[RemoteMcp {
+            name: "masscan".into(),
+            url: "http://127.0.0.1:8642/mcp".into(),
+            description: "Port scans".into(),
+        }]);
+        assert_eq!(caps[0].description, "Port scans");
+    }
 }

@@ -40,23 +40,20 @@ where
 }
 
 async fn write_line<W: AsyncWrite + Unpin>(out: &mut W, v: &Value) -> std::io::Result<()> {
-    let mut s = serde_json::to_string(v).unwrap_or_else(|_| "{}".into());
-    s.push('\n');
+    let s = format!("{v}\n");
     out.write_all(s.as_bytes()).await?;
     out.flush().await
 }
 
 /// Handle one JSON-RPC request. Returns `None` for notifications.
 pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
-    let id = req.get("id").cloned();
-    let method = req.get("method").and_then(|m| m.as_str()).unwrap_or_default();
-    let params = req.get("params").cloned().unwrap_or(Value::Null);
-
     // Notifications carry no id and expect no response.
-    if id.is_none() {
-        return None;
-    }
-    let id = id.unwrap();
+    let id = req.get("id").cloned()?;
+    let method = req
+        .get("method")
+        .and_then(|m| m.as_str())
+        .unwrap_or_default();
+    let params = req.get("params").cloned().unwrap_or(Value::Null);
 
     match method {
         "initialize" => Some(ok(
@@ -70,7 +67,10 @@ pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
         "ping" => Some(ok(id, json!({}))),
         "tools/list" => Some(ok(id, json!({ "tools": tool_defs() }))),
         "tools/call" => {
-            let name = params.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            let name = params
+                .get("name")
+                .and_then(|n| n.as_str())
+                .unwrap_or_default();
             let args = params.get("arguments").cloned().unwrap_or(Value::Null);
             let (text, is_error) = call_tool(state, name, &args).await;
             Some(ok(
@@ -91,7 +91,10 @@ fn err(id: Value, code: i64, message: &str) -> Value {
 }
 
 fn str_arg(args: &Value, key: &str) -> String {
-    args.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_string()
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string()
 }
 
 pub(crate) fn tool_defs() -> Value {
@@ -138,7 +141,11 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             let extra = args
                 .get("args")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default();
             match state.invoke(id, extra, "mcp").await {
                 Ok(v) => (pretty(&v), false),
@@ -161,19 +168,29 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
 }
 
 fn pretty(v: &Value) -> String {
-    serde_json::to_string_pretty(v).unwrap_or_else(|_| "{}".into())
+    format!("{v:#}")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use weapon_core::Config;
 
     fn state() -> AppState {
-        let dir = std::env::temp_dir().join(format!("weapon-mcp-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "weapon-mcp-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("proj")).unwrap();
         std::fs::write(dir.join("proj/justfile"), "serve:\n\techo hi\n").unwrap();
-        AppState::new(Config { root: dir, ..Config::default() })
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
+        AppState::new(Config {
+            root: dir,
+            ..Config::default()
+        })
     }
 
     #[tokio::test]
@@ -210,7 +227,7 @@ mod tests {
         let (text, err) = call_tool(&s, "weapon_summary", &json!({})).await;
         assert!(!err);
         assert!(text.contains("\"capabilities\""));
-        let (_t, err2) = call_tool(&s, "weapon_list", &json!({"query":"serve"})).await;
+        let (_t, err2) = call_tool(&s, "weapon_list", &json!({"query":"serve","tag":"just"})).await;
         assert!(!err2);
     }
 
@@ -253,6 +270,7 @@ mod tests {
             .await
             .unwrap();
         client.write_all(b"\n").await.unwrap(); // blank line is skipped
+        client.write_all(b"{\"method\":\"x\"}\n").await.unwrap(); // a notification
         client.write_all(b"not json\n").await.unwrap();
         client.shutdown().await.unwrap();
 
@@ -261,5 +279,35 @@ mod tests {
         assert!(out.contains(PROTOCOL_VERSION), "got: {out}");
         assert!(out.contains("parse error"), "got: {out}");
         task.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn tools_call_wraps_the_answer_of_a_tool() {
+        let s = state();
+        let call = |name: &str, args: Value| {
+            json!({"jsonrpc":"2.0","id":4,"method":"tools/call",
+                   "params":{"name":name,"arguments":args}})
+        };
+        let req = call("weapon_describe", json!({"id":"local-say-sh"}));
+        let resp = handle(&s, &req).await.unwrap();
+        assert_eq!(resp["result"]["isError"], false);
+        let req = call("weapon_invoke", json!({"id":"local-say-sh","args":["x"]}));
+        let resp = handle(&s, &req).await.unwrap();
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("said x"), "got: {text}");
+        let req = call("weapon_invoke", json!({"id":"nope"}));
+        let resp = handle(&s, &req).await.unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+    }
+
+    #[tokio::test]
+    async fn exec_runs_with_the_token() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.modes.exec = true;
+        cfg.exec_token = "secret".into();
+        let args = json!({"command":"printf ok","token":"secret"});
+        let (text, is_error) = call_tool(&AppState::new(cfg), "weapon_exec", &args).await;
+        assert!(!is_error);
+        assert!(text.contains("\"ok\""), "got: {text}");
     }
 }

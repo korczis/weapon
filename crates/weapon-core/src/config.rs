@@ -21,7 +21,11 @@ pub struct Modes {
 
 impl Default for Modes {
     fn default() -> Self {
-        Self { introspect: true, orchestrate: true, exec: false }
+        Self {
+            introspect: true,
+            orchestrate: true,
+            exec: false,
+        }
     }
 }
 
@@ -164,7 +168,8 @@ mod tests {
         assert!(cfg.modes.orchestrate);
         assert!(!cfg.modes.exec, "exec must be off by default");
         assert!(!cfg.exec_allowed(), "exec without a token is not allowed");
-        assert!(cfg.bind.starts_with("127.0.0.1"), "default bind must be loopback");
+        let loopback = cfg.bind.starts_with("127.0.0.1");
+        assert!(loopback, "default bind must be loopback");
     }
 
     #[test]
@@ -203,7 +208,14 @@ mod tests {
         assert_eq!(cfg.exec_token, "tok");
         assert_eq!(cfg.max_depth, 7);
         assert!(cfg.exec_allowed());
-        for k in ["WEAPON_ROOT", "WEAPON_BIND", "WEAPON_MODULES_DIR", "WEAPON_EXEC", "WEAPON_EXEC_TOKEN", "WEAPON_MAX_DEPTH"] {
+        for k in [
+            "WEAPON_ROOT",
+            "WEAPON_BIND",
+            "WEAPON_MODULES_DIR",
+            "WEAPON_EXEC",
+            "WEAPON_EXEC_TOKEN",
+            "WEAPON_MAX_DEPTH",
+        ] {
             std::env::remove_var(k);
         }
     }
@@ -260,17 +272,16 @@ mod tests {
         let saved_profile = std::env::var_os("USERPROFILE");
         std::env::set_var("HOME", "/home/weaponeer");
         assert_eq!(home_dir(), PathBuf::from("/home/weaponeer"));
-        assert_eq!(expand_tilde(Path::new("~")), PathBuf::from("/home/weaponeer"));
+        assert_eq!(
+            expand_tilde(Path::new("~")),
+            PathBuf::from("/home/weaponeer")
+        );
         // Fallback when neither variable is set.
         std::env::remove_var("HOME");
         std::env::remove_var("USERPROFILE");
         assert_eq!(home_dir(), PathBuf::from("."));
-        match saved_home {
-            Some(v) => std::env::set_var("HOME", v),
-            None => std::env::remove_var("HOME"),
-        }
-        if let Some(v) = saved_profile {
-            std::env::set_var("USERPROFILE", v);
+        for (key, saved) in [("HOME", saved_home), ("USERPROFILE", saved_profile)] {
+            saved.into_iter().for_each(|v| std::env::set_var(key, v));
         }
     }
 }

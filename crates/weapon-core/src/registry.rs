@@ -53,10 +53,15 @@ impl Registry {
         let q = filter.query.as_deref().map(str::to_lowercase);
         self.caps
             .iter()
-            .filter(|c| filter.kind.map_or(true, |k| c.kind == k))
-            .filter(|c| filter.tag.as_ref().map_or(true, |t| c.tags.iter().any(|x| x == t)))
+            .filter(|c| filter.kind.is_none_or(|k| c.kind == k))
             .filter(|c| {
-                q.as_deref().map_or(true, |needle| {
+                filter
+                    .tag
+                    .as_ref()
+                    .is_none_or(|t| c.tags.iter().any(|x| x == t))
+            })
+            .filter(|c| {
+                q.as_deref().is_none_or(|needle| {
                     c.id.to_lowercase().contains(needle)
                         || c.name.to_lowercase().contains(needle)
                         || c.description.to_lowercase().contains(needle)
@@ -68,7 +73,15 @@ impl Registry {
     /// Count capabilities per kind, for dashboards and summaries.
     pub fn kind_counts(&self) -> Vec<(CapabilityKind, usize)> {
         use CapabilityKind::*;
-        let kinds = [JustRecipe, CargoBin, Script, McpServer, RhaiPipeline, Plugin, Exec];
+        let kinds = [
+            JustRecipe,
+            CargoBin,
+            Script,
+            McpServer,
+            RhaiPipeline,
+            Plugin,
+            Exec,
+        ];
         kinds
             .into_iter()
             .map(|k| (k, self.caps.iter().filter(|c| c.kind == k).count()))
@@ -81,10 +94,9 @@ impl Registry {
         let cap = self
             .get(id)
             .ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
-        let inv = cap
-            .invocation
-            .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked"))?;
+        let inv = cap.invocation.as_ref().ok_or_else(|| {
+            anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
+        })?;
         Ok(execute(inv, extra)?)
     }
 }
@@ -120,9 +132,30 @@ mod tests {
     #[test]
     fn filter_by_kind_and_tag_and_query() {
         let r = registry();
-        assert_eq!(r.list(&Filter { kind: Some(CapabilityKind::JustRecipe), ..Default::default() }).len(), 1);
-        assert_eq!(r.list(&Filter { tag: Some("just".into()), ..Default::default() }).len(), 2);
-        assert_eq!(r.list(&Filter { query: Some("CARGO".into()), ..Default::default() }).len(), 1);
+        assert_eq!(
+            r.list(&Filter {
+                kind: Some(CapabilityKind::JustRecipe),
+                ..Default::default()
+            })
+            .len(),
+            1
+        );
+        assert_eq!(
+            r.list(&Filter {
+                tag: Some("just".into()),
+                ..Default::default()
+            })
+            .len(),
+            2
+        );
+        assert_eq!(
+            r.list(&Filter {
+                query: Some("CARGO".into()),
+                ..Default::default()
+            })
+            .len(),
+            1
+        );
     }
 
     #[test]
@@ -143,5 +176,14 @@ mod tests {
         let r = registry();
         assert!(r.invoke("a-just", &[]).is_err());
         assert!(r.invoke("does-not-exist", &[]).is_err());
+    }
+
+    #[test]
+    fn size_and_order_are_reported() {
+        let r = registry();
+        assert!(!r.is_empty());
+        assert_eq!(r.all().len(), r.len());
+        assert_eq!(r.all()[0].id, "a-just");
+        assert!(Registry::new(vec![]).is_empty());
     }
 }
