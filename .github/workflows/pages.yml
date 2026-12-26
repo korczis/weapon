@@ -102,10 +102,24 @@ jobs:
           command -v node && node --version
           command -v npm && npm --version
       - name: Install playwright-core from the public registry (NDA; no lockfile churn)
-        # Only the browser-check dep, pinned, straight from the public registry — never
-        # the ~/.npmrc private mirror, and without writing a lockfile into this public repo.
-        run: npm install --no-save --no-package-lock --no-audit --no-fund --registry https://registry.npmjs.org playwright-core@1.63.0
+        # Only the browser-check dep, pinned, from the public registry. Install into an
+        # isolated prefix so the repo's own devDeps are never pulled, bypass the machine's
+        # ~/.npmrc private mirror (user+global config), and hand node the system CA bundle
+        # (the runner's node has no default issuer store -> UNABLE_TO_GET_ISSUER_CERT_LOCALLY).
+        # Then expose the package at the repo root for the script's ESM bare import.
+        env:
+          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
+        run: |
+          DIR="${{ runner.temp }}/pwinstall"
+          mkdir -p "$DIR"
+          ( cd "$DIR" && npm init -y >/dev/null 2>&1 && npm install --no-audit --no-fund \
+              --userconfig /dev/null --globalconfig /dev/null \
+              --registry https://registry.npmjs.org playwright-core@1.63.0 )
+          mkdir -p node_modules
+          ln -sfn "$DIR/node_modules/playwright-core" node_modules/playwright-core
       - name: Fetch a Chromium headless shell
+        env:
+          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
         run: node node_modules/playwright-core/cli.js install chromium-headless-shell
       - name: Verify production in a real browser
         env:
