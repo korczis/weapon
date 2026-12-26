@@ -161,13 +161,24 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Tools { remote } => {
             let tools = tokio::task::block_in_place(|| hub(&cfg).tools(&remote));
-            println!("{}", serde_json::to_string_pretty(&tools.map_err(anyhow::Error::msg)?)?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&tools.map_err(anyhow::Error::msg)?)?
+            );
         }
         Command::Call { remote, tool, json } => {
             let answer = tokio::task::block_in_place(|| hub(&cfg).call(&remote, &tool, &json));
-            println!("{}", serde_json::to_string_pretty(&answer.map_err(anyhow::Error::msg)?)?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&answer.map_err(anyhow::Error::msg)?)?
+            );
         }
-        Command::React { script, job, remote, live } => {
+        Command::React {
+            script,
+            job,
+            remote,
+            live,
+        } => {
             let script = std::fs::read_to_string(&script)?;
             tokio::task::block_in_place(|| react(&cfg, &script, &remote, &job, live))?;
         }

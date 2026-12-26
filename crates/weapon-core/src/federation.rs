@@ -54,6 +54,7 @@ mod tests {
             name: "masscan".into(),
             url: "http://127.0.0.1:8642/mcp".into(),
             description: "Port scans".into(),
+            ..Default::default()
         }]);
         assert_eq!(caps[0].description, "Port scans");
     }
