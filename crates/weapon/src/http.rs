@@ -176,7 +176,11 @@ async fn rhai_functions() -> Json<Value> {
     Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
-async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
+async fn rhai(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
     let script = body
         .get("script")
         .and_then(|v| v.as_str())
@@ -188,10 +192,16 @@ async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl In
             Json(json!({ "error": "missing script" })),
         );
     }
-    match state.rhai(script, "http").await {
+    match state.rhai(script, token(&headers), "http").await {
         Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
+}
+
+/// The exec token the caller sent.
+fn token(headers: &HeaderMap) -> &str {
+    let sent = headers.get("x-weapon-token");
+    sent.and_then(|v| v.to_str().ok()).unwrap_or_default()
 }
 
 async fn exec(
@@ -210,11 +220,7 @@ async fn exec(
             Json(json!({ "error": "missing command" })),
         );
     }
-    let token = headers
-        .get("x-weapon-token")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    match state.exec(command, token, "http").await {
+    match state.exec(command, token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (StatusCode::FORBIDDEN, Json(json!({ "error": e }))),
     }
@@ -286,6 +292,9 @@ mod tests {
 
     #[tokio::test]
     async fn every_operation_has_a_route() {
+        let asked = json!({ "name": "l", "questions": [1] });
+        let told = post(crate::app::tests::with_library(), "/library", asked, None).await;
+        assert_eq!(told, (StatusCode::OK, json!([7])));
         let (_, root) = get(test_state(), "/").await;
         for o in &OPERATIONS {
             let path = format!("/{}", o.name);

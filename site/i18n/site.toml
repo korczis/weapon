@@ -48,7 +48,7 @@ footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence M
 
 [meta]
 title = { en = "weapon: your penetration testing tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
-description = { en = "weapon drives masscan, a software radio and your own scripts from one command line. Its scan command starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty z jedné příkazové řádky. Příkaz ke skenu se spustí jen v rozsahu, na kterém jste se dohodli s klientem." }
+description = { en = "weapon drives masscan, a software radio and your own scripts, from a terminal, an API or an AI agent. A scan starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty, z terminálu, přes API i z AI agenta. Sken se spustí jen v rozsahu dohodnutém s klientem." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
 og_alt = { en = "weapon: your pentest tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
 
@@ -88,7 +88,7 @@ about = { en = "Three commands to the first list", cs = "K prvnímu výpisu sta�
 [hero]
 badge = { en = "Penetration testing · authorized targets only", cs = "Penetrační testování · jen autorizované cíle" }
 title = { en = "Your pentest tools, run as one.", cs = "Všechny pentestové nástroje z jednoho místa." }
-lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. Your scripts are open to programs and AI agents too.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vaše skripty zpřístupní i programům a AI agentům." }
+lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. You can call all of it from the command line, an API or an AI agent.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vše zavoláte z příkazové řádky, přes API i z AI agenta." }
 primary = { en = "Install weapon", cs = "Nainstalovat weapon" }
 secondary = { en = "See a scan run", cs = "Podívat se na sken" }
 note = { en = "weapon scan starts only inside the addresses, ports, rate and time the client agreed to. You write the agreement into a file. Without it the command refuses.", cs = "Příkaz weapon scan se spustí jen v rozsahu adres, portů, rychlosti a času, na kterém jste se s klientem dohodli. Dohodu zapíšete do souboru. Bez něj se sken nespustí." }
@@ -141,7 +141,7 @@ title = { en = "Five projects, one operation", cs = "Pět projektů, jedna opera
 lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic of the radio, and Majordomus sets the rules under which all five are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá za rádio a Majordomus určuje pravidla, podle kterých všech pět projektů vzniká." }
 graph = { en = "How they fit together", cs = "Jak do sebe zapadají" }
 site = { en = "Project page", cs = "Stránka projektu" }
-paper = { en = "How weapon uses it", cs = "Jak ho weapon používá" }
+paper = { en = "How it works", cs = "Jak to funguje" }
 [[tools.items]]
 href = "https://korczis.github.io/masscan/"
 topic = "scoped-recon"
@@ -647,7 +647,7 @@ exec = { en = "The `/exec` endpoint", cs = "Koncový bod `/exec`" }
 sh = { en = "`sh()` in a script", cs = "`sh()` ve skriptu" }
 runs = { en = "runs the command", cs = "příkaz spustí" }
 refuses = { en = "refuses", cs = "odmítne" }
-gap = { en = "The script runs a command for a caller who does not know the token.", cs = "Skript spustí příkaz i tomu, kdo token nezná." }
+gap = { en = "Both doors decide alike. Rust tests run the same cases.", cs = "Oboje dveře rozhodují stejně. Tytéž případy spouštějí testy v Rustu." }
 
 [labs.plugin]
 title = { en = "Read a plugin manifest", cs = "Přečtěte manifest pluginu" }

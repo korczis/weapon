@@ -69,7 +69,7 @@
     { "in": { "on": false, "set": false, "sent": false }, "out": { "exec": false, "sh": false } },
     { "in": { "on": false, "set": true, "sent": true }, "out": { "exec": false, "sh": false } },
     { "in": { "on": true, "set": false, "sent": false }, "out": { "exec": false, "sh": false } },
-    { "in": { "on": true, "set": true, "sent": false }, "out": { "exec": false, "sh": true } },
+    { "in": { "on": true, "set": true, "sent": false }, "out": { "exec": false, "sh": false } },
     { "in": { "on": true, "set": true, "sent": true }, "out": { "exec": true, "sh": true } }
   ],
   "plugin": [

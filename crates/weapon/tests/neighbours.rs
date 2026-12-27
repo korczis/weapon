@@ -314,17 +314,23 @@ fn the_library_of_waveglass_remembers_what_its_radio_showed() {
     let told = survey
         .call(&json!({ "op": "ask", "question": "emissions", "args": {}, "here": 5.0 }))
         .unwrap();
-    // The library inside weapon and the server beside it found the same stations, to 10 kHz.
+    // The library inside weapon and the server beside it found the same stations. They looked at
+    // different moments, and the peak of an FM station moves by its deviation, 75 kHz at most.
     let served = hub
         .call("waveglass", "emissions", &json!({ "seconds": 3 }))
         .unwrap();
-    let stations = |told: &Value| -> BTreeSet<i64> {
+    let stations = |told: &Value| -> Vec<f64> {
         let all = told["emissions"].as_array().unwrap().iter();
-        all.map(|e| (e["mhz"].as_f64().unwrap() * 100.0).round() as i64)
-            .collect()
+        all.map(|e| e["mhz"].as_f64().unwrap()).collect()
     };
     let (ours, theirs) = (stations(&told), stations(&served));
-    assert!(ours.intersection(&theirs).count() >= 2, "{told}\n{served}");
+    let heard_by_both = |mhz: &&f64| theirs.iter().any(|other| (*mhz - other).abs() < 0.075);
+    assert!(ours.len() >= 2, "{told}");
+    assert_eq!(
+        ours.iter().filter(heard_by_both).count(),
+        ours.len(),
+        "{told}\n{served}"
+    );
     let wrong = survey.call(&json!({ "op": "ask", "question": "transmit", "args": {} }));
     assert!(wrong.is_err());
 }

@@ -337,7 +337,7 @@ mod tests {
         let end = run_script(&cfg, echo_registry(), audit(), ask, "test");
         assert!(end.unwrap_err().to_string().contains("nobody"));
         let stop = Arc::new(AtomicBool::new(true));
-        let end = run(&cfg, echo_registry(), audit(), ask, "test", stop, |_| {});
+        let end = run(&cfg, echo_registry(), audit(), ask, "test", stop, drop);
         assert!(end.unwrap_err().message.contains("terminated"));
     }
 

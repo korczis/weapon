@@ -114,7 +114,7 @@ en = '''
 Running a script here runs real programs with your rights. The editor adds no isolation to what the [pipeline topic](topic:rhai-pipelines) describes. Three things narrow it:
 
 - with orchestration off, the server refuses `run` and `save`;
-- `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; on this socket the caller's token is compared, which `/rhai` does not do;
+- `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; the caller's token is compared, as on `/rhai` and `/exec`;
 - a file name consists of letters, digits, hyphens and underscores, so a save cannot leave the scripts folder. It replaces a script of the same name without asking.
 
 Every call and every save is written to the [audit log](topic:audit-log) with the caller `live`.
@@ -123,7 +123,7 @@ cs = '''
 Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to tři věci:
 
 - s vypnutým řízením schopností server odmítne `run` i `save`;
-- `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. Na tomto socketu se token volajícího porovnává, což `/rhai` nedělá;
+- `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. Token volajícího se porovnává stejně jako na `/rhai` a `/exec`;
 - název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
 
 Každé volání a každé uložení se zapíše do [auditního logu](topic:audit-log) s volajícím `live`.

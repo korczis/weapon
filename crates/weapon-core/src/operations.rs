@@ -342,6 +342,9 @@ mod tests {
             (&json!(3), &json!(true))
         );
         assert_eq!(told["events"][0]["name"], "m.end");
+        let cfg = scanner(&dir, vec![json!({})]);
+        let lost = run(&cfg, "events", json!({ "remote": "m", "job": "j" }));
+        assert!(lost.unwrap_err().contains("no cursor"));
         let mut outside = asked(false);
         outside["action"]["targets"] = json!(["203.0.113.0/24"]);
         assert!(run(&cfg, "scan", outside).unwrap_err().contains("outside"));
@@ -396,20 +399,16 @@ mod tests {
             assert_eq!(input, &(operation.input)());
             // The example is understood: what fails is that nothing is configured.
             let why = run(&cfg, operation.name, input["examples"][0].clone()).unwrap_err();
-            assert!(
-                !why.contains("field") && !why.contains("invalid type"),
-                "{why}"
-            );
+            let taken = !why.contains("field") && !why.contains("invalid type");
+            assert!(taken, "{why}");
             // Every property described is one it knows, and no other.
             let mut wrong = input["examples"][0].clone();
             wrong["surprise"] = 1.into();
             let why = run(&cfg, operation.name, wrong).unwrap_err();
             let known = input["properties"].as_object().unwrap();
             assert!(why.contains("surprise"), "{why}");
-            assert!(
-                known.keys().all(|k| why.contains(&format!("`{k}`"))),
-                "{why}"
-            );
+            let all = known.keys().all(|k| why.contains(&format!("`{k}`")));
+            assert!(all, "{why}");
         }
         assert!(run(&cfg, "nope", json!({}))
             .unwrap_err()

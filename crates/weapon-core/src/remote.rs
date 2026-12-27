@@ -694,12 +694,15 @@ pub(crate) mod tests {
         // The order of tools and of keys is not the contract.
         let shuffled = json!({ "tools": [
             { "name": "wipe" },
-            { "annotations": { "readOnlyHint": true }, "description": "Plan", "name": "plan" },
+            { "inputSchema": { "required": ["a", "b"] }, "annotations": { "readOnlyHint": true },
+              "description": "Plan", "name": "plan" },
             { "annotations":
                 { "openWorldHint": false, "destructiveHint": false, "readOnlyHint": false },
               "name": "scan" },
         ] });
-        let mut changed = listing();
+        let mut listed = listing();
+        listed["tools"][0]["inputSchema"] = json!({ "required": ["a", "b"] });
+        let mut changed = listed.clone();
         changed["tools"][0]["description"] = "Plan, and something else".into();
         let connect = |tools: Value, pin: &str| {
             let mut replies = hello();
@@ -709,7 +712,7 @@ pub(crate) mod tests {
             hub.endpoints[0].contract = pin.into();
             hub.contract("m")
         };
-        let seen = connect(listing(), "").unwrap();
+        let seen = connect(listed, "").unwrap();
         assert_eq!(connect(shuffled, &seen.to_uppercase()), Ok(seen.clone()));
         let why = connect(changed, &seen).unwrap_err();
         assert!(why.contains("another contract"), "{why}");

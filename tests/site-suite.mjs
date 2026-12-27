@@ -576,10 +576,9 @@ const LABS = {
     await says(page, '[data-precision]', '0%');
   },
   async doors(page) {
-    await green(page, '[data-door=sh]');
-    await red(page, '[data-door=exec]');
+    for (const door of ['exec', 'sh']) await red(page, `[data-door=${door}]`);
     await page.locator('#lab [type=checkbox]').last().check();
-    await green(page, '[data-door=exec]');
+    for (const door of ['exec', 'sh']) await green(page, `[data-door=${door}]`);
   },
   async plugin(page) {
     await green(page, '[data-answer]');

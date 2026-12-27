@@ -121,7 +121,7 @@ pub(crate) fn tool_defs() -> Vec<Value> {
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
-          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
         { "name": "weapon_rhai_functions", "description": "The functions weapon gives to a Rhai script",
@@ -191,10 +191,13 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
                 Err(e) => (e, true),
             }
         }
-        "weapon_rhai" => match state.rhai(str_arg(args, "script"), "mcp").await {
-            Ok(out) => (out, false),
-            Err(e) => (e, true),
-        },
+        "weapon_rhai" => {
+            let token = str_arg(args, "token");
+            match state.rhai(str_arg(args, "script"), &token, "mcp").await {
+                Ok(out) => (out, false),
+                Err(e) => (e, true),
+            }
+        }
         "weapon_rhai_check" => {
             let said = crate::openapi::checked(&str_arg(args, "script"));
             (said.to_string(), false)
@@ -303,6 +306,13 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_tool_errors() {
+        let asked = json!({ "name": "l", "questions": [1] });
+        let state_with = crate::app::tests::with_library();
+        let told = call_tool(&state_with, "weapon_library", &asked).await;
+        assert_eq!(told, ("[\n  7\n]".into(), false));
+        let nobody = json!({ "remote": "nobody" });
+        let (said, is_err) = call_tool(&state_with, "weapon_tools", &nobody).await;
+        assert!(is_err && said.contains("nobody"), "{said}");
         for name in ["nope", "weapon_nope"] {
             let (said, is_err) = call_tool(&state(), name, &json!({})).await;
             assert!(is_err && said.contains(name), "{said}");

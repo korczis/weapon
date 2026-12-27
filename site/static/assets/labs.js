@@ -146,8 +146,8 @@
     return { alerts, precision: alerts ? real / alerts : 0 };
   }
 
-  // app.rs, exec, beside rhai_engine.rs, sh: only the first compares the token.
-  const doors = ({ on, set, sent }) => ({ exec: on && set && sent, sh: on && set });
+  // app.rs, exec and cfg_for: the endpoint and sh() in a script ask for the same three things.
+  const doors = ({ on, set, sent }) => ({ exec: on && set && sent, sh: on && set && sent });
 
   // plugin.rs, abi_ok and parse_manifest.
   function plugin({ abi, json }) {
