@@ -891,10 +891,8 @@ mod tests {
             let answers = vec![told(plan("192.0.2.0/25", "f")), told(job), told(json!({}))];
             let (out, seen, audit) = scan(usual(&ALL), answers, |_| ());
             let why = out.unwrap_err();
-            assert!(
-                why.contains(wanted) && why.contains("was cancelled"),
-                "{why}"
-            );
+            let told = why.contains(wanted) && why.contains("was cancelled");
+            assert!(told, "{why}");
             assert!(seen[5].contains("masscan_jobs_cancel") && seen[5].contains(r#""job":"j""#));
             assert!(audit.contains("remote.emit.stopped"));
         }
