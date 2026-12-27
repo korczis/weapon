@@ -1,0 +1,78 @@
+status = "partial"
+applications = ["control-assurance-review"]
+
+title = { en = "Evidence for compliance and enforcement", cs = "Důkazy pro compliance a vymáhání" }
+about = { en = "A rule was broken, or may have been. We establish what is on record and hand it over in a form that can be checked.", cs = "Někdo porušil pravidlo, nebo možná porušil. Zjistíme, co je doložitelné, a předáme to tak, aby se to dalo ověřit." }
+
+[abstract]
+en = '''
+For a company whose confidential information has appeared in public, and for a body that has to enforce a rule. We compare what is published with the rule you name and give you dated evidence. The decision stays with you.
+'''
+cs = '''
+Pro firmu, jejíž důvěrné informace se objevily na veřejnosti, i pro orgán, který má pravidlo vymáhat. Porovnáme, co je zveřejněné, s pravidlem, které určíte, a dáme vám datované důkazy. Rozhodnutí zůstává na vás.
+'''
+
+[context]
+en = '''
+A screenshot in an e-mail proves little. The post is deleted, the date is disputed and nobody noted who took the picture. By the time a lawyer asks, the evidence is a memory.
+'''
+cs = '''
+Snímek obrazovky v e-mailu toho moc nedokáže. Příspěvek je smazaný, datum sporné a nikdo si nepoznamenal, kdo snímek pořídil. Než se zeptá právník, zbyde z důkazu vzpomínka.
+'''
+
+[supplies]
+en = '''
+- the rule: a law, a contract, a licence or an internal policy, in its wording
+- what you suspect and where you saw it
+- your authority to act on it, and the name of the lawyer or officer responsible
+'''
+cs = '''
+- pravidlo: zákon, smlouvu, licenci nebo vnitřní předpis v přesném znění
+- co máte podezření, že se stalo, a kde jste to viděli
+- vaše oprávnění věc řešit a jméno odpovědného právníka nebo pracovníka
+'''
+
+[deliverable]
+en = '''
+A table that sets each requirement against what was found: met, not met, or not established. Every item has a capture, its address and its time. A second person can repeat the search from the record.
+'''
+cs = '''
+Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nesplněno, nebo neprokázáno. Každá položka má pořízený záznam, adresu a čas. Hledání může podle záznamu zopakovat někdo další.
+'''
+
+[basis]
+en = '''
+A legal obligation or a documented legitimate interest, named before work starts. Data on offences may be processed only within [Article 10 of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj). Where employees are concerned, labour law decides what an employer may look at, and we ask for that assessment first.
+'''
+cs = '''
+Právní povinnost nebo doložený oprávněný zájem, pojmenované před začátkem práce. Údaje o trestných činech lze zpracovávat jen v mezích [článku 10 GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj). U zaměstnanců určuje pracovní právo, na co se zaměstnavatel smí dívat, a toto posouzení chceme vidět jako první.
+'''
+
+[does_not_fit]
+en = '''
+We do not watch a workforce, open private accounts or enter closed groups under a false name. We do not decide guilt, impose a sanction or certify that you comply. We take no mandate that serves to silence a critic or a whistleblower.
+'''
+cs = '''
+Nesledujeme zaměstnance plošně, neotevíráme soukromé účty a nevstupujeme do uzavřených skupin pod falešným jménem. Nerozhodujeme o vině, neukládáme sankce a neosvědčujeme, že pravidla plníte. Nebereme zakázku, která má umlčet kritika nebo oznamovatele.
+'''
+
+[[sections]]
+id = "record"
+title = { en = "How the record is kept", cs = "Jak se vede záznam" }
+[sections.text]
+en = '''
+Each call that weapon makes is written to its [audit log](topic:audit-log). The log shows what ran and when. It is not yet tamper-evident, so evidence meant for a court needs a second safeguard, such as a notary's record. We say so before you rely on it.
+'''
+cs = '''
+Každé volání, které weapon provede, se zapíše do [auditního logu](topic:audit-log). Log ukazuje, co a kdy běželo. Zatím neprokáže, že ho nikdo nezměnil, takže důkaz určený soudu potřebuje další pojistku, třeba notářský zápis. Řekneme to dřív, než se na něj spolehnete.
+'''
+[[sections]]
+id = "timing"
+title = { en = "Before a breach and after it", cs = "Před porušením a po něm" }
+[sections.text]
+en = '''
+Before, we compare your public footprint with your own policy and show where it already leaks. After, we secure what is still published, because that is the part that disappears first.
+'''
+cs = '''
+Předem porovnáme vaši veřejnou stopu s vaším vlastním předpisem a ukážeme, kudy už informace unikají. Poté zajistíme to, co je ještě zveřejněné, protože to zmizí jako první.
+'''
