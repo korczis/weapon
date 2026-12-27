@@ -136,20 +136,6 @@
     },
   });
 
-  // The recorded scans on the landing. The request chosen stands in the address.
-  const recorded = () => ({
-    at: '',
-    init() {
-      const ids = [...this.$root.querySelectorAll('[data-case]')].map((b) => b.dataset.case);
-      const asked = new URLSearchParams(location.search).get('case');
-      this.at = ids.includes(asked) ? asked : ids[0];
-    },
-    pick(id) {
-      this.at = id;
-      history.replaceState(null, '', '?case=' + id + location.hash);
-    },
-  });
-
   const SIZE = 10;
   const RISK = ['low', 'medium', 'high'];
 
@@ -242,7 +228,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, registry, recorded, table, graph })
+    Object.entries({ theme, language, copier, search, gate, registry, table, graph })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();
