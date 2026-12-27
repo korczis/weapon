@@ -177,7 +177,7 @@ async function landing(browser, l, env) {
   const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
   await page.locator('#panel-mcp button').click();
   await noted;
-  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_list/);
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_call/);
   await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
   await shown(page.locator('#a-2'));
