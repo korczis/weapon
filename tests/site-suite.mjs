@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const SECTIONS = ['top', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
+const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
@@ -64,6 +64,12 @@ async function count(rows, wanted) {
 
 const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** An open menu covers what lies under it: axe does not see a ground that is missing. */
+async function solid(menu, what) {
+  const ground = await menu.evaluate((box) => getComputedStyle(box).backgroundColor);
+  assert.match(ground, /^(rgb|oklch|lab|oklab)\([^/]*$/, `${what}: the page shows through, ${ground}`);
+}
 
 async function accessible(page, what) {
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
@@ -183,6 +189,7 @@ async function landing(browser, l, env) {
   await view.visit(l.prefix);
   await page.locator('#mega-button').click();
   await shown(page.locator('#mega-menu a').first());
+  await solid(page.locator('#mega-menu'), 'mega menu');
   await page.keyboard.press('Escape');
   await page.keyboard.press('k');
   await page.keyboard.press('Control+k');
@@ -338,6 +345,76 @@ async function cases(browser, l, env) {
   await phone.close(`${l.lang} cases phone`);
   await view.close(`${l.lang} cases`);
   return shown;
+}
+
+/** The dropdowns of the navbar: each opens by mouse and by keyboard, fits the screen, names every
+    page of its family and leads there; a service's page is whole and leads back from its method. */
+async function menus(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1024, height: 768 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  assert.ok(await overflow(page) <= 0, 'the navbar is wider than a small desktop');
+  const ids = await page.$$eval('nav [data-menu]', (all) => all.map((m) => m.dataset.menu));
+  assert.ok(ids.includes('services'), `menus: ${ids}`);
+  for (const id of ids) {
+    await view.visit(l.prefix);
+    const button = page.locator(`#${id}-button`);
+    const menu = page.locator(`#${id}-menu`);
+    await gone(menu);
+    await button.click();
+    await shown(menu);
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 1024 && box.y + box.height <= 768, `${id}: ${JSON.stringify(box)}`);
+    await solid(menu, id);
+    await accessible(page, `${l.lang} menu ${id}`);
+    if (env.shots) await page.screenshot({ path: join(env.shots, `menu-${id}-${l.lang}-desktop.png`) });
+    await button.click();
+    await gone(menu);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await shown(menu);
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate((at) => document.getElementById(at).contains(document.activeElement), `${id}-menu`), `${id}: Tab leaves the menu`);
+    const items = await menu.locator('li a').evaluateAll((all) => all.map((a) => a.href));
+    await menu.locator('a').last().click();
+    await page.waitForURL(`${env.base}${l.prefix}${id}/`);
+    await page.waitForFunction(() => window.Alpine?.version);
+    const cards = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href));
+    assert.deepEqual(items, cards, `${id}: the menu and the list differ`);
+  }
+  await view.visit(`${l.prefix}services/`);
+  assert.equal(await page.locator('#terms dt').count(), 4);
+  await accessible(page, `${l.lang} services`);
+  if (env.shots) await page.screenshot({ path: join(env.shots, `services-${l.lang}-desktop.png`), fullPage: true });
+  for (const url of await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href))) {
+    await view.visit(url.slice(env.base.length));
+    for (const part of ['context', 'supplies', 'deliverable', 'basis', 'does-not-fit']) {
+      assert.ok((await page.locator(`#${part} .prose`).innerText()).length > 40, `${url}#${part}`);
+    }
+    assert.ok(!/\[@|\]\((topic|src):/.test(await page.locator('main').innerText()), `${url}: a raw mark`);
+    await accessible(page, url);
+    if (env.shots) await page.screenshot({ path: join(env.shots, `service-${url.split('/').at(-2)}-${l.lang}-desktop.png`), fullPage: true });
+    // The method's page names the service back.
+    await view.visit((await page.locator('aside nav[aria-labelledby=applied] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
+    assert.ok((await page.$$eval('aside nav[aria-labelledby=offered] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
+  }
+  await view.close(`${l.lang} menus`);
+
+  // On a phone the dropdown opens inside the collapsed menu and stays on the screen.
+  const phone = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  await phone.visit(l.prefix);
+  await phone.page.locator('[data-collapse-toggle]').click();
+  await phone.page.locator('#services-button').click();
+  const menu = phone.page.locator('#services-menu');
+  await shown(menu);
+  const box = await menu.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
+  assert.ok(await overflow(phone.page) <= 0, 'the open menu scrolls the page sideways');
+  if (env.shots) await phone.page.screenshot({ path: join(env.shots, `menu-services-${l.lang}-phone.png`) });
+  await menu.locator('li a').first().click();
+  await phone.page.waitForURL(/\/services\/[a-z-]+\/$/);
+  await phone.page.waitForFunction(() => window.Alpine?.version);
+  await phone.close(`${l.lang} menus phone`);
 }
 
 /** Every lab does what it says. The list of topics says where each one is. */
@@ -626,6 +703,7 @@ async function table(browser, l, env) {
   assert.deepEqual(names, [...names].sort((a, b) => b.localeCompare(a, l.lang)));
   await page.locator('th button').last().click();
   await page.locator('#kind-button').click();
+  await solid(page.locator('#kind-menu'), 'kind menu');
   await page.locator('#kind-menu input[value=script]').check();
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill(l.query);
@@ -720,7 +798,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

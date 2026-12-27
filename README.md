@@ -131,10 +131,13 @@ server needs its sentence in both. Every tile of the landing leads to a topic (`
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
-The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are the
-other two entity families: the job a reader brings weapon to do, and the engagement those jobs
-compose into. Each is one file per entity, rendered by `crates/weapon-site/src/cases.rs` the same
-way topics are — a page with the situation, the outcome and, required, the boundary it will not
+The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
+further entity families: the job a reader brings weapon to do, and the engagement those jobs
+compose into. The **services** (`site/i18n/services/`) are what the practice offers a client: what
+the client brings and receives, the lawful basis and where the service ends. The navbar's
+dropdowns come from `[[menus]]` in `site/i18n/site.toml`: an entry names a family of pages, and its
+label and items are derived. Each entity is one file, rendered by
+`crates/weapon-site/src/cases.rs` the same way topics are — a page with the situation, the outcome and, required, the boundary it will not
 cross (for an application, where it does *not* fit). Every cross-link between a case and an
 application is checked both ways, the voice is held to `docs/register.md` (name the failure, prove
 the control, state the limit), and the home page routes white, grey and black readings to them.

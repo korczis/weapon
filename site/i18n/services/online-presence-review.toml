@@ -1,0 +1,78 @@
+status = "partial"
+applications = ["osint-due-diligence"]
+
+title = { en = "Online presence and reputation review", cs = "Prověrka online stopy a pověsti" }
+about = { en = "What a stranger can find out about you or your company, how the media write about you, and what to do about it.", cs = "Co o vás nebo o vaší firmě zjistí cizí člověk, jak o vás píšou média a co s tím udělat." }
+
+[abstract]
+en = '''
+We read your own footprint the way an investor, a journalist or an attacker would: public posts, press, old accounts and, only if you open them to us, your mailbox and private profiles. You get the findings in order of consequence and a recommendation for each.
+'''
+cs = '''
+Vaši vlastní stopu přečteme tak, jak by ji četl investor, novinář nebo útočník: veřejné příspěvky, tisk, staré účty a schránku i soukromé profily jen tehdy, když nám je sami otevřete. Dostanete zjištění seřazená podle následků a ke každému doporučení.
+'''
+
+[context]
+en = '''
+You do not see your own footprint whole. An old post, a comment under someone else's article and a forgotten account say little apart. Side by side they are what a stranger reads before the first meeting, and what an extortionist reads before the first message.
+'''
+cs = '''
+Vlastní stopu nevidíte celou. Starý příspěvek, komentář pod cizím článkem a zapomenutý účet toho každý zvlášť moc neřeknou. Vedle sebe jsou tím, co si cizí člověk přečte před první schůzkou a vyděrač před první zprávou.
+'''
+
+[supplies]
+en = '''
+- the names, accounts and domains that are yours, and proof that they are
+- your decision on private sources: a mailbox or a closed profile is read only with the written consent of the person who holds it
+- what worries you, if something already does
+'''
+cs = '''
+- jména, účty a domény, které jsou vaše, a doklad, že vaše jsou
+- rozhodnutí o soukromých zdrojích: schránku nebo uzavřený profil čteme jen s písemným souhlasem toho, komu patří
+- co vás znepokojuje, pokud už něco takového je
+'''
+
+[deliverable]
+en = '''
+A report with each finding, its address, its date and who can see it. For each we recommend one of four steps: leave it, correct it, ask for its removal, or hand it to a lawyer. Media coverage is shown over time, with its tone.
+'''
+cs = '''
+Zpráva s každým zjištěním, jeho adresou, datem a tím, kdo ho vidí. Ke každému doporučíme jeden ze čtyř kroků: nechat být, opravit, požádat o odstranění, nebo předat právníkovi. Mediální ohlas ukážeme v čase a s jeho tónem.
+'''
+
+[basis]
+en = '''
+Your own data is read with your consent, which you can withdraw. Other people appear in it too: they write to you and comment on you. Their data is kept out of the report unless the finding cannot be understood without it. A company cannot consent for its employees.
+'''
+cs = '''
+Vaše vlastní údaje čteme s vaším souhlasem, který můžete odvolat. Jsou v nich ale i další lidé: píšou vám a komentují vás. Jejich údaje do zprávy nedáváme, pokud se zjištění dá pochopit bez nich. Firma nemůže dát souhlas za své zaměstnance.
+'''
+
+[does_not_fit]
+en = '''
+We do not write reviews, bury criticism or approach the people who wrote it. Nobody can promise that a publisher or a platform will remove anything. We do not review another private person for you, a partner or a former employee included.
+'''
+cs = '''
+Nepíšeme recenze, nezahlazujeme kritiku a neoslovujeme lidi, kteří ji napsali. Nikdo nemůže slíbit, že vydavatel nebo platforma něco odstraní. Neprověřujeme pro vás jinou soukromou osobu, a to ani partnera nebo bývalého zaměstnance.
+'''
+
+[[sections]]
+id = "tone"
+title = { en = "What a tone score is worth", cs = "Co znamená skóre tónu" }
+[sections.text]
+en = '''
+Software can sort press mentions into positive, neutral and negative and draw the trend. The score is basic: it misses irony, and a neutral court report can hurt more than an angry comment. We use it to decide what a person reads first. It never stands in the report as a finding.
+'''
+cs = '''
+Software umí roztřídit zmínky v tisku na pozitivní, neutrální a negativní a vykreslit vývoj. Skóre je jednoduché: nepozná ironii a neutrální zpráva ze soudu může uškodit víc než rozzlobený komentář. Určujeme podle něj, co bude člověk číst jako první. Ve zprávě nikdy nestojí jako zjištění.
+'''
+[[sections]]
+id = "timing"
+title = { en = "Before anyone looks and after they have", cs = "Než se někdo podívá a poté" }
+[sections.text]
+en = '''
+Early, the review is housekeeping: close the accounts, correct the errors, know the weak points. Once a story is out or a threat has arrived, it establishes what is actually exposed and where it came from, so that you answer that and nothing more.
+'''
+cs = '''
+Včas je prověrka úklidem: zavřít účty, opravit chyby, znát slabá místa. Když už článek vyšel nebo přišla výhrůžka, určí, co je opravdu venku a odkud to uniklo, abyste odpovídali na to a na nic víc.
+'''

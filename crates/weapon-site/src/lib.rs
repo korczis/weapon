@@ -54,6 +54,7 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         &topic_ids,
         &maybe_texts(&site.join("i18n/use-cases"))?,
         &maybe_texts(&site.join("i18n/applications"))?,
+        &maybe_texts(&site.join("i18n/services"))?,
     )?;
     let files = project::files(&caps, &words, &about, &topics, &cases, commit, built_at)?;
     for made in ["content", "data", "static/data"] {
@@ -81,8 +82,8 @@ fn theorems(dir: &Path) -> Result<usize, String> {
     Ok(found)
 }
 
-/// The TOML files of an optional folder, or nothing when the folder is not there: use cases and
-/// applications are content a site may carry or not, unlike the topics it must explain.
+/// The TOML files of an optional folder, or nothing when the folder is not there: use cases,
+/// applications and services are content a site may carry or not, unlike the topics it must explain.
 fn maybe_texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
     if dir.exists() {
         texts(dir)

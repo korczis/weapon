@@ -1,0 +1,78 @@
+status = "partial"
+applications = ["authorized-external-pentest", "osint-due-diligence"]
+
+title = { en = "External attack surface review", cs = "Prověrka vnější útočné plochy" }
+about = { en = "What of yours answers from the internet, including the parts nobody in the company remembers setting up.", cs = "Co z vaší firmy odpovídá z internetu, včetně toho, na co si ve firmě už nikdo nevzpomene." }
+
+[abstract]
+en = '''
+We find the domains, addresses and services that lead to you, first from public records without touching them, then with a scan inside a scope you sign. You get an inventory with an owner for each item, or a note that it has none.
+'''
+cs = '''
+Najdeme domény, adresy a služby, které vedou k vám, nejdřív z veřejných záznamů bez jediného dotyku, potom skenem v rozsahu, který podepíšete. Dostanete soupis, kde má každá položka vlastníka, nebo poznámku, že žádného nemá.
+'''
+
+[context]
+en = '''
+The server that gets breached is seldom on the diagram. It was a test, a campaign, an acquisition. It still has your name on its certificate, and an attacker finds it in the same public log you never read.
+'''
+cs = '''
+Server, přes který dojde k průniku, málokdy bývá na schématu. Byl to test, kampaň, koupená firma. V certifikátu má pořád vaše jméno a útočník ho najde ve stejném veřejném logu, který jste nikdy nečetli.
+'''
+
+[supplies]
+en = '''
+- the domains and address ranges you know about
+- written authority over them, including from the host or cloud provider where the contract requires it
+- the hours, the rate and the addresses to leave alone
+'''
+cs = '''
+- domény a rozsahy adres, o kterých víte
+- písemné oprávnění k nim, i od poskytovatele hostingu nebo cloudu, pokud ho smlouva vyžaduje
+- hodiny, rychlost a adresy, kterých se nemáme dotýkat
+'''
+
+[deliverable]
+en = '''
+An inventory of what answers, how it was found and how sure we are that it is yours. Then a list of what to close, in the order an attacker would try it.
+'''
+cs = '''
+Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to vaše. K tomu seznam, co zavřít, v pořadí, v jakém by to zkoušel útočník.
+'''
+
+[basis]
+en = '''
+Your written authorization, for named addresses, a rate and a time. weapon holds the [scan to that scope](topic:scoped-recon) and refuses a target outside it. Reading public records needs no such permission; sending a packet does.
+'''
+cs = '''
+Vaše písemné pověření pro vyjmenované adresy, rychlost a čas. weapon drží [sken v tomto rozsahu](topic:scoped-recon) a cíl mimo něj odmítne. Ke čtení veřejných záznamů takové povolení potřeba není, k odeslání paketu ano.
+'''
+
+[does_not_fit]
+en = '''
+It is not a penetration test: we do not exploit what we find. It does not cover a competitor or a supplier that has not agreed. An empty list means nothing answered during the scan, not that nothing is there.
+'''
+cs = '''
+Není to penetrační test: co najdeme, nezneužíváme. Netýká se konkurence ani dodavatele, který nesouhlasil. Prázdný seznam znamená, že během skenu nic neodpovědělo, ne že tam nic není.
+'''
+
+[[sections]]
+id = "order"
+title = { en = "Records first, packets second", cs = "Nejdřív záznamy, potom pakety" }
+[sections.text]
+en = '''
+Certificate logs, DNS and registries show most names without a single packet to your network. Only then does the scan start, with masscan driven by weapon, and each call lands in the [audit log](topic:audit-log) you receive with the report.
+'''
+cs = '''
+Logy certifikátů, DNS a registry ukážou většinu jmen bez jediného paketu do vaší sítě. Teprve potom začne sken, který provádí masscan řízený weaponem, a každé volání skončí v [auditním logu](topic:audit-log), který dostanete se zprávou.
+'''
+[[sections]]
+id = "timing"
+title = { en = "Before an attack and after it", cs = "Před útokem a po něm" }
+[sections.text]
+en = '''
+Before, it is the shortest list of things to switch off. After, it answers whether the way in was the only one. It does not contain the breach or recover data: that is a responder's work, and it comes first.
+'''
+cs = '''
+Předem je to nejkratší seznam věcí k vypnutí. Poté odpoví, jestli ta cesta dovnitř byla jediná. Průnik nezastaví a data neobnoví: to je práce týmu reakce na incidenty a ta má přednost.
+'''
