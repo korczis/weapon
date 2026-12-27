@@ -119,3 +119,15 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # alloc = "wg_alloc"
 # free = "wg_free"
 # begin = { op = "begin", bands = [] }
+#
+# algoglyph's lab is a library too, with the input/run/output convention and a capability id as
+# the op: weapon library algoglyph '{"op":"invoke","id":"algoglyph.euclid-gcd","input":{"a":1071,"b":462}}'
+# [[library]]
+# name = "algoglyph"
+# path = "algoglyph_lab.wasm"
+# sha256 = "..."                # shasum -a 256 algoglyph_lab.wasm
+# input = "ag_lab_input"
+# run = "ag_lab_run"
+# output = "ag_lab_output"
+# fuel = 200000000000           # the lab builds a large registry; the default 2e9 is too little
+# memory_mib = 512

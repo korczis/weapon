@@ -14,74 +14,14 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde_json::{json, Value};
-use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp, ScanTools};
+use weapon_core::config::{RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
 use weapon_core::remote::{Caller, Effect, Hub};
 
-struct Neighbour {
-    child: Child,
-    dir: PathBuf,
-    url: String,
-}
-
-impl Drop for Neighbour {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-fn start(program: &str, name: &str, set: impl FnOnce(&mut Command, &str, &PathBuf)) -> Neighbour {
-    let program = std::env::var(program)
-        .unwrap_or_else(|_| panic!("{program} names no program; run scripts/neighbours.sh"));
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-        .to_string();
-    let dir = std::env::temp_dir().join(format!("weapon-{name}-{}-{port}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let mut command = Command::new(program);
-    set(&mut command, &port, &dir);
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let child = command.spawn().unwrap();
-    Neighbour {
-        child,
-        dir,
-        url: format!("http://127.0.0.1:{port}/mcp"),
-    }
-}
-
-impl Neighbour {
-    fn hub(&self, mut entry: RemoteMcp) -> Hub {
-        entry.url = self.url.clone();
-        let cfg = Config {
-            federation: vec![entry.clone()],
-            ..Config::default()
-        };
-        let end = Instant::now() + Duration::from_secs(60);
-        loop {
-            let mut hub = Hub::new(&cfg, Audit::new(self.dir.join("audit.jsonl")), "test");
-            match hub.tools(&entry.name) {
-                Ok(_) => return hub,
-                Err(why) => assert!(Instant::now() < end, "{}: {why}", entry.name),
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-    }
-
-    fn audit(&self) -> String {
-        std::fs::read_to_string(self.dir.join("audit.jsonl")).unwrap_or_default()
-    }
-}
+mod common;
+use common::{start, Neighbour};
 
 /// How weapon asks masscan: the table a user copies.
 fn tools() -> ScanTools {
