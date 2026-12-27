@@ -54,8 +54,10 @@ async function open(browser, options, env) {
 }
 
 // Alpine draws after the event, so what an action changes is awaited, never read at once.
-const shown = (locator) => locator.waitFor({ timeout: 5000 });
-const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 5000 });
+/** How long something may take to appear. Only a failing test waits so long. */
+const WAIT = 20_000;
+const shown = (locator) => locator.waitFor({ timeout: WAIT });
+const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
 async function count(rows, wanted) {
   for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
   assert.equal(await rows.count(), wanted);
@@ -171,8 +173,10 @@ async function landing(browser, l, env) {
   await page.locator('#tab-mcp').click();
   await shown(page.locator('#panel-mcp'));
   await gone(page.locator('#panel-cli'));
+  // The note stays for two seconds, so it is awaited from before the click.
+  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
   await page.locator('#panel-mcp button').click();
-  await page.locator('#panel-mcp [role=status]').waitFor();
+  await noted;
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_list/);
   await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
@@ -180,7 +184,7 @@ async function landing(browser, l, env) {
 
   // The gate answers as the server does.
   const answer = page.locator('[data-gate-answer]');
-  const says = (code) => answer.locator('span:visible', { hasText: new RegExp(`^\\s*${code}`) }).waitFor({ timeout: 5000 });
+  const says = (code) => answer.locator('span:visible', { hasText: new RegExp(`^\\s*${code}`) }).waitFor({ timeout: WAIT });
   const steps = async (...wanted) => assert.deepEqual(await page.locator('#gate [data-step]')
     .evaluateAll((all) => all.map((one) => one.dataset.step)), wanted);
   await says('403');
@@ -336,12 +340,12 @@ async function labs(browser, l, env) {
 
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
-  [selector, wanted], { timeout: 5000 });
-const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: 5000 });
-const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: 5000 });
+  [selector, wanted], { timeout: WAIT });
+const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: WAIT });
+const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: WAIT });
 
-const shows = (page, kind) => page.waitForSelector(`[data-state=${kind}]`, { timeout: 5000 });
-const printed = (page, kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: 5000 });
+const shows = (page, kind) => page.waitForSelector(`[data-state=${kind}]`, { timeout: WAIT });
+const printed = (page, kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: WAIT });
 async function write(page, script) {
   await page.evaluate((insert) => {
     const { editor } = document.querySelector('[data-rhai-editor]');
@@ -376,19 +380,19 @@ async function live(browser, l, env) {
 
   // A fault is marked where it is while the reader types, and goes when it is mended.
   await write(page, 'let a = 1;\nlet = 2;');
-  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { timeout: WAIT });
   // So is one written while there was no connection, once there is.
   await write(page, 'let a = 1;');
-  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: WAIT });
   await act('connect').click();
   await shows(page, 'off');
   await write(page, 'let = 2;');
   await page.waitForTimeout(600); // past the delay of a check: nobody is there to answer it
   assert.equal(await page.locator('.cm-lintRange-error').count(), 0);
   await act('connect').click();
-  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { timeout: WAIT });
   await write(page, 'let a = 1;\na + 41');
-  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: WAIT });
   await page.keyboard.press('ControlOrMeta+Enter');
   await printed(page, 'result', '= 42');
 

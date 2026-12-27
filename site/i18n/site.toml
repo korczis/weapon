@@ -87,8 +87,8 @@ about = { en = "Three commands to the first list", cs = "K prvnímu výpisu sta�
 
 [hero]
 badge = { en = "Penetration testing · authorized targets only", cs = "Penetrační testování · jen autorizované cíle" }
-title = { en = "Your pentest tools, run as one.", cs = "Všechny pentestové nástroje z jednoho místa." }
-lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts from one place: a command line, an API and an agent interface.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Z jednoho místa řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty: z příkazové řádky, přes API i od AI agenta." }
+title = { en = "Your pentest tools, run as one.", cs = "Všechny pentestové nástroje z jednoho místa." }
+lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. Your scripts are open to programs and AI agents too.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vaše skripty zpřístupní i programům a AI agentům." }
 primary = { en = "Install weapon", cs = "Nainstalovat weapon" }
 secondary = { en = "See a scan run", cs = "Podívat se na sken" }
 note = { en = "weapon scan starts only inside the addresses, ports, rate and time the client agreed to. You write the agreement into a file. Without it the command refuses.", cs = "Příkaz weapon scan se spustí jen v rozsahu adres, portů, rychlosti a času, na kterém jste se s klientem dohodli. Dohodu zapíšete do souboru. Bez něj se sken nespustí." }

@@ -6,9 +6,9 @@
 [![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
 **Your pentest tools, run as one.** `weapon` is a penetration testing tool in Rust. It drives
-scanners such as masscan, a software radio and your own scripts from one command line, one API
-and one MCP server for agents. A scan starts only inside the addresses, ports, rate and time the
-client agreed to, and every call is logged.
+scanners such as masscan, a software radio and your own scripts from one command line, and opens
+your scripts to programs over HTTP and to agents over MCP. `weapon scan` starts only inside the
+addresses, ports, rate and time the client agreed to, and every call is logged.
 
 For your **own** systems, or ones you are contracted to test.
 
