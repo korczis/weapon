@@ -296,6 +296,50 @@ async function topics(browser, l, env) {
   await view.close(`${l.lang} topics`);
 }
 
+/** The use-case and application cards: a Flowbite-Pro advanced card in the one look — a derived
+    sigil, a band-coloured rule (white / grey / the one red for dark) and a meta footer, in both
+    languages, at desktop and phone. The three bands are all present among the use cases. */
+async function cases(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  let shown = 0;
+  for (const [group, least] of [['use-cases', 12], ['applications', 5]]) {
+    await view.visit(`${l.prefix}${group}/`);
+    const cards = await page.$$eval('main ul li a.case', (all) =>
+      all.map((a) => ({
+        band: a.dataset.band,
+        sigil: !!a.querySelector('.case-art svg rect'),
+        title: a.querySelector('.text-heading')?.textContent?.trim() || '',
+        footer: !!a.querySelector('.border-default'),
+        href: a.getAttribute('href'),
+      })));
+    assert.ok(cards.length >= least, `${group}: only ${cards.length} cards`);
+    for (const c of cards) {
+      assert.ok(['white', 'grey', 'dark'].includes(c.band), `${c.href}: band is ${c.band}`);
+      assert.ok(c.sigil, `${c.href}: no derived sigil`);
+      assert.ok(c.title.length > 0, `${c.href}: no title`);
+      assert.ok(c.footer, `${c.href}: no meta footer`);
+    }
+    await accessible(page, `${l.lang} ${group}`);
+    if (env.shots) await page.screenshot({ path: join(env.shots, `${group}-${l.lang}-desktop.png`), fullPage: true });
+    shown += cards.length;
+  }
+  // Every band is represented among the use cases — white, grey and dark all appear.
+  await view.visit(`${l.prefix}use-cases/`);
+  const present = await page.$$eval('main ul li a.case', (all) =>
+    [...new Set(all.map((a) => a.dataset.band))]);
+  for (const b of ['white', 'grey', 'dark']) assert.ok(present.includes(b), `use cases miss band ${b}`);
+  // The cards read on a phone too: the grid is one column and each card still fits.
+  const phone = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  await phone.visit(`${l.prefix}use-cases/`);
+  const narrow = await phone.page.$$eval('main ul li a.case', (all) => all.every((a) => a.getBoundingClientRect().width <= 390));
+  assert.ok(narrow, 'a card overflows the phone viewport');
+  if (env.shots) await phone.page.screenshot({ path: join(env.shots, `use-cases-${l.lang}-phone.png`), fullPage: true });
+  await phone.close(`${l.lang} cases phone`);
+  await view.close(`${l.lang} cases`);
+  return shown;
+}
+
 /** Every lab does what it says. The list of topics says where each one is. */
 async function labs(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
@@ -676,7 +720,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

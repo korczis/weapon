@@ -31,6 +31,11 @@
 {# A tile is one link: the title carries it, its box takes the click. #}
 {% component TileTitle(c) %}<h3 class="text-lg font-semibold text-heading"><a class="stretched" href="{{ c.url }}">{{ c.title }}</a></h3>{% endcomponent TileTitle %}
 
+{# A case card — a Flowbite Pro advanced card in the one look: a derived square sigil for a
+   header image, an eyebrow, the title, its lead, and a meta footer, over a thick band-coloured
+   top rule (white / grey / the one signal red for dark). Everything is derived from the entity. #}
+{% component CaseCard(e, eyebrow, stats, min, covers) %}<li><a href="{{ e.url }}" data-band="{{ e.band }}" class="group flex h-full flex-col panel case overflow-hidden hover:bg-neutral-secondary-medium"><span class="case-art">{{ e.art | safe }}</span><span class="flex flex-1 flex-col p-5"><span class="mark">{{ eyebrow }}</span><span class="mt-1 block text-lg font-semibold text-heading">{{ e.title }}</span><span class="mt-1 block flex-1">{{ e.about }}</span><span class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-3 text-sm"><span class="rounded-base border border-default px-2 py-0.5 font-medium text-heading">{{ stats[e.status] }}</span><span class="text-body-subtle">{{ e.minutes }} {{ min }}</span>{% if e.kind == "applications" and e.links | length > 0 %}<span class="text-body-subtle">· {{ e.links | length }} {{ covers }}</span>{% endif %}</span></span></a></li>{% endcomponent CaseCard %}
+
 {% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only">{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
 
 {% component Gate(g) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
