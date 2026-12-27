@@ -168,7 +168,9 @@ fn art(id: &str, band: &str) -> String {
             let bit = row * 5 + col.min(4 - col);
             if (hash >> bit) & 1 == 1 {
                 let (x, y) = (col * 5, row * 5);
-                cells.push_str(&format!("<rect x=\"{x}\" y=\"{y}\" width=\"4\" height=\"4\"/>"));
+                cells.push_str(&format!(
+                    "<rect x=\"{x}\" y=\"{y}\" width=\"4\" height=\"4\"/>"
+                ));
             }
         }
     }
