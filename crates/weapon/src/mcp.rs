@@ -99,7 +99,7 @@ fn str_arg(args: &Value, key: &str) -> String {
 
 pub(crate) fn tool_defs() -> Value {
     json!([
-        { "name": "weapon_summary", "description": "Workspace summary: capability counts and active modes",
+        { "name": "weapon_summary", "description": "Summary: capability counts and active modes",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_discover", "description": "Re-run discovery and return the new capability count",
           "inputSchema": { "type": "object", "properties": {} } },

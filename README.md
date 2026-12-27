@@ -63,7 +63,7 @@ For your **own** systems, or ones you are contracted to test.
 
 ```mermaid
 flowchart LR
-  subgraph WS["workspace + submodules"]
+  subgraph WS["your scripts, recipes and submodules"]
     J[just recipes]
     C[cargo binaries]
     S[scripts]
@@ -183,7 +183,7 @@ capabilities that `weapon invoke` can run.
   refused every other way. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it.
-- **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
+- **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
@@ -208,7 +208,7 @@ TALK.md               CEH / DEFCON-style talk outline
 ## Licence & scope
 
 MIT. This is a research tool for your own authorized environment. The published
-engine is generic: it embeds no workspace data, and client work is never named.
+engine is generic: it embeds no data of its user, and client work is never named.
 
 ## AI agents
 

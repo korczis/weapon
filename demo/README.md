@@ -1,7 +1,7 @@
 # weapon — end-to-end demo
 
 A reproducible, **author-owned, synthetic** demonstration of the `weapon` pattern
-for a security audience: discover a developer workspace's capabilities, compose
+for a security audience: find what can be run on a developer's machine, compose
 them with Rhai pipelines like an agent would, watch the audit trail, and run the
 signature-independent detections against it.
 
@@ -31,7 +31,7 @@ bash demo/tests/e2e.test.sh
 
 | Path | Role |
 | --- | --- |
-| `gen-lab.sh` | materialize the synthetic workspace under `target/weapon-lab` |
+| `gen-lab.sh` | make the synthetic lab under `target/weapon-lab` |
 | `pipelines/recon.rhai` | read-only recon: count + audit the capability surface |
 | `pipelines/pivot-map.rhai` | compose the simulated deploy/db/ssh pivots |
 | `e2e.sh` | the four-phase end-to-end run (recon → summary → compose → audit) |

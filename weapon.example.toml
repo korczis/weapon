@@ -1,7 +1,7 @@
 # weapon configuration — copy to weapon.toml and adjust.
 # Every value can be overridden by a WEAPON_* environment variable.
 
-# Workspace root to weaponize. `~` is expanded. Override: WEAPON_ROOT
+# The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"
 
 # Vendored submodules are scanned in addition to `root`.
