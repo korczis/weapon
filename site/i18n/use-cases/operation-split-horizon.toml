@@ -6,7 +6,7 @@ category = "grey"
 audience = "dfir"
 status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
+applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
 title = { en = "Dismantling an active online extortion", cs = "Rozbití aktivního online vydírání" }
 about = { en = "They had already paid once. The payment was not the end of it — it was the subscription. We cancelled the subscription.", cs = "Už jednou zaplatili. Ta platba nebyla konec — bylo to předplatné. To předplatné jsme zrušili." }

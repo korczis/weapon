@@ -6,7 +6,7 @@ category = "grey"
 audience = "dfir"
 status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
+applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
 title = { en = "Attribution after an account takeover", cs = "Atribuce po převzetí účtu" }
 about = { en = "They wanted a name. We gave them everything the open world knew — and stopped exactly at the line, because that is what keeps a name usable in court.", cs = "Chtěli jméno. Dali jsme jim vše, co věděl otevřený svět — a zastavili se přesně na čáře, protože právě to udrží jméno použitelné u soudu." }
