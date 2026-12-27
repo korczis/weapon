@@ -28,6 +28,7 @@ impl Registry {
     /// MCP endpoints as informational capabilities.
     pub fn discover(cfg: &Config) -> Self {
         let mut caps = discovery::discover(cfg);
+        crate::federation::close_sources(&cfg.federation, &mut caps);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
         Self { caps }
     }

@@ -54,6 +54,8 @@ name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
 description = "Port scans as jobs with events; masscan judges scope and rate"
 allow = []                      # ["masscan_scan_start"] lets it scan
+# Its own programs are listed and not run, so a scan cannot go round the engagement.
+sources = ["external/masscan"]
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token
 # timeout_seconds = 60
 
@@ -79,6 +81,7 @@ key = "idempotency-key"
 ranges = "/ranges"
 ports = "/ports"
 rate = "/rate"
+transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
 

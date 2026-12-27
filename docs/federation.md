@@ -36,11 +36,14 @@ What a tool does decides who may call it.
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
 [`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`.
 
-- `plan`, `start`, `status`, `cancel`: the names of the tools.
+- `plan`, `start`, `cancel`: the names of the tools.
+- `sources` (in `[[federation]]` itself): folders with the scanner's own programs. weapon lists what
+  it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
-  other parts of a scan. A part that is not named there is refused, never dropped in silence.
-- `[federation.scan.answer]`: where in the plan the ranges, ports, rate, fingerprint and refusal
-  stand, as JSON pointers.
+  other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
+  the other parts, one the tool does not take is left out, and the plan has to match without it.
+- `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
+  and refusal stand, as JSON pointers.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting tool in `allow`.
@@ -52,7 +55,8 @@ weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"se
 With `--plan` the scanner only says what it would do. Without it the scan runs, in this order:
 
 1. The action is judged against the engagement: addresses, ports, rate, duration, end.
-2. The scanner plans. The planned addresses, ports and rate are compared with the permit.
+2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
+   `offline` the plan has to say that it transmits nothing.
 3. The intent is written to the audit log. If that fails, nothing starts.
 4. The scan starts, once. A start whose answer is lost is not sent again.
 5. The job is compared with the plan. A job that differs is cancelled.
@@ -100,3 +104,8 @@ compared on every run.
 
 IPv4 only. `scan` and `library` are commands of the shell; HTTP, MCP and Rhai do not have them yet.
 A server's contract is read when it is connected and is not pinned.
+
+weapon passes the duration on and cannot check it, because the plan does not state it. The end of
+the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
+And the engagement binds `weapon scan` only: a script or a recipe of yours that runs a scanner by
+itself is not judged by it.

@@ -158,7 +158,15 @@ fn library(
 ) -> Result<Vec<serde_json::Value>, String> {
     let entry = cfg.libraries.iter().find(|l| l.name == name);
     let mut library = Library::open(entry.ok_or_else(|| format!("no library `{name}`"))?)?;
-    questions.iter().map(|q| library.call(q)).collect()
+    let audit = Audit::new(&cfg.audit_log);
+    let ask = |question| {
+        let detail = serde_json::json!({ "library": name, "question": question });
+        audit
+            .write("library.call", "cli", detail)
+            .map_err(|e| e.to_string())?;
+        library.call(question)
+    };
+    questions.iter().map(ask).collect()
 }
 
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
@@ -201,6 +209,8 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Invoke { id, args } => {
             let reg = Registry::discover(&cfg);
+            let detail = serde_json::json!({ "id": id, "args": args });
+            Audit::new(&cfg.audit_log).write("invoke", "cli", detail)?;
             let result = reg.invoke(&id, &args)?;
             println!("{}", serde_json::to_string_pretty(&result)?);
             if !result.success() {

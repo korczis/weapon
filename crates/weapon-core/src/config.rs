@@ -48,6 +48,10 @@ pub struct RemoteMcp {
     /// server says, and never lowers it.
     #[serde(default)]
     pub effects: BTreeMap<String, Effect>,
+    /// Folders with the server's own programs. They are listed and never run by `invoke`,
+    /// so that a scan goes through the server and its gate.
+    #[serde(default)]
+    pub sources: Vec<PathBuf>,
     /// How a scan is asked for, when the server is a scanner.
     #[serde(default)]
     pub scan: Option<ScanTools>,
@@ -98,6 +102,8 @@ pub struct ScanAnswer {
     pub ranges: String,
     pub ports: String,
     pub rate: String,
+    /// Whether the scanner will send anything: true or false.
+    pub transmits: String,
     pub fingerprint: String,
     /// Why the server itself would refuse, or null.
     pub refusal: String,
@@ -115,6 +121,7 @@ impl Default for RemoteMcp {
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
+            sources: Vec::new(),
             scan: None,
             token_env: String::new(),
             timeout_seconds: default_timeout(),

@@ -153,7 +153,9 @@ impl Host {
         if self.stop.load(Ordering::Relaxed) {
             return Err(stopped());
         }
-        self.audit.record(action, &self.caller, detail);
+        self.audit
+            .write(action, &self.caller, detail)
+            .map_err(|e| e.to_string())?;
         (self.tell)(Event::Call {
             name: name.into(),
             args: args.to_vec(),
@@ -287,6 +289,13 @@ mod tests {
         let cfg = Config::default();
         let out = run_script(&cfg, echo_registry(), audit(), "count()", "test").unwrap();
         assert_eq!(out, "1");
+    }
+
+    #[test]
+    fn a_call_that_cannot_be_logged_is_not_made() {
+        let (cfg, deaf) = (Config::default(), Audit::new("src"));
+        let end = run_script(&cfg, echo_registry(), deaf, r#"invoke("echo")"#, "test");
+        assert!(end.unwrap_err().to_string().contains("directory"));
     }
 
     #[test]

@@ -296,6 +296,9 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
         rate: read(&at.rate)?
             .as_f64()
             .ok_or("the planned rate is no number")?,
+        transmits: read(&at.transmits)?
+            .as_bool()
+            .ok_or("the scanner does not say whether it transmits")?,
         fingerprint: text(&at.fingerprint)?,
     })
 }
@@ -377,7 +380,9 @@ impl Hub {
             return Err(format!("`{}` does more than plan", tools.plan));
         }
         let args = server.scan_arguments(&tools, &tools.plan, permit)?;
-        let answer = server.send(&tools.plan, &args)?;
+        let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
+        self.log("remote.call", detail)?;
+        let answer = self.remote(remote)?.send(&tools.plan, &args)?;
         let plan = planned(&answer, &tools.answer)?;
         permit.covers(&plan)?;
         match answer.pointer(&tools.answer.refusal) {
@@ -415,10 +420,7 @@ impl Hub {
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
             "engagement": permit.reference(),
         });
-        let unwritten = |e| format!("nothing was sent, the audit log cannot be written: {e}");
-        self.audit
-            .write("remote.emit", &self.caller, detail)
-            .map_err(unwritten)?;
+        self.log("remote.emit", detail)?;
         let server = self.remote(remote)?;
         let started = server
             .send(&tools.start, &args)
@@ -449,6 +451,13 @@ impl Hub {
         Ok(started)
     }
 
+    /// What cannot be recorded is not sent.
+    fn log(&self, action: &str, detail: Value) -> Result<(), String> {
+        self.audit
+            .write(action, &self.caller, detail)
+            .map_err(|e| format!("nothing was sent, the audit log cannot be written: {e}"))
+    }
+
     fn open_for_calls(&mut self, remote: &str) -> Result<&mut Remote, String> {
         if !self.orchestrate {
             return Err("orchestrate mode is disabled".into());
@@ -465,7 +474,7 @@ impl Caller for Hub {
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
-        self.audit.record("remote.call", &self.caller, detail);
+        self.log("remote.call", detail)?;
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
         self.remote(remote)?.send(tool, args)
@@ -808,7 +817,7 @@ mod tests {
     }
 
     fn plan(ranges: &str, print: &str) -> Value {
-        json!({ "ranges": [ranges], "ports": "80", "rate": 50.0, "fingerprint": print, "refusal": null })
+        json!({ "ranges": [ranges], "ports": "80", "rate": 50.0, "transmits": true, "fingerprint": print, "refusal": null })
     }
 
     fn told(value: Value) -> Value {
@@ -860,6 +869,8 @@ mod tests {
         unnamed["fingerprint"] = 7.into();
         let mut rateless = plan("192.0.2.0/25", "f");
         rateless["rate"] = "fast".into();
+        let mut vague = plan("192.0.2.0/25", "f");
+        vague["transmits"] = "perhaps".into();
         let mut odd = plan("192.0.2.0/25", "f");
         odd["ranges"] = "all".into();
         for (answer, wanted) in [
@@ -868,6 +879,7 @@ mod tests {
             (wordless, "would refuse"),
             (unnamed, "no text at"),
             (rateless, "no number"),
+            (vague, "whether it transmits"),
             (odd, "planned ranges"),
             (json!({}), "has nothing at"),
         ] {
@@ -891,10 +903,8 @@ mod tests {
             let answers = vec![told(plan("192.0.2.0/25", "f")), told(job), told(json!({}))];
             let (out, seen, audit) = scan(usual(&ALL), answers, |_| ());
             let why = out.unwrap_err();
-            assert!(
-                why.contains(wanted) && why.contains("was cancelled"),
-                "{why}"
-            );
+            let told = why.contains(wanted) && why.contains("was cancelled");
+            assert!(told, "{why}");
             assert!(seen[5].contains("masscan_jobs_cancel") && seen[5].contains(r#""job":"j""#));
             assert!(audit.contains("remote.emit.stopped"));
         }
@@ -945,9 +955,9 @@ mod tests {
             assert!(audit.is_empty());
         }
         let deaf = |h: &mut Hub| h.audit = Audit::new("src");
-        let (out, seen, _) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], deaf);
+        let (out, seen, _) = scan(usual(&ALL), vec![], deaf);
         assert!(out.unwrap_err().contains("nothing was sent"));
-        assert_eq!(seen.len(), 4);
+        assert_eq!(seen.len(), 3, "not even the plan was asked for");
     }
 
     #[test]

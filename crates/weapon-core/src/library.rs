@@ -17,6 +17,8 @@ use wasmi::{Engine, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuild
 
 /// The longest answer that is read.
 const MAX_ANSWER: usize = 16 * 1024 * 1024;
+/// The most entries of its table of functions. The table is outside `memory_mib`.
+const MAX_TABLE: usize = 100_000;
 
 /// One `[[library]]` of the configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +72,10 @@ pub struct Library {
     broken: bool,
 }
 
+fn told(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
 /// The SHA-256 of a file, as `[[library]]` wants it.
 pub fn hash(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
@@ -93,7 +99,7 @@ impl Library {
         let mut config = wasmi::Config::default();
         config.consume_fuel(true);
         let engine = Engine::new(&config);
-        let module = Module::new(&engine, bytes).map_err(|e| e.to_string())?;
+        let module = Module::new(&engine, bytes).map_err(told)?;
         if let Some(import) = module.imports().next() {
             let (from, name) = (import.module(), import.name());
             return Err(format!(
@@ -102,25 +108,28 @@ impl Library {
         }
         let limits = StoreLimitsBuilder::new()
             .memory_size(entry.memory_mib.saturating_mul(1024 * 1024))
+            .memories(1)
+            .tables(1)
+            .table_elements(MAX_TABLE)
+            .instances(1)
             .build();
         let mut store = Store::new(&engine, limits);
         store.limiter(|limits| limits);
-        store.set_fuel(entry.fuel).map_err(|e| e.to_string())?;
+        store.set_fuel(entry.fuel).map_err(told)?;
         let instance = Linker::new(&engine)
             .instantiate_and_start(&mut store, &module)
-            .map_err(|e| e.to_string())?;
+            .map_err(told)?;
         let memory = instance
             .get_memory(&store, "memory")
             .ok_or("it has no memory")?;
-        let said = |e: wasmi::Error| e.to_string();
         let mut library = Self {
             alloc: instance
                 .get_typed_func(&store, &entry.alloc)
-                .map_err(said)?,
-            free: instance.get_typed_func(&store, &entry.free).map_err(said)?,
+                .map_err(told)?,
+            free: instance.get_typed_func(&store, &entry.free).map_err(told)?,
             ask: instance
                 .get_typed_func(&store, &entry.entry)
-                .map_err(said)?,
+                .map_err(told)?,
             memory,
             store,
             entry: entry.clone(),
@@ -144,11 +153,11 @@ impl Library {
             return Err("it failed before and has to be opened again".into());
         }
         self.broken = true;
-        let answer = self
-            .run(question.to_string().as_bytes())
-            .map_err(|e| e.to_string())?;
+        let question = question.to_string();
+        let length = u32::try_from(question.len()).map_err(told)?;
+        let answer = self.run(question.as_bytes(), length).map_err(told)?;
         self.broken = false;
-        let value: Value = serde_json::from_slice(&answer).map_err(|e| e.to_string())?;
+        let value: Value = serde_json::from_slice(&answer).map_err(told)?;
         match value.get("error") {
             Some(error) => Err(error["message"]
                 .as_str()
@@ -157,9 +166,8 @@ impl Library {
         }
     }
 
-    fn run(&mut self, question: &[u8]) -> Result<Vec<u8>, wasmi::Error> {
+    fn run(&mut self, question: &[u8], length: u32) -> Result<Vec<u8>, wasmi::Error> {
         self.store.set_fuel(self.entry.fuel)?;
-        let length = u32::try_from(question.len()).map_err(|e| wasmi::Error::new(e.to_string()))?;
         let place = self.alloc.call(&mut self.store, length)?;
         self.memory
             .write(&mut self.store, place as usize, question)?;
@@ -194,17 +202,9 @@ mod tests {
             inner.extend(items.concat());
             [vec![id], leb(inner.len()), inner].concat()
         }
-        fn leb(mut n: usize) -> Vec<u8> {
-            let mut out = Vec::new();
-            loop {
-                let byte = (n & 0x7f) as u8;
-                n >>= 7;
-                if n == 0 {
-                    out.push(byte);
-                    return out;
-                }
-                out.push(byte | 0x80);
-            }
+        /// A length in one byte: everything here is shorter than 128.
+        fn leb(n: usize) -> Vec<u8> {
+            vec![u8::try_from(n).ok().filter(|n| *n < 0x80).unwrap()]
         }
         let name = |text: &str| [leb(text.len()), text.as_bytes().to_vec()].concat();
         let code = |body: &[u8]| [leb(body.len() + 2), vec![0], body.to_vec(), vec![0x0b]].concat();
@@ -298,6 +298,13 @@ mod tests {
         }
         let bare = b"\0asm\x01\0\0\0";
         assert!(refused(&entry(bare), bare).contains("no memory"));
+        // Memory taken past `memory_mib`: a table of 268 million entries, then two memories.
+        let table = b"\0asm\x01\0\0\0\x04\x08\x01\x70\0\x80\x80\x80\x80\x01";
+        let twice = b"\0asm\x01\0\0\0\x05\x05\x02\0\x01\0\x01";
+        for greedy in [&table[..], &twice[..]] {
+            let why = refused(&entry(greedy), greedy);
+            assert!(why.contains("limit") || why.contains("many"), "{why}");
+        }
         assert!(Library::open(&entry(&bytes))
             .err()
             .unwrap()
@@ -337,5 +344,20 @@ mod tests {
         let mut set_up = entry(&bytes);
         set_up.begin = Some(json!({ "op": "begin" }));
         assert_eq!(Library::load(&set_up, &bytes).err().unwrap(), "bad bands");
+    }
+
+    #[test]
+    fn it_is_read_from_the_file_the_configuration_names() {
+        let bytes = module(&FROM_ZERO, &answers(r#"{"ok":7}"#), false);
+        let mut named = entry(&bytes);
+        named.path = std::env::temp_dir().join(format!("weapon-{}.wasm", std::process::id()));
+        std::fs::write(&named.path, &bytes).unwrap();
+        let answer = Library::open(&named).unwrap().call(&json!({}));
+        std::fs::write(&named.path, b"changed").unwrap();
+        let changed = Library::open(&named).err().unwrap();
+        std::fs::remove_file(&named.path).unwrap();
+        assert_eq!(answer.unwrap(), 7);
+        assert!(changed.starts_with("l: the file is"), "{changed}");
+        assert!(Library::open(&named).err().unwrap().contains(".wasm: "));
     }
 }
