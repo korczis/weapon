@@ -234,14 +234,6 @@ kind = "surface"
 href = "https://korczis.github.io/algoglyph/"
 label = { same = "algoglyph" }
 
-[[tools.nodes]]
-id = "prismatic"
-kind = "peer"
-href = "https://github.com/korczis/prismatic-platform"
-topic = "read-only-discovery"
-optional = ["weapon"]
-label = { same = "prismatic" }
-
 [registry]
 eyebrow = { en = "Your own tools", cs = "Vaše nástroje" }
 title = { en = "Scripts and recipes join by themselves", cs = "Skripty a recepty se přidají samy" }
