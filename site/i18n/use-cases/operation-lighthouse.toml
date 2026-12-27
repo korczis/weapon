@@ -53,3 +53,25 @@ weapon aggregated open-source signal about the client: credential appearances in
 cs = '''
 weapon agregoval otevřené signály o klientovi: výskyty údajů v únikových datech, vystavené služby a subdomény, uniklé klíče a build artefakty. Nálezy byly zkorelovány a deduplikovány do jediného modelu a seřazeny podle zneužitelnosti a dosahu dopadu, aby úsilí nápravy sledovalo riziko, ne šum.
 '''
+
+[[sections]]
+id = "correlation"
+title = { en = "Correlation and ranking", cs = "Korelace a seřazení" }
+[sections.text]
+en = '''
+A footprint is only actionable once its fragments are one object. Credential appearances, exposed services, leaked keys and build artifacts were correlated to the assets they belonged to and de-duplicated, then each was scored by exploitability and blast radius. The ranking let the client spend a finite remediation window on the few exposures an acquirer's investigators would reach first, rather than on the volume of low-consequence noise that a raw scan returns.
+'''
+cs = '''
+Stopa je použitelná teprve tehdy, když jsou její útržky jedním objektem. Výskyty přihlašovacích údajů, vystavené služby, uniklé klíče a build artefakty byly zkorelovány k aktivům, kterým patřily, a deduplikovány, pak každý ohodnocen podle zneužitelnosti a dosahu dopadu. Žebříček dovolil klientovi utratit konečné okno nápravy na těch pár expozic, ke kterým by se vyšetřovatelé kupce dostali první, místo na objem málo významného šumu, který surový sken vrací.
+'''
+
+[[sections]]
+id = "handover"
+title = { en = "A living handover", cs = "Živé předání" }
+[sections.text]
+en = '''
+The exposure model was handed over as a living artifact rather than a static report: the same enumeration could be re-run on a schedule, so a credential that reappeared or a service that returned was caught before the next diligence round rather than after it. The client entered negotiation able to describe its own exposure precisely — a stronger position than conceding findings first surfaced in the other side's report.
+'''
+cs = '''
+Model expozice byl předán jako živý artefakt, ne jako statická zpráva: tatáž enumerace šla spouštět podle rozvrhu, takže přihlašovací údaj, který se znovu objevil, nebo služba, která se vrátila, byly zachyceny před dalším kolem prověrky, ne až po něm. Klient vstoupil do vyjednávání schopen přesně popsat vlastní expozici — silnější pozice než připouštět nálezy, které se poprvé objevily ve zprávě druhé strany.
+'''

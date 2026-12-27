@@ -53,3 +53,25 @@ The estate was reproduced synthetically so that destructive techniques could be 
 cs = '''
 Prostředí bylo reprodukováno synteticky, aby bylo možné destruktivní techniky procvičit od začátku do konce bez rizika pro produkci či data. weapon prošel každou fázi kill chainu, zatímco se pozorovala detekce a reakce; každá fáze, která prošla neviděna, se stala zdokumentovanou mezerou s vlastníkem a nápravou.
 '''
+
+[[sections]]
+id = "killchain"
+title = { en = "Walking the kill chain", cs = "Průchod řetězcem útoku" }
+[sections.text]
+en = '''
+Each link of the chain was walked in sequence against the synthetic twin: an initial foothold on an exposed service, internal reconnaissance of the reachable estate, privilege escalation to a domain-equivalent role, lateral movement to the data stores, then staged exfiltration and encryption. Exercising the whole chain, not a single technique in isolation, showed where detection held and where one unseen step silently enabled the next — the property a point-in-time test cannot reveal.
+'''
+cs = '''
+Každý článek řetězce byl procházen v pořadí proti syntetickému dvojčeti: počáteční uchycení na vystavené službě, interní průzkum dosažitelného prostředí, eskalace oprávnění na roli rovnocennou doméně, laterální pohyb k datovým úložištím, pak postupná exfiltrace a šifrování. Procvičení celého řetězce, ne jediné techniky zvlášť, ukázalo, kde detekce držela a kde jeden nezachycený krok tiše umožnil další — vlastnost, kterou jednorázový test odhalit nedokáže.
+'''
+
+[[sections]]
+id = "runbook"
+title = { en = "The rehearsed runbook", cs = "Nacvičený runbook" }
+[sections.text]
+en = '''
+Every stage that passed unseen became a gap with an owner, a detection to write and a re-test date. The deliverable was a rehearsed incident-response runbook: the responders had already executed each step — isolating a host, rotating a signing key, restoring from an offline copy — against the twin, so a live event would be the repeat of a drill rather than a first attempt improvised under pressure.
+'''
+cs = '''
+Každá fáze, která prošla neviděna, se stala mezerou s vlastníkem, detekcí k napsání a datem přetestování. Výstupem byl nacvičený runbook reakce na incident: reagující lidé už každý krok provedli — izolaci hostitele, rotaci podpisového klíče, obnovu z offline kopie — proti dvojčeti, takže živá událost by byla opakováním nácviku, ne prvním pokusem improvizovaným pod tlakem.
+'''
