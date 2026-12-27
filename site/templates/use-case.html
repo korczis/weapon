@@ -12,7 +12,8 @@
       <span>{{ t.minutes }} {{ d.topics.minutes }}</span>
     </div>
     <p class="mt-4 max-w-3xl text-lg">{{ t.about }}</p>
-    <section id="situation" class="{{ card }} mt-8 scroll-mt-24" aria-labelledby="situation-t"><h2 id="situation-t" class="display text-2xl md:text-3xl">{{ d.usecases.situation }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.situation | markdown | safe }}</div></section>
+    {% if t.abstract %}<section id="abstract" class="mt-8 scroll-mt-24" aria-labelledby="abstract-t"><div class="{{ card }} border-s-4 border-default"><h2 id="abstract-t" class="mark text-fg-brand">{{ d.topics.abstract }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.abstract | markdown | safe }}</div></div></section>{% endif %}
+    <section id="situation" class="{{ card }} mt-10 scroll-mt-24" aria-labelledby="situation-t"><h2 id="situation-t" class="display text-2xl md:text-3xl">{{ d.usecases.situation }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.situation | markdown | safe }}</div></section>
     <section id="outcome" class="mt-10 scroll-mt-24" aria-labelledby="outcome-t"><h2 id="outcome-t" class="display text-2xl md:text-3xl">{{ d.usecases.outcome }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.outcome | markdown | safe }}</div></section>
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-10 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2><div class="prose prose-lg max-w-3xl">{{ s.text | markdown | safe }}</div></section>{% endfor %}
     <section id="boundary" class="mt-10 scroll-mt-24" aria-labelledby="boundary-t"><div class="{{ card }} border-s-4 border-warning-subtle"><h2 id="boundary-t" class="display text-2xl md:text-3xl">{{ d.usecases.boundary }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.boundary | markdown | safe }}</div></div></section>
@@ -20,6 +21,7 @@
   </article>
   <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
     <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
+      {% if t.abstract %}<li><a class="{{ toc }}" href="#abstract">{{ d.topics.abstract }}</a></li>{% endif %}
       <li><a class="{{ toc }}" href="#situation">{{ d.usecases.situation }}</a></li>
       <li><a class="{{ toc }}" href="#outcome">{{ d.usecases.outcome }}</a></li>
       {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
