@@ -61,13 +61,15 @@ fn the_whole_site_is_judged() {
     let root = std::env::temp_dir().join(format!("weapon-look-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let base = root.join("site");
-    assert!(site(&base).unwrap_err().contains("theme.css"));
+    let asked = weapon_site::run(&["look", base.to_str().unwrap()]);
+    assert!(asked.unwrap_err().contains("theme.css"));
     for dir in ["styles", "site/static/assets/vendor", "site/public/cs"] {
         fs::create_dir_all(root.join(dir)).unwrap();
     }
     fs::write(root.join("styles/theme.css"), THEME).unwrap();
     fs::write(root.join("site/static/assets/site.css"), "a{color:#fff}").unwrap();
     fs::write(root.join("site/static/assets/icon.svg"), "#0a0d10").unwrap();
+    fs::write(root.join("site/public/robots.txt"), "no page").unwrap();
     fs::write(
         root.join("site/public/cs/index.html"),
         "<p class=\"panel\">x</p>",

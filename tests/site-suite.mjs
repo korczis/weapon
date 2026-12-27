@@ -203,7 +203,9 @@ async function landing(browser, l, env) {
   await register(view, l);
   await runs(view, l);
 
-  // Mega menu, then search by keyboard, diacritics or not.
+  // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
+  // it, the hit on this page would load the document again and its coverage would be lost.
+  await view.visit(l.prefix);
   await page.locator('#mega-button').click();
   await shown(page.locator('#mega-menu a').first());
   await page.keyboard.press('Escape');
