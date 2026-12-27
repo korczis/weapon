@@ -1,0 +1,74 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "partial"
+use_cases = ["operation-lighthouse", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop", "threat-synthetic-identity-assembly"]
+
+title = { en = "OSINT investigation and due diligence", cs = "OSINT vyšetřování a due diligence" }
+about = { en = "Most of an investigation is passive: who is this counterparty, what is this footprint, who is behind a stolen account. weapon drives both halves — systematic open-source collection and entity resolution, and scoped active recon — under one contract, and keeps the record that the mandate is read against.", cs = "Většina vyšetřování je pasivní: kdo je ta protistrana, jaká je tahle stopa, kdo stojí za ukradeným účtem. weapon řídí obě poloviny — systematický sběr z otevřených zdrojů a slučování entit, i cílený aktivní průzkum — pod jedním kontraktem a vede záznam, proti kterému se mandát čte." }
+
+[context]
+en = '''
+An investigator rarely begins with a target to scan. They begin with a fragment — a company name, a domain, a hijacked account, a counterparty in a transaction — and the first job is resolution: who or what is this, across the public record, before anyone sends a single active packet. Corporate-registry due diligence and victim-side attribution both live here, and both are carried out under a mandate whose exposure the investigator owns. So the early steps must stay passive by default, keep personal data to what the mandate needs, and record what was collected and when.
+'''
+cs = '''
+Vyšetřovatel málokdy začíná cílem ke skenování. Začíná útržkem — názvem firmy, doménou, uneseným účtem, protistranou v transakci — a první prací je určení: kdo nebo co to je, napříč veřejným záznamem, dřív než kdokoli odešle jediný aktivní paket. Due diligence z obchodních rejstříků i atribuce na straně oběti patří sem a obojí probíhá pod mandátem, jehož expozici nese vyšetřovatel. Rané kroky proto musí zůstat ve výchozím stavu pasivní, držet osobní údaje na tom, co mandát potřebuje, a zaznamenat, co bylo sebráno a kdy.
+'''
+
+[fits]
+en = '''
+It fits when the work is open-source intelligence with a clear boundary: passive collection against any target, active probing only inside a written scope. weapon drives both. The systematic half — corporate registries (ARES and the commercial register, the insolvency register ISIR, the collection of deeds Sbírka listin), company officers and their networks, cross-border corpora, all normalised onto the followthemoney entity model — is the province of prismatic, our due-diligence engine; weapon orchestrates its queries and folds the results into one case. The active half — a [scoped scan](topic:scoped-recon) over a range the mandate names [@cidr] — runs against the [masscan](topic:mcp-federation) server weapon drives. Discovery stays [read-only](topic:read-only-discovery) where it reads a host, and every query is written to the [audit log](topic:audit-log) that the engagement owner reads beside the authorization.
+'''
+cs = '''
+Hodí se, když je prací zpravodajství z otevřených zdrojů s jasnou mezí: pasivní sběr proti jakémukoli cíli, aktivní prověřování jen uvnitř písemného rozsahu. weapon řídí obě. Systematickou polovinu — obchodní rejstříky (ARES a obchodní rejstřík, insolvenční rejstřík ISIR, Sbírka listin), statutáry firem a jejich sítě, přeshraniční korpusy, to vše normalizované na entitní model followthemoney — má na starosti prismatic, náš due-diligence engine; weapon řídí jeho dotazy a výsledky skládá do jednoho spisu. Aktivní polovinu — [cílený sken](topic:scoped-recon) přes rozsah, který mandát pojmenuje [@cidr] — běží proti serveru [masscan](topic:mcp-federation), který weapon řídí. Discovery zůstává [jen pro čtení](topic:read-only-discovery) tam, kde čte hostitele, a každý dotaz se zapíše do [auditního logu](topic:audit-log), který vlastník zakázky čte vedle autorizace.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit as a data-broker service: weapon does not buy breach dumps, scrape behind logins, or dox a private person, and passive reach against a third party stops at the public record. It does not fit as active testing of someone else's infrastructure without a signed scope — the [scan](topic:scoped-recon) refuses to start outside the addresses, rate and window the mandate names, flatly. And it is not a lawful basis of its own: statutory-register data carries dates of birth and home addresses, public by law but still personal data, so it is collected to what the mandate needs, kept in the case folder, and not redistributed. weapon records the collection; it does not decide that the collection is lawful — that is the investigator's and counsel's call, stated beside the file.
+'''
+cs = '''
+Nehodí se jako služba data brokera: weapon nekupuje úniky, neškrábe obsah za přihlášením ani nedoxuje soukromou osobu, a pasivní dosah proti třetí straně končí u veřejného záznamu. Nehodí se jako aktivní testování cizí infrastruktury bez podepsaného rozsahu — [sken](topic:scoped-recon) se odmítne spustit mimo adresy, rychlost a okno, které mandát pojmenuje, bez okolků. A není sám o sobě právním základem: data ze statutárních rejstříků nesou data narození a adresy bydliště, veřejné ze zákona, ale stále osobní údaje, takže se sbírají na to, co mandát potřebuje, drží v spisu a neredistribuují. weapon sběr zaznamenává; nerozhoduje, že je sběr zákonný — to je věc vyšetřovatele a právního zástupce, uvedená vedle spisu.
+'''
+
+[abstract]
+en = '''
+An open-source investigation begins with entity resolution, not with a conclusion. This application uses weapon to drive two kinds of work under one contract: systematic registry and entity collection, through prismatic and the followthemoney model, and active scoped recon through the masscan server. It keeps the two exposure classes apart on purpose — passive against any target, active only inside a signed scope — states the personal-data handling beside each step, and writes every query to one audit log, so the map an investigator builds carries no claim the record cannot support.
+'''
+cs = '''
+Vyšetřování z otevřených zdrojů začíná slučováním entit, ne závěrem. Tato aplikace používá weapon k řízení dvou druhů práce pod jedním kontraktem: systematického sběru z rejstříků a entit, přes prismatic a model followthemoney, a aktivního cíleného průzkumu přes server masscan. Obě třídy expozice drží záměrně odděleně — pasivní proti jakémukoli cíli, aktivní jen uvnitř podepsaného rozsahu — uvádí nakládání s osobními údaji vedle každého kroku a každý dotaz zapisuje do jednoho auditního logu, takže mapa, kterou vyšetřovatel staví, nenese žádné tvrzení, které záznam neunese.
+'''
+
+[[sections]]
+id = "passive-first-active-under-scope"
+title = { en = "Passive first, active under scope", cs = "Nejdřív pasivně, aktivně jen pod rozsahem" }
+[sections.text]
+en = '''
+The toolchain spans two kinds of reach that carry very different exposure, and the discipline is to keep them apart. Passive collection — registries, DNS, certificate transparency, archives, published documents and profiles — sends nothing to infrastructure the target owns and is lawful against any counterparty; this is where due-diligence and pre-transaction work sits. Active probing — a port [scan](topic:scoped-recon), service and content checks — touches someone else's systems and needs written authorization for the specific scope before the first packet. weapon treats the active half as the exception, not the default: it drives the scan only inside the range, rate and window a mandate names, and refuses outside it.
+'''
+cs = '''
+Toolchain pokrývá dva druhy dosahu, které nesou velmi odlišnou expozici, a kázeň spočívá v tom držet je odděleně. Pasivní sběr — rejstříky, DNS, certificate transparency, archivy, zveřejněné dokumenty a profily — neposílá nic na infrastrukturu, kterou cíl vlastní, a je zákonný proti jakékoli protistraně; sem patří due diligence a práce před transakcí. Aktivní prověřování — [sken](topic:scoped-recon) portů, kontroly služeb a obsahu — se dotýká cizích systémů a potřebuje písemnou autorizaci pro konkrétní rozsah dřív než první paket. weapon bere aktivní polovinu jako výjimku, ne výchozí stav: sken řídí jen uvnitř rozsahu, rychlosti a okna, které mandát pojmenuje, a mimo ně se odmítne.
+'''
+
+[[sections]]
+id = "entity-resolution-is-the-hinge"
+title = { en = "Entity resolution is the hinge", cs = "Slučování entit je stěžejní" }
+[sections.text]
+en = '''
+The question that turns a fragment into an investigation is always the same: is this the same entity as that one? A name fragment resolves to a registration number, the number to a seat, VAT and the officers, the officers to their other companies and to the struck-off history, and a cross-border corpus to the leaks and sanctions that touch any of them. Done by hand this is slow and inconsistent; done systematically it is a graph built on the followthemoney model that Aleph and the registries both speak. prismatic is that systematic engine — the Czech registry and courts apps, the entity model — and weapon is the orchestrator that drives its queries, joins the active-recon findings to the same entities, and keeps the whole thing in one case rather than a pile of tabs.
+'''
+cs = '''
+Otázka, která z útržku dělá vyšetřování, je pořád stejná: je tahle entita táž jako tamta? Útržek jména se vyřeší na IČO, IČO na sídlo, DPH a statutáry, statutáři na jejich další firmy a na historii výmazů a přeshraniční korpus na úniky a sankce, které se kohokoli z nich dotýkají. Ručně je to pomalé a nekonzistentní; systematicky je to graf postavený na modelu followthemoney, kterým mluví Aleph i rejstříky. prismatic je ten systematický engine — aplikace nad českými rejstříky a soudy, entitní model — a weapon je orchestrátor, který řídí jeho dotazy, připojuje nálezy aktivního průzkumu ke stejným entitám a drží celek v jednom spisu, ne v hromadě panelů.
+'''
+
+[[sections]]
+id = "the-record-and-personal-data"
+title = { en = "The record, and personal data", cs = "Záznam a osobní údaje" }
+[sections.text]
+en = '''
+Two things leave the investigation: the finding, and the record of how it was reached. weapon owns the second. Every query it drives — passive lookup or scoped scan — is written to the [audit log](topic:audit-log), timestamped, so the engagement owner and counsel can read the method beside the mandate. State its limit plainly: the log records what ran, not what was refused, so it is an activity record, not a tamper-evident chain of custody. Personal data is handled the same way on purpose: statutory registers carry dates of birth and addresses, public by law but still personal, collected to what the mandate needs, kept in the case folder, and not redistributed. The boundary is written into the file, not left to memory.
+'''
+cs = '''
+Z vyšetřování odcházejí dvě věci: nález a záznam o tom, jak se k němu došlo. Tu druhou vlastní weapon. Každý dotaz, který řídí — pasivní dohledání nebo cílený sken — se zapíše do [auditního logu](topic:audit-log), s časovým razítkem, aby vlastník zakázky a právní zástupce četli metodu vedle mandátu. Jeho mez uveďte na rovinu: log zaznamenává, co proběhlo, ne co bylo odmítnuto, takže je to záznam aktivity, ne proti neoprávněné změně odolný řetězec správy důkazů. S osobními údaji se zachází stejně záměrně: statutární rejstříky nesou data narození a adresy, veřejné ze zákona, ale stále osobní, sbírané na to, co mandát potřebuje, držené v spisu a neredistribuované. Mez je zapsaná ve spisu, ne ponechaná paměti.
+'''

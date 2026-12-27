@@ -6,7 +6,7 @@ category = "dark"
 audience = "research"
 status = "research"
 capabilities = []
-applications = ["security-research-teaching"]
+applications = ["security-research-teaching", "osint-due-diligence"]
 
 title = { en = "Industrialized identity theft by entity resolution", cs = "Průmyslová krádež identity slučováním entit" }
 about = { en = "This is how a stranger becomes you at scale. We model it to the last step so we can break it one step before it starts.", cs = "Takhle se z cizince stanete vy, a to ve velkém. Modelujeme to do posledního kroku, abychom to zlomili o krok dřív, než to začne." }

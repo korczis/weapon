@@ -6,7 +6,7 @@ category = "grey"
 audience = "dfir"
 status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
+applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
 title = { en = "Insider data-exfiltration investigation", cs = "Vyšetřování úniku dat insiderem" }
 about = { en = "The leak was coming from inside the house. We proved exactly where, without turning the house upside down.", cs = "Únik přicházel zevnitř domu. Dokázali jsme přesně odkud, aniž bychom obrátili dům vzhůru nohama." }

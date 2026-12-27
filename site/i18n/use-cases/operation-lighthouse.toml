@@ -6,7 +6,7 @@ category = "white"
 audience = "assurance"
 status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest"]
+applications = ["authorized-external-pentest", "osint-due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
 about = { en = "Due diligence was three weeks out. We found what the other side's investigators would find — first, and quietly.", cs = "Due diligence bylo za tři týdny. Našli jsme to, co by našli vyšetřovatelé druhé strany — první a potichu." }

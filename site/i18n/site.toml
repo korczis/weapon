@@ -141,8 +141,8 @@ says = { en = "The agreement allows it, but the operator of masscan does not. Bo
 
 [tools]
 eyebrow = { en = "The tools", cs = "Nástroje" }
-title = { en = "Five projects, one operation", cs = "Pět projektů, jedna operace" }
-lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic of the radio, and Majordomus sets the rules under which all five are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá za rádio a Majordomus určuje pravidla, podle kterých všech pět projektů vzniká." }
+title = { en = "Six projects, one operation", cs = "Šest projektů, jedna operace" }
+lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic of the radio, prismatic resolves entities across the public record, and Majordomus sets the rules under which all six are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá za rádio, prismatic slučuje entity napříč veřejným záznamem a Majordomus určuje pravidla, podle kterých všech šest projektů vzniká." }
 graph = { en = "How they fit together", cs = "Jak do sebe zapadají" }
 site = { en = "Project page", cs = "Stránka projektu" }
 paper = { en = "How it works", cs = "Jak to funguje" }
@@ -164,6 +164,12 @@ topic = "mcp-federation"
 name = { same = "algoglyph" }
 title = { en = "Computes the signal", cs = "Počítá signál" }
 text = { en = "The signal processing that waveglass uses to turn samples into spectrum, sound and data. It also draws each algorithm, so that you can see what the numbers mean.", cs = "Zpracování signálu, kterým waveglass mění vzorky na spektrum, zvuk a data. Každý algoritmus také kreslí, takže je vidět, co čísla znamenají." }
+[[tools.items]]
+href = "https://github.com/korczis/prismatic-platform"
+topic = "read-only-discovery"
+name = { same = "prismatic" }
+title = { en = "Resolves who is who", cs = "Určí, kdo je kdo" }
+text = { en = "The due-diligence engine: corporate registries, courts and the followthemoney entity model, so a name fragment resolves to a company, its officers and their network. weapon drives its queries and folds the answers into the case.", cs = "Due-diligence engine: obchodní rejstříky, soudy a entitní model followthemoney, takže se útržek jména vyřeší na firmu, její statutáry a jejich síť. weapon řídí jeho dotazy a odpovědi skládá do spisu." }
 [[tools.items]]
 href = "https://majordomus.dev"
 topic = "proofs-and-measurements"
@@ -200,7 +206,7 @@ kind = "core"
 href = ""
 label = { same = "weapon" }
 scans = ["masscan"]
-to = ["waveglass", "own", "log"]
+to = ["waveglass", "prismatic", "own", "log"]
 [[tools.nodes]]
 id = "masscan"
 kind = "offense"
@@ -227,6 +233,13 @@ id = "algoglyph"
 kind = "surface"
 href = "https://korczis.github.io/algoglyph/"
 label = { same = "algoglyph" }
+
+[[tools.nodes]]
+id = "prismatic"
+kind = "peer"
+href = "https://github.com/korczis/prismatic-platform"
+topic = "read-only-discovery"
+label = { same = "prismatic" }
 
 [registry]
 eyebrow = { en = "Your own tools", cs = "Vaše nástroje" }
