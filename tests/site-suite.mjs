@@ -347,6 +347,65 @@ async function cases(browser, l, env) {
   return shown;
 }
 
+/** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
+    figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
+async function papers(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const list = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href));
+  for (const url of list) {
+    await view.visit(url.slice(env.base.length));
+    const facts = await page.evaluate(() => {
+      const paper = document.querySelector('.paper');
+      const parts = [...paper.querySelectorAll('h2')].map((h) => /^(\d+)\. /.exec(h.textContent)?.[1]).filter(Boolean).map(Number);
+      return {
+        gap: parts.findIndex((n, i) => n !== i + 1),
+        parts: parts.length,
+        lost: [...paper.querySelectorAll('a[href^="#"]')].filter((a) => !document.getElementById(a.hash.slice(1))).map((a) => a.hash),
+        marks: /\[@|\[(fig|tab|eq):|\]\((topic|src):/.test(paper.innerText),
+        refs: paper.querySelectorAll('#references li').length,
+        tables: paper.querySelectorAll('.paper-table table').length,
+        figures: paper.querySelectorAll('.figure').length,
+        scholarly: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'].some((g) => g['@type'] === 'ScholarlyArticle'),
+      };
+    });
+    assert.ok(facts.gap === -1 && facts.parts >= 8 && !facts.lost.length && !facts.marks && facts.refs >= 8
+      && facts.tables >= 2 && facts.figures >= 1 && facts.scholarly, `${url}: ${JSON.stringify(facts)}`);
+    await accessible(page, url);
+  }
+  // The figure fills the screen and gives it back on Escape.
+  await page.locator('[data-maximize]').first().click();
+  await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'true');
+  await page.waitForFunction(() => document.querySelector('.figure [x-ref="box"]').getBoundingClientRect().height > innerHeight / 2);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'false');
+  // Print the last one from the dark theme.
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = { dark: document.documentElement.classList.contains('dark'),
+        figures: document.querySelectorAll('.figure').length,
+        drawn: [...document.querySelectorAll('.figure .drawn')].filter((i) => i.naturalWidth > 100 && i.alt).length };
+    };
+  });
+  for (let i = 0; i < 2; i += 1) {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed);
+    const printed = await page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+    assert.ok(!printed.dark && printed.drawn === printed.figures, JSON.stringify(printed));
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+  }
+  await page.emulateMedia({ media: 'print' });
+  // The offer of the other language, shown to a reader of that language, stays off the paper.
+  await page.evaluate(() => { document.querySelector('[data-offer]').style.display = ''; });
+  assert.ok(await page.locator('.figure .drawn').first().isVisible(), 'the print lacks its figure');
+  assert.ok(!(await page.locator('[data-print]').isVisible()) && !(await page.locator('nav').first().isVisible()) && !(await page.locator('[data-offer]').isVisible()), 'the print shows controls');
+  await page.emulateMedia({ media: 'screen' });
+  if (env.shots) await page.screenshot({ path: join(env.shots, `paper-${l.lang}-desktop.png`), fullPage: true });
+  await view.close(`${l.lang} papers`);
+  return list.length;
+}
+
 /** The dropdowns of the navbar: each opens by mouse and by keyboard, fits the screen, names every
     page of its family and leads there; a service's page is whole and leads back from its method. */
 async function menus(browser, l, env) {
@@ -798,7 +857,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, papers, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

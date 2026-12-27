@@ -1,7 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id;
-# link a source file by its path. boundary is REQUIRED and states
-# plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "triage"
 audience = "dfir"
@@ -9,70 +7,321 @@ status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment"]
 
-title = { en = "Build an invocation timeline for the report", cs = "Sestavit časovou osu volání pro zprávu" }
-about = { en = "An incident report needs a record of what the broker did and when. weapon writes an append-only invocation log — and this page is exact about what that log is and the two ways it falls short of a chain of custody.", cs = "Zpráva o incidentu potřebuje záznam toho, co broker udělal a kdy. weapon píše log volání pouze pro připojení — a tato stránka je přesná v tom, co ten log je a ve dvou věcech, kterými nedosahuje na řetězec správy důkazů." }
+title = { en = "What an invocation log can prove in an incident report", cs = "Co může log volání dokázat ve zprávě o incidentu" }
+about = { en = "What a line in weapon's audit log supports, what a missing line does not, and how to turn the file into a timeline that a reviewer can check.", cs = "Co podpírá řádek v auditním logu weaponu, co z chybějícího řádku neplyne a jak ze souboru sestavit časovou osu, kterou lze ověřit." }
+keywords = { en = "digital forensics, timeline, audit log, tamper evidence, completeness", cs = "digitální forenzní analýza, časová osa, auditní log, odolnost proti změnám, úplnost" }
+
+[abstract]
+en = '''
+An incident report often rests on a timeline, and the timeline rests on logs that were written for another purpose. This paper asks what one such log can support: the append-only file in which weapon records the calls it makes. We read the writer's source, drove fifteen requests through the MCP server and counted the lines each one left, and sent calls in parallel through the HTTP server. Seven of the fifteen requests left a line. A refused command left none, and neither did reading. A present line proves that a call was about to start and never that it succeeded. With sixteen clients at once, 9 % of the records shared a physical line with another, so a reader that expects one record per line would lose them. The measurement led to a fix in this revision, after which no record shared a line. We give a procedure for building a timeline that states these limits, and we show on the same log what a hash chain would add.
+'''
+cs = '''
+Zpráva o incidentu často stojí na časové ose a ta stojí na lozích, které vznikly k jinému účelu. Text se ptá, co unese jeden takový log: soubor, do kterého weapon připisuje volání, jež provádí. Přečetli jsme zdrojový kód zapisovače, poslali přes server MCP patnáct požadavků a u každého spočítali zanechané řádky a přes server HTTP jsme posílali volání souběžně. Řádek zanechalo sedm požadavků z patnácti. Odmítnutý příkaz žádný a čtení také ne. Přítomný řádek dokazuje, že se volání chystalo začít, nikdy ne, že uspělo. Při šestnácti klientech najednou sdílelo 9 % záznamů fyzický řádek s jiným, takže čtečka, která čeká jeden záznam na řádek, by o ně přišla. Měření vedlo k opravě v této revizi a po ní už žádný záznam řádek nesdílel. Uvádíme postup, jak sestavit časovou osu, která tyto meze přiznává, a na témže logu ukazujeme, co by přidal řetěz otisků.
+'''
+
+[question]
+en = '''
+Which statements about past actions may an investigator base on a line in an invocation log, which may be based on the absence of a line, and what has to be checked first?
+'''
+cs = '''
+Která tvrzení o minulých akcích smí vyšetřovatel opřít o řádek v logu volání, která o to, že řádek chybí, a co musí předtím ověřit?
+'''
+
+[[contributions]]
+en = "Rules of inference for present and absent lines, derived from the order of operations in the source ([tab:inference])."
+cs = "Pravidla pro usuzování z přítomných a chybějících řádků, odvozená z pořadí operací ve zdrojovém kódu ([tab:inference])."
+[[contributions]]
+en = "Measurements of which requests are recorded ([tab:silence]) and of what parallel writing does to the file, before and after a fix ([tab:parallel])."
+cs = "Měření toho, které požadavky se zaznamenají ([tab:silence]) a co se souborem udělá souběžný zápis před opravou a po ní ([tab:parallel])."
+[[contributions]]
+en = "A procedure that produces a timeline with its gaps marked ([fig:procedure]), and a test of what a hash chain detects ([eq:chain])."
+cs = "Postup, jehož výsledkem je časová osa s vyznačenými mezerami ([fig:procedure]), a zkouška toho, co odhalí řetěz otisků ([eq:chain])."
+
+[evidence]
+en = '''
+The source code and tests of weapon at the revision named above; three small experiments run on 27 December 2026 on one computer with macOS 26.5.1 against a folder holding two harmless recipes, with [scripts to repeat them](src:docs/experiments/invocation-log/README.md); and published work on logs and evidence. No incident, client or court case is described.
+'''
+cs = '''
+Zdrojový kód a testy weaponu v revizi uvedené výše, tři malé pokusy provedené 27. prosince 2026 na jednom počítači s macOS 26.5.1 nad složkou se dvěma neškodnými recepty, [skripty k jejich zopakování](src:docs/experiments/invocation-log/README.md) a publikované práce o lozích a důkazech. Nepopisujeme žádný incident, zákazníka ani soudní případ.
+'''
 
 [situation]
 en = '''
-Your incident report needs a timeline: what was invoked on this host, in what order, when. A reviewer, a client's counsel, possibly a court will read it, so each line must be something you can stand behind. The failure mode is a timeline that looks authoritative but is silently incomplete or silently mutable — a record that implies more rigour than it has.
+After a compromise somebody has to write down what happened, in order. The reader may be a manager, an insurer or a lawyer, and each sentence of the report can be challenged. Where an agent or a script worked through a broker such as weapon, the broker's log is an obvious source: it is short, dated and machine-readable.
+
+Its convenience is also the risk. A tidy file suggests completeness. An investigator who finds no trace of a command may write that the command was not run, and one who finds a line may write that it was. Both sentences go beyond the evidence unless the behaviour of the writer is known.
+
+RFC 3227 lists what evidence should be: admissible, authentic, complete, reliable and believable [@rfc3227]. The law decides the first. The other four depend on facts about the writer and the handling of its file, and those can be examined. This paper does so for weapon. The method carries over to any tool that logs its own calls.
 '''
 cs = '''
-Vaše zpráva o incidentu potřebuje časovou osu: co bylo na tomto hostiteli zavoláno, v jakém pořadí, kdy. Přečte si ji posuzovatel, právní zástupce klienta, možná soud, takže každý řádek musí být něco, za čím si stojíte. Chybový režim je časová osa, která vypadá autoritativně, ale je potichu neúplná nebo potichu měnitelná — záznam, který naznačuje víc přísnosti, než má.
+Po kompromitaci musí někdo popsat, co se stalo a v jakém pořadí. Čtenářem může být vedení firmy, pojišťovna nebo právník a každou větu zprávy lze napadnout. Pokud agent nebo skript pracoval přes prostředníka, jako je weapon, nabízí se jako zdroj jeho log: je krátký, opatřený časem a strojově čitelný.
+
+V tom pohodlí je i riziko. Uspořádaný soubor budí dojem úplnosti. Vyšetřovatel, který nenajde stopu po příkazu, může napsat, že se příkaz nespustil, a kdo řádek najde, může napsat, že proběhl. Obě věty přesahují důkaz, dokud není známo, jak se zapisovač chová.
+
+RFC 3227 vypočítává, jaké mají důkazy být: přípustné, pravé, úplné, spolehlivé a věrohodné [@rfc3227]. O prvním rozhoduje právo. Zbylé čtyři závisejí na vlastnostech zapisovače a na zacházení s jeho souborem a ty se dají prozkoumat. Tento text to dělá pro weapon. Metoda se hodí pro každý nástroj, který zaznamenává vlastní volání.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-Every capability weapon brokers is written to an [append-only audit log](topic:audit-log) as one [JSON line](src:crates/weapon-core/src/audit.rs) per invocation [@jsonl]: the capability, its arguments, a timestamp, the outcome. The log is ordered and append-structured, so reconstructing the sequence of brokered actions is a straight read, and the format is trivially diffable and greppable for the report's appendix.
+**Protecting a log.** Schneier and Kelsey describe a log on an untrusted machine whose entries, once written, an attacker who later takes the machine over can neither read nor alter undetected [@schneier]. Haber and Stornetta showed how to date digital documents so that neither the author nor the dating service can shift the date [@timestamp]. Crosby and Wallach let auditors verify that an event is present and that the log is consistent with its earlier state, with proofs of logarithmic size [@crosby]. All three protect what was written. None of them supplies an event that was never written, and that gap is our main concern.
+
+**Ordering.** Lamport defined the order of events in a distributed system by what could have influenced what, without relying on physical clocks [@lamport]. The clocks themselves deserve suspicion: Buchholz and Tjaden sampled over 8,000 web servers for six months and found only about 74 % within ten seconds of the reference time [@host-clocks].
+
+**What to record.** The NIST guide to log management treats the choice of recorded events and the protection of logs as decisions an organisation has to make deliberately [@nist-logs]. We examine those decisions as they stand in one program.
 '''
 cs = '''
-Každá schopnost, kterou weapon zprostředkuje, se zapíše do [auditního logu pouze pro připojení](topic:audit-log) jako jeden [řádek JSON](src:crates/weapon-core/src/audit.rs) na volání [@jsonl]: schopnost, její argumenty, časové razítko, výsledek. Log je uspořádaný a strukturovaný pro připojování, takže rekonstrukce sledu zprostředkovaných akcí je přímé čtení, a formát se dá triviálně diffovat a grepovat do přílohy zprávy.
+**Ochrana logu.** Schneier a Kelsey popisují log na nedůvěryhodném stroji, jehož dřívější záznamy nemůže útočník, který stroj později ovládne, ani číst, ani nepozorovaně změnit [@schneier]. Haber a Stornetta ukázali, jak datovat digitální dokumenty, aby datum nemohl posunout autor ani datovací služba [@timestamp]. Crosby a Wallach umožňují kontrolorům ověřit, že událost v logu je a že log odpovídá svému dřívějšímu stavu, a to důkazy logaritmické velikosti [@crosby]. Všechny tři práce chrání to, co bylo zapsáno. Událost, která se nikdy nezapsala, žádná nedodá, a právě o tuto mezeru nám jde především.
+
+**Pořadí.** Lamport určil pořadí událostí v distribuovaném systému podle toho, co mohlo co ovlivnit, bez opory ve fyzických hodinách [@lamport]. Hodiny samy si zaslouží nedůvěru: Buchholz a Tjaden půl roku sledovali přes 8 000 webových serverů a jen asi 74 % se jich od referenčního času lišilo nejvýš o deset sekund [@host-clocks].
+
+**Co zaznamenávat.** Příručka NIST ke správě logů považuje výběr zaznamenávaných událostí a ochranu logů za rozhodnutí, která má organizace udělat vědomě [@nist-logs]. My tato rozhodnutí zkoumáme tak, jak jsou uložená v jednom programu.
+'''
+
+[[sections]]
+id = "inference"
+role = "model"
+title = { en = "What a line means", cs = "Co řádek znamená" }
+[sections.text]
+en = '''
+A record is one JSON object [@jsonl] with a time in UTC, an action, a caller and a detail. The [writer](src:crates/weapon-core/src/audit.rs) opens the file for appending and never rewrites it. For a call that starts a program the order in the [source](src:crates/weapon/src/app.rs) is: check that calls are allowed, write the line, look up the capability, run it. If the line cannot be written, the call is refused.
+
+That order fixes the meaning of the line. It is a statement of intent made just before the action. [tab:inference] draws the consequences. The exit code and the duration go back to the caller and are not recorded, so success has to be shown from another source. The caller field names a surface (such as `mcp`, `http` or `cli`), so it identifies no person and does not distinguish two agents behind one server.
+
+The adversary matters as well. Any program running under the same account can edit or delete the file. The rules below hold for a file that nobody has altered, and the file itself offers no way to check that.
+'''
+cs = '''
+Záznam je jeden objekt JSON [@jsonl] s časem v UTC, akcí, volajícím a podrobnostmi. [Zapisovač](src:crates/weapon-core/src/audit.rs) otevírá soubor pro připisování a nikdy ho nepřepisuje. U volání, které spouští program, je pořadí ve [zdrojovém kódu](src:crates/weapon/src/app.rs) toto: ověřit, že jsou volání povolená, zapsat řádek, vyhledat schopnost, spustit ji. Pokud řádek zapsat nejde, volání se odmítne.
+
+Pořadí určuje význam řádku. Je to prohlášení o záměru učiněné těsně před akcí. Důsledky uvádí [tab:inference]. Návratový kód a doba běhu se vracejí volajícímu a nezaznamenávají se, takže úspěch je nutné doložit z jiného zdroje. Pole s volajícím jmenuje rozhraní (třeba `mcp`, `http` nebo `cli`), neurčuje tedy osobu a nerozliší dva agenty za jedním serverem.
+
+Záleží také na protivníkovi. Každý program běžící pod týmž účtem může soubor upravit nebo smazat. Následující pravidla platí pro soubor, který nikdo nezměnil, a soubor sám neumožňuje to ověřit.
+'''
+[sections.table]
+caption = { en = "What an investigator may conclude from an unaltered log", cs = "Co smí vyšetřovatel uzavřít z nezměněného logu" }
+[sections.table.body]
+en = '''
+| Observation | Supported | Not supported |
+|---|---|---|
+| A call is recorded | weapon was about to run it, with these arguments | it ran, or it succeeded |
+| No call is recorded | weapon's servers did not start that capability while this file was the configured log | nobody tried; nobody ran it another way |
+| Two lines in file order | the first was written first | the first action finished first |
+| Two times from one host | an approximate interval | the interval to another host |
+| The same caller twice | the same surface was used | the same person or agent |
+'''
+cs = '''
+| Pozorování | Podepřeno | Nepodepřeno |
+|---|---|---|
+| Volání je zaznamenáno | weapon se ho s těmito argumenty chystal spustit | že proběhlo nebo uspělo |
+| Volání zaznamenáno není | servery weaponu tu schopnost nespustily, dokud byl tento soubor nastaven jako log | že to nikdo nezkusil nebo nespustil jinak |
+| Dva řádky v pořadí souboru | první byl zapsán dřív | že první akce dřív skončila |
+| Dva časy z jednoho stroje | přibližný odstup | odstup od jiného stroje |
+| Dvakrát týž volající | bylo použito totéž rozhraní | že šlo o téhož člověka nebo agenta |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Building the timeline", cs = "Sestavení časové osy" }
+[sections.text]
+en = '''
+The procedure in [fig:procedure] produces the timeline together with a list of what it cannot show.
+
+1. **Preserve.** Copy the file, compute its hash and note who did so and when. Record the configuration, because it names the log file and the modes that were on. RFC 3227 also asks for the drift of the system clock [@rfc3227].
+2. **Parse by object.** Read a sequence of JSON objects and do not assume one per line. Count objects and lines. They differ in logs written under parallel load before this revision, and a difference goes into the report.
+3. **Order twice.** Keep the position in the file and the time as two separate columns. Mark every place where they disagree.
+4. **Classify.** Attach to each record the statement from the middle column of [tab:inference], in those words.
+5. **Corroborate.** For every record that matters, look for the effect in an independent source: process telemetry, the changed file, the other end of the connection.
+6. **State the silence.** List the kinds of action that leave no record, from [tab:silence]. The list belongs beside the timeline, where its reader will see it.
+'''
+cs = '''
+Výsledkem postupu na [fig:procedure] je časová osa a spolu s ní seznam toho, co ukázat neumí.
+
+1. **Zajistit.** Soubor zkopírujeme, spočítáme jeho otisk a zapíšeme, kdo a kdy to udělal. Uložíme i konfiguraci, protože určuje soubor logu a zapnuté režimy. RFC 3227 žádá také odchylku systémových hodin [@rfc3227].
+2. **Číst po objektech.** Čteme posloupnost objektů JSON a nepředpokládáme jeden na řádek. Spočítáme objekty i řádky. V lozích zapsaných při souběžné zátěži před touto revizí se liší a rozdíl patří do zprávy.
+3. **Řadit dvakrát.** Pozici v souboru a čas vedeme jako dva samostatné sloupce. Vyznačíme každé místo, kde si odporují.
+4. **Zařadit.** Ke každému záznamu připojíme tvrzení z prostředního sloupce [tab:inference], a to v tomto znění.
+5. **Potvrdit jinde.** Pro každý důležitý záznam hledáme účinek v nezávislém zdroji: v telemetrii procesů, ve změněném souboru, na druhém konci spojení.
+6. **Přiznat ticho.** Vypíšeme druhy akcí, které záznam nezanechají, podle [tab:silence]. Seznam patří vedle časové osy, kde ho čtenář uvidí.
+'''
+[sections.figure]
+caption = { en = "From the log file to a timeline with its gaps stated", cs = "Od souboru s logem k časové ose s přiznanými mezerami" }
+nodes = [
+  { id = "log", kind = "core", label = { en = "Audit log", cs = "Auditní log" } },
+  { id = "copy", kind = "defense", label = { en = "Hashed copy", cs = "Kopie s otiskem" } },
+  { id = "objects", kind = "core", label = { en = "Parsed objects", cs = "Načtené objekty" } },
+  { id = "order", kind = "core", label = { en = "Two orders", cs = "Dvojí pořadí" } },
+  { id = "claims", kind = "core", label = { en = "Supported statements", cs = "Podepřená tvrzení" } },
+  { id = "other", kind = "peer", label = { en = "Independent source", cs = "Nezávislý zdroj" } },
+  { id = "silent", kind = "surface", label = { en = "Silent actions", cs = "Tiché akce" } },
+  { id = "timeline", kind = "defense", label = { en = "Timeline", cs = "Časová osa" } },
+]
+edges = [
+  ["log", "copy", "defense"],
+  ["copy", "objects", "default"],
+  ["objects", "order", "default"],
+  ["order", "claims", "default"],
+  ["other", "claims", "peer"],
+  ["claims", "timeline", "default"],
+  ["silent", "timeline", "surface"],
+]
+
+[[sections]]
+id = "chain"
+role = "method"
+title = { en = "What a hash chain would add", cs = "Co by přidal řetěz otisků" }
+formula = "hᵢ = H(hᵢ₋₁ ‖ rᵢ) ,     h₀ = ∅"
+[sections.text]
+en = '''
+weapon does not protect the file against later changes. The standard remedy is a chain: each record *r* is stored with a hash that covers the record and the previous hash, as in [eq:chain]. To see what it buys, we took the seven records of the first experiment, chained them with SHA-256 outside weapon and altered copies in five ways.
+
+Changing one record, removing one and swapping two were all detected at the third record, where the change was made. Two alterations passed. A file cut after its fifth record is a valid shorter chain. A file whose chain was recomputed after a deletion is valid as well, since the calculation needs no secret. Both were exposed only when the last hash and the number of records had been kept elsewhere. All five altered logs were still well-formed JSON, so without the chain none would have attracted attention.
+
+The conclusion for practice is to send something off the machine. A copy of each line sent as it arises is best. The latest hash sent at intervals is the minimum. Keys that change with every record remove the need to trust the machine for older entries [@schneier].
+'''
+cs = '''
+weapon soubor proti pozdějším změnám nechrání. Obvyklým lékem je řetěz: každý záznam *r* se uloží s otiskem, který pokrývá tento záznam i předchozí otisk, jak uvádí [eq:chain]. Abychom viděli, co to přinese, vzali jsme sedm záznamů z prvního pokusu, zřetězili je mimo weapon funkcí SHA-256 a kopie pozměnili pěti způsoby.
+
+Úprava jednoho záznamu, jeho odstranění i prohození dvou záznamů se odhalily u třetího záznamu, tedy tam, kde ke změně došlo. Dvě změny prošly. Soubor uříznutý za pátým záznamem je platný kratší řetěz. Platný je i soubor, jehož řetěz se po smazání záznamu přepočítal, protože výpočet nepotřebuje žádné tajemství. Obě změny prozradil až poslední otisk a počet záznamů uložené jinde. Všech pět pozměněných logů bylo stále správně zapsaným JSON, takže bez řetězu by nevzbudil pozornost žádný.
+
+Pro praxi z toho plyne, že něco musí stroj opustit. Nejlepší je kopie každého řádku odeslaná hned, jak vznikne. Nejméně, co má smysl, je v pravidelných odstupech poslat poslední otisk. Klíče, které se mění s každým záznamem, zbavují potřeby věřit stroji, pokud jde o starší položky [@schneier].
+'''
+
+[[sections]]
+id = "silence"
+role = "evaluation"
+title = { en = "Which requests leave a line", cs = "Které požadavky zanechají řádek" }
+[sections.text]
+en = '''
+We sent fifteen requests to the MCP server in one session, with command execution switched on, and counted new lines after each. [tab:silence] groups them. Seven left a line and eight left none. The [test vectors](src:tests/lab-vectors.json) of the repository state the same for six of these cases and are checked against the code.
+
+Three results deserve attention. A command with a wrong token was refused without a trace, which the working paper lists as finding F5; repeated guessing would not appear in the timeline. A call of a capability that does not exist was recorded, so a line does not even show that the capability existed. A recipe that failed left the same record as one that succeeded.
+
+We then repeated the session with a log that could not be written. Every call and every permitted command was refused. This [behaviour is tested](src:crates/weapon-core/src/rhai_engine.rs) for calls made from scripts. A message that a script writes with `log` is different: it was lost, and the script continued. Holes caused by a full disk are therefore possible among messages and not among recorded calls.
+'''
+cs = '''
+V jedné relaci jsme serveru MCP poslali patnáct požadavků se zapnutým vykonáváním příkazů a po každém spočítali nové řádky. [tab:silence] je seskupuje. Sedm jich řádek zanechalo a osm ne. [Zkušební vektory](src:tests/lab-vectors.json) v repozitáři uvádějí totéž pro šest z těchto případů a ověřují se proti kódu.
+
+Pozornost zaslouží tři výsledky. Příkaz se špatným tokenem byl odmítnut beze stopy, což pracovní článek vede jako nález F5. Opakované hádání by se v časové ose neobjevilo. Volání neexistující schopnosti se zaznamenalo, takže řádek nedokládá ani to, že schopnost existovala. A recept, který selhal, zanechal stejný záznam jako ten, který uspěl.
+
+Relaci jsme pak zopakovali s logem, do kterého nešlo zapisovat. Každé volání i každý povolený příkaz byly odmítnuty. Pro volání ze skriptů je toto [chování pokryté testem](src:crates/weapon-core/src/rhai_engine.rs). Jinak je to se zprávou, kterou skript píše funkcí `log`: ztratila se a skript pokračoval. Plný disk tedy může způsobit díry mezi zprávami, mezi zaznamenanými voláními ne.
+'''
+[sections.table]
+caption = { en = "Fifteen requests to the MCP server and the lines they left", cs = "Patnáct požadavků na server MCP a řádky, které zanechaly" }
+[sections.table.body]
+en = '''
+| Requests | Count | Lines each |
+|---|---:|---:|
+| Discover, list, describe | 3 | 0 |
+| Invoke a recipe that succeeds, one that fails, one that does not exist | 3 | 1 |
+| Script that invokes a recipe; script that logs a message | 2 | 1 |
+| Command with the right token, directly and from a script | 2 | 1 |
+| Command with a wrong token, directly and from a script | 2 | 0 |
+| Script with a syntax error | 1 | 0 |
+| Call to an unknown server; scan with an incomplete request | 2 | 0 |
+'''
+cs = '''
+| Požadavky | Počet | Řádků na každý |
+|---|---:|---:|
+| Zjištění, výpis a popis schopností | 3 | 0 |
+| Volání receptu, který uspěje, který selže a který neexistuje | 3 | 1 |
+| Skript, který volá recept, a skript, který zapíše zprávu | 2 | 1 |
+| Příkaz se správným tokenem, přímo a ze skriptu | 2 | 1 |
+| Příkaz se špatným tokenem, přímo a ze skriptu | 2 | 0 |
+| Skript se syntaktickou chybou | 1 | 0 |
+| Volání neznámého serveru a sken s neúplným zadáním | 2 | 0 |
+'''
+
+[[sections]]
+id = "parallel"
+role = "evaluation"
+title = { en = "Parallel calls", cs = "Souběžná volání" }
+[sections.text]
+en = '''
+The HTTP server handles requests in parallel. We sent 2,000 calls of a harmless recipe at each of four levels of concurrency, in runs of 200, and examined the file after each run. The [script](src:docs/experiments/invocation-log/parallel.mjs) was run three times on a build from before the fix described below and three times on this revision, in turn. [tab:parallel] adds the three repetitions up.
+
+No record was lost in either build: every acknowledged call had a complete JSON object in the file. In the earlier build some objects ended up on the same physical line, and empty lines appeared elsewhere. At sixteen clients this concerned 564 of 6,000 records. A line-oriented reader would report such lines as damaged or skip them silently.
+
+The cause was that the object and its line break reached the file in separate writes. POSIX promises that a write in append mode goes to the end of the file without interference from another write [@write]; the promise covers a single write and does not extend to two. We found the defect through this measurement and fixed it in this revision: the [writer](src:crates/weapon-core/src/audit.rs) now hands over the record and its line break in one write, and a test with sixteen threads guards it. After the fix no record shared a line.
+
+The order of the times did not improve, and it was not expected to. The time is read before the write, so two calls can overtake each other between the two steps. For actions this close together neither order is authoritative.
+'''
+cs = '''
+Server HTTP vyřizuje požadavky souběžně. Pro každou ze čtyř úrovní souběhu jsme poslali 2 000 volání neškodného receptu v bězích po 200 a po každém běhu soubor prozkoumali. [Skript](src:docs/experiments/invocation-log/parallel.mjs) jsme spustili třikrát na sestavení z doby před opravou popsanou níže a třikrát na této revizi, střídavě. [tab:parallel] uvádí součet tří opakování.
+
+Žádný záznam se neztratil v ani jednom sestavení: ke každému potvrzenému volání byl v souboru úplný objekt JSON. Ve starším sestavení ale některé objekty skončily na společném fyzickém řádku a jinde zůstaly řádky prázdné. Při šestnácti klientech se to týkalo 564 z 6 000 záznamů. Čtečka, která pracuje po řádcích, by takové řádky ohlásila jako poškozené, nebo je tiše přeskočila.
+
+Příčinou bylo, že se objekt a konec řádku dostávaly do souboru dvěma zápisy. POSIX zaručuje, že zápis v režimu připisování přijde na konec souboru, aniž do toho zasáhne jiný zápis [@write]. Záruka se týká jednoho zápisu, na dvojici se nevztahuje. Vadu jsme našli tímto měřením a v této revizi opravili: [zapisovač](src:crates/weapon-core/src/audit.rs) teď předává záznam i s koncem řádku jediným zápisem a hlídá to test se šestnácti vlákny. Po opravě žádný záznam řádek nesdílel.
+
+Pořadí časů se nezlepšilo a ani jsme to nečekali. Čas se čte před zápisem, takže se dvě volání mohou mezi oběma kroky předběhnout. U akcí tak blízko sebe není směrodatné ani jedno pořadí.
+'''
+[sections.table]
+caption = { en = "6,000 calls at each level of concurrency, before and after the fix", cs = "6 000 volání na každé úrovni souběhu před opravou a po ní" }
+[sections.table.body]
+en = '''
+| Clients at once | Records in the file | Sharing a line, before | Sharing a line, after | Times out of order, before | Times out of order, after |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 6,000 | 0 | 0 | 0 | 0 |
+| 4 | 6,000 | 67 | 0 | 29 | 20 |
+| 8 | 6,000 | 266 | 0 | 114 | 101 |
+| 16 | 6,000 | 564 | 0 | 225 | 198 |
+'''
+cs = '''
+| Klientů najednou | Záznamů v souboru | Na společném řádku před opravou | Na společném řádku po opravě | Časů mimo pořadí před opravou | Časů mimo pořadí po opravě |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 6 000 | 0 | 0 | 0 | 0 |
+| 4 | 6 000 | 67 | 0 | 29 | 20 |
+| 8 | 6 000 | 266 | 0 | 114 | 101 |
+| 16 | 6 000 | 564 | 0 | 225 | 198 |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Completeness has a direction.** For calls through weapon's servers the log is close to complete, because a call that cannot be recorded is refused. For attempts it is incomplete by design. A report can use the first property safely if it names the second.
+
+**Intent before action is a good choice for an investigator.** A crash in the middle of a call still leaves its beginning. The price is the missing outcome. A second record at the end, carrying the exit code and referring to the first, would remove most of the uncertainty in [tab:inference].
+
+**The log can harm its owner.** Arguments are stored as they came, so a password passed as an argument becomes a password in a file. The copy made in the first step needs the same protection as other evidence.
+
+**Threats to validity.** The experiments ran on one machine with one build. The number of joined lines and of times out of order depends on timing and will differ elsewhere. That none are joined after the fix rests on the single write and on the tests, and it was measured on a local file system only. The requests cover the main kinds of action and not every route. Records made by [reactions](topic:event-reactions) are written without the refusal described above, so their absence proves less. Which of these facts a court would accept is a legal question that the paper does not address.
+'''
+cs = '''
+**Úplnost má směr.** Pro volání přes servery weaponu je log téměř úplný, protože volání, které nejde zaznamenat, se odmítne. Pro pokusy je neúplný už z návrhu. Zpráva může první vlastnost bezpečně využít, pokud uvede i tu druhou.
+
+**Záměr zapsaný před akcí vyšetřovateli vyhovuje.** I pád uprostřed volání zanechá jeho začátek. Cenou je chybějící výsledek. Druhý záznam na konci, který by nesl návratový kód a odkazoval na první, by odstranil většinu nejistoty v [tab:inference].
+
+**Log může svému majiteli uškodit.** Argumenty se ukládají tak, jak přišly, takže heslo předané jako argument je pak heslem v souboru. Kopie z prvního kroku potřebuje stejnou ochranu jako jiné důkazy.
+
+**Co ohrožuje platnost.** Pokusy proběhly na jednom stroji s jedním sestavením. Počet spojených řádků i časů mimo pořadí závisí na časování a jinde bude jiný. Že se po opravě řádky nespojují, stojí na jediném zápisu a na testech a měřili jsme to jen na místním souborovém systému. Požadavky pokrývají hlavní druhy akcí, ne každou cestu. Záznamy o [reakcích](topic:event-reactions) se píšou bez odmítnutí popsaného výše, takže jejich absence dokazuje méně. Které z těchto skutečností by přijal soud, je právní otázka, kterou se text nezabývá.
 '''
 
 [boundary]
 en = '''
-Call it what it is: a log of actions taken, not a chain of custody. Two gaps keep it from being tamper-evident evidence. First, it records invocations that ran, not attempts that were refused (paper finding F5) — a blocked call leaves no line, so the log cannot prove what someone tried and failed to do. Second, a failed write to the log is not fatal; the work proceeds, so a gap in the log does not stop the action it should have recorded. A real chain of custody fails closed and is cryptographically tamper-evident [@schneier]; this is neither yet. State the timeline as a record of brokered actions, dated and append-only, and do not let it borrow the authority of evidence it has not earned [@saltzer].
+The status of this case is *partial*. weapon writes the log. It does not build the timeline, copy or seal the file, or collect evidence from other sources; an investigator does, with other tools. The hash chain was computed outside weapon and is not a feature of it.
+
+The log covers only what went through weapon. A recipe started directly from a shell, a change made by another program and an intruder who never touched weapon do not appear. The file is not tamper-evident and [refused attempts are missing](topic:audit-log). The controls that weapon does [prove or test](topic:proofs-and-measurements) concern what may run and what may reach the network, and they do not extend to the integrity of the log. The procedure is for systems the investigator is authorised to examine.
 '''
 cs = '''
-Říkejte tomu, co to je: log provedených akcí, ne řetězec správy důkazů. Dvě mezery mu brání být proti neoprávněné změně odolným důkazem. Zaprvé zaznamenává volání, která proběhla, ne pokusy, které byly odmítnuty (nález F5 v paperu) — blokované volání nezanechá řádek, takže log nedokáže prokázat, co se někdo pokusil udělat a neuspěl. Zadruhé neúspěšný zápis do logu není fatální; práce pokračuje, takže mezera v logu nezastaví akci, kterou měla zaznamenat. Skutečný řetězec správy důkazů selhává uzavřením a je kryptograficky odolný proti neoprávněné změně [@schneier]; tohle zatím není ani jedno. Uveďte časovou osu jako záznam zprostředkovaných akcí, datovaný a pouze pro připojení, a nenechte ho půjčovat si autoritu důkazu, kterou si nezasloužil [@saltzer].
+Stav tohoto případu je *zčásti*. weapon píše log. Časovou osu nesestavuje, soubor nekopíruje ani nepečetí a důkazy z jiných zdrojů nesbírá, to dělá vyšetřovatel jinými nástroji. Řetěz otisků jsme spočítali mimo weapon a jeho součástí není.
+
+Log pokrývá jen to, co přes weapon prošlo. Recept spuštěný přímo ze shellu, změna provedená jiným programem ani útočník, který se weaponu nedotkl, v něm nejsou. Soubor není odolný proti nepozorované změně a [odmítnuté pokusy v něm chybějí](topic:audit-log). Opatření, která weapon [dokazuje nebo testuje](topic:proofs-and-measurements), se týkají toho, co se smí spustit a co smí na síť. Na neporušenost logu se nevztahují. Postup je určen pro systémy, které je vyšetřovatel oprávněn zkoumat.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A timeline is the spine of an incident report, and its credibility rests entirely on what each line can be trusted to mean. weapon produces a timeline of the actions it brokered: an [append-only log](topic:audit-log), one JSON object per invocation, ordered and dated [@jsonl]. That is genuinely useful and genuinely limited, and the limits are the point of this page. The log sees successes, not refusals, and tolerates its own write failures, so it is a record of what happened through weapon, not a fail-closed, tamper-evident chain of custody [@schneier]. An honest report says which it is.
-'''
-cs = '''
-Časová osa je páteří zprávy o incidentu a její věrohodnost stojí zcela na tom, čemu lze u každého řádku věřit, že to znamená. weapon vytváří časovou osu akcí, které zprostředkoval: [log pouze pro připojení](topic:audit-log), jeden objekt JSON na volání, uspořádaný a datovaný [@jsonl]. To je opravdu užitečné a opravdu omezené, a ta omezení jsou smyslem této stránky. Log vidí úspěchy, ne odmítnutí, a toleruje vlastní selhání zápisu, takže je záznamem toho, co se stalo skrze weapon, ne řetězcem správy důkazů, který selhává uzavřením a je odolný proti neoprávněné změně [@schneier]. Poctivá zpráva řekne, co z toho je.
-'''
+An invocation log answers a narrower question than a report usually asks. weapon's log shows which calls its servers were about to make, in the order in which they were written. It does not show outcomes, persons or refused attempts, and nothing in the file reveals a later change. Stated in these words, it is a sound basis for a timeline. Measuring the log also improved it: the records that shared a line under parallel load no longer do. Logs from earlier versions still have to be read object by object.
 
-[[sections]]
-id = "what-it-records"
-title = { en = "What the log records", cs = "Co log zaznamenává" }
-[sections.text]
-en = '''
-Each brokered invocation appends one line to the [audit log](topic:audit-log): a timestamp, the capability name, the arguments, the result. The [writer](src:crates/weapon-core/src/audit.rs) only appends, never rewrites, so order is preserved and a reader reconstructs the sequence without trusting an index. The JSON Lines format [@jsonl] means each record stands alone and the file is read, filtered and diffed with ordinary tools — the qualities a report's appendix wants, and the reason the format was chosen over a database that would hide its own edits.
+Two further changes to weapon would widen what the log supports: recording refusals and adding a closing record with the outcome.
 '''
 cs = '''
-Každé zprostředkované volání připojí jeden řádek do [auditního logu](topic:audit-log): časové razítko, jméno schopnosti, argumenty, výsledek. [Zapisovač](src:crates/weapon-core/src/audit.rs) jen připojuje, nikdy nepřepisuje, takže pořadí je zachováno a čtenář zrekonstruuje sled, aniž by věřil nějakému indexu. Formát JSON Lines [@jsonl] znamená, že každý záznam stojí sám o sobě a soubor se čte, filtruje a diffuje běžnými nástroji — vlastnosti, které příloha zprávy chce, a důvod, proč byl formát zvolen před databází, jež by své vlastní úpravy skryla.
-'''
+Log volání odpovídá na užší otázku, než jakou zpráva obvykle klade. Log weaponu ukazuje, která volání se jeho servery chystaly provést, a to v pořadí zápisu. Neukazuje výsledky, osoby ani odmítnuté pokusy a pozdější změnu z něj nic neprozradí. V tomto znění je dobrým základem časové osy. Měření log také zlepšilo: záznamy, které při souběžné zátěži sdílely řádek, ho už nesdílejí. Logy ze starších verzí je dál nutné číst po objektech.
 
-[[sections]]
-id = "timeline-not-evidence"
-title = { en = "Why it is a timeline, not evidence", cs = "Proč je to časová osa, ne důkaz" }
-[sections.text]
-en = '''
-Two properties separate a log from a chain of custody. A chain of custody is complete — it records the refused as well as the done — and tamper-evident, so a later edit is detectable [@schneier]. weapon's log is neither. A refused invocation writes nothing (finding F5), so absence in the log is not proof of absence in fact. And because a write failure is swallowed rather than fatal, the log can have holes it does not announce. These are design gaps named in the self-audit, not accidents of this host, and they bound exactly what the timeline can carry in a report.
-'''
-cs = '''
-Log od řetězce správy důkazů oddělují dvě vlastnosti. Řetězec správy důkazů je úplný — zaznamenává odmítnuté stejně jako provedené — a odolný proti neoprávněné změně, takže pozdější úpravu lze zjistit [@schneier]. Log weaponu není ani jedno. Odmítnuté volání nezapíše nic (nález F5), takže nepřítomnost v logu není důkazem nepřítomnosti ve skutečnosti. A protože je selhání zápisu spolknuto místo fatální, může mít log díry, které neohlásí. To jsou návrhové mezery pojmenované v self-auditu, ne nehody tohoto hostitele, a vymezují přesně to, co časová osa ve zprávě unese.
-'''
-
-[[sections]]
-id = "cite-it-honestly"
-title = { en = "How to cite it honestly", cs = "Jak ho poctivě citovat" }
-[sections.text]
-en = '''
-Present the log for what it demonstrably is: an append-only, dated record of the invocations weapon brokered, reproducible from the file itself. Do not present it as the complete set of attempts, and do not claim it is tamper-evident. Where the report needs those properties, say they are tracked and not yet shipped (F5), and lean the stronger parts of your argument on controls that are proven — the egress permit and the exec-gate theorem live in [Lean](topic:proofs-and-measurements), the audit log does not [@saltzer]. The discipline is the register's: state the limit beside the claim.
-'''
-cs = '''
-Předkládejte log jako to, čím prokazatelně je: záznam volání, která weapon zprostředkoval, pouze pro připojení, datovaný a reprodukovatelný ze souboru samotného. Nepředkládejte ho jako úplnou množinu pokusů a netvrďte, že je odolný proti neoprávněné změně. Kde zpráva tyto vlastnosti potřebuje, řekněte, že jsou sledované a zatím nedodané (F5), a silnější části svého argumentu opřete o kontroly, které jsou dokázané — egress permit a věta o bráně exec žijí v [Leanu](topic:proofs-and-measurements), auditní log ne [@saltzer]. Disciplína je disciplínou registru: uveďte mez vedle tvrzení.
+To, co log unese, by rozšířily další dvě změny weaponu: zaznamenávat odmítnutí a přidat závěrečný záznam s výsledkem.
 '''

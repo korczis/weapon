@@ -149,7 +149,7 @@
     var FLOOR = 0.3;
     var pad = 12;
 
-    layout(ELK, proj, opts.dir || 'RIGHT', size).then(function (laid) {
+    return layout(ELK, proj, opts.dir || 'RIGHT', size).then(function (laid) {
       if (opts.dir || width / laid.width >= READABLE) return laid;
       return layout(ELK, proj, 'DOWN', size).then(function (down) { return down.width < laid.width ? down : laid; });
     }).then(function (laid) {

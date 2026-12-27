@@ -365,7 +365,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by the doors lab (`tests/lab-vectors.json`, `doors`), tested not Lean-proven |
 | F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
-| F5 | "Everything is audited" | Rejected exec attempts are not logged; audit-write failure is non-fatal and silent | Reconnaissance and failed probes leave no trace; audit is not fail-closed |
+| F5 | "Everything is audited" | Rejected exec attempts are not logged (open). At audit a failed write was also non-fatal; **fixed on main**: `invoke` and `exec` stop when their line cannot be written | Reconnaissance and failed probes leave no trace |
 
 **Root cause.** The model in §4 is sound and even proven, but the proof binds a
 *predicate*, while findings F1–F3 are about *which code paths consult it* and
@@ -387,7 +387,8 @@ contributor adds a surface.
   explicit opt-in command, never during a scan.
 - F4: enforce `danger` — `High` capabilities require elevated mode / second
   confirmation.
-- F5: log rejections; make audit-write failure fail-closed for `exec`.
+- F5: log rejections (open); make audit-write failure fail-closed for `invoke` and `exec`
+  (done: `Audit::write` in `crates/weapon-core/src/audit.rs`).
 
 ---
 
@@ -411,8 +412,8 @@ contributor adds a surface.
    spawned with a parent that is a *network listener* or an *MCP/stdio broker*
    rather than a shell, IDE or terminal. This is the single highest-value signal:
    it separates agent-driven invocation from human invocation.
-2. **Audit as telemetry.** Ship the JSONL; alert on any `exec`, on `discover`
-   bursts, and on invocations outside the developer's working hours.
+2. **Audit as telemetry.** Ship the JSONL; alert on any `exec`, on bursts
+   of `invoke` (`discover` writes no line, so it cannot be alerted on here), and on invocations outside the developer's working hours.
 3. **Credential canaries.** Seed a recipe with an inert deploy token that pages a
    webhook on use; it fires only when something *runs* the recipe.
 4. **Unexpected local listener.** A dev host answering MCP/HTTP on a loopback

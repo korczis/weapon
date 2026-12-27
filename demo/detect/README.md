@@ -14,8 +14,9 @@ Files:
   and reads of credential/canary paths.
 - `sysmon-weapon.xml` — a Windows Sysmon config fragment for the same
   parent-process anomaly and for a loopback listener appearing on a dev host.
-- `audit-alert.rhai` — a weapon Rhai pipeline that reads weapon's own JSONL audit
-  log and flags `exec`, `rhai.sh`, and `discover` bursts (audit-as-telemetry).
+- `audit-alert.rhai` — a weapon Rhai pipeline that logs the size of the capability
+  surface as a baseline. It does not read the audit log yet; alerting on `exec` and
+  `rhai.sh` lines there is the next step (`discover` writes no line).
 
 All are starting points to adapt to a real environment, not turnkey production
 rules. Test them against the demo (`just demo`) before trusting them.

@@ -4,6 +4,7 @@
 
 use crate::cases::{Cases, Told};
 use crate::model::Words;
+use crate::paper;
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
@@ -48,6 +49,7 @@ pub fn files(
             words: &words.by_lang[i],
             about: &about.by_lang[i],
             commit,
+            built_at,
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
@@ -134,6 +136,7 @@ struct Lang<'a> {
     words: &'a Value,
     about: &'a Value,
     commit: &'a str,
+    built_at: &'a str,
 }
 
 impl Lang<'_> {
@@ -298,7 +301,7 @@ impl Lang<'_> {
                 );
             }
         }
-        self.graph(nodes, edges)
+        self.graph("edges", nodes, edges)
     }
 
     fn node(&self, n: &Value) -> Value {
@@ -312,12 +315,12 @@ impl Lang<'_> {
     }
 
     /// A graph, its legend, and the same facts as rows of text.
-    fn graph(&self, nodes: Vec<Value>, edges: Vec<Value>) -> Value {
+    fn graph(&self, named: &str, nodes: Vec<Value>, edges: Vec<Value>) -> Value {
         let mut legend: Vec<Value> = Vec::new();
         for e in &edges {
             let kind = s(e, "kind");
             if !legend.iter().any(|l| l["kind"] == kind) {
-                legend.push(json!({ "kind": kind, "label": self.word("edges", kind) }));
+                legend.push(json!({ "kind": kind, "label": self.word(named, kind) }));
             }
         }
         let label = |id: &Value| {
@@ -462,7 +465,7 @@ impl Lang<'_> {
             json!([]),
         )];
         for (i, e) in entities.iter().enumerate() {
-            let mut model = json!({ "item": e });
+            let mut model = json!({ "item": self.whole(kind, e) });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| entities.get(at)) {
                     model[key] = json!({ "title": near["title"], "url": near["url"] });
@@ -480,7 +483,12 @@ impl Lang<'_> {
                 json!({ "@type": "Service", "name": e["title"], "description": e["about"],
                         "url": at, "provider": author })
             } else {
-                json!({ "@type": "TechArticle", "headline": e["title"],
+                let article = if kind == "use-cases" {
+                    "ScholarlyArticle"
+                } else {
+                    "TechArticle"
+                };
+                json!({ "@type": article, "headline": e["title"], "keywords": e["keywords"],
                         "abstract": e["about"], "inLanguage": self.lang,
                         "mainEntityOfPage": at,
                         "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
@@ -498,6 +506,31 @@ impl Lang<'_> {
             ));
         }
         out
+    }
+
+    /// A case with what only its own page shows: its drawn figures, its revision and its citation.
+    fn whole(&self, kind: &str, e: &Value) -> Value {
+        let mut e = e.clone();
+        for section in e["sections"].as_array_mut().into_iter().flatten() {
+            if section["figure"].is_null() {
+                continue;
+            }
+            let stated = section["figure"]["nodes"].as_array().into_iter().flatten();
+            let nodes = stated.map(|n| self.node(n)).collect();
+            let drawn = section["figure"]["edges"].as_array().into_iter().flatten();
+            let part = |x: &Value, i: usize| x[i].as_str().unwrap_or("default").to_string();
+            let edges = drawn
+                .map(|x| edge(&part(x, 0), &part(x, 1), &part(x, 2)))
+                .collect();
+            section["figure"]["graph"] = self.graph("figure_edges", nodes, edges);
+        }
+        let url = format!("{ORIGIN}{}", self.url(&format!("{kind}/{}/", s(&e, "id"))));
+        let revision = self.commit.get(..8).unwrap_or(self.commit);
+        e["revision"] = json!(revision);
+        e["date"] = json!(self.built_at.get(..10).unwrap_or(self.built_at));
+        let cite = paper::bibtex(s(&e, "id"), s(&e, "title"), &url, revision, self.built_at);
+        e["bibtex"] = json!(cite);
+        e
     }
 
     /// One content file: its front matter is the page's whole model.
@@ -580,7 +613,7 @@ impl Lang<'_> {
         } else {
             format!(".{}", self.lang)
         };
-        let front = toml::to_string(&front).unwrap_or_default();
+        let front = toml::to_string(&front).expect("TOML has no null: a page model holds one");
         (
             format!("content/{file}{suffix}.md"),
             format!("+++\n{front}+++\n"),

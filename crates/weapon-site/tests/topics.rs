@@ -59,6 +59,17 @@ fn marks_become_links_numbers_and_ways_back() {
     let text = two["sections"][0]["text"].as_str().unwrap();
     assert!(text.contains("](https://github.com/korczis/weapon/blob/abc/b.rs)"));
     assert!(topics.sources().contains(&"b.rs".to_string()));
+    // A work is kept as long as a topic or a use case cites it.
+    let more =
+        format!("{WORKS}\n[lost]\nby = \"L\"\nwork = \"L\"\nhref = \"https://example.org/l\"");
+    let topics = topics::load(&more, &pair()).unwrap();
+    assert!(topics
+        .unused(&[])
+        .contains(&"references.toml: nothing cites lost".to_string()));
+    assert!(!topics
+        .unused(&["lost".into()])
+        .iter()
+        .any(|f| f.contains("lost")));
 }
 
 #[test]
@@ -68,11 +79,7 @@ fn a_topic_that_is_not_whole_is_refused() {
         "one",
         topic("[@none] [x](topic:one)", "[@none] [y](topic:one)"),
     )]);
-    for why in [
-        "one: none is no known work",
-        "one: one is no known work",
-        "no topic cites other",
-    ] {
+    for why in ["one: none is no known work", "one: one is no known work"] {
         assert!(said.contains(why), "{said}");
     }
     let said = refused(&[("one", topic("a [@other]", "b"))]);

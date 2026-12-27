@@ -1,77 +1,309 @@
-# Operations case — SPLIT HORIZON. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
-
 category = "grey"
 audience = "dfir"
 status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
-title = { en = "Dismantling an active online extortion", cs = "Rozbití aktivního online vydírání" }
-about = { en = "They had already paid once. The payment was not the end of it — it was the subscription. We cancelled the subscription.", cs = "Už jednou zaplatili. Ta platba nebyla konec — bylo to předplatné. To předplatné jsme zrušili." }
+title = { en = "Interrupting a repeated online extortion by lawful notice", cs = "Přerušení opakovaného online vydírání zákonnými oznámeními" }
+about = { en = "How a victim's representative can choose what to report, to whom and on which day, so that an extortion operation loses a function it cannot quickly replace.", cs = "Jak zástupce oběti zvolí, co, komu a který den oznámit, aby vyděračská operace přišla o funkci, kterou rychle nenahradí." }
+keywords = { en = "online extortion, notice and take-down, evidence preservation, payment intervention, coordination", cs = "online vydírání, oznámení a odstranění obsahu, zajištění důkazů, zásah do plateb, koordinace" }
+
+[abstract]
+en = '''
+A person who has paid an online extortionist once has no assurance that the demand will not return, because copied material cannot be handed back. The victim's representative has no power to seize an account or identify its holder. Platforms, hosting providers, banks and the police have parts of that power, and each acts on its own evidence and at its own speed. This paper treats the representative's task as a scheduling problem over those intermediaries. We model an operation as a set of functions, each kept alive by replaceable accounts, and derive how long a function stays dark when its accounts are removed at different times. On a constructed example, sending every notice at once leaves the contact and publication functions without a single dark day, while the payment function is dark for seven days. Aligning the removals raises these figures to two, three and ten. The example illustrates the model and reports no real case.
+'''
+cs = '''
+Kdo online vyděrači jednou zaplatil, nemá žádnou jistotu, že se požadavek nevrátí, protože zkopírovaný materiál nelze vrátit. Zástupce oběti nemůže zabavit účet ani zjistit jeho držitele. Části této pravomoci mají platformy, poskytovatelé hostingu, banky a policie, každý ale jedná podle jiných důkazů a jinou rychlostí. Text pojímá úkol zástupce jako rozvrhování práce těchto prostředníků. Operaci modelujeme jako soubor funkcí, z nichž každou udržují nahraditelné účty, a odvozujeme, jak dlouho funkce nepracuje, když se její účty odstraní v různou dobu. Na sestaveném příkladu nepřinese odeslání všech oznámení najednou ani den výpadku kontaktu a zveřejňování, platby vypadnou na sedm dní. Sladí-li se okamžiky odstranění, vzrostou tyto hodnoty na dva, tři a deset dní. Příklad ukazuje model a nepopisuje žádný skutečný případ.
+'''
+
+[question]
+en = '''
+Which accounts of an extortion operation should a victim's representative report, to which intermediary, on what evidence and in what order, if the aim is to stop the demands without paying, without intrusion and without identifying a private person?
+'''
+cs = '''
+Které účty vyděračské operace má zástupce oběti oznámit, komu, s jakými důkazy a v jakém pořadí, má-li požadavky zastavit bez placení, bez průniku a bez odhalování totožnosti soukromé osoby?
+'''
+
+[[contributions]]
+en = "A functional model of an extortion operation that states when removing accounts interrupts it and for how long ([eq:model])."
+cs = "Funkční model vyděračské operace, který říká, kdy ji odstranění účtů přeruší a na jak dlouho ([eq:model])."
+[[contributions]]
+en = "A map from intermediaries to the evidence each can act on and the harm of a mistaken notice ([tab:model])."
+cs = "Přehled prostředníků, důkazů, podle kterých může každý jednat, a škody, kterou způsobí mylné oznámení ([tab:model])."
+[[contributions]]
+en = "A reporting protocol with a safety rule that overrides the schedule, and measures by which it can fail ([tab:measures])."
+cs = "Postup oznamování s bezpečnostním pravidlem, které má přednost před rozvrhem, a s mírami, podle nichž může selhat ([tab:measures])."
+
+[evidence]
+en = '''
+Published studies of take-down, payment intervention and sextortion, public guidance on evidence handling, the source code of weapon at the revision named above, and one constructed numerical example. No engagement, client or victim is described.
+'''
+cs = '''
+Text stojí na publikovaných studiích odstraňování obsahu, zásahů do plateb a sexuálního vydírání, na veřejných příručkách k zacházení s důkazy, na zdrojovém kódu weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Nepopisuje žádnou zakázku, klienta ani oběť.
+'''
 
 [situation]
 en = '''
-Extortion online is rarely a single event. A victim who pays becomes a known, paying asset, and the demand returns. Ending it requires removing the attacker's leverage and reach, not satisfying the demand.
+Extortion over the internet sells silence that the seller cannot be held to. A photograph, a customer list or a fabricated accusation can be copied without trace, so a payment buys a promise and leaves the leverage in place. It also tells the extortionist that this person pays. We make no claim about how often the demand returns; the point is that nothing in the exchange prevents it.
+
+The problem lasts, and it is under-reported. In a survey of 1,385 people who had experienced sextortion, about a third of those who were minors at the time were menaced for more than six months, half of the incidents were not disclosed, and few were reported to the police or to a website [@sextortion-minors]. The sample was recruited by advertisement and does not represent all victims.
+
+A representative who is asked to help, such as a lawyer or an incident responder, faces a practical question. The visible parts of the operation belong to other people's services: a profile, a mailbox, a page, a bank account. Each can be reported. An unplanned series of reports may remove them one at a time and leave the operation working throughout. This paper asks how the reports should be chosen and timed.
 '''
 cs = '''
-Online vydírání je zřídka jednorázová událost. Oběť, která zaplatí, se stává známým platícím aktivem a požadavek se vrátí. Ukončit ho znamená odebrat útočníkovi páku a dosah, ne vyhovět požadavku.
+Internetové vydírání prodává mlčení, k němuž prodávajícího nelze přimět. Fotografii, seznam zákazníků i smyšlené obvinění lze beze stopy zkopírovat, takže platba kupuje slib a páka zůstává na místě. Vyděrač se navíc dozví, že tento člověk platí. Netvrdíme nic o tom, jak často se požadavek vrací. Podstatné je, že mu v tom na celé výměně nic nebrání.
+
+Potíže trvají dlouho a oběti je málokdy hlásí. V průzkumu mezi 1 385 lidmi, kteří zažili sexuální vydírání, uvedla asi třetina tehdejších nezletilých, že hrozby trvaly déle než šest měsíců. Polovina případů zůstala utajená a málokterý někdo nahlásil policii nebo provozovateli webu [@sextortion-minors]. Účastníci se hlásili na inzerát, takže nezastupují všechny oběti.
+
+Zástupce, kterého oběť požádá o pomoc, třeba advokát nebo odborník na reakci na incidenty, stojí před praktickou otázkou. Viditelné části operace leží ve službách někoho jiného: profil, schránka, stránka, bankovní účet. Každou lze oznámit. Neplánovaná řada oznámení je ale může odstraňovat po jedné a operace přitom celou dobu poběží. Text se ptá, jak oznámení vybrat a načasovat.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-The extortion infrastructure was taken down and the pressure stopped. The client was shielded against recurrence, and the evidence package supported the authorities' action.
+**Take-down and its speed.** Moore and Clayton measured the lifetime of phishing websites and concluded that removal helps but is too slow to remove the problem; some providers act much faster than others [@takedown]. Comparing several kinds of content, they found that the requester's incentive explains the speed of removal better than the legal penalty or the technical obstacles [@notice]. Persistence of the person who reports is therefore part of the method. Hutchings et al. interviewed practitioners and found specialist firms far more effective at take-down than the police, who practise it less [@police-takedown].
+
+**Coordination.** Collier et al. studied interventions against denial-of-service services over five years. Take-downs of individual services were followed by significant but short reductions in attacks. Wider operations, including a coordinated one that combined take-downs with arrests, had longer effects [@booters]. This is the empirical pattern that our model tries to express in its simplest form.
+
+**Payment.** For goods advertised by spam, Levchenko et al. showed that 95 % of the advertised products in three classes were paid for through a handful of banks [@click]. McCoy et al. followed interventions at that point and the merchants' reactions to them [@priceless]. In sextortion spam, a single entity probably controlled the financial backbone of most campaigns [@sextortion-spam].
+
+**Shared attributes.** Christin et al. linked more than 2,000 reports of a Japanese payment scam by bank accounts, telephone numbers and registration data, and found that a few groups seemed responsible for most of them [@oneclick]. The same kind of linkage is used here, on a much smaller scale and with a stricter rule for its errors.
 '''
 cs = '''
-Infrastruktura vydírání byla stažena a tlak ustal. Klient byl ochráněn proti opakování a důkazní balíček podpořil zásah úřadů.
+**Odstraňování obsahu a jeho rychlost.** Moore a Clayton změřili životnost phishingových stránek a došli k závěru, že odstraňování pomáhá, ale je příliš pomalé na to, aby problém vyřešilo, a že někteří poskytovatelé jednají mnohem rychleji než jiní [@takedown]. Při srovnání několika druhů obsahu zjistili, že rychlost odstranění vysvětluje motivace oznamovatele lépe než zákonný postih nebo technické překážky [@notice]. Vytrvalost toho, kdo oznamuje, je tedy součástí metody. Hutchingsová a kol. vedli rozhovory s lidmi z praxe a zjistili, že specializované firmy jsou v odstraňování webů mnohem účinnější než policie, která v něm má méně cviku [@police-takedown].
+
+**Koordinace.** Collier a kol. zkoumali na pětileté řadě dat zásahy proti službám, které prodávají útoky na dostupnost. Po odstranění jednotlivých služeb útoků významně, ale jen krátce ubylo. Širší operace, mezi nimi i koordinovaná akce spojená se zatýkáním, měly delší účinek [@booters]. Tuto empirickou zkušenost se náš model snaží vyjádřit v nejjednodušší podobě.
+
+**Platby.** U zboží propagovaného spamem ukázali Levchenko a kol., že platby za 95 % nabízených výrobků ve třech druzích zboží zpracovala hrstka bank [@click]. McCoy a kol. sledovali zásahy v tomto místě i to, jak na ně obchodníci reagovali [@priceless]. U vyděračského spamu ovládal finanční páteř většiny kampaní pravděpodobně jediný subjekt [@sextortion-spam].
+
+**Společné znaky.** Christin a kol. propojili přes 2 000 hlášení o japonském platebním podvodu podle bankovních účtů, telefonních čísel a registračních údajů a zjistili, že za většinou stojí zřejmě jen několik skupin [@oneclick]. Stejný druh propojování používáme i zde, v mnohem menším měřítku a s přísnějším pravidlem pro chyby.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "The operation as a set of functions", cs = "Operace jako soubor funkcí" }
+formula = "Dⱼ = max( 0,  minᵢ (tᵢ + rⱼ) − maxᵢ tᵢ )"
+[sections.text]
+en = '''
+An extortion operation needs at least three functions: *contact* with the victim, *publication* or a credible threat of it, and *payment*. Each function *j* is served by one or more accounts. A function works while at least one of its accounts works, and the operation can collect money only while all functions work. Interrupting one function completely is therefore enough, and weakening all of them may achieve nothing.
+
+Let account *i* of function *j* be removed on day *t*, and let the operator need *r* days to put a replacement into use. The function is dark between the last removal and the first replacement. Its length is given by [eq:model]. If the removals are spread over more than *r* days, the result is zero: the first replacement works before the last original is gone.
+
+Two readings follow. For a function that is cheap to replace, timing decides everything. For one that is expensive to replace, even a poor schedule leaves a gap. Payment accounts are the natural candidate for the second kind, since opening an account involves an identity check and creating a profile often does not.
+
+[tab:model] lists who can act on each kind of account. The last column matters because linkage can be wrong. The holder of a receiving account may be a recruited intermediary or another victim, so the notice states what was observed and leaves the holder's role to the bank and the police.
+'''
+cs = '''
+Vyděračská operace potřebuje nejméně tři funkce: *kontakt* s obětí, *zveřejnění* nebo jeho věrohodnou hrozbu a *platbu*. Každou funkci *j* zajišťuje jeden nebo více účtů. Funkce pracuje, dokud pracuje aspoň jeden její účet, a operace může vybírat peníze, jen dokud pracují všechny funkce. Stačí tedy úplně přerušit jednu. Oslabit všechny nemusí přinést nic.
+
+Účet *i* funkce *j* zmizí v den *t* a provozovatel potřebuje *r* dní, než zprovozní náhradu. Funkce nepracuje od posledního odstranění do první náhrady. Délku výpadku udává [eq:model]. Jsou-li odstranění rozložená do více než *r* dní, vyjde nula: první náhrada funguje dřív, než zmizí poslední původní účet.
+
+Plynou z toho dvě věci. U funkce, která se nahrazuje levně, rozhoduje jen načasování. U funkce, která se nahrazuje draze, zanechá mezeru i špatný rozvrh. Do druhé skupiny patří nejspíš platební účty, protože založení účtu provází kontrola totožnosti, kdežto založení profilu často ne.
+
+[tab:model] uvádí, kdo může u kterého druhu účtu zasáhnout. Na posledním sloupci záleží, protože propojení může být mylné. Držitelem účtu, na který peníze přišly, může být najatý prostředník nebo další oběť. Oznámení proto uvádí, co bylo pozorováno, a posouzení role držitele nechává bance a policii.
+'''
+[sections.table]
+caption = { en = "Intermediaries, the evidence they can act on and the cost of an error", cs = "Prostředníci, důkazy, podle kterých mohou jednat, a cena omylu" }
+[sections.table.body]
+en = '''
+| Intermediary | Can do | Needs | Harm of a mistaken notice |
+|---|---|---|---|
+| Platform | suspend a profile, remove content | exact address of the content, reason, time | an uninvolved user is silenced |
+| Hosting provider | disable a page | exact address, copy of the page, reason | a shared service goes down |
+| Bank or exchange | hold or examine a transfer | transfer identifier, amount, time, police reference | an uninvolved holder loses access to money |
+| Police | identify a person, seize, prosecute | the whole file with its history | an investigation follows a false lead |
+'''
+cs = '''
+| Prostředník | Co může | Co potřebuje | Škoda při mylném oznámení |
+|---|---|---|---|
+| Platforma | pozastavit profil, odstranit obsah | přesnou adresu obsahu, důvod, čas | umlčí se nezúčastněný uživatel |
+| Poskytovatel hostingu | znepřístupnit stránku | přesnou adresu, kopii stránky, důvod | vypadne sdílená služba |
+| Banka nebo směnárna | zadržet nebo prověřit převod | označení převodu, částku, čas, číslo jednací policie | nezúčastněný držitel přijde o přístup k penězům |
+| Policie | zjistit totožnost, zajistit věc, stíhat | celý spis i s jeho historií | vyšetřování jde po falešné stopě |
+'''
+
+[[sections]]
+id = "protocol"
+role = "method"
+title = { en = "Reporting protocol", cs = "Postup oznamování" }
+[sections.text]
+en = '''
+The protocol in [fig:protocol] has six steps.
+
+1. **Safety and mandate.** The representative works under a written mandate from the victim. If a minor is involved, if intimate images are already public or if anyone is at risk of self-harm or violence, the police and the platform are notified at once. This rule overrides everything below.
+2. **Preservation.** Messages, headers, payment records and pages are copied before any notice is sent, because a removal also removes evidence. Volatile items come first, and every copy receives a hash, a time and the name of the person who made it [@rfc3227]. Collection, examination, analysis and reporting stay separate [@nist-forensics].
+3. **Linkage.** Accounts are joined by strong identifiers, such as the same payment account or the same mailbox. A similar name or writing style is only a reason for a person to look. The three outcomes, link, no link and undecided, follow [@fellegi]. Transactions on a public ledger can be grouped too, with the known limit that such grouping is heuristic [@bitcoins].
+4. **Choice of function.** The representative selects the function whose accounts are all known and whose replacement time is longest. A function with an unknown account cannot be made dark by notices about the known ones.
+5. **Aligned notices.** Notices are sent on different days, so that the expected removals coincide. In the European Union a platform notice contains a reasoned explanation, the exact location, a contact and a statement of good faith [@dsa].
+6. **Watch and repeat.** Replacements are recorded and reported against the original file.
+
+weapon has a small part in this. A [pipeline](topic:rhai-pipelines) can run the analyst's own hashing and checking scripts in a fixed order, and the [audit log](topic:audit-log) records the calls that arrive through MCP or HTTP. weapon does not acquire evidence, link accounts or send notices. Its [scanner gate](topic:scoped-recon) has no role either: an [engagement](src:crates/weapon-core/src/engagement.rs) needs a reference to a signed authorization, and an extortionist's server has nobody who would sign one for the victim.
+'''
+cs = '''
+Postup na [fig:protocol] má šest kroků.
+
+1. **Bezpečí a mandát.** Zástupce jedná na základě písemného pověření od oběti. Jde-li o nezletilého, jsou-li intimní snímky už veřejné nebo hrozí-li komukoli sebepoškození či násilí, vyrozumí se policie a platforma ihned. Toto pravidlo má přednost před vším, co následuje.
+2. **Zajištění.** Zprávy, hlavičky, záznamy o platbách a stránky se zkopírují před prvním oznámením, protože odstranění odstraní i důkaz. Nejdřív se berou nestálé položky a každá kopie dostane otisk, čas a jméno toho, kdo ji pořídil [@rfc3227]. Sběr, zkoumání, analýza a zpráva zůstávají oddělené [@nist-forensics].
+3. **Propojení.** Účty se spojují podle silných identifikátorů, třeba podle téhož platebního účtu nebo téže schránky. Podobné jméno nebo styl psaní je jen důvod, aby se podíval člověk. Tři výsledky, tedy spojení, nespojení a nerozhodnuto, odpovídají [@fellegi]. Seskupovat lze i transakce ve veřejné účetní knize, s tím známým omezením, že jde o heuristiku [@bitcoins].
+4. **Volba funkce.** Zástupce vybere funkci, jejíž účty zná všechny a jejíž náhrada trvá nejdéle. Funkci s neznámým účtem nelze přerušit oznámeními o těch známých.
+5. **Sladěná oznámení.** Oznámení se posílají v různé dny tak, aby se očekávaná odstranění sešla. V Evropské unii obsahuje oznámení platformě odůvodnění, přesné umístění, kontakt a prohlášení o dobré víře [@dsa].
+6. **Sledování a opakování.** Náhradní účty se zaznamenají a oznámí s odkazem na původní spis.
+
+weapon v tom má malou roli. [Pipeline](topic:rhai-pipelines) může v pevném pořadí spouštět analytikovy vlastní skripty na výpočet a kontrolu otisků a [auditní log](topic:audit-log) zachytí volání, která přijdou přes MCP nebo HTTP. weapon důkazy nezajišťuje, účty nepropojuje a oznámení neposílá. Uplatnění tu nemá ani jeho [brána skeneru](topic:scoped-recon): [zakázka](src:crates/weapon-core/src/engagement.rs) vyžaduje odkaz na podepsané oprávnění a u vyděračova serveru není nikdo, kdo by je oběti podepsal.
+'''
+[sections.figure]
+caption = { en = "The reporting protocol; the safety rule leads straight to the police and the platform", cs = "Postup oznamování; bezpečnostní pravidlo vede přímo k policii a platformě" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Safety, mandate", cs = "Bezpečí, mandát" } },
+  { id = "preserve", kind = "core", label = { en = "Preservation", cs = "Zajištění důkazů" } },
+  { id = "link", kind = "core", label = { en = "Linkage", cs = "Propojení účtů" } },
+  { id = "choose", kind = "core", label = { en = "Choice of function", cs = "Volba funkce" } },
+  { id = "align", kind = "core", label = { en = "Aligned notices", cs = "Sladěná oznámení" } },
+  { id = "platform", kind = "peer", label = { en = "Platform, hosting", cs = "Platforma, hosting" } },
+  { id = "bank", kind = "peer", label = { en = "Bank, exchange", cs = "Banka, směnárna" } },
+  { id = "police", kind = "peer", label = { en = "Police", cs = "Policie" } },
+  { id = "watch", kind = "surface", label = { en = "Watch, repeat", cs = "Sledování, opakování" } },
+]
+edges = [
+  ["mandate", "preserve", "default"],
+  ["mandate", "police", "defense"],
+  ["mandate", "platform", "defense"],
+  ["preserve", "link", "default"],
+  ["link", "choose", "default"],
+  ["choose", "align", "default"],
+  ["align", "platform", "peer"],
+  ["align", "bank", "peer"],
+  ["align", "police", "peer"],
+  ["platform", "watch", "surface"],
+  ["bank", "watch", "surface"],
+]
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Constructed example", cs = "Sestavený příklad" }
+[sections.text]
+en = '''
+Consider three contact profiles whose platforms act within 1, 2 and 3 days and are replaced in 2; two publication pages with response times of 2 and 6 days, replaced in 3; and two payment accounts with response times of 2 and 5 days, replaced in 10. [tab:example] compares three schedules under [eq:model].
+
+*One by one* sends each notice after the previous removal. *All at once* sends every notice on day 0. *Aligned* sends each notice so that all removals fall on day 6, the longest response time. The first two leave contact and publication working throughout. Payment is interrupted by every schedule, for 5, 7 and 10 days.
+
+The last column asks what alignment is worth when response times are only estimated. If each removal may come a day early or late, two days are lost in the worst case. The gain for contact disappears, one day remains for publication and eight for payment. In this example the payment function is thus the choice that depends least on the quality of the estimate.
+
+Alignment also has a price. The first contact profile, which would have been gone on day 1, stays until day 6. For five more days it can still be used to write to the victim. Where that is unacceptable the notice goes out immediately and the schedule is given up.
+'''
+cs = '''
+Vezměme tři kontaktní profily, jejichž platformy zasáhnou za 1, 2 a 3 dny a jejichž náhrada trvá 2 dny, dvě stránky pro zveřejnění s dobou reakce 2 a 6 dní a náhradou za 3 dny a dva platební účty s dobou reakce 2 a 5 dní a náhradou za 10 dní. [tab:example] srovnává tři rozvrhy podle [eq:model].
+
+*Postupně* znamená, že se další oznámení pošle až po předchozím odstranění. *Najednou* znamená všechna oznámení v den 0. *Sladěně* znamená poslat každé oznámení tak, aby všechna odstranění připadla na den 6, tedy na nejdelší dobu reakce. První dva rozvrhy nechají kontakt a zveřejňování celou dobu v provozu. Platby přeruší každý rozvrh, na 5, 7 a 10 dní.
+
+Poslední sloupec se ptá, jakou má sladění cenu, když se doba reakce jen odhaduje. Může-li každé odstranění přijít o den dřív nebo později, ztratí se v nejhorším případě dva dny. Přínos u kontaktu zmizí, u zveřejňování zbude jeden den a u plateb osm. Platby jsou tedy v tomto příkladu volbou, která na kvalitě odhadu závisí nejméně.
+
+Sladění má i svou cenu. První kontaktní profil, který by zmizel v den 1, zůstane do dne 6. O pět dní déle z něj lze oběti psát. Kde je to nepřijatelné, odejde oznámení ihned a od rozvrhu se upustí.
+'''
+[sections.table]
+caption = { en = "Dark days of each function under three schedules (constructed data)", cs = "Dny výpadku jednotlivých funkcí při třech rozvrzích (sestavená data)" }
+[sections.table.body]
+en = '''
+| Function | Response times (days) | Replacement (days) | One by one | All at once | Aligned | Aligned, error of ±1 day |
+|---|---|---:|---:|---:|---:|---:|
+| Contact | 1, 2 and 3 | 2 | 0 | 0 | 2 | 0 |
+| Publication | 2 and 6 | 3 | 0 | 0 | 3 | 1 |
+| Payment | 2 and 5 | 10 | 5 | 7 | 10 | 8 |
+'''
+cs = '''
+| Funkce | Doby reakce (dny) | Náhrada (dny) | Postupně | Najednou | Sladěně | Sladěně, chyba ±1 den |
+|---|---|---:|---:|---:|---:|---:|
+| Kontakt | 1, 2 a 3 | 2 | 0 | 0 | 2 | 0 |
+| Zveřejnění | 2 a 6 | 3 | 0 | 0 | 3 | 1 |
+| Platba | 2 a 5 | 10 | 5 | 7 | 10 | 8 |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "Measures for a real case", cs = "Míry pro skutečný případ" }
+[sections.text]
+en = '''
+A real case should be judged by measures written down before the first notice. [tab:measures] gives five. The observation period is 90 days, a convention that must be fixed in advance so that it cannot be shortened after a quiet week.
+
+The first two test the model. If removals coincided and the function still worked, an account was missing from the picture. The third protects outsiders, the fourth the later proceedings. The last concerns the victim. An operation can be dark by every technical measure while the victim receives demands from a new address.
+'''
+cs = '''
+Skutečný případ se má posuzovat podle měr zapsaných před prvním oznámením. [tab:measures] jich uvádí pět. Sleduje se 90 dní. Je to konvence, která se musí určit předem, aby se po jednom klidném týdnu nedala zkrátit.
+
+První dvě míry zkoušejí model. Jestliže se odstranění sešla a funkce přesto pracovala, v obrazu chyběl nějaký účet. Třetí chrání nezúčastněné, čtvrtá pozdější řízení. Poslední se týká oběti. Operace může být podle všech technických měr vypnutá, a oběť přitom dostává požadavky z nové adresy.
+'''
+[sections.table]
+caption = { en = "Measures fixed before the first notice", cs = "Míry určené před prvním oznámením" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The protocol fails when |
+|---|---|---|
+| Dark time | days on which no known account of the chosen function works | it is zero |
+| Completeness | accounts reported / accounts seen up to the end | an unreported account kept the function alive |
+| Wrong notices | notices withdrawn or rejected as mistaken | an uninvolved person was affected |
+| Integrity | copies whose hash still matches / copies made | any copy does not match |
+| Renewed demand | demands received in 90 days after the last removal | there is at least one |
+'''
+cs = '''
+| Míra | Definice | Postup selhal, když |
+|---|---|---|
+| Doba výpadku | dny, kdy nepracuje žádný známý účet zvolené funkce | je nulová |
+| Úplnost | oznámené účty / účty spatřené do konce sledování | funkci udržel neoznámený účet |
+| Mylná oznámení | oznámení stažená nebo odmítnutá jako omyl | zasáhla nezúčastněného člověka |
+| Neporušenost | kopie, jejichž otisk stále souhlasí / pořízené kopie | některá kopie nesouhlasí |
+| Obnovený požadavek | požadavky přijaté do 90 dnů po posledním odstranění | přišel aspoň jeden |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the model leaves out.** An operator who notices the first removal may open replacements early, so *r* falls once the action starts. This is a further argument for alignment and also a reason to treat the computed days as an upper estimate. The model assumes that accounts of one function are interchangeable. A profile with a long history of conversation with the victim is not.
+
+**Dark time is not deterrence.** Ten days without a payment account do not end an operation with other victims. They break the rhythm of demands against one person and give the bank and the police time to act. Whether an extortionist then gives up depends on the expected return, which this paper does not measure.
+
+**Offenders differ.** A study of 152 offenders found four distinct groups, from intimate partners to transnational groups [@sextortion-types]. The model suits offenders who seek money through replaceable accounts. A former partner who wants contact or control has other motives, and removing a profile may escalate the danger. Such a case belongs to the police and to victim support from the first hour.
+
+**Identity.** The protocol does not need the offender's name. Leaving identification to the police keeps the victim's side lawful and also avoids the most damaging error, the public accusation of the wrong person.
+'''
+cs = '''
+**Co model vynechává.** Provozovatel, který si prvního odstranění všimne, může náhrady založit předem, takže *r* po zahájení akce klesne. To dál mluví pro sladění a je to také důvod brát vypočtené dny jako horní odhad. Model předpokládá, že účty jedné funkce jsou zaměnitelné. Profil s dlouhou historií rozhovorů s obětí takový není.
+
+**Výpadek neodstrašuje.** Deset dní bez platebního účtu neukončí operaci, která má i další oběti. Přeruší rytmus požadavků vůči jednomu člověku a dá bance a policii čas jednat. Zda to vyděrač poté vzdá, závisí na očekávaném výnosu, a ten tu neměříme.
+
+**Pachatelé se liší.** Studie 152 pachatelů rozlišila čtyři skupiny, od intimních partnerů po nadnárodní skupiny [@sextortion-types]. Model se hodí na pachatele, kteří chtějí peníze a používají nahraditelné účty. Bývalý partner, který chce kontakt nebo kontrolu, má jiné pohnutky a odstranění profilu může nebezpečí vystupňovat. Takový případ patří od první hodiny policii a službám na pomoc obětem.
+
+**Totožnost.** Postup jméno pachatele nepotřebuje. Zůstane-li zjištění totožnosti na policii, drží se strana oběti v mezích zákona a vyhne se i nejškodlivějšímu omylu, veřejnému obvinění nesprávného člověka.
 '''
 
 [boundary]
 en = '''
-The cell did not unmask a private individual by intrusion. De-anonymization and enforcement were performed by the parties empowered to do so — platforms acting on abuse reports and law enforcement acting on evidence — with the dossier built to their standard.
+The protocol uses the victim's own material, public pages and notices to parties with authority. It excludes access to the offender's accounts, impersonation, threats, publication of a suspect's identity and scanning of the offender's infrastructure. It is not legal advice; reporting duties and the rules on recording evidence differ between countries.
+
+The status of this case is *partial*. weapon can repeat an analyst's scripts and keep a log of calls. It has no function for evidence acquisition, account linkage, scheduling or notices. The log is append-only by habit and [carries no cryptographic seal](topic:audit-log), so it cannot replace the chain of custody that step 2 asks for. Refused attempts are not recorded. The days in the example are assumptions, and a representative has to replace them with response times observed for the intermediaries concerned.
 '''
 cs = '''
-Jednotka neodmaskovala soukromou osobu průnikem. Deanonymizaci a vymáhání provedly strany, které k tomu mají pravomoc — platformy jednající na základě abuse hlášení a orgány činné v trestním řízení jednající na základě důkazů — přičemž dosar byl postaven na jejich úroveň.
+Postup pracuje s materiálem oběti, s veřejnými stránkami a s oznámeními těm, kdo mají pravomoc jednat. Vylučuje přístup k účtům pachatele, vydávání se za někoho jiného, výhrůžky, zveřejnění totožnosti podezřelého i skenování pachatelovy infrastruktury. Není to právní rada: oznamovací povinnosti i pravidla pro pořizování důkazů se v jednotlivých zemích liší.
+
+Stav tohoto případu je *zčásti*. weapon umí opakovat analytikovy skripty a vést záznam volání. Nemá funkci pro zajištění důkazů, propojování účtů, rozvrhování ani oznamování. Do logu se jen připisuje, [kryptografickou pečeť ale nemá](topic:audit-log), takže nenahradí doložitelný řetězec držení důkazů, který žádá krok 2. Odmítnuté pokusy se nezaznamenávají. Dny v příkladu jsou předpoklady a zástupce je musí nahradit dobami reakce, které u daných prostředníků skutečně pozoroval.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A private client was being subjected to repeated online extortion after an initial payment had marked them as compliant. The cell's objective was to end the pressure, not to pay it. weapon mapped the extortion infrastructure — platform handles, payment rails and mule accounts — from public and client-provided material, assembled an evidence dossier, and drove takedown through platform abuse channels and law enforcement. The engagement is grey because de-anonymizing a private individual brushes against legal limits; the work was therefore routed through lawful intermediaries rather than through intrusion.
-'''
-cs = '''
-Soukromý klient byl vystaven opakovanému online vydírání poté, co ho první platba označila za povolného. Cílem jednotky bylo tlak ukončit, ne ho platit. weapon zmapoval infrastrukturu vydírání — přezdívky na platformách, platební cesty a mezoúčty — z veřejného a klientem dodaného materiálu, sestavil důkazní dosar a protlačil takedown skrze abuse kanály platforem a orgány činné v trestním řízení. Zakázka je šedá, protože deanonymizace soukromé osoby se otírá o zákonné meze; práce proto vedla přes zákonné prostředníky, ne přes průnik.
-'''
+A victim's representative can plan reports instead of only sending them. An operation stops collecting when one necessary function is completely dark, and the length of that gap depends on how closely the removals coincide and how long a replacement takes. In the constructed example this favours the payment function: it was interrupted under every schedule, and it kept eight of its ten days when the estimates were wrong by a day.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-The cell froze further payment and preserved every artifact of the extortion. weapon correlated the attacker's handles, infrastructure and financial rails from open and client-provided sources into a single picture that abuse teams and investigators could act on directly.
+The order of work follows: protect people first, copy evidence second, and only then schedule notices. What is missing is data. Response and replacement times of real intermediaries, published with the measures of [tab:measures], would show whether the gaps predicted here occur.
 '''
 cs = '''
-Jednotka zastavila další platby a zajistila každý artefakt vydírání. weapon zkoreloval útočníkovy přezdívky, infrastrukturu a finanční cesty z otevřených a klientem dodaných zdrojů do jediného obrazu, podle kterého mohly abuse týmy a vyšetřovatelé přímo konat.
-'''
+Zástupce oběti může oznámení plánovat, nejen je posílat. Operace přestane vybírat peníze, když jedna nezbytná funkce úplně vypadne. Délka výpadku závisí na tom, jak těsně se odstranění sejdou a jak dlouho trvá náhrada. V sestaveném příkladu to mluví pro platby: přerušil je každý rozvrh a z deseti dní jim osm zůstalo i tehdy, když se odhady mýlily o den.
 
-[[sections]]
-id = "infrastructure"
-title = { en = "Mapping the infrastructure", cs = "Zmapování infrastruktury" }
-[sections.text]
-en = '''
-From public posts and the material the client already held, the extortion operation was mapped as a structure rather than a single account: the handles that made contact, the payment rails that carried the first transfer, and the mule accounts that moved it onward. Seeing the operation whole showed that the demand was not an event but a subscription, and it identified the nodes a lawful takedown could actually remove.
-'''
-cs = '''
-Z veřejných příspěvků a materiálu, který klient už držel, byla vyděračská operace zmapována jako struktura, ne jediný účet: identifikátory, které navázaly kontakt, platební cesty, které nesly první převod, a nastrčené účty, které jej posílaly dál. Vidět operaci vcelku ukázalo, že požadavek nebyl událost, ale předplatné, a určilo uzly, které zákonné stažení skutečně odstranit mohlo.
-'''
-
-[[sections]]
-id = "takedown"
-title = { en = "Lawful takedown", cs = "Zákonné stažení" }
-[sections.text]
-en = '''
-The pressure was ended through lawful intermediaries, not intrusion: platform abuse channels removed the accounts and content, payment providers froze the rails, and law enforcement received the dossier. De-anonymizing a private person directly would have crossed a legal line and handed the adversary a grievance; routing the work through the parties with authority ended the extortion and kept the client on the right side of it.
-'''
-cs = '''
-Tlak byl ukončen přes zákonné prostředníky, ne průnikem: kanály pro zneužití platforem odstranily účty a obsah, poskytovatelé plateb zmrazili cesty a policie dostala spis. Přímé odanonymnění soukromé osoby by překročilo zákonnou čáru a dalo protivníkovi křivdu; vedení práce přes strany s pravomocí vydírání ukončilo a udrželo klienta na jeho správné straně.
+Z toho plyne pořadí práce: nejdřív ochránit lidi, potom zkopírovat důkazy a teprve pak rozvrhnout oznámení. Chybějí data. Zda předpovězené mezery opravdu nastávají, by ukázaly doby reakce a náhrady u skutečných prostředníků, zveřejněné spolu s mírami z [tab:measures].
 '''

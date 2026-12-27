@@ -48,7 +48,6 @@ pub fn load(works: &str, files: &[(String, String)]) -> Result<Topics, String> {
 impl Topics {
     fn faults(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let mut used = Vec::new();
         for (id, words) in &self.all {
             for key in ["title", "about", "abstract", "sections", "sources"] {
                 if words.by_lang[0][key].is_null() {
@@ -65,17 +64,21 @@ impl Topics {
                 if !known {
                     out.push(format!("{id}: {value} is no known work or other topic"));
                 }
-                if *mark == Mark::Cite {
-                    used.push(value.clone());
-                }
             }
             if en != cs {
                 out.push(format!("{id}: the languages cite or link different things"));
             }
         }
-        let unused = self.works.keys().filter(|k| !used.contains(k));
-        out.extend(unused.map(|k| format!("references.toml: no topic cites {k}")));
         out
+    }
+
+    /// The works that neither a topic nor one of `others` cites.
+    pub fn unused(&self, others: &[String]) -> Vec<String> {
+        let told = self.all.values().map(|w| cites(&texts(&w.by_lang[0])));
+        let used: Vec<String> = told.flatten().chain(others.iter().cloned()).collect();
+        let lost = self.works.keys().filter(|k| !used.contains(k));
+        lost.map(|k| format!("references.toml: nothing cites {k}"))
+            .collect()
     }
 
     /// The topics in the order the landing first names them, its index of papers before the rest.

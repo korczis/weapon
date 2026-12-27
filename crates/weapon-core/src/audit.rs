@@ -49,7 +49,9 @@ impl Audit {
             .create(true)
             .append(true)
             .open(&self.path)?;
-        writeln!(file, "{entry}")
+        // One write for the record and its line break: append mode keeps a single write whole, so
+        // two records written at once never share a line.
+        file.write_all(format!("{entry}\n").as_bytes())
     }
 
     pub fn path(&self) -> &Path {
@@ -86,5 +88,22 @@ mod tests {
             audit.record("invoke", "test", json!({}));
             assert_eq!(audit.path(), Path::new(path));
         }
+    }
+
+    #[test]
+    fn records_written_at_once_never_share_a_line() {
+        let path = std::env::temp_dir().join(format!("weapon-audit-many-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let audit = Audit::new(&path);
+        std::thread::scope(|all| {
+            for _ in 0..16 {
+                all.spawn(|| (0..100).for_each(|i| audit.record("invoke", "test", json!(i))));
+            }
+        });
+        let text = std::fs::read_to_string(&path).unwrap();
+        let whole = |l: &str| serde_json::from_str::<serde_json::Value>(l).is_ok();
+        assert_eq!(text.lines().filter(|l| whole(l)).count(), 1600);
+        assert_eq!(text.lines().count(), 1600);
+        std::fs::remove_file(&path).unwrap();
     }
 }

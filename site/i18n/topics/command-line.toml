@@ -76,8 +76,8 @@ id = "limits"
 title = { en = "What the shell surface leaves out", cs = "Co shellové rozhraní vynechává" }
 [sections.text]
 en = '''
-`weapon invoke` starts the process directly. It leaves no line in the [audit log](topic:audit-log) and does not ask whether orchestration is on. The other two surfaces do both. If you need a record of what was run, run it over MCP or HTTP, or from a Rhai pipeline, whose calls are recorded even from the shell.
+`weapon invoke` starts the process directly. It writes its line to the [audit log](topic:audit-log) first and stops if it cannot, as the other two surfaces do. Unlike them, it does not ask whether orchestration is on: whoever has the shell could start the recipe without weapon anyway.
 '''
 cs = '''
-`weapon invoke` spouští proces přímo. Nenechá řádek v [auditním logu](topic:audit-log) a neptá se, zda je zapnuté řízení schopností. Zbylá dvě rozhraní dělají obojí. Když potřebujete záznam o tom, co se spustilo, volejte přes MCP nebo HTTP, případně z pipeline v Rhai, jejíž volání se zaznamenají i ze shellu.
+`weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a když to nejde, skončí, stejně jako zbylá dvě rozhraní. Na rozdíl od nich se neptá, zda je zapnuté řízení schopností: kdo má shell, spustil by recept i bez weaponu.
 '''

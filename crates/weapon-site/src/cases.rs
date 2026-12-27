@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Map, Value};
 
 use crate::model::{self, Words};
+use crate::paper;
 use crate::project::{s, REPO};
 use crate::topics::{cites, marks, Mark};
 
@@ -59,20 +60,21 @@ const SERVICE_KEYS: [&str; 11] = [
     "status",
     "applications",
 ];
-/// The prose blocks a reader reads, whose marks the renderer turns into links; the ones an entity
-/// does not have are skipped.
-const BLOCKS: [&str; 10] = [
+/// The prose blocks a reader reads before the sections; the ones an entity lacks are skipped.
+const OPENING: [&str; 10] = [
     "abstract",
+    "question",
+    "evidence",
     "situation",
     "context",
     "fits",
     "does_not_fit",
-    "outcome",
-    "boundary",
     "supplies",
     "deliverable",
     "basis",
 ];
+/// The prose blocks after the sections.
+const CLOSING: [&str; 2] = ["boundary", "outcome"];
 
 /// Every use case, application and service by its id, and the works they may cite.
 #[derive(Debug)]
@@ -141,18 +143,15 @@ fn read(list: &[(String, String)], faults: &mut Vec<String>) -> BTreeMap<String,
 
 /// The abstract and every prose block of one entity, as one text, for counting words and marks.
 fn prose(entity: &Value) -> String {
-    let mut out = String::new();
-    for key in BLOCKS {
-        if !entity[key].is_null() {
-            out.push('\n');
-            out.push_str(s(entity, key));
-        }
-    }
-    for section in entity["sections"].as_array().into_iter().flatten() {
-        out.push('\n');
-        out.push_str(s(section, "text"));
-    }
-    out
+    let mut out: Vec<String> = Vec::new();
+    let block = |key: &&str| s(entity, key).to_string();
+    out.extend(OPENING.iter().map(block));
+    let stated = entity["contributions"].as_array().into_iter().flatten();
+    out.extend(stated.filter_map(Value::as_str).map(String::from));
+    let sections = entity["sections"].as_array().into_iter().flatten();
+    out.extend(sections.map(paper::section));
+    out.extend(CLOSING.iter().map(block));
+    out.join("\n")
 }
 
 /// The band a case belongs to: `white` (authorized work), `grey` (at the victim's side) or
@@ -308,6 +307,24 @@ impl Cases {
         }
     }
 
+    /// Every work a use case, an application or a service cites.
+    pub fn cited(&self) -> Vec<String> {
+        let all = self.use_cases.values().chain(self.applications.values());
+        let all = all.chain(self.services.values());
+        all.flat_map(|w| cites(&prose(&w.by_lang[0]))).collect()
+    }
+
+    /// Everything that keeps a use case from being a paper, in either language.
+    pub fn papers(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (id, words) in &self.use_cases {
+            for (i, (lang, _)) in crate::LANGS.iter().enumerate() {
+                out.extend(paper::faults(id, lang, &words.by_lang[i]));
+            }
+        }
+        out
+    }
+
     /// Every family of one language, rendered: marks turned into links and numbered references,
     /// cross-links resolved to their peer's page. An application learns here which services
     /// draw on it, so that side of the link is never typed.
@@ -393,8 +410,10 @@ impl Cases {
                         cited.push(c);
                     }
                 }
+                let floats = paper::floats(&entity, lang);
                 let finish = |text: &str| -> Value {
-                    let mut text = text.replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                    let mut text = paper::referred(text, &floats)
+                        .replace("](src:", &format!("]({REPO}/blob/{commit}/"));
                     for topic in topics {
                         let at = url(&format!("topics/{topic}/"));
                         text = text.replace(&format!("](topic:{topic})"), &format!("]({at})"));
@@ -406,14 +425,30 @@ impl Cases {
                     }
                     json!(text)
                 };
-                for block in BLOCKS {
+                for block in OPENING.into_iter().chain(CLOSING) {
                     if !entity[block].is_null() {
                         entity[block] = finish(s(&entity, block));
                     }
                 }
                 for section in entity["sections"].as_array_mut().into_iter().flatten() {
                     section["text"] = finish(s(section, "text"));
+                    for (float, key) in [
+                        ("figure", "caption"),
+                        ("table", "caption"),
+                        ("table", "body"),
+                    ] {
+                        if section[float][key].is_string() {
+                            section[float][key] = finish(s(&section[float], key));
+                        }
+                    }
                 }
+                let stated = entity
+                    .get_mut("contributions")
+                    .and_then(Value::as_array_mut);
+                for stated in stated.into_iter().flatten() {
+                    *stated = finish(stated.as_str().unwrap_or_default());
+                }
+                paper::numbered(&mut entity, &floats);
                 let words = text.split_whitespace().count();
                 let links: Vec<Value> = entity[key]
                     .as_array()

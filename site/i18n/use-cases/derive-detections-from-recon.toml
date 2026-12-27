@@ -1,8 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id.
-# Structured fields (category, audience, status, capabilities, applications)
-# are plain strings/lists the site type resolves. boundary is REQUIRED and
-# states plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "detection"
 audience = "blue-team"
@@ -10,70 +7,323 @@ status = "partial"
 capabilities = []
 applications = ["purple-team-exercise", "detection-engineering-lab"]
 
-title = { en = "Derive detections from a recon run", cs = "Odvodit detekce z reconnaissance běhu" }
-about = { en = "When an agent uses your own tools, there is no malware to match. weapon's discovery and pipeline runs still leave behavioral signals — who started the tool, what the log shows, when it ran — and this page turns them into a method, not a shipped rule pack.", cs = "Když agent používá vaše vlastní nástroje, není malware, který by šlo poznat. Discovery a pipeline běhy weaponu přesto zanechávají behaviorální signály — kdo nástroj spustil, co ukazuje log, kdy běžel — a tato stránka z nich dělá metodu, ne dodaný balík pravidel." }
+title = { en = "Deriving detections from a recorded reconnaissance run", cs = "Odvození detekcí ze zaznamenaného průzkumného běhu" }
+about = { en = "How to turn the traces of one reconnaissance run into detection rules, and how to tell beforehand whether their alerts will be worth reading.", cs = "Jak ze stop jednoho průzkumného běhu odvodit detekční pravidla a jak předem poznat, zda jejich poplachy bude mít smysl číst." }
+keywords = { en = "detection engineering, living off the land, base rate, false alarms, audit log", cs = "návrh detekcí, zneužití místních nástrojů, základní četnost, plané poplachy, auditní log" }
+
+[abstract]
+en = '''
+An intruder who works with a team's own recipes and scripts brings no file that a signature could match. What remains is the way the tools are driven. This paper gives a procedure that starts from one recorded reconnaissance run, lists the traces it left, discards those the intruder can set at will, and accepts a rule only if its false alarm rate fits a budget computed in advance. We apply the first half to the synthetic lab of this repository. Discovery of eight capabilities left no line in the audit log, so a rule on bursts of discovery, an obvious first idea, cannot be built on that log. We apply the second half to a constructed day of 10,000 tool starts. Two rules joined on the assumption of independence give alerts that are 64 % real; with a plausible dependence between them the share is 4 %.
+'''
+cs = '''
+Útočník, který pracuje s recepty a skripty samotného týmu, s sebou nenese soubor, který by signatura poznala. Zbývá způsob, jakým se nástroje řídí. Text popisuje postup, který vychází z jednoho zaznamenaného průzkumného běhu, vypíše stopy, které běh zanechal, vyřadí ty, jež si útočník může nastavit podle libosti, a pravidlo přijme jen tehdy, když se jeho plané poplachy vejdou do předem spočítaného rozpočtu. První polovinu zkoušíme na syntetické laboratoři z tohoto repozitáře. Zjištění osmi schopností nezanechalo v auditním logu žádný řádek, takže pravidlo na dávky zjišťování, které se nabízí jako první, se na tomto logu postavit nedá. Druhou polovinu zkoušíme na sestaveném dni s 10 000 spuštěními. Spojíme-li dvě pravidla a považujeme je za nezávislá, je skutečných 64 % poplachů. Při uvěřitelné závislosti jsou to 4 %.
+'''
+
+[question]
+en = '''
+Which traces of a reconnaissance run made with trusted local tools can carry a detection rule, and how low must the rule's false alarm rate be before an analyst should be asked to read its alerts?
+'''
+cs = '''
+Které stopy průzkumu vedeného důvěryhodnými místními nástroji unesou detekční pravidlo a jak málo planých poplachů smí pravidlo mít, než jeho výstup dáme číst analytikovi?
+'''
+
+[[contributions]]
+en = "A test that sorts the traces of a run by who sets their value and where they can be observed ([tab:traces])."
+cs = "Zkouška, která stopy běhu třídí podle toho, kdo určuje jejich hodnotu a kde je lze pozorovat ([tab:traces])."
+[[contributions]]
+en = "An acceptance rule that fixes the largest tolerable false alarm rate before a detection is written ([eq:budget])."
+cs = "Přejímací pravidlo, které největší přípustnou míru planých poplachů určí dřív, než detekce vznikne ([eq:budget])."
+[[contributions]]
+en = "A record of what one lab run left in weapon's log, including an obvious rule that the record rules out ([tab:record])."
+cs = "Záznam toho, co jeden laboratorní běh zanechal v logu weaponu, včetně pravidla, které se nabízí a které tento záznam vylučuje ([tab:record])."
+
+[evidence]
+en = '''
+Published studies of detection and alert handling, the source code of weapon at the revision named above, one run of the repository's demonstration script against its synthetic lab, and one constructed numerical example. No production telemetry was used and no field detection rate is reported.
+'''
+cs = '''
+Publikované studie o detekci a práci s poplachy, zdrojový kód weaponu v revizi uvedené výše, jeden běh ukázkového skriptu z repozitáře proti jeho syntetické laboratoři a jeden sestavený číselný příklad. Nepoužili jsme žádnou provozní telemetrii a neuvádíme žádnou úspěšnost detekce z praxe.
+'''
 
 [situation]
 en = '''
-You defend against an adversary that does not bring tools; it uses the ones your team already wrote. The programs are trusted, their files are the usual ones, and a signature has nothing to bite. The failure you guard against is living-off-the-land: discovery and execution carried out by binaries you cannot blocklist. You cannot match the tool, so you must learn to read the behavior around it — and you want those signals derived from an actual recon run, not imagined at a whiteboard.
+A developer's machine holds recipes for deployment, database scripts and remote access helpers. Someone who gains the developer's account can use them immediately. The programs are the ones that run there every day, and their hashes are known and good. Barr-Smith et al. examined more than 31 million Windows malware samples and found the same habit at scale: system binaries already present were used by 9 % of the samples on average and by 26 % of those attributed to advanced persistent threats [@survivalism]. MITRE ATT&CK files the central step, execution through an interpreter, under one technique [@t1059].
+
+Defenders respond by describing behaviour. The usual workflow is to imagine what an intruder would do, write a rule for it and send it to production. Two things go wrong. The rule may refer to an event that no sensor records. Or it fires, correctly, on honest work, and the analysts stop reading it.
+
+Both faults can be found before deployment. The first needs a recorded run in place of an imagined one. The second needs an estimate of how rare the attack is and some arithmetic. The paper joins these two checks into one procedure and shows each on an example that a reader can repeat.
 '''
 cs = '''
-Bráníte se protivníkovi, který nenosí nástroje; používá ty, které váš tým už napsal. Programy jsou důvěryhodné, jejich soubory obvyklé a signatura nemá do čeho kousnout. Selhání, proti kterému se bráníte, je living-off-the-land: discovery a vykonávání prováděné binárkami, které nemůžete dát na blocklist. Nástroj poznat nemůžete, takže se musíte naučit číst chování kolem něj — a chcete ty signály odvozené ze skutečného recon běhu, ne vymyšlené u tabule.
+Na počítači vývojáře leží recepty k nasazení, databázové skripty a pomůcky pro vzdálený přístup. Kdo získá jeho účet, může je hned používat. Jsou to programy, které tam běží každý den, a jejich otisky jsou známé a v pořádku. Barr-Smith a kol. prozkoumali přes 31 milionů vzorků malwaru pro Windows a našli tentýž zvyk ve velkém: systémové programy, které už na stroji byly, používalo v průměru 9 % vzorků a 26 % vzorků připisovaných pokročilým trvalým hrozbám [@survivalism]. Ústřední krok, tedy vykonávání přes interpret, vede MITRE ATT&CK jako jednu techniku [@t1059].
+
+Obránci na to odpovídají popisem chování. Obvykle si představí, co by útočník dělal, napíšou na to pravidlo a pošlou ho do provozu. Pokazit se mohou dvě věci. Pravidlo se může opírat o událost, kterou žádný senzor nezaznamenává. Nebo se správně ozve na poctivou práci a analytici ho přestanou číst.
+
+Obě vady se dají najít před nasazením. Na první je potřeba zaznamenaný běh místo představy. Na druhou odhad, jak vzácný útok je, a trochu počítání. Text obě kontroly spojuje do jednoho postupu a každou ukazuje na příkladu, který si čtenář může zopakovat.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-You run a [discovery and pipeline](topic:rhai-pipelines) pass against the synthetic lab and read off the signals it leaves. The first and strongest is the parent process: developer tools started by a network listener or an [MCP broker](topic:mcp-server) rather than a shell or an editor [@t1059]. Then weapon's own [audit log](topic:audit-log) — a burst of discover or exec lines no human could type, at an off-hours time, or a loopback listener this host has never run before. Each signal is signature-independent: it keys on how the work was driven, not on which file ran.
+**Rare events.** Axelsson applied Bayes' theorem to intrusion detection and showed that, under reasonable assumptions, the false alarm rate limits what a detector is worth, because attacks are a tiny share of what it examines [@axelsson]. Our acceptance rule is his argument solved for the rate.
+
+**What false alarms are.** Alahmadi et al. asked practitioners in security operations centres and found that most alarms counted as false are benign triggers: the rule matched what it describes, and the behaviour was legitimate [@soc-alarms]. Julisch reported that a few dozen persistent root causes account for over 90 % of the alarms of an intrusion detection system [@julisch]. Together these findings say that a baseline should be examined by cause as well as counted.
+
+**Context.** NoDoze scores an alert by how unusual its chain of causing events is [@nodoze]. The parent process used below is the shortest such chain, one step long.
+
+**Rules under pressure.** Uetz et al. analysed widespread rules for security event management and found that almost half could be evaded easily [@siem-evasion]. This is why the procedure asks, for each trace, who sets its value.
+
+**Decoys.** Honeywords are false passwords stored beside the real one; an attempt to use one raises an alarm [@honeywords]. The same idea works for any object without a legitimate use.
 '''
 cs = '''
-Spustíte [discovery a pipeline](topic:rhai-pipelines) proti syntetické laboratoři a odečtete signály, které zanechá. Prvním a nejsilnějším je rodičovský proces: vývojářské nástroje spuštěné síťovým posluchačem nebo [MCP brokerem](topic:mcp-server), ne shellem či editorem [@t1059]. Pak vlastní [auditní log](topic:audit-log) weaponu — dávka řádků discover nebo exec, kterou by člověk nenapsal, v neobvyklou hodinu, nebo loopback posluchač, který tento stroj nikdy předtím neběžel. Každý signál je nezávislý na signatuře: klíčuje podle toho, co práci řídilo, ne podle toho, který soubor běžel.
+**Vzácné jevy.** Axelsson použil na detekci průniků Bayesovu větu a ukázal, že za rozumných předpokladů omezuje cenu detektoru míra planých poplachů, protože útoky tvoří nepatrný díl toho, co detektor posuzuje [@axelsson]. Naše přejímací pravidlo je jeho úvaha vyřešená pro tuto míru.
+
+**Čím plané poplachy jsou.** Alahmadi a kol. se ptali lidí z bezpečnostních dohledových center a zjistili, že většina poplachů počítaných za plané má neškodnou příčinu: pravidlo našlo, co popisuje, a chování bylo oprávněné [@soc-alarms]. Julisch uvedl, že několik desítek trvalých příčin vyvolává přes 90 % poplachů systému pro detekci průniků [@julisch]. Z obojího plyne, že běžný provoz je třeba rozebrat podle příčin, a ne jen spočítat.
+
+**Souvislosti.** NoDoze hodnotí poplach podle toho, jak neobvyklý je řetězec událostí, které k němu vedly [@nodoze]. Rodičovský proces, se kterým pracujeme níže, je nejkratší takový řetězec, má jediný článek.
+
+**Pravidla pod tlakem.** Uetz a kol. rozebrali rozšířená pravidla pro správu bezpečnostních událostí a zjistili, že téměř polovinu lze snadno obejít [@siem-evasion]. Proto se náš postup u každé stopy ptá, kdo její hodnotu určuje.
+
+**Návnady.** Honeywords jsou falešná hesla uložená vedle pravého a pokus některé použít spustí poplach [@honeywords]. Stejná myšlenka funguje u každého předmětu, který nemá oprávněné použití.
+'''
+
+[[sections]]
+id = "traces"
+role = "model"
+title = { en = "What a run exposes", cs = "Co běh prozradí" }
+[sections.text]
+en = '''
+The intruder has the developer's account without administrator rights and drives the workspace through a server process, by hand or with an agent. We assume that host telemetry (process starts and their parents) is collected outside the reach of that account. weapon's own log is not: it is a file that the same user can write.
+
+A trace is useful for detection if two conditions hold. Some sensor records it, and the intruder cannot choose its value freely without giving up the convenience that made the method attractive. [tab:traces] applies both conditions to six traces.
+
+The parent process passes, with a reservation. To change it, the intruder must abandon the server that does the work or rename it. A renamed server defeats a rule that lists names of suspects. It does not defeat a rule that lists the expected parents and reports every other one, but that rule needs a longer baseline.
+'''
+cs = '''
+Útočník má účet vývojáře bez práv správce a pracovní prostor řídí přes proces serveru, ručně nebo pomocí agenta. Předpokládáme, že telemetrie stroje, tedy spuštění procesů a jejich rodiče, se sbírá mimo dosah tohoto účtu. Pro vlastní log weaponu to neplatí: je to soubor, do kterého může týž uživatel zapisovat.
+
+Stopa se k detekci hodí, splňuje-li dvě podmínky. Zaznamenává ji nějaký senzor a útočník si její hodnotu nemůže volit libovolně, aniž by přišel o pohodlí, kvůli kterému si tento způsob vybral. [tab:traces] obě podmínky prověřuje u šesti stop.
+
+Rodičovský proces obstojí, ale s výhradou. Kdo ho chce změnit, musí opustit server, který za něj pracuje, nebo ho přejmenovat. Přejmenovaný server překoná pravidlo se seznamem podezřelých jmen. Nepřekoná pravidlo, které vyjmenuje očekávané rodiče a ohlásí každého jiného. To však potřebuje delší měření běžného provozu.
+'''
+[sections.table]
+caption = { en = "Six traces of a run, tested for who controls them and who records them", cs = "Šest stop běhu podle toho, kdo je ovládá a kdo je zaznamená" }
+[sections.table.body]
+en = '''
+| Trace | Set by | Recorded by | Verdict |
+|---|---|---|---|
+| Program name and hash | the team that wrote the tool | host telemetry | no difference from honest work |
+| Arguments | the intruder | host telemetry, weapon's log | easily varied |
+| Parent process | the way the tool is driven | host telemetry | usable, costly to change |
+| Pace of starts | the intruder's patience | host telemetry, weapon's log | usable, slowed at a price |
+| Time of day | the intruder | every sensor | weak on its own |
+| Use of a decoy | the defender who placed it | the decoy itself | usable, very few false alarms |
+'''
+cs = '''
+| Stopa | Kdo ji určuje | Kdo ji zaznamená | Závěr |
+|---|---|---|---|
+| Jméno a otisk programu | tým, který nástroj napsal | telemetrie stroje | od poctivé práce se neliší |
+| Argumenty | útočník | telemetrie stroje, log weaponu | snadno se obmění |
+| Rodičovský proces | způsob, jakým se nástroj řídí | telemetrie stroje | použitelná, změna něco stojí |
+| Tempo spouštění | trpělivost útočníka | telemetrie stroje, log weaponu | použitelná, zpomalení má cenu |
+| Denní doba | útočník | každý senzor | sama o sobě slabá |
+| Použití návnady | obránce, který ji nastražil | sama návnada | použitelná, minimum planých poplachů |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Derivation procedure", cs = "Postup odvození" }
+[sections.text]
+en = '''
+The procedure in [fig:procedure] has six steps.
+
+1. **Record.** Run the reconnaissance once in a lab that contains nothing else, with every sensor on. The repository's [script](src:demo/e2e.sh) does this for weapon: it generates the lab, discovers its capabilities and runs two [pipelines](topic:rhai-pipelines).
+2. **List.** Write down what each sensor recorded. An expected event with no record is a result, and it goes on the list as a gap.
+3. **Test control.** Drop every trace whose value the intruder can choose at no cost, following [tab:traces].
+4. **Measure the baseline.** Count how often each remaining trace occurs in ordinary work, over a period that includes a release and a weekend. Group the hits by cause.
+5. **Join.** Where one trace is too common, require two. Measure how often they occur together in the baseline. Do not multiply their rates.
+6. **Accept or refuse.** Compare the measured rate with the budget from the next section. A refused rule may still serve as context for another alert.
+
+The order matters. A rule tested only against the run it was derived from always succeeds, so step 4 is where a rule can fail.
+'''
+cs = '''
+Postup na [fig:procedure] má šest kroků.
+
+1. **Zaznamenat.** Průzkum jednou spustíme v laboratoři, kde není nic jiného, a zapneme všechny senzory. Pro weapon to dělá [skript z repozitáře](src:demo/e2e.sh): vytvoří laboratoř, zjistí její schopnosti a spustí dvě [pipeline](topic:rhai-pipelines).
+2. **Vypsat.** Zapíšeme, co který senzor zaznamenal. Očekávaná událost bez záznamu je také výsledek a do seznamu patří jako mezera.
+3. **Prověřit ovládání.** Podle [tab:traces] vyřadíme každou stopu, jejíž hodnotu si útočník volí zadarmo.
+4. **Změřit běžný provoz.** Spočítáme, jak často se zbylé stopy objevují při obyčejné práci, a to za dobu, do které spadá vydání nové verze i víkend. Zásahy roztřídíme podle příčin.
+5. **Spojit.** Kde je jedna stopa příliš častá, vyžadujeme dvě. Změříme, jak často se v běžném provozu sejdou. Jejich míry nenásobíme.
+6. **Přijmout, nebo odmítnout.** Změřenou míru porovnáme s rozpočtem z další kapitoly. Odmítnuté pravidlo může dál sloužit jako souvislost k jinému poplachu.
+
+Na pořadí záleží. Pravidlo zkoušené jen na běhu, ze kterého vzniklo, uspěje vždycky. Selhat může až ve čtvrtém kroku.
+'''
+[sections.figure]
+caption = { en = "From a recorded run to an accepted or refused rule", cs = "Od zaznamenaného běhu k přijatému, nebo odmítnutému pravidlu" }
+nodes = [
+  { id = "run", kind = "offense", label = { en = "Recorded run", cs = "Zaznamenaný běh" } },
+  { id = "list", kind = "core", label = { en = "List of traces", cs = "Seznam stop" } },
+  { id = "gap", kind = "surface", label = { en = "Sensor gaps", cs = "Mezery senzorů" } },
+  { id = "control", kind = "core", label = { en = "Control test", cs = "Zkouška ovládání" } },
+  { id = "baseline", kind = "peer", label = { en = "Ordinary work", cs = "Běžná práce" } },
+  { id = "join", kind = "core", label = { en = "Joined rule", cs = "Spojené pravidlo" } },
+  { id = "budget", kind = "defense", label = { en = "Alarm budget", cs = "Rozpočet poplachů" } },
+  { id = "accept", kind = "defense", label = { en = "Accepted rule", cs = "Přijaté pravidlo" } },
+  { id = "context", kind = "surface", label = { en = "Context only", cs = "Jen souvislost" } },
+]
+edges = [
+  ["run", "list", "offense"],
+  ["list", "gap", "surface"],
+  ["list", "control", "default"],
+  ["control", "join", "default"],
+  ["baseline", "join", "peer"],
+  ["join", "budget", "default"],
+  ["budget", "accept", "defense"],
+  ["budget", "context", "surface"],
+]
+
+[[sections]]
+id = "budget"
+role = "method"
+title = { en = "The alarm budget", cs = "Rozpočet poplachů" }
+formula = "π = p·h / (p·h + (1 − p)·f) ,     f ≤ p·h·(1 − π) / ((1 − p)·π)"
+[sections.text]
+en = '''
+Let *p* be the share of tool starts driven by an intruder, *h* the share of those that the rule reports and *f* the share of honest starts it reports. Then π, the share of alerts that are real, is given by the left side of [eq:budget]; this is the quantity Axelsson calls the Bayesian detection rate [@axelsson]. The right side solves it for *f*. The team chooses the π it is willing to work with, and the formula returns the largest false alarm rate that a rule may have.
+
+For a rule that joins two conditions, *f* is the rate at which honest work satisfies both. If the conditions were independent it would be the product of the two rates. Nothing guarantees that. It can be as high as the smaller of the two, when every honest start that meets the rarer condition also meets the other. The correct value has to be measured, and until then the upper bound is the safe one to plan with.
+'''
+cs = '''
+Ať *p* je podíl spuštění, která řídí útočník, *h* podíl těch, která pravidlo ohlásí, a *f* podíl poctivých spuštění, která ohlásí také. Podíl skutečných poplachů π pak udává levá strana [eq:budget]. Axelsson této veličině říká bayesovská míra detekce [@axelsson]. Pravá strana ji řeší pro *f*. Tým si zvolí π, se kterým je ochoten pracovat, a vzorec vrátí největší míru planých poplachů, jakou pravidlo smí mít.
+
+U pravidla, které spojuje dvě podmínky, je *f* míra, s jakou poctivá práce splní obě. Kdyby byly nezávislé, šlo by o součin obou měr. To ale nic nezaručuje. Může být až tak vysoká jako menší z nich, totiž když každé poctivé spuštění, které splní vzácnější podmínku, splní i tu druhou. Správnou hodnotu je třeba změřit a do té doby je bezpečné počítat s horní mezí.
+'''
+
+[[sections]]
+id = "record"
+role = "evaluation"
+title = { en = "What the lab run left behind", cs = "Co zanechal laboratorní běh" }
+[sections.text]
+en = '''
+We ran the demonstration script at this revision and read the [audit log](topic:audit-log) it produced. [tab:record] gives the result. The log holds seven lines, all from the pipelines, of which four are invocations. Those four span 25 ms from first to last, a pace that no person types.
+
+The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and does not record reading, and the repository's own test vectors [state the same](src:tests/lab-vectors.json): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
+
+The single trace of the reconnaissance itself is a line that the recon script wrote voluntarily through `log`. An intruder would leave that call out.
+'''
+cs = '''
+V této revizi jsme spustili ukázkový skript a přečetli [auditní log](topic:audit-log), který vznikl. Výsledek je v [tab:record]. Log má sedm řádků, všechny z pipeline, a čtyři z nich jsou volání. Od prvního k poslednímu uplynulo 25 ms, a tak rychle nikdo nepíše.
+
+Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání, čtení ne, a [říkají to i zkušební vektory](src:tests/lab-vectors.json) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
+
+Jedinou stopou samotného průzkumu je řádek, který průzkumný skript zapsal dobrovolně funkcí `log`. Útočník by toto volání vynechal.
+'''
+[sections.table]
+caption = { en = "Lines written to weapon's audit log during one run of the demonstration", cs = "Řádky zapsané do auditního logu weaponu při jednom běhu ukázky" }
+[sections.table.body]
+en = '''
+| Step of the run | What it did | Lines | Rule it can support |
+|---|---|---:|---|
+| Discovery | read files, found 8 capabilities | 0 | none on this log |
+| Listing | printed the 8 capabilities | 0 | none on this log |
+| Recon pipeline | counted them and logged a message | 1 | none, the message is optional |
+| Pivot pipeline, messages | logged its start and its end | 2 | none, the messages are optional |
+| Pivot pipeline, calls | invoked 4 simulated recipes and scripts | 4 | pace of calls, unusual capability |
+'''
+cs = '''
+| Krok běhu | Co udělal | Řádků | Jaké pravidlo unese |
+|---|---|---:|---|
+| Zjišťování | četlo soubory, našlo 8 schopností | 0 | na tomto logu žádné |
+| Výpis | vypsal těch 8 schopností | 0 | na tomto logu žádné |
+| Průzkumná pipeline | spočítala je a zapsala zprávu | 1 | žádné, zpráva je dobrovolná |
+| Pivotní pipeline, zprávy | zapsala svůj začátek a konec | 2 | žádné, zprávy jsou dobrovolné |
+| Pivotní pipeline, volání | spustila 4 simulované recepty a skripty | 4 | tempo volání, neobvyklá schopnost |
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Worked example: joining two rules", cs = "Vypočtený příklad: spojení dvou pravidel" }
+[sections.text]
+en = '''
+[tab:example] applies [eq:budget] to a constructed day with 10,000 tool starts, of which 5 are driven by an intruder. The parent rule catches 90 % of them and reports 2 % of honest starts. The pace rule catches 80 % and reports 1 %. Neither is usable: about 2 % and 4 % of their alerts are real. A perfect *h* would not save the parent rule, which would move from 2.2 % to 2.4 %.
+
+If the team wants every second alert to be real, a rule with *h* = 0.9 may report at most 0.045 % of honest starts. Joining the two rules under independence appears to reach this: 0.02 %, with 64 % of alerts real. The two conditions are related, however. A build system starts many tools quickly and starts them from a parent that is no shell. If 40 % of the honest starts that satisfy the parent rule also satisfy the pace rule, the joint rate is 0.8 %, and only 4 % of alerts are real. The rule text is identical in both rows. The difference lies in a number that only the baseline can supply.
+
+The decoy catches fewer attacks and wins on the other side, because hardly anything honest touches it.
+'''
+cs = '''
+[tab:example] dosazuje do [eq:budget] sestavený den s 10 000 spuštěními, z nichž 5 řídí útočník. Pravidlo rodiče jich zachytí 90 % a ohlásí 2 % poctivých spuštění. Pravidlo tempa zachytí 80 % a ohlásí 1 %. Samo není použitelné ani jedno: skutečná jsou asi 2 % a 4 % poplachů. Pravidlu rodiče by nepomohlo ani dokonalé *h*, z 2,2 % by se dostalo na 2,4 %.
+
+Chce-li tým, aby byl skutečný každý druhý poplach, smí pravidlo s *h* = 0,9 ohlásit nejvýš 0,045 % poctivých spuštění. Spojení obou pravidel tuto mez při nezávislosti zdánlivě splní: 0,02 % a 64 % skutečných poplachů. Obě podmínky spolu ale souvisejí. Sestavovací systém spouští mnoho nástrojů rychle za sebou a jejich rodičem není shell. Pokud 40 % poctivých spuštění, která splní pravidlo rodiče, splní i pravidlo tempa, je společná míra 0,8 % a skutečná jsou jen 4 % poplachů. Text pravidla je v obou řádcích stejný. Rozdíl je v čísle, které může dodat jen měření běžného provozu.
+
+Návnada zachytí méně útoků a vyhrává na druhé straně, protože poctivá práce na ni téměř nesahá.
+'''
+[sections.table]
+caption = { en = "Constructed day: 10,000 starts, 5 of them driven by an intruder", cs = "Sestavený den: 10 000 spuštění, z toho 5 řídí útočník" }
+[sections.table.body]
+en = '''
+| Rule | h | f | False alerts | Real alerts | Share real |
+|---|---:|---:|---:|---:|---:|
+| Parent process | 0.90 | 2 % | 199.9 | 4.5 | 2.2 % |
+| Pace of starts | 0.80 | 1 % | 100.0 | 4.0 | 3.8 % |
+| Both, assumed independent | 0.72 | 0.02 % | 2.0 | 3.6 | 64.3 % |
+| Both, 40 % overlap | 0.72 | 0.8 % | 80.0 | 3.6 | 4.3 % |
+| Decoy | 0.30 | 0.001 % | 0.1 | 1.5 | 93.8 % |
+'''
+cs = '''
+| Pravidlo | h | f | Plané poplachy | Skutečné poplachy | Podíl skutečných |
+|---|---:|---:|---:|---:|---:|
+| Rodičovský proces | 0,90 | 2 % | 199,9 | 4,5 | 2,2 % |
+| Tempo spouštění | 0,80 | 1 % | 100,0 | 4,0 | 3,8 % |
+| Obě, při nezávislosti | 0,72 | 0,02 % | 2,0 | 3,6 | 64,3 % |
+| Obě, překryv 40 % | 0,72 | 0,8 % | 80,0 | 3,6 | 4,3 % |
+| Návnada | 0,30 | 0,001 % | 0,1 | 1,5 | 93,8 % |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The gap is the more useful result.** Finding that discovery leaves no line costs one run and one look at a file. The same fact found during an investigation costs the investigation. Refused calls are missing from the log as well, which is a second gap of the same kind.
+
+**Dependence can be reduced by choosing the conditions.** Parent and pace share a cause, the build system. Parent and decoy do not. A pair of conditions with different honest causes is worth more than a pair with better individual rates, and grouping the baseline by cause [@julisch] shows which pairs those are.
+
+**Threats to validity.** The value of *p* is unknown in practice. We treat it as a planning assumption and suggest repeating the calculation for a value ten times smaller, which makes the budget about ten times stricter. The unit of counting also matters: a rule evaluated per session has a different *p* and *f* from one evaluated per start. The 40 % overlap was chosen to show the mechanism and is no estimate. Finally, the lab run is one run of a script written by the authors of the tool, so it shows what weapon records and does not show how an intruder behaves.
+'''
+cs = '''
+**Užitečnější výsledek je ta mezera.** Zjistit, že průzkum schopností nezanechá řádek, stojí jeden běh a jeden pohled do souboru. Zjistit totéž při vyšetřování stojí celé vyšetřování. V logu chybějí i odmítnutá volání, což je druhá mezera téhož druhu.
+
+**Závislost lze zmenšit volbou podmínek.** Rodič a tempo mají společnou příčinu, sestavovací systém. Rodič a návnada ji nemají. Dvojice podmínek s různými poctivými příčinami má větší cenu než dvojice s lepšími jednotlivými mírami. Které to jsou, ukáže roztřídění běžného provozu podle příčin [@julisch].
+
+**Co ohrožuje platnost.** Hodnotu *p* v praxi nikdo nezná. Bereme ji jako předpoklad pro plánování a doporučujeme výpočet zopakovat s hodnotou desetkrát menší, čímž se rozpočet zpřísní asi desetkrát. Záleží i na jednotce počítání: pravidlo vyhodnocované po relacích má jiné *p* a *f* než pravidlo vyhodnocované po spuštěních. Překryv 40 % jsme zvolili, aby byl mechanismus vidět, odhad to není. A konečně laboratorní běh je jediný běh skriptu, který napsali autoři nástroje. Ukazuje, co weapon zaznamená, a neukazuje, jak se chová útočník.
 '''
 
 [boundary]
 en = '''
-weapon does the recon run and emits the raw material: the behavioral probes the repository ships and the [audit log](topic:audit-log) lines the run writes. It does **not** ship a SIEM or Sigma rule pack. The [probes in the repository](src:demo/detect/weapon-lotl.bt) are a starting point to be fitted to one environment — their parent-process list matches honest build tools too, and an attacker who renames the server is not in the list at all. The audit log is not fail-closed: a refused attempt is unlogged (finding F5), so a detection built on it sees what ran, not what was blocked. Treat the output as a method and a demonstrated step, and tune the false-alarm rate against your own base rate before you trust an alert [@axelsson].
+The status of this case is *partial*. weapon performs the run, bounds it and writes the log. It does not collect process telemetry, measure a baseline or evaluate rules; host sensors and an analyst do. The repository contains [example probes](src:demo/detect/README.md) for Linux and Windows, which are starting points to adapt. They are not a maintained rule pack. One of them, the [pipeline for alerts on the log](src:demo/detect/audit-alert.rhai), counts capabilities and writes a message; reading the log is left to whoever extends it.
+
+The log omits refused calls (finding F5 of the working paper), so a rule built on it cannot see repeated failed attempts. It is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
 '''
 cs = '''
-weapon provede recon běh a vydá surovinu: behaviorální sondy, které repozitář dodává, a řádky [auditního logu](topic:audit-log), které běh zapíše. **Nedodává** balík pravidel pro SIEM ani Sigma. [Sondy v repozitáři](src:demo/detect/weapon-lotl.bt) jsou výchozí bod k přizpůsobení jednomu prostředí — jejich seznam rodičovských procesů vyhoví i poctivým sestavovacím nástrojům a útočník, který server přejmenuje, v seznamu vůbec není. Auditní log není fail-closed: odmítnutý pokus zůstane nezapsaný (nález F5), takže detekce postavená na něm vidí, co běželo, ne co bylo zablokováno. Berte výstup jako metodu a předvedený krok a dolaďte míru planých poplachů proti vlastní základní četnosti, než poplachu uvěříte [@axelsson].
+Stav tohoto případu je *zčásti*. weapon provede běh, drží ho v mezích a píše log. Nesbírá telemetrii procesů, neměří běžný provoz a nevyhodnocuje pravidla, to dělají senzory stroje a analytik. Repozitář obsahuje [ukázkové sondy](src:demo/detect/README.md) pro Linux a Windows, které jsou výchozím bodem k úpravám. Udržovaný balík pravidel to není. Jedna z nich, [pipeline pro poplachy nad logem](src:demo/detect/audit-alert.rhai), jen spočítá schopnosti a zapíše zprávu. Samotné čtení logu nechává na tom, kdo ji rozšíří.
+
+V logu chybějí odmítnutá volání (nález F5 pracovního článku), takže pravidlo nad ním opakované neúspěšné pokusy neuvidí. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Signature-based detection assumes a file worth matching. An agent abusing a team's own recipes gives it none. This page derives the signals that survive that assumption from a real recon run: it puts the parent process first because it is the one fact an attacker rarely controls, then adds the log-level and timing signals that combine into a rare false alarm. It is explicit about what is content and what is product — the detections are the paper's method and the demo's step, not a rule pack you install. The honest version of this capability is a repeatable derivation whose false-alarm rate you measure, not a promise that the alerts are ready.
-'''
-cs = '''
-Detekce podle signatur předpokládá soubor, který stojí za rozpoznání. Agent zneužívající vlastní recepty týmu žádný nedá. Tato stránka odvozuje z reálného recon běhu signály, které tento předpoklad přežijí: dává rodičovský proces na první místo, protože je to jediný fakt, který útočník málokdy ovládá, a pak přidává signály na úrovni logu a časování, které se složí do vzácného planého poplachu. Je výslovně jasné, co je obsah a co produkt — detekce jsou metoda paperu a krok dema, ne balík pravidel, který nainstalujete. Poctivá verze této schopnosti je opakovatelná derivace, jejíž míru planých poplachů měříte, ne slib, že poplachy jsou hotové.
-'''
+One recorded run is enough to find out which detections cannot work, because their event is never written. It is never enough to show that a detection works, since that depends on ordinary work the run does not contain. The procedure keeps these two questions apart and gives each its own evidence. In the lab it removed a rule that would have been the first to come to mind. In the constructed example it showed that a joint rule can be worth 64 % or 4 % depending on one unmeasured number.
 
-[[sections]]
-id = "parent-first"
-title = { en = "The parent process comes first", cs = "Rodičovský proces na prvním místě" }
-[sections.text]
-en = '''
-A developer starts a build tool from a shell in a terminal or from an editor. An agent starts the same tool through a server process. The program is identical; its parent is not, and the parent is the one thing the adversary did not choose. The repository's [Linux probe](src:demo/detect/weapon-lotl.bt) reports a program start whose caller is a listener or broker rather than an interactive shell. Put this signal first because it survives renaming the recipes and swapping the payload: it watches the shape of the invocation, not its contents [@t1059]. Its weakness is also plain — build systems spawn shells all day, so this alone over-reports and must be joined with something rarer.
+The next step is to measure that number: the overlap of parent and pace on development machines during a release week, published together with the causes behind the hits.
 '''
 cs = '''
-Vývojář spouští sestavovací nástroj ze shellu v terminálu nebo z editoru. Agent spouští týž nástroj přes proces serveru. Program je totožný; jeho rodič ne a rodič je to jediné, co si protivník nevybral. [Sonda pro Linux](src:demo/detect/weapon-lotl.bt) z repozitáře ohlásí spuštění programu, jehož volajícím je posluchač nebo broker, ne interaktivní shell. Dejte tento signál na první místo, protože přežije přejmenování receptů i výměnu payloadu: sleduje tvar volání, ne jeho obsah [@t1059]. Jeho slabina je také zřejmá — sestavovací systémy spouštějí shelly celý den, takže sám o sobě přehání a musí se spojit s něčím vzácnějším.
-'''
+Jeden zaznamenaný běh stačí ke zjištění, které detekce fungovat nemohou, protože se jejich událost nikam nezapíše. Nikdy nestačí k důkazu, že detekce funguje, protože to závisí na běžné práci, a ta v běhu není. Postup drží obě otázky odděleně a každé dává vlastní důkaz. V laboratoři vyřadil pravidlo, které by každého napadlo jako první. V sestaveném příkladu ukázal, že spojené pravidlo může dávat 64 %, nebo 4 % skutečných poplachů podle jednoho nezměřeného čísla.
 
-[[sections]]
-id = "log-and-timing"
-title = { en = "What the log and the clock add", cs = "Co přidá log a hodiny" }
-[sections.text]
-en = '''
-weapon's [append-only audit log](topic:audit-log) carries signals the host rarely produces in normal work. A discover burst — many capability reads in a span no person could type — is one; an `exec` or `rhai.sh` line is another, rare enough that it is worth an alert on its own [@jsonl]. Add orthogonal facts the run exposes: an off-hours timestamp, and a loopback listener bound on a port this machine has never served before, which points at the [MCP or HTTP surface](topic:mcp-server) the agent reached through [@t1046]. The value is in combination: a rare false alarm is easier to reach by joining a few independent signals than by polishing one rule, and the log gives you several that are cheap to join.
-'''
-cs = '''
-[Append-only auditní log](topic:audit-log) weaponu nese signály, které host při běžné práci málokdy vytvoří. Dávka discover — mnoho čtení schopností v rozpětí, které by člověk nenapsal — je jeden; řádek `exec` nebo `rhai.sh` je druhý, dost vzácný, aby stál za poplach sám o sobě [@jsonl]. Přidejte ortogonální fakta, která běh odhalí: časové razítko mimo pracovní dobu a loopback posluchač na portu, který tento stroj nikdy předtím neposkytoval a který ukazuje na [MCP nebo HTTP povrch](topic:mcp-server), kterým agent prošel [@t1046]. Hodnota je v kombinaci: vzácného planého poplachu se snáz dosáhne spojením několika nezávislých signálů než leštěním jednoho pravidla, a log vám jich dá několik, které se spojí levně.
-'''
-
-[[sections]]
-id = "method-not-pack"
-title = { en = "A method, not a rule pack", cs = "Metoda, ne balík pravidel" }
-[sections.text]
-en = '''
-Say plainly what this is. The signals above are a derivation and a [demonstrated detection step](src:demo/detect/README.md), not a shipped detection pack you drop into a SIEM. The probes are fitted to one host and the paper says so. Two honest limits ride along. First, the audit log records what ran, not what was refused (finding F5), so a detection built on it is blind to blocked attempts. Second, a rule that catches nine attacks in ten can still be unusable: when attacks are rare, the alert stream is dominated by the false-alarm rate, so you must measure that rate on your own traffic before the output is worth acting on [@axelsson]. Derive the signals here; own the tuning in your environment.
-'''
-cs = '''
-Řekněme jasně, co to je. Signály výše jsou derivace a [předvedený detekční krok](src:demo/detect/README.md), ne dodaný detekční balík, který hodíte do SIEMu. Sondy jsou přizpůsobené jednomu hostu a paper to říká. Jedou s tím dva poctivé limity. Zaprvé, auditní log zaznamenává, co běželo, ne co bylo odmítnuto (nález F5), takže detekce na něm postavená je slepá k zablokovaným pokusům. Zadruhé, pravidlo, které zachytí devět útoků z deseti, může být přesto nepoužitelné: když jsou útoky vzácné, proud poplachů ovládá míra planých poplachů, takže ji musíte změřit na vlastním provozu, než bude výstup stát za jednání [@axelsson]. Signály odvoďte tady; ladění si vezměte na starost ve svém prostředí.
+Dalším krokem je toto číslo změřit, tedy překryv rodiče a tempa na vývojářských strojích v týdnu, kdy se vydává nová verze, a zveřejnit ho i s příčinami zásahů.
 '''

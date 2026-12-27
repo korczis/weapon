@@ -4,10 +4,10 @@ title = { en = "The audit log: one record for both sides", cs = "Auditní log: j
 about = { en = "What weapon writes down about a call, what leaves no trace, and what an append-only file can and cannot prove to someone who investigates later.", cs = "Co si weapon o volání zapíše, co po sobě nezanechá stopu a co může soubor, do něhož se jen připisuje, později dokázat vyšetřovateli." }
 [abstract]
 en = '''
-In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation that comes over MCP or HTTP. The page describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word “audit” suggests.
+In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation, whichever surface it comes from. The page describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word “audit” suggests.
 '''
 cs = '''
-Při cvičení purple teamu si útočníci a obránci porovnávají poznámky a porovnání je jen tak dobré, jak dobré jsou poznámky. weapon připíše řádek za každé volání, které přijde přes MCP nebo HTTP. Stránka záznam popisuje, vyjmenovává akce, které žádný nezanechají, a ptá se, jakou má soubor cenu jako důkaz. Je menší, než slovo „audit“ napovídá.
+Při cvičení purple teamu si útočníci a obránci porovnávají poznámky a porovnání je jen tak dobré, jak dobré jsou poznámky. weapon připíše řádek za každé volání, ať přijde kterýmkoli rozhraním. Stránka záznam popisuje, vyjmenovává akce, které žádný nezanechají, a ptá se, jakou má soubor cenu jako důkaz. Je menší, než slovo „audit“ napovídá.
 '''
 [[sections]]
 id = "record"
@@ -44,7 +44,6 @@ The lab above lets you find the silent actions:
 
 - a refused command, with a wrong token or with exec off. Repeated guessing at the [exec gate](topic:exec-gate) is therefore invisible here;
 - reading: listing, describing and [discovering](topic:read-only-discovery);
-- `weapon invoke` from the [command line](topic:command-line);
 - the text of a [script](topic:rhai-pipelines). Its calls are recorded one by one, the script is not.
 
 The first matters most. Failed attempts are among the events that guides to log management tell you to keep [@nist-logs], and the paper lists their absence as finding F5.
@@ -54,7 +53,6 @@ Laboratoř výše vám dovolí tiché akce najít:
 
 - odmítnutý příkaz, se špatným tokenem nebo s vypnutým režimem exec. Opakované hádání u [brány exec](topic:exec-gate) tu proto není vidět;
 - čtení: výpis, popis a [zjišťování](topic:read-only-discovery);
-- `weapon invoke` z [příkazové řádky](topic:command-line);
 - text [skriptu](topic:rhai-pipelines). Jeho volání se zaznamenají jedno po druhém, skript samotný ne.
 
 Nejdůležitější je první bod. Neúspěšné pokusy patří k událostem, které příručky ke správě logů radí uchovávat [@nist-logs], a článek jejich absenci uvádí jako nález F5.
@@ -79,12 +77,12 @@ id = "failure"
 title = { en = "When the write fails", cs = "Když zápis selže" }
 [sections.text]
 en = '''
-If the line cannot be written, for example on a full disk, weapon warns on standard error and carries on. The tool stays available and the record has a hole. The opposite choice, to refuse the call, would be right for exec, where an unrecorded command is worse than no command.
+If the line cannot be written, for example on a full disk, weapon refuses the call: `invoke`, `exec` and the calls of a script stop with an error, from the [command line](topic:command-line) as well. An unrecorded command is worse than no command. The price is availability: whoever can fill the disk can stop the tool. Lines that only describe, such as a message a script logs, are treated differently: weapon warns on standard error and carries on.
 
 Remember also that arguments are stored as they came. A password given as an argument is then a password in a file. The log feeds [detection](topic:purple-team-detection), so treat it with the same care as the systems it describes.
 '''
 cs = '''
-Když řádek nejde zapsat, třeba na plný disk, weapon upozorní na chybovém výstupu a pokračuje. Nástroj zůstane dostupný a v záznamu je díra. Opačná volba, volání odmítnout, by byla správná u režimu exec, kde je nezaznamenaný příkaz horší než žádný.
+Když řádek nejde zapsat, třeba na plný disk, weapon volání odmítne: `invoke`, `exec` i volání ze skriptu skončí chybou, a to i z [příkazové řádky](topic:command-line). Nezaznamenaný příkaz je horší než žádný. Platí se za to dostupností: kdo dokáže zaplnit disk, dokáže nástroj zastavit. S řádky, které jen popisují, třeba se zprávou, kterou si loguje skript, se zachází jinak: weapon upozorní na chybovém výstupu a pokračuje.
 
 Pamatujte také, že se argumenty ukládají tak, jak přišly. Heslo předané jako argument je pak heslem v souboru. Log slouží [detekci](topic:purple-team-detection), zacházejte s ním proto stejně opatrně jako se systémy, které popisuje.
 '''

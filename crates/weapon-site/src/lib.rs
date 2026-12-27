@@ -9,6 +9,7 @@ pub mod check;
 pub mod html;
 pub mod look;
 pub mod model;
+pub mod paper;
 pub mod project;
 pub mod topics;
 
@@ -56,6 +57,11 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         &maybe_texts(&site.join("i18n/applications"))?,
         &maybe_texts(&site.join("i18n/services"))?,
     )?;
+    let mut faults = topics.unused(&cases.cited());
+    faults.extend(cases.papers());
+    if !faults.is_empty() {
+        return Err(format!("i18n:\n  {}", faults.join("\n  ")));
+    }
     let files = project::files(&caps, &words, &about, &topics, &cases, commit, built_at)?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
