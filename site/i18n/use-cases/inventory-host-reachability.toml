@@ -1,7 +1,6 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id;
-# link a source file by its path. boundary is REQUIRED and states
-# plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper). The question here is completeness: what a
+# parse-only inventory of a host finds and what it misses. The footprint of reading is the subject of
+# quiet-preassessment.
 
 category = "recon"
 audience = "dfir"
@@ -9,70 +8,286 @@ status = "shipped"
 capabilities = []
 applications = ["authorized-compromise-assessment"]
 
-title = { en = "Inventory what a host already hands an attacker", cs = "Inventarizovat, co hostitel útočníkovi už dává" }
-about = { en = "A developer host carries a pre-authored map of lateral movement — recipes, scripts and binaries the owners wrote. weapon reads that map read-only, the same enumeration an intruder performs, and records it as dated evidence of the surface.", cs = "Vývojářský hostitel nese předpřipravenou mapu laterálního pohybu — recepty, skripty a binárky, které napsali jeho vlastníci. weapon tuto mapu čte jen pro čtení, stejnou enumerací, jakou provede vetřelec, a zaznamená ji jako datovaný důkaz o povrchu." }
+title = { en = "What a host already offers an intruder: a static inventory", cs = "Co stroj vetřelci už nabízí: statický soupis" }
+about = { en = "An inventory of the recipes, scripts and binaries on a developer host, made without running them, and a way to estimate what it missed.", cs = "Soupis receptů, skriptů a binárek na vývojářském stroji, pořízený bez jejich spuštění, a způsob, jak odhadnout, co v něm chybí." }
+keywords = { en = "attack surface, static analysis, living off the land, capture-recapture, compromise assessment", cs = "plocha útoku, statická analýza, zneužití místních nástrojů, metoda opakovaného odchytu, posouzení kompromitace" }
+
+[abstract]
+en = '''
+Whoever takes over a developer's account inherits the recipes, scripts and programs that the developer wrote for daily work. An assessment of a compromised host should therefore start with a list of them. Such a list can be made by parsing files, without running anything, but a static list is always incomplete and rarely says by how much. This paper describes the inventory that weapon produces, states its recognition rules as a model, and measures them on a constructed host with 24 known entry points. The inventory reported 13 of them, or 54 %, and nothing false. Among the missed ones was the deployment recipe. We trace every miss to a rule, combine the inventory with an independent second list, and show on the same host that a capture-recapture estimate computed from the two lists gives 21 where the truth is 24. The host is synthetic and the ratios do not transfer to real ones.
+'''
+cs = '''
+Kdo ovládne účet vývojáře, zdědí i recepty, skripty a programy, které si vývojář napsal pro každodenní práci. Posouzení napadeného stroje má proto začít jejich seznamem. Lze ho sestavit rozborem souborů, aniž by se cokoli spustilo, jenže statický seznam je vždy neúplný a málokdy se u něj uvádí, jak moc. Text popisuje soupis, který pořizuje weapon, jeho rozpoznávací pravidla vyjadřuje jako model a měří je na sestaveném stroji s 24 známými vstupními body. Soupis jich uvedl 13, tedy 54 %, a nic nepravdivého. Mezi chybějícími byl i recept pro nasazení. Každé přehlédnutí přiřazujeme k pravidlu, soupis spojujeme s nezávislým druhým seznamem a na témž stroji ukazujeme, že odhad metodou opakovaného odchytu dá z obou seznamů 21, zatímco správně je 24. Stroj je umělý a poměry na skutečné stroje přenášet nelze.
+'''
+
+[question]
+en = '''
+What can an inventory built only by reading files say about the actions open to an intruder who controls a developer's account, and how can the assessor estimate the part it does not see?
+'''
+cs = '''
+Co může soupis sestavený pouhým čtením souborů říci o tom, jaké akce má k dispozici vetřelec, který ovládá účet vývojáře? A jak má posuzovatel odhadnout část, kterou soupis nevidí?
+'''
+
+[[contributions]]
+en = "A model of entry points and of the rules by which each kind is recognised or lost ([tab:model])."
+cs = "Model vstupních bodů a pravidel, podle nichž se jednotlivé druhy rozpoznají nebo ztratí ([tab:model])."
+[[contributions]]
+en = "A procedure with two independent lists that yields both a better inventory and an estimate of its size ([fig:procedure], [eq:estimate])."
+cs = "Postup se dvěma nezávislými seznamy, který dá lepší soupis i odhad jeho velikosti ([fig:procedure], [eq:estimate])."
+[[contributions]]
+en = "A measured example in which the truth is known, including the cases where the estimate misleads ([tab:lab])."
+cs = "Změřený příklad se známou pravdou, a to i s případy, kdy odhad klame ([tab:lab])."
+
+[evidence]
+en = '''
+The source of weapon at the revision named above and one experiment on a synthetic directory tree of 18 files, made for this paper, on macOS. [The script that builds the tree and repeats the count](src:docs/experiments/host-inventory/README.md) is in the repository. No real host and no assessment for a client was used.
+'''
+cs = '''
+Text stojí na zdrojovém kódu weaponu v revizi uvedené výše a na jednom pokusu s umělým adresářovým stromem o 18 souborech, který vznikl pro tento text, v systému macOS. [Skript, který strom sestaví a počty zopakuje](src:docs/experiments/host-inventory/README.md), je v repozitáři. Žádný skutečný stroj ani posouzení pro klienta v něm není.
+'''
 
 [situation]
 en = '''
-A host in an authorized compromise assessment is first a question: what can anyone who reached it already do? A developer workstation answers badly. Its justfile names build and deploy steps, its PATH is full of living-off-the-land binaries [@lolbas], and its scripts wire them together [@gtfobins]. That list is a pre-authored route for lateral movement, written by the people who own the box, not by the intruder who landed on it.
+A developer workstation shows signs of intrusion. Before anyone decides about containment, the first question is what the intruder can do from there. Part of the answer is generic: the operating system contains programs that can be turned to an attacker's purpose, and public catalogues list them for Windows [@lolbas] and Unix [@gtfobins]. The more dangerous part is local. A file of recipes tells how to deploy, migrate a database and open a tunnel, and it runs with the credentials the developer already has.
+
+Using what is present is common. Barr-Smith et al. examined more than 31 million Windows malware samples and found that 9.41 % on average used native system binaries, and 26.26 % of the samples attributed to advanced persistent threats [@survivalism]. Their study concerns system programs. For recipes written by the victim we know of no comparable measurement, and this paper does not offer one.
+
+An assessor can read the same files the intruder reads. The risk is a false sense of coverage. A tool prints a tidy list, the list goes into the report, and nobody asks what it did not recognise. We therefore treat completeness as the main question.
 '''
 cs = '''
-Hostitel v autorizovaném posouzení kompromitace je nejprve otázka: co může udělat kdokoli, kdo se k němu dostal? Vývojářská pracovní stanice odpovídá špatně. Její justfile pojmenovává kroky buildu a nasazení, její PATH je plná binárek typu living-off-the-land [@lolbas] a její skripty je spojují dohromady [@gtfobins]. Ten seznam je předpřipravená trasa pro laterální pohyb, kterou napsali vlastníci stroje, ne vetřelec, který na něm přistál.
+Pracovní stanice vývojáře nese známky průniku. Než někdo rozhodne o izolaci, je první otázkou, co z ní vetřelec může udělat. Část odpovědi je obecná: operační systém obsahuje programy, které lze obrátit k účelům útočníka, a veřejné katalogy je vypisují pro Windows [@lolbas] i pro Unix [@gtfobins]. Nebezpečnější část je místní. Soubor s recepty říká, jak se nasazuje, jak se migruje databáze a jak se otevírá tunel, a spouští se s přihlašovacími údaji, které vývojář už má.
+
+Využívat to, co na stroji je, je běžné. Barr-Smith a kol. prozkoumali přes 31 milionů vzorků malwaru pro Windows a zjistili, že systémové binárky využívá průměrně 9,41 % z nich a u vzorků připisovaných pokročilým trvalým hrozbám 26,26 % [@survivalism]. Jejich studie se týká systémových programů. O receptech, které napsala sama oběť, srovnatelné měření neznáme a tento text ho nenabízí.
+
+Posuzovatel může číst tytéž soubory jako vetřelec. Hrozí mu falešný pocit, že viděl všechno. Nástroj vypíše úhledný seznam, seznam se dostane do zprávy a nikdo se nezeptá, co nástroj nerozpoznal. Za hlavní otázku proto považujeme úplnost.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon indexes that reachability read-only. [Discovery](topic:read-only-discovery) walks the file sources — justfiles, script directories, manifests — and parses each into a [capability record](topic:capability-contract): a name, its arguments, its source path, never a run. The result is one [registry](src:crates/weapon-core/src/registry.rs) you can read and diff, the same enumeration an adversary performs by hand [@t1083] [@t1518], done once and recorded as a dated statement of what the host exposed.
+**Surface and paths.** Manadhata and Wing defined the attack surface of a system formally and proposed to measure it, so that versions can be compared [@surface-metric]. Attack graphs go further and search for sequences of steps that lead to a goal; Sheyner et al. generated them automatically with model checking [@attack-graphs]. Dunagan et al. studied how an intruder moves on with the identities of users logged in to a captured machine, and searched for the configuration changes that shrink this reach [@heat-ray]. An inventory of entry points is an input to such work. It supplies nodes and says nothing about edges.
+
+**The same step on the other side.** Enumerating files and installed software is a documented part of intrusions [@t1083] [@t1518], as is the use of command interpreters to run what was found [@t1059]. The assessor repeats the first two and stops before the third.
+
+**Static analysis that admits its gaps.** Livshits et al. observed that practical analyses of whole programs deliberately under-approximate some language features, and asked authors to explain and evaluate what follows from it [@soundiness]. We apply the request to a much simpler analysis.
+
+**Estimating what was not found.** Capture-recapture methods come from biology and were adopted for software inspections, where the overlap between reviewers' findings gives an estimate of the defects that remain. Petersson et al. survey ten years of that work [@recapture].
 '''
 cs = '''
-weapon tuto dosažitelnost zaindexuje jen pro čtení. [Objevování](topic:read-only-discovery) projde souborové zdroje — justfily, adresáře skriptů, manifesty — a každý rozparsuje do [záznamu schopnosti](topic:capability-contract): jméno, jeho argumenty, jeho zdrojová cesta, nikdy spuštění. Výsledkem je jeden [registr](src:crates/weapon-core/src/registry.rs), který lze číst a diffovat, tatáž enumerace, jakou protivník provádí ručně [@t1083] [@t1518], provedená jednou a zaznamenaná jako datovaný výrok o tom, co hostitel vystavoval.
+**Plocha a cesty.** Manadhata a Wingová plochu útoku formálně definovali a navrhli, jak ji měřit, aby se daly porovnávat verze systému [@surface-metric]. Grafy útoku jdou dál a hledají posloupnosti kroků, které vedou k cíli; Sheyner a kol. je sestavovali automaticky pomocí ověřování modelů [@attack-graphs]. Dunagan a kol. zkoumali, jak se vetřelec šíří s identitami uživatelů přihlášených na ovládnutém stroji, a hledali změny nastavení, které tento dosah zmenší [@heat-ray]. Soupis vstupních bodů je pro takové práce vstupem. Dodává uzly, o hranách neříká nic.
+
+**Týž krok na druhé straně.** Výpis souborů a nainstalovaného softwaru je popsanou součástí průniků [@t1083] [@t1518], stejně jako spouštění nalezeného přes příkazové interprety [@t1059]. Posuzovatel zopakuje první dva kroky a před třetím se zastaví.
+
+**Statická analýza, která přizná mezery.** Livshits a kol. si všimli, že prakticky použitelné analýzy celých programů některé rysy jazyka záměrně zachycují jen zčásti, a vyzvali autory, aby vysvětlili a vyhodnotili, co z toho plyne [@soundiness]. Jejich výzvu uplatňujeme na mnohem jednodušší analýzu.
+
+**Odhad nenalezeného.** Metody opakovaného odchytu pocházejí z biologie a ujaly se u inspekcí softwaru, kde se z překryvu nálezů jednotlivých posuzovatelů odhaduje, kolik vad zbývá. Deset let těchto prací shrnuli Petersson a kol. [@recapture].
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Entry points and recognition rules", cs = "Vstupní body a pravidla rozpoznání" }
+[sections.text]
+en = '''
+The intruder has the rights of the developer's account and no more. An *entry point* is a named action that somebody prepared on the host and that this account can start: a recipe, a script, a binary target, a stored pipeline. The definition leaves out system programs, which the public catalogues cover, and commands an intruder would type from scratch.
+
+[tab:model] gives the rules of weapon's [discovery](topic:read-only-discovery), read from its [source](src:crates/weapon-core/src/discovery.rs). The walk goes to a depth of four levels unless configured otherwise, and leaves out folders such as `node_modules`, `vendor` and `target`. Each accepted entry becomes a [record](topic:capability-contract) with an identifier, a kind, a name, the source file and the command that would start it.
+
+The rules allow two kinds of error. An entry point can be missed, and a line can be reported that is none. For an inventory of an attack surface the first is worse, because what is absent from the list is also absent from the discussion about containment.
+'''
+cs = '''
+Vetřelec má práva vývojářova účtu a žádná další. *Vstupní bod* je pojmenovaná akce, kterou na stroji někdo připravil a kterou tento účet může spustit: recept, skript, binární cíl, uložená pipeline. Definice vynechává systémové programy, které pokrývají veřejné katalogy, i příkazy, které by si vetřelec napsal sám.
+
+[tab:model] uvádí pravidla, podle nichž weapon [zjišťuje schopnosti](topic:read-only-discovery), jak je popisuje jeho [zdrojový kód](src:crates/weapon-core/src/discovery.rs). Není-li nastaveno jinak, prochází se do hloubky čtyř úrovní a vynechávají se složky jako `node_modules`, `vendor` a `target`. Z každé přijaté položky vznikne [záznam](topic:capability-contract) s identifikátorem, druhem, názvem, zdrojovým souborem a příkazem, který by ji spustil.
+
+Pravidla připouštějí dva druhy chyb. Vstupní bod se může přehlédnout a může se ohlásit řádek, který jím není. U soupisu plochy útoku je horší první, protože co chybí v seznamu, chybí i v úvaze o izolaci.
+'''
+[sections.table]
+caption = { en = "What is recognised, by which rule, and what the rule loses", cs = "Co se rozpozná, podle jakého pravidla a co pravidlo ztrácí" }
+[sections.table.body]
+en = '''
+| Kind | Rule | Known loss |
+|---|---|---|
+| Recipe | a header line in a `justfile` | headers with a default parameter value |
+| Cargo binary | a `[[bin]]` entry, or `src/main.rs` | targets that Cargo infers from `src/bin` |
+| Script | `.sh`, `.bash`, `.mjs` or `.js` under `scripts`, `bin` or `tools` | other languages, other folders, files without a suffix |
+| Pipeline | a `.rhai` file in the configured folder | files stored elsewhere |
+| Any of them | a unique identifier | a second entry with the same identifier |
+'''
+cs = '''
+| Druh | Pravidlo | Známá ztráta |
+|---|---|---|
+| Recept | řádek hlavičky v souboru `justfile` | hlavičky s výchozí hodnotou parametru |
+| Binárka Cargo | položka `[[bin]]`, nebo `src/main.rs` | cíle, které Cargo odvodí ze `src/bin` |
+| Skript | `.sh`, `.bash`, `.mjs` nebo `.js` pod `scripts`, `bin` nebo `tools` | jiné jazyky, jiné složky, soubory bez přípony |
+| Uložená pipeline | soubor `.rhai` v nastavené složce | soubory uložené jinde |
+| Kterýkoli z nich | jedinečný identifikátor | druhá položka se stejným identifikátorem |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Procedure", cs = "Postup" }
+[sections.text]
+en = '''
+The assessment follows [fig:procedure].
+
+1. **Authorize and copy.** The owner agrees to the assessment. Where possible the inventory runs on a read-only copy of the home directory and not on the live host. The [companion paper on footprint](/weapon/use-cases/quiet-preassessment/) explains what reading changes, and why the plugin folder has to be pointed elsewhere first.
+2. **First list.** `weapon --root <copy> discover` prints all records as JSON. The list is stored with its date, the revision of weapon and the hash of the output.
+3. **Second list.** Another method produces its own list without seeing the first. It can be the native tool of a format, such as just printing the names of its recipes [@just], a text search, or a colleague.
+4. **Match.** Entries are matched by source file and name. Differences are examined one by one, and each is assigned to a rule of [tab:model] or to a mistake.
+5. **Estimate and judge.** The overlap gives an estimate of the total, described in the next section. An analyst then marks the entries that reach other systems or use credentials.
+
+The last step is human work. weapon gives every recipe, script and Cargo binary the same middle danger level, so the level does not help with the order.
+'''
+cs = '''
+Posouzení postupuje podle [fig:procedure].
+
+1. **Svolení a kopie.** Vlastník s posouzením souhlasí. Je-li to možné, běží soupis nad kopií domovského adresáře jen pro čtení, a ne na živém stroji. Co čtení změní a proč je třeba nejdřív nasměrovat jinam složku pluginů, vysvětluje [sesterský text o stopě](/weapon/cs/use-cases/quiet-preassessment/).
+2. **První seznam.** `weapon --root <kopie> discover` vypíše všechny záznamy jako JSON. Seznam se uloží s datem, revizí weaponu a otiskem výstupu.
+3. **Druhý seznam.** Jiná metoda sestaví vlastní seznam, aniž by první viděla. Může to být nástroj, k němuž formát patří, třeba just s výpisem názvů receptů [@just], textové hledání, nebo kolega.
+4. **Spárování.** Položky se párují podle zdrojového souboru a názvu. Rozdíly se projdou jeden po druhém a každý se přiřadí k pravidlu z [tab:model], nebo k omylu.
+5. **Odhad a úsudek.** Z překryvu vyjde odhad celkového počtu, který popisuje další kapitola. Analytik potom označí položky, které sahají na jiné systémy nebo používají přihlašovací údaje.
+
+Poslední krok je lidská práce. weapon dává všem receptům, skriptům a binárkám Cargo tentýž střední stupeň nebezpečnosti, takže s pořadím nepomůže.
+'''
+[sections.figure]
+caption = { en = "Two independent lists, their match and the estimate", cs = "Dva nezávislé seznamy, jejich spárování a odhad" }
+nodes = [
+  { id = "host", kind = "surface", label = { en = "Read-only copy", cs = "Kopie pro čtení" } },
+  { id = "first", kind = "core", label = { en = "weapon's inventory", cs = "Soupis z weaponu" } },
+  { id = "second", kind = "peer", label = { en = "Second list", cs = "Druhý seznam" } },
+  { id = "match", kind = "core", label = { en = "Matched entries", cs = "Spárované položky" } },
+  { id = "gaps", kind = "surface", label = { en = "Explained differences", cs = "Vysvětlené rozdíly" } },
+  { id = "estimate", kind = "core", label = { en = "Estimated total", cs = "Odhad celku" } },
+  { id = "analyst", kind = "defense", label = { en = "Analyst's judgement", cs = "Úsudek analytika" } },
+]
+edges = [
+  ["host", "first", "default"],
+  ["host", "second", "peer"],
+  ["first", "match", "default"],
+  ["second", "match", "peer"],
+  ["match", "gaps", "surface"],
+  ["match", "estimate", "default"],
+  ["gaps", "analyst", "surface"],
+  ["estimate", "analyst", "default"],
+]
+
+[[sections]]
+id = "estimate"
+role = "method"
+title = { en = "Estimating what is missing", cs = "Odhad toho, co chybí" }
+formula = "N̂ = (a + 1)(b + 1) / (m + 1) − 1"
+[sections.text]
+en = '''
+Let the first list have *a* entries, the second *b*, and let *m* entries be in both. If the lists were made independently and every entry had the same chance of being found, the share of the second list that the first already contained would estimate the coverage of the first. [eq:estimate] is Chapman's form of this idea, which stays finite when the lists have nothing in common.
+
+Both assumptions are doubtful here. Methods fail on the same difficult entries, which makes the overlap too large and the estimate too small. And some entries cannot be found by either method at all. The literature on inspections treats models with unequal detection chances for this reason [@recapture]. We therefore read the result in one direction only: if the estimate is clearly above the number of entries in hand, the search is not finished. An estimate close to that number does not show that it is.
+'''
+cs = '''
+První seznam má *a* položek, druhý *b* a v obou je jich *m*. Kdyby seznamy vznikly nezávisle a každá položka měla stejnou šanci, že se najde, odpovídal by podíl druhého seznamu, který už byl v prvním, pokrytí prvního seznamu. [eq:estimate] je Chapmanova podoba této úvahy, která zůstává konečná i tehdy, když seznamy nemají nic společného.
+
+Oba předpoklady jsou tu sporné. Metody selhávají na týchž obtížných položkách, tím je překryv příliš velký a odhad příliš malý. A některé položky nemůže najít ani jedna z nich. Práce o inspekcích proto zkoumají i modely s nestejnou šancí na odhalení [@recapture]. Výsledek tedy čteme jen jedním směrem: je-li odhad zřetelně nad počtem položek, které máme, hledání neskončilo. Odhad blízký tomuto počtu neznamená, že skončilo.
+'''
+
+[[sections]]
+id = "lab"
+role = "evaluation"
+title = { en = "A host with a known answer", cs = "Stroj se známou odpovědí" }
+[sections.text]
+en = '''
+We built a tree of 18 files with 24 entry points, listed them by hand beforehand, and ran the inventory with default settings. The tree was designed to contain every loss we knew of, so the ratio describes the design and not a typical workstation.
+
+weapon reported 13 entries, all real: precision is 13/13 and recall 13/24, or 54 %. [tab:lab] assigns the 11 misses to rules. The most serious is `deploy`. Its header is `deploy target="stage":`, and the rule for recipe headers does not accept a default value. A recipe that takes the name of an environment, with a harmless one as the default, is a natural way to write a deployment. The inventory lost it without a word. Raising the depth to six levels recovered one entry and gave 14.
+
+As a second list we asked `just --summary` in each of the six folders with recipes. It returned 10 names, 6 of them already known. The union has 17 entries, 71 % of the truth, and includes `deploy`. With a = 13, b = 10 and m = 6 the estimate of [eq:estimate] is 14 × 11 / 7 − 1 = 21, with a standard error of about 3.3 under the assumptions above. It correctly says that 17 is not the end. It is also too low, because seven entries, among them everything in the `Makefile` and `package.json`, were invisible to both methods.
+'''
+cs = '''
+Sestavili jsme strom o 18 souborech s 24 vstupními body, předem je ručně vypsali a spustili soupis s výchozím nastavením. Strom je navržený tak, aby obsahoval každou ztrátu, o níž jsme věděli, takže poměr popisuje návrh, a ne typickou pracovní stanici.
+
+weapon uvedl 13 položek a všechny skutečné: přesnost je 13/13 a úplnost 13/24, tedy 54 %. [tab:lab] přiřazuje 11 přehlédnutých k pravidlům. Nejvážnější je `deploy`. Jeho hlavička zní `deploy target="stage":` a pravidlo pro hlavičky receptů výchozí hodnotu nepřipouští. Recept, který bere název prostředí a jako výchozí má to neškodné, je přitom přirozený způsob, jak nasazení zapsat. Soupis ho ztratil bez jediného slova. Zvýšení hloubky na šest úrovní vrátilo jednu položku a dalo 14.
+
+Jako druhý seznam jsme v každé ze šesti složek s recepty použili `just --summary`. Vrátil 10 názvů, z toho 6 už známých. Sjednocení má 17 položek, tedy 71 % skutečného počtu, a `deploy` v něm je. Pro a = 13, b = 10 a m = 6 vychází z [eq:estimate] odhad 14 × 11 / 7 − 1 = 21 se směrodatnou chybou přibližně 3,3 za uvedených předpokladů. Správně říká, že 17 není konec. Je ale příliš nízký, protože sedm položek, mezi nimi celý `Makefile` a `package.json`, neviděla ani jedna metoda.
+'''
+[sections.table]
+caption = { en = "The 24 constructed entry points by the rule that decided about them", cs = "24 sestavených vstupních bodů podle pravidla, které o nich rozhodlo" }
+[sections.table.body]
+en = '''
+| Group | Present | In weapon's list | In the second list |
+|---|---:|---:|---:|
+| Plain recipes | 6 | 6 | 6 |
+| Recipes with a default value | 2 | 0 | 2 |
+| Recipe hidden by an equal identifier | 1 | 0 | 1 |
+| Recipe below the depth limit | 1 | 0 | 1 |
+| Cargo binaries | 3 | 3 | 0 |
+| Scripts that meet the rule | 3 | 3 | 0 |
+| Scripts with another suffix or folder | 3 | 0 | 0 |
+| Stored pipeline | 1 | 1 | 0 |
+| `Makefile` and `package.json` | 4 | 0 | 0 |
+| Total | 24 | 13 | 10 |
+'''
+cs = '''
+| Skupina | Je jich | V soupisu weaponu | V druhém seznamu |
+|---|---:|---:|---:|
+| Prosté recepty | 6 | 6 | 6 |
+| Recepty s výchozí hodnotou | 2 | 0 | 2 |
+| Recept skrytý shodným identifikátorem | 1 | 0 | 1 |
+| Recept pod mezí hloubky | 1 | 0 | 1 |
+| Binárky Cargo | 3 | 3 | 0 |
+| Skripty, které pravidlu vyhoví | 3 | 3 | 0 |
+| Skripty s jinou příponou nebo složkou | 3 | 0 | 0 |
+| Jedna uložená pipeline | 1 | 1 | 0 |
+| `Makefile` a `package.json` | 4 | 0 | 0 |
+| Celkem | 24 | 13 | 10 |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Reachable is not used.** The inventory says which actions stood ready. Which of them ran, by whom and when, is a matter for shell history, process accounting and the logs of the systems at the other end. weapon's [audit log](topic:audit-log) helps only with actions started through weapon itself. A report should keep the two statements in separate paragraphs.
+
+**The list has a date.** Recipes change with every commit. An inventory describes the tree at the moment of the walk, and an intruder may have edited that tree. Comparing the inventory with one made from the last trusted commit shows entries that were added, which is often more telling than the full list.
+
+**The list is sensitive.** Combined with the analyst's marks it is a plan of movement through the organisation. It should be stored and shared as such, and the hosts it names should be told apart from the credentials that open them.
+
+**Threats to validity.** The same person wrote the tree and the list of its entry points. The matching was exact because names were short and unique within a file; on a real host it takes judgement. Whether an entry is dangerous depends on the credentials present, and the experiment did not model them. A recall of 54 % must not be quoted as a property of weapon.
+'''
+cs = '''
+**Dosažitelné neznamená použité.** Soupis říká, které akce byly připravené. Které z nich proběhly, kdo je spustil a kdy, to patří historii shellu, evidenci procesů a záznamům systémů na druhém konci. [Auditní log](topic:audit-log) weaponu pomůže jen u akcí spuštěných přes weapon. Zpráva má obě tvrzení držet v oddělených odstavcích.
+
+**Seznam má datum.** Recepty se mění s každým commitem. Soupis popisuje strom v okamžiku průchodu a vetřelec ho mohl upravit. Srovnání se soupisem z posledního důvěryhodného commitu ukáže přidané položky a to často prozradí víc než celý seznam.
+
+**Seznam je citlivý.** Spolu se značkami analytika je to plán pohybu po organizaci. Tak se má ukládat i sdílet a stroje, které jmenuje, se mají držet odděleně od přihlašovacích údajů, jež je otevírají.
+
+**Co ohrožuje platnost.** Strom i seznam jeho vstupních bodů psal týž člověk. Párování bylo přesné, protože názvy byly krátké a v rámci souboru jedinečné; na skutečném stroji vyžaduje úsudek. Zda je položka nebezpečná, závisí na přítomných přihlašovacích údajích a ty pokus nemodeloval. Úplnost 54 % se nesmí uvádět jako vlastnost weaponu.
 '''
 
 [boundary]
 en = '''
-weapon enumerates; it does not touch. [File-source discovery](src:crates/weapon-core/src/discovery.rs) reads and parses — it never invokes a capability to learn what it is, so the inventory cannot itself move laterally. It also does **not** acquire the host, contain it, or judge whether a capability was abused; it tells you what was reachable, not what ran. For what ran you need the host's own logs — weapon's [audit log](topic:audit-log) records only invocations weapon itself brokered. Read the inventory as the blast radius a landed attacker inherited, not as the attack.
+weapon walks one directory tree and parses the formats of [tab:model]. It does not look at scheduled jobs, SSH configuration, cloud profiles, browser sessions, running services or programs on the search path, all of which belong to a full assessment. It does not determine whether an entry was used or whether it is malicious, and it does not acquire evidence or contain the host.
+
+File sources are only parsed. Native libraries in the plugin folder are an exception: [they are loaded during discovery](topic:native-plugins), which runs their code. On a suspect tree that folder must be redirected before the first run. The assessment presumes the consent of the owner of the host.
 '''
 cs = '''
-weapon enumeruje; nesahá na nic. [Objevování ze souborových zdrojů](src:crates/weapon-core/src/discovery.rs) čte a parsuje — nikdy nevolá schopnost, aby zjistilo, co je zač, takže inventář se sám nemůže pohybovat laterálně. Také **nezabírá** hostitele, nezadržuje ho ani nesoudí, zda byla schopnost zneužita; řekne vám, co bylo dosažitelné, ne co se spustilo. Pro to, co se spustilo, potřebujete vlastní logy hostitele — [auditní log](topic:audit-log) weaponu zaznamenává jen volání, která weapon sám zprostředkoval. Čtěte inventář jako poloměr dopadu, který zdědil útočník po přistání, ne jako útok.
+weapon projde jeden adresářový strom a rozebere formáty z [tab:model]. Nedívá se na plánované úlohy, nastavení SSH, cloudové profily, relace prohlížeče, běžící služby ani programy na vyhledávací cestě, a to vše k úplnému posouzení patří. Neurčí, zda se položka použila nebo zda je škodlivá, nezajišťuje důkazy a stroj neizoluje.
+
+Souborové zdroje se jen rozebírají. Výjimkou jsou nativní knihovny ve složce pluginů: [při zjišťování se načítají](topic:native-plugins), a tím se spustí jejich kód. U podezřelého stromu je třeba tuto složku před prvním během přesměrovat. Posouzení předpokládá souhlas vlastníka stroje.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Reachability is the first fact of a compromise assessment and usually the slowest to establish: an analyst reads shell history, opens the justfile, greps the scripts, and hopes the list is complete. weapon makes the list a build artifact. It parses every file source on the host into a flat [registry](topic:capability-contract) of capabilities — what each is called, what it takes, where it lives — without executing any of them. The adversary who landed on this host did the same read to plan their next hop; this page is about doing it first, read-only, and keeping the result as dated evidence.
-'''
-cs = '''
-Dosažitelnost je první fakt posouzení kompromitace a obvykle se zjišťuje nejpomaleji: analytik čte historii shellu, otevře justfile, grepne skripty a doufá, že je seznam úplný. weapon ze seznamu dělá build artefakt. Každý souborový zdroj na hostiteli rozparsuje do plochého [registru](topic:capability-contract) schopností — jak se každá jmenuje, co bere, kde žije — aniž by kteroukoli z nich spustil. Protivník, který na tomto hostiteli přistál, provedl totéž čtení, aby naplánoval svůj další skok; tato stránka je o tom udělat to první, jen pro čtení, a výsledek si uschovat jako datovaný důkaz.
-'''
+A static inventory is a quick first statement about what an intruder inherits, and its value depends on saying how incomplete it is. On the constructed host one method saw 13 of 24 entry points, two methods together saw 17, and the estimate from their overlap pointed to 21. Each step corrected the one before it, and the last was still short.
 
-[[sections]]
-id = "host-as-map"
-title = { en = "The host as a pre-authored map", cs = "Hostitel jako předpřipravená mapa" }
-[sections.text]
-en = '''
-An attacker who reaches a [developer host](topic:workspace-attack-surface) rarely needs new tools. The owners left a deploy recipe that holds credentials, a script that SSHes to three other boxes, a binary that reads arbitrary files. Enumerating them is the standard discovery step [@t1083] [@t1518], and the standard living-off-the-land playbook turns each into a hop [@lolbas] [@gtfobins]. weapon reads the same surface the attacker reads, so your inventory and their map are the same document — the difference is only that you read it first and wrote down the date.
+For practice we suggest three habits: never report a single list, name the rule behind every difference, and state the estimate beside the count. The measurement worth making next is the same comparison on real workstations whose owners agree to list their entry points by hand.
 '''
 cs = '''
-Útočník, který se dostane na [vývojářský hostitel](topic:workspace-attack-surface), málokdy potřebuje nové nástroje. Vlastníci po sobě nechali deploy recept, který drží přihlašovací údaje, skript, který se SSHuje na tři další stroje, binárku, která čte libovolné soubory. Jejich enumerace je standardní krok objevování [@t1083] [@t1518] a standardní living-off-the-land playbook udělá z každé z nich skok [@lolbas] [@gtfobins]. weapon čte tentýž povrch jako útočník, takže váš inventář a jeho mapa jsou tentýž dokument — rozdíl je jen v tom, že jste ho přečetli první a zapsali si datum.
-'''
+Statický soupis je rychlé první vyjádření o tom, co vetřelec zdědí, a jeho hodnota závisí na tom, zda přizná, jak je neúplný. Na sestaveném stroji viděla jedna metoda 13 z 24 vstupních bodů, dvě metody dohromady 17 a odhad z jejich překryvu ukázal na 21. Každý krok opravil předchozí a ani poslední nedosáhl skutečného počtu.
 
-[[sections]]
-id = "parse-never-run"
-title = { en = "Parse, never run", cs = "Parsovat, nikdy nespouštět" }
-[sections.text]
-en = '''
-[Discovery](topic:read-only-discovery) opens each file source and extracts structure — recipe names and parameters, script entry points, manifest targets — into a [capability record](topic:capability-contract). It never runs a capability to classify it, which is both a safety property and an evidence property: reading a suspect host must not change it. The [discovery code](src:crates/weapon-core/src/discovery.rs) is the only path to the inventory, so there is no branch where learning what a thing does requires doing it. That is least privilege applied to knowledge itself [@saltzer].
-'''
-cs = '''
-[Objevování](topic:read-only-discovery) otevře každý souborový zdroj a vytáhne strukturu — jména receptů a jejich parametry, vstupní body skriptů, cíle manifestů — do [záznamu schopnosti](topic:capability-contract). Nikdy schopnost nespustí, aby ji klasifikovalo, což je vlastnost bezpečnostní i důkazní zároveň: čtení podezřelého hostitele ho nesmí měnit. [Kód objevování](src:crates/weapon-core/src/discovery.rs) je jediná cesta k inventáři, takže neexistuje větev, kde by zjištění, co věc dělá, vyžadovalo to udělat. To je nejmenší oprávnění uplatněné na samotné poznání [@saltzer].
-'''
-
-[[sections]]
-id = "surface-not-use"
-title = { en = "What the inventory is, and is not", cs = "Co inventář je a co není" }
-[sections.text]
-en = '''
-The output is one [registry](src:crates/weapon-core/src/registry.rs) of reachable capabilities, dated to the scan. It is a defensible statement of surface: these commands, scripts and services were present and callable. It is not a statement of use — it does not tell you which were run, by whom, or when; the host's own logs and weapon's [audit log](topic:audit-log) carry that, and the audit log only sees what weapon brokered. Read the inventory as the blast radius a landed attacker inherited, and pair it with timeline evidence before you claim anything ran.
-'''
-cs = '''
-Výstupem je jeden [registr](src:crates/weapon-core/src/registry.rs) dosažitelných schopností, datovaný ke skenu. Je to obhajitelný výrok o povrchu: tyto příkazy, skripty a služby byly přítomné a volatelné. Není to výrok o použití — neřekne vám, které se spustily, kým ani kdy; to nesou vlastní logy hostitele a [auditní log](topic:audit-log) weaponu, a auditní log vidí jen to, co weapon zprostředkoval. Čtěte inventář jako poloměr dopadu, který zdědil útočník po přistání, a spárujte ho s důkazem z časové osy, než budete tvrdit, že se něco spustilo.
+Pro praxi navrhujeme tři zvyky: nikdy neuvádět jediný seznam, u každého rozdílu pojmenovat pravidlo a vedle počtu uvést odhad. Další užitečné měření by bylo stejné srovnání na skutečných pracovních stanicích, jejichž majitelé svolí, že své vstupní body vypíšou ručně.
 '''

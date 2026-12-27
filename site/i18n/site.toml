@@ -500,9 +500,6 @@ description = { en = "Three shades of one craft: white is work you hired us for,
 one = { en = "Use case", cs = "Případ užití" }
 eyebrow = { en = "What we take on", cs = "Co bereme" }
 lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victims side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
-situation = { en = "The situation", cs = "Situace" }
-outcome = { en = "What weapon does", cs = "Co weapon udělá" }
-boundary = { en = "The boundary", cs = "Mez" }
 status_label = { en = "State", cs = "Stav" }
 audience_label = { en = "For", cs = "Pro" }
 in_applications = { en = "Applied in", cs = "Nasazeno v" }
@@ -556,6 +553,27 @@ json_rpc = { same = "JSON-RPC" }
 lean_4 = { same = "Lean 4" }
 purple_flip = { same = "purple flip" }
 spec = { same = "spec" }
+
+[paper]
+kind = { en = "Working paper", cs = "Odborný text" }
+revision = { en = "Revision", cs = "Revize" }
+length = { en = "Length", cs = "Délka" }
+keywords = { en = "Keywords", cs = "Klíčová slova" }
+question = { en = "Research question", cs = "Výzkumná otázka" }
+contributions = { en = "Contributions", cs = "Přínosy" }
+evidence = { en = "Basis of evidence", cs = "Na čem text stojí" }
+introduction = { en = "Introduction", cs = "Úvod" }
+limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
+conclusion = { en = "Conclusion", cs = "Závěr" }
+cite = { en = "Cite this paper", cs = "Citovat tento text" }
+print = { en = "Print or save as PDF", cs = "Vytisknout nebo uložit jako PDF" }
+
+[figure_edges]
+default = { en = "leads to the next step", cs = "vede k dalšímu kroku" }
+offense = { en = "adversary action", cs = "krok protivníka" }
+defense = { en = "control or refusal", cs = "kontrola nebo odmítnutí" }
+surface = { en = "evidence or feedback", cs = "důkaz nebo zpětná vazba" }
+peer = { en = "exchange with another party", cs = "výměna s další stranou" }
 
 [status]
 shipped = { en = "shipped", cs = "hotovo" }

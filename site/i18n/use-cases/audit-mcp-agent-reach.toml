@@ -1,7 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id;
-# link a source file by its path. boundary is REQUIRED and states
-# plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "assurance"
 audience = "dfir"
@@ -9,70 +7,340 @@ status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment"]
 
-title = { en = "What an LLM agent on this box could have invoked", cs = "Co mohl agent LLM na tomto stroji zavolat" }
-about = { en = "An autonomous agent driving a host acts through its tool surface, not a shell. To scope what it could have done, enumerate that surface as the agent saw it — and account honestly for the two controls that are not enforced yet.", cs = "Autonomní agent řídící hostitele jedná skrze jeho povrch nástrojů, ne skrze shell. Aby se vymezilo, co mohl udělat, enumerujte tento povrch tak, jak ho agent viděl — a poctivě započítejte dvě kontroly, které zatím nejsou vynuceny." }
+title = { en = "What an LLM agent on this host could have invoked", cs = "Co mohl agent LLM na tomto stroji zavolat" }
+about = { en = "How an examiner bounds the reach of an LLM agent from the tool surface it was given, and which statements about its actions need a log instead.", cs = "Jak z nabídky nástrojů vymezit, kam agent LLM dosáhl, a která tvrzení o jeho činech se bez záznamu neobejdou." }
+keywords = { en = "LLM agents, Model Context Protocol, access control, incident scoping, audit logs", cs = "agenti LLM, Model Context Protocol, řízení přístupu, vymezení incidentu, auditní záznamy" }
+
+[abstract]
+en = '''
+When an LLM agent has worked on a host, an examiner must say what it could have done before anyone can say what it did. An agent that acts only through declared tools makes the first question tractable, because the tools can be listed. The list alone is still a poor answer. This paper separates four sets that incident reports tend to merge: what a server advertises, what its configuration lets through, what was carried out, and what was recorded. It gives a procedure that derives the second set from the tool list, the capability registry and the configuration, and checks it with probes on a copy. Applied to weapon and a synthetic workspace, the procedure finds 14 advertised tools and six capabilities. Seven probes show an ignored filter, a mode flag that closes nothing, and calls that leave no record. The results describe one tool at one revision.
+'''
+cs = '''
+Pracoval-li na stroji agent LLM, musí vyšetřovatel nejdřív říct, co udělat mohl, a teprve potom, co udělal. Jedná-li agent jen prostřednictvím deklarovaných nástrojů, dá se první otázka zvládnout, protože nástroje lze vypsat. Samotný výpis je ale slabá odpověď. Text odděluje čtyři množiny, které zprávy o incidentech často slévají: co server nabízí, co propustí jeho konfigurace, co se vykonalo a co se zaznamenalo. Popisuje postup, který druhou množinu odvodí ze seznamu nástrojů, registru schopností a konfigurace a ověří ji pokusy na kopii. U weaponu a syntetického pracovního prostoru postup najde 14 nabízených nástrojů a šest schopností. Sedm pokusů odhalí filtr, který se ignoruje, přepínač režimu, který nic nezavírá, a volání, po nichž nezůstane záznam. Výsledky popisují jeden nástroj v jedné revizi.
+'''
+
+[question]
+en = '''
+Given the tool list of an agent-facing server, its configuration and the workspace behind it, which actions can an examiner exclude, which must stay open, and which can be asserted only from a record?
+'''
+cs = '''
+Které činy může vyšetřovatel vyloučit, které musí nechat otevřené a které smí tvrdit jen na základě záznamu, má-li k dispozici seznam nástrojů serveru, jeho konfiguraci a pracovní prostor za ním?
+'''
+
+[[contributions]]
+en = "A model that keeps advertised, reachable, executed and recorded actions apart, with the relations that hold between them ([eq:model])."
+cs = "Model, který drží odděleně činy nabízené, dosažitelné, vykonané a zaznamenané, a vztahy, které mezi nimi platí ([eq:model])."
+[[contributions]]
+en = "A map of the 14 tools weapon advertises to the check that stands before each of them ([tab:gates])."
+cs = "Přehled 14 nástrojů, které weapon nabízí, a kontrol, které před nimi stojí ([tab:gates])."
+[[contributions]]
+en = "Seven repeatable probes that show where the tool list and the behaviour of the server part ([tab:probes])."
+cs = "Sedm opakovatelných pokusů, které ukazují, kde se seznam nástrojů a chování serveru rozcházejí ([tab:probes])."
+
+[evidence]
+en = '''
+The source code of weapon at the revision named above, its test vectors, and probes run for this paper with a build of that revision against the synthetic workspace of the demo. No incident, client or production host is described.
+'''
+cs = '''
+Text stojí na zdrojovém kódu weaponu v revizi uvedené výše, na jeho testovacích vektorech a na pokusech, které jsme pro něj provedli se sestavením této revize nad syntetickým pracovním prostorem z dema. Nepopisuje žádný incident, klienta ani produkční stroj.
+'''
 
 [situation]
 en = '''
-Suppose an LLM agent had an account on this host, or an attacker pointed one at it. The agent does not type commands; it calls tools — the MCP methods and the OpenAPI routes the box advertises. Scoping the incident means answering what that tool surface was: every capability the agent could name and invoke, including the ones a human operator forgot were exposed.
+A language model that is connected to tools acts on data it did not choose. Greshake et al. showed that text retrieved by such an application can carry instructions which the application then follows [@injection]. AgentDojo turned the problem into a benchmark and found that existing attacks break some security properties of tool-using agents, though not all of them [@agentdojo]. An examiner therefore cannot assume that an agent did only what its operator asked.
+
+Suppose an agent was connected to a host through an [MCP server](topic:mcp-server) and something went wrong. The host owner asks what the agent could have touched. A person with a shell has an open-ended set of commands. An agent confined to a tool server has a finite list of entry points, each with a declared input [@mcp-tools]. That is a real advantage, and it invites a shortcut: print the list and call it the reach.
+
+The shortcut fails in both directions. Some advertised tools are closed by configuration, so the list overstates. Some tools accept a script or an argument that opens further actions, so the list understates. This paper describes how to get from the list to a defensible statement, using weapon as the server under examination.
 '''
 cs = '''
-Dejme tomu, že agent LLM měl na tomto hostiteli účet, nebo ho na něj útočník namířil. Agent nepíše příkazy; volá nástroje — metody MCP a cesty OpenAPI, které stroj inzeruje. Vymezit incident znamená odpovědět, jaký ten povrch nástrojů byl: každou schopnost, kterou agent mohl pojmenovat a zavolat, včetně těch, o jejichž vystavení lidský operátor zapomněl.
+Jazykový model připojený k nástrojům jedná podle dat, která si nevybral. Greshake a kol. ukázali, že text, který si taková aplikace načte, může nést pokyny, a aplikace se jimi pak řídí [@injection]. AgentDojo z toho udělal srovnávací úlohu a zjistil, že známé útoky porušují některé bezpečnostní vlastnosti agentů s nástroji, i když ne všechny [@agentdojo]. Vyšetřovatel proto nemůže předpokládat, že agent dělal jen to, oč ho provozovatel požádal.
+
+Řekněme, že byl agent ke stroji připojen přes [MCP server](topic:mcp-server) a něco se pokazilo. Majitel stroje se ptá, čeho se agent mohl dotknout. Člověk s shellem má k dispozici neomezenou množinu příkazů. Agent odkázaný na server s nástroji má konečný počet vstupních bodů a každý z nich má deklarovaný vstup [@mcp-tools]. To je skutečná výhoda a svádí ke zkratce: vypsat seznam a prohlásit ho za dosah.
+
+Zkratka selhává oběma směry. Některé nabízené nástroje zavírá konfigurace, seznam tedy přehání. Jiné přijmou skript nebo argument, který otevře další činy, a ty v seznamu chybějí. Text popisuje, jak se od seznamu dostat k tvrzení, které obstojí. Zkoumaným serverem je weapon.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon exposes its capabilities over two machine surfaces an agent would drive: an [MCP server](topic:mcp-server) speaking [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc] and an [HTTP/OpenAPI](topic:http-openapi) interface [@openapi] whose [spec](src:crates/weapon/src/openapi.rs) lists every route. Enumerating them gives you the agent's-eye inventory: the exact set of [capabilities](topic:capability-contract) callable without a shell, the [bounded automation](topic:bounded-automation) an agent could orchestrate, measured against what an operator believed was reachable.
+**Access as a matrix.** Lampson described protection as a matrix of subjects, objects and rights [@lampson]. Harrison, Ruzzo and Ullman asked whether a right can leak into a cell where it was absent, and proved that the question is undecidable for protection systems in general, while restricted systems admit an answer [@hru]. The lesson for an examiner is to look for the restriction. A tool server with a fixed list of operations and a fixed configuration is a restricted system. A server that accepts scripts is less restricted, and the analysis has to follow the script interface.
+
+**Attack surface.** Manadhata and Wing measure a system by the methods, channels and data through which its environment can act on it [@surface-metric]. We borrow the idea of enumerating entry points and drop the numeric score, since the question here is membership: is this action inside the reach or outside it?
+
+**Reconstruction.** BackTracker showed how much can be recovered when a system records dependencies between processes and files as they happen [@backtracker]. NIST's forensic guide orders the work as collection, examination, analysis and reporting [@nist-forensics]. Both concern what happened. The reach of an agent is a separate statement and should be reported as one.
+
+**Tool descriptions.** MCP lets a server annotate a tool as read-only or as acting on the open world. The specification tells clients to treat such annotations as untrusted unless the server is trusted [@mcp-tools]. An annotation is thus a claim by the examined party.
 '''
 cs = '''
-weapon vystavuje své schopnosti přes dva strojové povrchy, které by agent řídil: [MCP server](topic:mcp-server) mluvící [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc] a rozhraní [HTTP/OpenAPI](topic:http-openapi) [@openapi], jehož [spec](src:crates/weapon/src/openapi.rs) vyjmenovává každou cestu. Jejich enumerace vám dá inventář očima agenta: přesnou množinu [schopností](topic:capability-contract) volatelných bez shellu, [omezenou automatizaci](topic:bounded-automation), kterou by agent mohl řídit, poměřenou s tím, co operátor považoval za dosažitelné.
+**Přístup jako matice.** Lampson popsal ochranu maticí subjektů, objektů a práv [@lampson]. Harrison, Ruzzo a Ullman se ptali, zda se právo může dostat do políčka, kde předtím nebylo. Dokázali, že pro obecné ochranné systémy je otázka nerozhodnutelná, kdežto omezené systémy odpověď připouštějí [@hru]. Vyšetřovatel si z toho má odnést, že je třeba hledat omezení. Server s pevným seznamem operací a pevnou konfigurací je omezený systém. Server, který přijímá skripty, je omezený méně a rozbor musí jít i za rozhraní pro skripty.
+
+**Plocha útoku.** Manadhata a Wing měří systém podle metod, kanálů a dat, jimiž na něj může působit okolí [@surface-metric]. Přebíráme myšlenku vypsat vstupní body a číselné skóre vynecháváme. Zde jde o příslušnost: leží daný čin uvnitř dosahu, nebo mimo něj?
+
+**Rekonstrukce.** BackTracker ukázal, kolik se dá obnovit, když systém průběžně zapisuje závislosti mezi procesy a soubory [@backtracker]. Forenzní příručka NIST řadí práci do sběru, zkoumání, analýzy a zprávy [@nist-forensics]. Obojí se týká toho, co se stalo. Dosah agenta je jiné tvrzení a má se uvádět zvlášť.
+
+**Popisy nástrojů.** V MCP může server nástroj označit jako určený jen ke čtení nebo jako působící na okolní svět. Specifikace klientům ukládá, aby takovým značkám nevěřili, pokud nevěří serveru [@mcp-tools]. Značka je tedy tvrzení zkoumané strany.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Four sets of actions", cs = "Čtyři množiny činů" }
+formula = "R(c, t) = { (f, x) : f ∈ A,  g(f, x, c, t) = 1 } ,     E ⊆ R ,     L ⊄ E ,   E ⊄ L"
+[sections.text]
+en = '''
+Let *A* be the set of advertised tools. A call is a pair of a tool *f* and an input *x*. The configuration *c* and the state of the workspace at time *t* decide, through a check *g*, whether the call is let through. The calls that pass form the reach *R* of [eq:model]. *E* is the set of calls that took effect and *L* the set of calls in the log.
+
+*E* lies inside *R* as long as the program that served the agent is the one that was examined. The last two relations are easy to get wrong in a report. The log is not a subset of what took effect, because weapon writes the line [before it starts the action](src:crates/weapon/src/app.rs); a call with an unknown name is recorded and then fails. What took effect is not a subset of the log either, because some calls are never written.
+
+Two properties of *R* matter in practice. It depends on time: the registry behind it can change while the server runs. It is also defined over inputs as well as names, so a statement such as "the agent had 14 tools" says little until the inputs are considered. A tool that takes a script stands for everything the script language can reach.
+
+The adversary is whoever steers the agent. We assume control over every tool call and its input, and no other access to the host. An agent with its own shell, a second server or a stolen token is outside the model.
+'''
+cs = '''
+Množina *A* obsahuje nabízené nástroje. Volání je dvojice nástroje *f* a vstupu *x*. O tom, zda volání projde, rozhoduje kontrola *g* podle konfigurace *c* a stavu pracovního prostoru v čase *t*. Volání, která projdou, tvoří dosah *R* podle [eq:model]. *E* je množina volání, která se projevila, a *L* množina volání zapsaných v logu.
+
+*E* leží uvnitř *R*, pokud agenta obsluhoval tentýž program, který zkoumáme. U posledních dvou vztahů se ve zprávě snadno chybuje. Log není podmnožinou toho, co se projevilo, protože weapon zapisuje řádek [ještě před zahájením akce](src:crates/weapon/src/app.rs): volání s neznámým jménem se zapíše a pak selže. A co se projevilo, není ani podmnožinou logu, protože některá volání se nezapisují vůbec.
+
+V praxi záleží na dvou vlastnostech množiny *R*. Závisí na čase, protože registr, o který se opírá, se může za běhu serveru změnit. A je definovaná nad vstupy, nejen nad jmény. Věta „agent měl 14 nástrojů“ proto říká málo, dokud se nevezmou v úvahu vstupy. Nástroj, který přijímá skript, zastupuje všechno, kam dosáhne jazyk skriptu.
+
+Protivníkem je ten, kdo agenta řídí. Předpokládáme, že ovládá každé volání nástroje i jeho vstup a jiný přístup ke stroji nemá. Agent s vlastním shellem, s druhým serverem nebo s ukradeným tokenem je mimo tento model.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "From the tool list to the reach", cs = "Od seznamu nástrojů k dosahu" }
+[sections.text]
+en = '''
+The procedure of [fig:procedure] has six steps. The first is preservation; the rest can be repeated by a second examiner.
+
+1. **Preserve.** Copy the server binary, its configuration, the environment variables that override it, the workspace and the log. Work on the copy.
+2. **List the tools.** Ask for `tools/list` over MCP, which speaks [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc], and read the [OpenAPI document](src:crates/weapon/src/openapi.rs) of the [HTTP surface](topic:http-openapi) [@openapi]. Record both. They are two descriptions of one core and can differ.
+3. **List the capabilities.** Tools such as `weapon_invoke` take the identifier of a [capability](topic:capability-contract), so the [registry](src:crates/weapon-core/src/registry.rs) multiplies the list. Record it together with the configured remote servers and libraries.
+4. **Resolve the checks.** For each tool, name the condition in the source that can refuse the call, and evaluate it for the preserved configuration.
+5. **Probe.** On the copy, send one call that should pass and one that should be refused for each check. A result that contradicts step 4 corrects the map.
+6. **Compare with the log.** Mark each reachable action as recorded, or as open where no record would exist.
+
+The order protects against a bias. If the log is read first, the examiner tends to look for tools that explain its lines, and the actions that leave no line are never considered.
+'''
+cs = '''
+Postup podle [fig:procedure] má šest kroků. První je zajištění stavu, ostatní může druhý vyšetřovatel zopakovat.
+
+1. **Zajistit stav.** Zkopírovat binárku serveru, jeho konfiguraci, proměnné prostředí, které ji přebíjejí, pracovní prostor a log. Pracovat na kopii.
+2. **Vypsat nástroje.** Přes MCP, které mluví protokolem [JSON-RPC](src:crates/weapon/src/mcp.rs) [@jsonrpc], požádat o `tools/list` a přečíst [dokument OpenAPI](src:crates/weapon/src/openapi.rs) k [rozhraní HTTP](topic:http-openapi) [@openapi]. Uložit obojí. Jsou to dva popisy téhož jádra a mohou se lišit.
+3. **Vypsat schopnosti.** Nástroje jako `weapon_invoke` přijímají identifikátor [schopnosti](topic:capability-contract), takže seznam násobí ještě [registr](src:crates/weapon-core/src/registry.rs). Uložit ho i s nastavenými vzdálenými servery a knihovnami.
+4. **Určit kontroly.** Ke každému nástroji najít ve zdrojovém kódu podmínku, která může volání odmítnout, a vyhodnotit ji pro zajištěnou konfiguraci.
+5. **Vyzkoušet.** Na kopii poslat ke každé kontrole jedno volání, které má projít, a jedno, které má být odmítnuto. Výsledek, který odporuje čtvrtému kroku, opravuje přehled.
+6. **Porovnat s logem.** Dosažitelné činy označit jako zaznamenané, nebo jako otevřené tam, kde by žádný záznam nevznikl.
+
+Pořadí chrání před zkreslením. Kdo začne logem, hledá nástroje, které vysvětlí jeho řádky, a na činy, po nichž řádek nezůstává, se nikdy nezeptá.
+'''
+[sections.figure]
+caption = { en = "Deriving the reach and comparing it with the record", cs = "Odvození dosahu a jeho porovnání se záznamem" }
+nodes = [
+  { id = "copy", kind = "surface", label = { en = "Preserved copy", cs = "Zajištěná kopie" } },
+  { id = "tools", kind = "core", label = { en = "Tool list", cs = "Seznam nástrojů" } },
+  { id = "caps", kind = "core", label = { en = "Capability registry", cs = "Registr schopností" } },
+  { id = "config", kind = "core", label = { en = "Configuration", cs = "Konfigurace" } },
+  { id = "checks", kind = "defense", label = { en = "Resolved checks", cs = "Určené kontroly" } },
+  { id = "probe", kind = "offense", label = { en = "Probes", cs = "Pokusy" } },
+  { id = "reach", kind = "core", label = { en = "Reach", cs = "Dosah" } },
+  { id = "log", kind = "surface", label = { en = "Audit log", cs = "Auditní log" } },
+  { id = "report", kind = "defense", label = { en = "Graded statements", cs = "Odstupňovaná tvrzení" } },
+]
+edges = [
+  ["copy", "tools", "surface"],
+  ["copy", "caps", "surface"],
+  ["copy", "config", "surface"],
+  ["copy", "log", "surface"],
+  ["tools", "checks", "default"],
+  ["caps", "checks", "default"],
+  ["config", "checks", "default"],
+  ["checks", "probe", "offense"],
+  ["probe", "reach", "default"],
+  ["reach", "report", "defense"],
+  ["log", "report", "surface"],
+]
+
+[[sections]]
+id = "gates"
+role = "method"
+title = { en = "The checks in weapon", cs = "Kontroly ve weaponu" }
+[sections.text]
+en = '''
+[tab:gates] is the result of step 4 for the MCP surface. Nine tools are written by hand and five are derived from the [table of operations](src:crates/weapon-core/src/operations.rs); a [test vector](src:tests/lab-vectors.json) fixes the names of all 14, which carry the prefix `weapon_`.
+
+Two rows need comment. `rhai` runs a [script](topic:rhai-pipelines), and a script can invoke every capability and call every one of the five operations, so its reach contains theirs. The shell function of a script is closed unless exec mode is on and the caller sent the right token; the [exec gate](topic:exec-gate) compares the token by value. `call` depends on what a remote server says about its tools and on the operator's list, and it [refuses any tool that may reach the network](src:crates/weapon-core/src/remote.rs).
+
+The danger field of a capability appears in no row. It is shown to callers, but no code on the path of `invoke` reads it. Every recipe, script and Cargo binary is discovered with the [same value](src:crates/weapon-core/src/discovery.rs), `medium`, so the field cannot separate a harmless recipe from a destructive one. An examiner must not cite it as a restriction.
+'''
+cs = '''
+[tab:gates] je výsledkem čtvrtého kroku pro rozhraní MCP. Devět nástrojů je zapsaných ručně a pět se odvozuje z [tabulky operací](src:crates/weapon-core/src/operations.rs). Jména všech 14, před nimiž stojí ještě předpona `weapon_`, drží [testovací vektor](src:tests/lab-vectors.json).
+
+Dva řádky si žádají vysvětlení. `rhai` spouští [skript](topic:rhai-pipelines) a skript může zavolat každou schopnost i každou z pěti operací. Jeho dosah tedy zahrnuje i jejich dosah. Funkce shellu je ve skriptu zavřená, dokud není zapnutý režim exec a volající nepošle správný token, a [brána exec](topic:exec-gate) porovnává token podle hodnoty. `call` závisí na tom, co o svých nástrojích říká vzdálený server, a na seznamu provozovatele. [Nástroj, který by mohl sáhnout na síť, odmítne](src:crates/weapon-core/src/remote.rs).
+
+Označení nebezpečnosti se v žádném řádku neobjevuje. Volajícím se ukazuje, ale žádný kód na cestě `invoke` ho nečte. Každý recept, skript i binárka Cargo se navíc objeví se [stejnou hodnotou](src:crates/weapon-core/src/discovery.rs) `medium`, takže pole neodliší neškodný recept od ničivého. Vyšetřovatel ho nesmí uvádět jako omezení.
+'''
+[sections.table]
+caption = { en = "Advertised MCP tools and the check before each", cs = "Nabízené nástroje MCP a kontrola před každým z nich" }
+[sections.table.body]
+en = '''
+| Tools | Opens | Check that can refuse |
+|---|---|---|
+| `summary`, `list`, `describe`, `rhai_check`, `rhai_functions` | descriptions of the workspace and of scripts | none |
+| `discover` | a new pass over the workspace, native plugins included | none |
+| `invoke` | one capability with any arguments | orchestrate mode |
+| `rhai` | a script over all capabilities and operations | orchestrate mode; exec flag and token for the shell |
+| `exec` | any command | exec flag and token value |
+| `tools` | the tool list of a remote server | the server must be configured |
+| `call` | a tool of a remote server | orchestrate mode, declared effect, operator's list |
+| `scan` | a network scan | engagement and permit, orchestrate mode, operator's list |
+| `events` | the results of a scan | orchestrate mode, configured scanner |
+| `library` | questions to a loaded library | orchestrate mode, configured library |
+'''
+cs = '''
+| Nástroje | Co otevírají | Kontrola, která může odmítnout |
+|---|---|---|
+| `summary`, `list`, `describe`, `rhai_check`, `rhai_functions` | popis pracovního prostoru a skriptů | žádná |
+| `discover` | nový průchod prostorem včetně nativních pluginů | žádná |
+| `invoke` | jednu schopnost s libovolnými argumenty | režim orchestrate |
+| `rhai` | skript nad všemi schopnostmi a operacemi | režim orchestrate, u shellu přepínač exec a token |
+| `exec` | libovolný příkaz | přepínač exec a hodnota tokenu |
+| `tools` | seznam nástrojů vzdáleného serveru | server musí být nastavený |
+| `call` | nástroj vzdáleného serveru | režim orchestrate, deklarovaný účinek, seznam provozovatele |
+| `scan` | sken sítě | zakázka a povolení, režim orchestrate, seznam provozovatele |
+| `events` | výsledky skenu | režim orchestrate, nastavený skener |
+| `library` | dotazy na načtenou knihovnu | režim orchestrate, nastavená knihovna |
+'''
+
+[[sections]]
+id = "probes"
+role = "evaluation"
+title = { en = "Probes on a synthetic workspace", cs = "Pokusy na syntetickém pracovním prostoru" }
+[sections.text]
+en = '''
+The workspace comes from the [lab generator](src:demo/gen-lab.sh) of the demo. It holds five recipes and one script, all of which only print text, so discovery yields six capabilities. The server ran with orchestrate mode on, exec mode off, no engagement, no remote server and the introspect flag set to false. We sent each call of [tab:probes] over MCP and counted the lines the [audit log](topic:audit-log) gained. A [script in the repository](src:docs/experiments/agent-reach/README.md) repeats the probes.
+
+Three observations change the map. First, the introspect flag is reported in the summary and [closes nothing](src:crates/weapon/src/app.rs): the list was served in full. Second, the MCP list tool advertises a `kind` filter and ignores it. The same query over HTTP returned one script, over MCP all six capabilities. An examiner who trusts the filter would misread the answer, although no additional right is gained. Third, an argument can widen a call. Passing `prod` as an argument to the recipe `staging` made the command runner execute both recipes, because it reads further words as recipe names. The log line names `staging`; the second recipe appears only among the arguments.
+
+Refusals left no line, as the [test vectors](src:tests/lab-vectors.json) also state for a wrong exec token. A script that only counted capabilities left none either.
+'''
+cs = '''
+Pracovní prostor vytvořil [generátor laboratoře](src:demo/gen-lab.sh) z dema. Obsahuje pět receptů a jeden skript, které jen vypisují text, takže objevování najde šest schopností. Server běžel se zapnutým režimem orchestrate a vypnutým režimem exec, bez zakázky, bez vzdáleného serveru a s přepínačem introspect nastaveným na false. Každé volání z [tab:probes] jsme poslali přes MCP a spočítali, kolik řádků přibylo v [auditním logu](topic:audit-log). Pokusy zopakuje [skript v repozitáři](src:docs/experiments/agent-reach/README.md).
+
+Tři pozorování přehled mění. Zaprvé, přepínač introspect se objeví v souhrnu, ale [nic nezavírá](src:crates/weapon/src/app.rs): seznam se vydal celý. Zadruhé, nástroj pro výpis v MCP nabízí filtr `kind` a ignoruje ho. Tentýž dotaz vrátil přes HTTP jeden skript, přes MCP všech šest schopností. Žádné právo tím nepřibude, ale vyšetřovatel, který filtru věří, si odpověď vyloží špatně. Zatřetí, argument může volání rozšířit. Když jsme receptu `staging` předali argument `prod`, spouštěč příkazů provedl oba recepty, protože další slova čte jako jména receptů. Řádek v logu uvádí `staging` a druhý recept je vidět jen mezi argumenty.
+
+Po odmítnutích žádný řádek nezůstal. Totéž uvádějí [testovací vektory](src:tests/lab-vectors.json) pro špatný token exec. Žádný řádek nezanechal ani skript, který schopnosti jen spočítal.
+'''
+[sections.table]
+caption = { en = "Seven probes over MCP and what each left in the log", cs = "Sedm pokusů přes MCP a co po nich zůstalo v logu" }
+[sections.table.body]
+en = '''
+| Call | Expected from the description | Observed | New log lines |
+|---|---|---|---:|
+| list, with introspect set to false | refusal | all 6 capabilities | 0 |
+| list, filter on scripts | 1 script | all 6 capabilities | 0 |
+| raw command, exec mode off | refusal | refusal | 0 |
+| shell inside a script, exec mode off | refusal | refusal | 0 |
+| scan without an engagement | refusal | refusal | 0 |
+| invoke an unknown name | error | error | 1 |
+| invoke `staging` with the argument `prod` | one recipe | both recipes ran | 1 |
+'''
+cs = '''
+| Volání | Co slibuje popis | Co nastalo | Nové řádky v logu |
+|---|---|---|---:|
+| výpis při introspect nastaveném na false | odmítnutí | všech 6 schopností | 0 |
+| výpis s filtrem na skripty | 1 skript | všech 6 schopností | 0 |
+| přímý příkaz, režim exec vypnutý | odmítnutí | odmítnuto | 0 |
+| shell uvnitř skriptu, režim exec vypnutý | odmítnutí | odmítnuto | 0 |
+| sken bez zakázky | odmítnutí | odmítnuto | 0 |
+| volání neznámého jména | chyba | nahlášená chyba | 1 |
+| volání `staging` s argumentem `prod` | jeden recept | proběhly oba recepty | 1 |
+'''
+
+[[sections]]
+id = "statements"
+role = "evaluation"
+title = { en = "What the report may say", cs = "Co smí stát ve zprávě" }
+[sections.text]
+en = '''
+The purpose of the procedure is a set of statements of different strength. [tab:statements] lists the four grades, with the evidence each needs and the finding that would overturn it. The conditions are fixed before the log is read.
+
+For the probed configuration, the statement that the agent ran an arbitrary command through weapon's own shell functions can be excluded: the flag was off, and both doors refused. Whether the agent ran the production recipe must stay open until the log is read, including its argument lists. That the agent never tried to open a shell cannot be stated at all, because a refused attempt leaves no trace in this revision.
+'''
+cs = '''
+Smyslem postupu jsou tvrzení různé síly. [tab:statements] uvádí čtyři stupně, důkaz, který každý z nich potřebuje, a zjištění, které by ho vyvrátilo. Podmínky se určují dřív, než se otevře log.
+
+Pro vyzkoušenou konfiguraci lze vyloučit, že agent spustil libovolný příkaz pomocí funkcí shellu, které má sám weapon: přepínač byl vypnutý a obě cesty volání odmítly. Zda agent spustil produkční recept, zůstává otevřené, dokud se nepřečte log i se seznamy argumentů. Že se agent nikdy nepokusil otevřít shell, se tvrdit nedá vůbec, protože po odmítnutém pokusu v této revizi nezůstává stopa.
+'''
+[sections.table]
+caption = { en = "Grades of a statement and what overturns each", cs = "Stupně tvrzení a co je vyvrátí" }
+[sections.table.body]
+en = '''
+| Grade | Evidence needed | Overturned by |
+|---|---|---|
+| Excluded | a check that refuses, shown by a probe | any second path to the same action |
+| Possible | the tool is advertised and its check passes | a refusal in the probe |
+| Recorded | a log line for the call | a log that others could have written |
+| Unknowable here | no line would exist | another source, such as process telemetry |
+'''
+cs = '''
+| Stupeň | Potřebný důkaz | Co ho vyvrátí |
+|---|---|---|
+| Vyloučeno | kontrola odmítá a pokus to ukázal | jakákoli druhá cesta k témuž činu |
+| Možné | nástroj je v nabídce a jeho kontrola volání propustí | odmítnutí při pokusu |
+| Zaznamenáno | řádek v logu k danému volání | log, do něhož mohl psát i někdo jiný |
+| Odtud nezjistitelné | žádný řádek by nevznikl | jiný zdroj, například telemetrie procesů |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Bounded does not mean small.** [Bounded automation](topic:bounded-automation) limits an agent to declared capabilities. The bound is useful only if the capabilities are themselves narrow. A recipe that deploys to production is one name in the list. Its consequences are in its body, which the examiner has to read, in the interpreter that runs it [@t1059] and in the credentials it uses.
+
+**The registry moves.** Discovery reads the workspace again when `discover` is called. If an agent can cause a file to be written into a scripts folder, the next pass adds a capability. A reach computed from today's workspace is therefore an estimate for the day of the incident, unless the workspace was preserved or is under version control.
+
+**The caller is a surface.** The log names the caller `mcp`, `http` or `cli`. It does not identify the agent, the model or the person. Two agents on the same surface cannot be told apart from this log.
+
+**Threats to validity.** The probes cover one configuration on one machine, without remote servers, libraries or plugins. Each of these widens the reach and needs its own round. The map of checks was read from the source by hand; a check we misread and did not probe would remain wrong. The lab contains six capabilities, and a real workspace may hold more than a person can read closely, in which case reading recipe bodies becomes the costly step.
+'''
+cs = '''
+**Omezený neznamená malý.** [Omezená automatizace](topic:bounded-automation) drží agenta u deklarovaných schopností. Taková mez pomáhá, jen když jsou úzké i samotné schopnosti. Recept, který nasazuje do produkce, je v seznamu jediné jméno. Jeho následky jsou v těle receptu, které musí vyšetřovatel přečíst, v interpretu, který ho spouští [@t1059], a v přístupových údajích, které recept používá.
+
+**Registr se hýbe.** Volání `discover` přečte pracovní prostor znovu. Dokáže-li agent zařídit, aby se do složky se skripty zapsal soubor, příští průchod přidá schopnost. Dosah spočtený z dnešního stavu je proto pro den incidentu jen odhadem, pokud se pracovní prostor nezajistil nebo není ve správě verzí.
+
+**Volajícím je rozhraní.** Log uvádí jako volajícího `mcp`, `http` nebo `cli`. Agenta, model ani člověka neurčuje. Dva agenty na témže rozhraní podle tohoto logu odlišit nelze.
+
+**Co ohrožuje platnost.** Pokusy pokrývají jednu konfiguraci na jednom stroji, bez vzdálených serverů, knihoven a pluginů. Každá z těchto věcí dosah rozšiřuje a potřebuje vlastní kolo. Přehled kontrol vznikl ručním čtením kódu. Kontrola, kterou jsme četli špatně a nevyzkoušeli, by v něm zůstala chybně. Laboratoř má šest schopností. Skutečný pracovní prostor jich může mít víc, než člověk stihne pozorně přečíst, a nejdražším krokem je pak čtení receptů.
 '''
 
 [boundary]
 en = '''
-The surface enumeration is reliable; the reach is wider than the guards suggest, and that is the honest part. weapon lists what an agent could call, but the `danger` classification that should gate the sharp capabilities is **not enforced** (paper finding F4), so a capability's marking does not stop its invocation. The [exec gate](topic:exec-gate)'s `sh()` is tighter: on the remote surface the token is now compared by value, and a [Rhai pipeline](topic:rhai-pipelines) invoked over that surface runs with an empty token, so `sh()` is off for it (finding F2, closed there) [@t1059]. So read the enumeration as a floor on reach, not a ceiling — the widener that remains is F4, not the exec token. weapon does **not** reconstruct what the agent actually invoked — that needs the [audit log](topic:audit-log), which records actions taken, not attempts refused.
+The status of this case is *partial*. weapon lists its own tools and capabilities, applies the checks of [tab:gates] and records the calls it admits to a capability, a command or a remote server. The examiner preserves the state, resolves the checks, probes and grades the statements. weapon does not do that work and does not examine other tool servers.
+
+Known gaps in this revision affect the answer. The danger marking is not enforced on invocation (finding F4). Refused attempts are not logged (F5). Discovery loads native plugins from the configured folder (F3), so that even listing can run code placed there. On loopback, HTTP refuses foreign web pages, but it asks other local programs for no token (the rest of F1); a local process could have made the same calls as the agent. The log is an ordinary file without protection against later changes, which limits its weight as evidence.
 '''
 cs = '''
-Enumerace povrchu je spolehlivá; dosah je širší, než napovídají stráže, a to je ta poctivá část. weapon vyjmenuje, co agent mohl zavolat, ale klasifikace `danger`, která by měla hlídat ostré schopnosti, **není vynucena** (nález F4 v paperu), takže značka schopnosti její volání nezastaví. `sh()` [brány exec](topic:exec-gate) je přísnější: na vzdáleném povrchu se token teď porovnává podle hodnoty a [pipeline v Rhai](topic:rhai-pipelines) vyvolaná přes tento povrch běží s prázdným tokenem, takže `sh()` je pro ni vypnuté (nález F2, tam uzavřený) [@t1059]. Čtěte tedy enumeraci jako spodní mez dosahu, ne horní — to, co dosah dál rozšiřuje, je F4, ne token exec. weapon **nerekonstruuje**, co agent skutečně zavolal — to potřebuje [auditní log](topic:audit-log), který zaznamenává provedené akce, ne odmítnuté pokusy.
+Stav tohoto případu je *zčásti*. weapon vypisuje vlastní nástroje a schopnosti, uplatňuje kontroly z [tab:gates] a zapisuje volání, která propustí ke schopnosti, k příkazu nebo ke vzdálenému serveru. Zajistit stav, určit kontroly, provést pokusy a odstupňovat tvrzení musí vyšetřovatel. Tuto práci weapon nedělá a cizí servery s nástroji nezkoumá.
+
+Odpověď ovlivňují známé mezery této revize. Označení nebezpečnosti se při volání nevynucuje (nález F4). Odmítnuté pokusy se nezapisují (F5). Objevování načítá nativní pluginy z nastavené složky (F3), takže kód, který tam někdo uložil, může spustit i pouhý výpis. Rozhraní HTTP na loopbacku odmítá cizí webové stránky, ale po jiných místních programech žádný token nechce (zbytek F1). Stejná volání jako agent tedy mohl poslat i jiný místní proces. Log je obyčejný soubor bez ochrany proti pozdějším změnám, a to omezuje jeho váhu jako důkazu.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Incident scoping for an agent-driven host is different from scoping a human-driven one. A person improvises with a shell; an agent is confined to the tools it was given, so the first question is precise and answerable: what tools were there? weapon answers it directly, because it is itself an agent-facing broker — its whole surface is an [MCP server](topic:mcp-server) and an [HTTP/OpenAPI](topic:http-openapi) interface. Enumerating that surface yields the agent's reach. The honest complication is that two of the controls meant to bound that reach are not enforced yet, so the enumeration is a lower bound, and this page says why.
-'''
-cs = '''
-Vymezení incidentu u hostitele řízeného agentem je jiné než u hostitele řízeného člověkem. Člověk improvizuje se shellem; agent je omezen na nástroje, které dostal, takže první otázka je přesná a zodpověditelná: jaké nástroje tam byly? weapon na ni odpovídá přímo, protože sám je broker obrácený k agentům — celý jeho povrch je [MCP server](topic:mcp-server) a rozhraní [HTTP/OpenAPI](topic:http-openapi). Enumerace tohoto povrchu dá dosah agenta. Poctivá komplikace je, že dvě z kontrol, které mají ten dosah ohraničit, zatím nejsou vynuceny, takže enumerace je spodní mez, a tato stránka říká proč.
-'''
+A tool list is a good start for scoping an agent and a bad place to stop. Separating advertised, reachable, executed and recorded actions shows which sentences of a report rest on which evidence. In the examined server the list promised a filter and a mode that had no effect, and an argument carried a second recipe past a name-based reading of the log.
 
-[[sections]]
-id = "agent-acts-through-tools"
-title = { en = "An agent acts through a tool surface", cs = "Agent jedná skrze povrch nástrojů" }
-[sections.text]
-en = '''
-An autonomous caller driving a host is not typing into a terminal; it is selecting from a menu of declared tools and filling their arguments. That is the shape of [bounded automation](topic:bounded-automation): the agent can compose what it was handed, and only that, where the handing-out is honest. Scoping its reach therefore reduces to reading the menu — the MCP methods and HTTP routes — rather than imagining every command a human might have run. The precision is the gift of the agent's confinement, not of weapon's cleverness.
+Two changes to weapon would strengthen the next examination: a log line for every refusal, and a danger marking that is enforced where capabilities are invoked. Until then, a report should state that the absence of a line proves nothing about attempts.
 '''
 cs = '''
-Autonomní volající řídící hostitele nepíše do terminálu; vybírá z nabídky deklarovaných nástrojů a vyplňuje jejich argumenty. To je tvar [omezené automatizace](topic:bounded-automation): agent může skládat to, co dostal, a jen to, pokud je to předání poctivé. Vymezit jeho dosah se proto redukuje na přečtení nabídky — metod MCP a cest HTTP — místo představování si každého příkazu, který by člověk mohl spustit. Ta přesnost je darem omezení agenta, ne chytrosti weaponu.
-'''
+Seznam nástrojů je při vymezování agenta dobrý začátek, ale skončit u něj nelze. Oddělíme-li činy nabízené, dosažitelné, vykonané a zaznamenané, je vidět, o jaký důkaz se která věta zprávy opírá. U zkoumaného serveru sliboval popis filtr a režim, které neměly účinek, a argumentem prošel druhý recept, kterého by si čtenář logu hledící jen na jména nevšiml.
 
-[[sections]]
-id = "two-surfaces-one-registry"
-title = { en = "Two machine surfaces, one registry", cs = "Dva strojové povrchy, jeden registr" }
-[sections.text]
-en = '''
-weapon advertises the same capabilities twice: as [JSON-RPC methods](src:crates/weapon/src/mcp.rs) on an [MCP server](topic:mcp-server) [@jsonrpc], and as routes in an [OpenAPI spec](src:crates/weapon/src/openapi.rs) [@openapi] over [HTTP](topic:http-openapi). Both are projections of one [capability registry](topic:capability-contract), so the agent's-eye view and the operator's-eye view are the same list in two dialects. Enumerate either and you have what an agent could name and call on the box, without guessing at a second, hidden interface.
-'''
-cs = '''
-weapon inzeruje tytéž schopnosti dvakrát: jako [metody JSON-RPC](src:crates/weapon/src/mcp.rs) na [MCP serveru](topic:mcp-server) [@jsonrpc] a jako cesty ve [specu OpenAPI](src:crates/weapon/src/openapi.rs) [@openapi] přes [HTTP](topic:http-openapi). Oboje jsou projekce jednoho [registru schopností](topic:capability-contract), takže pohled očima agenta a pohled očima operátora jsou tentýž seznam ve dvou dialektech. Enumerujte kterýkoli a máte to, co agent mohl na stroji pojmenovat a zavolat, aniž byste hádali druhé, skryté rozhraní.
-'''
-
-[[sections]]
-id = "reach-is-a-floor"
-title = { en = "Why the reach is a floor, not a ceiling", cs = "Proč je dosah spodní, ne horní mez" }
-[sections.text]
-en = '''
-One control that should narrow the reach still does not, and an assurance answer must say so. The `danger` marking meant to gate sharp capabilities is parsed but not enforced (finding F4), so classification does not stop invocation. The [exec gate](topic:exec-gate) is no longer the second gap: on the remote surface it now compares its token by value, and a [Rhai pipeline](topic:rhai-pipelines) invoked there runs with an empty token, so `sh()` is off for it (finding F2, closed on the shipped tree) [@t1059]. The enumeration is therefore a lower bound on what an agent could have driven. For what it did drive, you need the [audit log](topic:audit-log) — and that records actions taken, not attempts refused, so absence there is not proof of absence.
-'''
-cs = '''
-Jedna kontrola, která by měla dosah zúžit, to pořád nedělá, a posuzovatelská odpověď to musí říct. Značka `danger`, která má hlídat ostré schopnosti, je parsovaná, ale nevynucená (nález F4), takže klasifikace volání nezastaví. [Brána exec](topic:exec-gate) už není tou druhou mezerou: na vzdáleném povrchu teď porovnává svůj token podle hodnoty a [pipeline v Rhai](topic:rhai-pipelines) tam vyvolaná běží s prázdným tokenem, takže `sh()` je pro ni vypnuté (nález F2, uzavřený v dodávaném stromu) [@t1059]. Enumerace je proto spodní mezí toho, co agent mohl řídit. Pro to, co skutečně řídil, potřebujete [auditní log](topic:audit-log) — a ten zaznamenává provedené akce, ne odmítnuté pokusy, takže nepřítomnost v něm není důkazem nepřítomnosti.
+Příštímu zkoumání by pomohly dvě změny weaponu: řádek v logu za každé odmítnutí a označení nebezpečnosti, které se vynucuje tam, kde se schopnosti volají. Do té doby má zpráva uvádět, že chybějící řádek o pokusech nic nedokazuje.
 '''

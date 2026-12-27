@@ -199,17 +199,30 @@
   });
 
 
+  // Every figure of the page, drawn on demand: a print needs those the reader never reached.
+  const figures = [];
+
   const graph = () => ({
     dir: '',
     full: false,
     init() {
       this.data = JSON.parse(this.$root.querySelector('[data-graph]').textContent);
       whenSeen(this.$refs.box, () => this.draw());
+      figures.push(this);
+    },
+    async picture() {
+      await this.draw();
+      const image = this.$root.querySelector('.drawn') || new Image();
+      image.className = 'drawn';
+      image.alt = this.$refs.box.getAttribute('aria-label');
+      image.src = this.$refs.box._cy.png({ full: true, scale: 3 });
+      this.$refs.box.after(image);
+      await image.decode();
     },
     async draw() {
       await Promise.all(['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script));
       const box = this.$refs.box;
-      window.weaponGraph.render(window.ELK, window.cytoscape, box, this.data, {
+      await window.weaponGraph.render(window.ELK, window.cytoscape, box, this.data, {
         dir: this.dir,
         full: this.full,
       });
@@ -227,8 +240,20 @@
     },
   });
 
+  // A paper prints in the light theme with every figure in it, whatever the screen shows.
+  const paper = () => ({
+    async print() {
+      const dark = isDark();
+      root.classList.remove('dark');
+      await Promise.all(figures.map((figure) => figure.picture()));
+      window.print();
+      root.classList.toggle('dark', dark);
+      dispatchEvent(new Event('theme'));
+    },
+  });
+
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, registry, table, graph })
+    Object.entries({ theme, language, copier, search, gate, registry, table, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

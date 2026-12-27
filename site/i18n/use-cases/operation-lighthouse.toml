@@ -1,6 +1,5 @@
-# Operations case — LIGHTHOUSE. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "white"
 audience = "assurance"
@@ -9,69 +8,306 @@ capabilities = []
 applications = ["authorized-external-pentest", "osint-due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
-about = { en = "Due diligence was three weeks out. We found what the other side's investigators would find — first, and quietly.", cs = "Due diligence bylo za tři týdny. Našli jsme to, co by našli vyšetřovatelé druhé strany — první a potichu." }
+about = { en = "How a company can measure what an acquirer's investigators will find about it, and spend a short remediation window on the findings that matter.", cs = "Jak firma změří, co o ní zjistí vyšetřovatelé kupce, a jak krátký čas na nápravu věnuje nálezům, na kterých záleží." }
+keywords = { en = "attack surface, due diligence, open-source intelligence, record linkage, risk ranking", cs = "vnější expozice, due diligence, otevřené zdroje, párování záznamů, řazení rizik" }
+
+[abstract]
+en = '''
+Technical due diligence is an examination by an informed outsider. A company that has not examined itself first learns of its exposure from the other side's report. This paper describes an audit of a public footprint that a seller runs on itself before a transaction. It combines four classes of open evidence, links them to the assets they describe with an explicit linkage rule, and ranks the results by expected loss per hour of repair, so that a fixed remediation window is spent where it reduces the most risk. We specify the protocol, the authorization boundary and the measures by which the audit can fail. On a constructed example of five findings the ranking covers 88 % of the modelled loss in an eight-hour window; ordering the same findings by repair time covers 67 %. The example illustrates the method. It is not field data.
+'''
+cs = '''
+Technická due diligence je prověrka, kterou dělá informovaný člověk zvenčí. Firma, která se předtím neprověřila sama, se o své expozici dozví ze zprávy druhé strany. Text popisuje audit veřejné stopy, který si prodávající udělá na sobě ještě před transakcí. Spojuje čtyři třídy otevřených důkazů, výslovným pravidlem je přiřazuje k aktivům, která popisují, a výsledky řadí podle očekávané ztráty na hodinu opravy. Pevně daný čas na nápravu se tak věnuje tomu, co riziko sníží nejvíc. Uvádíme postup, hranici oprávnění i míry, podle kterých může audit selhat. Na sestaveném příkladu pěti nálezů pokryje toto pořadí v osmihodinovém okně 88 % modelované ztráty, kdežto pořadí podle délky opravy 67 %. Příklad ukazuje metodu, nejsou to data z praxe.
+'''
+
+[question]
+en = '''
+Given only open sources, the seller's own mandate and a remediation window of fixed length, which findings should a company repair before an acquirer's investigators begin, and how can it tell that its own search was good enough?
+'''
+cs = '''
+Které nálezy má firma opravit dřív, než začnou pracovat vyšetřovatelé kupce, má-li jen otevřené zdroje, vlastní mandát a pevně daný čas na nápravu? A podle čeho pozná, že sama hledala dost důkladně?
+'''
+
+[[contributions]]
+en = "A four-class evidence model of a public footprint that separates what a source shows from what it only suggests ([tab:model])."
+cs = "Model veřejné stopy se čtyřmi třídami důkazů, který odděluje, co zdroj ukazuje, od toho, co jen naznačuje ([tab:model])."
+[[contributions]]
+en = "A ranking rule that turns a list of findings into a repair plan under a time budget ([eq:ranking])."
+cs = "Pravidlo řazení, které ze seznamu nálezů udělá plán oprav s omezeným časem ([eq:ranking])."
+[[contributions]]
+en = "An evaluation protocol with stated failure conditions, so that the audit itself can be judged ([tab:measures])."
+cs = "Postup vyhodnocení s předem danými podmínkami selhání, takže lze posoudit i samotný audit ([tab:measures])."
+
+[evidence]
+en = '''
+Published measurement studies, the source code of weapon at the revision named above, and one constructed numerical example. The paper reports no client engagement and no field measurement.
+'''
+cs = '''
+Text stojí na publikovaných měřeních, na zdrojovém kódu weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Nepopisuje žádnou zakázku ani měření z praxe.
+'''
 
 [situation]
 en = '''
-Investors and acquirers run their own technical diligence. A company that does not first see itself through an attacker's eyes negotiates from a position it cannot assess, and discovers its exposure in someone else's report.
+A sale, a merger or a funding round places a company under examination by people whose task is to find reasons to lower the price. The seller usually knows more about the business than the buyer does. That asymmetry is the classical setting in which quality is hard to signal and doubt is priced in [@akerlof]. For external exposure the asymmetry can run the other way: a buyer's investigator with a scanner, a certificate log and a breach corpus may know things about the seller's perimeter that the seller does not.
+
+The raw material is public. Internet-wide scans are indexed and searchable [@censys]. Every publicly trusted certificate leaves an entry in a log that anyone can read, and those entries disclose host names their owners never announced [@ct-rise]. Secrets are committed to public repositories continuously and at scale [@git-secrets].
+
+The seller's difficulty is therefore not access to the evidence. It is that the evidence arrives as fragments, in volume, a few weeks before a deadline. An unranked list of several hundred items does not help a team that can repair ten. This paper treats the problem as three smaller ones: collecting evidence within a mandate, linking fragments to assets, and choosing what to repair first.
 '''
 cs = '''
-Investoři a kupci si dělají vlastní technickou prověrku. Firma, která se nejprve nepodívá na sebe očima útočníka, vyjednává z pozice, kterou neumí ohodnotit, a svou expozici objeví v cizí zprávě.
+Prodej, fúze nebo investiční kolo vystaví firmu prověrce lidí, jejichž úkolem je najít důvody ke snížení ceny. Prodávající obvykle ví o firmě víc než kupující. Taková nerovnost je klasická situace, v níž se kvalita těžko prokazuje a pochybnost se promítne do ceny [@akerlof]. U vnější expozice to může být naopak. Vyšetřovatel kupce, který má skener, log certifikátů a korpus úniků, může o perimetru prodávajícího vědět věci, které prodávající sám neví.
+
+Vstupní materiál je veřejný. Výsledky skenů celého internetu jsou indexované a dá se v nich hledat [@censys]. Každý veřejně důvěryhodný certifikát zanechá záznam v logu, který může číst kdokoli, a tyto záznamy prozrazují i jména strojů, která jejich majitelé nikdy neoznámili [@ct-rise]. Do veřejných repozitářů se neustále a ve velkém dostávají tajné klíče [@git-secrets].
+
+Potíž prodávajícího tedy není v přístupu k důkazům. Důkazy přicházejí v útržcích, ve velkém množství a pár týdnů před termínem. Neseřazený seznam několika set položek nepomůže týmu, který jich stihne opravit deset. Text proto úlohu dělí na tři menší: sebrat důkazy v mezích mandátu, přiřadit útržky k aktivům a rozhodnout, co opravit první.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-The client entered diligence with its own exposure already closed or disclosed on its terms. The exposure model was handed over as a living artifact for continuous monitoring.
+**Measuring exposure from outside.** Durumeric et al. showed that a search engine over regular internet-wide scans answers questions about a population of hosts that once needed a dedicated study [@censys]. Scheitle et al. measured how Certificate Transparency exposes names, and observed third parties acting on new log entries [@ct-rise]. Both results describe what an outsider can see. Neither says what an owner should do about it.
+
+**Leaked credentials and keys.** Thomas et al. followed credentials from breaches, phishing kits and keyloggers and estimated how many remained valid for the victims' accounts [@stolen-credentials]. Meli et al. found that leaked API keys and private keys are common in public repositories and that many stay there [@git-secrets]. We take one design decision from these studies: a leaked secret is presumed live until its owner has revoked it.
+
+**Ranking.** Severity scores are widely used as priorities, although they were designed to describe a vulnerability and not a risk [@cvss]. Allodi and Massacci compared severity with observed exploitation in a case-control study and found that acting on a high base score alone is little better than choosing at random [@allodi]. The Exploit Prediction Scoring System estimates the probability of exploitation instead [@epss]. We use a probability of that kind as one factor and add two that depend on the setting: consequence, and the chance that the other side finds the item in time.
+
+**Linking records.** Deciding whether two fragments describe the same asset is a record linkage problem. Its standard formulation, with a region of links, a region of non-links and a region left for a human decision, is due to Fellegi and Sunter [@fellegi].
 '''
 cs = '''
-Klient vstoupil do prověrky s vlastní expozicí už uzavřenou nebo odhalenou za svých podmínek. Model expozice byl předán jako živý artefakt pro průběžné sledování.
+**Měření expozice zvenčí.** Durumeric a kol. ukázali, že vyhledávač nad pravidelnými skeny celého internetu odpoví na otázky o velkém souboru strojů, které dřív vyžadovaly samostatnou studii [@censys]. Scheitle a kol. změřili, jak Certificate Transparency odhaluje jména, a zaznamenali, že na nové položky v logu reagují třetí strany [@ct-rise]. Obě práce popisují, co je vidět zvenčí. Co s tím má dělat majitel, neříkají.
+
+**Uniklé přihlašovací údaje a klíče.** Thomas a kol. sledovali údaje z úniků, phishingových sad a keyloggerů a odhadli, kolik jich u účtů obětí stále platí [@stolen-credentials]. Meli a kol. zjistili, že uniklé klíče k API a soukromé klíče jsou ve veřejných repozitářích běžné a že jich tam mnoho zůstává [@git-secrets]. Z těchto studií přebíráme jedno rozhodnutí: uniklé tajemství se považuje za platné, dokud ho majitel nezneplatní.
+
+**Řazení.** Skóre závažnosti se běžně používá jako priorita, ačkoli vzniklo k popisu zranitelnosti, a ne rizika [@cvss]. Allodi a Massacci porovnali závažnost se skutečným zneužíváním ve studii případů a kontrol a zjistili, že řídit se jen vysokým základním skóre je sotva lepší než vybírat náhodně [@allodi]. Exploit Prediction Scoring System místo toho odhaduje pravděpodobnost zneužití [@epss]. Takovou pravděpodobnost používáme jako jeden činitel a přidáváme dva, které závisejí na situaci: následek a šanci, že druhá strana položku včas najde.
+
+**Párování záznamů.** Rozhodnout, zda dva útržky popisují totéž aktivum, je úloha párování záznamů. Její standardní podoba s oblastí shody, oblastí neshody a oblastí ponechanou na rozhodnutí člověka pochází od Fellegiho a Suntera [@fellegi].
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Observer model and evidence classes", cs = "Model pozorovatele a třídy důkazů" }
+[sections.text]
+en = '''
+The observer is an investigator working for the other party. The observer is lawful, competent and short of time. The observer reads open sources, buys commercial data and may look at what a service shows to every visitor, but does not log in with recovered credentials or exploit anything. This is weaker than a criminal adversary. The choice is deliberate: the audit asks what will appear in a report, and the ranking accounts for an attacker separately, through the probability of exploitation.
+
+Evidence falls into the four classes of [tab:model]. The third column matters most. Each class supports one kind of statement and invites a stronger one that it does not support. A credential in a breach corpus proves that it was once collected. It does not prove that it still opens an account, and the audit is not permitted to try.
+'''
+cs = '''
+Pozorovatel je vyšetřovatel, který pracuje pro druhou stranu. Jedná v mezích zákona, umí své řemeslo a má málo času. Čte otevřené zdroje, kupuje komerční data a může se podívat na to, co služba ukazuje každému návštěvníkovi. Nepřihlašuje se nalezenými údaji a nic nezneužívá. Je tedy slabší než zločinec. Volba je záměrná: audit se ptá, co se objeví ve zprávě, a útočníka zohledňuje řazení zvlášť, pravděpodobností zneužití.
+
+Důkazy se dělí do čtyř tříd podle [tab:model]. Nejdůležitější je třetí sloupec. Každá třída podpírá jeden druh tvrzení a svádí k silnějšímu, které už nepodpírá. Přihlašovací údaj v korpusu úniků dokazuje, že ho kdysi někdo získal. Nedokazuje, že stále otevírá účet, a audit to nesmí zkoušet.
+'''
+[sections.table]
+caption = { en = "Evidence classes of a public footprint and what each supports", cs = "Třídy důkazů ve veřejné stopě a co která podpírá" }
+[sections.table.body]
+en = '''
+| Class | Open source | Supports | Does not support |
+|---|---|---|---|
+| Names | certificate logs, DNS, registries | the name existed at a time | a service is running there now |
+| Services | scan indexes, a scoped scan | a port answered at a time | the service is vulnerable |
+| Secrets | public repositories, breach corpora | the secret was disclosed | the secret still works |
+| Artifacts | build output, documents, metadata | internal structure is visible | the structure is current |
+'''
+cs = '''
+| Třída | Otevřený zdroj | Podpírá | Nepodpírá |
+|---|---|---|---|
+| Jména | logy certifikátů, DNS, rejstříky | jméno v dané době existovalo | teď tam běží služba |
+| Služby | indexy skenů, sken v rozsahu | port v dané době odpověděl | služba je zranitelná |
+| Tajemství | veřejné repozitáře, korpusy úniků | tajemství bylo vyzrazeno | tajemství stále funguje |
+| Artefakty | výstupy sestavení, dokumenty, metadata | je vidět vnitřní uspořádání | uspořádání je aktuální |
+'''
+
+[[sections]]
+id = "protocol"
+role = "method"
+title = { en = "Protocol", cs = "Postup" }
+[sections.text]
+en = '''
+The audit runs in the five steps of [fig:protocol].
+
+1. **Mandate.** The owner lists the domains, address ranges and organisations that belong to it and signs the list. Anything outside is out of scope even when evidence points there.
+2. **Collection.** Names, secrets and artifacts are read from their sources without touching the owner's systems. Only the services class needs packets, and those go through the [scope check](topic:scoped-recon): weapon compares the resolved targets, the packet rate and the deadline with the signed engagement and [refuses a scan that does not fit](src:crates/weapon-core/src/egress.rs).
+3. **Linkage.** Each fragment is compared with the asset list. Agreement on a strong identifier, such as a certificate key or a registered address, makes a link. Agreement on weak ones only, such as a similar name, sends the pair to a person. The three outcomes are those of [@fellegi].
+4. **Ranking.** Linked findings are ordered by the rule of the next section.
+5. **Repair and repeat.** After repair the same collection runs again. A finding is closed when the second run no longer sees it, not when someone reports it fixed.
+
+weapon carries the parts that must be bounded and recorded: the scan, the [pipeline](topic:rhai-pipelines) that repeats the steps in the same order, and the [audit log](topic:audit-log) of what was run. Certificate logs, breach corpora and registries are separate sources that the analyst queries; weapon does not ship connectors for them.
+'''
+cs = '''
+Audit probíhá v pěti krocích podle [fig:protocol].
+
+1. **Mandát.** Majitel vypíše domény, rozsahy adres a organizace, které mu patří, a seznam podepíše. Co je mimo něj, zůstává mimo rozsah, i když tam důkazy ukazují.
+2. **Sběr.** Jména, tajemství a artefakty se čtou ze svých zdrojů, aniž by se kdokoli dotkl systémů majitele. Pakety potřebuje jen třída služeb a ty procházejí [kontrolou rozsahu](topic:scoped-recon): weapon porovná skutečné cíle, rychlost paketů a termín s podepsanou zakázkou a [sken, který se do ní nevejde, odmítne](src:crates/weapon-core/src/egress.rs).
+3. **Párování.** Každý útržek se porovná se seznamem aktiv. Shoda na silném identifikátoru, třeba na klíči certifikátu nebo registrované adrese, znamená spojení. Shoda jen na slabých, třeba na podobném jménu, posílá dvojici k posouzení člověku. Tyto tři výsledky odpovídají [@fellegi].
+4. **Řazení.** Spojené nálezy se seřadí podle pravidla z další kapitoly.
+5. **Oprava a opakování.** Po opravě proběhne tentýž sběr znovu. Nález je uzavřený, když ho druhý běh už nevidí, a ne když někdo ohlásí, že je opravený.
+
+weapon nese části, které musejí mít meze a záznam: sken, [pipeline](topic:rhai-pipelines), která kroky zopakuje ve stejném pořadí, a [auditní log](topic:audit-log) toho, co se spustilo. Logy certifikátů, korpusy úniků a rejstříky jsou samostatné zdroje, kterých se ptá analytik. Konektory k nim weapon neobsahuje.
+'''
+[sections.figure]
+caption = { en = "The audit protocol, from the signed mandate to the repeated run", cs = "Postup auditu od podepsaného mandátu po opakovaný běh" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Signed mandate", cs = "Podepsaný mandát" } },
+  { id = "passive", kind = "core", label = { en = "Passive collection", cs = "Pasivní sběr" } },
+  { id = "scan", kind = "core", label = { en = "Scoped scan", cs = "Sken v rozsahu" } },
+  { id = "link", kind = "core", label = { en = "Linkage to assets", cs = "Párování s aktivy" } },
+  { id = "person", kind = "surface", label = { en = "Human decision", cs = "Rozhodnutí člověka" } },
+  { id = "rank", kind = "core", label = { en = "Ranking", cs = "Řazení" } },
+  { id = "repair", kind = "core", label = { en = "Repair", cs = "Oprava" } },
+  { id = "again", kind = "surface", label = { en = "Repeated run", cs = "Opakovaný běh" } },
+]
+edges = [
+  ["mandate", "passive", "defense"],
+  ["mandate", "scan", "defense"],
+  ["passive", "link", "default"],
+  ["scan", "link", "default"],
+  ["link", "person", "surface"],
+  ["person", "rank", "default"],
+  ["link", "rank", "default"],
+  ["rank", "repair", "default"],
+  ["repair", "again", "surface"],
+]
+
+[[sections]]
+id = "ranking"
+role = "method"
+title = { en = "Ranking under a time budget", cs = "Řazení s omezeným časem" }
+formula = "Rᵢ = pᵢ · bᵢ · oᵢ ,     S* = argmax { Σ Rᵢ : i ∈ S,  Σ cᵢ ≤ H }"
+[sections.text]
+en = '''
+For a finding *i*, let *p* be the probability that it is exploited during the transaction, *b* its consequence on a scale from 1 to 5, *o* the probability that the observer finds it, and *c* the hours needed to repair it. The modelled loss *R* is the product of the first three. With *H* hours available, the plan is the set *S* of [eq:ranking]: the selection with the largest total loss that fits into the time.
+
+This is the 0/1 knapsack problem. Findings number in the hundreds and hours in the tens, so an exact solution is cheap. In practice we take findings in descending order of R/c, skip those that no longer fit, and compare the result with the exact optimum. The greedy order has a further advantage: it can be explained to a board in one sentence.
+
+The inputs are estimates. *p* can start from a published exploitation score where a finding is a known vulnerability [@epss]; for a disclosed secret it is set high by the presumption stated above. *b* and *o* are judgements, and they are recorded beside the finding so that another analyst can dispute them.
+'''
+cs = '''
+Pro nález *i* je *p* pravděpodobnost, že ho během transakce někdo zneužije, *b* jeho následek na stupnici od 1 do 5, *o* pravděpodobnost, že ho pozorovatel najde, a *c* počet hodin potřebných k opravě. Modelovaná ztráta *R* je součin prvních tří. Máme-li *H* hodin, je plánem množina *S* podle [eq:ranking], tedy výběr s největším součtem ztrát, který se do času vejde.
+
+Je to úloha o batohu ve variantě 0/1. Nálezů bývají stovky a hodin desítky, takže přesné řešení je levné. V praxi bereme nálezy sestupně podle R/c, přeskakujeme ty, které se už nevejdou, a výsledek porovnáme s přesným optimem. Hladové pořadí má ještě jednu výhodu: vedení firmy se dá vysvětlit jednou větou.
+
+Vstupy jsou odhady. U známé zranitelnosti může *p* vycházet ze zveřejněného skóre zneužití [@epss], u vyzrazeného tajemství je podle předpokladu výše vysoké. *b* a *o* jsou úsudky a zapisují se k nálezu, aby je mohl jiný analytik zpochybnit.
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Worked example", cs = "Vypočtený příklad" }
+[sections.text]
+en = '''
+[tab:example] applies the rule to five constructed findings with *H* = 8 hours. The total modelled loss is 7.47. In descending order of R/c the plan takes the credential, the subdomain and the build server. They need 7 hours and cover 6.60, or 88 % of the total. No other selection within 8 hours covers more.
+
+Two simpler orders do worse. Taking the shortest repairs first selects the subdomain, the credential and the repository: 6 hours, a loss of 5.04, or 67 %. Taking the outdated plugin first, because a scanner labels it with the highest severity, uses all 8 hours and covers 0.27, or 4 %.
+
+The numbers were chosen to make the mechanism visible. They show that the order matters when repair costs differ widely. They do not show how often real portfolios have that shape.
+'''
+cs = '''
+[tab:example] používá pravidlo na pět sestavených nálezů při *H* = 8 hodin. Celková modelovaná ztráta je 7,47. Sestupně podle R/c plán vybere přihlašovací údaj, subdoménu a sestavovací server. Zaberou 7 hodin a pokryjí 6,60, tedy 88 % celku. Žádný jiný výběr do 8 hodin nepokryje víc.
+
+Dvě jednodušší pořadí dopadnou hůř. Začne-li se nejkratšími opravami, vyjde subdoména, přihlašovací údaj a repozitář: 6 hodin a ztráta 5,04, tedy 67 %. Začne-li se zastaralým pluginem, protože mu skener dal nejvyšší závažnost, padne všech 8 hodin a pokryje se 0,27, tedy 4 %.
+
+Čísla jsou zvolená tak, aby byl mechanismus vidět. Ukazují, že na pořadí záleží, když se náklady oprav hodně liší. Neukazují, jak často tak skutečné soubory nálezů vypadají.
+'''
+[sections.table]
+caption = { en = "Five constructed findings, ranked by modelled loss per hour of repair", cs = "Pět sestavených nálezů seřazených podle modelované ztráty na hodinu opravy" }
+[sections.table.body]
+en = '''
+| Finding | p | b | o | R | c (h) | R per hour | In the plan |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Disclosed administrator credential | 0.9 | 5 | 0.8 | 3.60 | 2 | 1.80 | yes |
+| Subdomain pointing to a released host | 0.4 | 3 | 0.7 | 0.84 | 1 | 0.84 | yes |
+| Build server open to the internet | 0.6 | 4 | 0.9 | 2.16 | 4 | 0.54 | yes |
+| Repository with build metadata | 0.3 | 2 | 1.0 | 0.60 | 3 | 0.20 | no |
+| Outdated plugin, high severity | 0.1 | 3 | 0.9 | 0.27 | 8 | 0.03 | no |
+'''
+cs = '''
+| Nález | p | b | o | R | c (h) | R na hodinu | V plánu |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Vyzrazený údaj správce | 0,9 | 5 | 0,8 | 3,60 | 2 | 1,80 | ano |
+| Subdoména mířící na uvolněný stroj | 0,4 | 3 | 0,7 | 0,84 | 1 | 0,84 | ano |
+| Sestavovací server otevřený do internetu | 0,6 | 4 | 0,9 | 2,16 | 4 | 0,54 | ano |
+| Repozitář s metadaty sestavení | 0,3 | 2 | 1,0 | 0,60 | 3 | 0,20 | ne |
+| Zastaralý plugin s vysokou závažností | 0,1 | 3 | 0,9 | 0,27 | 8 | 0,03 | ne |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "How the audit is judged", cs = "Podle čeho se audit posuzuje" }
+[sections.text]
+en = '''
+An audit that cannot fail gives no assurance. [tab:measures] fixes four measures and the result that counts as failure before collection begins. Recall needs a reference the audit did not produce. The owner's own inventory serves, together with a few known assets that a colleague withholds from the analyst until the end.
+
+The last measure is the most direct. If the other side's report later contains an item in scope that the audit did not list, the audit missed it. That comparison costs nothing, and it should be agreed in advance.
+'''
+cs = '''
+Audit, který nemůže selhat, nic nezaručuje. [tab:measures] proto ještě před sběrem určuje čtyři míry a výsledek, který se počítá jako selhání. Úplnost potřebuje srovnání, které nevzniklo auditem. Poslouží vlastní evidence majitele a několik známých aktiv, která kolega analytikovi až do konce zatají.
+
+Poslední míra je nejpřímější. Objeví-li se později ve zprávě druhé strany položka v rozsahu, kterou audit neuvedl, audit ji přehlédl. Takové porovnání nic nestojí a má se domluvit předem.
+'''
+[sections.table]
+caption = { en = "Measures fixed before collection, with their failure conditions", cs = "Míry určené před sběrem a jejich podmínky selhání" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The audit fails when |
+|---|---|---|
+| Recall of assets | known assets found / known assets | a withheld asset is not found |
+| Precision of linkage | correct links / links made | a third party's asset is linked to the owner |
+| Closure | findings absent from the repeated run / repaired findings | a finding reported as repaired is still visible |
+| Surprise | in-scope items only the other side reports | the count is above zero |
+'''
+cs = '''
+| Míra | Definice | Audit selhal, když |
+|---|---|---|
+| Úplnost aktiv | nalezená známá aktiva / známá aktiva | zatajené aktivum se nenašlo |
+| Přesnost párování | správná spojení / vytvořená spojení | majiteli bylo přiřazeno aktivum třetí strany |
+| Uzavření | nálezy, které opakovaný běh nevidí / opravené nálezy | nález hlášený jako opravený je stále vidět |
+| Překvapení | položky v rozsahu, které uvede jen druhá strana | je jich víc než nula |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Disclosure is an alternative to repair.** Some findings cannot be repaired in the window. The ranking then says what to disclose, and a seller who names a weakness with a plan and a date is in a different position from one who is confronted with it. In the terms of [@akerlof], a credible disclosure is a signal that a worse seller would find costly to imitate.
+
+**The audit creates a sensitive object.** A linked and ranked list of exposures is a target list for whoever obtains it. It should be held by few people and deleted when its purpose ends. Raw secrets should not be stored at all: a fingerprint is enough to recognise the same secret in a repeated run.
+
+**Threats to validity.** The factors of [eq:ranking] are not independent. A finding that is easy to discover is also easier to exploit, so the product counts part of the same effect twice. We accept this because the bias pushes easily found items upwards, which suits the question. An audit made for another purpose should drop *o*. The consequence scale is ordinal and multiplying by it is a convention; a different scale can reorder findings of similar score. An analyst should therefore repeat the ranking with *b* shifted by one step and report which positions change.
+'''
+cs = '''
+**Místo opravy lze nález přiznat.** Některé nálezy se v daném čase opravit nedají. Pořadí pak říká, co přiznat. Prodávající, který slabinu sám pojmenuje a přidá plán a datum, je v jiné situaci než ten, komu ji předloží druhá strana. Řečeno s [@akerlof], věrohodné přiznání je signál, který by horšího prodávajícího přišel draho.
+
+**Audit vytváří citlivý předmět.** Propojený a seřazený seznam expozic je pro toho, kdo ho získá, seznamem cílů. Má ho mít v ruce málo lidí a po splnění účelu se má smazat. Samotná tajemství se nemají ukládat vůbec. K rozpoznání téhož tajemství při opakovaném běhu stačí otisk.
+
+**Co ohrožuje platnost.** Činitele v [eq:ranking] nejsou nezávislé. Nález, který se snadno objeví, se také snáz zneužije, takže součin započítává část téhož jevu dvakrát. Přijímáme to, protože zkreslení posouvá snadno nalezitelné položky nahoru, což položené otázce vyhovuje. Audit s jiným účelem má *o* vynechat. Stupnice následků je pořadová a násobit jí je konvence, jiná stupnice může nálezy s podobným skóre přeházet. Analytik má proto řazení zopakovat s *b* posunutým o stupeň a uvést, která místa se změnila.
 '''
 
 [boundary]
 en = '''
-The mandate covered only assets the client owned or controlled and only publicly available information. No credential recovered from a breach corpus was ever used to authenticate; exposure was proven by correlation, not by intrusion.
+The protocol covers assets the owner controls and information that is openly available. It excludes logging in with recovered credentials, exploiting a service and examining a third party, even when a fragment leads there. An exposure is shown by correlation and never by entry.
+
+The status of this case is *partial*. weapon provides the scoped scan, the repeatable pipeline and the log. It does not query certificate logs or breach corpora, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records actions that were run and [does not record refused attempts](topic:audit-log), so it documents the work done and not every attempt. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
 '''
 cs = '''
-Mandát pokrýval jen aktiva, která klient vlastnil či ovládal, a jen veřejně dostupné informace. Žádný údaj získaný z korpusu úniků nebyl použit k přihlášení; expozice byla doložena korelací, ne průnikem.
+Postup se týká aktiv, která majitel ovládá, a informací, které jsou volně dostupné. Vylučuje přihlášení nalezenými údaji, zneužití služby i zkoumání třetí strany, i kdyby k ní útržek vedl. Expozice se dokládá souvislostmi, nikdy vstupem.
+
+Stav tohoto případu je *zčásti*. weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se logů certifikátů ani korpusů úniků, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a [odmítnuté pokusy neukládá](topic:audit-log), dokládá tedy vykonanou práci, ne každý pokus. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Ahead of a funding round, a mid-market company commissioned a full audit of its own external exposure. The cell used weapon's OSINT surface to enumerate the company's public footprint — leaked credentials in known breach corpora, forgotten internet-facing services, shadow IT, and misconfigured developer artifacts — correlate the findings into a single ranked exposure model, and hand back a remediation plan. All reconnaissance was restricted to the client's own assets and to open sources; nothing probed a third party.
-'''
-cs = '''
-Před investičním kolem si středně velká firma objednala kompletní audit své vnější expozice. Jednotka použila OSINT rovinu nástroje weapon k vyjmenování veřejné stopy firmy — uniklé přihlašovací údaje ve známých korpusech úniků, zapomenuté služby na internetu, shadow IT a chybně nakonfigurované vývojářské artefakty — nálezy zkorelovala do jediného seřazeného modelu expozice a předala plán nápravy. Veškerý průzkum se omezil na vlastní aktiva klienta a na otevřené zdroje; nic nezkoumalo třetí stranu.
-'''
+A public footprint can be audited by its owner with the same sources the other side will use. The gain comes from three decisions made before collection: what each class of evidence is allowed to prove, how findings compete for a limited number of hours, and which results would show that the audit was poor. The constructed example shows why the second decision deserves a rule: three ways of ordering the same five findings covered 88 %, 67 % and 4 % of the modelled loss.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-weapon aggregated open-source signal about the client: credential appearances in breach data, exposed services and subdomains, leaked keys and build artifacts. Findings were correlated and de-duplicated into a single model and ranked by exploitability and blast radius, so remediation effort followed risk rather than noise.
+The next step is empirical. The protocol should be run against organisations with a maintained inventory, with the measures of [tab:measures] published whatever they turn out to be.
 '''
 cs = '''
-weapon agregoval otevřené signály o klientovi: výskyty údajů v únikových datech, vystavené služby a subdomény, uniklé klíče a build artefakty. Nálezy byly zkorelovány a deduplikovány do jediného modelu a seřazeny podle zneužitelnosti a dosahu dopadu, aby úsilí nápravy sledovalo riziko, ne šum.
-'''
+Majitel může svou veřejnou stopu prověřit ze stejných zdrojů, jaké použije druhá strana. Přínos plyne ze tří rozhodnutí, která padnou ještě před sběrem: co smí která třída důkazů dokazovat, jak spolu nálezy soutěží o omezený počet hodin a jaké výsledky by ukázaly, že audit byl špatný. Proč si druhé rozhodnutí zaslouží pravidlo, ukazuje sestavený příklad: tři způsoby, jak seřadit týchž pět nálezů, pokryly 88 %, 67 % a 4 % modelované ztráty.
 
-[[sections]]
-id = "correlation"
-title = { en = "Correlation and ranking", cs = "Korelace a seřazení" }
-[sections.text]
-en = '''
-A footprint is only actionable once its fragments are one object. Credential appearances, exposed services, leaked keys and build artifacts were correlated to the assets they belonged to and de-duplicated, then each was scored by exploitability and blast radius. The ranking let the client spend a finite remediation window on the few exposures an acquirer's investigators would reach first, rather than on the volume of low-consequence noise that a raw scan returns.
-'''
-cs = '''
-Stopa je použitelná teprve tehdy, když jsou její útržky jedním objektem. Výskyty přihlašovacích údajů, vystavené služby, uniklé klíče a build artefakty byly zkorelovány k aktivům, kterým patřily, a deduplikovány, pak každý ohodnocen podle zneužitelnosti a dosahu dopadu. Žebříček dovolil klientovi utratit konečné okno nápravy na těch pár expozic, ke kterým by se vyšetřovatelé kupce dostali první, místo na objem málo významného šumu, který surový sken vrací.
-'''
-
-[[sections]]
-id = "handover"
-title = { en = "A living handover", cs = "Živé předání" }
-[sections.text]
-en = '''
-The exposure model was handed over as a living artifact rather than a static report: the same enumeration could be re-run on a schedule, so a credential that reappeared or a service that returned was caught before the next diligence round rather than after it. The client entered negotiation able to describe its own exposure precisely — a stronger position than conceding findings first surfaced in the other side's report.
-'''
-cs = '''
-Model expozice byl předán jako živý artefakt, ne jako statická zpráva: tatáž enumerace šla spouštět podle rozvrhu, takže přihlašovací údaj, který se znovu objevil, nebo služba, která se vrátila, byly zachyceny před dalším kolem prověrky, ne až po něm. Klient vstoupil do vyjednávání schopen přesně popsat vlastní expozici — silnější pozice než připouštět nálezy, které se poprvé objevily ve zprávě druhé strany.
+Další krok je empirický. Postup je třeba vyzkoušet na organizacích, které si vedou evidenci aktiv, a míry z [tab:measures] zveřejnit, ať vyjdou jakkoli.
 '''

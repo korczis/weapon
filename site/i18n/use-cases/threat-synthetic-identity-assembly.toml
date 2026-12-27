@@ -1,88 +1,333 @@
-# Operations case — THREAT MODEL — SYNTHETIC IDENTITY ASSEMBLY. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
-
 category = "dark"
 audience = "research"
 status = "research"
 capabilities = []
 applications = ["security-research-teaching", "osint-due-diligence"]
 
-title = { en = "Industrialized identity theft by entity resolution", cs = "Průmyslová krádež identity slučováním entit" }
-about = { en = "This is how a stranger becomes you at scale. We model it to the last step so we can break it one step before it starts.", cs = "Takhle se z cizince stanete vy, a to ve velkém. Modelujeme to do posledního kroku, abychom to zlomili o krok dřív, než to začne." }
+title = { en = "Synthetic identity assembly: linkage or acceptance", cs = "Skládání syntetické identity: propojení, nebo přijetí" }
+about = { en = "A defender's model of how leaked records join into an identity, how little a person can do to separate them, and what a verifier can refuse.", cs = "Obráncův model toho, jak se uniklé záznamy spojují v identitu, jak málo je člověk dokáže oddělit a co může odmítnout ten, kdo totožnost ověřuje." }
+keywords = { en = "synthetic identity, entity resolution, record linkage, identity proofing, re-identification", cs = "syntetická identita, slučování entit, párování záznamů, ověřování totožnosti, opětovná identifikace" }
+
+[abstract]
+en = '''
+Identity fraud at scale is often explained by entity resolution: scattered records are linked until they describe a person well enough to impersonate. If so, breaking the links would be the natural defence. This paper tests that idea on a small model. Records are vertices, shared identifying attributes are edges, and a person is assemblable when one connected component contains every attribute that a verifier asks for. In a constructed set of six records, using a separate e-mail address for each service splits the graph and stops the assembly. One further leak, or a rare name, joins it again. A second model compares verifiers. Checking that data are plausible stops neither a stolen nor a synthetic identity, confirming them with the issuer stops the synthetic one, and evidence of possession stops both. We conclude that acceptance, not linkage, is the dependency most worth interrupting.
+'''
+cs = '''
+Podvody s identitou ve velkém se často vysvětlují slučováním entit: roztroušené záznamy se propojují tak dlouho, až popíšou člověka dost dobře na to, aby se za něj dalo vydávat. Pak by přirozenou obranou bylo spojení přerušit. Text tuto myšlenku zkouší na malém modelu. Záznamy jsou vrcholy, společné určující údaje hrany a člověka lze složit, když jedna souvislá komponenta obsahuje všechny údaje, na které se ověřovatel ptá. V sestaveném souboru šesti záznamů rozdělí graf zvláštní e-mailová adresa pro každou službu a skládání zastaví. Jediný další únik nebo vzácné jméno ho zase spojí. Druhý model srovnává ověřovatele. Kontrola věrohodnosti nezastaví odcizenou ani syntetickou identitu, potvrzení u vydavatele zastaví syntetickou a důkaz držení obě. Docházíme k závěru, že se nejvíc vyplatí přerušit přijetí identity, a ne propojování záznamů.
+'''
+
+[question]
+en = '''
+Does an operation that assembles identities from leaked data depend more on linking the records or on somebody accepting the result, and which of the two can a defender interrupt at a lasting cost to the adversary?
+'''
+cs = '''
+Závisí skládání identit z uniklých dat víc na propojení záznamů, nebo na tom, že výsledek někdo přijme? A co z toho dokáže obránce přerušit tak, aby to protivníka trvale něco stálo?
+'''
+
+[[contributions]]
+en = "A graph criterion for when a person's leaked records suffice for a given verifier ([fig:model], [tab:graph])."
+cs = "Grafové kritérium, kdy uniklé záznamy člověka stačí na daného ověřovatele ([fig:model], [tab:graph])."
+[[contributions]]
+en = "A calculation of how many people share an attribute combination, which shows when a join is safe for the adversary ([eq:method])."
+cs = "Výpočet, kolik lidí sdílí danou kombinaci údajů, z něhož je vidět, kdy se protivník může na spojení spolehnout ([eq:method])."
+[[contributions]]
+en = "A comparison of three kinds of verifier against stolen and synthetic identities, with measures for testing it ([tab:verifier], [tab:measures])."
+cs = "Srovnání tří druhů ověřovatelů proti odcizeným a syntetickým identitám s mírami, jimiž se dá prověřit ([tab:verifier], [tab:measures])."
+
+[evidence]
+en = '''
+Published work on record linkage, re-identification and identity fraud, public guidance on identity proofing, the source code and a Lean proof of weapon at the revision named above, and constructed records of an invented person. No personal data were collected or linked.
+'''
+cs = '''
+Text stojí na publikovaných pracích o párování záznamů, opětovné identifikaci a podvodech s identitou, na veřejných příručkách k ověřování totožnosti, na zdrojovém kódu a důkazu v jazyce Lean z weaponu v revizi uvedené výše a na sestavených záznamech vymyšlené osoby. Žádné osobní údaje jsme nesbírali ani nepropojovali.
+'''
 
 [situation]
 en = '''
-To convert dispersed, individually harmless data fragments into a usable identity — or a population of them — durable enough to pass as real against financial and governmental verification.
+A name in one leak, a date of birth in another and an address in a third do little harm separately. Together they answer the questions that a lender or an authority asks a stranger. Identity theft is possible because sellers extend credit to people they do not know, relying on data that tie the buyer to an account or a history [@idtheft]. Whoever has the data can counterfeit the tie.
+
+Two products of this activity should be kept apart. A *stolen* identity is a real person's, with all attributes true. A *synthetic* identity belongs to nobody. It may be invented completely, or combine real data with false ones, for example a real identification number with another name [@fed]. The second kind has no victim who would notice a strange bill, and the Federal Reserve's description notes that such an identity may be cultivated for months or years before it is used for a large loss [@fed].
+
+The first response is usually addressed to the person: share less, remove old accounts. This paper asks how much that can achieve. If the adversary's critical step is linkage, a person may be able to spoil it. If the critical step is acceptance, the decision lies with institutions.
 '''
 cs = '''
-Přeměnit rozptýlené, jednotlivě neškodné útržky dat na použitelnou identitu — nebo jejich populaci — dost odolnou, aby prošla jako skutečná proti finančnímu a státnímu ověřování.
+Jméno z jednoho úniku, datum narození z druhého a adresa ze třetího samy o sobě mnoho škody nenadělají. Dohromady odpovědí na otázky, které věřitel nebo úřad klade cizímu člověku. Krádež identity je možná proto, že prodávající dávají úvěr lidem, které neznají, a spoléhají na údaje, jež kupujícího spojují s účtem nebo s historií [@idtheft]. Kdo ty údaje má, může spojení padělat.
+
+Dva výsledky této činnosti je třeba rozlišovat. *Odcizená* identita patří skutečnému člověku a všechny její údaje jsou pravdivé. *Syntetická* identita nepatří nikomu. Může být celá vymyšlená, nebo spojuje skutečné údaje s falešnými, třeba pravé identifikační číslo s jiným jménem [@fed]. U druhého typu chybí oběť, která by si všimla cizího účtu, a popis americké centrální banky uvádí, že se taková identita může pěstovat měsíce i roky, než se použije k velké škodě [@fed].
+
+První rady obvykle míří k jednotlivci: méně sdílet, rušit staré účty. Text se ptá, čeho se tím dá dosáhnout. Je-li pro protivníka rozhodující propojení, může mu ho člověk zkazit. Je-li rozhodující přijetí, leží rozhodnutí na institucích.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon scans a client's exposure, scores its correlatability — how readily dispersed fragments resolve to them — and drives pre-emptive lockdown of the fragments that make resolution possible. Breaking the resolution stage collapses everything downstream of it.
+**Entity resolution.** The probabilistic theory of record linkage is due to Fellegi and Sunter, who divide pairs into links, non-links and undecided cases [@fellegi]. Binette and Steorts review what followed and show its use in official statistics, medicine and human rights work [@er]. The technique is general and legitimate. Nothing in it is specific to crime, so it cannot be withheld from an adversary.
+
+**Uniqueness.** Sweeney formulated protection as a requirement that each person be indistinguishable from at least *k* − 1 others in a release [@kanon]. Golle estimated from the 2000 census that sex, postal code and full date of birth single out 63 % of the population of the United States [@unique]. Rocher et al. estimated that 15 demographic attributes would correctly re-identify 99.98 % of Americans in any dataset [@reident]. A few ordinary attributes thus work as an identifier even when none was meant to be one.
+
+**Secrets that are not secret.** Acquisti and Gross showed that Social Security numbers could be statistically inferred from place and date of birth, especially for younger cohorts [@ssn]. A number that can be predicted or has leaked cannot prove who presents it. Thomas et al. measured credentials circulating from breaches, phishing and keyloggers [@stolen-credentials].
+
+**Detection at the institution.** Phua et al. studied several million credit applications and found that successful fraud shows as sudden spikes in duplicates of attributes [@idcrime]. Their system links applications to one another, so entity resolution serves the defender as well.
 '''
 cs = '''
-weapon oskenuje expozici klienta, oboduje její korelovatelnost — jak snadno se rozptýlené útržky rozlišují na něj — a prosadí preventivní uzamčení útržků, které rozlišení umožňují. Zlomení fáze rozlišení složí vše, co je za ní.
+**Slučování entit.** Pravděpodobnostní teorie párování záznamů pochází od Fellegiho a Suntera, kteří dvojice dělí na shodné, neshodné a nerozhodnuté [@fellegi]. Binette a Steortsová podávají přehled dalšího vývoje a ukazují použití v oficiální statistice, medicíně a při ochraně lidských práv [@er]. Metoda je obecná a legitimní. Nic v ní není vlastní zločinu, a proto ji nelze protivníkovi odepřít.
+
+**Jedinečnost.** Sweeneyová vyjádřila ochranu jako požadavek, aby byl každý člověk ve zveřejněných datech nerozlišitelný nejméně od *k* − 1 dalších [@kanon]. Golle ze sčítání lidu v roce 2000 odhadl, že pohlaví, poštovní směrovací číslo a úplné datum narození jednoznačně určí 63 % obyvatel Spojených států [@unique]. Rocher a kol. odhadli, že 15 demografických údajů by v libovolném souboru správně určilo 99,98 % Američanů [@reident]. Několik obyčejných údajů tedy funguje jako identifikátor, i když jím žádný z nich být neměl.
+
+**Tajemství, která tajná nejsou.** Acquisti a Gross ukázali, že číslo sociálního zabezpečení lze statisticky odvodit z místa a data narození, zejména u mladších ročníků [@ssn]. Číslo, které se dá předpovědět nebo uniklo, nemůže dokazovat, kdo ho předkládá. Thomas a kol. změřili oběh přihlašovacích údajů z úniků, phishingu a keyloggerů [@stolen-credentials].
+
+**Detekce na straně instituce.** Phua a kol. zkoumali několik milionů žádostí o úvěr a zjistili, že se úspěšný podvod projeví náhlým nárůstem opakujících se údajů [@idcrime]. Jejich systém propojuje žádosti mezi sebou, takže slučování entit slouží i obránci.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Records, joins and a verifier", cs = "Záznamy, spojení a ověřovatel" }
+[sections.text]
+en = '''
+The adversary holds several leaked record sets and wants identities that a verifier accepts. It can compare records but has no access to the verifier's internal data or to the issuer of documents. We model one person. Each record is a set of attributes. Two records are joined when they share a *key*: an e-mail address, a telephone number, an identification number, a name with a date of birth, or a name with an address. A person is *assemblable* for a verifier when one connected component of this graph contains all the attributes the verifier requires.
+
+[fig:model] shows the six constructed records used below. Labels name the source and edges are joins. The shop, the forum and the loyalty programme share an e-mail address. The shop and the operator share a name and address, the operator and the employer a telephone number, the clinic and the loyalty programme a name and date of birth. [tab:model] lists the attributes. What the verifier needs is spread over the graph, and no single source holds all of it.
+
+The chain after assembly is short. The identity is presented, accepted, cultivated and used. Acceptance is the only step that needs a decision by somebody the adversary does not control.
+'''
+cs = '''
+Protivník má několik uniklých souborů záznamů a chce identity, které ověřovatel přijme. Umí záznamy porovnávat, ale nemá přístup k vnitřním datům ověřovatele ani k vydavateli dokladů. Modelujeme jednoho člověka. Každý záznam je množina údajů. Dva záznamy se spojí, když mají společný *klíč*: e-mailovou adresu, telefonní číslo, identifikační číslo, jméno s datem narození nebo jméno s adresou. Člověka lze pro daného ověřovatele *složit*, když jedna souvislá komponenta tohoto grafu obsahuje všechny údaje, které ověřovatel žádá.
+
+[fig:model] ukazuje šest sestavených záznamů, s nimiž dál pracujeme. Popisky udávají zdroj a hrany jsou spojení. Obchod, fórum a věrnostní program sdílejí e-mailovou adresu. Obchod a operátor sdílejí jméno s adresou, operátor a zaměstnavatel telefonní číslo, klinika a věrnostní program jméno s datem narození. Údaje vypisuje [tab:model]. To, co ověřovatel potřebuje, je rozptýlené po grafu a žádný zdroj sám nemá vše.
+
+Řetězec po složení je krátký. Identita se předloží, přijme, pěstuje a použije. Jen přijetí vyžaduje rozhodnutí někoho, koho protivník neovládá.
+'''
+[sections.figure]
+caption = { en = "Six constructed records of one invented person, joined by shared keys, and the verifier", cs = "Šest sestavených záznamů jedné vymyšlené osoby spojených společnými klíči a ověřovatel" }
+nodes = [
+  { id = "forum", kind = "core", label = { en = "Forum leak", cs = "Únik z fóra" } },
+  { id = "shop", kind = "core", label = { en = "Shop leak", cs = "Únik z obchodu" } },
+  { id = "loyalty", kind = "core", label = { en = "Loyalty programme", cs = "Věrnostní program" } },
+  { id = "clinic", kind = "core", label = { en = "Clinic leak", cs = "Únik z kliniky" } },
+  { id = "operator", kind = "core", label = { en = "Phone operator", cs = "Telefonní operátor" } },
+  { id = "employer", kind = "core", label = { en = "Employer leak", cs = "Únik od zaměstnavatele" } },
+  { id = "identity", kind = "offense", label = { en = "Assembled identity", cs = "Složená identita" } },
+  { id = "verifier", kind = "defense", label = { en = "Verifier", cs = "Ověřovatel" } },
+]
+edges = [
+  ["forum", "shop", "default"],
+  ["forum", "loyalty", "default"],
+  ["shop", "loyalty", "default"],
+  ["shop", "operator", "default"],
+  ["operator", "employer", "default"],
+  ["loyalty", "clinic", "default"],
+  ["clinic", "identity", "offense"],
+  ["shop", "identity", "offense"],
+  ["identity", "verifier", "offense"],
+]
+[sections.table]
+caption = { en = "Attributes in the constructed records", cs = "Údaje v sestavených záznamech" }
+[sections.table.body]
+en = '''
+| Record | Attributes |
+|---|---|
+| Shop | e-mail, name, address |
+| Forum | e-mail, user name, date of birth |
+| Loyalty programme | e-mail, name, date of birth |
+| Clinic | name, date of birth, identification number |
+| Phone operator | telephone, name, address |
+| Employer | telephone, employer's name |
+'''
+cs = '''
+| Záznam | Údaje |
+|---|---|
+| Obchod | e-mail, jméno, adresa |
+| Fórum | e-mail, přezdívka, datum narození |
+| Věrnostní program | e-mail, jméno, datum narození |
+| Klinika | jméno, datum narození, identifikační číslo |
+| Telefonní operátor | telefon, jméno, adresa |
+| Zaměstnavatel | telefon, název zaměstnavatele |
+'''
+
+[[sections]]
+id = "method"
+role = "method"
+title = { en = "When a join can be trusted", cs = "Kdy se dá spojení věřit" }
+formula = "E = N · ∏ qₐ ,  a ∈ A"
+[sections.text]
+en = '''
+A shared e-mail address is a safe join because it belongs to one account. A shared name is not. For a set *A* of attributes, let *q* be the share of the population that has the same value of an attribute. If the attributes are independent, [eq:method] gives the expected number of people who match on all of them. When *E* is well below one, a match is almost certainly the same person.
+
+Take a population of 10 million. A name carried by one person in 2,000 is shared by 5,000 people. A date of birth spread over 80 years has a share of about 1 in 29,220. Name and date together match 0.17 people on average, so the pair is a usable key even for a common name. A rare name, carried by one person in 5 million, matches two people without any further attribute.
+
+The same reasoning runs the other way for a defender. weapon contains a join of two observations, one from radio and one from a network, in which a shared vendor and a close time are the only evidence. The [code caps the confidence of such a join](src:crates/weapon-core/src/correlation.rs) at 25 of 100, and a [Lean theorem](src:lean/Weapon/Correlation.lean) proves the cap for the modelled score. It joins devices and not people. We cite it as an example of a rule that keeps weak evidence weak, which a fraud team also needs before it refuses a genuine applicant. The [proofs](topic:proofs-and-measurements) page explains what such a theorem covers.
+
+Components are computed with a disjoint-set structure [@union]. Six records can be checked by hand.
+'''
+cs = '''
+Společná e-mailová adresa je bezpečné spojení, protože patří k jednomu účtu. Společné jméno ne. Pro množinu údajů *A* označme *q* podíl obyvatel, kteří mají u daného údaje stejnou hodnotu. Jsou-li údaje nezávislé, udává [eq:method] očekávaný počet lidí, kteří se shodují ve všech. Je-li *E* výrazně menší než jedna, jde při shodě téměř jistě o téhož člověka.
+
+Vezměme populaci 10 milionů. Jméno, které nosí jeden člověk z 2 000, sdílí 5 000 lidí. Datum narození rozložené do 80 let má podíl asi 1 ku 29 220. Jméno i datum současně odpovídají v průměru 0,17 člověka, takže dvojice je použitelným klíčem i u běžného jména. Vzácné jméno, které nosí jeden člověk z 5 milionů, odpovídá dvěma lidem i bez dalšího údaje.
+
+Stejná úvaha platí obráceně pro obránce. weapon obsahuje spojení dvou pozorování, jednoho z rádia a druhého ze sítě, u něhož jsou jediným důkazem společný výrobce a blízký čas. [Kód omezuje důvěru v takové spojení](src:crates/weapon-core/src/correlation.rs) na 25 ze 100 a [věta v jazyce Lean](src:lean/Weapon/Correlation.lean) tuto mez pro modelované skóre dokazuje. Spojuje zařízení, ne lidi. Uvádíme ho jako příklad pravidla, podle něhož slabý důkaz zůstane slabý. Totéž potřebuje tým proti podvodům, než odmítne poctivého žadatele. Co taková věta pokrývá, vysvětluje stránka o [důkazech](topic:proofs-and-measurements).
+
+Komponenty se počítají pomocí struktury disjunktních množin [@union]. Šest záznamů se dá zkontrolovat ručně.
+'''
+
+[[sections]]
+id = "graph"
+role = "evaluation"
+title = { en = "What the person can break", cs = "Co může přerušit sám člověk" }
+[sections.text]
+en = '''
+The verifier in this example requires name, date of birth, identification number and address. In the initial graph all six records form one component with eight attributes, and the requirement is met.
+
+[tab:graph] applies changes one at a time. A separate telephone number for each service cuts off only the employer. Separate e-mail addresses split the graph into three components. The clinic and the loyalty programme then give name, date and number, the shop and the operator give the address, and no component has all four. Withholding the address has the same effect.
+
+The last two rows show how weak this protection is. Suppose a seventh record leaks, containing name, date of birth and address. It joins the separated parts at once, even though no e-mail address is shared. The same happens without a new leak if the name is so rare that it serves as a key by itself. The person's measures raise the adversary's cost by one suitable record. They also come too late for data that have already leaked, and a date of birth or an identification number cannot be changed like a password.
+'''
+cs = '''
+Ověřovatel v tomto příkladu žádá jméno, datum narození, identifikační číslo a adresu. Ve výchozím grafu tvoří všech šest záznamů jednu komponentu s osmi údaji a požadavek je splněn.
+
+[tab:graph] zkouší změny po jedné. Zvláštní telefonní číslo pro každou službu odřízne jen zaměstnavatele. Zvláštní e-mailové adresy rozdělí graf na tři komponenty. Klinika a věrnostní program pak dají jméno, datum a číslo, obchod a operátor adresu a všechny čtyři údaje nemá žádná komponenta. Stejně působí, když člověk adresu neuvede.
+
+Poslední dva řádky ukazují, jak slabá tato ochrana je. Dejme tomu, že unikne sedmý záznam se jménem, datem narození a adresou. Oddělené části okamžitě spojí, i když e-mailová adresa společná není. Totéž nastane bez nového úniku, je-li jméno tak vzácné, že samo slouží jako klíč. Opatření člověka zvýší protivníkovi náklady o jeden vhodný záznam. Na data, která už unikla, přicházejí pozdě a datum narození ani identifikační číslo se nedají změnit jako heslo.
+'''
+[sections.table]
+caption = { en = "Effect of changes on the constructed graph; the verifier asks for four attributes", cs = "Účinek změn na sestavený graf; ověřovatel žádá čtyři údaje" }
+[sections.table.body]
+en = '''
+| Change | Components | Attributes in the largest | All four in one component |
+|---|---:|---:|---|
+| None | 1 | 8 | yes |
+| Separate telephone numbers | 2 | 6 | yes |
+| Address withheld everywhere | 2 | 5 | no |
+| Separate e-mail addresses | 3 | 4 | no |
+| Separate e-mails, one more leak | 2 | 6 | yes |
+| Separate e-mails, rare name | 2 | 6 | yes |
+'''
+cs = '''
+| Změna | Komponenty | Údajů v největší | Všechny čtyři v jedné komponentě |
+|---|---:|---:|---|
+| Žádná | 1 | 8 | ano |
+| Zvláštní telefonní čísla | 2 | 6 | ano |
+| Adresa nikde neuvedená | 2 | 5 | ne |
+| Zvláštní e-mailové adresy | 3 | 4 | ne |
+| Zvláštní e-maily a jeden další únik | 2 | 6 | ano |
+| Zvláštní e-maily a vzácné jméno | 2 | 6 | ano |
+'''
+
+[[sections]]
+id = "verifier"
+role = "evaluation"
+title = { en = "What the verifier can refuse", cs = "Co může odmítnout ověřovatel" }
+[sections.text]
+en = '''
+Guidance on identity proofing separates three questions: which person is claimed, whether the evidence and attributes are genuine, and whether the applicant is that person [@proofing]. [tab:verifier] compares verifiers that stop after different questions. The outcomes follow from the definitions of the two kinds of identity and need no data.
+
+A verifier that checks only plausibility accepts both kinds. One that asks an authoritative source whether number, name and date belong together refuses the synthetic identity, because its combination exists nowhere. It still accepts the stolen one, whose attributes are all true. Only a check that the applicant holds something, such as a document matched to a face or a registered device, separates the applicant from the data. The guidance accordingly rules out knowledge-based questions as a means of verification [@proofing].
+
+The comparison with [tab:graph] answers the opening question. One additional leak defeats separation by the person. No number of leaks turns an invented combination into a confirmed one, and leaked attributes do not hand over the document itself. The adversary must then forge evidence, corrupt an insider or find a weaker verifier, each of which costs something per identity.
+'''
+cs = '''
+Příručka k ověřování totožnosti odděluje tři otázky: o kterou osobu má jít, zda jsou důkazy a údaje pravé a zda je žadatel touto osobou [@proofing]. [tab:verifier] srovnává ověřovatele, kteří skončí u různých otázek. Výsledky plynou z definice obou druhů identity a nepotřebují data.
+
+Ověřovatel, který kontroluje jen věrohodnost, přijme oba druhy. Kdo se závazného zdroje zeptá, zda číslo, jméno a datum patří k sobě, syntetickou identitu odmítne, protože její kombinace nikde neexistuje. Odcizenou stále přijme, neboť všechny její údaje jsou pravdivé. Žadatele od dat oddělí až kontrola, že něco drží, například doklad porovnaný s tváří nebo registrované zařízení. Příručka proto otázky založené na znalosti jako způsob ověření vylučuje [@proofing].
+
+Na úvodní otázku odpovídá srovnání s [tab:graph]. Oddělení, které provede člověk, překoná jediný další únik. Vymyšlenou kombinaci ale žádný počet úniků nezmění v potvrzenou a s uniklými údaji protivník nezíská samotný doklad. Musí pak důkaz padělat, získat někoho uvnitř nebo najít slabšího ověřovatele, a každá z těch cest stojí něco za každou jednotlivou identitu.
+'''
+[sections.table]
+caption = { en = "Outcome by kind of verifier and kind of identity (follows from the definitions)", cs = "Výsledek podle druhu ověřovatele a identity (plyne z definic)" }
+[sections.table.body]
+en = '''
+| Verifier checks | Stolen identity | Synthetic identity | What the adversary needs next |
+|---|---|---|---|
+| Format and plausibility | accepted | accepted | nothing more |
+| Agreement with the issuer's record | accepted | refused | a complete true record |
+| Agreement and possession of evidence | refused | refused | forged evidence, an insider or another verifier |
+'''
+cs = '''
+| Ověřovatel kontroluje | Odcizená identita | Syntetická identita | Co protivník potřebuje dál |
+|---|---|---|---|
+| Formát a věrohodnost | přijata | přijata | nic dalšího |
+| Shodu se záznamem vydavatele | přijata | odmítnuta | úplný pravdivý záznam |
+| Shodu a držení důkazu | odmítnuta | odmítnuta | padělek, někoho uvnitř nebo jiného ověřovatele |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "Measures for an institution", cs = "Míry pro instituci" }
+[sections.text]
+en = '''
+The second model assumes checks that never err. Real ones do, and an institution should measure how. [tab:measures] fixes four measures. The control sample consists of invented applications prepared by the institution itself, with its own test numbers, so that no real person's data are used.
+
+The third measure deserves emphasis. A stricter check also refuses genuine people: those without a passport, with a recently changed name or with a mistake in a register. If the rate is not measured, the cost of the defence is moved silently onto them.
+'''
+cs = '''
+Druhý model předpokládá, že se kontroly nikdy nemýlí. Skutečné se mýlí a instituce má měřit jak. [tab:measures] určuje čtyři míry. Kontrolní vzorek tvoří vymyšlené žádosti, které si instituce připraví sama s vlastními zkušebními čísly, takže se nepoužijí údaje žádného skutečného člověka.
+
+Důraz si zaslouží třetí míra. Přísnější kontrola odmítne i poctivé lidi: ty, kdo nemají pas, nedávno změnili jméno nebo mají v rejstříku chybu. Pokud se tento podíl neměří, náklady obrany se na ně potichu přesunou.
+'''
+[sections.table]
+caption = { en = "Measures for identity proofing, fixed before the trial", cs = "Míry pro ověřování totožnosti určené před zkouškou" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The check fails when |
+|---|---|---|
+| Synthetic acceptance | invented applications accepted / submitted | any is accepted on data alone |
+| Shared attributes | applications that reuse a number or telephone with another name | reuse is found only after a loss |
+| Genuine refusals | genuine applicants refused / genuine applicants | the rate exceeds the limit agreed beforehand |
+| Correction time | days until a wrongly refused person is accepted | no route to correction exists |
+'''
+cs = '''
+| Míra | Definice | Kontrola selhala, když |
+|---|---|---|
+| Přijetí syntetické identity | přijaté vymyšlené žádosti / podané vymyšlené žádosti | některá prošla jen na základě údajů |
+| Sdílené údaje | žádosti, které opakují číslo nebo telefon s jiným jménem | opakování se zjistí až po ztrátě |
+| Odmítnutí poctivých | odmítnutí poctiví žadatelé / všichni poctiví žadatelé | podíl překročí předem dohodnutou mez |
+| Doba nápravy | dny, než je neprávem odmítnutý člověk přijat | cesta k nápravě neexistuje |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Linkage remains important, for the defender.** An institution sees many applications. A synthetic identity reuses scarce things: a real number, a telephone, a delivery address. Spikes in such duplicates were the signal in a study of real applications [@idcrime]. The operation that lets the adversary assemble one person lets the institution connect many false ones. Its errors fall on real people, so an undecided region with a human decision is needed here as well [@fellegi].
+
+**Less exposure is still worthwhile.** Separate e-mail addresses limit other harms, such as targeted phishing and the reuse of passwords. An organisation that stores fewer attributes removes edges for all its customers at once, which no customer can do alone. In the model this is the row with the withheld address.
+
+**Threats to validity.** The records and the frequency figures are invented. Independence in [eq:method] is false in detail: names follow age and region, so the true *E* is larger for some groups. We considered one person, while an adversary working in bulk accepts wrong joins and needs only some identities to succeed. This strengthens the conclusion about acceptance. The third verifier is idealised: leaked scans of documents can weaken a check made at a distance. Finally, an issuer's confirmation service must exist and be lawful to use. Where it does not exist, only the third verifier remains.
+'''
+cs = '''
+**Propojování zůstává důležité, a to pro obránce.** Instituce vidí mnoho žádostí. Syntetická identita opakovaně používá vzácné věci: pravé číslo, telefon, doručovací adresu. Právě nárůst takových opakování byl signálem ve studii skutečných žádostí [@idcrime]. Operace, která protivníkovi dovolí složit jednoho člověka, dovolí instituci spojit mnoho falešných. Její chyby dopadají na skutečné lidi, a proto i zde musí existovat oblast nerozhodnutých případů, kterou posoudí člověk [@fellegi].
+
+**Menší expozice se vyplatí i tak.** Zvláštní e-mailové adresy omezují jiné škody, třeba cílený phishing a opakované používání hesel. Organizace, která ukládá méně údajů, odstraní hrany u všech svých zákazníků najednou, což žádný zákazník sám nedokáže. V modelu tomu odpovídá řádek s neuvedenou adresou.
+
+**Co ohrožuje platnost.** Záznamy i četnosti jsou vymyšlené. Nezávislost v [eq:method] v podrobnostech neplatí: jména souvisejí s věkem a krajem, takže je skutečné *E* pro některé skupiny větší. Uvažovali jsme jednoho člověka, kdežto protivník pracující ve velkém snese i mylná spojení a stačí mu, když uspějí jen některé identity. To závěr o přijetí posiluje. Třetí ověřovatel je zidealizovaný: uniklé kopie dokladů mohou kontrolu na dálku oslabit. A konečně, potvrzovací služba vydavatele musí existovat a její použití musí být zákonné. Kde není, zbývá jen třetí ověřovatel.
 '''
 
 [boundary]
 en = '''
-This is an adversary model, not a service. weapon does not assemble identities, buy breach corpora, or resolve real people across data sets — it is built so a defender can see this pipeline and break it. Every technique below is documented so that the controls that defeat it can be placed and measured. The cell works identity theft only from the victim's side, under a signed mandate, on the victim's own accounts and data.
+The paper describes assembly as a property of a graph with invented records. It does not say where data are obtained, how documents are forged or how a particular verifier is passed. Applying the first model to a real person requires that person's mandate, and the result is itself a sensitive record that should be deleted after use.
+
+The status is *research*. weapon does not collect leaked data, resolve people, score a person's exposure or verify identity. Its only join concerns a radio and a network observation of devices. A [neighbouring server](topic:mcp-federation) can offer general graph algorithms, and these are not a fraud detection system. The tables were computed for this paper outside weapon and can be recomputed from the attribute lists in [tab:model].
 '''
 cs = '''
-Toto je model protivníka, ne služba. weapon neskládá identity, nekupuje úniky ani neslučuje reálné lidi napříč datovými sadami — je stavěný tak, aby obránce tuto linku uviděl a dokázal ji přetnout. Každá technika níže je popsaná proto, aby šlo umístit a změřit kontroly, které ji porazí. Jednotka pracuje na krádeži identity jen na straně oběti, pod podepsaným mandátem, na jejích vlastních účtech a datech.
+Text popisuje skládání jako vlastnost grafu s vymyšlenými záznamy. Neuvádí, kde se data získávají, jak se padělají doklady ani jak projít u konkrétního ověřovatele. Použít první model na skutečného člověka vyžaduje jeho pověření a výsledek je sám citlivým záznamem, který se má po použití smazat.
+
+Stav je *výzkum*. weapon nesbírá uniklá data, neslučuje záznamy o lidech, nehodnotí expozici člověka a neověřuje totožnost. Jeho jediné spojení se týká rádiového a síťového pozorování zařízení. [Sousední server](topic:mcp-federation) může nabídnout obecné grafové algoritmy, ty ale nejsou systémem k odhalování podvodů. Tabulky byly pro tento text spočteny mimo weapon a dají se přepočítat ze seznamů údajů v [tab:model].
 '''
 
-[abstract]
+[outcome]
 en = '''
-This threat model decomposes the industrialization of identity theft. The adversary does not steal a single identity; it manufactures them at scale by aggregating heterogeneous breach corpora, resolving fragments of personal data into coherent subjects through entity-resolution techniques, fabricating synthetic identities that blend real and invented attributes, and monetizing them through credit, account and benefits fraud. The model is presented from the defender's position: the same correlation that makes a subject assemblable is a measurable property of that subject's exposure, and it is the property the cell reduces before an adversary can exploit it.
-'''
-cs = '''
-Tento model hrozby rozebírá industrializaci krádeže identity. Protivník nekrade jednu identitu; vyrábí je ve velkém agregací různorodých korpusů úniků, rozlišováním útržků osobních dat do soudržných subjektů technikami entity resolution, výrobou syntetických identit mísících skutečné a vymyšlené atributy a jejich monetizací skrze úvěrové, účtové a dávkové podvody. Model je podán z pozice obránce: tatáž korelace, která činí subjekt sestavitelným, je měřitelnou vlastností jeho expozice — a právě tu vlastnost jednotka snižuje dřív, než ji protivník zneužije.
-'''
+Linking leaked records is cheap, general and hard to prevent. In the constructed example a person could break the assembly, and a single further record restored it. Acceptance is different. A synthetic identity fails as soon as its combination is confirmed with the issuer, and a stolen one fails when the applicant must show possession of evidence. Neither obstacle becomes lower because more attributes leak.
 
-[[sections]]
-id = "kill-chain"
-title = { en = "Kill chain", cs = "Řetězec útoku" }
-[sections.text]
-en = '''
-Aggregation of breach corpora; entity resolution that links fragments across sources to a single subject; synthetic assembly that fuses resolved real attributes with fabricated ones; and monetization. Each stage compounds the last: resolution is what gives aggregation its value, and it is the stage most amenable to disruption.
+The effort of defenders should follow that asymmetry. Institutions should stop treating knowledge of personal data as proof, connect applications that reuse the same attributes, and measure how many genuine people they refuse. Individuals should not carry the main burden of a defence that one leak elsewhere can undo.
 '''
 cs = '''
-Agregace korpusů úniků; entity resolution, které spojí útržky napříč zdroji k jedinému subjektu; syntetické sestavení, které sloučí rozlišené skutečné atributy s vymyšlenými; a monetizace. Každá fáze umocňuje předchozí: rozlišení je to, co dává agregaci hodnotu, a je to fáze nejpřístupnější narušení.
-'''
+Propojit uniklé záznamy je levné, obecně možné a těžko se tomu brání. V sestaveném příkladu mohl člověk skládání přerušit a jediný další záznam ho obnovil. S přijetím je to jinak. Syntetická identita neuspěje, jakmile se její kombinace ověří u vydavatele, a odcizená tehdy, když musí žadatel prokázat držení důkazu. Ani jedna z těchto překážek se únikem dalších údajů nesnižuje.
 
-[[sections]]
-id = "why-entity-resolution-is-the-hinge"
-title = { en = "Why entity resolution is the hinge", cs = "Proč je entity resolution tím pantem" }
-[sections.text]
-en = '''
-Linking records across corpora is a graph problem — the same union-find and correlation machinery that the cell's algoglyph layer uses for legitimate analysis. An attacker's ability to resolve a subject is therefore quantifiable: it is a function of how correlatable the subject's exposure is. What can be measured can be reduced.
-'''
-cs = '''
-Propojování záznamů napříč korpusy je grafový problém — tytéž union-find a korelační mechanismy, které vrstva algoglyph používá pro legitimní analýzu. Schopnost útočníka rozlišit subjekt je proto kvantifikovatelná: je funkcí toho, jak korelovatelná je expozice subjektu. Co lze změřit, lze snížit.
-'''
-
-[[sections]]
-id = "metric"
-title = { en = "The defender's metric", cs = "Metrika obránce" }
-[sections.text]
-en = '''
-Read from the defender's side, the adversary's enabling step is also a measurement. The same correlation that lets fragments be resolved into one assemblable subject is a property of that subject's exposure, and it can be scored: how many corpora touch the subject, how uniquely the fragments join, how far a resolved identity reaches. Expressed as a number, assemblability stops being an abstract fear and becomes something a programme can watch fall.
-'''
-cs = '''
-Čteno ze strany obránce, útočníkův umožňující krok je zároveň měřením. Táž korelace, která dovolí útržky vyřešit v jeden sestavitelný subjekt, je vlastností expozice toho subjektu a lze ji ohodnotit: kolik korpusů se subjektu dotýká, jak jednoznačně se útržky spojují, jak daleko vyřešená identita dosáhne. Vyjádřena číslem, přestává být sestavitelnost abstraktním strachem a stává se něčím, co program může sledovat klesat.
-'''
-
-[[sections]]
-id = "breaking"
-title = { en = "Breaking the chain early", cs = "Zlomit řetězec včas" }
-[sections.text]
-en = '''
-Because the chain is sequential, it does not have to be met at its end. Removing a subject's resolvable fragments, breaking the joins between corpora, and watching for the first fabricated account each cut the adversary's path before synthetic identities are monetized. The model exists so that the defensive effort lands on the earliest link that is cheap to break, rather than on fraud losses after the fact. The cell models this chain; it never operates it.
-'''
-cs = '''
-Protože je řetězec sekvenční, nemusí se potkávat až na konci. Odstranění řešitelných útržků subjektu, rozbití spojů mezi korpusy a sledování prvního zfabrikovaného účtu — každé přetne útočníkovu cestu dřív, než se syntetické identity zpeněží. Model existuje proto, aby obranné úsilí dopadlo na nejranější článek, který je levné zlomit, a ne na ztráty z podvodu až potom. Jednotka tento řetězec modeluje; nikdy jej neprovozuje.
+Úsilí obránců se má touto nerovností řídit. Instituce mají přestat považovat znalost osobních údajů za důkaz, spojovat žádosti, které opakují tytéž údaje, a měřit, kolik poctivých lidí odmítnou. Jednotlivci nemají nést hlavní tíhu obrany, kterou zruší jediný únik někde jinde.
 '''

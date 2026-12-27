@@ -1,88 +1,297 @@
-# Operations case — THREAT MODEL — RANSOMWARE AFFILIATE KILL CHAIN. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
-
 category = "dark"
 audience = "research"
 status = "research"
 capabilities = []
 applications = ["security-research-teaching"]
 
-title = { en = "The ransomware affiliate kill chain", cs = "Řetězec útoku ransomwarového afiliáta" }
-about = { en = "The people who encrypt you are not geniuses — they are a supply chain. We take the chain apart link by link and put a tripwire on the one that matters.", cs = "Lidé, co vás zašifrují, nejsou géniové — jsou dodavatelský řetězec. Rozebereme ten řetězec článek po článku a na ten, co rozhoduje, dáme nášlapný drát." }
+title = { en = "The ransomware affiliate against the response clock", cs = "Ransomwarový partner v závodě s dobou reakce" }
+about = { en = "A defender's model of a ransomware intrusion as a race between stages and response, showing which detections still leave time to act.", cs = "Obráncův model ransomwarového útoku jako závodu fází s reakcí, který ukazuje, po kterých detekcích ještě zbývá čas jednat." }
+keywords = { en = "ransomware as a service, kill chain, detection, incident response, double extortion, base rate", cs = "ransomware jako služba, řetězec útoku, detekce, reakce na incident, dvojí vydírání, základní četnost" }
+
+[abstract]
+en = '''
+Ransomware sold as a service divides an intrusion among specialists. The affiliate, who carries out the intrusion, passes through several stages before files are encrypted, and advice to defenders often names one stage as decisive. This paper asks what makes a stage decisive. We model the intrusion as a race: a detection counts only if the remaining time exceeds the time the defender needs to respond. Two harms have two deadlines, since stolen data are lost when they leave and availability is lost when encryption starts. In a constructed intrusion lasting 134 hours, a much better exfiltration alarm raises the chance of preventing encryption from 59 % to 91 % for a team that responds within one hour. It adds nothing for a team that needs eight, and nothing against disclosure for either. The result corrects a common claim that exfiltration is the decisive point.
+'''
+cs = '''
+Ransomware prodávaný jako služba rozděluje útok mezi specialisty. Partner, který průnik provádí, projde před zašifrováním souborů několika fázemi a rady obráncům často označují jednu z nich za rozhodující. Text se ptá, co fázi rozhodující činí. Útok modelujeme jako závod: detekce se počítá, jen když je zbývající čas delší než doba, kterou obránce potřebuje k reakci. Dvě škody mají dvě lhůty, protože o důvěrnost dat přijdeme jejich odchodem a o dostupnost začátkem šifrování. V sestaveném útoku dlouhém 134 hodin zvýší mnohem lepší poplach při vynášení dat šanci zabránit šifrování z 59 % na 91 % u týmu, který zareaguje do hodiny. Týmu, který potřebuje osm hodin, nepřidá nic a proti zveřejnění dat nepomůže žádnému. Výsledek opravuje běžné tvrzení, že rozhodujícím místem je vynášení dat.
+'''
+
+[question]
+en = '''
+At which stage of a ransomware affiliate's intrusion does an improvement in detection prevent the most harm, given how long the defender takes to respond and how many false alarms the defender can examine?
+'''
+cs = '''
+Ve které fázi útoku ransomwarového partnera zabrání lepší detekce největší škodě, víme-li, jak dlouho obránci trvá reakce a kolik planých poplachů zvládne prověřit?
+'''
+
+[[contributions]]
+en = "A stage model that keeps two deadlines apart, one for confidentiality and one for availability ([tab:model])."
+cs = "Model fází, který rozlišuje dvě lhůty, jednu pro důvěrnost a druhou pro dostupnost ([tab:model])."
+[[contributions]]
+en = "A criterion that counts a detection only when response can still finish in time ([eq:method])."
+cs = "Kritérium, podle něhož se detekce počítá, jen když se reakce ještě stihne ([eq:method])."
+[[contributions]]
+en = "A constructed evaluation showing that the best stage to instrument changes with response time and with the volume of benign events ([tab:race], [tab:alerts])."
+cs = "Sestavené vyhodnocení, podle něhož se nejlepší fáze pro detekci mění s dobou reakce a s množstvím běžných událostí ([tab:race], [tab:alerts])."
+
+[evidence]
+en = '''
+Published studies of ransomware payments, groups and victims, public technique descriptions, the source code of weapon at the revision named above, and one constructed numerical example. Durations and detection rates in the example are assumptions and were not measured in any incident.
+'''
+cs = '''
+Text stojí na publikovaných studiích ransomwarových plateb, skupin a obětí, na veřejných popisech technik, na zdrojovém kódu weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Doby trvání a úspěšnosti detekce v příkladu jsou předpoklady, nezměřily se při žádném incidentu.
+'''
 
 [situation]
 en = '''
-Ransomware is a division of labour. Initial-access brokers sell footholds; affiliates rent the ransomware and do the intrusion; operators run the infrastructure and the leak site. No single actor holds the whole chain, which means the chain can be broken at a seam the attacker does not control.
+When a ransom note appears, the intrusion is over. What went before may have taken hours or weeks, and it left events in the victim's systems. A defender therefore has several opportunities to notice, and the budget to improve only a few of them.
+
+The market behind the attack is divided. Studies of darknet markets describe a value chain in which developers offer ransomware as a service and others carry out attacks with it [@raas]. Leaked conversations from one large group show an organisation with recruitment and roles, and more than 80 million dollars in likely ransom payments were traced to it and its predecessor [@conti]. The person inside the victim's network, usually called an affiliate, is one participant with a task to finish.
+
+The affiliate's task has an order. It needs access, a stable foothold, knowledge of the network and rights over many machines. Groups that threaten publication also need a copy of the data. The question of where to place the next detection is often answered by naming the noisiest step, which is the outgoing transfer. We examine that answer and find that it holds only for defenders who are very fast, and only for one of the two harms.
 '''
 cs = '''
-Ransomware je dělba práce. Brokeři počátečního přístupu prodávají uchycení; affiliate si ransomware pronajímají a provádějí průnik; operátoři provozují infrastrukturu a leak site. Žádný jednotlivý aktér nedrží celý řetězec, což znamená, že řetězec lze zlomit ve spoji, který útočník neovládá.
+Když se objeví výzva k zaplacení, je po útoku. To, co předcházelo, mohlo trvat hodiny i týdny a v systémech oběti po sobě zanechalo události. Obránce má tedy několik příležitostí si něčeho všimnout a rozpočet na zlepšení jen několika z nich.
+
+Trh za útokem je rozdělený. Studie tržišť na darknetu popisují hodnotový řetězec, v němž vývojáři nabízejí ransomware jako službu a jiní s ním provádějí útoky [@raas]. Uniklé rozhovory jedné velké skupiny ukazují organizaci s náborem a rolemi a k ní i k její předchůdkyni se podařilo dohledat pravděpodobné platby přes 80 milionů dolarů [@conti]. Člověk uvnitř sítě oběti, v angličtině zvaný *affiliate* a zde partner, je jedním z účastníků a má splnit svůj úkol.
+
+Tento úkol má pořadí. Vyžaduje přístup, stabilní oporu, znalost sítě a práva na mnoha strojích. Skupiny, které hrozí zveřejněním, potřebují navíc kopii dat. Na otázku, kam umístit další detekci, se často odpovídá jménem nejhlučnějšího kroku, tedy odchozího přenosu. Tuto odpověď zkoumáme a zjišťujeme, že platí jen pro velmi rychlé obránce a jen pro jednu ze dvou škod.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon's purple-team instrument rehearses and hardens each link against a synthetic twin, and its egress chokepoint stands as a fail-closed tripwire on the exfiltration step — turning the attacker's unavoidable loud moment into the defender's alarm.
+**Chains.** Hutchins et al. described an intrusion as a chain in which one successful mitigation defeats the attempt, and recommended moving detection to earlier phases [@killchain]. The present paper adds duration to that picture. A chain says that every link is necessary. It does not say whether the defender will act before the next one is finished.
+
+**Money.** Huang et al. followed payments from victims to cash-out and traced over 16 million US dollars from 19,750 potential victims in two years [@ransom-tracking]. Oosthoek et al. distinguished commodity ransomware from ransomware as a service and found that choke points in payments are harder to identify for the latter [@two-markets]. Interruption through payments is thus possible in principle and lies outside the reach of a single victim. The victim's own lever is the intrusion.
+
+**Victims.** Meurs et al. analysed 453 investigations reported to the Dutch police. The use of ransomware as a service was among the factors that explained the ransom requested, and recoverable backups explained whether victims paid [@ransom-dutch]. Backups address availability. They do not call back copied data, which is why we treat the two harms separately.
+
+**Detection.** Kharraz et al. examined 1,359 samples from 15 families and argued that monitoring file system activity can stop many of them [@kharraz]. That is detection at the last moment. At the other end, stolen credentials offer an entry that resembles ordinary work [@stolen-credentials]. Axelsson showed that for rare attacks the false alarm rate determines whether an alarm is worth examining [@axelsson]. We combine this last result with the race.
 '''
 cs = '''
-Purple-team nástroj weapon nacvičuje a vytvrzuje každý článek proti syntetickému dvojčeti a jeho egress brána stojí jako fail-closed nášlapný drát na kroku exfiltrace — mění nevyhnutelný hlučný moment útočníka v poplach obránce.
+**Řetězce.** Hutchins a kol. popsali průnik jako řetězec, v němž jediné úspěšné opatření pokus zmaří, a doporučili posouvat detekci do dřívějších fází [@killchain]. Tento text k tomu přidává trvání. Řetězec říká, že je nutný každý článek. Neříká, zda obránce zasáhne dřív, než skončí ten další.
+
+**Peníze.** Huang a kol. sledovali platby od obětí až k výběru a za dva roky dohledali přes 16 milionů amerických dolarů od 19 750 možných obětí [@ransom-tracking]. Oosthoek a kol. odlišili běžně šířený ransomware od ransomwaru jako služby a zjistili, že u druhého se úzká místa v platbách hledají hůř [@two-markets]. Přerušit útoky přes platby je tedy v zásadě možné, jediná oběť na to ale nedosáhne. Sama může působit na průběh průniku.
+
+**Oběti.** Meurs a kol. rozebrali 453 vyšetřování oznámených nizozemské policii. Použití ransomwaru jako služby patřilo k činitelům, které vysvětlovaly výši požadavku, a obnovitelné zálohy vysvětlovaly, zda oběť zaplatí [@ransom-dutch]. Zálohy řeší dostupnost. Zkopírovaná data nepřivolají zpět, a proto obě škody posuzujeme zvlášť.
+
+**Detekce.** Kharraz a kol. prozkoumali 1 359 vzorků z 15 rodin a dovodili, že sledování činnosti v souborovém systému jich dokáže mnoho zastavit [@kharraz]. To je detekce v poslední chvíli. Na opačném konci nabízejí odcizené přihlašovací údaje vstup, který vypadá jako běžná práce [@stolen-credentials]. Axelsson ukázal, že u vzácných útoků rozhoduje o užitečnosti poplachu četnost planých poplachů [@axelsson]. Tento poslední výsledek spojujeme se závodem.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Stages, needs and two deadlines", cs = "Fáze, potřeby a dvě lhůty" }
+[sections.text]
+en = '''
+The adversary is an affiliate who already has a ransomware program and a way into the victim's network, wants payment, and works through the six stages of [fig:model] in order. The defender owns the network, sees events from it and needs a certain time from an alarm to effective containment. Containment means that the affected accounts and machines can no longer be used by the intruder.
+
+[tab:model] gives each stage a duration for the later example. It also records what the stage cannot do without, since a detection built on a necessity is harder to avoid than one built on a tool's name. The preparation stage includes the disabling of recovery, which is documented as a technique of its own [@t1490]. Encryption is the impact [@t1486] and not a stage in which we count detection.
+
+There are two deadlines. *Disclosure* becomes possible when the outgoing transfer begins, because part of the data is then gone. *Unavailability* occurs when encryption begins. An alarm during the transfer is therefore late for the first harm and early for the second.
+'''
+cs = '''
+Protivníkem je partner, který už má ransomwarový program i cestu do sítě oběti, chce platbu a postupně prochází šesti fázemi podle [fig:model]. Obránce síť vlastní, vidí události z ní a od poplachu k účinnému zamezení potřebuje určitý čas. Zamezení znamená, že útočník už postižené účty a stroje nemůže používat.
+
+[tab:model] dává každé fázi dobu trvání pro pozdější příklad. Uvádí také, bez čeho se fáze neobejde, protože detekci postavené na nutnosti se uniká hůř než detekci podle jména nástroje. K přípravě patří i vyřazení obnovy, které je popsané jako samostatná technika [@t1490]. Šifrování je dopad [@t1486], ne fáze, v níž bychom detekci počítali.
+
+Lhůty jsou dvě. *Zveřejnění* je možné od chvíle, kdy začne odchozí přenos, protože část dat je tím pryč. *Nedostupnost* nastane začátkem šifrování. Poplach během přenosu je tedy pro první škodu pozdní a pro druhou včasný.
+'''
+[sections.figure]
+caption = { en = "The affiliate's stages and the two harms", cs = "Fáze postupu partnera a obě škody" }
+nodes = [
+  { id = "access", kind = "offense", label = { en = "Access", cs = "Přístup" } },
+  { id = "foothold", kind = "offense", label = { en = "Foothold", cs = "Opora v síti" } },
+  { id = "discovery", kind = "offense", label = { en = "Discovery", cs = "Průzkum sítě" } },
+  { id = "spread", kind = "offense", label = { en = "Spread", cs = "Šíření" } },
+  { id = "transfer", kind = "offense", label = { en = "Outgoing transfer", cs = "Odchozí přenos" } },
+  { id = "prepare", kind = "offense", label = { en = "Preparation", cs = "Příprava" } },
+  { id = "disclosure", kind = "surface", label = { en = "Disclosure", cs = "Zveřejnění dat" } },
+  { id = "encryption", kind = "surface", label = { en = "Encryption", cs = "Zašifrování" } },
+  { id = "response", kind = "defense", label = { en = "Containment", cs = "Zamezení" } },
+]
+edges = [
+  ["access", "foothold", "offense"],
+  ["foothold", "discovery", "offense"],
+  ["discovery", "spread", "offense"],
+  ["spread", "transfer", "offense"],
+  ["transfer", "prepare", "offense"],
+  ["transfer", "disclosure", "surface"],
+  ["prepare", "encryption", "surface"],
+  ["discovery", "response", "defense"],
+  ["spread", "response", "defense"],
+]
+[sections.table]
+caption = { en = "Stages of the constructed intrusion, their necessities and the time left when each ends", cs = "Fáze sestaveného útoku, jejich nutnosti a čas, který po každé zbývá" }
+[sections.table.body]
+en = '''
+| Stage | Cannot do without | Duration (h) | Left before transfer (h) | Left before encryption (h) |
+|---|---|---:|---:|---:|
+| Access | a valid account or an exposed service | 24 | 96 | 110 |
+| Foothold | a program that runs again | 24 | 72 | 86 |
+| Discovery | queries about machines and accounts | 24 | 48 | 62 |
+| Spread | logins to many machines, higher rights | 48 | 0 | 14 |
+| Outgoing transfer | volume leaving the network | 12 | none | 2 |
+| Preparation | changes to recovery and to many machines | 2 | none | 0 |
+'''
+cs = '''
+| Fáze | Neobejde se bez | Trvání (h) | Zbývá do přenosu (h) | Zbývá do šifrování (h) |
+|---|---|---:|---:|---:|
+| Přístup | platného účtu nebo vystavené služby | 24 | 96 | 110 |
+| Opora v síti | programu, který se znovu spustí | 24 | 72 | 86 |
+| Průzkum sítě | dotazů na stroje a účty | 24 | 48 | 62 |
+| Šíření | přihlášení na mnoho strojů, vyšších práv | 48 | 0 | 14 |
+| Odchozí přenos | objemu dat, který opouští síť | 12 | nic | 2 |
+| Příprava | změn obnovy a zásahu na mnoha strojích | 2 | nic | 0 |
+'''
+
+[[sections]]
+id = "method"
+role = "method"
+title = { en = "Counting only timely detections", cs = "Počítají se jen včasné detekce" }
+formula = "P(ρ) = 1 − ∏ { 1 − hᵢ :  Lᵢ ≥ ρ,  Lᵢ > 0 }"
+[sections.text]
+en = '''
+Let *h* be the probability that stage *i* raises an alarm that somebody examines, and let *L* be the time left between the end of that stage and the deadline. The defender needs *ρ* hours to contain the intrusion. A stage is *timely* when *L* is positive and at least *ρ*. The probability that at least one timely alarm occurs is [eq:method]. It is computed once for each deadline.
+
+We assume that an alarm comes at the end of its stage, which is pessimistic, and that stages raise alarms independently, which is optimistic. The first assumption matters most for long stages: an alarm early in the spread stage would leave up to 62 hours instead of 14.
+
+To compare investments we raise one *h* at a time to the same level, 0.8, and read the change in *P*. This answers where an equally good detection would be worth most. It does not say that an equally good detection can be built everywhere, so a second step estimates how many alarms the defender must examine. With *N* events a day, one of them hostile, and a false alarm rate *f*, about `N·f` alarms are false, and the share of real ones follows from the usual [base-rate calculation](topic:purple-team-detection).
+'''
+cs = '''
+Ať *h* je pravděpodobnost, že fáze *i* vyvolá poplach, který někdo prověří, a *L* čas, který zbývá od konce této fáze do lhůty. Obránce potřebuje k zamezení *ρ* hodin. Fáze je *včasná*, když je *L* kladné a nejméně rovné *ρ*. Pravděpodobnost, že nastane aspoň jeden včasný poplach, udává [eq:method]. Počítá se pro každou lhůtu zvlášť.
+
+Předpokládáme, že poplach přijde na konci své fáze, což je pesimistické, a že fáze vyvolávají poplachy nezávisle, což je optimistické. První předpoklad nejvíc ovlivní dlouhé fáze: poplach na začátku šíření by nechal až 62 hodin místo 14.
+
+Při srovnání investic zvýšíme vždy jedno *h* na stejnou úroveň 0,8 a odečteme změnu *P*. Tím zjistíme, kde by měla stejně dobrá detekce největší cenu. Neříká to, že se stejně dobrá detekce dá postavit všude, proto druhý krok odhaduje, kolik poplachů musí obránce prověřit. Při *N* událostech denně, z nichž je jedna nepřátelská, a při četnosti planých poplachů *f* je planých asi `N·f` a podíl skutečných plyne z obvyklého [výpočtu se základní četností](topic:purple-team-detection).
+'''
+
+[[sections]]
+id = "race"
+role = "evaluation"
+title = { en = "Constructed intrusion", cs = "Sestavený útok" }
+[sections.text]
+en = '''
+The six stages last 134 hours in total. Their initial detection probabilities are 0.05, 0.15, 0.20, 0.30, 0.10 and 0.40. [tab:race] gives the probability of a timely alarm before encryption for three response times, and before the transfer for any response time up to 48 hours.
+
+The first row is the present state. A team that contains within one hour can use five stages and reaches 59 %. A team that needs a day can use three and reaches 35 %. The first improvement is thus speed: moving from 24 hours to 8 makes the spread stage timely and adds 19 percentage points without any new detection.
+
+A better transfer alarm raises 59 % to 91 % for the one-hour team. For the other two teams it changes nothing, because only two hours remain when the transfer ends. A better spread alarm works for teams with 1 and 8 hours and fails for the slowest. Improvements in the first three stages help every team and are the only ones that protect confidentiality. The preparation stage never counts here, although it had the highest initial probability.
+'''
+cs = '''
+Šest fází trvá celkem 134 hodin. Výchozí pravděpodobnosti detekce jsou 0,05, 0,15, 0,20, 0,30, 0,10 a 0,40. [tab:race] udává pravděpodobnost včasného poplachu před šifrováním pro tři doby reakce a před přenosem pro libovolnou dobu reakce do 48 hodin.
+
+První řádek je současný stav. Tým, který útok zastaví do hodiny, využije pět fází a dosáhne 59 %. Tým, který potřebuje den, využije tři a dosáhne 35 %. Prvním zlepšením je tedy rychlost: zkrácení reakce z 24 hodin na 8 udělá z šíření včasnou fázi a přidá 19 procentních bodů bez jediné nové detekce.
+
+Lepší poplach při přenosu zvedne u hodinového týmu 59 % na 91 %. U zbylých dvou týmů nezmění nic, protože po skončení přenosu zbývají jen dvě hodiny. Lepší poplach při šíření pomůže týmům s 1 a 8 hodinami a nejpomalejšímu ne. Zlepšení v prvních třech fázích pomáhají každému týmu a jen ona chrání důvěrnost. Příprava se tu nepočítá nikdy, ačkoli měla výchozí pravděpodobnost nejvyšší.
+'''
+[sections.table]
+caption = { en = "Probability of a timely alarm when one stage is raised to 0.8 (constructed data)", cs = "Pravděpodobnost včasného poplachu, zvýší-li se jedna fáze na 0,8 (sestavená data)" }
+[sections.table.body]
+en = '''
+| Stage raised to 0.8 | Encryption, 1 h | Encryption, 8 h | Encryption, 24 h | Transfer, up to 48 h |
+|---|---:|---:|---:|---:|
+| None | 59 % | 55 % | 35 % | 35 % |
+| Access | 91 % | 90 % | 86 % | 86 % |
+| Foothold | 90 % | 89 % | 85 % | 85 % |
+| Discovery | 90 % | 89 % | 84 % | 84 % |
+| Spread | 88 % | 87 % | 35 % | 35 % |
+| Outgoing transfer | 91 % | 55 % | 35 % | 35 % |
+| Preparation | 59 % | 55 % | 35 % | 35 % |
+'''
+cs = '''
+| Fáze zvýšená na 0,8 | Šifrování, 1 h | Šifrování, 8 h | Šifrování, 24 h | Přenos, do 48 h |
+|---|---:|---:|---:|---:|
+| Žádná | 59 % | 55 % | 35 % | 35 % |
+| Přístup | 91 % | 90 % | 86 % | 86 % |
+| Opora v síti | 90 % | 89 % | 85 % | 85 % |
+| Průzkum sítě | 90 % | 89 % | 84 % | 84 % |
+| Šíření | 88 % | 87 % | 35 % | 35 % |
+| Odchozí přenos | 91 % | 55 % | 35 % | 35 % |
+| Příprava | 59 % | 55 % | 35 % | 35 % |
+'''
+
+[[sections]]
+id = "alerts"
+role = "evaluation"
+title = { en = "What the alarms cost", cs = "Kolik poplachy stojí" }
+[sections.text]
+en = '''
+Taken alone, [tab:race] recommends detection at access. [tab:alerts] shows why that is hard. We assume one hostile event on the day in question, a detection probability of 0.8 and daily volumes chosen for the calculation: 100,000 logins, 5,000 administrative logins between machines and 200 large transfers to new destinations.
+
+Even with a false alarm in only 0.1 % of logins, 100 of about 101 alarms are false. The transfer rule may be ten times less accurate and still produces two false alarms a day, because large transfers to new destinations are few. This is the sound core of the advice to watch the way out: the event is rare in normal work, so an alarm can be believed. The advice becomes wrong when it omits the response time.
+
+The practical consequence is a pairing. A transfer alarm should trigger a prepared action that takes minutes, such as blocking the destination and suspending the account. Alarms from early stages can go to a person, provided that their number is kept low by combining signals.
+'''
+cs = '''
+Sama o sobě [tab:race] doporučuje detekci při přístupu. [tab:alerts] ukazuje, proč je to těžké. Předpokládáme jednu nepřátelskou událost za sledovaný den, pravděpodobnost detekce 0,8 a zvolené objemy: 100 000 přihlášení, 5 000 správcovských přihlášení mezi stroji a 200 velkých přenosů do nových cílů.
+
+I když planý poplach vyvolá jen 0,1 % přihlášení, je ze zhruba 101 poplachů 100 planých. Pravidlo pro přenos může být desetkrát méně přesné, a přesto dá jen dva plané poplachy denně, protože velkých přenosů do nových cílů je málo. V tom je zdravé jádro rady sledovat cestu ven: událost je při běžné práci vzácná, takže se poplachu dá věřit. Chybná je rada tehdy, když vynechá dobu reakce.
+
+Prakticky z toho plyne dvojice pravidel. Poplach při přenosu má spustit připravený zásah, který trvá minuty, třeba zablokování cíle a pozastavení účtu. Poplachy z raných fází může dostat člověk, pokud se jejich počet udrží nízko kombinací signálů.
+'''
+[sections.table]
+caption = { en = "Alarms on a day with one hostile event (constructed volumes and rates)", cs = "Poplachy za den s jednou nepřátelskou událostí (sestavené objemy a četnosti)" }
+[sections.table.body]
+en = '''
+| Event observed | Events a day | False alarm rate | False alarms | Share of real alarms |
+|---|---:|---:|---:|---:|
+| Login | 100,000 | 0.1 % | 100 | 0.8 % |
+| Administrative login between machines | 5,000 | 0.2 % | 10 | 7.4 % |
+| Large transfer to a new destination | 200 | 1.0 % | 2 | 28.7 % |
+'''
+cs = '''
+| Sledovaná událost | Událostí denně | Četnost planých poplachů | Planých poplachů | Podíl skutečných |
+|---|---:|---:|---:|---:|
+| Přihlášení | 100 000 | 0,1 % | 100 | 0,8 % |
+| Správcovské přihlášení mezi stroji | 5 000 | 0,2 % | 10 | 7,4 % |
+| Velký přenos do nového cíle | 200 | 1,0 % | 2 | 28,7 % |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Where interruption costs the affiliate most.** An affiliate stopped before the transfer leaves with nothing to sell and nothing to threaten with. One stopped between transfer and encryption still holds the data. By the time of the spread stage most of the working time has been spent, and the lever of publication is not yet gained. An alarm there, with a response shorter than the remaining time, costs the affiliate the most work for no return. With the pessimistic timing used here the spread stage has no margin before the transfer. Detecting it at its start, or slowing it by separating administrative accounts, would create one.
+
+**Backups and detection complement each other.** Recoverable backups reduce the harm of encryption and the pressure to pay [@ransom-dutch]. They do not affect disclosure. A defender with tested backups should therefore weigh the last column of [tab:race] more than the first three.
+
+**Threats to validity.** Real stages overlap, repeat and vary in length by orders of magnitude, and some groups skip encryption or transfer altogether. Alarms in neighbouring stages are correlated, since they often come from one sensor that the intruder may disable. The table would then overstate the combined probability. The order of the stages by remaining time is more robust than any percentage. Each organisation can replace our durations with those of its own exercises and its own measured response time, as part of preparation and improvement of incident response [@response].
+'''
+cs = '''
+**Kde přerušení stojí partnera nejvíc.** Partner zastavený před přenosem odchází bez zboží i bez hrozby. Kdo je zastaven mezi přenosem a šifrováním, data stále má. Ve fázi šíření už je vynaložena většina pracovního času a páka v podobě zveřejnění ještě není získaná. Poplach v této fázi, po němž reakce trvá kratší dobu, než jaká zbývá, stojí partnera nejvíc práce bez jakéhokoli výnosu. Při pesimistickém časování, které tu používáme, nemá šíření před přenosem žádnou rezervu. Vznikla by, kdyby se šíření zachytilo hned na začátku nebo zpomalilo oddělením správcovských účtů.
+
+**Zálohy a detekce se doplňují.** Obnovitelné zálohy zmenšují škodu ze šifrování i tlak na zaplacení [@ransom-dutch]. Zveřejnění neovlivní. Obránce s vyzkoušenými zálohami má proto dát poslednímu sloupci [tab:race] větší váhu než prvním třem.
+
+**Co ohrožuje platnost.** Skutečné fáze se překrývají, opakují a jejich délka se liší i řádově. Některé skupiny šifrování nebo přenos úplně vynechají. Poplachy v sousedních fázích spolu souvisejí, protože často pocházejí z jednoho senzoru, který může útočník vypnout. Tabulka pak společnou pravděpodobnost nadsazuje. Pořadí fází podle zbývajícího času je spolehlivější než kterékoli procento. Každá organizace může naše doby nahradit údaji z vlastních cvičení a vlastní naměřenou dobou reakce, a to v rámci přípravy a zlepšování reakce na incidenty [@response].
 '''
 
 [boundary]
 en = '''
-A kill chain is read here to be cut, not to be run. weapon neither deploys ransomware nor brokers access; this model exists so a defender can rank the links by how cheaply each can be broken and instrument the decisive one. We rehearse ransomware only against a synthetic twin of a client's own estate, under a signed mandate, and never touch a live third party.
+The paper models the affiliate at the level of stages and durations. It names no tools, gives no procedure for any stage and does not discuss how alarms are avoided. All numbers in the example are assumptions.
+
+The status is *research*. weapon does not detect ransomware, watch an organisation's outgoing traffic, contain an intrusion or restore data. Its [egress gate](src:crates/weapon-core/src/egress.rs) has a similar name and a different purpose: it decides whether a scan requested through weapon stays inside the [authorized scope](topic:scoped-recon). It sees no other traffic and would not notice data leaving the network. The repository does contain [sample detection rules](src:demo/detect/README.md) for the misuse of developer tools, described there as starting points to be adapted. They do not cover the stages in this paper. The calculation above is not a function of weapon.
 '''
 cs = '''
-Řetězec útoku tu čteme proto, abychom ho přeťali, ne abychom ho spustili. weapon ransomware nenasazuje ani neobchoduje s přístupy; tento model existuje, aby obránce seřadil články podle toho, jak levně lze každý zlomit, a vyzbrojil ten rozhodující. Ransomware zkoušíme jen proti syntetickému dvojčeti klientova vlastního prostředí, pod podepsaným mandátem, a nikdy se nedotkneme živé třetí strany.
+Text modeluje partnera na úrovni fází a jejich trvání. Nejmenuje nástroje, k žádné fázi neuvádí postup a nerozebírá, jak se poplachům vyhnout. Všechna čísla v příkladu jsou předpoklady.
+
+Stav je *výzkum*. weapon nedetekuje ransomware, nesleduje odchozí provoz organizace, nezastavuje průnik a neobnovuje data. Jeho [odchozí brána](src:crates/weapon-core/src/egress.rs) má podobné jméno, ale jiný účel: rozhoduje, zda sken požadovaný přes weapon zůstává v [povoleném rozsahu](topic:scoped-recon). Jiný provoz nevidí a odchodu dat ze sítě by si nevšimla. Repozitář obsahuje [ukázková detekční pravidla](src:demo/detect/README.md) pro zneužití vývojářských nástrojů a sám je označuje za výchozí bod k úpravám. Fáze popsané v tomto textu nepokrývají. Výpočet uvedený výše není funkcí weaponu.
 '''
 
-[abstract]
+[outcome]
 en = '''
-This threat model decomposes the modern ransomware-as-a-service economy from the defender's position. Encryption is the final and least interesting act; the value, and the opportunity to intervene, lives in the affiliate lifecycle that precedes it: initial access brokered as a commodity, a loader that establishes a foothold, internal reconnaissance, privilege escalation and lateral movement, staged exfiltration for double extortion, and only then encryption and a public leak site. The model identifies exfiltration as the decisive detection opportunity and the point weapon instruments as a tripwire.
-'''
-cs = '''
-Tento model hrozby rozebírá moderní ekonomiku ransomware-as-a-service z pozice obránce. Šifrování je poslední a nejméně zajímavý akt; hodnota a příležitost zasáhnout leží v affiliate životním cyklu, který mu předchází: počáteční přístup obchodovaný jako komodita, loader, který ustaví uchycení, interní průzkum, eskalace oprávnění a laterální pohyb, postupná exfiltrace pro dvojité vydírání a teprve pak šifrování a veřejný leak site. Model označuje exfiltraci za rozhodující příležitost k detekci a za bod, který weapon instrumentuje jako nášlapný drát.
-'''
+No stage of a ransomware intrusion is decisive by itself. A stage matters if its alarm can be believed and if the defender can finish the response before the next deadline. In the constructed intrusion a transfer alarm was valuable to a team that responds within an hour, worthless to one that needs eight, and too late for confidentiality in both cases.
 
-[[sections]]
-id = "kill-chain"
-title = { en = "Kill chain", cs = "Řetězec útoku" }
-[sections.text]
-en = '''
-Brokered initial access; loader and foothold; internal reconnaissance; privilege escalation and lateral movement; staged exfiltration; encryption and double-extortion leak site. Backups defeat encryption alone, which is why mature actors exfiltrate first — and exfiltration is noisy.
+Three questions follow for a defender, in this order. How long does containment take, measured in an exercise? Which stages does that time leave usable? Which of those has few enough benign events for an alarm to be examined? The next sensor belongs where the last two answers meet, and if no stage qualifies, the first investment is a faster response.
 '''
 cs = '''
-Obchodovaný počáteční přístup; loader a uchycení; interní průzkum; eskalace oprávnění a laterální pohyb; postupná exfiltrace; šifrování a leak site dvojitého vydírání. Zálohy porazí samotné šifrování, a proto zralí aktéři nejdřív exfiltrují — a exfiltrace je hlučná.
-'''
+Žádná fáze ransomwarového útoku není rozhodující sama o sobě. Záleží na tom, zda se jejímu poplachu dá věřit a zda obránce stihne reakci před nejbližší lhůtou. V sestaveném útoku měl poplach při přenosu cenu pro tým, který zareaguje do hodiny. Týmu, který potřebuje osm hodin, nepomohl a pro důvěrnost přišel v obou případech pozdě.
 
-[[sections]]
-id = "the-decisive-link"
-title = { en = "The decisive link", cs = "Rozhodující článek" }
-[sections.text]
-en = '''
-Exfiltration must cross the egress boundary in volume. That crossing is the single hardest step for an attacker to make quiet and the single easiest for a defender to catch, which is why it is where the cell concentrates.
-'''
-cs = '''
-Exfiltrace musí v objemu překročit egress hranici. Toto překročení je pro útočníka nejtěžší krok, jak udělat potichu, a pro obránce nejsnazší, jak zachytit — proto se tam jednotka soustředí.
-'''
-
-[[sections]]
-id = "tripwire"
-title = { en = "Exfiltration as the tripwire", cs = "Exfiltrace jako nášlapný drát" }
-[sections.text]
-en = '''
-Of all the links, exfiltration is the one that is both necessary to double extortion and noisy enough to catch. Encryption comes too late and initial access is too quiet, but staging and moving large volumes of data out leaves a signature in egress that an instrumented chokepoint can see. The model therefore places the tripwire there: not to stop every intrusion, but to catch the one action the affiliate cannot skip and cannot hide.
-'''
-cs = '''
-Ze všech článků je exfiltrace tím, který je zároveň nutný pro dvojí vydírání a dost hlučný na zachycení. Šifrování přichází příliš pozdě a počáteční přístup je příliš tichý, ale příprava a odsun velkých objemů dat ven zanechá v egressu podpis, který instrumentovaná brána vidí. Model proto klade nášlapný drát sem: ne aby zastavil každý průnik, ale aby zachytil tu jedinou akci, kterou afiliát nemůže vynechat ani skrýt.
-'''
-
-[[sections]]
-id = "detection"
-title = { en = "From model to detection", cs = "Od modelu k detekci" }
-[sections.text]
-en = '''
-The model is only useful if it becomes detection. Each link is translated into something observable — brokered access into exposed-credential monitoring, the loader into execution signatures, exfiltration into egress volume and destination rules — and then rehearsed against a synthetic estate so the coverage is measured, not assumed. What begins as a map of the adversary's supply chain ends as a ranked list of detections a defender can actually deploy and test.
-'''
-cs = '''
-Model je užitečný jen tehdy, když se stane detekcí. Každý článek se přeloží do něčeho pozorovatelného — zprostředkovaný přístup do sledování vystavených údajů, loader do podpisů spuštění, exfiltrace do pravidel objemu a cíle egressu — a pak se nacvičí proti syntetickému prostředí, aby bylo pokrytí měřené, ne předpokládané. Co začíná jako mapa útočníkova dodavatelského řetězce, končí jako seřazený seznam detekcí, které obránce skutečně nasadí a otestuje.
+Pro obránce z toho plynou tři otázky v tomto pořadí. Jak dlouho trvá zamezení, změřeno při cvičení? Které fáze jsou při této době ještě použitelné? A která z nich má tak málo běžných událostí, že se poplach dá prověřit? Další senzor patří tam, kde se poslední dvě odpovědi setkají. Nevyhoví-li žádná fáze, je první investicí rychlejší reakce.
 '''

@@ -39,6 +39,9 @@ low = { en = "low", cs = "nízké" }
 offense = { en = "attack", cs = "útok" }
 default = { en = "flow", cs = "tok" }
 surface = { en = "optional", cs = "volitelné" }
+[figure_edges]
+offense = { en = "attack step", cs = "krok útoku" }
+default = { en = "next", cs = "dál" }
 [[tools.nodes]]
 id = "x"
 kind = "offense"
@@ -167,6 +170,61 @@ title = { en = "First", cs = "První" }
 en = "Works [@book]."
 cs = "Funguje [@book]."
 "#;
+
+/// A use case with everything the build asks of a paper: its own texts, then the apparatus.
+fn paper(base: &str) -> String {
+    let head = base.split("[[sections]]").next().unwrap();
+    let (said, rekl) = ("word ".repeat(330), "slovo ".repeat(330));
+    let cited: String = (0..8).map(|i| format!("[@w{i}] ")).collect();
+    let mut out = head.replacen(
+        "[situation]",
+        "keywords = { en = \"scans\", cs = \"skeny\" }\n\
+         question = { en = \"Which one?\", cs = \"Který?\" }\n\
+         evidence = { en = \"The tests.\", cs = \"Testy.\" }\n\
+         contributions = [{ en = \"One\", cs = \"Jedna\" }, { en = \"Two\", cs = \"Dvě\" }, \
+         { en = \"See [eq:model]\", cs = \"Viz [eq:model]\" }]\n[situation]",
+        1,
+    );
+    out = out.replace("en = \"Short.\"", &format!("en = \"{said}\""));
+    out = out.replace("cs = \"Krátce.\"", &format!("cs = \"{rekl}\""));
+    out = out.replace("en = \"Brief.\"", &format!("en = \"{said}\""));
+    out = out.replace("cs = \"Stručně.\"", &format!("cs = \"{rekl}\""));
+    for role in ["related", "model", "method", "evaluation", "discussion"] {
+        let marks = match role {
+            "related" => cited.as_str(),
+            "model" => "[fig:model] [tab:method] [tab:evaluation]",
+            _ => "",
+        };
+        out.push_str(&format!(
+            "[[sections]]\nid = \"{role}\"\nrole = \"{role}\"\n\
+             title = {{ en = \"Part {role}\", cs = \"Část {role}\" }}\n\
+             text = {{ en = \"{marks} {said}\", cs = \"{marks} {rekl}\" }}\n"
+        ));
+        out.push_str(match role {
+            "model" => {
+                "formula = \"a = b\"\n[sections.figure]\n\
+                 caption = { en = \"A flow [@w0]\", cs = \"Tok [@w0]\" }\n\
+                 nodes = [{ id = \"a\", kind = \"core\", label = { en = \"from\", cs = \"odkud\" } }, \
+                 { id = \"b\", kind = \"core\", label = { en = \"to\", cs = \"kam\" } }]\n\
+                 edges = [[\"a\", \"b\", \"offense\"], [\"b\", \"a\"]]\n"
+            }
+            "method" | "evaluation" => {
+                "table = { caption = { en = \"Facts\", cs = \"Fakta\" }, \
+                 body = { en = \"| one |\", cs = \"| jedna |\" } }\n"
+            }
+            _ => "",
+        });
+    }
+    out
+}
+
+/// The works of the topic, and those only the papers cite.
+fn works() -> String {
+    let more = (0..8).map(|i| {
+        format!("\n[w{i}]\nby = \"W\"\nwork = \"W{i}\"\nhref = \"https://example.org/{i}\"")
+    });
+    std::iter::once(WORKS.to_string()).chain(more).collect()
+}
 
 fn caps() -> Value {
     json!([
@@ -443,11 +501,11 @@ fn temp(name: &str) -> PathBuf {
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/notes.txt"), "not a topic").unwrap();
     std::fs::create_dir_all(dir.join("i18n/use-cases")).unwrap();
-    std::fs::write(dir.join("i18n/use-cases/job.toml"), USE_CASE).unwrap();
-    std::fs::write(dir.join("i18n/use-cases/later.toml"), USE_CASE2).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), paper(USE_CASE)).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/later.toml"), paper(USE_CASE2)).unwrap();
     std::fs::create_dir_all(dir.join("i18n/applications")).unwrap();
     std::fs::write(dir.join("i18n/applications/engage.toml"), APPLICATION).unwrap();
-    std::fs::write(dir.join("i18n/references.toml"), WORKS).unwrap();
+    std::fs::write(dir.join("i18n/references.toml"), works()).unwrap();
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
     std::fs::write(dir.join("caps.json"), caps().to_string()).unwrap();
@@ -462,6 +520,47 @@ fn the_commands_write_the_data_and_judge_the_build() {
     assert!(run(&data).unwrap().starts_with("site data: "));
     std::fs::write(dir.join("content/stale.md"), "").unwrap();
     run(&data).unwrap();
+    // The page of a use case is a paper: its figure is drawn from its words, its floats are
+    // numbered in its language, and it says how to cite it.
+    let page = std::fs::read_to_string(dir.join("content/use-cases/job.cs.md")).unwrap();
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    let job = &front["extra"]["item"];
+    let model = &job["sections"][1];
+    assert!(model["text"]
+        .as_str()
+        .unwrap()
+        .contains("[Obr. 1](#fig-model) [tab. 1]"));
+    let graph = &model["figure"]["graph"];
+    assert_eq!(graph["legend"][0]["label"].as_str(), Some("krok útoku"));
+    assert_eq!(graph["text"][1]["to"][0].as_str(), Some("odkud"));
+    assert!(model["figure"]["caption"]
+        .as_str()
+        .unwrap()
+        .contains("(#ref-"));
+    assert_eq!(
+        job["contributions"][2].as_str(),
+        Some("Viz [rov. 1](#eq-model)")
+    );
+    assert!(job["bibtex"].as_str().unwrap().contains("Revision abc"));
+    assert!(front["extra"]["jsonld"]
+        .as_str()
+        .unwrap()
+        .contains("ScholarlyArticle"));
+    // A page that is no paper, and a work nothing cites, stop the build.
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), USE_CASE).unwrap();
+    std::fs::write(
+        dir.join("i18n/references.toml"),
+        works() + "\n[lost]\nby = \"L\"\nwork = \"L\"\nhref = \"https://example.org/l\"",
+    )
+    .unwrap();
+    let said = run(&data).unwrap_err();
+    assert!(said.contains("nothing cites lost"), "{said}");
+    assert!(
+        said.contains("job (en): no section has the role `method`"),
+        "{said}"
+    );
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), paper(USE_CASE)).unwrap();
+    std::fs::write(dir.join("i18n/references.toml"), works()).unwrap();
     assert!(
         !dir.join("content/stale.md").exists(),
         "a page of a gone capability stays"
@@ -488,8 +587,8 @@ fn the_commands_write_the_data_and_judge_the_build() {
     let said = run(&data).unwrap_err();
     assert!(said.contains("does not exist"), "{said}");
     std::fs::create_dir_all(dir.join("i18n/use-cases")).unwrap();
-    std::fs::write(dir.join("i18n/use-cases/job.toml"), USE_CASE).unwrap();
-    std::fs::write(dir.join("i18n/use-cases/later.toml"), USE_CASE2).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), paper(USE_CASE)).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/later.toml"), paper(USE_CASE2)).unwrap();
 
     std::fs::remove_dir_all(dir.join("data")).unwrap();
     std::fs::write(dir.join("data"), "a file in the way").unwrap();

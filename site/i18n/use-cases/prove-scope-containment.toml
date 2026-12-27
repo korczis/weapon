@@ -1,8 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id.
-# Structured fields (category, audience, status, capabilities, applications)
-# are plain strings/lists the site type resolves. boundary is REQUIRED and
-# states plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper). This one is about what a third party can
+# be shown. The design of the gate itself is the subject of scope-gated-recon.
 
 category = "assurance"
 audience = "assurance"
@@ -10,70 +7,363 @@ status = "partial"
 capabilities = []
 applications = ["authorized-external-pentest", "control-assurance-review"]
 
-title = { en = "Prove a scan stayed inside the signed scope", cs = "Dokázat, že sken nevybočil z podepsaného rozsahu" }
-about = { en = "An authorized scan that reaches an address outside the agreed ranges is a contract breach, and possibly a crime. weapon makes out-of-scope emission a property the type system refuses, not a rule an operator must remember — and names the one part of the evidence chain that is not fail-closed yet.", cs = "Autorizovaný sken, který zasáhne adresu mimo dohodnuté rozsahy, je porušení smlouvy a možná i trestný čin. weapon dělá z emise mimo rozsah vlastnost, kterou typový systém odmítne, ne pravidlo, které si operátor musí pamatovat — a pojmenuje tu část důkazního řetězce, která zatím není fail-closed." }
+title = { en = "Proving to a third party that a scan stayed in scope", cs = "Jak třetí straně doložit, že sken zůstal v rozsahu" }
+about = { en = "Which parts of the claim that a scan stayed in scope are proven, which are tested, which are only recorded, and what a reviewer can repeat.", cs = "Které části tvrzení, že sken nevybočil z rozsahu, jsou dokázané, které otestované a které jen zapsané, a co si posuzovatel může zopakovat." }
+keywords = { en = "assurance case, formal verification, mutation testing, audit log, evidence", cs = "argumentace o bezpečnosti, formální ověření, mutační testování, auditní záznam, důkazy" }
+
+[abstract]
+en = '''
+After an authorized scan somebody may ask for proof that no packet went to an address outside the agreement. The honest answer is an argument with several links, and the links differ in strength. This paper decomposes the claim for the scan path of weapon into seven subclaims and assigns to each the evidence that exists: a machine-checked theorem, a test, a record or an assumption. We checked the ten relevant theorems with Lean, compared the shipped decision code with a set-based oracle on 6,757,200 small cases without a disagreement, and planted 25 faults in it. The shipped unit tests of the two modules detected 22. One of the three they missed would have admitted addresses below a granted range. The conclusion for a reviewer is that the decision is well supported, while the behaviour of the scanner and the integrity of the log are not, and need evidence from outside the tool.
+'''
+cs = '''
+Po oprávněném skenu může někdo žádat důkaz, že žádný paket nešel na adresu mimo dohodu. Poctivou odpovědí je argument o několika článcích a ty nejsou stejně pevné. Text rozkládá toto tvrzení pro skenovací cestu weaponu na sedm dílčích a ke každému přiřazuje důkaz, který existuje: strojově ověřenou větu, test, záznam, nebo předpoklad. Deset příslušných vět jsme ověřili v Leanu, dodávaný rozhodovací kód jsme porovnali s množinovým vzorem na 6 757 200 malých případech bez jediné neshody a zanesli jsme do něj 25 chyb. Jednotkové testy obou modulů jich odhalily 22. Jedna ze tří přehlédnutých by pustila adresy pod začátkem povoleného rozsahu. Pro posuzovatele z toho plyne, že rozhodnutí je podložené dobře, kdežto chování skeneru a neporušenost záznamu nikoli. K nim je třeba důkaz odjinud než z nástroje.
+'''
+
+[question]
+en = '''
+When a client, an auditor or a court asks whether a scan left its scope, which parts of the answer can be proven, which can be tested, which rest on a record, and what must the reviewer be able to repeat without trusting the tester?
+'''
+cs = '''
+Zeptá-li se klient, auditor nebo soud, zda sken opustil svůj rozsah, které části odpovědi lze dokázat, které otestovat a které stojí na záznamu? A co si musí umět posuzovatel zopakovat, aby nemusel věřit tomu, kdo testoval?
+'''
+
+[[contributions]]
+en = "A decomposition of the containment claim into seven subclaims, each with its kind of evidence and its limit ([tab:model])."
+cs = "Rozklad tvrzení o dodržení rozsahu na sedm dílčích tvrzení, každé s druhem důkazu a jeho mezí ([tab:model])."
+[[contributions]]
+en = "A review procedure that starts from the source revision and ends with an independent capture ([fig:procedure])."
+cs = "Postup posouzení, který začíná revizí zdrojového kódu a končí nezávislým záznamem provozu ([fig:procedure])."
+[[contributions]]
+en = "A measurement of how well the shipped tests guard the decision, with the faults they miss ([tab:mutants])."
+cs = "Měření toho, jak dobře dodávané testy hlídají rozhodovací kód, včetně chyb, které jim unikly ([tab:mutants])."
+
+[evidence]
+en = '''
+The Lean files, the source and the tests of weapon at the revision named above, together with an exhaustive comparison and a fault-planting experiment run on unmodified copies of two of its source files. Both experiments [can be repeated with one command](src:docs/experiments/scope-gate/README.md). No engagement is reported.
+'''
+cs = '''
+Text stojí na souborech v Leanu, zdrojovém kódu a testech weaponu v revizi uvedené výše a na dvou pokusech s kopiemi dvou jeho zdrojových souborů: úplném porovnání a zanášení chyb. Oba pokusy [lze zopakovat jedním příkazem](src:docs/experiments/scope-gate/README.md). O žádné zakázce nepíšeme.
+'''
 
 [situation]
 en = '''
-You run a time-boxed, authorized engagement. The rules of engagement name a set of ranges, a packet-rate ceiling and a deadline. The risk you carry is not a missed finding; it is a packet that leaves for an address nobody authorized, because a client or their counsel can later ask you to prove that it did not happen.
+A tester finishes an external scan of a client's networks. Weeks later a neighbour of the client reports probes against its own address space and asks who sent them. The client forwards the question. The tester has a signed letter, a configuration, a log and the scanner's output. All of it was produced by the tester's own machine.
+
+Two kinds of answer are common and neither is sufficient. The first describes care: the target list was reviewed twice. The second points to a tool: it checks the scope. A reviewer has to ask what exactly the tool checks, whether that check is correct, whether it ran on this occasion, and whether the record of it could have been changed afterwards. Guidance on security testing recommends agreed rules and a log of activities [@nist-testing], and log management has its own guidance [@nist-logs]. Neither says how much a given check contributes to the claim.
+
+This paper treats the claim as an object to be taken apart. The gate it examines, with its permit and its comparison of plans, is described in the [companion paper on the design](/weapon/use-cases/scope-gated-recon/).
 '''
 cs = '''
-Vedete časově ohraničenou, autorizovanou zakázku. Pravidla zapojení (rules of engagement) určují sadu rozsahů, strop rychlosti paketů a termín. Riziko, které nesete, není zmeškaný nález; je to paket, který odejde na adresu, kterou nikdo nepovolil, protože klient nebo jeho právní zástupce vás později může požádat, abyste dokázali, že se to nestalo.
+Tester dokončí vnější sken sítí klienta. O pár týdnů později oznámí soused klienta sondy proti vlastním adresám a ptá se, kdo je poslal. Klient dotaz přepošle. Tester má podepsaný dopis, konfiguraci, záznam a výstup skeneru. To všechno vzniklo na jeho vlastním stroji.
+
+Běžné jsou dvě odpovědi a ani jedna nestačí. První popisuje pečlivost: seznam cílů se četl dvakrát. Druhá ukazuje na nástroj: rozsah kontroluje on. Posuzovatel se musí ptát, co přesně nástroj kontroluje, zda kontroluje správně, zda kontrola tentokrát proběhla a zda se záznam o ní nemohl později změnit. Doporučení pro bezpečnostní testování žádá dohodnutá pravidla a záznam činností [@nist-testing] a správa záznamů má doporučení vlastní [@nist-logs]. Ani jedno neříká, kolik která kontrola k tvrzení přispívá.
+
+Text bere tvrzení jako věc, kterou je třeba rozebrat. Zkoumanou bránu s povolením a porovnáním plánů popisuje [sesterský text o návrhu](/weapon/cs/use-cases/scope-gated-recon/).
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-Every emitting scan is bound to an [`EgressPermit`](topic:scoped-recon) whose single constructor runs the whole check — ranges, nonce, rate budget and deadline — against the resolved targets, not the ones a caller claims upstream. Out-of-scope targets are refused outright, not scored low; an expired or replayed permit is refused; the generic call path refuses the emitting tool entirely. The refusals are theorems in [Lean 4](topic:proofs-and-measurements), so the argument you hand a reviewer is "the tool could not do otherwise", not "we were careful".
+**Structured arguments.** Safety engineering writes such claims as a goal divided into subgoals until each is supported by evidence; Goal Structuring Notation is a maintained standard for this [@gsn]. We borrow the decomposition and use a table instead of the graphical notation.
+
+**What a proof covers.** The proof of seL4 connects an abstract specification with the C implementation and states what it assumes: the compiler, the assembly code and the hardware [@sel4]. Fonseca et al. examined three verified distributed systems and found 16 bugs, caused by violated assumptions and mostly located where verified and unverified components meet [@verified-bugs]. De Millo, Lipton and Perlis had argued much earlier that program proofs would not earn confidence in the way mathematical proofs do [@social-proofs]. For our case the lesson is practical: a theorem has to be shown together with the distance between the model and the program.
+
+**How good are the tests.** Mutation testing plants small faults and counts how many the tests detect [@mutation]. DeMillo, Lipton and Sayward observed that tests sensitive to simple errors are often sensitive to more complex ones as well [@hints].
+
+**Records that resist change.** Schneier and Kelsey protected entries written before a machine was compromised from being read or silently altered [@schneier]. Crosby and Wallach asked an untrusted logger to prove to auditors that events are still present and that the log is consistent with its past [@tamper-evident]. We use both as the standard that a plain file does not reach.
 '''
 cs = '''
-Každý vysílající sken je vázán na [`EgressPermit`](topic:scoped-recon), jehož jediný konstruktor provede celou kontrolu — rozsahy, nonce, rozpočet rychlosti a termín — proti rozřešeným cílům, ne proti těm, které volající tvrdí výše v řetězci. Cíle mimo rozsah jsou odmítnuty rovnou, ne jen nízko ohodnoceny; vypršelý nebo přehraný permit je odmítnut; obecná cesta volání vysílající nástroj odmítne úplně. Odmítnutí jsou věty v [Leanu 4](topic:proofs-and-measurements), takže argument, který předáte posuzovateli, zní „nástroj jinak nemohl", ne „byli jsme opatrní".
+**Strukturované argumenty.** Bezpečnostní inženýrství zapisuje taková tvrzení jako cíl rozdělený na dílčí cíle, dokud každý nepodepírá důkaz. Udržovaným standardem je Goal Structuring Notation [@gsn]. Přebíráme rozklad a místo grafického zápisu používáme tabulku.
+
+**Co důkaz pokrývá.** Důkaz pro seL4 spojuje abstraktní specifikaci s implementací v C a uvádí, co předpokládá: překladač, kód v assembleru a hardware [@sel4]. Fonseca a kol. prozkoumali tři ověřené distribuované systémy a našli 16 chyb. Způsobily je porušené předpoklady a většinou ležely tam, kde se ověřené části stýkají s neověřenými [@verified-bugs]. De Millo, Lipton a Perlis už mnohem dřív tvrdili, že důkazy programů nezískají důvěru tak jako důkazy v matematice [@social-proofs]. Pro nás z toho plyne praktické poučení: větu je třeba ukázat i se vzdáleností mezi modelem a programem.
+
+**Jak dobré jsou testy.** Mutační testování zanáší drobné chyby a počítá, kolik jich testy odhalí [@mutation]. DeMillo, Lipton a Sayward si všimli, že testy citlivé na jednoduché chyby bývají citlivé i na složitější [@hints].
+
+**Záznamy odolné proti změně.** Schneier a Kelsey chránili položky zapsané před napadením stroje, aby je útočník nemohl číst ani nepozorovaně změnit [@schneier]. Crosby a Wallach žádali, aby nedůvěryhodný správce záznamu auditorům dokázal, že události v něm stále jsou a že záznam souhlasí se svou minulostí [@tamper-evident]. Obě práce bereme jako měřítko, na které prostý soubor nedosáhne.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Seven subclaims", cs = "Sedm dílčích tvrzení" }
+formula = "s(C) = min { s(C₁), s(C₂), …, s(C₇) }"
+[sections.text]
+en = '''
+The claim *C* reads: no packet of this scan was sent to an address outside the agreement. It holds if all seven subclaims of [tab:model] hold. We order the evidence for a subclaim in four grades: *proven*, by a machine-checked theorem; *tested*, by runs that would fail if it were false; *recorded*, by an entry made at the time; and *assumed*. Since the subclaims are joined by "and", the grade *s* of the whole is that of the weakest member, as [eq:model] states.
+
+The grades are an ordinal convention and not probabilities. Their use is negative. They prevent a strong member from lending its strength to a weak one, which happens whenever "the scope check is proven" is offered as an answer to "did the scan stay in scope".
+
+By this rule the claim as a whole is assumed, because of the fifth and the seventh member. The rest of the paper examines how firm the first four are and what would raise the others.
+'''
+cs = '''
+Tvrzení *C* zní: žádný paket tohoto skenu nebyl odeslán na adresu mimo dohodu. Platí, platí-li všech sedm dílčích tvrzení z [tab:model]. Důkazy pro dílčí tvrzení řadíme do čtyř stupňů: *dokázáno* strojově ověřenou větou, *otestováno* běhy, které by při jeho neplatnosti selhaly, *zapsáno* položkou pořízenou v dané chvíli a *předpokládáno*. Protože dílčí tvrzení spojuje „a zároveň“, má celek stupeň *s* svého nejslabšího člena, jak uvádí [eq:model].
+
+Stupně jsou dohodnuté pořadí, a ne pravděpodobnosti. Slouží k tomu, čemu zabrání: silný člen nemůže půjčit svou sílu slabému. To se děje pokaždé, když na otázku „zůstal sken v rozsahu“ zazní odpověď „kontrola rozsahu je dokázaná“.
+
+Podle tohoto pravidla je tvrzení jako celek předpokládané, a to kvůli pátému a sedmému členu. Zbytek textu zkoumá, jak pevné jsou první čtyři a co by ostatní posílilo.
+'''
+[sections.table]
+caption = { en = "Subclaims of containment, their evidence and its limit", cs = "Dílčí tvrzení o dodržení rozsahu, jejich důkazy a meze" }
+[sections.table.body]
+en = '''
+| Subclaim | Grade | Evidence | Limit |
+|---|---|---|---|
+| C₁ The rule admits only contained requests | proven | Lean theorems | a model over natural numbers |
+| C₂ The code follows the rule | tested | unit tests, exhaustive comparison | small cases |
+| C₃ Every scan of the scanner passes the rule | tested | private type, refusal tests | only the federated path |
+| C₄ The scanner understood the same scope | tested | comparison of its plan | the plan is the scanner's word |
+| C₅ The scanner sent what it planned | assumed | none in weapon | needs a capture |
+| C₆ The scan and its plan were noted | recorded | log line before the start | refusals leave no line |
+| C₇ The record was not changed later | assumed | none in weapon | a plain file |
+'''
+cs = '''
+| Dílčí tvrzení | Stupeň | Důkaz | Mez |
+|---|---|---|---|
+| C₁ Pravidlo pustí jen žádosti uvnitř rozsahu | dokázáno | věty v Leanu | model nad přirozenými čísly |
+| C₂ Kód se pravidlem řídí | otestováno | jednotkové testy, úplné porovnání | malé případy |
+| C₃ Pravidlem projde každý sken skeneru | otestováno | soukromý typ, testy odmítnutí | jen cesta přes připojený server |
+| C₄ Skener pochopil tentýž rozsah | otestováno | porovnání jeho plánu | plán je slovo skeneru |
+| C₅ Skener poslal, co naplánoval | předpokládáno | ve weaponu žádný | je třeba záznam provozu |
+| C₆ Sken a jeho plán se zapsaly | zapsáno | řádek záznamu před spuštěním | odmítnutí řádek nemá |
+| C₇ Záznam později nikdo nezměnil | předpokládáno | ve weaponu žádný | prostý soubor |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "What the reviewer repeats", cs = "Co si posuzovatel zopakuje" }
+[sections.text]
+en = '''
+The procedure of [fig:procedure] is written so that the reviewer relies on the tester for as little as possible.
+
+1. **Fix the revision.** The tester names the commit of weapon and the version of the scanner. The reviewer obtains both from their public source.
+2. **Check the proofs.** The reviewer builds the [Lean files](src:lean/Weapon/Egress.lean) and asks for the axioms each theorem uses. The kernel of Lean checks the proof term [@lean4], so the reviewer has to read the statements and not the proofs.
+3. **Compare model and code.** The definition `permits` is read beside [`authorize`](src:crates/weapon-core/src/egress.rs), and the tests are run. This is the step that a theorem cannot replace.
+4. **Read the engagement.** The file given to weapon is compared with the signed letter, range by range.
+5. **Reconcile the log.** Each started scan has a line with the arguments, the plan and the reference of the letter. The [audit log](topic:audit-log) is compared with the scanner's own list of jobs, in both directions.
+6. **Consult an independent observer.** A packet capture or flow record from a device that the scanning host does not administer answers for the subclaims on which weapon is silent.
+
+The assurance argument fails if a proof does not check, if a job exists in the scanner without a line in the log, or if the capture contains a destination outside the plan. These conditions are fixed before the review.
+'''
+cs = '''
+Postup na [fig:procedure] je napsaný tak, aby se posuzovatel musel na testera spoléhat co nejméně.
+
+1. **Určit revizi.** Tester uvede commit weaponu a verzi skeneru. Posuzovatel si obojí obstará z veřejného zdroje.
+2. **Ověřit důkazy.** Posuzovatel sestaví [soubory v Leanu](src:lean/Weapon/Egress.lean) a nechá si vypsat axiomy, které každá věta používá. Důkaz kontroluje jádro Leanu [@lean4], takže číst je třeba znění vět, a ne důkazy.
+3. **Porovnat model a kód.** Definice `permits` se čte vedle funkce [`authorize`](src:crates/weapon-core/src/egress.rs) a spustí se testy. Tento krok žádná věta nenahradí.
+4. **Přečíst zakázku.** Soubor, který weapon dostal, se rozsah po rozsahu porovná s podepsaným dopisem.
+5. **Odsouhlasit záznam.** Každý spuštěný sken má řádek s argumenty, plánem a odkazem na dopis. [Auditní log](topic:audit-log) se oběma směry porovná se seznamem úloh, který vede sám skener.
+6. **Zeptat se nezávislého pozorovatele.** Na tvrzení, o nichž weapon mlčí, odpoví záznam paketů nebo toků ze zařízení, které skenující stroj nespravuje.
+
+Argument neobstojí, když některý důkaz neprojde kontrolou, když je ve skeneru úloha bez řádku v záznamu nebo když zachycený provoz obsahuje cíl mimo plán. Tyto podmínky se stanoví ještě před posouzením.
+'''
+[sections.figure]
+caption = { en = "Sources of evidence and where they meet in the review", cs = "Zdroje důkazů a místa, kde se při posouzení setkají" }
+nodes = [
+  { id = "letter", kind = "defense", label = { en = "Signed letter", cs = "Podepsaný dopis" } },
+  { id = "revision", kind = "surface", label = { en = "Source revision", cs = "Revize zdrojů" } },
+  { id = "proofs", kind = "core", label = { en = "Checked proofs", cs = "Ověřené důkazy" } },
+  { id = "tests", kind = "core", label = { en = "Repeated tests", cs = "Zopakované testy" } },
+  { id = "log", kind = "core", label = { en = "Audit log", cs = "Auditní log" } },
+  { id = "jobs", kind = "peer", label = { en = "Scanner's jobs", cs = "Úlohy skeneru" } },
+  { id = "capture", kind = "defense", label = { en = "Independent capture", cs = "Nezávislý záznam" } },
+  { id = "finding", kind = "surface", label = { en = "Reviewer's finding", cs = "Závěr posuzovatele" } },
+]
+edges = [
+  ["revision", "proofs", "default"],
+  ["revision", "tests", "default"],
+  ["proofs", "finding", "surface"],
+  ["tests", "finding", "surface"],
+  ["letter", "log", "defense"],
+  ["log", "jobs", "peer"],
+  ["jobs", "capture", "peer"],
+  ["capture", "finding", "surface"],
+]
+
+[[sections]]
+id = "proofs"
+role = "evaluation"
+title = { en = "What the theorems say", cs = "Co věty říkají" }
+[sections.text]
+en = '''
+We checked the file with Lean 4.36.0, the version the repository pins. All ten theorems of [tab:proofs] were accepted and none contains an unproven gap. Seven use no axiom at all. The other three use two of Lean's standard axioms, propositional extensionality and the soundness of quotients.
+
+The last theorem of the table is the one to show a client. If the request was permitted and the plan passed the comparison, every planned address lies in a granted range. Its two hypotheses are exactly what the code has to establish.
+
+Three limits belong beside it. The model speaks about ranges of natural numbers and does not describe how text is parsed into them. The code merges neighbouring ranges before it compares them, and [the model has no such step](src:crates/weapon-core/src/engagement.rs). And the theorem on the nonce, although true, adds little on this path: weapon draws one random value and puts it into both the token and the request, so they always agree. The value serves as the name of the run. It does not tie the scan to the signed letter, for which the log carries a reference.
+'''
+cs = '''
+Soubor jsme ověřili v Leanu 4.36.0, tedy ve verzi, kterou předepisuje repozitář. Všech deset vět z [tab:proofs] prošlo a v žádné nezůstalo nedokázané místo. Sedm z nich nepoužívá vůbec žádný axiom. Zbylé tři používají dva ze standardních axiomů Leanu, extenzionalitu výroků a korektnost kvocientů.
+
+Klientovi patří ukázat poslední větu tabulky. Byla-li žádost povolena a prošel-li plán porovnáním, leží každá naplánovaná adresa v povoleném rozsahu. Její dva předpoklady jsou přesně to, co musí zajistit kód.
+
+K větě patří tři omezení. Model mluví o rozsazích přirozených čísel a nepopisuje, jak se na ně převádí text. Kód před porovnáním slučuje sousední rozsahy a [model takový krok nemá](src:crates/weapon-core/src/engagement.rs). A věta o hodnotě nonce sice platí, ale na této cestě mnoho nepřidává: weapon vylosuje jednu náhodnou hodnotu a vloží ji do oprávnění i do žádosti, takže se vždy shodují. Hodnota slouží jako jméno běhu. S podepsaným dopisem sken nespojuje, k tomu je v záznamu odkaz.
+'''
+[sections.table]
+caption = { en = "Theorems on the scope rule and the axioms they use", cs = "Věty o pravidle rozsahu a axiomy, které používají" }
+[sections.table.body]
+en = '''
+| Theorem | States | Axioms |
+|---|---|---|
+| `contained_in_budget_permits` | a request that meets every limit is granted | none |
+| `expired_refused` | an expired authorization grants nothing | two standard |
+| `nonce_mismatch_refused` | a different nonce is refused | none |
+| `no_targets_refused` | a request without a target is refused | none |
+| `rate_exceeded_refused` | a rate above the ceiling is refused | two standard |
+| `deadline_exceeded_refused` | a run longer than allowed is refused | two standard |
+| `out_of_scope_refused` | one range outside every grant refuses the request | none |
+| `planned_address_permitted` | a planned address was requested | none |
+| `excluded_address_unplanned` | an excluded address is not planned | none |
+| `plan_stays_in_engagement` | a planned address was granted | none |
+'''
+cs = '''
+| Věta | Říká | Axiomy |
+|---|---|---|
+| `contained_in_budget_permits` | žádost, která splní všechna omezení, je povolena | žádné |
+| `expired_refused` | prošlé oprávnění nepovolí nic | dva standardní |
+| `nonce_mismatch_refused` | jiná hodnota nonce je odmítnuta | žádné |
+| `no_targets_refused` | žádost bez cíle je odmítnuta | žádné |
+| `rate_exceeded_refused` | rychlost nad stropem je odmítnuta | dva standardní |
+| `deadline_exceeded_refused` | běh delší, než je dovoleno, je odmítnut | dva standardní |
+| `out_of_scope_refused` | jediný rozsah mimo povolené zamítne celou žádost | žádné |
+| `planned_address_permitted` | o naplánovanou adresu se žádalo | žádné |
+| `excluded_address_unplanned` | vyloučená adresa není v plánu | žádné |
+| `plan_stays_in_engagement` | naplánovaná adresa byla povolena | žádné |
+'''
+
+[[sections]]
+id = "mutants"
+role = "evaluation"
+title = { en = "How well the code is guarded", cs = "Jak dobře je kód hlídaný" }
+[sections.text]
+en = '''
+The distance between model and code was examined in two ways, on copies of [`egress.rs`](src:crates/weapon-core/src/egress.rs) and [`engagement.rs`](src:crates/weapon-core/src/engagement.rs).
+
+*Exhaustive comparison.* Over five consecutive addresses there are 15 ranges. We formed every engagement with two granted ranges and at most one exclusion, and every request for one range: 15² × 16 × 15 = 54,000 requests. For each of the 29,792 that were granted we formed all 225 plans of two ranges, which gives 6,703,200 comparisons. Every decision was compared with one made on plain sets of addresses. There was no disagreement in 6,757,200 decisions. This covers the merging step that the model omits, for small cases.
+
+*Planted faults.* We then made 25 single changes, such as dropping a condition or moving a boundary by one, and ran the ten unit tests of the two files and the exhaustive comparison against each. [tab:mutants] gives the counts. The unit tests missed three. One removed the lower bound of the containment check, so that a range starting below the grant would pass. One merged ranges across a gap of one address, so that the address between two grants would be admitted. Both widen the scope, and the exhaustive comparison caught both. The third refused a run that ends exactly at the end of the engagement and is harmless.
+
+The shipped code does not contain these faults. The finding is about the tests: a later change could introduce one of the first two without failing them. A test with a target just below a grant and one with two grants a single address apart would close the gap.
+'''
+cs = '''
+Vzdálenost mezi modelem a kódem jsme zkoumali dvěma způsoby na kopiích souborů [`egress.rs`](src:crates/weapon-core/src/egress.rs) a [`engagement.rs`](src:crates/weapon-core/src/engagement.rs).
+
+*Úplné porovnání.* Nad pěti po sobě jdoucími adresami existuje 15 rozsahů. Sestavili jsme každou zakázku se dvěma povolenými rozsahy a nejvýš jednou výjimkou a každou žádost o jeden rozsah: 15² × 16 × 15 = 54 000 žádostí. Pro každou z 29 792 povolených jsme sestavili všech 225 plánů o dvou rozsazích, celkem 6 703 200 porovnání. Každé rozhodnutí jsme srovnali s rozhodnutím nad obyčejnými množinami adres. V 6 757 200 rozhodnutích se neobjevila žádná neshoda. Pro malé případy to pokrývá i slučování, které model vynechává.
+
+*Zanesené chyby.* Potom jsme provedli 25 jednotlivých změn, třeba vypuštění podmínky nebo posun meze o jednu, a proti každé spustili deset jednotkových testů obou souborů i úplné porovnání. Počty uvádí [tab:mutants]. Jednotkovým testům unikly tři. Jedna odstranila dolní mez kontroly, takže by prošel rozsah začínající pod povoleným. Jedna slučovala rozsahy i přes mezeru jedné adresy, takže by se pustila adresa mezi dvěma povolenými rozsahy. Obě rozsah rozšiřují a obě zachytilo úplné porovnání. Třetí odmítala běh, který končí přesně s koncem zakázky, a je neškodná.
+
+Dodávaný kód tyto chyby neobsahuje. Zjištění se týká testů: pozdější změna by mohla jednu z prvních dvou zavést a testy by prošly. Mezeru by uzavřel test s cílem těsně pod povoleným rozsahem a test se dvěma povolenými rozsahy, které dělí jediná adresa.
+'''
+[sections.table]
+caption = { en = "Planted faults and how many each check detected", cs = "Zanesené chyby a kolik jich která kontrola odhalila" }
+[sections.table.body]
+en = '''
+| Part of the decision | Faults | Unit tests | Exhaustive comparison | Missed by both |
+|---|---:|---:|---:|---:|
+| Expiry and duration | 6 | 5 | 1 | 1 |
+| Nonce, empty request, rate | 4 | 4 | 1 | 0 |
+| Addresses of the request | 4 | 3 | 4 | 0 |
+| Merging of ranges | 2 | 1 | 2 | 0 |
+| Ports of the request | 1 | 1 | 0 | 0 |
+| Exclusions and plan addresses | 5 | 5 | 4 | 0 |
+| Offline mode, plan ports and rate | 3 | 3 | 0 | 0 |
+| Total | 25 | 22 | 12 | 1 |
+'''
+cs = '''
+| Část rozhodnutí | Chyb | Jednotkové testy | Úplné porovnání | Uniklo oběma |
+|---|---:|---:|---:|---:|
+| Vypršení a trvání | 6 | 5 | 1 | 1 |
+| Nonce, prázdná žádost, rychlost | 4 | 4 | 1 | 0 |
+| Adresy v žádosti | 4 | 3 | 4 | 0 |
+| Slučování rozsahů | 2 | 1 | 2 | 0 |
+| Porty v žádosti | 1 | 1 | 0 | 0 |
+| Výjimky a adresy v plánu | 5 | 5 | 4 | 0 |
+| Režim bez vysílání, porty a rychlost plánu | 3 | 3 | 0 | 0 |
+| Celkem | 25 | 22 | 12 | 1 |
+'''
+
+[[sections]]
+id = "record"
+role = "evaluation"
+title = { en = "What the log can answer", cs = "Na co odpoví záznam" }
+[sections.text]
+en = '''
+The log is a file of JSON lines. We read from the [source](src:crates/weapon-core/src/remote.rs) and its tests which events reach it; [tab:record] is the result. The important property is the order in the second row. The line is written before the start, and [if it cannot be written, nothing is sent](src:crates/weapon-core/src/audit.rs). A started scan without a line would therefore contradict the code, which is what makes the reconciliation in step 5 informative.
+
+The gaps are in the other rows. A request refused by the engagement leaves nothing, so the log cannot show that somebody tried. A refused plan leaves the planning call and not the reason. The line about a cancelled job is written on a best-effort basis. And the file has no chaining, signature or outside witness. Anyone who can write to it can remove a line, and the remaining lines will look complete. That is the property which [@schneier] and [@tamper-evident] provide and a plain file does not.
+'''
+cs = '''
+Záznam je soubor s řádky JSON. Které události se do něj dostanou, jsme vyčetli ze [zdrojového kódu](src:crates/weapon-core/src/remote.rs) a jeho testů; výsledkem je [tab:record]. Důležité je pořadí ve druhém řádku tabulky. Řádek se zapisuje před spuštěním a [nejde-li zapsat, nic se neodešle](src:crates/weapon-core/src/audit.rs). Spuštěný sken bez řádku by tedy odporoval kódu, a právě proto má odsouhlasení v kroku 5 vypovídací hodnotu.
+
+Mezery jsou v ostatních řádcích. Žádost, kterou odmítne zakázka, nezanechá nic, takže záznam neukáže, že to někdo zkoušel. Po odmítnutém plánu zůstane dotaz na plán, ale ne důvod. Řádek o zrušené úloze se zapíše, jen pokud se to podaří. A soubor nemá řetězení, podpis ani vnějšího svědka. Kdo do něj může zapisovat, může řádek odstranit a zbytek bude vypadat úplně. Tuto vlastnost zajišťují [@schneier] a [@tamper-evident], prostý soubor ne.
+'''
+[sections.table]
+caption = { en = "Events on the scan path and their trace in the log", cs = "Události na skenovací cestě a jejich stopa v záznamu" }
+[sections.table.body]
+en = '''
+| Event | Line in the log | If the line cannot be written |
+|---|---|---|
+| Plan requested from the scanner | arguments | the plan is not requested |
+| Permitted scan about to start | arguments, plan, reference of the letter | the scan does not start |
+| Job cancelled because it differs | job, reason, result | a warning only |
+| Request refused by the engagement | none | does not apply |
+| Plan refused after comparison | only the planning call | the plan is not requested |
+| Scanning tool called directly | none | does not apply |
+'''
+cs = '''
+| Událost | Řádek v záznamu | Když řádek nejde zapsat |
+|---|---|---|
+| Dotaz na plán skeneru | argumenty | o plán se nežádá |
+| Povolený sken těsně před spuštěním | argumenty, plán, odkaz na dopis | sken se nespustí |
+| Úloha zrušená kvůli odchylce | úloha, důvod, výsledek | jen varování |
+| Žádost odmítnutá zakázkou | žádný | netýká se |
+| Plán odmítnutý po porovnání | jen dotaz na plán | o plán se nežádá |
+| Přímé volání skenovacího nástroje | žádný | netýká se |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Where one hour helps most.** By [eq:model], more work on the proven subclaim changes nothing for the whole. A packet capture at the network edge raises the fifth, and a copy of each log line sent to a host the tester does not control raises the seventh. Both are ordinary measures. They do more for the claim than another theorem would.
+
+**What the evidence says about the occasion.** Proofs and tests speak about a revision of the program. They support a statement about a particular night only if that revision was running. weapon does not write its own revision into the log line, so the tester has to document it separately, for example by the hash of the binary recorded before the engagement.
+
+**Threats to validity.** The faults were chosen by hand by the author of the experiment, who had read the tests. A generated set could give another ratio. Two faults in the same check are not independent, so 22 of 25 is a description of this set and not an estimate of a detection rate. The oracle and the code could share a misconception, though the oracle uses sets and no range arithmetic. The experiment did not cover the client code that talks to the scanner.
+'''
+cs = '''
+**Kde pomůže hodina práce nejvíc.** Podle [eq:model] další práce na dokázaném tvrzení celku nepomůže. Záznam paketů na hranici sítě posílí páté tvrzení a kopie každého řádku odeslaná na stroj, který tester neovládá, posílí sedmé. Obojí jsou běžná opatření. Pro celé tvrzení udělají víc než další věta.
+
+**Co důkazy říkají o konkrétním případu.** Důkazy a testy vypovídají o revizi programu. O určité noci něco říkají jen tehdy, běžela-li právě tato revize. weapon svou revizi do řádku záznamu nepíše, takže ji tester musí doložit zvlášť, například otiskem binárky pořízeným před zakázkou.
+
+**Co ohrožuje platnost.** Chyby vybíral ručně autor pokusu, který testy předtím četl. Vygenerovaná sada by mohla dát jiný poměr. Dvě chyby v téže kontrole nejsou nezávislé, takže 22 z 25 popisuje tuto sadu a není odhadem míry odhalení. Vzor a kód by mohly sdílet týž omyl, vzor ovšem pracuje s množinami a s mezemi rozsahů nepočítá. Kód, který mluví se skenerem, pokus nezahrnoval.
 '''
 
 [boundary]
 en = '''
-weapon does the containment and the proof: the permit, the Lean theorems, and the test that the ordinary path emits nothing. It does **not** yet give you a fail-closed, tamper-evident chain of custody — a refused attempt is not written to the [audit log](topic:audit-log), and an audit-write failure is not fatal (paper finding F5). weapon can drive the masscan server live (`weapon call` / `weapon react`), but that server emits the packets; weapon's own guarantee is over its emit path — the permit — proven in Lean, not a capture of what crossed the wire, and it bounds what weapon itself would send rather than the scope the masscan server enforces on its own scan. Pair the audit log with the permit's type-level guarantee, which is the stronger half, and say which is which.
+The status of this case is *partial*. weapon provides the theorems, the tests, the permit and the log line before each start. It does not capture traffic, does not record refused attempts, and does not make the log resistant to change. Whoever needs evidence for a dispute has to add an independent capture and an outside copy of the log.
+
+The argument covers scans started through a federated scanner. It does not cover a scanner run from a shell, from a recipe or by hand on the same host, and a reviewer should ask about those separately. Nothing here is a legal opinion on admissibility.
 '''
 cs = '''
-weapon dělá to zadržení a ten důkaz: permit, věty v Leanu a test, že obyčejná cesta nevyšle nic. **Nedává** zatím fail-closed, proti neoprávněné změně odolný řetězec správy důkazů — odmítnutý pokus se nezapíše do [auditního logu](topic:audit-log) a selhání zápisu auditu není fatální (nález F5 v paperu). weapon umí server masscan řídit živě (`weapon call` / `weapon react`), ale pakety vysílá ten server; vlastní záruka weaponu je nad jeho cestou emise — permit — dokázaná v Leanu, ne zachycení toho, co prošlo po drátě, a ohraničuje to, co by weapon sám odeslal, ne rozsah, který na svém skenu vynucuje server masscan. Spárujte auditní log s typovou zárukou permitu, která je silnější polovinou, a řekněte, co je co.
+Stav tohoto případu je *zčásti*. weapon dodává věty, testy, povolení a řádek záznamu před každým spuštěním. Nezachytává provoz, neukládá odmítnuté pokusy a záznam nechrání proti změně. Kdo potřebuje důkazy pro spor, musí přidat nezávislý záznam provozu a vnější kopii auditního logu.
+
+Argument se týká skenů spuštěných přes připojený skener. Netýká se skeneru spuštěného na témž stroji ze shellu, z receptu nebo ručně a na to se má posuzovatel ptát zvlášť. Text není právním stanoviskem k přípustnosti důkazů.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Scope adherence is usually a discipline: a careful operator, a reviewed target list, a hope that no address was fat-fingered. weapon moves it from discipline to construction. The permit that authorizes an emitting scan cannot be built off the checked path, and the check runs on the arguments the scanner will actually send. This page states what that buys — a defensible argument that out-of-scope emission was impossible — and the one gap that keeps it from being court-ready evidence today.
-'''
-cs = '''
-Dodržení rozsahu je obvykle disciplína: pozorný operátor, zkontrolovaný seznam cílů, naděje, že se žádná adresa nepřeklepla. weapon ho přesouvá z disciplíny do konstrukce. Permit, který autorizuje vysílající sken, nelze sestavit mimo kontrolovanou cestu a kontrola běží na argumentech, které skener skutečně odešle. Tato stránka uvádí, co to přináší — obhajitelný argument, že emise mimo rozsah byla nemožná — a tu jedinou mezeru, která tomu dnes brání být důkazem k soudu.
-'''
+The sentence "the scan stayed in scope" can be defended only as far as its weakest part. For weapon the decision is the strong part: ten checked theorems, and code that agreed with an independent oracle in all 6,757,200 small cases. The tests that protect this code against later change are good and incomplete, and we named the two that are missing.
 
-[[sections]]
-id = "why-type-level"
-title = { en = "Why a type, not a check", cs = "Proč typ, ne kontrola" }
-[sections.text]
-en = '''
-A check an operator calls can be skipped, called too early, or fed a target that is later rewritten. The confused deputy is exactly this: an early decision made on data that changes before it is used. weapon answers it by giving the permit one private constructor, `authorize`, which takes the request and either returns a permit or a typed denial. There is no other way to get one. A function that emits packets demands a permit it cannot forge, so the check has already run on the right arguments by the time the first packet is built [@saltzer].
+The weak parts lie outside the decision. What the scanner sent and whether the log is intact have to be answered by someone who does not depend on the tester's machine. A report that says so, and attaches the capture, is stronger than one that presents the proof alone.
 '''
 cs = '''
-Kontrolu, kterou operátor volá, lze přeskočit, zavolat příliš brzy nebo jí podat cíl, který se později přepíše. Confused deputy je přesně tohle: časné rozhodnutí učiněné nad daty, která se před použitím změní. weapon na to odpovídá tím, že dá permitu jeden soukromý konstruktor, `authorize`, který přijme požadavek a buď vrátí permit, nebo typované odmítnutí. Jiná cesta k němu nevede. Funkce, která vysílá pakety, vyžaduje permit, který nemůže zfalšovat, takže kontrola už proběhla nad správnými argumenty v okamžiku, kdy se staví první paket [@saltzer].
-'''
+Větu „sken zůstal v rozsahu“ lze hájit jen tak daleko, kam sahá její nejslabší část. U weaponu je silnou částí rozhodnutí: deset ověřených vět a kód, který se s nezávislým vzorem shodl ve všech 6 757 200 malých případech. Testy, které tento kód chrání před pozdější změnou, jsou dobré, ale neúplné, a dva chybějící jsme pojmenovali.
 
-[[sections]]
-id = "what-lean-proves"
-title = { en = "What Lean proves", cs = "Co Lean dokazuje" }
-[sections.text]
-en = '''
-The [Lean file](src:lean/Weapon/Egress.lean) proves that `permits` grants only when the request is contained in the budget, and proves each refusal on its own: an expired permit, a mismatched nonce, an empty target set, an exceeded rate, an exceeded deadline, and a target outside the scope are each refused. The theorems are over the decision function the code calls, so the proof and the running gate are the same rule, not two descriptions of it [@lean4].
-'''
-cs = '''
-[Soubor v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že `permits` povolí jen tehdy, když je požadavek obsažen v rozpočtu, a dokazuje každé odmítnutí zvlášť: vypršelý permit, neodpovídající nonce, prázdná množina cílů, překročená rychlost, překročený termín a cíl mimo rozsah jsou pokaždé odmítnuty. Věty jsou nad rozhodovací funkcí, kterou kód volá, takže důkaz a běžící brána jsou totéž pravidlo, ne jeho dva popisy [@lean4].
-'''
-
-[[sections]]
-id = "evidence-and-its-gap"
-title = { en = "The evidence, and its gap", cs = "Důkaz a jeho mezera" }
-[sections.text]
-en = '''
-What you can defend today: the permit design and the proofs, reproduced on the reviewer's own hardware. What you cannot defend as a complete record: the [audit log](topic:audit-log) lists the scans that ran, but not the attempts that were refused, and a failed write to it does not stop the work. For a chain of custody you would want both — the action taken and the action refused, written to a store that fails closed. That is paper finding F5, tracked, not shipped. State the permit guarantee as proven and the audit trail as partial; do not let the second borrow the first's authority.
-'''
-cs = '''
-Co dnes obhájíte: návrh permitu a důkazy, zreprodukované na posuzovatelově vlastním železe. Co neobhájíte jako úplný záznam: [auditní log](topic:audit-log) uvádí skeny, které proběhly, ale ne pokusy, které byly odmítnuty, a neúspěšný zápis do něj práci nezastaví. Pro řetězec správy důkazů byste chtěli obojí — provedenou akci i odmítnutou akci, zapsané do úložiště, které selže uzavřením. To je nález F5 v paperu, sledovaný, ne dodaný. Uveďte záruku permitu jako dokázanou a auditní stopu jako částečnou; nenechte druhou půjčovat si autoritu první.
+Slabé části leží mimo rozhodnutí. Co skener odeslal a zda je záznam neporušený, musí doložit někdo, kdo nezávisí na stroji testera. Zpráva, která to řekne a záznam provozu přiloží, je silnější než ta, která předloží jen důkaz.
 '''

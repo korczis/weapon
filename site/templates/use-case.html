@@ -1,38 +1,63 @@
 {% extends "base.html" %}
-{# One use case: the situation it starts from, the outcome weapon delivers, and the boundary it
-   will not cross. Every text is rendered from i18n/use-cases/ in both languages. #}
-{% block main %}{% set t = x.item %}{% set card = "panel p-6" %}{% set toc = "flex min-h-11 items-center text-fg-brand hover:underline py-1.5 leading-5" %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+{# One use case as a paper: title block, abstract, question and contributions, numbered sections
+   with numbered figures, tables and equations, limits, conclusion, references and how to cite it.
+   Every text is rendered from i18n/use-cases/ in both languages; the numbers are derived. #}
+{% block main %}{% set t = x.item %}{% set last = t.sections | length + 2 %}{% set h2 = "display text-2xl md:text-3xl" %}{% set toc = "flex min-h-11 items-center gap-2 text-fg-brand hover:underline py-1.5 leading-5" %}<div class="no-print">{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}</div>
 <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
-  <article class="min-w-0">
-    <p class="mark">{{ d.category[t.category] }}</p>
-    <h1 class="display text-4xl md:text-5xl">{{ t.title }}</h1>
-    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-      <span class="inline-flex items-center rounded-base border border-default bg-neutral-secondary px-2 py-0.5 font-medium text-heading">{{ d.usecases.status_label }}: {{ d.status[t.status] }}</span>
-      <span>{{ d.usecases.audience_label }}: {{ d.audience[t.audience] }}</span>
-      <span>{{ t.minutes }} {{ d.topics.minutes }}</span>
-    </div>
-    <p class="mt-4 max-w-3xl text-lg">{{ t.about }}</p>
-    {% if t.abstract %}<section id="abstract" class="mt-8 scroll-mt-24" aria-labelledby="abstract-t"><div class="{{ card }} border-s-4 border-default"><h2 id="abstract-t" class="mark text-fg-brand">{{ d.topics.abstract }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.abstract | markdown | safe }}</div></div></section>{% endif %}
-    <section id="situation" class="{{ card }} mt-10 scroll-mt-24" aria-labelledby="situation-t"><h2 id="situation-t" class="display text-2xl md:text-3xl">{{ d.usecases.situation }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.situation | markdown | safe }}</div></section>
-    <section id="outcome" class="mt-10 scroll-mt-24" aria-labelledby="outcome-t"><h2 id="outcome-t" class="display text-2xl md:text-3xl">{{ d.usecases.outcome }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.outcome | markdown | safe }}</div></section>
-    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-10 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2><div class="prose prose-lg max-w-3xl">{{ s.text | markdown | safe }}</div></section>{% endfor %}
-    <section id="boundary" class="mt-10 scroll-mt-24" aria-labelledby="boundary-t"><div class="{{ card }} border-s-4 border-warning-subtle"><h2 id="boundary-t" class="display text-2xl md:text-3xl">{{ d.usecases.boundary }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.boundary | markdown | safe }}</div></div></section>
-    {% if t.refs | length > 0 %}<section id="references" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.topics.references }}</h2><ol class="mt-3 space-y-1">{% for r in t.refs %}<li id="ref-{{ loop.index }}" class="flex scroll-mt-24 gap-3 py-2"><span aria-hidden="true">[{{ loop.index }}]</span><span lang="en" translate="no">{{ r.by }}. <a class="text-fg-brand underline" href="{{ r.href }}">{{ r.work }}</a></span></li>{% endfor %}</ol></section>{% endif %}
+  <article class="paper min-w-0 max-w-3xl" x-data="paper">
+    <header>
+      <p class="mark">{{ d.paper.kind }} · {{ d.category[t.category] }}</p>
+      <h1 class="display mt-2 text-4xl md:text-5xl">{{ t.title }}</h1>
+      <p class="mt-4 text-lg">{{ t.about }}</p>
+      <p class="mt-4 font-semibold text-heading" translate="no">Tomas Korcak</p>
+      <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-default py-4 text-sm sm:grid-cols-4">
+        <div><dt>{{ d.paper.revision }}</dt><dd class="font-medium text-heading"><code translate="no">{{ t.revision }}</code>, {{ t.date }}</dd></div>
+        <div><dt>{{ d.usecases.status_label }}</dt><dd class="font-medium text-heading">{{ d.status[t.status] }}</dd></div>
+        <div><dt>{{ d.usecases.audience_label }}</dt><dd class="font-medium text-heading">{{ d.audience[t.audience] }}</dd></div>
+        <div><dt>{{ d.paper.length }}</dt><dd class="font-medium text-heading">{{ t.minutes }} {{ d.topics.minutes }}</dd></div>
+      </dl>
+      <p class="no-print mt-4 flex flex-wrap gap-3"><button type="button" class="btn" @click="print()" data-print>{{ d.paper.print }}</button><a class="btn" href="#cite">{{ d.paper.cite }}</a></p>
+    </header>
+    <section id="abstract" class="panel mt-8 scroll-mt-24 p-6" aria-labelledby="abstract-t">
+      <h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>
+      <div class="prose mt-2 max-w-none">{{ t.abstract | markdown | safe }}</div>
+      <p class="mt-4 text-sm"><strong class="text-heading">{{ d.paper.keywords }}:</strong> {{ t.keywords }}</p>
+    </section>
+    <section id="question" class="mt-8 scroll-mt-24 border-s-4 border-brand ps-5" aria-labelledby="question-t">
+      <h2 id="question-t" class="text-lg font-bold text-heading">{{ d.paper.question }}</h2>
+      <div class="prose prose-lg mt-1 max-w-none">{{ t.question | markdown | safe }}</div>
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.contributions }}</h3>
+      <div class="prose max-w-none"><ol>{% for c in t.contributions %}<li>{{ c | markdown(inline=true) | safe }}</li>{% endfor %}</ol></div>
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
+      <div class="prose mt-1 max-w-none">{{ t.evidence | markdown | safe }}</div>
+    </section>
+    <section id="situation" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">1. {{ d.paper.introduction }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.situation | markdown | safe }}</div></section>
+    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ loop.index + 1 }}. {{ s.title }}</h2>
+      <div class="prose prose-lg mt-3 max-w-none">{{ s.text | markdown | safe }}</div>
+      {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="min-w-0">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
+      {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
+      {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table prose mt-2 max-w-none overflow-x-auto" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
+    </section>{% endfor %}
+    <section id="boundary" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last }}. {{ d.paper.limits }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.boundary | markdown | safe }}</div></section>
+    <section id="outcome" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last + 1 }}. {{ d.paper.conclusion }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.outcome | markdown | safe }}</div></section>
+    <section id="references" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ d.topics.references }}</h2><ol class="mt-3">{% for r in t.refs %}<li id="ref-{{ loop.index }}" class="flex scroll-mt-24 gap-3 py-2"><span aria-hidden="true">[{{ loop.index }}]</span><span class="min-w-0" lang="en" translate="no">{{ r.by }}. <a class="text-fg-brand underline" href="{{ r.href }}">{{ r.work }}</a>.{% if r?.venue %} <cite>{{ r.venue }}</cite>.{% endif %}</span></li>{% endfor %}</ol></section>
+    <section id="cite" class="no-print mt-12 scroll-mt-24"><h2 class="mb-3 {{ h2 }}">{{ d.paper.cite }}</h2>{{<Code id="bibtex" code={t.bibtex} ui={d.ui} />}}</section>
   </article>
-  <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
+  <aside class="no-print min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
     <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
-      {% if t.abstract %}<li><a class="{{ toc }}" href="#abstract">{{ d.topics.abstract }}</a></li>{% endif %}
-      <li><a class="{{ toc }}" href="#situation">{{ d.usecases.situation }}</a></li>
-      <li><a class="{{ toc }}" href="#outcome">{{ d.usecases.outcome }}</a></li>
-      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
-      <li><a class="{{ toc }}" href="#boundary">{{ d.usecases.boundary }}</a></li>
-      {% if t.refs | length > 0 %}<li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>{% endif %}
+      <li><a class="{{ toc }}" href="#abstract">{{ d.topics.abstract }}</a></li>
+      <li><a class="{{ toc }}" href="#question">{{ d.paper.question }}</a></li>
+      <li><a class="{{ toc }}" href="#situation">1. {{ d.paper.introduction }}</a></li>
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ loop.index + 1 }}. {{ s.title }}</a></li>{% endfor %}
+      <li><a class="{{ toc }}" href="#boundary">{{ last }}. {{ d.paper.limits }}</a></li>
+      <li><a class="{{ toc }}" href="#outcome">{{ last + 1 }}. {{ d.paper.conclusion }}</a></li>
+      <li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>
     </ul></nav>
     {% if t.links | length > 0 %}<nav class="mt-6" aria-labelledby="in-apps"><h2 id="in-apps" class="font-semibold text-heading">{{ d.usecases.in_applications }}</h2><ul class="mt-1 border-s border-default ps-4">{% for a in t.links %}<li><a class="{{ toc }}" href="{{ a.url }}">{{ a.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
   </aside>
 </div>
-<nav class="mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ d.usecases.title }}">
-  {% if x?.prev %}<a class="{{ card }} block hover:bg-neutral-secondary-medium" href="{{ x.prev.url }}" rel="prev"><span class="block text-sm">{{ d.usecases.prev }}</span><span class="font-semibold text-heading">{{ x.prev.title }}</span></a>{% endif %}
-  {% if x?.next %}<a class="{{ card }} block hover:bg-neutral-secondary-medium sm:col-start-2 sm:text-end" href="{{ x.next.url }}" rel="next"><span class="block text-sm">{{ d.usecases.next }}</span><span class="font-semibold text-heading">{{ x.next.title }}</span></a>{% endif %}
+<nav class="no-print mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ d.usecases.title }}">
+  {% if x?.prev %}<a class="panel block p-6 hover:bg-neutral-secondary-medium" href="{{ x.prev.url }}" rel="prev"><span class="block text-sm">{{ d.usecases.prev }}</span><span class="font-semibold text-heading">{{ x.prev.title }}</span></a>{% endif %}
+  {% if x?.next %}<a class="panel block p-6 hover:bg-neutral-secondary-medium sm:col-start-2 sm:text-end" href="{{ x.next.url }}" rel="next"><span class="block text-sm">{{ d.usecases.next }}</span><span class="font-semibold text-heading">{{ x.next.title }}</span></a>{% endif %}
 </nav>
 {% endblock main %}

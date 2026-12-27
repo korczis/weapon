@@ -1,7 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id;
-# link a source file by its path. boundary is REQUIRED and states
-# plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "recon"
 audience = "red-team"
@@ -10,69 +8,314 @@ capabilities = []
 applications = ["authorized-external-pentest"]
 
 title = { en = "Hand a teammate a recon pipeline they can re-run", cs = "Předat kolegovi recon pipeline, kterou může znovu spustit" }
-about = { en = "A recon sequence that lives in one operator's shell history is not repeatable or reviewable. weapon turns it into a committed Rhai pipeline that invokes discovered capabilities — and this page says why sh() must stay out of it.", cs = "Recon sekvence, která žije v historii shellu jednoho operátora, není opakovatelná ani přezkoumatelná. weapon z ní dělá commitnutou Rhai pipeline, která volá objevené schopnosti — a tato stránka říká, proč v ní sh() nemá co dělat." }
+about = { en = "A recon script names its steps but not what they do. What has to travel with it so that a second operator repeats the same work and sees when it changed.", cs = "Průzkumný skript své kroky pojmenuje, ale neříká, co dělají. Co s ním předat, aby druhý operátor zopakoval tutéž práci a poznal změnu." }
+keywords = { en = "reconnaissance, workflow, scripting, provenance, configuration drift", cs = "průzkum, pracovní postup, skriptování, původ dat, nechtěné změny" }
+
+[abstract]
+en = '''
+Reconnaissance for an authorized test is often a sequence of commands in one operator's shell history. Committing it as a script makes it readable, but a script that calls other tools by name can be repeated exactly and still do something else. This paper asks what a handover has to contain. We model the outcome of a pipeline as a function of five inputs: the script, the catalog of names it may call, the bodies behind those names, the engagement and the environment. For each input we state how a change is noticed. In an experiment with weapon and a generated workspace, five kinds of drift were introduced. The pipeline's own completion message revealed one of the five. The log revealed the same one, a comparison of catalogs three, and hashes of the source files all five. A pipeline that checks exit codes stops on a failed step, and it does not notice a changed one.
+'''
+cs = '''
+Průzkum při povoleném testu bývá sledem příkazů v historii shellu jednoho operátora. Uložený jako skript se dá číst, jenže skript, který volá jiné nástroje jménem, lze přesně zopakovat, a přesto udělá něco jiného. Text se ptá, co musí předání obsahovat. Výsledek pipeline popisujeme jako funkci pěti vstupů: skriptu, katalogu jmen, která smí volat, těl, která za jmény stojí, zakázky a prostředí. U každého vstupu uvádíme, jak se pozná jeho změna. V pokusu s weaponem a vygenerovaným pracovním prostorem jsme zavedli pět druhů odchylek. Závěrečné hlášení pipeline odhalilo jednu z pěti. Tutéž odhalil log, porovnání katalogů tři a otisky zdrojových souborů všech pět. Pipeline, která kontroluje návratové kódy, se na neúspěšném kroku zastaví, ale změněného kroku si nevšimne.
+'''
+
+[question]
+en = '''
+What must accompany a reconnaissance script so that a second operator performs the same work, a reviewer can judge it before it runs, and both notice when a repetition is no longer the same?
+'''
+cs = '''
+Co musí doprovázet průzkumný skript, aby druhý operátor vykonal tutéž práci, aby ji posuzovatel mohl zhodnotit ještě před spuštěním a aby oba poznali, že opakování už není totéž?
+'''
+
+[[contributions]]
+en = "A model of a pipeline run with five inputs, which shows what a committed script leaves unsaid ([eq:model], [tab:model])."
+cs = "Model běhu pipeline s pěti vstupy, který ukazuje, co uložený skript nechává nevyslovené ([eq:model], [tab:model])."
+[[contributions]]
+en = "A handover procedure with a manifest and a refusal to start on a mismatch ([fig:handover])."
+cs = "Postup předání s průvodním listem a s pravidlem, že se při neshodě nezačíná ([fig:handover])."
+[[contributions]]
+en = "An experiment with five kinds of drift that compares four ways of noticing them ([tab:drift])."
+cs = "Pokus s pěti druhy odchylek, který porovnává čtyři způsoby, jak je zaznamenat ([tab:drift])."
+
+[evidence]
+en = '''
+The source of weapon at the revision named above and an experiment run for this paper with a build of that revision on workspaces made by the lab generator of the repository. The recipes in the lab only print text. The [experiment](src:docs/experiments/pipeline-drift/README.md) is in the repository and can be repeated. No network was scanned and no engagement is described.
+'''
+cs = '''
+Text stojí na zdrojovém kódu weaponu v revizi uvedené výše a na pokusu, který jsme pro něj provedli se sestavením této revize nad pracovními prostory z generátoru laboratoře v repozitáři. Recepty v laboratoři jen vypisují text. [Pokus](src:docs/experiments/pipeline-drift/README.md) je v repozitáři a dá se zopakovat. Žádná síť se neskenovala a žádná zakázka se tu nepopisuje.
+'''
 
 [situation]
 en = '''
-A recon sequence done by hand — enumerate, filter, invoke, collect — is lost the moment the operator closes the terminal. A teammate cannot re-run it, a reviewer cannot read it, and the engagement cannot prove it did the same thing twice. You want the sequence as an artifact: committed to the repo, re-runnable by anyone on the team, and legible enough to review before it runs.
+An operator enumerates a perimeter, filters the results, runs three team scripts on what remains and writes down the outcome. A week later a colleague has to repeat the work, because the client has changed something or because a finding is disputed. The commands are in a terminal that has been closed.
+
+NIST's guide to security testing asks for a documented and repeatable methodology, among other reasons to give the work a consistent structure and to help new staff take over [@nist-testing]. The usual answer is to write a script and commit it. That is a clear improvement: the order of the steps is fixed, and the text can be reviewed.
+
+A gap remains, and it is easy to miss because the script looks complete. A line that invokes the recipe `prod` in the deployment folder says nothing about what `prod` does today. The recipe is in another file [@just], with its own author and history. The colleague repeats the script faithfully and may perform a different action. This paper describes what has to be handed over besides the script.
 '''
 cs = '''
-Recon sekvence udělaná ručně — enumeruj, filtruj, zavolej, sbírej — je ztracená v okamžiku, kdy operátor zavře terminál. Kolega ji nemůže znovu spustit, posuzovatel ji nemůže přečíst a zakázka nemůže prokázat, že udělala dvakrát totéž. Chcete sekvenci jako artefakt: commitnutou do repozitáře, znovu spustitelnou kýmkoli z týmu a dost čitelnou na to, aby šla přezkoumat před spuštěním.
+Operátor vypíše perimetr, výsledky přefiltruje, na zbytek pustí tři týmové skripty a zapíše, co vyšlo. Za týden má práci zopakovat kolega, protože klient něco změnil nebo protože je některý nález sporný. Příkazy zůstaly v terminálu, který už je zavřený.
+
+Příručka NIST k testování bezpečnosti žádá zdokumentovanou a opakovatelnou metodiku, mimo jiné proto, aby práce měla jednotnou strukturu a aby ji snáz převzali noví lidé [@nist-testing]. Obvyklou odpovědí je napsat skript a uložit ho do repozitáře. To je zřetelné zlepšení: pořadí kroků je pevné a text se dá posoudit.
+
+Mezera zůstává a snadno se přehlédne, protože skript vypadá úplně. Řádek, který volá recept `prod` ve složce nasazení, neříká nic o tom, co `prod` dělá dnes. Recept je v jiném souboru [@just], který má vlastního autora a historii. Kolega skript věrně zopakuje, a přitom může udělat něco jiného. Text popisuje, co je třeba předat kromě skriptu.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon runs [Rhai pipelines](topic:rhai-pipelines): a script that calls [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on capabilities drawn from the [registry](src:crates/weapon-core/src/registry.rs) — the recipes and scripts [discovery](topic:read-only-discovery) found — composing them into one ordered, committed sequence. That is [bounded automation](topic:bounded-automation): the pipeline can only call what was discovered and declared [@just], so a teammate re-runs the exact sequence and a reviewer reads it as code, not as a memory of what someone typed.
+**Workflow engines.** Snakemake describes an analysis as rules that connect input and output files and runs the same description on a workstation or a cluster [@snakemake]. Nextflow adds containers, so that the tools of each step are fixed together with the order [@nextflow]. Both come from bioinformatics, where a pipeline outlives its author. Reconnaissance differs in one respect: its steps act on systems of other people, so repeating a run is itself an act that needs permission.
+
+**Scripts that do not repeat.** Pimentel et al. studied 1.4 million notebooks from GitHub and analysed the properties that hinder their reproduction [@notebooks]. A stored sequence of commands is thus no guarantee. Rahman et al. found recurring security smells, including hard-coded passwords, in scripts that configure infrastructure, and showed that such smells can stay for years [@smells]. A recon script is exposed to the same habit.
+
+**Naming by content.** Nix computes the path of a component from a cryptographic hash of everything that went into it, so a changed dependency gets a different name [@nix]. in-toto signs a layout of the steps of a software supply chain and checks that each was carried out as planned [@intoto]. We use the idea of the first for the bodies of the steps and a plain form of the second for the handover.
+
+**Review.** Bacchelli and Bird observed that code review at Microsoft found fewer defects than its participants expected, and that understanding the change is the central difficulty [@review]. A pipeline for review should therefore be short and should say where the rest of its meaning is.
 '''
 cs = '''
-weapon spouští [Rhai pipeline](topic:rhai-pipelines): skript, který volá [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na schopnostech vytažených z [registru](src:crates/weapon-core/src/registry.rs) — receptech a skriptech, které našlo [objevování](topic:read-only-discovery) — a skládá je do jedné uspořádané, commitnuté sekvence. To je [omezená automatizace](topic:bounded-automation): pipeline může volat jen to, co bylo objevené a deklarované [@just], takže kolega spustí přesně tu sekvenci znovu a posuzovatel ji čte jako kód, ne jako vzpomínku na to, co někdo napsal.
+**Nástroje pro pracovní postupy.** Snakemake popisuje analýzu pravidly, která spojují vstupní a výstupní soubory, a týž popis spustí na pracovní stanici i na clusteru [@snakemake]. Nextflow přidává kontejnery, takže spolu s pořadím jsou pevně dané i nástroje jednotlivých kroků [@nextflow]. Oba pocházejí z bioinformatiky, kde pipeline svého autora přežívá. Průzkum se liší v jednom: jeho kroky působí na cizí systémy, takže i zopakování běhu je čin, který vyžaduje svolení.
+
+**Skripty, které se zopakovat nedají.** Pimentel a kol. prošli 1,4 milionu notebooků z GitHubu a rozebrali vlastnosti, které brání jejich reprodukci [@notebooks]. Uložený sled příkazů tedy sám nic nezaručuje. Rahman a kol. našli ve skriptech pro konfiguraci infrastruktury opakující se bezpečnostní prohřešky, mimo jiné hesla zapsaná přímo v kódu, a ukázali, že v nich mohou zůstat celé roky [@smells]. Průzkumnému skriptu hrozí tentýž zlozvyk.
+
+**Pojmenování podle obsahu.** Nix počítá cestu ke komponentě z kryptografického otisku všeho, z čeho vznikla, takže změněná závislost dostane jiné jméno [@nix]. in-toto podepisuje plán kroků softwarového dodavatelského řetězce a ověřuje, že každý proběhl podle něj [@intoto]. Myšlenku prvního používáme na těla kroků, druhý v prosté podobě na předání.
+
+**Posuzování.** Bacchelli a Bird pozorovali, že posuzování kódu v Microsoftu nachází méně chyb, než jeho účastníci čekají, a že hlavní obtíží je změně porozumět [@review]. Pipeline určená k posouzení má proto být krátká a má říkat, kde je zbytek jejího významu.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "What a run depends on", cs = "Na čem běh závisí" }
+formula = "y = F(s, κ, β, σ, ω) ,     m = ( h(s), h(κ), h(β), h(σ) )"
+[sections.text]
+en = '''
+In [eq:model] the outcome *y* of a run depends on five inputs. *s* is the text of the script. *κ* is the catalog, the assignment of names to commands. *β* stands for the bodies, the files those commands execute. *σ* is the scope: the engagement that says what may be touched. *ω* is everything else, such as tool versions and the state of the target.
+
+The first four can be fixed, and the manifest *m* holds a hash of each. The last one cannot. The target changes, and measuring that change is often the purpose of repeating the run. The point of fixing the other four is that a difference in the outcome can then be attributed to *ω*.
+
+[tab:model] states where each input lives in weapon. A script calls a [capability](topic:capability-contract) by its identifier, which is built from names: those of the folder and the recipe, or that of the script file. The identifier does not depend on the content. Two files may also claim the same identifier; [discovery keeps the first](src:crates/weapon-core/src/discovery.rs) and drops the other without a message.
+
+The failure studied here is drift by colleagues, without bad intent. A colleague who wants to mislead could also alter the manifest, which is why it belongs in a signed commit or another channel.
+'''
+cs = '''
+Podle [eq:model] závisí výsledek běhu *y* na pěti vstupech. *s* je text skriptu. *κ* je katalog, tedy přiřazení jmen k příkazům. *β* označuje těla, tedy soubory, které tyto příkazy vykonávají. *σ* je rozsah: zakázka, která říká, čeho se smí dotknout. *ω* je všechno ostatní, například verze nástrojů a stav cíle.
+
+První čtyři vstupy lze určit pevně a průvodní list *m* obsahuje otisk každého z nich. U posledního to nejde. Cíl se mění a změřit tuto změnu bývá důvodem, proč se běh opakuje. Ostatní čtyři se upevňují proto, aby se rozdíl ve výsledku dal přičíst právě *ω*.
+
+[tab:model] uvádí, kde který vstup ve weaponu je. Skript volá [schopnost](topic:capability-contract) identifikátorem, který se skládá ze jmen: u receptu ze jména složky a receptu, u skriptu ze jména souboru. Na obsahu identifikátor nezávisí. O tentýž identifikátor se navíc mohou hlásit dva soubory. [Objevování si nechá první](src:crates/weapon-core/src/discovery.rs) a druhý bez hlášení zahodí.
+
+Zkoumanou chybou je odchylka, kterou způsobí kolegové bez zlého úmyslu. Kdo by chtěl klamat, mohl by změnit i průvodní list. Ten proto patří do podepsaného commitu nebo do jiného kanálu.
+'''
+[sections.table]
+caption = { en = "Five inputs of a pipeline run and how each is fixed", cs = "Pět vstupů běhu pipeline a jak který upevnit" }
+[sections.table.body]
+en = '''
+| Input | Where it is | Seen by a reviewer of the script | Fixed by |
+|---|---|---|---|
+| Script | `.weapon/scripts` | yes | version control |
+| Catalog | output of `discover` | names only | hash of the normalized catalog |
+| Bodies | recipe and script files | no | hash of the files |
+| Scope | engagement file | no | hash and expiry date |
+| Environment | tools, network, target | no | recorded, cannot be fixed |
+'''
+cs = '''
+| Vstup | Kde je | Vidí ho posuzovatel skriptu | Čím se upevní |
+|---|---|---|---|
+| Skript | `.weapon/scripts` | ano | správa verzí |
+| Katalog | výstup `discover` | jen jména | otisk normalizovaného katalogu |
+| Těla | soubory s recepty a skripty | ne | otisk souborů |
+| Rozsah | soubor se zakázkou | ne | otisk a datum platnosti |
+| Prostředí | nástroje, síť, cíl | ne | zapíše se, upevnit nejde |
+'''
+
+[[sections]]
+id = "handover"
+role = "method"
+title = { en = "The handover", cs = "Předání" }
+[sections.text]
+en = '''
+The procedure of [fig:handover] has two halves. The author carries out the first three steps, the receiver the rest.
+
+1. **Write the pipeline from named calls.** A [Rhai script](topic:rhai-pipelines) uses [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) for each step and stops when a step returns a non-zero exit code. It contains no targets and no secrets. A scan is requested through the scan operation, which [judges it against the receiver's own engagement](src:crates/weapon-core/src/engagement.rs) and not against anything written in the script.
+2. **Leave out the shell.** The function `sh()` would accept any command. It needs [exec mode](topic:exec-gate) and a token, so a pipeline that uses it asks the receiver to open the widest door in order to run a fixed list of steps [@saltzer]. A command worth repeating is put into a recipe with a name.
+3. **Record the manifest.** Store the hashes of [eq:model], the revision of weapon and the versions of the external tools.
+4. **Review.** The reviewer reads the script, then the body of every capability it names. The second reading is where the effects are.
+5. **Compare before the start.** The receiver runs [discovery](topic:read-only-discovery), computes the same hashes and does not start on a mismatch. The mismatch is examined, and the manifest is renewed if the change was intended.
+6. **Run and keep the trail.** The [audit log](topic:audit-log) and the results of the calls are stored beside the manifest.
+'''
+cs = '''
+Postup podle [fig:handover] má dvě poloviny. První tři kroky dělá autor, ostatní příjemce.
+
+1. **Napsat pipeline z pojmenovaných volání.** [Skript v Rhai](topic:rhai-pipelines) používá pro každý krok [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) a zastaví se, když krok vrátí nenulový návratový kód. Neobsahuje cíle ani tajné údaje. O sken žádá operací, která ho [posoudí podle zakázky příjemce](src:crates/weapon-core/src/engagement.rs), a ne podle něčeho, co je zapsané ve skriptu.
+2. **Vynechat shell.** Funkce `sh()` by přijala jakýkoli příkaz. Potřebuje [režim exec](topic:exec-gate) a token. Pipeline, která ji používá, tedy po příjemci chce, aby kvůli pevnému seznamu kroků otevřel ty nejširší dveře [@saltzer]. Příkaz, který stojí za opakování, patří do pojmenovaného receptu.
+3. **Zapsat průvodní list.** Uložit otisky z [eq:model], revizi weaponu a verze vnějších nástrojů.
+4. **Posoudit.** Posuzovatel přečte skript a potom tělo každé schopnosti, kterou skript jmenuje. Teprve při druhém čtení uvidí účinky.
+5. **Před spuštěním porovnat.** Příjemce spustí [objevování](topic:read-only-discovery), spočítá tytéž otisky a při neshodě nezačne. Neshodu prozkoumá, a pokud byla změna záměrná, průvodní list se obnoví.
+6. **Spustit a uložit stopu.** [Auditní log](topic:audit-log) a výsledky volání se uloží k průvodnímu listu.
+'''
+[sections.figure]
+caption = { en = "Handover of a pipeline with a manifest checked before the start", cs = "Předání pipeline s průvodním listem, který se ověřuje před spuštěním" }
+nodes = [
+  { id = "script", kind = "core", label = { en = "Script", cs = "Skript" } },
+  { id = "bodies", kind = "core", label = { en = "Recipe bodies", cs = "Těla receptů" } },
+  { id = "manifest", kind = "surface", label = { en = "Manifest", cs = "Průvodní list" } },
+  { id = "review", kind = "defense", label = { en = "Review", cs = "Posouzení" } },
+  { id = "check", kind = "defense", label = { en = "Hash check", cs = "Kontrola otisků" } },
+  { id = "stop", kind = "offense", label = { en = "Mismatch: stop", cs = "Neshoda: stát" } },
+  { id = "engagement", kind = "defense", label = { en = "Receiver's engagement", cs = "Zakázka příjemce" } },
+  { id = "run", kind = "core", label = { en = "Run", cs = "Běh" } },
+  { id = "trail", kind = "surface", label = { en = "Log and results", cs = "Log a výsledky" } },
+]
+edges = [
+  ["script", "manifest", "default"],
+  ["bodies", "manifest", "default"],
+  ["script", "review", "default"],
+  ["bodies", "review", "default"],
+  ["manifest", "check", "surface"],
+  ["review", "check", "defense"],
+  ["check", "stop", "offense"],
+  ["check", "run", "default"],
+  ["engagement", "run", "defense"],
+  ["run", "trail", "surface"],
+]
+
+[[sections]]
+id = "drift"
+role = "evaluation"
+title = { en = "Five kinds of drift", cs = "Pět druhů odchylek" }
+[sections.text]
+en = '''
+The [demo pipeline](src:demo/pipelines/pivot-map.rhai) invokes four capabilities of a [generated workspace](src:demo/gen-lab.sh) and ends with a completion message. We ran it on an unchanged workspace and on five changed ones, and compared four signals with the unchanged run: the message, the log without time stamps, the catalog with the folder renamed, and a hash of the recipe and script files. [tab:drift] shows which signal differed.
+
+The message is the weakest signal. It appeared after a step had failed with exit code 3, because the script ignores the results of its calls. The log did not help, since it [records a call before it starts](src:crates/weapon-core/src/rhai_engine.rs) and does not record how it ended. Only the renamed recipe stopped the run, with an unknown capability as the reason.
+
+An edited body passed three of the four signals. The recipe printed a different action, and the message, the log and the catalog were those of the original. The hash of the files noticed all five changes, including the added script, which the pipeline never calls. That is a false alarm for this pipeline. Hashing only the files behind the names in the script avoids it, and then misses a second file that claims one of the names, unless the catalog is compared too.
+'''
+cs = '''
+[Pipeline z ukázky](src:demo/pipelines/pivot-map.rhai) volá čtyři schopnosti [vygenerovaného pracovního prostoru](src:demo/gen-lab.sh) a končí závěrečným hlášením. Spustili jsme ji nad nezměněným prostorem a nad pěti změněnými a s nezměněným během jsme porovnali čtyři signály: hlášení, log bez časových razítek, katalog s přejmenovanou složkou a otisk souborů s recepty a skripty. [tab:drift] ukazuje, který signál se lišil.
+
+Nejslabším signálem je hlášení. Objevilo se i poté, co jeden krok selhal s návratovým kódem 3, protože skript výsledky svých volání nečte. Log nepomohl, neboť [zapisuje volání před jeho zahájením](src:crates/weapon-core/src/rhai_engine.rs) a nezaznamenává, jak skončilo. Běh zastavil jen přejmenovaný recept, a to s odůvodněním, že schopnost není známá.
+
+Upravené tělo prošlo třemi signály ze čtyř. Recept vypsal jinou akci, ale hlášení, log i katalog byly stejné jako u původního. Otisk souborů zachytil všech pět změn včetně přidaného skriptu, který pipeline vůbec nevolá. Pro tuto pipeline je to planý poplach. Vyhne se mu ten, kdo počítá otisk jen ze souborů za jmény ve skriptu. Pak mu ale unikne druhý soubor, který se hlásí o některé z těchto jmen, pokud neporovná i katalog.
+'''
+[sections.table]
+caption = { en = "Which signal differs from the unchanged run", cs = "Který signál se liší od nezměněného běhu" }
+[sections.table.body]
+en = '''
+| Drift | Message | Log | Catalog | File hash |
+|---|---|---|---|---|
+| Recipe body edited | no | no | no | yes |
+| Recipe fails with code 3 | no | no | no | yes |
+| Recipe renamed | yes | yes | yes | yes |
+| Script of the same name found first | no | no | yes | yes |
+| Unrelated script added | no | no | yes | yes |
+| Noticed | 1 of 5 | 1 of 5 | 3 of 5 | 5 of 5 |
+'''
+cs = '''
+| Odchylka | Hlášení | V logu | V katalogu | Otisk souborů |
+|---|---|---|---|---|
+| Upravené tělo receptu | ne | ne | ne | ano |
+| Recept selže s kódem 3 | ne | ne | ne | ano |
+| Přejmenovaný recept | ano | ano | ano | ano |
+| Dřív nalezený skript téhož jména | ne | ne | ano | ano |
+| Přidaný nesouvisející skript | ne | ne | ano | ano |
+| Zachyceno | 1 z 5 | 1 z 5 | 3 z 5 | 5 z 5 |
+'''
+
+[[sections]]
+id = "strict"
+role = "evaluation"
+title = { en = "A pipeline that reads its results", cs = "Pipeline, která čte své výsledky" }
+[sections.text]
+en = '''
+We then replaced the demo pipeline by one that makes the same four calls, parses each result and stops when the exit code is not zero. On the unchanged workspace it completed. It stopped on the failing recipe and on the renamed one, and completed in the other three cases. Reading exit codes thus raises the count from one to two of five, at the cost of two lines. It cannot do more, because an edited step that succeeds is a success.
+
+The two measures answer different questions. Exit codes say whether the steps worked. Hashes say whether they were the same steps. A handover needs both, and [tab:accept] turns them into conditions under which a repeated run counts as a repetition. A run that breaks one of them may still be useful, but it is a new run with its own manifest.
+'''
+cs = '''
+Potom jsme pipeline z ukázky nahradili jinou, která provede tatáž čtyři volání, každý výsledek rozebere a při nenulovém návratovém kódu se zastaví. Nad nezměněným prostorem doběhla. Zastavila se na selhávajícím a na přejmenovaném receptu a ve zbylých třech případech doběhla. Čtení návratových kódů tedy zvedne počet zachycených odchylek z jedné na dvě z pěti a stojí dva řádky. Víc zmoci nemůže, protože upravený krok, který uspěje, je úspěch.
+
+Obě opatření odpovídají na jinou otázku. Návratové kódy říkají, zda kroky fungovaly. Otisky říkají, zda to byly tytéž kroky. Předání potřebuje obojí a [tab:accept] z nich dělá podmínky, za nichž se druhý běh počítá jako opakování. Běh, který některou poruší, může být užitečný, je to ale nový běh s vlastním průvodním listem.
+'''
+
+[[sections]]
+id = "accept"
+role = "evaluation"
+title = { en = "When a run counts as a repetition", cs = "Kdy se běh počítá jako opakování" }
+[sections.text]
+en = '''
+The conditions of [tab:accept] are agreed at the handover, before the receiver has seen any result. Each can be decided from files that both sides hold.
+'''
+cs = '''
+Podmínky z [tab:accept] se domlouvají při předání, dřív než příjemce uvidí jakýkoli výsledek. O každé lze rozhodnout ze souborů, které mají obě strany.
+'''
+[sections.table]
+caption = { en = "Conditions of a repetition and what breaks them", cs = "Podmínky opakování a co je poruší" }
+[sections.table.body]
+en = '''
+| Condition | Decided from | Broken when |
+|---|---|---|
+| Same steps | hashes of script, catalog and bodies | any hash differs |
+| Same permission | engagement file | the scope differs or has expired |
+| All steps worked | results of the calls | any exit code is not zero |
+| Same calls | log without time stamps | a line is missing, added or moved |
+'''
+cs = '''
+| Podmínka | Podle čeho se rozhodne | Kdy je porušená |
+|---|---|---|
+| Stejné kroky | otisky skriptu, katalogu a těl | některý otisk se liší |
+| Stejné svolení | soubor se zakázkou | rozsah je jiný nebo už neplatí |
+| Všechny kroky fungovaly | výsledky volání | některý návratový kód není nula |
+| Stejná volání | log bez časových razítek | řádek chybí, přebývá nebo je jinde |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the bound is worth.** A pipeline made of named calls can reach only what discovery found, which is the idea of [bounded automation](topic:bounded-automation). The bound limits the names. If a body starts an interpreter with an open argument, the pipeline inherits that freedom [@t1059], and so does anyone who may pass arguments to the call. Reviewing the script alone gives a false sense of completeness.
+
+**Where the manifest should live.** A manifest beside the script is convenient and is changed in the same commit as the recipe, which defeats its purpose if nobody reads the difference. We suggest that the receiver keep the last accepted manifest. An unexplained change then appears on the side that has to act on it.
+
+**Frequent change.** In a workspace that changes daily the check will fail daily, and people learn to ignore it. The remedy is to move the capabilities used in an engagement into a folder of their own with a slower rhythm.
+
+**Threats to validity.** The five kinds of drift were chosen by the author, so the counts in [tab:drift] describe this selection and not how often each kind occurs. The workspace has six capabilities and recipes of one line. Changes of tool versions were not tested. No signal in the table would notice them, because a recipe that calls a scanner keeps its text when the scanner is updated.
+'''
+cs = '''
+**Jakou cenu má omezení.** Pipeline složená z pojmenovaných volání dosáhne jen na to, co našlo objevování. To je myšlenka [omezené automatizace](topic:bounded-automation). Omezují se ale jména. Spouští-li tělo receptu interpret s volným argumentem, zdědí pipeline i tuto volnost [@t1059] a s ní každý, kdo smí volání předat argumenty. Kdo posoudí jen skript, získá falešný pocit úplnosti.
+
+**Kde má průvodní list být.** List uložený vedle skriptu je pohodlný, mění se ale ve stejném commitu jako recept. Když rozdíl nikdo nečte, ztrácí smysl. Doporučujeme, aby si poslední přijatý list nechával příjemce. Nevysvětlená změna se pak ukáže na straně, která podle ní má jednat.
+
+**Časté změny.** V pracovním prostoru, který se mění denně, bude kontrola denně selhávat a lidé si zvyknou ji přehlížet. Pomůže přesunout schopnosti používané v zakázce do vlastní složky, která se mění pomaleji.
+
+**Co ohrožuje platnost.** Pět druhů odchylek vybral autor, takže počty v [tab:drift] popisují tento výběr, a ne to, jak často který druh nastává. Pracovní prostor má šest schopností a recepty o jednom řádku. Změny verzí nástrojů jsme nezkoušeli. Žádný signál z tabulky by je nezachytil, protože recept, který volá skener, má po aktualizaci skeneru stále stejný text.
 '''
 
 [boundary]
 en = '''
-One rule keeps a shipped pipeline honest: no `sh()`. A pipeline that shells out is not bounded — it has the whole language of the shell, which is where living-off-the-land abuse lives [@gtfobins], and when the operator runs it locally with exec on it runs with the operator's own authority [@t1059]. Over HTTP the [exec gate](topic:exec-gate) disables `sh()` for an invoked pipeline anyway — the capability is invoked with an empty token, so exec is off — but a committed script that calls `sh()` is still an unbounded, latent privilege path on the operator's own box. So build pipelines from [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on named capabilities, keep `sh()` out of anything you commit or hand over, and the pipeline stays a reviewable, bounded artifact [@saltzer]. weapon runs and logs the pipeline; it does **not** vet the capabilities you invoke for safety — that is still the operator's judgement.
+The status of this case is *partial*. weapon discovers the capabilities, runs the pipeline, refuses a scan outside the engagement and writes the log. It does not compute the manifest, does not compare hashes before a run and does not store the results of the calls in the log. The author and the receiver do that with ordinary tools. weapon also does not judge whether a capability is safe: the danger marking is not enforced when a capability is invoked (finding F4), so step 4 cannot be delegated to it.
+
+The procedure is for authorized work. A manifest carries no permission: the receiver needs a valid engagement of their own, and a pipeline received from a colleague is no reason to touch a target. A pipeline started by name over HTTP or MCP has no access to the shell function, because it runs without the exec token. On the command line that depends on the configuration of the operator who starts it.
 '''
 cs = '''
-Jedno pravidlo udrží dodávanou pipeline poctivou: žádné `sh()`. Pipeline, která jde do shellu, není omezená — má celý jazyk shellu, kde žije zneužití typu living-off-the-land [@gtfobins], a když ji operátor spustí lokálně se zapnutým exec, běží s vlastní pravomocí operátora [@t1059]. Přes HTTP [brána exec](topic:exec-gate) `sh()` pro vyvolanou pipeline stejně vypne — schopnost se volá s prázdným tokenem, takže exec je vypnutý — ale commitnutý skript, který volá `sh()`, je pořád neomezená, latentní cesta k privilegiu na vlastním stroji operátora. Stavte tedy pipeliny z [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na pojmenovaných schopnostech, držte `sh()` mimo cokoli, co commitujete nebo předáváte, a pipeline zůstane přezkoumatelným, omezeným artefaktem [@saltzer]. weapon pipeline spouští a loguje; **neprověřuje** schopnosti, které voláte, na bezpečnost — to je stále úsudek operátora.
+Stav tohoto případu je *zčásti*. weapon objeví schopnosti, spustí pipeline, odmítne sken mimo zakázku a zapíše log. Průvodní list nepočítá, otisky před během neporovnává a výsledky volání do logu neukládá. To dělají autor a příjemce běžnými nástroji. weapon také neposuzuje, zda je schopnost bezpečná: označení nebezpečnosti se při volání nevynucuje (nález F4), takže čtvrtý krok na něj přenést nelze.
+
+Postup je určen pro povolenou práci. Průvodní list žádné svolení nenese. Příjemce potřebuje vlastní platnou zakázku a pipeline od kolegy není důvodem sahat na cíl. Pipeline spuštěná jménem přes HTTP nebo MCP nemá k funkci shellu přístup, protože běží bez tokenu exec. Na příkazové řádce to závisí na konfiguraci operátora, který ji spouští.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Repeatability is what separates an engagement from a demo. A recon sequence an operator improvised once is neither reviewable nor re-runnable; the same sequence written as a [Rhai pipeline](topic:rhai-pipelines) is both. weapon composes pipelines from the capabilities [discovery](topic:read-only-discovery) already found, invoked by name, so the script is bounded to the declared surface and legible as code. The one discipline that keeps it honest is to refuse `sh()` in anything committed: that function unbinds the pipeline to the whole shell, and over HTTP the [exec gate](topic:exec-gate) runs it with an empty token so `sh()` is off there regardless [@t1059]. This page shows the composition and names the trap.
-'''
-cs = '''
-Opakovatelnost je to, co odlišuje zakázku od dema. Recon sekvence, kterou operátor jednou zaimprovizoval, není ani přezkoumatelná, ani znovu spustitelná; tatáž sekvence napsaná jako [Rhai pipeline](topic:rhai-pipelines) je obojí. weapon skládá pipeliny ze schopností, které [objevování](topic:read-only-discovery) už našlo, volaných jménem, takže skript je omezený na deklarovaný povrch a čitelný jako kód. Jediná disciplína, která ho udrží poctivým, je odmítat `sh()` v čemkoli commitnutém: ta funkce odváže pipeline k celému shellu a přes HTTP ji [brána exec](topic:exec-gate) spustí s prázdným tokenem, takže `sh()` je tam stejně vypnuté [@t1059]. Tato stránka ukazuje skládání a pojmenovává past.
-'''
+A committed script preserves the order of a reconnaissance and leaves its content open. In the experiment a pipeline announced completion in four of five changed workspaces, among them one in which a step had failed. A handover becomes repeatable when the bodies behind the names are fixed by hash, the results are read, and the permission comes from the receiver.
 
-[[sections]]
-id = "history-to-artifact"
-title = { en = "From shell history to a committed artifact", cs = "Z historie shellu do commitnutého artefaktu" }
-[sections.text]
-en = '''
-A sequence typed into a shell is tacit knowledge: it lives in one person's terminal and dies there. Writing it as a [Rhai pipeline](topic:rhai-pipelines) makes it explicit — a file in the repo, versioned, reviewed before it runs, re-run identically by a teammate. The recon is no longer "what one operator did on a given afternoon" but a named script whose steps a reviewer can read and a client can be shown, which is the difference between an engagement that is defensible and one that is only remembered.
+Two additions to weapon would take over part of the work: a hash of the source file in each catalog entry, and the exit code of a call in the log. The first would make the catalog notice an edited recipe. The second would let a reviewer see from the log alone that a step had failed.
 '''
 cs = '''
-Sekvence napsaná do shellu je tiché vědění: žije v terminálu jednoho člověka a tam umírá. Zapsat ji jako [Rhai pipeline](topic:rhai-pipelines) ji učiní explicitní — soubor v repozitáři, verzovaný, přezkoumaný před spuštěním, kolegou spuštěný znovu totožně. Recon už není „to, co jeden operátor dělal jednoho odpoledne", ale pojmenovaný skript, jehož kroky si posuzovatel může přečíst a klientovi se dají ukázat, což je rozdíl mezi zakázkou obhajitelnou a zakázkou jen zapamatovanou.
-'''
+Uložený skript zachová pořadí průzkumu a jeho obsah nechává otevřený. V pokusu ohlásila pipeline dokončení ve čtyřech z pěti změněných pracovních prostorů, i v tom, kde jeden krok selhal. Předání je opakovatelné, když jsou těla za jmény upevněná otiskem, výsledky se čtou a svolení má příjemce vlastní.
 
-[[sections]]
-id = "invoke-dont-shell-out"
-title = { en = "Invoke the discovered, do not shell out", cs = "Volej objevené, nechoď do shellu" }
-[sections.text]
-en = '''
-A good pipeline calls [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) on capabilities the [registry](src:crates/weapon-core/src/registry.rs) holds — the recipes and scripts [discovery](topic:read-only-discovery) parsed from the workspace [@just]. That keeps it [bounded](topic:bounded-automation): it can call the declared surface and nothing else, so its reach is exactly the inventory, which is reviewable. The alternative — shelling out — trades that bound for the entire command interpreter [@t1059], and with it the living-off-the-land playbook [@gtfobins].
-'''
-cs = '''
-Dobrá pipeline volá [`invoke`](src:crates/weapon-core/src/rhai_engine.rs) na schopnostech, které drží [registr](src:crates/weapon-core/src/registry.rs) — receptech a skriptech, které [objevování](topic:read-only-discovery) rozparsovalo z workspace [@just]. To ji drží [omezenou](topic:bounded-automation): může volat deklarovaný povrch a nic jiného, takže její dosah je přesně inventář, který je přezkoumatelný. Alternativa — jít do shellu — vymění tu mez za celý interpret příkazů [@t1059] a s ním za living-off-the-land playbook [@gtfobins].
-'''
-
-[[sections]]
-id = "sh-stays-out"
-title = { en = "Why sh() stays out of shipped pipelines", cs = "Proč sh() zůstává mimo dodávané pipeliny" }
-[sections.text]
-en = '''
-`sh()` is available to a pipeline, and it is a trap for a handed-over artifact. A committed pipeline that calls `sh()` is unbounded — it reaches the whole shell, the living-off-the-land surface — and when the operator runs it locally with exec on it runs with the operator's own authority [@t1059]. Over HTTP a pipeline capability is invoked with an empty token, so the exec gate turns `sh()` off there; the risk that remains is the committed script itself, a latent privilege path on the box that runs it. Keep it out: a pipeline you commit or hand to a teammate should invoke named capabilities only, so what it can do is what the reviewer saw [@saltzer].
-'''
-cs = '''
-`sh()` je pipeline k dispozici a je to past pro předávaný artefakt. Commitnutá pipeline, která volá `sh()`, je neomezená — sáhne na celý shell, povrch living-off-the-land — a když ji operátor spustí lokálně se zapnutým exec, běží s vlastní pravomocí operátora [@t1059]. Přes HTTP se schopnost pipeline volá s prázdným tokenem, takže brána exec tam `sh()` vypne; riziko, které zůstává, je samotný commitnutý skript, latentní cesta k privilegiu na stroji, který ho spouští. Držte ji mimo: pipeline, kterou commitujete nebo předáváte kolegovi, by měla volat jen pojmenované schopnosti, aby to, co umí, bylo to, co posuzovatel viděl [@saltzer].
+Část práce by převzala dvě rozšíření weaponu: otisk zdrojového souboru u každé položky katalogu a návratový kód volání v logu. S prvním by katalog zachytil i upravený recept. Díky druhému by posuzovatel viděl selhání kroku přímo v logu.
 '''

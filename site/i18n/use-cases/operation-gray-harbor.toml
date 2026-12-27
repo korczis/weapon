@@ -1,6 +1,5 @@
-# Operations case — GRAY HARBOR. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "grey"
 audience = "dfir"
@@ -9,69 +8,319 @@ capabilities = []
 applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
 title = { en = "Attribution after an account takeover", cs = "Atribuce po převzetí účtu" }
-about = { en = "They wanted a name. We gave them everything the open world knew — and stopped exactly at the line, because that is what keeps a name usable in court.", cs = "Chtěli jméno. Dali jsme jim vše, co věděl otevřený svět — a zastavili se přesně na čáře, protože právě to udrží jméno použitelné u soudu." }
+about = { en = "How to secure a hijacked account, keep the evidence and weigh who may be behind it, using only the victim's own data and public sources.", cs = "Jak zabezpečit převzatý účet, uchovat důkazy a zvážit, kdo za tím může stát, jen z vlastních údajů oběti a z veřejných zdrojů." }
+keywords = { en = "account takeover, attribution, digital evidence, likelihood ratio, open sources", cs = "převzetí účtu, atribuce, digitální důkazy, věrohodnostní poměr, otevřené zdroje" }
+
+[abstract]
+en = '''
+The victim of an account takeover wants the account back and a name. The two aims compete: recovery overwrites traces, and the search for a name invites steps that are illegal or that ruin the evidence. This paper gives a protocol for an analyst who works for the victim. It fixes the order of preservation and recovery, limits the sources to the victim's own accounts and public information, and states which level of claim each kind of evidence can reach. The weight of the evidence is expressed as a likelihood ratio, with two corrections that informal reasoning tends to omit: traces with a common origin count once, and a trace that could have been planted has a bounded weight. In a constructed case the same four traces support a named person with a probability of 83 % when multiplied naively, 45 % once a duplicate is removed and 32 % once planting is considered. Only a lawful request to the providers can close the remaining gap.
+'''
+cs = '''
+Oběť převzetí účtu chce zpět účet a chce jméno. Oba cíle si konkurují: obnova přepisuje stopy a pátrání po jménu svádí ke krokům, které jsou nezákonné nebo důkazy znehodnotí. Text předkládá postup pro analytika, který pracuje pro oběť. Určuje pořadí zajištění a obnovy, omezuje zdroje na vlastní účty oběti a veřejné informace a říká, na kterou úroveň tvrzení který druh důkazu dosáhne. Váhu důkazů vyjadřuje věrohodnostním poměrem se dvěma opravami, které neformální úvaha obvykle vynechá: stopy se společným původem se počítají jednou a stopa, kterou mohl někdo podstrčit, má omezenou váhu. V sestaveném případu podporují tytéž čtyři stopy určitou osobu s pravděpodobností 83 % při prostém násobení, 45 % po vyřazení duplicity a 32 % po zohlednění možného podstrčení. Zbývající mezeru může uzavřít jen zákonná žádost poskytovatelům.
+'''
+
+[question]
+en = '''
+How far can the origin of an account takeover be established from the victim's own data and open sources alone, how should the strength of that conclusion be stated, and at which point must the matter pass to the police?
+'''
+cs = '''
+Jak daleko lze původ převzetí účtu určit jen z vlastních údajů oběti a z otevřených zdrojů, jak vyjádřit sílu takového závěru a ve které chvíli musí věc převzít policie?
+'''
+
+[[contributions]]
+en = "An order of work that preserves short-lived traces without delaying the recovery of the account ([fig:work])."
+cs = "Pořadí práce, které uchová krátkodobé stopy a nezdrží obnovu účtu ([fig:work])."
+[[contributions]]
+en = "A ladder from session to person that shows what each source supports and who alone can take the next step ([tab:ladder])."
+cs = "Žebřík od relace k osobě, který ukazuje, co který zdroj podpírá a kdo jediný může udělat další krok ([tab:ladder])."
+[[contributions]]
+en = "A rule for combining traces that limits the weight of anything an attacker could have planted ([eq:weight], [tab:example])."
+cs = "Pravidlo pro spojování stop, které omezuje váhu všeho, co mohl útočník podstrčit ([eq:weight], [tab:example])."
+
+[evidence]
+en = '''
+Published measurements of account hijacking, literature on attribution and forensic evaluation, the source code and proofs of weapon at the revision named above, and one constructed numerical example. No victim, suspect or real account is described. The paper is not legal advice.
+'''
+cs = '''
+Text stojí na publikovaných měřeních převzatých účtů, na literatuře o atribuci a hodnocení forenzních důkazů, na zdrojovém kódu a důkazech weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Nepopisuje žádnou oběť, podezřelého ani skutečný účet. Není právní radou.
+'''
 
 [situation]
 en = '''
-A victim of identity theft does not want a lecture; they want the bleeding stopped and an answer. The answer has value only if it is obtained lawfully, because an unlawfully obtained attribution is worthless to the police and dangerous to the victim.
+Account takeover is common. In a survey of 294 people, 30 % reported that someone had entered their e-mail or social network account without permission. The attackers were mostly unknown to the victims, but sometimes known [@aunt]. The harm is practical and emotional at once: messages in the victim's name, lost money, lost photographs, and the suspicion that it was somebody close.
+
+It is also fast. In a study at a large provider, attackers tried 20 % of planted decoy credentials within 30 minutes, and needed three minutes on average to judge what an account was worth [@hijack]. The victim usually notices later, when the password no longer works or friends start asking.
+
+Then comes the wish for a name. An analyst can do useful work here, because the victim's accounts hold real traces and public sources can put them in context. The same analyst can also do serious harm: by accusing the wrong person, by destroying evidence during the repair, or by entering a system that belongs to someone else. The protocol is written around these three failures.
 '''
 cs = '''
-Oběť krádeže identity nechce přednášku; chce zastavit krvácení a odpověď. Odpověď má cenu jen tehdy, je-li získána legálně, protože nezákonně získaná atribuce je pro policii bezcenná a pro oběť nebezpečná.
+Převzetí účtu je běžné. V průzkumu mezi 294 lidmi jich 30 % uvedlo, že jim někdo bez dovolení vstoupil do e-mailu nebo účtu na sociální síti. Útočníka oběti většinou neznaly, někdy ale ano [@aunt]. Škoda je praktická i citová: zprávy jménem oběti, ztracené peníze, ztracené fotografie a podezření, že to udělal někdo blízký.
+
+Je také rychlé. Ve studii u velkého poskytovatele vyzkoušeli útočníci 20 % nastražených údajů do 30 minut a na posouzení, jakou má účet cenu, jim v průměru stačily tři minuty [@hijack]. Oběť si toho obvykle všimne později, když heslo přestane platit nebo když se začnou ptát přátelé.
+
+Pak přijde touha znát jméno. Analytik tu může být užitečný, protože účty oběti obsahují skutečné stopy a veřejné zdroje je mohou zasadit do souvislostí. Tentýž analytik může i vážně uškodit: obviní nesprávného člověka, při opravě zničí důkazy nebo vstoupí do systému, který patří někomu jinému. Postup je napsaný tak, aby těmto třem selháním předešel.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-The victim regained control of their accounts and received an evidence package built to survive scrutiny. Attribution was handed to the authorities as the lawful instrument of consequence.
+**How accounts are lost.** Thomas et al. followed credentials from breaches, phishing kits and keyloggers and found that 7 to 25 % of the exposed passwords matched the victim's account at a large provider [@stolen-credentials]. Bursztein et al. describe hijacking done by hand: phishing as the main entry, a quick assessment, then fraud against the victim's contacts. Half of the recovered accounts in their sample were returned in less than 13 hours [@hijack]. Onaolapo et al. leaked credentials to 100 accounts of their own and watched for seven months. Some visitors tried to look like the legitimate user in order to avoid the provider's protection [@pwnd]. A login from the victim's own city is therefore weak evidence of a local attacker.
+
+**Attribution.** Rid and Buchanan treat attribution as the reduction of uncertainty on several levels and stress that its limits must be communicated [@rid]. Their subject is conflict between states, but the advice holds on a small scale as well.
+
+**Evaluation of evidence.** Forensic practice separates propositions about source, activity and offence [@hierarchy]. Kwan et al. use a Bayesian network to express how strongly digital traces support a hypothesis and make the reasoning traceable [@kwan]. Our rule is a small case of the same idea that can be calculated by hand. Linking an alias to a person is a record linkage problem, and the classical theory reserves a region for undecided pairs [@fellegi].
+
+**Collection and law.** RFC 3227 and NIST SP 800-86 describe how to collect and keep digital evidence [@rfc3227] [@sp86]. RFC 6302 explains why an address alone may not identify a subscriber: when many customers share one address, the source port and an exact time are needed as well [@rfc6302]. The European directive on attacks against information systems requires member states to punish intentional illegal access [@attacks-directive]. It makes no general exception for victims.
 '''
 cs = '''
-Oběť znovu získala kontrolu nad svými účty a obdržela důkazní balíček postavený tak, aby obstál při zkoumání. Atribuce byla předána úřadům jako zákonný nástroj důsledku.
+**Jak se o účty přichází.** Thomas a kol. sledovali údaje z úniků, phishingových sad a keyloggerů a zjistili, že 7 až 25 % vyzrazených hesel odpovídalo účtu oběti u velkého poskytovatele [@stolen-credentials]. Bursztein a kol. popisují ruční převzetí: hlavní cestou dovnitř je phishing, následuje rychlé posouzení a potom podvody na kontaktech oběti. Polovina vrácených účtů v jejich vzorku se k majiteli dostala za méně než 13 hodin [@hijack]. Onaolapo a kol. nechali uniknout údaje ke 100 vlastním účtům a sedm měsíců je sledovali. Někteří návštěvníci se snažili vypadat jako oprávněný uživatel, aby se vyhnuli ochraně poskytovatele [@pwnd]. Přihlášení z města oběti je proto jen slabým důkazem, že je útočník místní.
+
+**Atribuce.** Rid a Buchanan chápou atribuci jako snižování nejistoty na několika úrovních a zdůrazňují, že se mají sdělovat i její meze [@rid]. Píšou o střetech mezi státy, rada však platí i v malém.
+
+**Hodnocení důkazů.** Forenzní praxe odděluje výroky o původu, o činnosti a o trestném činu [@hierarchy]. Kwan a kol. vyjadřují bayesovskou sítí, jak silně digitální stopy podporují hypotézu, a činí úvahu dohledatelnou [@kwan]. Naše pravidlo je malým případem téže myšlenky, který se dá spočítat ručně. Přiřadit přezdívku k osobě je úloha párování záznamů a klasická teorie si pro nerozhodnuté dvojice ponechává zvláštní oblast [@fellegi].
+
+**Sběr a právo.** RFC 3227 a NIST SP 800-86 popisují, jak digitální důkazy sbírat a uchovávat [@rfc3227] [@sp86]. RFC 6302 vysvětluje, proč samotná adresa nemusí určit účastníka: sdílí-li jednu adresu mnoho zákazníků, je třeba znát i zdrojový port a přesný čas [@rfc6302]. Evropská směrnice o útocích na informační systémy ukládá členským státům trestat úmyslný neoprávněný přístup [@attacks-directive]. Obecnou výjimku pro oběti neobsahuje.
+'''
+
+[[sections]]
+id = "ladder"
+role = "model"
+title = { en = "From a session to a person", cs = "Od relace k osobě" }
+[sections.text]
+en = '''
+The attacker is anyone other than the account's owner who used it: a stranger who bought a password, an organised group, or a former partner who knew the answer to a security question. The analyst does not choose among them in advance. The victim's suspicion is recorded as information, with its reasons, and it is not used as the starting hypothesis.
+
+Attribution climbs the ladder of [tab:ladder]. Each rung is a separate claim. The victim's own data reaches the first and often the second. Public sources can suggest the third. The fourth, a person, needs records that only a provider holds and only a lawful request can obtain, and even those name a subscriber and not the hand on the keyboard.
+
+The last column marks the end of the analyst's mandate. The analyst may prepare the question for the police: which provider, which address, which port, which second. The analyst may not answer it by other means.
+'''
+cs = '''
+Útočníkem je kdokoli jiný než majitel účtu, kdo ho použil: cizí člověk, který koupil heslo, organizovaná skupina nebo bývalý partner, který znal odpověď na kontrolní otázku. Analytik mezi nimi předem nevybírá. Podezření oběti zapíše jako informaci i s důvody a nedělá z něj výchozí hypotézu.
+
+Atribuce stoupá po žebříku v [tab:ladder]. Každá příčka je samostatné tvrzení. Vlastní údaje oběti dosáhnou na první a často i na druhou. Veřejné zdroje mohou naznačit třetí. Čtvrtá, tedy osoba, vyžaduje záznamy, které má jen poskytovatel a které lze získat jen zákonnou žádostí. I ty určují účastníka služby, a ne ruku na klávesnici.
+
+Poslední sloupec označuje konec mandátu analytika. Analytik smí pro policii připravit otázku: který poskytovatel, která adresa, který port, která sekunda. Nesmí na ni odpovídat jinými prostředky.
+'''
+[sections.table]
+caption = { en = "The ladder of attribution: claim, lawful source and who takes the next step", cs = "Žebřík atribuce: tvrzení, zákonný zdroj a kdo dělá další krok" }
+[sections.table.body]
+en = '''
+| Rung | Claim | Source open to the analyst | Next step belongs to |
+|---|---|---|---|
+| Session | a foreign login took place at this time | login history of the victim's account | the victim, who confirms own logins |
+| Connection | it came through this network | address, port and device in the export | the network provider, on lawful request |
+| Alias | the same name or contact appears elsewhere | public pages, messages the victim received | the platform, on lawful request |
+| Person | this individual acted | none sufficient alone | police, prosecutor and court |
+'''
+cs = '''
+| Příčka | Tvrzení | Zdroj dostupný analytikovi | Další krok patří |
+|---|---|---|---|
+| Relace | v tuto dobu proběhlo cizí přihlášení | historie přihlášení k účtu oběti | oběti, která potvrdí vlastní přihlášení |
+| Připojení | přišlo přes tuto síť | adresa, port a zařízení v exportu | poskytovateli sítě na zákonnou žádost |
+| Přezdívka | totéž jméno nebo kontakt je i jinde | veřejné stránky, zprávy doručené oběti | platformě na zákonnou žádost |
+| Osoba | jednal tento člověk | žádný, který by sám stačil | policii, státnímu zástupci a soudu |
+'''
+
+[[sections]]
+id = "work"
+role = "method"
+title = { en = "Order of work", cs = "Pořadí práce" }
+[sections.text]
+en = '''
+The work follows [fig:work]. The victim is present or on the phone throughout, because the accounts are theirs and so are the decisions.
+
+1. **Mandate.** The victim proves ownership of the accounts and signs what the analyst may open and for how long. Danger comes first: if there are threats, blackmail or stalking, the police are called before anything else.
+2. **Stop the loss.** The bank is told at once if money or cards are involved. This step waits for nothing.
+3. **Preserve, briefly.** If a session is still open, the victim uses it to export the login history, the list of active sessions and devices, the recovery contacts and the forwarding rules, with full message headers for suspicious mail. The export takes minutes. If the attacker is active at that moment, recovery goes first and the export follows.
+4. **Recover.** From a clean device, the e-mail account comes first, because it resets the others. Then the password changes, foreign sessions are ended, recovery contacts and forwarding rules are corrected, and a second factor is added. Each change is noted with its time, so that it is not later mistaken for the attacker's.
+5. **Fix the record.** Every export receives a fingerprint, its source, the time zone and the name of the person who made it. The originals are set aside and analysis uses copies.
+6. **Timeline and context.** Events from all accounts are placed on one time axis in UTC. Aliases, addresses and domains from the victim's data are then looked up in public sources, without contacting anyone and without false profiles.
+7. **Evaluation and handover.** Each trace is assigned to a rung and weighed. The file goes to the victim, to counsel and to the police.
+
+weapon can keep the lookup and sorting steps in a [repeatable script](topic:rhai-pipelines) if the analyst has tools for them, and its [log](topic:audit-log) shows what the script started. An address found in the victim's data must not be scanned. A scan through weapon is refused unless the address lies [in the engagement file](src:crates/weapon-core/src/engagement.rs), and an attacker's address has no place there. The [scope gate](topic:scoped-recon) thus supports the rule. It does not replace it, since a scanner started outside weapon is not stopped.
+'''
+cs = '''
+Práce probíhá podle [fig:work]. Oběť je po celou dobu přítomná nebo na telefonu, protože účty jsou její a rozhodnutí také.
+
+1. **Mandát.** Oběť doloží, že jí účty patří, a podepíše, co smí analytik otevřít a na jak dlouho. Ohrožení má přednost: jde-li o výhrůžky, vydírání nebo pronásledování, volá se nejdřív policie.
+2. **Zastavit ztrátu.** Jsou-li ve hře peníze nebo karty, okamžitě se to oznámí bance. Tento krok na nic nečeká.
+3. **Krátce zajistit.** Je-li ještě otevřená relace, oběť z ní vyexportuje historii přihlášení, seznam aktivních relací a zařízení, kontakty pro obnovu a pravidla přeposílání, u podezřelé pošty i s úplnými hlavičkami. Export zabere minuty. Je-li útočník právě činný, má přednost obnova a export následuje po ní.
+4. **Obnovit.** Z čistého zařízení se začíná e-mailem, protože se přes něj obnovují ostatní účty. Potom se změní heslo, ukončí cizí relace, opraví kontakty pro obnovu a pravidla přeposílání a přidá druhý faktor. Každá změna se zapíše s časem, aby ji později nikdo nepovažoval za zásah útočníka.
+5. **Upevnit záznam.** Každý export dostane otisk, zdroj, časové pásmo a jméno toho, kdo ho pořídil. Originály se odloží a pracuje se s kopiemi.
+6. **Časová osa a souvislosti.** Události ze všech účtů se seřadí na jednu osu v UTC. Přezdívky, adresy a domény z údajů oběti se pak vyhledají ve veřejných zdrojích, aniž by analytik kohokoli kontaktoval nebo používal falešné profily.
+7. **Hodnocení a předání.** Každá stopa se přiřadí k příčce a zváží. Spis dostane oběť, právník a policie.
+
+Vyhledávání a třídění může weapon udržet v [opakovatelném skriptu](topic:rhai-pipelines), má-li na ně analytik nástroje, a jeho [auditní záznam](topic:audit-log) ukáže, co skript spustil. Adresa nalezená v údajích oběti se skenovat nesmí. Sken přes weapon se odmítne, pokud adresa neleží [v souboru zakázky](src:crates/weapon-core/src/engagement.rs), a adresa útočníka tam nemá co dělat. [Kontrola rozsahu](topic:scoped-recon) tak pravidlo podporuje. Nenahrazuje ho, protože skener spuštěný mimo weapon nezastaví.
+'''
+[sections.figure]
+caption = { en = "Order of work from the victim's mandate to the handover; the police may take over at any point", cs = "Pořadí práce od mandátu oběti po předání; policie může věc převzít kdykoli" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Victim's mandate", cs = "Mandát oběti" } },
+  { id = "loss", kind = "defense", label = { en = "Stop the loss", cs = "Zastavit ztrátu" } },
+  { id = "export", kind = "core", label = { en = "Brief export", cs = "Krátký export" } },
+  { id = "recover", kind = "defense", label = { en = "Recover accounts", cs = "Obnovit účty" } },
+  { id = "timeline", kind = "core", label = { en = "Timeline", cs = "Časová osa" } },
+  { id = "public", kind = "peer", label = { en = "Public sources", cs = "Veřejné zdroje" } },
+  { id = "weigh", kind = "core", label = { en = "Weighing", cs = "Vážení stop" } },
+  { id = "police", kind = "surface", label = { en = "Counsel, police", cs = "Právník, policie" } },
+]
+edges = [
+  ["mandate", "loss", "defense"],
+  ["loss", "export", "default"],
+  ["export", "recover", "defense"],
+  ["export", "timeline", "default"],
+  ["recover", "timeline", "default"],
+  ["public", "timeline", "peer"],
+  ["timeline", "weigh", "default"],
+  ["weigh", "police", "surface"],
+]
+
+[[sections]]
+id = "weight"
+role = "method"
+title = { en = "Weight of a trace", cs = "Váha stopy" }
+formula = "O = O₀ · ∏ L′ᵢ ,     L′ = 1 / (q + (1 − q) / L) ≤ 1 / q"
+[sections.text]
+en = '''
+The question for each trace is how much more likely it is if the named person did it than if somebody else did. That is the likelihood ratio *L*. Multiplying the prior odds *O*₀ by the ratios of independent traces gives the posterior odds *O* in [eq:weight].
+
+Two corrections are needed. The first concerns independence. A nickname on a forum and the same nickname in a copy of that forum are one trace. Before multiplying, the analyst writes the origin of each trace beside it and keeps one per origin.
+
+The second concerns deception. Let *q* be the probability that someone else would have planted this trace to point at the named person. Taking a real trace as certain if that person acted, the corrected ratio is *L*′. It can never exceed 1/*q*. With a one in ten chance of planting, no nickname, however rare, multiplies the odds by more than ten. Traces that an attacker cannot easily produce, such as a provider's own record, have a small *q* and may weigh more.
+
+weapon uses the same principle where it joins radio and network observations. A match of vendor and time gives a confidence of at most 25 out of 100, and it is [proven for the model](src:lean/Weapon/Correlation.lean) that a small time gap cannot lift the score above that limit. The [function itself](src:crates/weapon-core/src/correlation.rs) is not used for people or accounts.
+'''
+cs = '''
+U každé stopy se ptáme, o kolik je pravděpodobnější, pokud to udělala uvedená osoba, než pokud to udělal někdo jiný. To je věrohodnostní poměr *L*. Výchozí šance *O*₀ vynásobené poměry nezávislých stop dají výsledné šance *O* podle [eq:weight].
+
+Jsou potřeba dvě opravy. První se týká nezávislosti. Přezdívka na fóru a táž přezdívka v kopii téhož fóra jsou jedna stopa. Analytik proto před násobením zapíše ke každé stopě její původ a z každého původu ponechá jednu.
+
+Druhá se týká klamu. Nechť *q* je pravděpodobnost, že by tuto stopu někdo jiný podstrčil, aby ukazovala na uvedenou osobu. Považujeme-li skutečnou stopu za jistou v případě, že jednala tato osoba, je opravený poměr *L*′. Nikdy nepřekročí 1/*q*. Je-li pravděpodobnost podstrčení jedna ku deseti, nevynásobí šance víc než deseti ani sebevzácnější přezdívka. Stopy, které útočník snadno nevyrobí, třeba vlastní záznam poskytovatele, mají *q* malé a mohou vážit víc.
+
+Stejnou zásadu používá weapon tam, kde spojuje rádiová a síťová pozorování. Shoda výrobce a času dá jistotu nejvýše 25 ze 100 a [pro model je dokázáno](src:lean/Weapon/Correlation.lean), že ji nad tuto mez nezvedne ani malý časový odstup. [Samotná funkce](src:crates/weapon-core/src/correlation.rs) se pro lidi ani účty nepoužívá.
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Constructed example", cs = "Sestavený příklad" }
+[sections.text]
+en = '''
+The victim suspects an acquaintance. Before looking at the traces, the acquaintance is treated as one of 100 people who might have done it, so the prior probability is 1 %. Four traces are found, with constructed ratios: a login through the regional network the acquaintance uses (5), the acquaintance's nickname in a message from the attacker (8), the same nickname in a copy of a forum (6), and activity at hours when the acquaintance is usually online (2).
+
+[tab:example] shows three ways to combine them. Naive multiplication gives 480 and a probability of 82.9 %, which many readers would take for near certainty. The forum copy has the same origin as the nickname, and without it the product is 80 and the probability 44.7 %. With a chance of 10 % that the nickname was planted, its ratio falls from 8 to 4.7 and the probability to 32.2 %.
+
+The limit in [eq:weight] can be seen by making the nickname extremely rare, with a ratio of 1,000. The corrected ratio is then 9.9 and the probability 50.0 %. The missing certainty has to come from a different kind of source.
+
+The prior matters as well. If the acquaintance were one of ten candidates, the last row would read 83.9 %. A report must therefore state the prior and its reason beside the result.
+'''
+cs = '''
+Oběť podezírá známého. Než se podíváme na stopy, bereme ho jako jednoho ze 100 lidí, kteří to mohli udělat, výchozí pravděpodobnost je tedy 1 %. Najdou se čtyři stopy se sestavenými poměry: přihlášení přes regionální síť, kterou známý používá (5), jeho přezdívka ve zprávě od útočníka (8), táž přezdívka v kopii fóra (6) a činnost v hodinách, kdy bývá připojený (2).
+
+[tab:example] ukazuje tři způsoby, jak je spojit. Prosté násobení dá 480 a pravděpodobnost 82,9 %, kterou by mnozí čtenáři pokládali téměř za jistotu. Kopie fóra má týž původ jako přezdívka. Bez ní je součin 80 a pravděpodobnost 44,7 %. S 10% možností, že přezdívku někdo podstrčil, klesne její poměr z 8 na 4,7 a pravděpodobnost na 32,2 %.
+
+Mez v [eq:weight] je vidět, učiníme-li přezdívku krajně vzácnou, s poměrem 1 000. Opravený poměr je pak 9,9 a pravděpodobnost 50,0 %. Chybějící jistota musí přijít ze zdroje jiného druhu.
+
+Záleží i na výchozím předpokladu. Kdyby byl známý jedním z deseti možných, stálo by v posledním řádku 83,9 %. Zpráva proto musí vedle výsledku uvést výchozí pravděpodobnost i její důvod.
+'''
+[sections.table]
+caption = { en = "Three ways to combine the same constructed traces at a prior of 1 %", cs = "Tři způsoby, jak spojit tytéž sestavené stopy při výchozí pravděpodobnosti 1 %" }
+[sections.table.body]
+en = '''
+| Combination | Ratios used | Product | Probability |
+|---|---|---:|---:|
+| All four multiplied | 5 · 8 · 6 · 2 | 480.0 | 82.9 % |
+| One trace per origin | 5 · 8 · 2 | 80.0 | 44.7 % |
+| One per origin, planting considered | 5 · 4.7 · 2 | 47.1 | 32.2 % |
+'''
+cs = '''
+| Způsob spojení | Použité poměry | Součin | Pravděpodobnost |
+|---|---|---:|---:|
+| Všechny čtyři vynásobené | 5 × 8 × 6 × 2 | 480,0 | 82,9 % |
+| Jedna stopa z každého původu | 5 × 8 × 2 | 80,0 | 44,7 % |
+| Jedna z každého původu, možné podstrčení | 5 × 4,7 × 2 | 47,1 | 32,2 % |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "How the file is judged", cs = "Podle čeho se spis posuzuje" }
+[sections.text]
+en = '''
+A correct name is not a usable measure, since the truth may never be known. [tab:measures] therefore judges the file by properties that a second analyst can check. Repeatability is the strictest of them: the second analyst receives the exports and the list of public sources, without the conclusion, and builds the timeline again.
+'''
+cs = '''
+Správné jméno jako míra neposlouží, protože pravda se nemusí nikdy ukázat. [tab:measures] proto posuzuje spis podle vlastností, které může ověřit druhý analytik. Nejpřísnější je opakovatelnost: druhý analytik dostane exporty a seznam veřejných zdrojů, bez závěru, a sestaví časovou osu znovu.
+'''
+[sections.table]
+caption = { en = "Measures of the evidence file and their failure conditions", cs = "Míry důkazního spisu a jejich podmínky selhání" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The file fails when |
+|---|---|---|
+| Recovery | accounts under the victim's control after a week | a foreign session or rule is found again |
+| Integrity | exports with matching fingerprint / exports made | one does not match or has no origin |
+| Repeatability | events placed identically by both analysts / all events | a disputed event carries the conclusion |
+| Origin | traces with a stated origin / traces used | two traces of one origin are both counted |
+| Lawfulness | steps covered by the mandate or public access / all steps | any step is not covered |
+'''
+cs = '''
+| Míra | Definice | Spis neobstál, když |
+|---|---|---|
+| Obnova | účty, které má oběť po týdnu pod kontrolou | se znovu najde cizí relace nebo pravidlo |
+| Neporušenost | exporty se shodným otiskem / pořízené exporty | některý nesouhlasí nebo nemá uvedený původ |
+| Opakovatelnost | události zařazené oběma analytiky stejně / všechny události | na sporné události stojí závěr |
+| Původ | stopy s uvedeným původem / použité stopy | se započítají dvě stopy téhož původu |
+| Zákonnost | kroky kryté mandátem nebo veřejným přístupem / všechny kroky | některý krok krytý není |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**A probability is not an accusation.** The number in the last row of [tab:example] tells the police where to ask first. It must not be sent to the suspected person, to their employer or to a public forum. If it is wrong, the harm to that person is as real as the harm to the victim. The file therefore speaks of a candidate, states the alternatives and contains no verdict.
+
+**No step into the attacker's systems.** The temptation is strongest at the third rung, when an address or a control panel is known and a password may even be lying in the victim's mailbox. Entering would probably be an offence, it would alter the evidence, and it could hit another victim whose machine was misused. The same holds for sending the attacker a file that reports back. Where the case needs such measures, they belong to the police.
+
+**Time works against the file.** Providers delete logs after a period the victim does not control. An early report with exact times is worth more than a late one with a complete analysis, because the police can ask for data to be preserved while it exists. The handover may thus come before the evaluation is finished.
+
+**Threats to validity.** The ratios are judgements. Two analysts will assign different ones, and the file should show the result for the lowest and the highest defensible values. The model compares one named person with everyone else, so it answers poorly when several people acted together. Public sources age and get copied, which hides common origins. The corrections make the estimate more cautious. They do not make it right.
+'''
+cs = '''
+**Pravděpodobnost není obvinění.** Číslo v posledním řádku [tab:example] říká policii, kde se zeptat nejdřív. Nesmí se poslat podezřívanému, jeho zaměstnavateli ani na veřejné fórum. Je-li mylné, uškodí tomuto člověku stejně skutečně, jako útok uškodil oběti. Spis proto mluví o možné osobě, uvádí jiná vysvětlení a žádný verdikt neobsahuje.
+
+**Žádný krok do systémů útočníka.** Pokušení je největší na třetí příčce, když je známá adresa nebo ovládací panel a v poštovní schránce oběti možná leží i heslo. Takový vstup by byl pravděpodobně trestný, změnil by důkazy a mohl by zasáhnout další oběť, jejíž stroj někdo zneužil. Totéž platí o zaslání souboru, který by útočníka zpětně hlásil. Vyžaduje-li případ taková opatření, patří policii.
+
+**Čas pracuje proti spisu.** Poskytovatelé mažou logy po době, kterou oběť neovlivní. Včasné oznámení s přesnými časy má větší cenu než pozdní s úplným rozborem, protože policie může požádat o uchování dat, dokud existují. Předání tedy může přijít dřív, než hodnocení skončí.
+
+**Co ohrožuje platnost.** Poměry jsou úsudky. Dva analytici určí různé a spis má ukázat výsledek pro nejnižší i nejvyšší obhajitelné hodnoty. Model porovnává jednu osobu se všemi ostatními, takže špatně odpovídá tam, kde jednalo víc lidí společně. Veřejné zdroje stárnou a kopírují se, což zakrývá společný původ. Opravy činí odhad opatrnějším. Správným ho nedělají.
 '''
 
 [boundary]
 en = '''
-Authorization extended to the victim's own accounts and to public information, and no further. The scope gate makes the boundary explicit: the attacker's systems are never touched. Where attribution pointed at a live actor, the dossier went to counsel and law enforcement, not to a counter-intrusion.
+The mandate covers the victim's own accounts and devices and information open to everyone. It excludes entering any other account or system, testing found passwords, deceiving people to obtain data, buying stolen data, and scanning addresses connected with the attacker. Personal data about others is limited to what the question needs and is deleted when the purpose ends [@gdpr]. The police take over at once if there is danger to a person, blackmail or a child involved, and in every case when the next step needs a provider's records. A lawyer advises on the report, on claims for damages and on what may be said in public.
+
+The status of this case is *partial*. weapon does not recover accounts, read login histories, query breach collections or public registries, take forensic copies or calculate likelihood ratios. It can run the analyst's own tools in a fixed order, refuse a scan outside the engagement and record calls that it started. The refusal applies to scans that go through weapon. The log [omits refused commands](src:tests/lab-vectors.json), names no person and is not protected against later change, so it supports the analyst's notes and does not replace them.
 '''
 cs = '''
-Oprávnění se vztahovalo na vlastní účty oběti a na veřejné informace, a dál ne. Brána rozsahu činí hranici výslovnou: útočníkových systémů se nikdo nedotkne. Kde atribuce ukázala na živého aktéra, dosar šel k právníkovi a orgánům, ne k protiprůniku.
+Mandát zahrnuje vlastní účty a zařízení oběti a informace dostupné každému. Vylučuje vstup do jakéhokoli jiného účtu nebo systému, zkoušení nalezených hesel, získávání údajů lstí, nákup ukradených dat a skenování adres spojených s útočníkem. Osobní údaje o jiných lidech se omezují na to, co otázka vyžaduje, a po splnění účelu se mažou [@gdpr]. Policie přebírá věc okamžitě, je-li někdo ohrožen, jde-li o vydírání nebo týká-li se případ dítěte, a pokaždé, když další krok vyžaduje záznamy poskytovatele. Právník radí s oznámením, s nárokem na náhradu škody a s tím, co se smí říkat veřejně.
+
+Stav tohoto případu je *zčásti*. weapon neobnovuje účty, nečte historii přihlášení, neptá se sbírek úniků ani veřejných rejstříků, nepořizuje forenzní kopie a nepočítá věrohodnostní poměry. Umí spouštět vlastní nástroje analytika v pevném pořadí, odmítnout sken mimo zakázku a zaznamenat volání, která spustil. Odmítnutí se týká jen skenů, které jdou přes weapon. Log [neobsahuje odmítnuté příkazy](src:tests/lab-vectors.json), neuvádí osobu a není chráněný proti pozdější změně, takže poznámky analytika podpírá, ale nenahrazuje.
 '''
 
-[abstract]
+[outcome]
 en = '''
-An individual whose identity had been taken over across financial and social accounts retained the cell to establish how the compromise happened and who was behind it. Working from the victim's own authorized accounts and from open sources only, weapon reconstructed the compromise timeline and assembled an attribution dossier. The engagement is a grey case precisely because the temptation to pivot into the attacker's own infrastructure is constant; the discipline is to stop at the boundary of public and victim-owned data and hand the rest to counsel and law enforcement.
-'''
-cs = '''
-Jednotlivec, jehož identita byla převzata napříč finančními a sociálními účty, si najal jednotku, aby zjistila, jak ke kompromitaci došlo a kdo za ní stál. Výhradně z vlastních autorizovaných účtů oběti a z otevřených zdrojů weapon zrekonstruoval časovou osu kompromitace a sestavil atribuční dosar. Zakázka je šedý případ právě proto, že pokušení odrazit se do útočníkovy vlastní infrastruktury je neustálé; disciplína spočívá v zastavení na hranici veřejných dat a dat vlastněných obětí a předání zbytku právníkovi a orgánům činným v trestním řízení.
-'''
+An analyst working for the victim can return the accounts, secure the traces that would otherwise be lost, and describe the takeover as far as an alias. A person is beyond the reach of lawful private means, and the protocol says so at the start instead of discovering it at the end.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-The cell first secured and preserved the victim's accounts. weapon then correlated open-source signal — reused infrastructure, handles, breach appearances, timing — against the authorized evidence from the victim's own accounts to reconstruct how access was gained and to build a defensible attribution picture.
+The constructed case shows how quickly confidence grows from repeated and plantable traces: 83 % became 32 % after two corrections that need no new evidence. A useful next step would be a blind trial, in which several analysts evaluate the same prepared file with a known answer and their stated probabilities are compared with it.
 '''
 cs = '''
-Jednotka nejprve zabezpečila a zajistila účty oběti. weapon poté zkoreloval otevřené signály — opakovaně použitou infrastrukturu, přezdívky, výskyty v únicích, časování — s autorizovanými důkazy z vlastních účtů oběti, aby zrekonstruoval, jak byl přístup získán, a sestavil obhajitelný atribuční obraz.
-'''
+Analytik pracující pro oběť dokáže vrátit účty, zajistit stopy, které by jinak zanikly, a popsat převzetí až po přezdívku. Osoba leží mimo dosah zákonných soukromých prostředků a postup to říká na začátku, místo aby to zjistil na konci.
 
-[[sections]]
-id = "dossier"
-title = { en = "The attribution dossier", cs = "Atribuční spis" }
-[sections.text]
-en = '''
-The dossier assembled only what the open world and the victim's own authorized accounts already held: the sequence of the takeover, the reused credentials and session artifacts that linked the events, and the public handles and infrastructure the correlation pointed to. Each claim was tied to its source so that a reader — counsel, a platform, or law enforcement — could re-derive it, because an attribution that cannot be re-derived is an accusation, not evidence.
-'''
-cs = '''
-Spis sestavil jen to, co už držel otevřený svět a vlastní autorizované účty oběti: sled převzetí, znovupoužité přihlašovací údaje a stopy relací, které události spojily, a veřejné identifikátory a infrastrukturu, kam korelace ukazovala. Každé tvrzení bylo navázáno na svůj zdroj, aby je čtenář — právní zástupce, platforma nebo policie — mohl znovu odvodit, protože atribuce, kterou nelze znovu odvodit, je obvinění, ne důkaz.
-'''
-
-[[sections]]
-id = "line"
-title = { en = "The line we did not cross", cs = "Čára, kterou jsme nepřekročili" }
-[sections.text]
-en = '''
-The constant temptation in an attribution case is to pivot into the attacker's own infrastructure to confirm the last step. The cell does not. Reconnaissance stopped at the boundary of public and victim-owned data, and everything beyond it was handed to counsel and law enforcement, who hold the legal authority the cell does not. That restraint is not timidity; it is what keeps the resulting name admissible rather than tainted.
-'''
-cs = '''
-Stálým pokušením v atribučním případu je skočit do útočníkovy vlastní infrastruktury a potvrdit poslední krok. Jednotka to nedělá. Průzkum se zastavil na hranici veřejných a obětí vlastněných dat a vše za ní se předalo právnímu zástupci a policii, kteří mají zákonnou pravomoc, již jednotka nemá. Ta zdrženlivost není bázlivost; je to to, co udrží výsledné jméno přípustné, a ne znehodnocené.
+Sestavený případ ukazuje, jak rychle roste jistota z opakovaných stop a ze stop, které lze podstrčit: z 83 % se po dvou opravách, které nepotřebují žádný nový důkaz, stalo 32 %. Užitečným dalším krokem by byl slepý pokus, při němž by několik analytiků hodnotilo týž připravený spis se známou odpovědí a jejich pravděpodobnosti by se s ní porovnaly.
 '''
