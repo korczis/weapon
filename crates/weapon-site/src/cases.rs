@@ -354,7 +354,8 @@ mod tests {
              title = {{ en = \"Prove scope\", cs = \"Dokázat rozsah\" }}\n\
              about = {{ en = \"About en\", cs = \"O cs\" }}\n\
              [situation]\nen = \"A scan [@t1046].\"\ncs = \"Sken [@t1046].\"\n\
-             [outcome]\nen = \"Held [@saltzer].\"\ncs = \"Drží [@saltzer].\"\n\
+             [outcome]\nen = \"Held [@saltzer]. See [code](src:a.rs).\"\n\
+             cs = \"Drží [@saltzer]. Viz [kód](src:a.rs).\"\n\
              [boundary]\nen = \"It does recon only.\"\ncs = \"Jen recon.\"\n\
              [abstract]\nen = \"Short.\"\ncs = \"Krátce.\"\n{extra}\
              [[sections]]\nid = \"s\"\ntitle = {{ en = \"First\", cs = \"První\" }}\n\
