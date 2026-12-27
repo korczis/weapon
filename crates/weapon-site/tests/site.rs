@@ -177,6 +177,17 @@ fn caps() -> Value {
     ])
 }
 
+fn openapi() -> Value {
+    json!({
+        "openapi": "3.0.3",
+        "info": { "title": "weapon", "version": "0" },
+        "paths": {
+            "/invoke": { "post": { "summary": "Invoke a capability", "operationId": "invoke" } },
+            "/capabilities": { "get": { "summary": "List capabilities", "operationId": "capabilities" } }
+        }
+    })
+}
+
 fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> {
     let words = model::load(WORDS).unwrap();
     let about = model::load(about).unwrap();
@@ -184,8 +195,17 @@ fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> 
     let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
     let topics = topics::load(WORKS, &topics).unwrap();
     let cases = cases::load(WORKS, &BTreeSet::new(), &[], &[]).unwrap();
-    project::files(caps, &words, &about, &topics, &cases, "0123456789", "now")
-        .map(|f| f.into_iter().collect())
+    project::files(
+        caps,
+        &words,
+        &about,
+        &topics,
+        &cases,
+        &openapi(),
+        "0123456789",
+        "now",
+    )
+    .map(|f| f.into_iter().collect())
 }
 
 #[test]
@@ -201,6 +221,7 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "topics/_index",
         "topics/one",
         "topics/two",
+        "api/_index",
     ] {
         assert!(files.contains_key(&format!("content/{page}.md")), "{page}");
         assert!(
@@ -253,6 +274,24 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "{ld}"
     );
     assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
+
+    // The OpenAPI document is served verbatim, and the API page lists every operation by anchor.
+    let spec: Value = serde_json::from_str(&files["static/openapi.json"]).unwrap();
+    assert_eq!(spec["openapi"], "3.0.3");
+    assert!(spec["paths"]["/invoke"].is_object());
+    let api = &files["content/api/_index.cs.md"];
+    let front: toml::Table = api.trim_matches(['+', '\n']).parse().unwrap();
+    let ops = front["extra"]["ops"].as_array().unwrap();
+    assert_eq!(ops.len(), 2);
+    // Sorted by path: /capabilities (GET) before /invoke (POST).
+    assert_eq!(ops[0]["method"].as_str(), Some("GET"));
+    assert_eq!(ops[0]["path"].as_str(), Some("/capabilities"));
+    assert_eq!(ops[0]["anchor"].as_str(), Some("capabilities"));
+    assert_eq!(ops[1]["method"].as_str(), Some("POST"));
+    assert_eq!(ops[1]["anchor"].as_str(), Some("invoke"));
+    assert_eq!(ops[1]["summary"].as_str(), Some("Invoke a capability"));
+    let en: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
+    assert_eq!(en["api_url"], "/weapon/api/");
 }
 
 #[test]
@@ -451,6 +490,7 @@ fn temp(name: &str) -> PathBuf {
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
     std::fs::write(dir.join("caps.json"), caps().to_string()).unwrap();
+    std::fs::write(dir.join("openapi.json"), openapi().to_string()).unwrap();
     dir
 }
 
@@ -458,7 +498,15 @@ fn temp(name: &str) -> PathBuf {
 fn the_commands_write_the_data_and_judge_the_build() {
     let dir = temp("run");
     let (site, caps) = (dir.to_str().unwrap(), dir.join("caps.json"));
-    let data = ["data", caps.to_str().unwrap(), site, "abc", "now"];
+    let spec = dir.join("openapi.json");
+    let data = [
+        "data",
+        caps.to_str().unwrap(),
+        site,
+        "abc",
+        "now",
+        spec.to_str().unwrap(),
+    ];
     assert!(run(&data).unwrap().starts_with("site data: "));
     std::fs::write(dir.join("content/stale.md"), "").unwrap();
     run(&data).unwrap();
@@ -497,6 +545,9 @@ fn the_commands_write_the_data_and_judge_the_build() {
     std::fs::write(dir.join("i18n/references.toml"), "").unwrap();
     let said = run(&data).unwrap_err();
     assert!(said.contains("book is no known work"), "{said}");
+    std::fs::write(&spec, "no").unwrap();
+    assert!(run(&data).unwrap_err().contains("openapi.json"));
+    std::fs::write(&spec, openapi().to_string()).unwrap();
     std::fs::write(&caps, "no").unwrap();
     assert!(run(&data).unwrap_err().contains("caps.json"));
     std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
@@ -514,12 +565,14 @@ fn the_binary_answers_with_its_exit_code() {
     assert!(!help.status.success());
     assert!(String::from_utf8_lossy(&help.stderr).contains("usage"));
     let caps = dir.join("caps.json");
+    let spec = dir.join("openapi.json");
     let data = [
         "data",
         caps.to_str().unwrap(),
         dir.to_str().unwrap(),
         "abc",
         "now",
+        spec.to_str().unwrap(),
     ];
     assert!(run(&data).unwrap().status.success());
     std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();

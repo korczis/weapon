@@ -37,6 +37,7 @@
           </li>
           <li><a href="{{ d.topics_url }}" class="{{ item }}"{% if x.canonical == "https://korczis.github.io" ~ d.topics_url %} aria-current="page"{% endif %}>{{ d.topics.one }}</a></li>
           <li><a href="{{ d.list_url }}" class="{{ item }}"{% if x.canonical == "https://korczis.github.io" ~ d.list_url %} aria-current="page"{% endif %}>{{ d.capabilities.all }}</a></li>
+          <li><a href="{{ d.api_url }}" class="{{ item }}"{% if x.canonical == "https://korczis.github.io" ~ d.api_url %} aria-current="page"{% endif %}>{{ d.api.one }}</a></li>
           <li><a href="{{ d.repo }}" class="{{ item }}">{{ d.ui.source }}</a></li>
         </ul>
       </div>

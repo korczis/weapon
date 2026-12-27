@@ -46,6 +46,8 @@ struct Cli {
 enum Command {
     /// Print discovered capabilities as JSON and exit.
     Discover,
+    /// Print the OpenAPI document as JSON and exit.
+    Openapi,
     /// List capabilities as a table.
     List {
         /// Filter by substring over id/name/description.
@@ -173,6 +175,10 @@ async fn main() -> anyhow::Result<()> {
         Command::Discover => {
             let reg = Registry::discover(&cfg);
             println!("{}", serde_json::to_string_pretty(reg.all())?);
+        }
+        Command::Openapi => {
+            let doc = openapi::document(env!("CARGO_PKG_VERSION"));
+            println!("{}", serde_json::to_string_pretty(&doc)?);
         }
         Command::List { query } => {
             let reg = Registry::discover(&cfg);

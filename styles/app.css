@@ -93,6 +93,13 @@ main { counter-reset: part; }
   .case-art svg { width: 3.25rem; height: 3.25rem; }
   .case[data-band="dark"] .case-art { background-color: var(--color-brand-softer); }
   .case:hover .case-art { border-color: var(--color-default-medium); }
+
+  /* API method badge: the verb tints the chip's ground (derived from data-method, no colour-word
+     class); the ink stays the heading colour so every badge clears AA contrast. */
+  .method { background-color: var(--color-neutral-tertiary-medium); color: var(--color-heading); letter-spacing: 0.04em; }
+  .method[data-method="POST"] { background-color: var(--color-brand-subtle); }
+  .method[data-method="PUT"], .method[data-method="PATCH"] { background-color: var(--color-warning-subtle); }
+  .method[data-method="DELETE"] { background-color: var(--color-danger-subtle); }
 }
 
 /* Hero backdrop — sig-nihl: a faint diagonal hatch behind the hero, no raster asset,

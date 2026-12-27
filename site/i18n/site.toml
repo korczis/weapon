@@ -405,6 +405,12 @@ title = { en = "The gate explained", cs = "Podrobný výklad brány" }
 all = { en = "All capabilities", cs = "Všechny schopnosti" }
 chart = { en = "Capabilities by kind", cs = "Schopnosti podle druhu" }
 
+[api]
+one = { same = "API" }
+title = { en = "The HTTP API", cs = "HTTP API" }
+description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
+raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
+
 [list]
 # Capabilities that had a page once.
 gone = ["mcp-algoglyph"]
@@ -475,6 +481,8 @@ links = [
 [[footer]]
 title = { en = "For programs", cs = "Pro programy" }
 links = [
+  { href = "api/", label = { en = "API reference", cs = "Referenční API" } },
+  { href = "/openapi.json", label = { same = "openapi.json" } },
   { href = "/llms.txt", label = { same = "llms.txt" } },
   { href = "/data/capabilities.json", label = { same = "capabilities.json" } },
   { href = "/sitemap.xml", label = { same = "sitemap.xml" } },

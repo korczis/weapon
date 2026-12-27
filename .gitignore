@@ -26,6 +26,7 @@ capabilities.local.json
 /site/public/
 /site/static/data/
 /site/static/llms.txt
+/site/static/openapi.json
 /site/static/assets/site.css
 /site/static/assets/files/
 /site/static/assets/vendor/

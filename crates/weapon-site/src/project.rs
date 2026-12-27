@@ -19,12 +19,16 @@ const EDGES: [(&str, &str); 4] = [
 const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
 
 /// Every generated file, its path under the site directory first.
+// The one projection of every input the site is built from; grouping them into a struct would
+// only move the list without making it shorter.
+#[allow(clippy::too_many_arguments)]
 pub fn files(
     caps: &Value,
     words: &Words,
     about: &Words,
     topics: &Topics,
     cases: &Cases,
+    openapi: &Value,
     commit: &str,
     built_at: &str,
 ) -> Result<Vec<(String, String)>, String> {
@@ -33,6 +37,7 @@ pub fn files(
     explained(caps, &about.by_lang[0])?;
     let order = topics.order(&words.by_lang[0])?;
     let topic_ids = topics.ids();
+    let operations = api_operations(openapi)?;
     let mut out = Vec::new();
     let mut llms = String::from("# weapon\n");
     for (i, (lang, prefix)) in LANGS.iter().enumerate() {
@@ -67,6 +72,7 @@ pub fn files(
             "application.html",
             &applications,
         ));
+        out.push(site.api_page(&operations));
         out.push((
             format!("static/data/search.{lang}.json"),
             site.search(&entries, &kinds, &told, &use_cases, &applications),
@@ -78,6 +84,7 @@ pub fn files(
     let same: Vec<&str> = terms.chain(servers.map(|c| s(c, "name"))).collect();
     out.push(("data/same.json".into(), json!(same).to_string()));
     out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
+    out.push(("static/openapi.json".into(), pretty(openapi)));
     out.push((
         "static/data/build.json".into(),
         json!({ "commit": commit, "built_at": built_at }).to_string(),
@@ -199,6 +206,7 @@ impl Lang<'_> {
         all["topics_url"] = json!(self.url("topics/"));
         all["use_cases_url"] = json!(self.url("use-cases/"));
         all["applications_url"] = json!(self.url("applications/"));
+        all["api_url"] = json!(self.url("api/"));
         let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
         all["topics_list"] = topics.iter().map(short).collect();
         let brief = |e: &Value| {
@@ -402,6 +410,22 @@ impl Lang<'_> {
 
     /// A use case or application list and a page for each, with its neighbours and cross-links.
     /// `group` is the i18n group with the index title and description, `kind` the route segment.
+    /// The API reference: one page listing every OpenAPI operation, each with a stable anchor so
+    /// a topic or a capability can link to the exact endpoint it describes.
+    fn api_page(&self, operations: &[Value]) -> (String, String) {
+        let desc = summary(self.word("api", "description"));
+        self.page(
+            "api/_index",
+            "api.html",
+            "api/",
+            self.word("api", "title"),
+            &desc,
+            &[],
+            json!({ "ops": operations }),
+            json!([]),
+        )
+    }
+
     fn case_pages(
         &self,
         kind: &str,
@@ -644,6 +668,35 @@ fn slug(kind: &str) -> String {
 
 fn kind_path(kind: &str) -> String {
     format!("kind/{}/", slug(kind))
+}
+
+/// Every operation of the OpenAPI document, sorted by path then method, each with a stable anchor
+/// — its `operationId`, or a slug of the method and path — so a page links to the exact endpoint.
+fn api_operations(openapi: &Value) -> Result<Vec<Value>, String> {
+    let paths = openapi["paths"]
+        .as_object()
+        .ok_or("openapi: the document has no paths object")?;
+    const METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
+    let mut out = Vec::new();
+    for (path, item) in paths {
+        for method in METHODS {
+            let Some(op) = item.get(method).filter(|o| o.is_object()) else {
+                continue;
+            };
+            let fallback: String = format!("{method}-{path}")
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            let anchor = op["operationId"].as_str().unwrap_or(&fallback);
+            out.push(json!({
+                "method": method.to_uppercase(),
+                "path": path,
+                "summary": s(op, "summary"),
+                "anchor": anchor,
+            }));
+        }
+    }
+    Ok(out)
 }
 
 pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
