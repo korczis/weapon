@@ -53,3 +53,25 @@ weapon discovered and catalogued every capability the workspace exposed and proj
 cs = '''
 weapon objevil a zkatalogizoval každou schopnost, kterou prostředí vystavovalo, a promítl ji do jediné mapy. Emulační playbooky — průzkum, dosažitelnost přihlašovacích údajů, laterální pohyb — běžely jen proti aktivům, která klient vlastnil a zahrnul do rozsahu. Egress brána odmítla každou akci mířící mimo podepsaný rozsah, takže emulace mohla být agresivní, aniž by kdy opustila plot.
 '''
+
+[[sections]]
+id = "findings"
+title = { en = "What the coverage found", cs = "Co pokrytí našlo" }
+[sections.text]
+en = '''
+Across the first cycles the map held what no single operator had seen whole: build recipes that embedded long-lived tokens, internal services reachable from more workspaces than their owners believed, and binaries that had outlived the features that once justified them. Each was scored by how far an emulated adversary could travel from it. The few that opened a path toward the release signing key ranked first; the long tail of low-reach findings was deferred on the same evidence, so remediation effort followed blast radius rather than the order of discovery.
+'''
+cs = '''
+Napříč prvními cykly mapa držela to, co nikdo neviděl vcelku: build recepty se zadrátovanými dlouhověkými tokeny, interní služby dosažitelné z více prostředí, než jejich vlastníci věřili, a binárky, které přežily funkce, jež je kdysi odůvodňovaly. Každá byla ohodnocena podle toho, jak daleko se od ní emulovaný protivník dostal. Těch pár, které otevíraly cestu k podpisovému klíči vydání, stálo první; dlouhý chvost nálezů s malým dosahem se na stejném důkazu odložil, takže úsilí nápravy sledovalo dosah dopadu, ne pořadí objevení.
+'''
+
+[[sections]]
+id = "assurance"
+title = { en = "Standing self-assessment", cs = "Stálé sebehodnocení" }
+[sections.text]
+en = '''
+Because the control plane stayed instrumented between engagements, the client could re-run the scoped playbooks without the cell present and watch the derived attack-surface figure move. Coverage stopped being a date on a report and became a number the engineering organization owned: read beside each release, regressed against when a workspace drifted, and defensible to an auditor because every emulated action carried its authorization reference in the log. The engagement left a capability behind, not a document.
+'''
+cs = '''
+Protože řídicí rovina zůstala instrumentovaná i mezi zakázkami, klient mohl cílené playbooky spouštět bez přítomnosti jednotky a sledovat, jak se odvozené číslo plochy útoku hýbe. Pokrytí přestalo být datem ve zprávě a stalo se číslem, které inženýrská organizace vlastnila: četla ho vedle každého vydání, regredovala proti němu, když prostředí ujelo, a obhájila ho před auditorem, protože každá emulovaná akce nesla v logu odkaz na své oprávnění. Zakázka po sobě nechala schopnost, ne dokument.
+'''
