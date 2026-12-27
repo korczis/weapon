@@ -416,12 +416,24 @@ mod tests {
             "",
         );
         let said = load(WORKS, &topics(), &[("prove".into(), bad)], &[]).unwrap_err();
-        assert!(said.contains("prove: no boundary"), "{said}");
-        assert!(said.contains("status `nope`"), "{said}");
-        assert!(
-            said.contains("names applications `ghost`, which does not exist"),
-            "{said}"
-        );
+        assert!(said.contains("prove: no boundary"));
+        assert!(said.contains("status `nope`"));
+        assert!(said.contains("names applications `ghost`, which does not exist"));
+    }
+
+    #[test]
+    fn broken_references_are_refused() {
+        // The works file itself must parse before anything is checked against it.
+        let said = load("broken =", &topics(), &[], &[]).unwrap_err();
+        assert!(said.contains("i18n"));
+    }
+
+    #[test]
+    fn a_case_that_is_not_whole_is_refused() {
+        // A file that model::load itself rejects is named, not swallowed.
+        let bad = "title = { en = \"Only one language\" }".to_string();
+        let said = load(WORKS, &topics(), &[("half".into(), bad)], &[]).unwrap_err();
+        assert!(said.contains("half:"));
     }
 
     #[test]
@@ -430,21 +442,15 @@ mod tests {
         let ucs = [("prove".to_string(), use_case("\"pentest\"", ""))];
         let apps = [("pentest".to_string(), application(""))];
         let said = load(WORKS, &topics(), &ucs, &apps).unwrap_err();
-        assert!(
-            said.contains("`pentest` does not name it back in use_cases"),
-            "{said}"
-        );
+        assert!(said.contains("`pentest` does not name it back in use_cases"));
         // An unknown topic and an unknown work.
         let uc = use_case("\"pentest\"", "")
             .replace("topic:scoped-recon", "topic:ghost")
             .replace("[@t1046]", "[@ghostwork]");
         let apps = [("pentest".to_string(), application("\"prove\""))];
         let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
-        assert!(said.contains("ghost is no known work or topic"), "{said}");
-        assert!(
-            said.contains("ghostwork is no known work or topic"),
-            "{said}"
-        );
+        assert!(said.contains("ghost is no known work or topic"));
+        assert!(said.contains("ghostwork is no known work or topic"));
     }
 
     #[test]
@@ -452,6 +458,6 @@ mod tests {
         let uc = use_case("\"pentest\"", "").replace("cs = \"Sken [@t1046].\"", "cs = \"Sken.\"");
         let apps = [("pentest".to_string(), application("\"prove\""))];
         let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
-        assert!(said.contains("cite or link different things"), "{said}");
+        assert!(said.contains("cite or link different things"));
     }
 }

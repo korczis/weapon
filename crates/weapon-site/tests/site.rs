@@ -87,6 +87,87 @@ title = { en = "Start", cs = "Začátek" }
 text = { en = "Text.", cs = "Věta." }
 "#;
 
+const USE_CASE: &str = r#"
+category = "recon"
+audience = "dfir"
+status = "shipped"
+capabilities = []
+applications = ["engage"]
+title = { en = "Do the job", cs = "Udělat práci" }
+about = { en = "About the job here.", cs = "O práci tady." }
+[situation]
+en = "A host [@book]."
+cs = "Hostitel [@book]."
+[outcome]
+en = "See [one](topic:one) and [code](src:a.rs)."
+cs = "Viz [one](topic:one) a [kód](src:a.rs)."
+[boundary]
+en = "Recon only."
+cs = "Jen recon."
+[abstract]
+en = "Short."
+cs = "Krátce."
+[[sections]]
+id = "s"
+title = { en = "First", cs = "První" }
+[sections.text]
+en = "Text [@book]."
+cs = "Věta [@book]."
+"#;
+
+const USE_CASE2: &str = r#"
+category = "triage"
+audience = "blue-team"
+status = "research"
+capabilities = []
+applications = ["engage"]
+title = { en = "A later job", cs = "Pozdější práce" }
+about = { en = "The second use case.", cs = "Druhý případ užití." }
+[situation]
+en = "Later [@book]."
+cs = "Později [@book]."
+[outcome]
+en = "Done."
+cs = "Hotovo."
+[boundary]
+en = "Bounded."
+cs = "Ohraničené."
+[abstract]
+en = "Brief."
+cs = "Stručně."
+[[sections]]
+id = "s"
+title = { en = "Start", cs = "Začátek" }
+[sections.text]
+en = "More [@book]."
+cs = "Více [@book]."
+"#;
+
+const APPLICATION: &str = r#"
+status = "partial"
+use_cases = ["job", "later"]
+title = { en = "Engagement", cs = "Nasazení akce" }
+about = { en = "About the engagement.", cs = "O nasazení akce." }
+[context]
+en = "Context [@book]."
+cs = "Kontext [@book]."
+[fits]
+en = "Fits here."
+cs = "Hodí se sem."
+[does_not_fit]
+en = "No C2."
+cs = "Žádné C2."
+[abstract]
+en = "Short."
+cs = "Krátce."
+[[sections]]
+id = "s"
+title = { en = "First", cs = "První" }
+[sections.text]
+en = "Works [@book]."
+cs = "Funguje [@book]."
+"#;
+
 fn caps() -> Value {
     json!([
         { "id": "peer", "name": "peer", "kind": "mcp_server", "danger": "low", "source": "stdio://peer" },
@@ -361,6 +442,11 @@ fn temp(name: &str) -> PathBuf {
     std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/notes.txt"), "not a topic").unwrap();
+    std::fs::create_dir_all(dir.join("i18n/use-cases")).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), USE_CASE).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/later.toml"), USE_CASE2).unwrap();
+    std::fs::create_dir_all(dir.join("i18n/applications")).unwrap();
+    std::fs::write(dir.join("i18n/applications/engage.toml"), APPLICATION).unwrap();
     std::fs::write(dir.join("i18n/references.toml"), WORKS).unwrap();
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
@@ -395,6 +481,15 @@ fn the_commands_write_the_data_and_judge_the_build() {
         .contains("llms.txt: missing"));
     std::fs::write(dir.join("data/same.json"), "no").unwrap();
     assert!(run(&["check", site]).unwrap_err().contains("same.json"));
+
+    // A missing use-cases folder is tolerated as empty; then the applications that named those
+    // cases have a dangling cross-reference, and the build refuses it.
+    std::fs::remove_dir_all(dir.join("i18n/use-cases")).unwrap();
+    let said = run(&data).unwrap_err();
+    assert!(said.contains("does not exist"), "{said}");
+    std::fs::create_dir_all(dir.join("i18n/use-cases")).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/job.toml"), USE_CASE).unwrap();
+    std::fs::write(dir.join("i18n/use-cases/later.toml"), USE_CASE2).unwrap();
 
     std::fs::remove_dir_all(dir.join("data")).unwrap();
     std::fs::write(dir.join("data"), "a file in the way").unwrap();

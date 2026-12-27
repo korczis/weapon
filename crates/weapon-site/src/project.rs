@@ -718,24 +718,14 @@ mod tests {
         let about = "weapon indexes the capabilities a host already carries and models their use \
                      without ever running one to classify it, and records the surface as dated \
                      evidence bounded by a scope the operator can prove before anything runs";
-        assert!(
-            about.chars().count() > 170,
-            "fixture must exceed the window"
-        );
+        assert!(about.chars().count() > 170);
         let got = summary(about);
-        assert!(got.ends_with('…'), "{got}");
-        assert!(
-            (50..=170).contains(&got.chars().count()),
-            "{}",
-            got.chars().count()
-        );
+        assert!(got.ends_with('…'));
+        assert!((50..=170).contains(&got.chars().count()));
         // The ellipsis follows a whole word: drop it and the rest is a prefix of the original.
         let body = got.trim_end_matches('…');
-        assert!(
-            about.starts_with(body),
-            "cut must fall on a word boundary: {got}"
-        );
-        assert!(!body.ends_with(' '), "{got}");
+        assert!(about.starts_with(body));
+        assert!(!body.ends_with(' '));
     }
 
     #[test]
