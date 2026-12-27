@@ -24,10 +24,12 @@ if [ -z "${WEAPON_WAVEGLASS:-}" ]; then
     export RUSTUP_TOOLCHAIN="${WEAPON_WAVEGLASS_RUST:-stable}"
     cargo build --release --locked --manifest-path external/waveglass/native/server/Cargo.toml
     export WEAPON_WAVEGLASS="$root/external/waveglass/native/server/target/release/waveglass"
+    # Installed, it finds its data beside itself; built here, it has to be told.
+    export WAVEGLASS_ROOT="$root/external/waveglass"
     export WEAPON_WAVEGLASS_CONTRACT="$root/external/waveglass/server/mcp.json"
     cargo rustc --release --locked --manifest-path external/waveglass/native/survey/Cargo.toml \
         --lib --crate-type cdylib --target wasm32-unknown-unknown
-    export WEAPON_WAVEGLASS_SURVEY="$root/external/waveglass/native/survey/target/wasm32-unknown-unknown/release/survey.wasm"
+    export WEAPON_WAVEGLASS_SURVEY="$root/external/waveglass/native/survey/target/wasm32-unknown-unknown/release/waveglass_survey.wasm"
     unset RUSTUP_TOOLCHAIN
 fi
 : "${WEAPON_WAVEGLASS_CONTRACT:?names the server/mcp.json of that waveglass}"
