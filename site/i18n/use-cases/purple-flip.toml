@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "detection"
+audience = "blue-team"
+status = "partial"
+capabilities = []
+applications = ["purple-team-exercise", "security-research-teaching"]
+
+title = { en = "Run the attack and the catch as one exercise", cs = "Spustit útok i jeho zachycení jako jedno cvičení" }
+about = { en = "A purple-team exercise is honest only when the offensive move and the telemetry that catches it run back to back, on the same hosts, in one reproducible pass — and only when you keep the baseline that shows what the detection does to ordinary work.", cs = "Purple-team cvičení je poctivé, jen když se útočný krok a telemetrie, která ho zachytí, spustí hned za sebou, na týchž strojích, v jednom reprodukovatelném průchodu — a jen když udržíte baseline, který ukáže, co detekce dělá s běžnou prací." }
+
+[situation]
+en = '''
+A purple-team exercise drifts apart when the red move and the blue catch are run on different days, on different hosts, by different people reading different notes. The failure you guard against is a detection that is demonstrated against a script written to trip it and never against the honest work it will sit beside in production. You want the offensive pattern and the telemetry that catches it in one pass, and you want a baseline run of ordinary activity so you can see the false positives before they reach an analyst.
+'''
+cs = '''
+Purple-team cvičení se rozpadne, když se červený krok a modré zachycení spustí v různé dny, na různých strojích, různými lidmi čtoucími různé poznámky. Selhání, proti kterému se bráníte, je detekce předvedená proti skriptu napsanému tak, aby ji spustil, a nikdy proti poctivé práci, vedle které bude v produkci sedět. Chcete útočný vzor a telemetrii, která ho zachytí, v jednom průchodu a chcete baseline běh běžné aktivity, abyste viděli plané poplachy dřív, než dojdou k analytikovi.
+'''
+
+[outcome]
+en = '''
+You run the whole exercise as one script against the synthetic lab: a [Rhai pipeline](topic:rhai-pipelines) performs agent-style discovery and composition under [bounded automation](topic:bounded-automation), and the [detection step](topic:purple-team-detection) reads the signals it left. The flip is the lesson: the pipeline run lights up the parent-process signal because a server process started the tools, while a human typing [`just`](topic:command-line) in a terminal does not [@just]. Beside both you run a baseline of ordinary activity, so the exercise reports not only "the attack was caught" but "and here is what the rule did to honest work".
+'''
+cs = '''
+Celé cvičení spustíte jako jeden skript proti syntetické laboratoři: [pipeline v Rhai](topic:rhai-pipelines) provede discovery a kompozici ve stylu agenta pod [ohraničenou automatizací](topic:bounded-automation) a [detekční krok](topic:purple-team-detection) přečte signály, které zanechal. Ten obrat je poučením: běh pipeline rozsvítí signál rodičovského procesu, protože nástroje spustil proces serveru, kdežto člověk píšící [`just`](topic:command-line) v terminálu ne [@just]. Vedle obojího spustíte baseline běžné aktivity, takže cvičení neohlásí jen „útok byl zachycen", ale i „a tohle pravidlo udělalo s poctivou prací".
+'''
+
+[boundary]
+en = '''
+weapon does the offensive run and emits the telemetry; it is the red tooling and the source of the signals, run against a lab it owns. It does **not** contain, remediate or acquire evidence — the flip ends at "the move was visible", not at "the move was stopped". The detection half is the demo's step and a method, not a shipped SIEM pack, and it reads the [audit log](topic:audit-log), which is not fail-closed: a refused attempt leaves no line (finding F5). The parent-process signal matches honest build tools too, so the baseline is not optional garnish — it is how you learn the rule's cost before it costs an analyst. Authorized synthetic lab only.
+'''
+cs = '''
+weapon provede útočný běh a vydá telemetrii; je červeným nástrojem a zdrojem signálů, spuštěný proti laboratoři, kterou vlastní. **Nezadržuje**, nenápravuje ani nezískává důkazy — obrat končí u „krok byl vidět", ne u „krok byl zastaven". Detekční polovina je krok dema a metoda, ne dodaný SIEM balík, a čte [auditní log](topic:audit-log), který není fail-closed: odmítnutý pokus nezanechá řádek (nález F5). Signál rodičovského procesu vyhoví i poctivým sestavovacím nástrojům, takže baseline není volitelná ozdoba — je to způsob, jak poznáte cenu pravidla dřív, než bude stát analytika. Pouze autorizovaná syntetická laboratoř.
+'''
+
+[abstract]
+en = '''
+The credibility of a purple-team exercise comes from running both halves against the same reality. This page describes the back-to-back pass the demo ships: an offensive pipeline run, the detection that reads what it left, and a baseline of ordinary work in the same lab. The single sharpest result is the flip — a pipeline execution trips the parent-process detection that a hand-typed `just` invocation does not, because the discriminator is the caller, not the command. The exercise is written to be honest about its own cost: it does not claim the move was stopped, only that it was visible, and it reports the false positives the baseline turned up rather than hiding them.
+'''
+cs = '''
+Důvěryhodnost purple-team cvičení pochází z toho, že se obě poloviny spustí proti téže realitě. Tato stránka popisuje průchod hned za sebou, který dema dodává: útočný běh pipeline, detekci, která přečte, co zanechal, a baseline běžné práce v téže laboratoři. Nejostřejším výsledkem je obrat — vykonání pipeline spustí detekci rodičovského procesu, kterou ručně napsané volání `just` nespustí, protože rozlišovačem je volající, ne příkaz. Cvičení je napsané tak, aby bylo poctivé ke své vlastní ceně: netvrdí, že krok byl zastaven, jen že byl vidět, a hlásí plané poplachy, které baseline vynesl, místo aby je schovalo.
+'''
+
+[[sections]]
+id = "one-run"
+title = { en = "One run, both sides", cs = "Jeden běh, obě strany" }
+[sections.text]
+en = '''
+The exercise is a single pass over a disposable lab, so red and blue see the same hosts in the same state. The [end-to-end script](src:demo/e2e.sh) materializes the lab, runs an agent-style [recon pipeline](src:demo/pipelines/recon.rhai) that counts the capability surface and records it, and then runs the detection over the signals that pass left behind. Running it as one script removes the usual drift: there is no gap in which the environment changed between the attack and the hunt, and anyone can re-run the identical sequence. The automation that drives it is bounded on purpose — a depth and a window cap keep the composition finite [@just] — so the offensive half is a model you can reason about, not an open-ended agent.
+'''
+cs = '''
+Cvičení je jediný průchod přes jednorázovou laboratoř, takže červení i modří vidí tytéž stroje ve stejném stavu. [End-to-end skript](src:demo/e2e.sh) zhmotní laboratoř, spustí [recon pipeline](src:demo/pipelines/recon.rhai) ve stylu agenta, který spočítá povrch schopností a zaznamená ho, a pak nad signály, které průchod zanechal, spustí detekci. Spuštění jako jeden skript odstraní obvyklý rozjezd: není mezera, v níž by se prostředí mezi útokem a lovem změnilo, a kdokoli může spustit totožnou sekvenci znovu. Automatizace, která to řídí, je záměrně ohraničená — strop hloubky a okna drží kompozici konečnou [@just] — takže útočná polovina je model, o kterém lze uvažovat, ne agent bez konce.
+'''
+
+[[sections]]
+id = "the-flip"
+title = { en = "The flip: same program, different parent", cs = "Obrat: týž program, jiný rodič" }
+[sections.text]
+en = '''
+The result worth demonstrating is a contrast, not a single alert. Run the recon work twice: once by typing [`just`](topic:command-line) at a terminal, once through the pipeline driven by a server process. The command, the recipes and the files touched are the same. Only the parent differs, and the [detection probe](src:demo/detect/weapon-lotl.bt) fires on the second and not the first [@t1059]. That contrast is the exercise's teaching moment: it shows that the useful discriminator for an agent abusing your tools is who invoked them, because the agent controls the payload but not the shape of its own invocation. A defender leaves the room knowing which signal to build on and why the obvious one — the program name — would not have helped.
+'''
+cs = '''
+Výsledkem, který stojí za předvedení, je kontrast, ne jediný poplach. Spusťte recon práci dvakrát: jednou napsáním [`just`](topic:command-line) v terminálu, jednou přes pipeline řízenou procesem serveru. Příkaz, recepty i soubory, kterých se to dotkne, jsou stejné. Liší se jen rodič a [detekční sonda](src:demo/detect/weapon-lotl.bt) se spustí na druhém, ne na prvním [@t1059]. Ten kontrast je poučným okamžikem cvičení: ukazuje, že užitečným rozlišovačem pro agenta zneužívajícího vaše nástroje je ten, kdo je zavolal, protože agent ovládá payload, ale ne tvar svého vlastního volání. Obránce odchází s vědomím, na kterém signálu stavět a proč by ten zjevný — jméno programu — nepomohl.
+'''
+
+[[sections]]
+id = "baseline"
+title = { en = "Keep the baseline honest", cs = "Udržte baseline poctivý" }
+[sections.text]
+en = '''
+A flip that only fires on the attack proves nothing until you know what it does to the day's honest work. Run a baseline pass of ordinary developer activity — build tools spawning shells and node processes — and count how often the parent-process rule reports it. That rate is not noise to discard; it is the number that decides whether the alert is usable at all, because a rule that catches the attack and also flags routine builds drowns the analyst [@axelsson]. Record the baseline beside the catch in the exercise report, and pair it with the rarer signals from the [audit log](topic:audit-log) that bring the false-alarm rate down. The honest deliverable is a rule with both its hit on the attack and its cost on normal traffic written next to each other.
+'''
+cs = '''
+Obrat, který se spustí jen na útoku, nic nedokazuje, dokud nevíte, co dělá s poctivou prací dne. Spusťte baseline průchod běžné vývojářské aktivity — sestavovací nástroje spouštějící shelly a node procesy — a spočítejte, jak často ji pravidlo rodičovského procesu ohlásí. Ta míra není šum k zahození; je to číslo, které rozhoduje, zda je poplach vůbec použitelný, protože pravidlo, které zachytí útok a zároveň označí rutinní sestavení, analytika utopí [@axelsson]. Zaznamenejte baseline vedle zachycení v reportu cvičení a spárujte ho se vzácnějšími signály z [auditního logu](topic:audit-log), které míru planých poplachů srazí. Poctivým výstupem je pravidlo s jeho zásahem na útoku i jeho cenou na běžném provozu napsanými vedle sebe.
+'''

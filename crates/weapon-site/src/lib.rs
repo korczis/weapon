@@ -4,6 +4,7 @@
 //! reads; it refuses a word that lacks a language. `check` reads the built pages and refuses
 //! a site that is not whole in both. `scripts/site-build.sh` runs both around `zola build`.
 
+pub mod cases;
 pub mod check;
 pub mod html;
 pub mod look;
@@ -11,6 +12,7 @@ pub mod model;
 pub mod project;
 pub mod topics;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -43,11 +45,17 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         lang["proofs"] = proofs.into();
     }
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
-    let topics = topics::load(
-        &read(&site.join("i18n/references.toml"))?,
-        &texts(&site.join("i18n/topics"))?,
+    let references = read(&site.join("i18n/references.toml"))?;
+    let topic_texts = texts(&site.join("i18n/topics"))?;
+    let topic_ids: BTreeSet<String> = topic_texts.iter().map(|(id, _)| id.clone()).collect();
+    let topics = topics::load(&references, &topic_texts)?;
+    let cases = cases::load(
+        &references,
+        &topic_ids,
+        &maybe_texts(&site.join("i18n/use-cases"))?,
+        &maybe_texts(&site.join("i18n/applications"))?,
     )?;
-    let files = project::files(&caps, &words, &about, &topics, commit, built_at)?;
+    let files = project::files(&caps, &words, &about, &topics, &cases, commit, built_at)?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {
@@ -71,6 +79,16 @@ fn theorems(dir: &Path) -> Result<usize, String> {
         found += text.lines().filter(|l| l.starts_with("theorem ")).count();
     }
     Ok(found)
+}
+
+/// The TOML files of an optional folder, or nothing when the folder is not there: use cases and
+/// applications are content a site may carry or not, unlike the topics it must explain.
+fn maybe_texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
+    if dir.exists() {
+        texts(dir)
+    } else {
+        Ok(Vec::new())
+    }
 }
 
 /// The TOML files of a folder: the name without its ending, and the text.

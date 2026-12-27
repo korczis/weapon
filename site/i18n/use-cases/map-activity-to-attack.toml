@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "detection"
+audience = "blue-team"
+status = "partial"
+capabilities = []
+applications = ["purple-team-exercise", "detection-engineering-lab"]
+
+title = { en = "Map what weapon did to ATT&CK techniques", cs = "Namapovat, co weapon udělal, na techniky ATT&CK" }
+about = { en = "An exercise is only as useful as the coverage question it answers. weapon's recon and pipeline runs translate into technique-level ATT&CK coverage — discovery to execution to lateral movement — so a defender can ask which techniques their controls would notice, without being handed evasion tradecraft.", cs = "Cvičení je užitečné jen natolik, nakolik odpovídá na otázku pokrytí. Recon a pipeline běhy weaponu se přeloží do pokrytí ATT&CK na úrovni technik — od discovery přes execution po laterální pohyb — takže obránce se může ptát, které techniky by jeho opatření zaznamenala, aniž by dostal do ruky evasion tradecraft." }
+
+[situation]
+en = '''
+After an exercise, the question that matters is not "did one alert fire" but "which techniques would we have seen, and which would have passed unnoticed". The failure you guard against is a coverage gap you cannot name: a class of adversary behavior your telemetry is simply blind to, invisible until an incident finds it for you. You want what the tool actually did — on the wire and in the logs — translated into the vocabulary your detection program is organized around, so coverage becomes a list you can check rather than a feeling.
+'''
+cs = '''
+Po cvičení nezáleží na otázce „spustil se jeden poplach", ale „které techniky bychom viděli a které by prošly bez povšimnutí". Selhání, proti kterému se bráníte, je mezera v pokrytí, kterou neumíte pojmenovat: třída chování protivníka, ke které je vaše telemetrie prostě slepá, neviditelná, dokud ji za vás nenajde incident. Chcete to, co nástroj skutečně udělal — na drátě i v lozích — přeložené do slovníku, kolem kterého je váš detekční program uspořádán, aby se pokrytí stalo seznamem ke kontrole, ne pocitem.
+'''
+
+[outcome]
+en = '''
+You translate a run into technique-level coverage along a chain: file-source [discovery](topic:read-only-discovery) maps to T1083 and, where [scoped recon](topic:scoped-recon) touches the network, to T1046; [pipeline](topic:rhai-pipelines) invocation and the exec path map to execution under T1059; the capability index that reads a workspace's recipes is reconnaissance of a software-and-tool inventory in the sense of T1518. Lateral movement, command-and-control and exfiltration are named as the next links in the chain where weapon's [federation](topic:mcp-federation) and composition would sit. The output is a coverage list keyed to techniques, built from what the run observably did [@t1083].
+'''
+cs = '''
+Běh přeložíte do pokrytí na úrovni technik podél řetězce: [discovery](topic:read-only-discovery) ze souborových zdrojů se mapuje na T1083 a tam, kde se [scoped recon](topic:scoped-recon) dotkne sítě, na T1046; volání [pipeline](topic:rhai-pipelines) a cesta exec se mapují na execution pod T1059; index schopností, který čte recepty workspace, je průzkum inventáře softwaru a nástrojů ve smyslu T1518. Laterální pohyb, command-and-control a exfiltrace jsou pojmenované jako další články řetězce, kam by [federace](topic:mcp-federation) a kompozice weaponu patřily. Výstupem je seznam pokrytí klíčovaný podle technik, sestavený z toho, co běh pozorovatelně udělal [@t1083].
+'''
+
+[boundary]
+en = '''
+weapon does the activity and the technique-level mapping; it does **not** carry out the full chain. Lateral movement, C2 and exfiltration are named as technique classes, not performed — weapon does the discovery and can drive a scoped scan, but it does not itself take those post-exploitation steps, so the lateral link is drawn on the map, not walked. The map is deliberately technique-level and omits evasion tradecraft — it tells a defender which classes to cover, not how to slip past them. It is the paper's content and the demo's step, not a shipped ATT&CK-tagged rule pack, and it reads an [audit log](topic:audit-log) that is not fail-closed (finding F5). Authorized systems only; the living-off-the-land framing is a defender's map, deliberately short of a how-to [@lolbas].
+'''
+cs = '''
+weapon dělá aktivitu a mapování na úrovni technik; **neprovádí** celý řetězec. Laterální pohyb, C2 a exfiltrace jsou pojmenované jako třídy technik, ne provedené — weapon dělá discovery a umí řídit scoped sken, ale sám tyto kroky po exploitaci nepodniká, takže laterální článek je na mapě nakreslený, ne prošlapaný. Mapa je záměrně na úrovni technik a vynechává evasion tradecraft — řekne obránci, které třídy pokrýt, ne jak kolem nich proklouznout. Je to obsah paperu a krok dema, ne dodaný balík pravidel otagovaný ATT&CK, a čte [auditní log](topic:audit-log), který není fail-closed (nález F5). Pouze autorizované systémy; rámec living-off-the-land je obráncova mapa, záměrně bez návodu [@lolbas].
+'''
+
+[abstract]
+en = '''
+A coverage question needs a shared vocabulary, and ATT&CK is the one most detection programs already use. This page maps what a weapon run observably does onto techniques, so a defender can turn an exercise into a checkable coverage list. It walks the chain from discovery through execution to the lateral, C2 and exfiltration links, and it is careful about which links weapon performs and which it only names. The map stays at technique level on purpose: it is a defender's inventory of what to watch for, not a recipe for evading controls, and it leaves evasion tradecraft out. Coverage you can name is coverage you can fix; a gap you cannot name waits for an incident to name it.
+'''
+cs = '''
+Otázka pokrytí potřebuje sdílený slovník a ATT&CK je ten, který většina detekčních programů už používá. Tato stránka mapuje to, co běh weaponu pozorovatelně dělá, na techniky, aby obránce mohl proměnit cvičení v kontrolovatelný seznam pokrytí. Prochází řetězec od discovery přes execution po články laterálního pohybu, C2 a exfiltrace a je pečlivá v tom, které články weapon provádí a které jen pojmenuje. Mapa zůstává záměrně na úrovni technik: je to obráncův inventář toho, co hlídat, ne recept na obcházení opatření, a evasion tradecraft vynechává. Pokrytí, které umíte pojmenovat, je pokrytí, které umíte opravit; mezera, kterou pojmenovat neumíte, čeká, až ji pojmenuje incident.
+'''
+
+[[sections]]
+id = "the-chain"
+title = { en = "The chain weapon can walk", cs = "Řetězec, který weapon projde" }
+[sections.text]
+en = '''
+Start at the techniques the run demonstrably exercises. Reading a workspace's files to enumerate capabilities is file and directory discovery, T1083, and enumerating the installed recipes and binaries is software discovery in the sense of T1518 [@t1518]. Where a scan reaches the network, it is network service discovery, T1046 [@t1046]. Invoking a found recipe or running the exec path is execution through a command interpreter, T1059 [@t1059]. These are not analogies; they are what the [recon pipeline](src:demo/pipelines/recon.rhai) does when it counts the surface and records it. Mapping each observed action to its technique gives a defender the first, best-evidenced half of the chain, built from facts the run leaves behind rather than from a threat model on a slide.
+'''
+cs = '''
+Začněte u technik, které běh prokazatelně vykonává. Čtení souborů workspace k výčtu schopností je discovery souborů a adresářů, T1083, a výčet nainstalovaných receptů a binárek je discovery softwaru ve smyslu T1518 [@t1518]. Tam, kde sken dosáhne sítě, jde o discovery síťových služeb, T1046 [@t1046]. Volání nalezeného receptu nebo spuštění cesty exec je execution přes interpret příkazů, T1059 [@t1059]. Nejsou to analogie; je to to, co [recon pipeline](src:demo/pipelines/recon.rhai) dělá, když spočítá povrch a zaznamená ho. Mapování každé pozorované akce na její techniku dá obránci první, nejlépe doloženou polovinu řetězce, sestavenou z faktů, které běh zanechá, ne z threat modelu na slidu.
+'''
+
+[[sections]]
+id = "living-off-the-land"
+title = { en = "Living off the land, at technique level", cs = "Living off the land, na úrovni technik" }
+[sections.text]
+en = '''
+The defense-evasion story here is one technique class, stated plainly: an agent that uses the workspace's own trusted recipes and binaries leaves no new file to match, the living-off-the-land pattern defenders know from signed system tools [@lolbas]. The [pivot map](src:demo/pipelines/pivot-map.rhai) in the repository shows composition across discovered capabilities — the shape of how one reached capability leads to the next. We name the technique class so you know to cover it, and we stop there. How to make such abuse harder to notice is evasion tradecraft, and this map omits it on purpose: the goal is to raise the defender's coverage, not to hand anyone a quieter way in [@gtfobins].
+'''
+cs = '''
+Příběh defense-evasion je tu jedna třída technik, řečená jasně: agent, který používá vlastní důvěryhodné recepty a binárky workspace, nezanechá žádný nový soubor k rozpoznání, vzor living-off-the-land, který obránci znají z podepsaných systémových nástrojů [@lolbas]. [Pivot map](src:demo/pipelines/pivot-map.rhai) v repozitáři ukazuje kompozici napříč objevenými schopnostmi — tvar toho, jak jedna dosažená schopnost vede k další. Třídu techniky pojmenujeme, abyste věděli, že ji máte pokrýt, a tam skončíme. Jak takové zneužití ztížit k všimnutí, je evasion tradecraft, a tato mapa ho záměrně vynechává: cílem je zvednout obráncovo pokrytí, ne komukoli podat tišší cestu dovnitř [@gtfobins].
+'''
+
+[[sections]]
+id = "what-the-map-is-for"
+title = { en = "What the map is for, and is not", cs = "K čemu mapa je a k čemu ne" }
+[sections.text]
+en = '''
+Read the map as a coverage inventory with honest edges. The discovery and execution links are performed and therefore best evidenced. The lateral, C2 and exfiltration links are named as the techniques that would follow, because weapon performs the discovery and can drive a scoped scan [@masscan] but does not itself carry out lateral movement, C2 or exfiltration — the lateral step is drawn on the map, not driven on the wire. Keep the whole thing at technique level and resist filling cells with sub-technique tradecraft; the value to a defender is the question "which of these would we notice", and that question is answered by coverage, not by detail. The map is the paper's method and the demo's step, not a product that tags your alerts for you.
+'''
+cs = '''
+Čtěte mapu jako inventář pokrytí s poctivými okraji. Články discovery a execution jsou provedené, a tedy nejlépe doložené. Články laterálního pohybu, C2 a exfiltrace jsou pojmenované jako techniky, které by následovaly, protože weapon provádí discovery a umí řídit scoped sken [@masscan], ale sám neprovádí laterální pohyb, C2 ani exfiltraci — laterální krok je na mapě nakreslený, ne na drátě proveden. Držte celek na úrovni technik a odolejte plnění buněk tradecraftem dílčích technik; hodnotou pro obránce je otázka „kterého z nich bychom si všimli", a tu otázku zodpovídá pokrytí, ne detail. Mapa je metoda paperu a krok dema, ne produkt, který vám otaguje poplachy.
+'''

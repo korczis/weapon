@@ -1,0 +1,79 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id.
+# Structured fields (category, audience, status, capabilities, applications)
+# are plain strings/lists the site type resolves. boundary is REQUIRED and
+# states plainly what weapon does and does not do here.
+
+category = "assurance"
+audience = "research"
+status = "research"
+capabilities = []
+applications = ["detection-engineering-lab", "security-research-teaching"]
+
+title = { en = "Reproduce a finding on your own hardware", cs = "Zreprodukovat nález na vlastním železe" }
+about = { en = "A claim you cannot re-run is a claim you must take on trust. weapon's demo re-runs the exact recon and pipeline against a synthetic lab you generate, and gives back the same catalog, the same audit trail and the same detection signals — credential-free, from a crates.io-only offline build.", cs = "Tvrzení, které nemůžete spustit znovu, je tvrzení, které musíte vzít na důvěru. Dema weaponu znovu spustí přesně tentýž recon a pipeline proti syntetické laboratoři, kterou vygenerujete, a vrátí týž katalog, tutéž auditní stopu a tytéž detekční signály — bez přihlašovacích údajů, z offline buildu jen z crates.io." }
+
+[situation]
+en = '''
+A reviewer who cannot re-run a result has to believe it. The failure you guard against is the unreproducible finding: a screenshot, a number, a detection that worked once on a machine you will never see, with inputs nobody wrote down. For a security tool that claim is worse than useless, because it cannot be checked and so cannot be trusted. You want to run the exact sequence the author ran, on your own hardware, with no access to any real system or secret, and get the same artifacts back — or find out precisely where and why they differ.
+'''
+cs = '''
+Posuzovatel, který nemůže spustit výsledek znovu, mu musí věřit. Selhání, proti kterému se bráníte, je nereprodukovatelný nález: snímek obrazovky, číslo, detekce, která jednou fungovala na stroji, který nikdy neuvidíte, se vstupy, které si nikdo nezapsal. U bezpečnostního nástroje je takové tvrzení horší než zbytečné, protože ho nelze ověřit, a tedy mu nelze věřit. Chcete spustit přesně tu sekvenci, kterou spustil autor, na vlastním železe, bez přístupu k jakémukoli reálnému systému nebo tajemství, a dostat zpět tytéž artefakty — nebo přesně zjistit, kde a proč se liší.
+'''
+
+[outcome]
+en = '''
+You generate a disposable, synthetic lab, run the [recon and pipeline](topic:rhai-pipelines) pass over it, and compare three artifacts against the author's: the capability catalog that [discovery](topic:read-only-discovery) produces, the [audit log](topic:audit-log) lines the run appends, and the detection signals those lines and the process tree raise. Because the lab is generated from a script and the discovery is read-only and deterministic, the same inputs yield the same catalog and the same trail. The [Lean proofs](topic:proofs-and-measurements) check the same way — they are over the decision functions, so they re-verify on your machine, not on the author's word [@lean4].
+'''
+cs = '''
+Vygenerujete jednorázovou, syntetickou laboratoř, spustíte nad ní [recon a pipeline](topic:rhai-pipelines) průchod a porovnáte tři artefakty s autorovými: katalog schopností, který vytvoří [discovery](topic:read-only-discovery), řádky [auditního logu](topic:audit-log), které běh připojí, a detekční signály, které tyto řádky a strom procesů vyvolají. Protože laboratoř je vygenerovaná ze skriptu a discovery je read-only a deterministické, tytéž vstupy dají týž katalog a tutéž stopu. [Důkazy v Leanu](topic:proofs-and-measurements) se ověří stejně — jsou nad rozhodovacími funkcemi, takže se znovu ověří na vašem stroji, ne na autorovo slovo [@lean4].
+'''
+
+[boundary]
+en = '''
+weapon reproduces what it owns: the generated lab, the discovery, the audit trail, the proofs, and the detection step run against them. It does **not** reproduce a live network scan on the wire — the synthetic lab is offline and credential-free, so there is nothing on the wire to scan, and weapon's emission claim is over the emit path, not over a packet you capture [@masscan]. The detections you reproduce are the demo's step and a method, not a shipped rule pack, and the audit trail you compare records what ran, not what was refused (finding F5). What reproduces is strong — a deterministic catalog, a readable trail, and proofs that re-check — and it reproduces precisely because nothing here needs a real host, a real credential or network access.
+'''
+cs = '''
+weapon reprodukuje to, co vlastní: vygenerovanou laboratoř, discovery, auditní stopu, důkazy a detekční krok spuštěný proti nim. **Nereprodukuje** živý síťový sken na drátě — syntetická laboratoř je offline a bez přihlašovacích údajů, takže na drátě není co skenovat, a tvrzení weaponu o emisi je o cestě emise, ne o paketu, který zachytíte [@masscan]. Detekce, které zreprodukujete, jsou krok dema a metoda, ne dodaný balík pravidel, a auditní stopa, kterou porovnáváte, zaznamenává, co běželo, ne co bylo odmítnuto (nález F5). To, co se reprodukuje, je silné — deterministický katalog, čitelná stopa a důkazy, které se znovu ověří — a reprodukuje se právě proto, že tu nic nepotřebuje reálného hosta, reálný údaj ani přístup k síti.
+'''
+
+[abstract]
+en = '''
+Reproducibility is the difference between a research artifact and an anecdote. This page shows how to re-run weapon's recon and pipeline against a lab you generate yourself and get back the same catalog, audit trail and detections, with no credential and no reachable production system in the loop. It is specific about what reproduces exactly — the deterministic read-only discovery, the append-only trail, and the Lean proofs that re-verify — and what does not, namely a live scan on the wire, because the synthetic lab is offline and there is nothing on the wire to capture. The honest promise is not that everything the tool could ever do is reproducible, but that the evidence the demo offers is, on hardware the reviewer controls.
+'''
+cs = '''
+Reprodukovatelnost je rozdíl mezi výzkumným artefaktem a historkou. Tato stránka ukazuje, jak znovu spustit recon a pipeline weaponu proti laboratoři, kterou si sami vygenerujete, a dostat zpět týž katalog, auditní stopu a detekce, bez přihlašovacího údaje a bez dosažitelného produkčního systému ve smyčce. Je konkrétní v tom, co se reprodukuje přesně — deterministické read-only discovery, append-only stopa a důkazy v Leanu, které se znovu ověří — a co ne, totiž živý sken na drátě, protože syntetická laboratoř je offline a na drátě není co zachytit. Poctivým slibem není, že vše, co by nástroj kdy mohl dělat, je reprodukovatelné, ale že důkaz, který dema nabízí, reprodukovatelný je, na železe, které posuzovatel ovládá.
+'''
+
+[[sections]]
+id = "disposable-lab"
+title = { en = "A disposable, synthetic lab", cs = "Jednorázová, syntetická laboratoř" }
+[sections.text]
+en = '''
+Reproduction starts by generating the target, so the inputs are written down in a script rather than borrowed from a live system. The [lab generator](src:demo/gen-lab.sh) materializes a throwaway workspace whose recipes only echo what a real deploy, database or SSH action would do, and whose only secrets are inert canary strings — no real credentials, no real hosts, no third-party data. Because the author owns and can discard the lab, the finding is detached from any environment the reviewer lacks. This is the same construction the demo runs, and the point is that you build the ground truth yourself before you measure anything against it.
+'''
+cs = '''
+Reprodukce začíná vygenerováním cíle, takže vstupy jsou zapsané ve skriptu, ne vypůjčené z živého systému. [Generátor laboratoře](src:demo/gen-lab.sh) zhmotní jednorázový workspace, jehož recepty jen vypíší, co by reálná akce deploye, databáze nebo SSH udělala, a jehož jedinými tajemstvími jsou inertní kanárkové řetězce — žádné reálné údaje, žádní reální hosté, žádná data třetích stran. Protože autor laboratoř vlastní a může ji zahodit, je nález odpojený od jakéhokoli prostředí, které posuzovatel nemá. Je to táž konstrukce, kterou dema spouští, a pointa je, že si základní pravdu postavíte sami, než proti ní cokoli měříte.
+'''
+
+[[sections]]
+id = "same-inputs"
+title = { en = "Same inputs, same catalog and trail", cs = "Tytéž vstupy, týž katalog a stopa" }
+[sections.text]
+en = '''
+Run the [end-to-end sequence](src:demo/e2e.sh): discovery counts the capability surface, the [recon pipeline](src:demo/pipelines/recon.rhai) records what it found, and the [test harness](src:demo/tests/e2e.test.sh) asserts the expected catalog and trail. Discovery is read-only and parses the same files the same way, so it is deterministic: the same lab yields the same count and the same entries every time. The [audit log](topic:audit-log) is append-only and line-oriented, so two runs produce comparable records that differ only in their timestamps [@jsonl]. Compare your catalog and trail against the author's line by line; a difference is then a signal worth chasing — a changed input, a different platform — not noise you shrug off.
+'''
+cs = '''
+Spusťte [end-to-end sekvenci](src:demo/e2e.sh): discovery spočítá povrch schopností, [recon pipeline](src:demo/pipelines/recon.rhai) zaznamená, co našla, a [testovací harness](src:demo/tests/e2e.test.sh) ověří očekávaný katalog a stopu. Discovery je read-only a parsuje tytéž soubory stejně, takže je deterministické: táž laboratoř pokaždé dá týž počet a tytéž záznamy. [Auditní log](topic:audit-log) je append-only a řádkově orientovaný, takže dva běhy vytvoří porovnatelné záznamy lišící se jen časovými razítky [@jsonl]. Porovnejte svůj katalog a stopu s autorovými řádek po řádku; rozdíl je pak signál, který stojí za pronásledování — změněný vstup, jiná platforma — ne šum, nad kterým mávnete rukou.
+'''
+
+[[sections]]
+id = "offline-build"
+title = { en = "Build it offline from crates.io", cs = "Sestavit offline z crates.io" }
+[sections.text]
+en = '''
+Reproduction must not depend on a private mirror or a secret, so the build is credential-free and offline. The [Rust workspace](topic:rust-architecture) resolves its dependencies from the public registry alone and compiles without network access once the crates are vendored [@workspaces]. The Lean proofs re-check locally against the same decision functions, and any benchmark re-runs under its own harness so a timing claim is measured on your hardware, not quoted from the author's [@criterion]. The line-coverage gate passes at 100 % of lines outside two documented exemptions — the `main.rs` bootstrap and the `dlopen` FFI boundary — and benchmarks, and it runs on your checkout the same way it runs in CI. What you cannot reproduce from this build is a live packet on the wire, and the page says so rather than letting the offline build imply a capability v0.1 does not have.
+'''
+cs = '''
+Reprodukce nesmí záviset na soukromém zrcadle ani na tajemství, takže build je bez přihlašovacích údajů a offline. [Rust workspace](topic:rust-architecture) řeší své závislosti jen z veřejného registru a po navendorování crates se zkompiluje bez přístupu k síti [@workspaces]. Důkazy v Leanu se znovu ověří lokálně proti týmž rozhodovacím funkcím a každý benchmark se znovu spustí pod vlastním harnessem, takže tvrzení o časování se změří na vašem železe, ne cituje z autorova [@criterion]. Brána pokrytí řádků prochází na 100 % řádků mimo dvě zdokumentované výjimky — bootstrap v `main.rs` a hranici FFI `dlopen` — a benchmarky a běží na vašem checkoutu stejně, jako běží v CI. Co z tohoto buildu zreprodukovat nelze, je živý paket na drátě, a stránka to říká, místo aby nechala offline build naznačit schopnost, kterou v0.1 nemá.
+'''

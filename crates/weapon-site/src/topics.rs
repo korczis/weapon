@@ -79,6 +79,11 @@ impl Topics {
     }
 
     /// The topics in the order the landing first names them, its index of papers before the rest.
+    /// Every topic id, sorted, for a cross-link that is not on a landing tile.
+    pub fn ids(&self) -> Vec<String> {
+        self.all.keys().cloned().collect()
+    }
+
     pub fn order(&self, words: &Value) -> Result<Vec<String>, String> {
         let mut out: Vec<String> = Vec::new();
         let mut faults = Vec::new();
@@ -187,7 +192,7 @@ impl Topics {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Mark {
+pub(crate) enum Mark {
     Cite,
     Topic,
     Source,
@@ -212,12 +217,12 @@ fn after(text: &str, start: &str, end: char) -> Vec<String> {
         .collect()
 }
 
-fn cites(text: &str) -> Vec<String> {
+pub(crate) fn cites(text: &str) -> Vec<String> {
     after(text, "[@", ']')
 }
 
 /// What a text cites and links, sorted, so that word order may differ between languages.
-fn marks(text: &str) -> Vec<(Mark, String)> {
+pub(crate) fn marks(text: &str) -> Vec<(Mark, String)> {
     let mut out = Vec::new();
     out.extend(cites(text).into_iter().map(|v| (Mark::Cite, v)));
     let links = [("](topic:", Mark::Topic), ("](src:", Mark::Source)];
