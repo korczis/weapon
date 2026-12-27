@@ -1,0 +1,66 @@
+# Operations case — THREAT MODEL — COERCION AS A SERVICE. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "dark"
+audience = "research"
+status = "research"
+capabilities = []
+applications = ["security-research-teaching"]
+
+title = { en = "Networked extortion, selection to laundering", cs = "Síťové vydírání od výběru po praní" }
+about = { en = "The darkest work is understanding the person doing it well enough to take their leverage away. We model the coercion cold, and we answer it in the light.", cs = "Nejtemnější práce je pochopit toho, kdo ji dělá, dost dobře na to, abychom mu vzali páku. Nátlak modelujeme chladně a odpovídáme na něj na světle." }
+
+[situation]
+en = '''
+To extract repeated payment or compliance by making the cost of refusal — exposure, humiliation, loss — feel certain and imminent. The product sold is not information; it is fear, maintained over time.
+'''
+cs = '''
+Vymáhat opakovanou platbu nebo povolnost tím, že náklady odmítnutí — odhalení, ponížení, ztráta — působí jistě a bezprostředně. Prodávaným produktem není informace; je to strach, udržovaný v čase.
+'''
+
+[outcome]
+en = '''
+weapon maps and reduces the victim's exposure surface so they become hard to select, preserves every artifact to evidentiary standard, and supports lawful disruption of the payment rails through platforms, financial institutions and law enforcement. The coercion is answered by removing its leverage and its revenue, not by paying it.
+'''
+cs = '''
+weapon mapuje a zmenšuje plochu expozice oběti, aby byla těžko vybíratelná, zajišťuje každý artefakt na důkazní úroveň a podporuje zákonné narušení platebních cest skrze platformy, finanční instituce a orgány činné v trestním řízení. Na nátlak se odpovídá odebráním jeho páky a příjmu, ne jeho placením.
+'''
+
+[boundary]
+en = '''
+Coercion-as-a-service is dissected here to be dismantled. weapon does not threaten, dox, or pressure anyone; the model names the two points where the scheme is fragile so a defender — or a victim's representative under mandate — can collapse it. Every extortion engagement the cell takes is defensive, on behalf of the target, and reported to counsel.
+'''
+cs = '''
+Vydírání jako službu tu rozebíráme proto, abychom je rozložili. weapon nikomu nevyhrožuje, nikoho nedoxuje ani netlačí; model pojmenuje dvě místa, kde je schéma křehké, aby je obránce — nebo zástupce oběti pod mandátem — mohl zhroutit. Každá zakázka na vydírání, kterou jednotka bere, je obranná, jménem cíle, a hlášená právnímu zástupci.
+'''
+
+[abstract]
+en = '''
+This threat model decomposes networked online extortion — the operations behind sextortion, data-ransom and reputational coercion — from the defender's position. The adversary selects targets through open-source reconnaissance, acquires or fabricates compromising material, escalates pressure through calibrated psychological leverage, and launders the proceeds. The model treats coercion as an engineered process with identifiable inputs, and it maps the two places that process is most vulnerable: the exposure that makes a target selectable, and the laundering that makes the crime pay.
+'''
+cs = '''
+Tento model hrozby rozebírá síťové online vydírání — operace za sextortion, datovým výkupným a reputačním nátlakem — z pozice obránce. Protivník vybírá cíle průzkumem z otevřených zdrojů, získává nebo vyrábí kompromitující materiál, eskaluje tlak kalibrovanou psychologickou pákou a pere výnosy. Model pojímá nátlak jako inženýrský proces s identifikovatelnými vstupy a mapuje dvě místa, kde je ten proces nejzranitelnější: expozici, která činí cíl vybíratelným, a praní peněz, které zločin činí výnosným.
+'''
+
+[[sections]]
+id = "process"
+title = { en = "Process", cs = "Proces" }
+[sections.text]
+en = '''
+Target selection from open-source exposure; acquisition or fabrication of leverage; escalation through calibrated pressure and deadlines; and laundering of proceeds through mule accounts and mixing. Pressure is engineered, not spontaneous, which is precisely why it can be answered methodically rather than emotionally.
+'''
+cs = '''
+Výběr cíle z otevřené expozice; získání nebo výroba páky; eskalace kalibrovaným tlakem a termíny; a praní výnosů přes mezoúčty a míchání. Tlak je vyinženýrovaný, ne spontánní, což je přesně důvod, proč na něj lze odpovídat metodicky, ne emocionálně.
+'''
+
+[[sections]]
+id = "the-two-vulnerable-points"
+title = { en = "The two vulnerable points", cs = "Dva zranitelné body" }
+[sections.text]
+en = '''
+Selection depends on a target being findable and exposed; shrink the exposure and the target leaves the adversary's addressable set. Laundering depends on usable financial rails; map and report them and the operation stops paying. Both are defender-addressable without touching the adversary's systems.
+'''
+cs = '''
+Výběr závisí na tom, že cíl je nalezitelný a exponovaný; zmenšete expozici a cíl opustí adresovatelnou množinu protivníka. Praní závisí na použitelných finančních cestách; zmapujte je a nahlaste a operace přestane vydělávat. Oba body jsou řešitelné obráncem, aniž by se dotkl systémů protivníka.
+'''

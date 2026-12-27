@@ -1,0 +1,55 @@
+# Operations case — LIGHTHOUSE. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "white"
+audience = "assurance"
+status = "partial"
+capabilities = []
+applications = ["authorized-external-pentest"]
+
+title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
+about = { en = "Due diligence was three weeks out. We found what the other side's investigators would find — first, and quietly.", cs = "Due diligence bylo za tři týdny. Našli jsme to, co by našli vyšetřovatelé druhé strany — první a potichu." }
+
+[situation]
+en = '''
+Investors and acquirers run their own technical diligence. A company that does not first see itself through an attacker's eyes negotiates from a position it cannot assess, and discovers its exposure in someone else's report.
+'''
+cs = '''
+Investoři a kupci si dělají vlastní technickou prověrku. Firma, která se nejprve nepodívá na sebe očima útočníka, vyjednává z pozice, kterou neumí ohodnotit, a svou expozici objeví v cizí zprávě.
+'''
+
+[outcome]
+en = '''
+The client entered diligence with its own exposure already closed or disclosed on its terms. The exposure model was handed over as a living artifact for continuous monitoring.
+'''
+cs = '''
+Klient vstoupil do prověrky s vlastní expozicí už uzavřenou nebo odhalenou za svých podmínek. Model expozice byl předán jako živý artefakt pro průběžné sledování.
+'''
+
+[boundary]
+en = '''
+The mandate covered only assets the client owned or controlled and only publicly available information. No credential recovered from a breach corpus was ever used to authenticate; exposure was proven by correlation, not by intrusion.
+'''
+cs = '''
+Mandát pokrýval jen aktiva, která klient vlastnil či ovládal, a jen veřejně dostupné informace. Žádný údaj získaný z korpusu úniků nebyl použit k přihlášení; expozice byla doložena korelací, ne průnikem.
+'''
+
+[abstract]
+en = '''
+Ahead of a funding round, a mid-market company commissioned a full audit of its own external exposure. The cell used weapon's OSINT surface to enumerate the company's public footprint — leaked credentials in known breach corpora, forgotten internet-facing services, shadow IT, and misconfigured developer artifacts — correlate the findings into a single ranked exposure model, and hand back a remediation plan. All reconnaissance was restricted to the client's own assets and to open sources; nothing probed a third party.
+'''
+cs = '''
+Před investičním kolem si středně velká firma objednala kompletní audit své vnější expozice. Jednotka použila OSINT rovinu nástroje weapon k vyjmenování veřejné stopy firmy — uniklé přihlašovací údaje ve známých korpusech úniků, zapomenuté služby na internetu, shadow IT a chybně nakonfigurované vývojářské artefakty — nálezy zkorelovala do jediného seřazeného modelu expozice a předala plán nápravy. Veškerý průzkum se omezil na vlastní aktiva klienta a na otevřené zdroje; nic nezkoumalo třetí stranu.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+weapon aggregated open-source signal about the client: credential appearances in breach data, exposed services and subdomains, leaked keys and build artifacts. Findings were correlated and de-duplicated into a single model and ranked by exploitability and blast radius, so remediation effort followed risk rather than noise.
+'''
+cs = '''
+weapon agregoval otevřené signály o klientovi: výskyty údajů v únikových datech, vystavené služby a subdomény, uniklé klíče a build artefakty. Nálezy byly zkorelovány a deduplikovány do jediného modelu a seřazeny podle zneužitelnosti a dosahu dopadu, aby úsilí nápravy sledovalo riziko, ne šum.
+'''

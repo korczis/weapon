@@ -3,7 +3,7 @@
 # use_cases lists the use-cases this application composes (bidirectional).
 
 status = "partial"
-use_cases = ["purple-flip", "derive-detections-from-recon", "map-activity-to-attack"]
+use_cases = ["purple-flip", "derive-detections-from-recon", "map-activity-to-attack", "operation-clean-room"]
 
 title = { en = "Purple-team exercise on an authorized lab", cs = "Purple-team cvičení na autorizované laboratoři" }
 about = { en = "A team runs adversary emulation on a lab it owns, offense and the detection it should produce kept as one reproducible artifact. weapon composes the post-foothold recon on a dev endpoint and maps it to ATT&CK — and it says what 'detection' means here and does not.", cs = "Tým provádí emulaci protivníka na laboratoři, kterou vlastní, přičemž ofenzivu a detekci, kterou má vyprodukovat, drží jako jeden reprodukovatelný artefakt. weapon skládá recon po získání opory na vývojářském endpointu a mapuje jej na ATT&CK — a říká, co zde 'detekce' znamená a co ne." }

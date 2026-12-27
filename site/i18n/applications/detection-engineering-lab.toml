@@ -3,7 +3,7 @@
 # use_cases lists the use-cases this application composes (bidirectional).
 
 status = "partial"
-use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding"]
+use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding", "operation-faraday"]
 
 title = { en = "Detection-engineering lab for living-off-the-land", cs = "Laboratoř detekčního inženýrství pro living-off-the-land" }
 about = { en = "A detection team builds signature-independent coverage for an adversary who abuses the team's own just, cargo and scripts, where there is no foreign binary to hash. weapon indexes exactly those capabilities and models their use — and it does not ship the rules; it shows the method.", cs = "Detekční tým staví na signatuře nezávislé pokrytí pro protivníka, který zneužívá vlastní just, cargo a skripty týmu, kde není žádná cizí binárka k zahashování. weapon indexuje přesně tyto schopnosti a modeluje jejich použití — a nedodává pravidla; ukazuje metodu." }
