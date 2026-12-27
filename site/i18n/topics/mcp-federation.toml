@@ -59,12 +59,12 @@ title = { en = "What a hint is worth", cs = "Jakou váhu má nápověda" }
 en = '''
 A hint is a statement by the server about itself. A dishonest or careless server can call a destructive tool read-only, and weapon would let it run. The annotation is thus useful against accidents and useless against a malicious neighbour; whom to federate with remains the operator's decision.
 
-The operator can correct a server in one direction. An entry in `effects` raises what the server says, and speaks for a tool about which the server is silent. It never lowers a statement, so a slip in the configuration cannot open a scanner. No name of a tool is written in weapon's code: a scanner that nobody has heard of is closed in the same way as masscan.
+The operator can correct a server in one direction. An entry in `effects` raises what the server says, and speaks for a tool about which the server is silent. It never lowers a statement, so a slip in the configuration cannot open a scanner. No list of dangerous tools is written in weapon's code: a scanner that nobody has heard of is closed in the same way as masscan.
 '''
 cs = '''
 Nápověda je výrok serveru o sobě samém. Nepoctivý nebo nedbalý server může ničící nástroj označit za pouze čtoucí a weapon by ho nechal proběhnout. Anotace tedy pomáhá proti nehodám a nepomáhá proti zlému sousedovi. S kým se propojit, zůstává na rozhodnutí správce.
 
-Správce může server opravit jedním směrem. Záznam v `effects` zpřísní, co server tvrdí, a doplní ho tam, kde mlčí. Výrok serveru nikdy nezmírní, takže překlep v konfiguraci skener neotevře. V kódu weapon není zapsané jméno žádného nástroje: skener, o kterém nikdo neslyšel, je zavřený stejně jako masscan.
+Správce může server opravit jedním směrem. Záznam v `effects` zpřísní, co server tvrdí, a doplní ho tam, kde mlčí. Výrok serveru nikdy nezmírní, takže překlep v konfiguraci skener neotevře. V kódu weapon není žádný seznam nebezpečných nástrojů: skener, o kterém nikdo neslyšel, je zavřený stejně jako masscan.
 '''
 [[sections]]
 id = "client"
@@ -78,7 +78,7 @@ The client treats the other side as a possible fault:
 - the token comes from an environment variable, and the configuration holds only that variable's name;
 - each call has a time limit, 60 seconds unless the entry says otherwise.
 
-Every permitted call is written to the [audit log](topic:audit-log) before it is sent.
+Every permitted call is written to the [audit log](topic:audit-log) before it is sent. If the log cannot be written, the call is not sent.
 '''
 cs = '''
 Klient počítá s tím, že druhá strana může selhat:
@@ -88,5 +88,5 @@ Klient počítá s tím, že druhá strana může selhat:
 - token bere z proměnné prostředí a v konfiguraci je jen název té proměnné;
 - každé volání má časový limit, 60 sekund, pokud záznam neurčí jinak.
 
-Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log).
+Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log). Když zapsat nejde, volání se neodešle.
 '''

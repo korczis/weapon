@@ -109,6 +109,7 @@ fn bench_permit(c: &mut Criterion) {
         offline: true,
     };
     let plan = Planned {
+        transmits: true,
         ranges: action.targets.clone(),
         ports: action.ports.clone(),
         rate: action.rate as f64,

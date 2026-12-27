@@ -35,8 +35,9 @@ systems or ones you are contracted to test.
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
   client agreed to, and until when; no request can bring its own. weapon compares the scanner's
   plan with it before the start and the job with the plan after it, cancels on a difference, and
-  starts nothing it cannot log. What a federated tool does is read from its server's contract, and
-  the ordinary path refuses every tool that may reach the network. The decision is proven on a
+  starts nothing it cannot log. A script of yours that runs a scanner
+  by itself is outside this path. What a federated tool does is read from its server's contract, and
+  the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
   model (`lean/Weapon/Egress.lean`).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
@@ -147,8 +148,8 @@ MCP, and its source is pinned as a git submodule under `external/`:
 | [`external/majordomus`](https://github.com/korczis/prismatic-majordomus) | supervisory control layer (several GB of history) |
 
 A submodule is a pinned source, not a connection: configure the running server under
-`[[federation]]` in `weapon.toml`. Federated endpoints are listed today; `weapon` does not
-call their tools yet.
+`[[federation]]` in `weapon.toml`; `weapon tools` and `weapon call` then use its tools
+([how](docs/federation.md)).
 
 Fetch only the submodules you need:
 

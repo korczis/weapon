@@ -17,6 +17,8 @@ use wasmi::{Engine, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuild
 
 /// The longest answer that is read.
 const MAX_ANSWER: usize = 16 * 1024 * 1024;
+/// The most entries of its table of functions. The table is outside `memory_mib`.
+const MAX_TABLE: usize = 100_000;
 
 /// One `[[library]]` of the configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +108,10 @@ impl Library {
         }
         let limits = StoreLimitsBuilder::new()
             .memory_size(entry.memory_mib.saturating_mul(1024 * 1024))
+            .memories(1)
+            .tables(1)
+            .table_elements(MAX_TABLE)
+            .instances(1)
             .build();
         let mut store = Store::new(&engine, limits);
         store.limiter(|limits| limits);
@@ -292,6 +298,13 @@ mod tests {
         }
         let bare = b"\0asm\x01\0\0\0";
         assert!(refused(&entry(bare), bare).contains("no memory"));
+        // Memory taken past `memory_mib`: a table of 268 million entries, then two memories.
+        let table = b"\0asm\x01\0\0\0\x04\x08\x01\x70\0\x80\x80\x80\x80\x01";
+        let twice = b"\0asm\x01\0\0\0\x05\x05\x02\0\x01\0\x01";
+        for greedy in [&table[..], &twice[..]] {
+            let why = refused(&entry(greedy), greedy);
+            assert!(why.contains("limit") || why.contains("many"), "{why}");
+        }
         assert!(Library::open(&entry(&bytes))
             .err()
             .unwrap()

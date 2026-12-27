@@ -89,7 +89,8 @@ impl AppState {
             return Err("orchestrate mode is disabled".into());
         }
         self.audit
-            .record("invoke", caller, json!({ "id": id, "args": args }));
+            .write("invoke", caller, json!({ "id": id, "args": args }))
+            .map_err(message)?;
         let reg = self.registry().await;
 
         // A Rhai pipeline capability runs its script through the engine rather
@@ -167,7 +168,8 @@ impl AppState {
             return Err("invalid or missing exec token".into());
         }
         self.audit
-            .record("exec", caller, json!({ "command": command }));
+            .write("exec", caller, json!({ "command": command }))
+            .map_err(message)?;
         let root = self.cfg.root.clone();
         let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root))
             .await

@@ -57,6 +57,8 @@ pub struct Planned {
     pub ranges: Vec<String>,
     pub ports: String,
     pub rate: f64,
+    /// Whether it will send anything.
+    pub transmits: bool,
     pub fingerprint: String,
 }
 
@@ -208,6 +210,9 @@ impl Permit {
     /// Whether what the scanner says it will do is what was permitted. The scanner's own words
     /// are read, so a target that is understood differently there is found here.
     pub fn covers(&self, plan: &Planned) -> Result<(), String> {
+        if self.action.offline && plan.transmits {
+            return Err("the scanner would transmit, and `offline` was asked for".into());
+        }
         let scope = &self.scope.request().ranges;
         let planned = ranges(&plan.ranges)?;
         let flat =
@@ -349,10 +354,20 @@ mod tests {
             ranges: ranges.iter().map(|r| r.to_string()).collect(),
             ports: ports.into(),
             rate,
+            transmits: true,
             fingerprint: "f".into(),
         };
         let good = ["192.0.2.2-192.0.2.7", "192.0.2.16/28"];
         permit.covers(&plan(&good, "80,443", 100.0)).unwrap();
+        let quiet = Action {
+            offline: true,
+            ..action()
+        };
+        let quiet = engagement().permit(quiet, at(NOW)).unwrap();
+        let mut said = plan(&good, "80,443", 100.0);
+        assert!(quiet.covers(&said).unwrap_err().contains("would transmit"));
+        said.transmits = false;
+        quiet.covers(&said).unwrap();
         for (plan, wanted) in [
             (plan(&[], "80", 1.0), "no target"),
             (plan(&["192.0.2.0/23"], "80", 1.0), "more than was asked"),
