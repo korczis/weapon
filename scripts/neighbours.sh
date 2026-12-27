@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# weapon against the real masscan and the real waveglass (crates/weapon/tests/neighbours.rs).
+# weapon against the real neighbours: masscan and waveglass (crates/weapon/tests/neighbours.rs)
+# and majordomus (crates/weapon/tests/majordomus.rs).
 #
-# A program is taken from WEAPON_MASSCAND and WEAPON_WAVEGLASS, else built from the pinned
-# submodule under external/. A missing one is an error, never a skip. Nothing is transmitted.
+# A program is taken from WEAPON_MASSCAND, WEAPON_WAVEGLASS and WEAPON_MAJORDOMUS, else built from
+# the pinned submodule under external/ (masscan, waveglass) or installed as a pinned release
+# (majordomus). A missing one is an error, never a skip. Nothing is transmitted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -35,4 +37,36 @@ fi
 : "${WEAPON_WAVEGLASS_CONTRACT:?names the server/mcp.json of that waveglass}"
 : "${WEAPON_WAVEGLASS_SURVEY:?names its survey.wasm}"
 
+if [ -z "${WEAPON_MAJORDOMUS:-}" ]; then
+    # The released binary, pinned to a version; the installer verifies its published SHA-256.
+    # Building prismatic-majordomus from source is too heavy for CI, so the release is taken.
+    mj_ver="${WEAPON_MAJORDOMUS_VERSION:-1.5.1}"
+    mj_home="$root/external/.majordomus"
+    if [ ! -x "$mj_home/bin/majordomus" ]; then
+        curl -fsSL https://majordomus.dev/install.sh \
+            | sh -s -- --version "$mj_ver" --install-dir "$mj_home/bin" --prefix "$mj_home/versions"
+    fi
+    export WEAPON_MAJORDOMUS="$mj_home/bin/majordomus"
+fi
+: "${WEAPON_MAJORDOMUS:?names a majordomus binary (install it or set the variable)}"
+
+if [ -z "${WEAPON_ALGOGLYPH_LAB:-}" ]; then
+    source_of algoglyph
+    # algoglyph has no toolchain pin, so its lab builds under weapon's pinned Rust (rust-toolchain
+    # .toml). The CI runner installs the wasm target only for stable, so make sure weapon's
+    # toolchain has it too; harmless when it already does (and skipped without rustup, e.g. asdf).
+    command -v rustup >/dev/null 2>&1 && rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+    # algoglyph's lab: the capability runtime as a no-imports wasm module (memory capped at 1 GiB).
+    # LTO is off here: this is a test fixture, not a shipped artifact, and the lab's own release
+    # LTO turns a few-minute build into a ~34-minute one that overruns CI. The module is otherwise
+    # the same, and the test asserts a value, not a size.
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+        cargo rustc --release --locked --manifest-path external/algoglyph/crates/algoglyph-lab/Cargo.toml \
+        --lib --crate-type cdylib --target wasm32-unknown-unknown -- -C link-arg=--max-memory=1073741824
+    export WEAPON_ALGOGLYPH_LAB="$root/external/algoglyph/target/wasm32-unknown-unknown/release/algoglyph_lab.wasm"
+fi
+: "${WEAPON_ALGOGLYPH_LAB:?names algoglyph_lab.wasm}"
+
 cargo test --locked -p weapon --test neighbours -- --ignored "$@"
+cargo test --locked -p weapon --test majordomus -- --ignored "$@"
+cargo test --locked -p weapon --test algoglyph -- --ignored "$@"

@@ -60,19 +60,24 @@ jobs:
           name: lcov
           path: lcov.info
 
-  # weapon against the real masscan and the real waveglass, built from the pinned submodules.
-  # A hosted machine: it has rustup, which waveglass's newer Rust and its wasm target need.
+  # weapon against the real masscan, waveglass, majordomus and algoglyph: the scanner and the
+  # libraries built from the pinned submodules, the majordomus release installed by its own
+  # installer. A hosted machine: it has rustup, which the newer Rust and the wasm target need.
   neighbours:
-    name: real masscan and waveglass
+    name: real masscan, waveglass, majordomus and algoglyph
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Cold-cache headroom: building algoglyph's lab wasm from source is ~18 min locally and longer
+    # on a hosted runner; rust-cache makes later runs rebuild only the lab crate (~1 min).
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Their pinned sources
-        run: git submodule update --init --depth 1 external/masscan external/waveglass
+        # algoglyph is checked out here, before rust-cache restores its target/, so the submodule
+        # directory is a real checkout and not a non-empty dir a later clone would refuse.
+        run: git submodule update --init --depth 1 external/masscan external/waveglass external/algoglyph
       - name: Rust for waveglass, with the target of its libraries
         run: |
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
@@ -82,6 +87,7 @@ jobs:
             .
             external/masscan/rust
             external/waveglass/native/server
+            external/algoglyph
       - name: The capture library masscan loads
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev
       - name: Both paths end to end, nothing transmitted
