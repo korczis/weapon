@@ -1,0 +1,27 @@
+# How weapon asks masscan for a scan: names and places, no code. The same table stands in a
+# `[[federation]]` entry as `[federation.scan]`; docs/federation.md explains each line.
+# weapon sends no argument that is not named here.
+
+plan = "masscan_scan_plan"
+start = "masscan_scan_start"
+cancel = "masscan_jobs_cancel"
+cancel_job = "job"
+job = "/id"
+job_plan = "/plan"
+
+[arguments]
+targets = "range"
+exclude = "exclude"
+ports = "ports"
+rate = "rate"
+seconds = "deadline-seconds"
+offline = "offline"
+key = "idempotency-key"
+
+[answer]
+ranges = "/ranges"
+ports = "/ports"
+rate = "/rate"
+transmits = "/transmits"
+fingerprint = "/fingerprint"
+refusal = "/refusal"

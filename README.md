@@ -30,15 +30,20 @@ systems or ones you are contracted to test.
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
   gate is proven in Lean4.
-- **Egress chokepoint (ADR 0001 §4).** A federated tool that emits packets (a
-  masscan scan) is unreachable through the ordinary call path — that path
-  refuses it — and reaches the wire only through one scope-gated `emit`, which
-  takes an unforgeable `EgressPermit`. The permit's single constructor,
-  `egress::authorize`, grants only when the request resolved from the *actual*
-  arguments lies inside the operator's signed scope, within its packet-rate and
-  deadline budget, unexpired, and bound to that request by a nonce — the
-  containment decision is proven in Lean4 (`lean/Weapon/Egress.lean`), and a
-  static + runtime negative test proves nothing emits around the gate.
+- **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
+  `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
+  The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
+  client agreed to, and until when; no request can bring its own. weapon compares the scanner's
+  plan with it before the start and the job with the plan after it, cancels on a difference, and
+  starts nothing it cannot log. A script of yours that runs a scanner
+  by itself is outside this path. What a federated tool does is read from its server's contract, and
+  the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
+  model (`lean/Weapon/Egress.lean`).
+- **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
+  loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
+  limited in instructions and memory (`[[library]]`, `weapon library`).
+- **Tested on the real programs.** `just neighbours` starts masscan's server and waveglass's and
+  runs both paths end to end. Nothing is transmitted.
 - **Cross-layer correlation, scored against chance (ADR 0001 §3).** weapon can
   join a physical (RF) [`Observation`](crates/weapon-core/src/observation.rs) to
   a network one on device identity through a time window, but a lone vendor +
@@ -143,8 +148,8 @@ MCP, and its source is pinned as a git submodule under `external/`:
 | [`external/majordomus`](https://github.com/korczis/prismatic-majordomus) | supervisory control layer (several GB of history) |
 
 A submodule is a pinned source, not a connection: configure the running server under
-`[[federation]]` in `weapon.toml`. Federated endpoints are listed today; `weapon` does not
-call their tools yet.
+`[[federation]]` in `weapon.toml`; `weapon tools` and `weapon call` then use its tools
+([how](docs/federation.md)).
 
 Fetch only the submodules you need:
 

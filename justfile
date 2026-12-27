@@ -46,6 +46,10 @@ site-check:
 site-e2e:
     node tests/site.e2e.mjs
 
+# weapon against the real masscan and the real waveglass. Nothing is transmitted.
+neighbours:
+    bash scripts/neighbours.sh
+
 # End-to-end demo against a generated, synthetic, author-owned lab.
 demo: build
     bash demo/e2e.sh

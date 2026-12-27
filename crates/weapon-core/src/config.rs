@@ -3,9 +3,13 @@
 //! Resolution order: built-in defaults -> optional TOML file -> environment
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::library::LibraryEntry;
+use crate::remote::Effect;
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,12 +44,69 @@ pub struct RemoteMcp {
     /// Tools that may change something and may still be called.
     #[serde(default)]
     pub allow: Vec<String>,
+    /// What a tool does, where its server does not say. It can also raise what the
+    /// server says, and never lowers it.
+    #[serde(default)]
+    pub effects: BTreeMap<String, Effect>,
+    /// Folders with the server's own programs. They are listed and never run by `invoke`,
+    /// so that a scan goes through the server and its gate.
+    #[serde(default)]
+    pub sources: Vec<PathBuf>,
+    /// How a scan is asked for, when the server is a scanner.
+    #[serde(default)]
+    pub scan: Option<ScanTools>,
     /// Name of the environment variable that holds the bearer token. Never the token.
     #[serde(default)]
     pub token_env: String,
     /// How long one call may take.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: u64,
+}
+
+/// Which tools of a scanner plan, start and cancel a scan, under which names they take what
+/// was permitted, and where their answers say what they will do. It is data: weapon builds
+/// the arguments and reads the answers itself, and sends no argument that is not named here.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScanTools {
+    pub plan: String,
+    pub start: String,
+    pub cancel: String,
+    /// The argument of `cancel` that takes the job.
+    pub cancel_job: String,
+    pub arguments: ScanArguments,
+    /// JSON pointers into the answer of `plan`.
+    pub answer: ScanAnswer,
+    /// JSON pointer to the job's name in the answer of `start`.
+    pub job: String,
+    /// JSON pointer to the plan inside the answer of `start`.
+    pub job_plan: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScanArguments {
+    pub targets: String,
+    pub exclude: String,
+    pub ports: String,
+    pub rate: String,
+    pub seconds: String,
+    pub offline: String,
+    /// The run's own name, by which the server knows a repeated request.
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScanAnswer {
+    pub ranges: String,
+    pub ports: String,
+    pub rate: String,
+    /// Whether the scanner will send anything: true or false.
+    pub transmits: String,
+    pub fingerprint: String,
+    /// Why the server itself would refuse, or null.
+    pub refusal: String,
 }
 
 fn default_timeout() -> u64 {
@@ -59,6 +120,9 @@ impl Default for RemoteMcp {
             url: String::new(),
             description: String::new(),
             allow: Vec::new(),
+            effects: BTreeMap::new(),
+            sources: Vec::new(),
+            scan: None,
             token_env: String::new(),
             timeout_seconds: default_timeout(),
         }
@@ -71,6 +135,11 @@ impl Default for RemoteMcp {
 pub struct Config {
     /// Workspace root to weaponize.
     pub root: PathBuf,
+    /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
+    pub engagement: PathBuf,
+    /// Libraries of other projects, loaded when they are first asked.
+    #[serde(rename = "library")]
+    pub libraries: Vec<LibraryEntry>,
     /// Directory holding vendored submodules (scanned in addition to `root`).
     pub modules_dir: PathBuf,
     /// HTTP bind address. Keep it on loopback unless you know what you are doing.
@@ -100,6 +169,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             root: home_dir().join("dev"),
+            engagement: PathBuf::new(),
+            libraries: Vec::new(),
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),

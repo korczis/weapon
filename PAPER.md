@@ -245,16 +245,17 @@ meant to surface, and here does, by contrast.
 
 **A second formalized control: the egress chokepoint (ADR 0001 §4).** The exec
 gate guards *running a command*; the egress chokepoint guards *putting a packet
-on the wire*. A federated tool that emits (a masscan scan) is unreachable through
-the generic call path — that path refuses every tool the egress set names, so
-"a scan capability was discovered" never means "a scan may run" — and reaches the
-network only through one scope-gated `emit` that takes an `EgressPermit` *by
-value*. That permit is unforgeable outside its module: its field is private and
-its one and only constructor is `authorize`, so a value of the type cannot exist
-unless the scope check ran. Decisively, `authorize` runs on the request *resolved
-from the actual emit arguments*, never the ones a caller claims, which closes the
-confused-deputy path by which a target inferred upstream (say, an address lifted
-from an RF frame) might smuggle itself past a scope that was checked too early.
+on the wire*. What a federated tool does is
+read from the contract its server publishes, never from a list of names, and the
+generic call path refuses every tool that may reach the network. A scan runs only
+through `Hub::scan`, which takes a `Permit` *by value*. Its one constructor judges
+the action against the engagement, a file the operator writes and the configuration
+names; no request can carry one, so no caller can authorise itself. weapon then asks
+the scanner for its plan and compares the planned addresses, ports and rate with the
+permit, which closes the confused-deputy path by which a target is understood
+differently on the other side. The intent is logged before the start, or nothing
+starts; a job that differs from its plan is cancelled. ADR 0003 has the design, and
+`crates/weapon-core/tests/neighbours.rs` runs it on the real masscan server.
 
 The gate is a predicate (`lean/Weapon/Egress.lean`, mirroring `egress::authorize`):
 

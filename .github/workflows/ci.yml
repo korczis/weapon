@@ -60,6 +60,33 @@ jobs:
           name: lcov
           path: lcov.info
 
+  # weapon against the real masscan and the real waveglass, built from the pinned submodules.
+  # A hosted machine: it has rustup, which waveglass's newer Rust and its wasm target need.
+  neighbours:
+    name: real masscan and waveglass
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Their pinned sources
+        run: git submodule update --init --depth 1 external/masscan external/waveglass
+      - name: Rust for waveglass, with the target of its libraries
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            external/masscan/rust
+            external/waveglass/native/server
+      - name: The capture library masscan loads
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev
+      - name: Both paths end to end, nothing transmitted
+        run: bash scripts/neighbours.sh
+
   bench:
     name: benchmarks compile + run (short)
     runs-on: [self-hosted, weapon]
