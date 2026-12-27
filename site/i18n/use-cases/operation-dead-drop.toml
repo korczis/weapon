@@ -53,3 +53,25 @@ weapon's egress instrumentation established a baseline and surfaced the anomalou
 cs = '''
 Egress instrumentace nástroje weapon ustavila základní linii a vynesla na povrch anomální odchozí tok. Cesta exfiltrace byla zrekonstruována do forenzního řetězce důkazů dostatečného pro pracovněprávní a v případě potřeby i trestní řízení.
 '''
+
+[[sections]]
+id = "path"
+title = { en = "Reconstructing the path", cs = "Rekonstrukce cesty" }
+[sections.text]
+en = '''
+Under written authorization covering only the company's own estate, egress was instrumented and the exfiltration path reconstructed from the traffic the client was entitled to observe: which host reached which destination, with what volume, on what schedule. The pattern — not the content of any private message — located the source precisely enough to act, without the dragnet that an untargeted investigation would have imposed on every employee.
+'''
+cs = '''
+Na základě písemného oprávnění pokrývajícího jen vlastní prostředí firmy byl instrumentován egress a cesta úniku rekonstruována z provozu, který klient směl pozorovat: který hostitel dosáhl kam, s jakým objemem, podle jakého rozvrhu. Vzorec — ne obsah jakékoli soukromé zprávy — určil zdroj dost přesně na to, aby se jednalo, bez plošného sledování, které by necílené vyšetřování uvalilo na každého zaměstnance.
+'''
+
+[[sections]]
+id = "minimization"
+title = { en = "Authorization and minimization", cs = "Oprávnění a minimalizace" }
+[sections.text]
+en = '''
+Workplace monitoring is tightly regulated and jurisdiction-dependent, so the engagement was built around that constraint rather than against it: explicit authorization naming the estate, counsel review of the method before it ran, and strict data minimization — collect the signal that proves the path, and nothing about people it does not concern. The investigation proved where the leak was without turning the house upside down.
+'''
+cs = '''
+Sledování na pracovišti je přísně regulované a závislé na jurisdikci, takže zakázka byla postavena kolem té meze, ne proti ní: výslovné oprávnění pojmenovávající prostředí, revize metody právním zástupcem dřív, než běžela, a přísná minimalizace dat — sbírat signál, který cestu dokazuje, a nic o lidech, kterých se netýká. Vyšetřování dokázalo, kde únik byl, aniž by obrátilo dům vzhůru nohama.
+'''

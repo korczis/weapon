@@ -64,3 +64,25 @@ Exfiltration must cross the egress boundary in volume. That crossing is the sing
 cs = '''
 Exfiltrace musí v objemu překročit egress hranici. Toto překročení je pro útočníka nejtěžší krok, jak udělat potichu, a pro obránce nejsnazší, jak zachytit — proto se tam jednotka soustředí.
 '''
+
+[[sections]]
+id = "tripwire"
+title = { en = "Exfiltration as the tripwire", cs = "Exfiltrace jako nášlapný drát" }
+[sections.text]
+en = '''
+Of all the links, exfiltration is the one that is both necessary to double extortion and noisy enough to catch. Encryption comes too late and initial access is too quiet, but staging and moving large volumes of data out leaves a signature in egress that an instrumented chokepoint can see. The model therefore places the tripwire there: not to stop every intrusion, but to catch the one action the affiliate cannot skip and cannot hide.
+'''
+cs = '''
+Ze všech článků je exfiltrace tím, který je zároveň nutný pro dvojí vydírání a dost hlučný na zachycení. Šifrování přichází příliš pozdě a počáteční přístup je příliš tichý, ale příprava a odsun velkých objemů dat ven zanechá v egressu podpis, který instrumentovaná brána vidí. Model proto klade nášlapný drát sem: ne aby zastavil každý průnik, ale aby zachytil tu jedinou akci, kterou afiliát nemůže vynechat ani skrýt.
+'''
+
+[[sections]]
+id = "detection"
+title = { en = "From model to detection", cs = "Od modelu k detekci" }
+[sections.text]
+en = '''
+The model is only useful if it becomes detection. Each link is translated into something observable — brokered access into exposed-credential monitoring, the loader into execution signatures, exfiltration into egress volume and destination rules — and then rehearsed against a synthetic estate so the coverage is measured, not assumed. What begins as a map of the adversary's supply chain ends as a ranked list of detections a defender can actually deploy and test.
+'''
+cs = '''
+Model je užitečný jen tehdy, když se stane detekcí. Každý článek se přeloží do něčeho pozorovatelného — zprostředkovaný přístup do sledování vystavených údajů, loader do podpisů spuštění, exfiltrace do pravidel objemu a cíle egressu — a pak se nacvičí proti syntetickému prostředí, aby bylo pokrytí měřené, ne předpokládané. Co začíná jako mapa útočníkova dodavatelského řetězce, končí jako seřazený seznam detekcí, které obránce skutečně nasadí a otestuje.
+'''

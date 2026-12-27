@@ -64,3 +64,25 @@ Linking records across corpora is a graph problem — the same union-find and co
 cs = '''
 Propojování záznamů napříč korpusy je grafový problém — tytéž union-find a korelační mechanismy, které vrstva algoglyph používá pro legitimní analýzu. Schopnost útočníka rozlišit subjekt je proto kvantifikovatelná: je funkcí toho, jak korelovatelná je expozice subjektu. Co lze změřit, lze snížit.
 '''
+
+[[sections]]
+id = "metric"
+title = { en = "The defender's metric", cs = "Metrika obránce" }
+[sections.text]
+en = '''
+Read from the defender's side, the adversary's enabling step is also a measurement. The same correlation that lets fragments be resolved into one assemblable subject is a property of that subject's exposure, and it can be scored: how many corpora touch the subject, how uniquely the fragments join, how far a resolved identity reaches. Expressed as a number, assemblability stops being an abstract fear and becomes something a programme can watch fall.
+'''
+cs = '''
+Čteno ze strany obránce, útočníkův umožňující krok je zároveň měřením. Táž korelace, která dovolí útržky vyřešit v jeden sestavitelný subjekt, je vlastností expozice toho subjektu a lze ji ohodnotit: kolik korpusů se subjektu dotýká, jak jednoznačně se útržky spojují, jak daleko vyřešená identita dosáhne. Vyjádřena číslem, přestává být sestavitelnost abstraktním strachem a stává se něčím, co program může sledovat klesat.
+'''
+
+[[sections]]
+id = "breaking"
+title = { en = "Breaking the chain early", cs = "Zlomit řetězec včas" }
+[sections.text]
+en = '''
+Because the chain is sequential, it does not have to be met at its end. Removing a subject's resolvable fragments, breaking the joins between corpora, and watching for the first fabricated account each cut the adversary's path before synthetic identities are monetized. The model exists so that the defensive effort lands on the earliest link that is cheap to break, rather than on fraud losses after the fact. The cell models this chain; it never operates it.
+'''
+cs = '''
+Protože je řetězec sekvenční, nemusí se potkávat až na konci. Odstranění řešitelných útržků subjektu, rozbití spojů mezi korpusy a sledování prvního zfabrikovaného účtu — každé přetne útočníkovu cestu dřív, než se syntetické identity zpeněží. Model existuje proto, aby obranné úsilí dopadlo na nejranější článek, který je levné zlomit, a ne na ztráty z podvodu až potom. Jednotka tento řetězec modeluje; nikdy jej neprovozuje.
+'''

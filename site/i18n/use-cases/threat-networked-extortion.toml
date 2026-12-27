@@ -64,3 +64,25 @@ Selection depends on a target being findable and exposed; shrink the exposure an
 cs = '''
 Výběr závisí na tom, že cíl je nalezitelný a exponovaný; zmenšete expozici a cíl opustí adresovatelnou množinu protivníka. Praní závisí na použitelných finančních cestách; zmapujte je a nahlaste a operace přestane vydělávat. Oba body jsou řešitelné obráncem, aniž by se dotkl systémů protivníka.
 '''
+
+[[sections]]
+id = "selectability"
+title = { en = "Reducing selectability", cs = "Snížení vybíratelnosti" }
+[sections.text]
+en = '''
+A target becomes selectable through exposure: the public material that lets an operator judge who is reachable, who is vulnerable, and who will pay. Read defensively, that exposure is measurable and reducible — the same footprint audit that serves due diligence removes the signal that puts a person on a selection list in the first place. The earliest and most humane intervention is to make the target not worth selecting.
+'''
+cs = '''
+Cíl se stává vybíratelným skrze expozici: veřejný materiál, který operátorovi dovolí posoudit, kdo je dosažitelný, kdo zranitelný a kdo zaplatí. Čteno obranně, je ta expozice měřitelná a snížitelná — týž audit stopy, který slouží due diligence, odstraní signál, který člověka vůbec dostane na seznam výběru. Nejranější a nejlidštější zásah je udělat z cíle někoho, koho se nevyplatí vybrat.
+'''
+
+[[sections]]
+id = "laundering"
+title = { en = "Following the laundering", cs = "Sledování praní" }
+[sections.text]
+en = '''
+The other vulnerable point is where the crime is paid. Coercion is only rational if the proceeds can be moved and cleaned, so the payment rails and laundering paths are both the adversary's necessity and the investigator's opening. Mapped from public data and handed to the parties with authority to act — platforms, payment providers, law enforcement — that side of the process is attacked lawfully, taking the leverage away without ever contacting the coercer directly.
+'''
+cs = '''
+Druhým zranitelným bodem je místo, kde se zločin platí. Nátlak je racionální jen tehdy, když lze výnos přesunout a vyčistit, takže platební cesty a dráhy praní jsou zároveň útočníkovou nutností a vyšetřovatelovou skulinou. Zmapována z veřejných dat a předána stranám s pravomocí jednat — platformám, poskytovatelům plateb, policii — je tato strana procesu napadena zákonně, čímž se bere páka, aniž by se kdy přímo kontaktoval vyděrač.
+'''
