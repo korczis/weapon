@@ -12,7 +12,7 @@ fn the_theme_is_readable_in_light_and_dark() {
 
 #[test]
 fn a_faint_or_missing_token_is_refused() {
-    let faint = THEME.replace("--color-body: #aeb8b4;", "--color-body: #4a5250;");
+    let faint = THEME.replace("--color-body: #c4c4cc;", "--color-body: #4a5250;");
     let faults = contrast(&faint);
     assert!(
         faults.iter().all(|f| f.contains("dark: body on ")),

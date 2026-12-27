@@ -9,8 +9,7 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const RUNS = JSON.parse(readFileSync(new URL('../site/runs.json', import.meta.url), 'utf8')).runs;
-const SECTIONS = ['top', 'run', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
+const SECTIONS = ['top', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
@@ -86,29 +85,6 @@ async function drawn(page) {
     }).map((n) => n.id());
   }, id);
   assert.deepEqual(cut, [], `#${id}: nodes outside the frame`);
-}
-
-/** The recorded scans: every one can be chosen, tells what the record says and has an address. */
-async function runs(view, l) {
-  const { page } = view;
-  const buttons = page.locator('#run [data-case]');
-  assert.deepEqual((await buttons.evaluateAll((all) => all.map((b) => b.dataset.case))).sort(), RUNS.map((r) => r.id).sort());
-  for (const run of RUNS) {
-    await page.locator(`#run [data-case="${run.id}"]`).click();
-    const told = page.locator(`[data-run="${run.id}"]`);
-    await shown(told);
-    assert.equal(await page.locator('#run [data-run]:visible').count(), 1);
-    assert.equal(await page.locator('#run [aria-pressed=true]').getAttribute('data-case'), run.id);
-    const wanted = { weapon: ['fails', 'waits', 'waits'], masscan: ['holds', 'fails', 'waits'] }[run.refused?.by] ?? ['holds', 'holds', 'holds'];
-    assert.deepEqual(await told.locator('[data-state]').evaluateAll((all) => all.map((one) => one.dataset.state)), wanted, run.id);
-    const text = await told.innerText();
-    assert.ok(text.includes(run.refused?.why ?? run.plan.ranges.join(', ')), `${run.id}: ${text}`);
-    assert.ok(text.includes(`"rate":${run.action.rate}`) && text.includes(run.action.targets[0]), text);
-  }
-  await view.visit(`${l.prefix}?case=rate`);
-  await shown(page.locator('[data-run=rate]'));
-  await view.visit(`${l.prefix}?case=nothing`);
-  await shown(page.locator(`[data-run=${RUNS[0].id}]`));
 }
 
 /** The register on the landing: filter it, choose an entry, come back to it by its address. */
@@ -201,7 +177,6 @@ async function landing(browser, l, env) {
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
   await register(view, l);
-  await runs(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
   // it, the hit on this page would load the document again and its coverage would be lost.
