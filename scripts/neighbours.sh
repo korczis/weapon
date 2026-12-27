@@ -52,9 +52,12 @@ fi
 
 if [ -z "${WEAPON_ALGOGLYPH_LAB:-}" ]; then
     source_of algoglyph
-    # algoglyph's lab: the capability runtime as a no-imports wasm module, built the way its own
-    # scripts/wasm.sh builds it (memory capped at 1 GiB).
-    cargo rustc --release --locked --manifest-path external/algoglyph/crates/algoglyph-lab/Cargo.toml \
+    # algoglyph's lab: the capability runtime as a no-imports wasm module (memory capped at 1 GiB).
+    # LTO is off here: this is a test fixture, not a shipped artifact, and the lab's own release
+    # LTO turns a few-minute build into a ~34-minute one that overruns CI. The module is otherwise
+    # the same, and the test asserts a value, not a size.
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+        cargo rustc --release --locked --manifest-path external/algoglyph/crates/algoglyph-lab/Cargo.toml \
         --lib --crate-type cdylib --target wasm32-unknown-unknown -- -C link-arg=--max-memory=1073741824
     export WEAPON_ALGOGLYPH_LAB="$root/external/algoglyph/target/wasm32-unknown-unknown/release/algoglyph_lab.wasm"
 fi

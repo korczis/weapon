@@ -380,6 +380,59 @@ pub(crate) mod tests {
         toml::from_str(&text).unwrap()
     }
 
+    /// A module for the input/run/output convention: `input` returns 1024 (where the question is
+    /// written, out of the way), `run` returns the answer length, `output` returns 0 (the answer
+    /// lives in a data segment at offset 0). The answer must be shorter than 64 bytes.
+    pub(crate) fn run_module(answer: &[u8]) -> Vec<u8> {
+        assert!(answer.len() < 64, "the test answer fits a one-byte constant");
+        fn leb(n: usize) -> Vec<u8> {
+            vec![u8::try_from(n).ok().filter(|n| *n < 0x80).unwrap()]
+        }
+        fn section(id: u8, items: &[Vec<u8>]) -> Vec<u8> {
+            let mut inner = leb(items.len());
+            inner.extend(items.concat());
+            [vec![id], leb(inner.len()), inner].concat()
+        }
+        let name = |text: &str| [leb(text.len()), text.as_bytes().to_vec()].concat();
+        let code = |body: &[u8]| [leb(body.len() + 2), vec![0], body.to_vec(), vec![0x0b]].concat();
+        let i32t = 0x7f;
+        let mut out = b"\0asm\x01\0\0\0".to_vec();
+        // types: 0 = (i32) -> i32 (input, run); 1 = () -> i32 (output)
+        out.extend(section(1, &[vec![0x60, 1, i32t, 1, i32t], vec![0x60, 0, 1, i32t]]));
+        out.extend(section(3, &[vec![0], vec![0], vec![1]]));
+        out.extend(section(5, &[vec![0, 1]]));
+        out.extend(section(
+            7,
+            &[
+                [name("memory"), vec![2, 0]].concat(),
+                [name("input"), vec![0, 0]].concat(),
+                [name("run"), vec![0, 1]].concat(),
+                [name("output"), vec![0, 2]].concat(),
+            ],
+        ));
+        out.extend(section(
+            10,
+            &[
+                code(&[0x41, 0x80, 0x08]),                 // input: i32.const 1024
+                code(&[0x41, answer.len() as u8]),         // run: i32.const <len>
+                code(&[0x41, 0]),                          // output: i32.const 0
+            ],
+        ));
+        out.extend(section(
+            11,
+            &[[vec![0, 0x41, 0, 0x0b], leb(answer.len()), answer.to_vec()].concat()],
+        ));
+        out
+    }
+
+    pub(crate) fn run_entry(bytes: &[u8]) -> LibraryEntry {
+        let text = format!(
+            "name = 'l'\npath = 'l.wasm'\ninput = 'input'\nrun = 'run'\noutput = 'output'\nsha256 = '{}'",
+            hash(bytes)
+        );
+        toml::from_str(&text).unwrap()
+    }
+
     /// `ask` answers what stands at 0.
     pub(crate) const FROM_ZERO: [u8; 2] = [0x41, 0];
 
@@ -560,5 +613,17 @@ pub(crate) mod tests {
         );
         // A Run answer that is not ok and names no error is still an error, never a false success.
         assert!(Library::run_envelope(json!({ "ok": false })).is_err());
+    }
+
+    #[test]
+    fn the_run_convention_drives_input_run_output() {
+        // A real (synthetic) input/run/output module, loaded and asked: covers the Run transport.
+        let ok = run_module(br#"{"ok":true,"result":{"v":7}}"#);
+        let mut lib = Library::load(&run_entry(&ok), &ok).unwrap();
+        assert_eq!(lib.call(&json!({})).unwrap(), json!({ "v": 7 }));
+
+        let bad = run_module(br#"{"ok":false,"error":{"code":"c","reason":"r"}}"#);
+        let mut lib = Library::load(&run_entry(&bad), &bad).unwrap();
+        assert_eq!(lib.call(&json!({})).unwrap_err(), "l: c: r");
     }
 }
