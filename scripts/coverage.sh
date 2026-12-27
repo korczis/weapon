@@ -21,6 +21,8 @@ cargo llvm-cov --workspace \
     "$@" || {
     status=$?
     # A run that fails names the lines, also where the report itself went to a file.
-    cargo llvm-cov report --ignore-filename-regex "${IGNORE}" --show-missing-lines | tail -n 12
+    # A function that never ran can miss lines another copy of it ran, so files are named too.
+    cargo llvm-cov report --ignore-filename-regex "${IGNORE}" --show-missing-lines |
+        awk '/^Uncovered/ { rest = 1 } rest || $1 == "Filename" || (/%/ && $9 > 0)'
     exit "${status}"
 }
