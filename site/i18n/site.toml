@@ -48,7 +48,7 @@ footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence M
 
 [meta]
 title = { en = "weapon: your penetration testing tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
-description = { en = "weapon drives masscan, a software radio and your own scripts from one command line. Programs and AI agents can run your scripts too. weapon scan starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty z jedné příkazové řádky. Vaše skripty zpřístupní i programům a AI agentům. Příkaz weapon scan se spustí jen v rozsahu, na kterém jste se dohodli s klientem." }
+description = { en = "weapon drives masscan, a software radio and your own scripts from one command line. Its scan command starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty z jedné příkazové řádky. Příkaz ke skenu se spustí jen v rozsahu, na kterém jste se dohodli s klientem." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
 og_alt = { en = "weapon: your pentest tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
 

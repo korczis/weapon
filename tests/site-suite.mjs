@@ -321,7 +321,8 @@ async function labs(browser, l, env) {
   const { page } = view;
   await view.visit(`${l.prefix}topics/`);
   const listed = await page.$$eval('[data-has-lab]', (all) => all.map((a) => [a.dataset.hasLab, a.href]));
-  const at = new Map(listed.reverse().map(([name, url]) => [name, url.slice(env.base.length)]));
+  // A lab may stand on two pages; the later one is the page about the lab's own subject.
+  const at = new Map(listed.map(([name, url]) => [name, url.slice(env.base.length)]));
   assert.deepEqual([...at.keys()].filter((name) => name !== 'gate').sort(), Object.keys(LABS).sort(), 'labs without a test');
   await view.visit(at.get('scope'));
   await models(page);
@@ -708,7 +709,8 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        console.error(`  FAIL  ${name}: ${e.message}`);
+        const at = [...e.stack.replace(e.message, '').matchAll(/site-suite\.mjs:\d+/g)].map((m) => m[0].slice(15)).join(' < ');
+        console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }
   };
