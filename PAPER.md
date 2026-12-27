@@ -239,7 +239,7 @@ The Rust implementation (`config.rs::exec_allowed`) mirrors the Lean definition
 verbatim and is unit-tested against the same facts. **A critical qualification,
 established in §6:** the Lean theorem constrains the *predicate* `execAllowed`;
 it does not prove that every execution path consults it. One path (Rhai `sh()`)
-does not check the token value, only its presence — a gap between the proven model
+did not check the token value, only its presence, until F2 was fixed — a gap between the proven model
 and the implementation that is precisely the kind of error formal methods are
 meant to surface, and here does, by contrast.
 
@@ -255,7 +255,7 @@ the scanner for its plan and compares the planned addresses, ports and rate with
 permit, which closes the confused-deputy path by which a target is understood
 differently on the other side. The intent is logged before the start, or nothing
 starts; a job that differs from its plan is cancelled. ADR 0003 has the design, and
-`crates/weapon-core/tests/neighbours.rs` runs it on the real masscan server.
+`crates/weapon/tests/neighbours.rs` runs it on the real masscan server.
 
 The gate is a predicate (`lean/Weapon/Egress.lean`, mirroring `egress::authorize`):
 
@@ -380,7 +380,8 @@ contributor adds a surface.
   a foreign origin, and a foreign host name on loopback, before any route); require a
   local auth token on mutating routes even on loopback (open).
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
-  test that a wrong/absent token fails *through the Rhai surface*.
+  test that a wrong/absent token fails *through the Rhai surface* (done: `cfg_for` in
+  `crates/weapon/src/app.rs`; `tests/lab-vectors.json`, `doors`).
 - F3: make discovery parse-only by default; load native plugins only under an
   explicit opt-in command, never during a scan.
 - F4: enforce `danger` — `High` capabilities require elevated mode / second

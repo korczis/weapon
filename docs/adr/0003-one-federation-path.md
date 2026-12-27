@@ -75,10 +75,12 @@ libraries, Rhai or config); every surface is derived from one registry, as Major
 
 ## State on 2026-12-27
 
-Built: 1, 2, 3 (without the pin's re-reading), 5, 6 and the lock-free half of 8, for the command line.
+Built: 1, 2, 3, 5, 6 and the lock-free half of 8. Of 4 the hash of the contract is built, as a value in
+the configuration (`contract`); there is no lock file and no command that writes it. Of 7 the
+operations are built: one list gives the command line, HTTP, OpenAPI, MCP and Rhai (`operations.rs`).
 Also built, at the owner's order that the libraries be integrated too: a library of a neighbour is a
 WebAssembly module that imports nothing, pinned by its hash (`library.rs`). waveglass's survey runs
-this way. Not built: the pin of a server's contract (4), `scan` and `library` on HTTP, MCP and Rhai (7).
+this way.
 Measured on the way: in `offline` mode masscan admits a range outside its own scope, since nothing is
 sent, so `admitted` is never read as scope.
 

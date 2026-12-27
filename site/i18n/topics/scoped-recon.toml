@@ -1,5 +1,5 @@
 lab = "scope"
-sources = ["crates/weapon-core/src/engagement.rs", "crates/weapon-core/src/egress.rs", "federation/masscan.toml", "crates/weapon-core/tests/neighbours.rs", "crates/weapon-core/src/masscan.rs", "crates/weapon-core/src/remote.rs", "lean/Weapon/Egress.lean", "docs/adr/0001-cross-layer-rf-network-federation.md"]
+sources = ["crates/weapon-core/src/engagement.rs", "crates/weapon-core/src/egress.rs", "federation/masscan.toml", "crates/weapon/tests/neighbours.rs", "crates/weapon-core/src/jobs.rs", "crates/weapon-core/src/remote.rs", "lean/Weapon/Egress.lean", "docs/adr/0001-cross-layer-rf-network-federation.md"]
 title = { en = "Reconnaissance inside a declared scope", cs = "Průzkum v deklarovaném rozsahu" }
 about = { en = "Why finding a scanner must not mean being allowed to scan: the scope grant, the order of its checks and the proof behind weapon's egress gate.", cs = "Proč nalezený skener ještě neznamená povolení skenovat: povolený rozsah, pořadí jeho kontrol a důkaz za odchozí bránou weapon." }
 [abstract]
@@ -63,14 +63,14 @@ title = { en = "What is proven, tested and open", cs = "Co je dokázáno, otesto
 en = '''
 A [Lean model](src:lean/Weapon/Egress.lean) proves both directions: a request that meets every condition is permitted, and each single violation is enough for a refusal. It proves the condition, not that every caller asks. That part rests on the type and on tests that try to get around it; see [what proofs cover](topic:proofs-and-measurements).
 
-The [tests](src:crates/weapon-core/tests/neighbours.rs) start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, thirty-six probes, to the end. A second set of tests puts a scanner in its place that lies about its plan.
+The [tests](src:crates/weapon/tests/neighbours.rs) start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, thirty-six probes, to the end. A second set of tests puts a scanner in its place that lies about its plan.
 
 Four limits are open. The gate knows IPv4 only and refuses an IPv6 target by name. The end of the engagement is checked at the start; a job that waits in the scanner's queue could begin later. In `offline` mode masscan does not judge its own scope, since it sends nothing. And whether the paper agreement says what the file says is for people to check.
 '''
 cs = '''
 [Model v Leanu](src:lean/Weapon/Egress.lean) dokazuje oba směry: požadavek, který splní všechny podmínky, je povolený a k odmítnutí stačí porušit jedinou. Dokazuje podmínku, ne to, že se na ni každý volající zeptá. Tuto část drží typ a testy, které se ho snaží obejít. Více říká výklad o tom, [co důkazy pokrývají](topic:proofs-and-measurements).
 
-[Testy](src:crates/weapon-core/tests/neighbours.rs) spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, třicet šest sond, až do konce. Druhá sada testů místo něj nasadí skener, který o svém plánu lže.
+[Testy](src:crates/weapon/tests/neighbours.rs) spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, třicet šest sond, až do konce. Druhá sada testů místo něj nasadí skener, který o svém plánu lže.
 
 Čtyři meze zůstávají otevřené. Brána zná jen IPv4 a cíl v IPv6 výslovně odmítne. Konec zakázky se kontroluje při spuštění; úloha, která čeká ve frontě skeneru, by mohla začít později. V režimu `offline` masscan vlastní rozsah neposuzuje, protože nic neodesílá. A zda papírová dohoda říká totéž co soubor, musí ověřit lidé.
 '''

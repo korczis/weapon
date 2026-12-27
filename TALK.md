@@ -151,7 +151,7 @@ against its code. Present as **responsible disclosure against my own project.**
 | Promise | Reality in the tree | Consequence |
 | --- | --- | --- |
 | "Loopback bind is safe" | HTTP uses `CorsLayer::permissive()` and `/invoke` + `/rhai` need no auth | A web page in the dev's browser can drive a running `weapon serve` |
-| "exec is behind a token" | Rhai `sh()` only checks the token is *set*, not that the caller knows it | `/rhai` with `sh("...")` bypasses the exec token |
+| "exec is behind a token" (fixed since) | Rhai `sh()` only checked the token was *set*, not that the caller knew it | `/rhai` with `sh("...")` bypasses the exec token |
 | "Discovery is read-only" | Discovery `dlopen`s plugins from the plugins dir | Native plugin code runs during "read-only" discovery |
 | "`danger` level warns callers" | Field exists; nothing enforces it; everything is `Medium` | A destructive recipe looks like any other |
 | "Everything is audited" | Rejected exec attempts aren't logged; write failures are non-fatal | Probing leaves no trace |
@@ -191,7 +191,8 @@ Two VMs you own, one static binary. Everything scoped, nothing external.
 
 1. **Recon.** `weapon --root ~/lab discover` → show the capability catalog.
 2. **Pivot map.** Point out the deploy/SSH recipes the catalog surfaced.
-3. **The bypass.** Show `/rhai` + `sh()` defeating the exec token (§6, row 2).
+3. **The bypass.** On a build from before the fix, show `/rhai` + `sh()` defeating the exec token
+   (§6, row 2).
 4. **Blue flip.** Tail the audit log + a Sysmon/eBPF rule catching the LOTL
    parent-process anomaly.
 5. **Responsible disclosure, live.** Apply the §6 fixes (CORS off, token on

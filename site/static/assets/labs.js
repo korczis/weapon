@@ -34,7 +34,7 @@
   }
 
   // mcp.rs, run and handle: the reply to one line, or null.
-  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'rhai_check', 'rhai_functions', 'exec'].map((t) => 'weapon_' + t);
+  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'rhai_check', 'rhai_functions', 'exec', 'tools', 'call', 'scan', 'events', 'library'].map((t) => 'weapon_' + t);
   function rpc(line) {
     if (!line.trim()) return null;
     const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -146,8 +146,8 @@
     return { alerts, precision: alerts ? real / alerts : 0 };
   }
 
-  // app.rs, exec, beside rhai_engine.rs, sh: only the first compares the token.
-  const doors = ({ on, set, sent }) => ({ exec: on && set && sent, sh: on && set });
+  // app.rs, exec and cfg_for: the endpoint and sh() in a script ask for the same three things.
+  const doors = ({ on, set, sent }) => ({ exec: on && set && sent, sh: on && set && sent });
 
   // plugin.rs, abi_ok and parse_manifest.
   function plugin({ abi, json }) {

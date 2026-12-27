@@ -7,7 +7,7 @@ Each neighbour stays a separate process with its own licence, scope and policy.
 
 ```sh
 weapon tools masscan
-weapon call masscan masscan_scan_plan --json '{"range": ["192.0.2.0/30"], "ports": "80"}'
+weapon call masscan masscan_scan_plan '{"range": ["192.0.2.0/30"], "ports": "80"}'
 ```
 
 A tool runs when its server marks it read-only, or when the endpoint lists it in `allow`

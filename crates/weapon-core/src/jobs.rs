@@ -1,66 +1,74 @@
-//! The masscan adapter: a job's events, from its server's MCP tools.
+//! What a scanner's job tells while it runs, page by page.
 //!
-//! masscan stays a separate process under its own licence (AGPL-3.0) and keeps
-//! judging scope and rate itself. This module knows only the tool it reads.
+//! The scanner stays a separate process under its own licence and keeps judging scope and rate
+//! itself. Which tool tells the events and where they stand in its answer is configuration
+//! ([`JobEvents`]), so this module knows no scanner by name.
 
+use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::config::JobEvents;
 use crate::reactor::Event;
 use crate::remote::Caller;
 
-const EVENTS: &str = "masscan_jobs_events";
-const PAGE: u64 = 500;
-const WAIT_MS: u64 = 5_000;
+/// Events of a job after a cursor.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Page {
+    pub events: Vec<Event>,
+    pub cursor: u64,
+    pub finished: bool,
+}
 
-/// Read one page of a job's events after `cursor`. Answers the events, the next
-/// cursor and whether the job is over.
+/// Read one page of a job's events after `cursor`.
 pub fn page(
     caller: &mut dyn Caller,
     remote: &str,
+    at: &JobEvents,
     job: &str,
     cursor: u64,
-) -> Result<(Vec<Event>, u64, bool), String> {
-    let args = json!({ "job": job, "after": cursor, "limit": PAGE, "wait-ms": WAIT_MS });
-    let page = caller.call(remote, EVENTS, &args)?;
-    let next = page["cursor"]
-        .as_u64()
-        .ok_or("masscan answered no cursor")?;
+) -> Result<Page, String> {
+    let args = json!({ &at.job: job, &at.after: cursor, &at.limit: at.page, &at.wait: at.wait_ms });
+    let answer = caller.call(remote, &at.tool, &args)?;
+    let number = |place: &str| answer.pointer(place).and_then(Value::as_u64);
+    let next = number(&at.cursor).ok_or_else(|| format!("{remote} answered no cursor"))?;
     let mut events = Vec::new();
-    let missed = page["missed"].as_u64().unwrap_or(0);
+    let missed = number(&at.missed).unwrap_or(0);
     if missed > 0 {
-        events.push(Event::new(
-            remote,
-            "missed",
-            json!({ "job": job, "count": missed }),
-        ));
+        let data = json!({ "job": job, "count": missed });
+        events.push(Event::new(remote, "missed", data));
     }
-    for event in page["events"].as_array().into_iter().flatten() {
-        let kind = event["type"].as_str().unwrap_or("unknown");
-        let mut data = event["data"].clone();
+    let told = answer.pointer(&at.events).and_then(Value::as_array);
+    for event in told.into_iter().flatten() {
+        let kind = event.pointer(&at.kind).and_then(Value::as_str);
+        let mut data = event.pointer(&at.data).cloned().unwrap_or_default();
         if let Value::Object(fields) = &mut data {
             fields.insert("job".into(), job.into());
         }
-        events.push(Event::new(remote, kind, data));
+        events.push(Event::new(remote, kind.unwrap_or("unknown"), data));
     }
-    Ok((events, next, page["finished"] == true))
+    Ok(Page {
+        events,
+        cursor: next,
+        finished: answer.pointer(&at.finished) == Some(&Value::Bool(true)),
+    })
 }
 
 /// Follow a job to its end.
 pub fn follow(
     remote: &str,
     job: &str,
-    mut read: impl FnMut(u64) -> Result<(Vec<Event>, u64, bool), String>,
+    mut read: impl FnMut(u64) -> Result<Page, String>,
     mut each: impl FnMut(Event),
 ) -> Result<(), String> {
     let mut cursor = 0;
     loop {
-        let (events, next, finished) = read(cursor)?;
-        if next < cursor {
+        let page = read(cursor)?;
+        if page.cursor < cursor {
             return Err(format!("{remote} moved the cursor of {job} backwards"));
         }
-        cursor = next;
-        events.into_iter().for_each(&mut each);
-        if finished {
+        cursor = page.cursor;
+        page.events.into_iter().for_each(&mut each);
+        if page.finished {
             return Ok(());
         }
     }
@@ -87,7 +95,10 @@ mod tests {
     fn all(pages: Vec<Value>) -> (Result<(), String>, Vec<Event>, Vec<Value>) {
         let mut pages = Pages(pages, Vec::new());
         let mut events = Vec::new();
-        let read = |cursor| page(&mut pages, "masscan", "j1", cursor);
+        let table: crate::config::ScanTools =
+            toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
+        let table = table.events.unwrap();
+        let read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
         let end = follow("masscan", "j1", read, |e| events.push(e));
         (end, events, pages.1)
     }

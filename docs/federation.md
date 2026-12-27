@@ -42,6 +42,7 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
   other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
   the other parts, one the tool does not take is left out, and the plan has to match without it.
+- `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
@@ -93,19 +94,51 @@ cargo rustc --release --manifest-path external/waveglass/native/survey/Cargo.tom
     --lib --crate-type cdylib --target wasm32-unknown-unknown
 ```
 
+The library also names its two functions for memory: `alloc = "wg_alloc"`, `free = "wg_free"`.
+
+## From a program, an agent or a script
+
+The operations are defined once, in `crates/weapon-core/src/operations.rs`. The four ways in are
+derived from that list, take the same input and pass the same checks.
+
+| Operation | Command line | HTTP | MCP | Rhai |
+| --- | --- | --- | --- | --- |
+| Tools of a server | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
+| Call one | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
+| Plan or run a scan | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
+| What a scan found | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
+| Ask a library | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
+
+```bash
+curl -H 'content-type: application/json' http://127.0.0.1:8787/scan -d '{"remote":"masscan",
+  "plan":true,"action":{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}}'
+```
+
+An agent or a program can therefore start a scan, but only inside the engagement that you wrote. No
+request can carry or widen one. Whoever reaches the HTTP server has that right, so keep it on
+loopback. To take it away from everybody, leave `engagement` empty or the starting tool out of
+`allow`.
+
+## Holding a server to its tools
+
+`weapon tools masscan` also answers `contract`, a hash of everything the server says about its
+tools. Copy it to `contract` in the `[[federation]]` entry. From then on a server with other tools,
+other descriptions or other annotations is refused until you look at it again and copy the new hash.
+
 ## The proof that it works
 
 `just neighbours` starts the real masscan server and the real waveglass server and runs every path
 above against them, the library included. CI does it on each change, from the pinned submodules.
 Nothing is transmitted. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
-compared on every run.
+compared on every run. One of the tests runs the built `weapon` itself and
+asks each operation through all four ways in: the answers agree, each scan is logged with its
+engagement, and a target outside it is refused everywhere.
 
 ## Limits
 
-IPv4 only. `scan` and `library` are commands of the shell; HTTP, MCP and Rhai do not have them yet.
-A server's contract is read when it is connected and is not pinned.
+IPv4 only.
 
 weapon passes the duration on and cannot check it, because the plan does not state it. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
-And the engagement binds `weapon scan` only: a script or a recipe of yours that runs a scanner by
+And the engagement binds the operation `scan` only: a script or a recipe of yours that runs a scanner by
 itself is not judged by it.

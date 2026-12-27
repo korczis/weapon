@@ -6,10 +6,11 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware;
 use axum::response::{Html, IntoResponse};
-use axum::routing::{get, post};
+use axum::routing::{get, post, MethodRouter};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use weapon_core::capability::CapabilityKind;
+use weapon_core::operations::OPERATIONS;
 use weapon_core::registry::Filter;
 use weapon_core::Config;
 
@@ -36,8 +37,24 @@ pub(crate) async fn serve_on(
     Ok(())
 }
 
+/// The route of one operation: its input is the body.
+fn operation(name: &'static str) -> MethodRouter<AppState> {
+    post(
+        move |State(state): State<AppState>, Json(input): Json<Value>| async move {
+            match state.operate(name, input, "http").await {
+                Ok(v) => (StatusCode::OK, Json(v)),
+                Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+            }
+        },
+    )
+}
+
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let mut routes = Router::new();
+    for o in &OPERATIONS {
+        routes = routes.route(&format!("/{}", o.name), operation(o.name));
+    }
+    routes
         .route("/", get(root))
         .route("/healthz", get(|| async { "ok" }))
         .route("/summary", get(summary))
@@ -59,7 +76,9 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn root() -> Json<Value> {
+    let operations: Vec<_> = OPERATIONS.iter().map(|o| format!("/{}", o.name)).collect();
     Json(json!({
+        "operations": operations,
         "name": "weapon",
         "version": env!("CARGO_PKG_VERSION"),
         "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/openapi.json", "/swagger"],
@@ -157,7 +176,11 @@ async fn rhai_functions() -> Json<Value> {
     Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
-async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
+async fn rhai(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
     let script = body
         .get("script")
         .and_then(|v| v.as_str())
@@ -169,10 +192,16 @@ async fn rhai(State(state): State<AppState>, Json(body): Json<Value>) -> impl In
             Json(json!({ "error": "missing script" })),
         );
     }
-    match state.rhai(script, "http").await {
+    match state.rhai(script, token(&headers), "http").await {
         Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
+}
+
+/// The exec token the caller sent.
+fn token(headers: &HeaderMap) -> &str {
+    let sent = headers.get("x-weapon-token");
+    sent.and_then(|v| v.to_str().ok()).unwrap_or_default()
 }
 
 async fn exec(
@@ -191,11 +220,7 @@ async fn exec(
             Json(json!({ "error": "missing command" })),
         );
     }
-    let token = headers
-        .get("x-weapon-token")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    match state.exec(command, token, "http").await {
+    match state.exec(command, token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (StatusCode::FORBIDDEN, Json(json!({ "error": e }))),
     }
@@ -263,6 +288,25 @@ mod tests {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    #[tokio::test]
+    async fn every_operation_has_a_route() {
+        let asked = json!({ "name": "l", "questions": [1] });
+        let told = post(crate::app::tests::with_library(), "/library", asked, None).await;
+        assert_eq!(told, (StatusCode::OK, json!([7])));
+        let (_, root) = get(test_state(), "/").await;
+        for o in &OPERATIONS {
+            let path = format!("/{}", o.name);
+            assert!(root["operations"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(path)));
+            let input = (o.input)()["examples"][0].clone();
+            let (status, told) = post(test_state(), &path, input, None).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert!(told["error"].is_string(), "{told}");
+        }
     }
 
     /// Every route there is, so a new one cannot be added outside the door.

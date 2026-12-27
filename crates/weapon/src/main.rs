@@ -15,12 +15,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use serde_json::json;
 use weapon_core::audit::Audit;
-use weapon_core::engagement::{Action, Engagement};
-use weapon_core::library::Library;
-use weapon_core::masscan;
+use weapon_core::jobs;
+use weapon_core::operations::Desk;
 use weapon_core::reactor::{Limits, Reactor};
-use weapon_core::remote::{Caller, Hub};
+use weapon_core::remote::Hub;
 use weapon_core::{Config, Registry};
 
 #[derive(Parser, Debug)]
@@ -72,15 +72,15 @@ enum Command {
         remote: String,
         tool: String,
         /// The tool's arguments, as a JSON object.
-        #[arg(long, default_value = "{}", value_parser = object)]
+        #[arg(default_value = "{}", value_parser = object)]
         json: serde_json::Value,
     },
     /// Run one scan through a federated scanner, inside the engagement of the configuration.
     Scan {
         remote: String,
         /// {"targets":[..],"ports":"80,443","rate":100,"seconds":60,"exclude":[..],"offline":true}
-        #[arg(value_parser = action)]
-        action: Action,
+        #[arg(value_parser = object)]
+        action: serde_json::Value,
         /// Only ask the scanner what it would do, and judge the answer.
         #[arg(long)]
         plan: bool,
@@ -91,13 +91,21 @@ enum Command {
         #[arg(value_parser = object)]
         questions: Vec<serde_json::Value>,
     },
-    /// Follow a masscan job and run Rhai handlers on its events.
+    /// One page of what a scan found, after a cursor.
+    Events {
+        remote: String,
+        job: String,
+        #[arg(long, default_value_t = 0)]
+        after: u64,
+    },
+    /// Follow a scan and run Rhai handlers on its events.
     React {
         script: PathBuf,
         #[arg(long)]
         job: String,
-        #[arg(long, default_value = "masscan")]
-        remote: String,
+        /// The scanner; left out, it is the only one of the configuration.
+        #[arg(long)]
+        remote: Option<String>,
         /// Make calls that can change something. Without it they are only recorded.
         #[arg(long)]
         live: bool,
@@ -108,20 +116,26 @@ enum Command {
     Mcp,
 }
 
-fn hub(cfg: &Config) -> Hub {
-    Hub::new(cfg, Audit::new(&cfg.audit_log), "cli")
+/// Run an operation of weapon and print its answer.
+fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
+    let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
+    let run = || Desk { cfg, audit, caller }.run(name, input);
+    let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
+    println!("{}", serde_json::to_string_pretty(&answer)?);
+    Ok(())
 }
 
 /// Print each firing as a line of JSON while the job runs.
 fn react(cfg: &Config, script: &str, remote: &str, job: &str, live: bool) -> anyhow::Result<()> {
-    let hub = Rc::new(RefCell::new(hub(cfg)));
     let audit = Audit::new(&cfg.audit_log);
+    let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
+    let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
     let started = Instant::now();
-    let read = |cursor| masscan::page(&mut *hub.borrow_mut(), remote, job, cursor);
-    masscan::follow(remote, job, read, |event| {
+    let read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
+    jobs::follow(remote, job, read, |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
-            println!("{}", serde_json::json!(firing));
+            println!("{}", json!(firing));
         }
     })
     .map_err(anyhow::Error::msg)
@@ -130,43 +144,6 @@ fn react(cfg: &Config, script: &str, remote: &str, job: &str, live: bool) -> any
 /// `Value` also converts from any text, so clap has to be told to parse it.
 fn object(text: &str) -> Result<serde_json::Value, serde_json::Error> {
     serde_json::from_str::<serde_json::Map<_, _>>(text).map(serde_json::Value::Object)
-}
-
-fn action(text: &str) -> Result<Action, serde_json::Error> {
-    serde_json::from_str(text)
-}
-
-/// Judge the action by the engagement, then ask the scanner.
-fn scan(
-    cfg: &Config,
-    remote: &str,
-    action: Action,
-    plan: bool,
-) -> Result<serde_json::Value, String> {
-    let permit = Engagement::load(&cfg.engagement)?.permit(action, chrono::Utc::now())?;
-    let mut hub = hub(cfg);
-    if plan {
-        return hub.plan(remote, &permit).map(|p| serde_json::json!(p));
-    }
-    hub.scan(remote, permit)
-}
-
-fn library(
-    cfg: &Config,
-    name: &str,
-    questions: &[serde_json::Value],
-) -> Result<Vec<serde_json::Value>, String> {
-    let entry = cfg.libraries.iter().find(|l| l.name == name);
-    let mut library = Library::open(entry.ok_or_else(|| format!("no library `{name}`"))?)?;
-    let audit = Audit::new(&cfg.audit_log);
-    let ask = |question| {
-        let detail = serde_json::json!({ "library": name, "question": question });
-        audit
-            .write("library.call", "cli", detail)
-            .map_err(|e| e.to_string())?;
-        library.call(question)
-    };
-    questions.iter().map(ask).collect()
 }
 
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
@@ -209,7 +186,7 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Invoke { id, args } => {
             let reg = Registry::discover(&cfg);
-            let detail = serde_json::json!({ "id": id, "args": args });
+            let detail = json!({ "id": id, "args": args });
             Audit::new(&cfg.audit_log).write("invoke", "cli", detail)?;
             let result = reg.invoke(&id, &args)?;
             println!("{}", serde_json::to_string_pretty(&result)?);
@@ -224,39 +201,30 @@ async fn main() -> anyhow::Result<()> {
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));
-            let audit = weapon_core::audit::Audit::new(&cfg.audit_log);
+            let audit = Audit::new(&cfg.audit_log);
             let out = weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, "cli")?;
             println!("{out}");
         }
-        Command::Tools { remote } => {
-            let tools = tokio::task::block_in_place(|| hub(&cfg).tools(&remote));
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&tools.map_err(anyhow::Error::msg)?)?
-            );
-        }
+        Command::Tools { remote } => operate(&cfg, "tools", json!({ "remote": remote }))?,
         Command::Call { remote, tool, json } => {
-            let answer = tokio::task::block_in_place(|| hub(&cfg).call(&remote, &tool, &json));
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&answer.map_err(anyhow::Error::msg)?)?
-            );
+            let input = json!({ "remote": remote, "tool": tool, "args": json });
+            operate(&cfg, "call", input)?;
         }
         Command::Scan {
             remote,
             action,
             plan,
         } => {
-            let job = tokio::task::block_in_place(|| scan(&cfg, &remote, action, plan));
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&job.map_err(anyhow::Error::msg)?)?
-            );
+            let input = json!({ "remote": remote, "action": action, "plan": plan });
+            operate(&cfg, "scan", input)?;
+        }
+        Command::Events { remote, job, after } => {
+            let input = json!({ "remote": remote, "job": job, "after": after });
+            operate(&cfg, "events", input)?;
         }
         Command::Library { name, questions } => {
-            for answer in library(&cfg, &name, &questions).map_err(anyhow::Error::msg)? {
-                println!("{answer}");
-            }
+            let input = json!({ "name": name, "questions": questions });
+            operate(&cfg, "library", input)?;
         }
         Command::React {
             script,
@@ -265,7 +233,11 @@ async fn main() -> anyhow::Result<()> {
             live,
         } => {
             let script = std::fs::read_to_string(&script)?;
-            tokio::task::block_in_place(|| react(&cfg, &script, &remote, &job, live))?;
+            let remote = match &remote {
+                Some(named) => named,
+                None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
+            };
+            tokio::task::block_in_place(|| react(&cfg, &script, remote, &job, live))?;
         }
         Command::Serve => {
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;

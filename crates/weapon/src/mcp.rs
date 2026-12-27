@@ -5,7 +5,9 @@
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use weapon_core::operations::OPERATIONS;
 use weapon_core::registry::Filter;
+use weapon_core::remote::Effect;
 
 use crate::app::AppState;
 
@@ -97,8 +99,17 @@ fn str_arg(args: &Value, key: &str) -> String {
         .to_string()
 }
 
-pub(crate) fn tool_defs() -> Value {
-    json!([
+/// Those of the hand-written tools that only read.
+const READS: [&str; 5] = [
+    "weapon_summary",
+    "weapon_list",
+    "weapon_describe",
+    "weapon_rhai_check",
+    "weapon_rhai_functions",
+];
+
+pub(crate) fn tool_defs() -> Vec<Value> {
+    let own = json!([
         { "name": "weapon_summary", "description": "Summary: capability counts and active modes",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_discover", "description": "Re-run discovery and return the new capability count",
@@ -110,14 +121,38 @@ pub(crate) fn tool_defs() -> Value {
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
-          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
         { "name": "weapon_rhai_functions", "description": "The functions weapon gives to a Rhai script",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_exec", "description": "Run a raw command (exec mode; requires token)",
           "inputSchema": { "type": "object", "required": ["command"], "properties": { "command": {"type":"string"}, "token": {"type":"string"} } } }
-    ])
+    ]);
+    let mut own = own.as_array().cloned().unwrap_or_default();
+    for tool in &mut own {
+        let reads = READS.iter().any(|name| tool["name"] == *name);
+        tool["annotations"] = json!({ "readOnlyHint": reads, "openWorldHint": !reads });
+    }
+    let derived = OPERATIONS.iter().map(|o| {
+        json!({
+            "name": format!("weapon_{}", o.name),
+            "description": o.about,
+            "inputSchema": (o.input)(),
+            "annotations": {
+                "readOnlyHint": o.effect == Effect::Read,
+                "openWorldHint": o.effect == Effect::Emit,
+            },
+        })
+    });
+    own.into_iter().chain(derived).collect()
+}
+
+/// The operation a tool name stands for.
+fn operation(tool: &str) -> Option<&'static str> {
+    let name = tool.strip_prefix("weapon_")?;
+    let mut names = OPERATIONS.iter().map(|o| o.name);
+    names.find(|n| *n == name)
 }
 
 /// Returns (text payload, is_error).
@@ -156,10 +191,13 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
                 Err(e) => (e, true),
             }
         }
-        "weapon_rhai" => match state.rhai(str_arg(args, "script"), "mcp").await {
-            Ok(out) => (out, false),
-            Err(e) => (e, true),
-        },
+        "weapon_rhai" => {
+            let token = str_arg(args, "token");
+            match state.rhai(str_arg(args, "script"), &token, "mcp").await {
+                Ok(out) => (out, false),
+                Err(e) => (e, true),
+            }
+        }
         "weapon_rhai_check" => {
             let said = crate::openapi::checked(&str_arg(args, "script"));
             (said.to_string(), false)
@@ -172,7 +210,13 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
                 Err(e) => (e, true),
             }
         }
-        other => (format!("unknown tool: {other}"), true),
+        other => match operation(other) {
+            Some(name) => match state.operate(name, args.clone(), "mcp").await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            },
+            None => (format!("unknown tool: {other}"), true),
+        },
     }
 }
 
@@ -217,10 +261,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tools_list_has_nine_tools() {
+    async fn tools_list_has_its_own_tools_and_every_operation() {
         let req = json!({"jsonrpc":"2.0","id":2,"method":"tools/list"});
         let resp = handle(&state(), &req).await.unwrap();
-        assert_eq!(resp["result"]["tools"].as_array().unwrap().len(), 9);
+        let tools = resp["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 9 + OPERATIONS.len());
+        let scan = tools.iter().find(|t| t["name"] == "weapon_scan").unwrap();
+        assert_eq!(scan["annotations"]["readOnlyHint"], false);
+        assert_eq!(scan["annotations"]["openWorldHint"], true);
+        let reads = tools
+            .iter()
+            .filter(|t| t["annotations"]["readOnlyHint"] == true);
+        let mut names: Vec<_> = reads.map(|t| t["name"].as_str().unwrap()).collect();
+        assert_eq!(
+            names.split_off(5),
+            ["weapon_tools", "weapon_events", "weapon_library"]
+        );
+        assert_eq!(names, READS);
     }
 
     #[tokio::test]
@@ -249,8 +306,17 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_tool_errors() {
-        let (_t, is_err) = call_tool(&state(), "nope", &json!({})).await;
-        assert!(is_err);
+        let asked = json!({ "name": "l", "questions": [1] });
+        let state_with = crate::app::tests::with_library();
+        let told = call_tool(&state_with, "weapon_library", &asked).await;
+        assert_eq!(told, ("[\n  7\n]".into(), false));
+        let nobody = json!({ "remote": "nobody" });
+        let (said, is_err) = call_tool(&state_with, "weapon_tools", &nobody).await;
+        assert!(is_err && said.contains("nobody"), "{said}");
+        for name in ["nope", "weapon_nope"] {
+            let (said, is_err) = call_tool(&state(), name, &json!({})).await;
+            assert!(is_err && said.contains(name), "{said}");
+        }
     }
 
     #[tokio::test]

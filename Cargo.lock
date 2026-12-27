@@ -1866,9 +1866,11 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "toml",
  "tower",
  "tracing",
  "tracing-subscriber",
+ "ureq",
  "weapon-core",
 ]
 

@@ -1,5 +1,5 @@
-//! weapon-core: discover every capability under a local dev tree and model it
-//! as a typed, re-exposable surface.
+//! weapon-core: finds what can be run under a folder, joins other tools' servers and libraries,
+//! and holds the gates every surface passes.
 //!
 //! The crate is deliberately data-only about the host: discovery reads files,
 //! it never executes anything. Execution happens solely through [`capability::execute`]
@@ -15,9 +15,10 @@ pub mod egress;
 pub mod engagement;
 pub mod federation;
 pub mod guard;
+pub mod jobs;
 pub mod library;
-pub mod masscan;
 pub mod observation;
+pub mod operations;
 pub mod plugin;
 pub mod plugin_ffi;
 pub mod reactor;

@@ -9,6 +9,7 @@ use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
+use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
 use weapon_core::rhai_engine::{self, Event, Fault};
 use weapon_core::{scripts, Config, Registry};
@@ -98,7 +99,7 @@ impl AppState {
         if let Some(cap) = reg.get(&id) {
             if cap.kind == CapabilityKind::RhaiPipeline {
                 let script = std::fs::read_to_string(&cap.source).map_err(message)?;
-                let out = self.rhai(script, caller).await?;
+                let out = self.rhai(script, "", caller).await?;
                 return Ok(json!({ "kind": "rhai_pipeline", "result": out }));
             }
         }
@@ -111,12 +112,21 @@ impl AppState {
         serde_json::to_value(result).map_err(message)
     }
 
-    pub async fn rhai(&self, script: String, caller: &str) -> Result<String, String> {
+    /// The configuration as a caller with this exec token has it. A script's `sh()` asks it,
+    /// so a script opens no way to the shell that `exec` keeps closed.
+    fn cfg_for(&self, token: &str) -> Config {
+        let mut cfg = (*self.cfg).clone();
+        cfg.modes.exec &= token == cfg.exec_token;
+        cfg
+    }
+
+    /// Run a script to its end. Its `sh()` works only for a caller that knows the exec token.
+    pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<String, String> {
         if !self.cfg.modes.orchestrate {
             return Err("orchestrate mode is disabled".into());
         }
         let reg = self.registry().await;
-        let cfg = self.cfg.clone();
+        let cfg = self.cfg_for(token);
         let audit = self.audit.clone();
         let caller = caller.to_string();
         tokio::task::spawn_blocking(move || {
@@ -125,6 +135,22 @@ impl AppState {
         .await
         .map_err(message)?
         .map_err(message)
+    }
+
+    /// Run one of weapon's own operations (`weapon_core::operations`).
+    pub async fn operate(
+        &self,
+        name: &'static str,
+        input: Value,
+        caller: &'static str,
+    ) -> Result<Value, String> {
+        let (cfg, audit) = (self.cfg.clone(), self.audit.clone());
+        tokio::task::spawn_blocking(move || {
+            let cfg = &cfg;
+            Desk { cfg, audit, caller }.run(name, input)
+        })
+        .await
+        .map_err(message)?
     }
 
     /// Start a script that tells what it does and can be stopped. Its `sh()` works only for a
@@ -140,8 +166,7 @@ impl AppState {
         if !self.cfg.modes.orchestrate {
             return Err("orchestrate mode is disabled".into());
         }
-        let mut cfg = (*self.cfg).clone();
-        cfg.modes.exec &= token == cfg.exec_token;
+        let cfg = self.cfg_for(token);
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
             rhai_engine::run(&cfg, reg, audit, &script, caller, stop, tell)
@@ -185,9 +210,38 @@ fn message(e: impl std::fmt::Display) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use weapon_core::Modes;
+
+    /// A state with the library `l`, which answers 7 to every question.
+    pub(crate) fn with_library() -> AppState {
+        let bytes = b"\0asm\x01\0\0\0\
+            \x01\x11\x03\x60\x01\x7f\x01\x7f\x60\x02\x7f\x7f\0\x60\x02\x7f\x7f\x01\x7f\
+            \x03\x04\x03\0\x01\x02\
+            \x05\x03\x01\0\x01\
+            \x07\x16\x04\x06memory\x02\0\x01a\0\0\x01f\0\x01\x01q\0\x02\
+            \x0a\x0f\x03\x05\0\x41\x80\x08\x0b\x02\0\x0b\x04\0\x41\0\x0b\
+            \x0b\x12\x01\0\x41\0\x0b\x0c\x08\0\0\0{\"ok\":7}";
+        let root = empty_root();
+        let path = root.join("l.wasm");
+        std::fs::write(&path, bytes).unwrap();
+        let entry = json!({ "name": "l", "path": path, "entry": "q", "alloc": "a", "free": "f",
+            "sha256": weapon_core::library::hash(bytes) });
+        AppState::new(Config {
+            audit_log: root.join("audit.jsonl"),
+            root,
+            libraries: vec![serde_json::from_value(entry).unwrap()],
+            ..Config::default()
+        })
+    }
+
+    #[tokio::test]
+    async fn a_script_runs_an_operation() {
+        let ask = "operate(\"library\", #{ name: \"l\", questions: [1, 2] })[1]";
+        let told = with_library().rhai(ask.into(), "", "t").await;
+        assert_eq!(told, Ok("7".into()));
+    }
 
     fn empty_root() -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -220,7 +274,7 @@ mod tests {
             "",
         );
         assert!(s.invoke("x".into(), vec![], "t").await.is_err());
-        assert!(s.rhai("count()".into(), "t").await.is_err());
+        assert!(s.rhai("count()".into(), "", "t").await.is_err());
     }
 
     #[tokio::test]
@@ -260,7 +314,7 @@ mod tests {
         });
         let n = s.rediscover().await;
         assert!(n >= 1);
-        let out = s.rhai("count()".into(), "t").await.unwrap();
+        let out = s.rhai("count()".into(), "", "t").await.unwrap();
         assert!(out.parse::<i64>().unwrap() >= 1);
         assert!(s.describe_json("does-not-exist").await.is_none());
         // invoke an unknown id surfaces an error through the orchestrate path
@@ -325,7 +379,7 @@ mod tests {
             match case["in"].as_str().unwrap() {
                 "invoke" => drop(s.invoke(id, vec![], "http").await),
                 "unknown" => drop(s.invoke("no-such-id".into(), vec![], "http").await),
-                "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "http").await),
+                "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
                 "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
                 "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
                 _ => drop(s.list_json(Filter::default()).await),
@@ -342,7 +396,7 @@ mod tests {
             let s = state(set("on"), if set("set") { "t" } else { "" });
             let sent = if set("sent") { "t" } else { "" };
             let exec = s.exec("true".into(), sent, "http").await.is_ok();
-            let sh = s.rhai("sh(\"true\")".into(), "http").await.is_ok();
+            let sh = s.rhai("sh(\"true\")".into(), sent, "http").await.is_ok();
             assert_eq!(json!({ "exec": exec, "sh": sh }), case["out"], "{case}");
         }
         std::fs::remove_dir_all(root).unwrap();

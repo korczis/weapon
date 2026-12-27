@@ -177,7 +177,7 @@ async function landing(browser, l, env) {
   const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
   await page.locator('#panel-mcp button').click();
   await noted;
-  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_list/);
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_call/);
   await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
   await shown(page.locator('#a-2'));
@@ -576,10 +576,9 @@ const LABS = {
     await says(page, '[data-precision]', '0%');
   },
   async doors(page) {
-    await green(page, '[data-door=sh]');
-    await red(page, '[data-door=exec]');
+    for (const door of ['exec', 'sh']) await red(page, `[data-door=${door}]`);
     await page.locator('#lab [type=checkbox]').last().check();
-    await green(page, '[data-door=exec]');
+    for (const door of ['exec', 'sh']) await green(page, `[data-door=${door}]`);
   },
   async plugin(page) {
     await green(page, '[data-answer]');

@@ -82,12 +82,12 @@ id = "shell"
 title = { en = "Two doors to one shell", cs = "Dvoje dveře k jednomu shellu" }
 [sections.text]
 en = '''
-The lab compares `/exec` with `sh()`. Both need the flag and a token on the server. Only the first compares the token that the caller sent; the second has no place where a caller could give one. With exec on, the token protects one door out of two.
+The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name gets no shell. In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already.
 
-The cause is ordinary. The [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. The remedy the paper proposes is to pass the caller's token down to the script engine and to test the refusal through this door too.
+Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script gets a configuration that already knows whether this caller may use the shell, and tests ask for the refusal through both doors.
 '''
 cs = '''
-Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač a token na serveru. Jen první porovná token, který poslal volající, druhé nemá místo, kam by ho volající zadal. Při zapnutém režimu exec chrání token jedny dveře ze dvou.
+Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem shell nedostane. Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má.
 
-Příčina je všední. [Brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Článek jako nápravu navrhuje předat token volajícího až do skriptovacího enginu a odmítnutí otestovat i těmito dveřmi.
+Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript dostane konfiguraci, která už ví, zda tento volající smí shell použít, a testy zkoušejí odmítnutí oběma dveřmi.
 '''

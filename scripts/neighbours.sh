@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# weapon against the real masscan and the real waveglass (crates/weapon-core/tests/neighbours.rs).
+# weapon against the real masscan and the real waveglass (crates/weapon/tests/neighbours.rs).
 #
 # A program is taken from WEAPON_MASSCAND and WEAPON_WAVEGLASS, else built from the pinned
 # submodule under external/. A missing one is an error, never a skip. Nothing is transmitted.
@@ -35,4 +35,4 @@ fi
 : "${WEAPON_WAVEGLASS_CONTRACT:?names the server/mcp.json of that waveglass}"
 : "${WEAPON_WAVEGLASS_SURVEY:?names its survey.wasm}"
 
-cargo test --locked -p weapon-core --test neighbours -- --ignored "$@"
+cargo test --locked -p weapon --test neighbours -- --ignored "$@"

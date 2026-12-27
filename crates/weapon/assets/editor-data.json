@@ -17,6 +17,7 @@
    "invoke": "Runs a capability; answers its result as JSON text",
    "list": "The ids of all capabilities",
    "log": "Writes a line to the audit log",
+   "operate": "Runs an operation of weapon: tools, call, scan, events, library",
    "print": "Shows a value in the output",
    "sh": "Runs a shell command; exec mode and the token only"
   },
@@ -55,6 +56,7 @@
    "invoke": "Spustí schopnost a vrátí výsledek jako text JSON",
    "list": "Identifikátory všech schopností",
    "log": "Zapíše řádek do auditního logu",
+   "operate": "Spustí operaci weaponu: tools, call, scan, events, library",
    "print": "Ukáže hodnotu ve výstupu",
    "sh": "Spustí příkaz shellu, jen s režimem exec a tokenem"
   },

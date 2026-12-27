@@ -48,7 +48,7 @@ footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence M
 
 [meta]
 title = { en = "weapon: your penetration testing tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
-description = { en = "weapon drives masscan, a software radio and your own scripts from one command line. Its scan command starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty z jedné příkazové řádky. Příkaz ke skenu se spustí jen v rozsahu, na kterém jste se dohodli s klientem." }
+description = { en = "weapon drives masscan, a software radio and your own scripts, from a terminal, an API or an AI agent. A scan starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty, z terminálu, přes API i z AI agenta. Sken se spustí jen v rozsahu dohodnutém s klientem." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
 og_alt = { en = "weapon: your pentest tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
 
@@ -88,7 +88,7 @@ about = { en = "Three commands to the first list", cs = "K prvnímu výpisu sta�
 [hero]
 badge = { en = "Penetration testing · authorized targets only", cs = "Penetrační testování · jen autorizované cíle" }
 title = { en = "Your pentest tools, run as one.", cs = "Všechny pentestové nástroje z jednoho místa." }
-lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. Your scripts are open to programs and AI agents too.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vaše skripty zpřístupní i programům a AI agentům." }
+lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. You can call all of it from the command line, an API or an AI agent.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vše zavoláte z příkazové řádky, přes API i z AI agenta." }
 primary = { en = "Install weapon", cs = "Nainstalovat weapon" }
 secondary = { en = "See a scan run", cs = "Podívat se na sken" }
 note = { en = "weapon scan starts only inside the addresses, ports, rate and time the client agreed to. You write the agreement into a file. Without it the command refuses.", cs = "Příkaz weapon scan se spustí jen v rozsahu adres, portů, rychlosti a času, na kterém jste se s klientem dohodli. Dohodu zapíšete do souboru. Bez něj se sken nespustí." }
@@ -141,7 +141,7 @@ title = { en = "Five projects, one operation", cs = "Pět projektů, jedna opera
 lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic of the radio, and Majordomus sets the rules under which all five are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá za rádio a Majordomus určuje pravidla, podle kterých všech pět projektů vzniká." }
 graph = { en = "How they fit together", cs = "Jak do sebe zapadají" }
 site = { en = "Project page", cs = "Stránka projektu" }
-paper = { en = "How weapon uses it", cs = "Jak ho weapon používá" }
+paper = { en = "How it works", cs = "Jak to funguje" }
 [[tools.items]]
 href = "https://korczis.github.io/masscan/"
 topic = "scoped-recon"
@@ -255,7 +255,7 @@ text = { en = "A library in one folder adds tools through a stable C interface."
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
 title = { en = "From a terminal, a program or an agent", cs = "Z terminálu, z programu i z AI agenta" }
-lead = { en = "Your scripts and recipes have the same names everywhere and share one log. Scans and the tools of joined servers are called from the command line.", cs = "Vaše skripty a recepty mají všude stejná jména a společný log. Skeny a nástroje připojených serverů se volají z příkazové řádky." }
+lead = { en = "Your scripts and recipes have the same names everywhere and share one log. A scan passes the same check of its scope whichever way it is asked for.", cs = "Vaše skripty a recepty mají všude stejná jména a společný log. Rozsah skenu se kontroluje stejně, ať o něj požádáte kudykoli." }
 [[surfaces.tabs]]
 id = "cli"
 topic = "command-line"
@@ -266,20 +266,20 @@ code = "weapon list\nweapon invoke local-root-just-test\nweapon call waveglass e
 id = "mcp"
 topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
-text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them; it cannot start a scan.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá, sken spustit nemůže." }
-code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_list\",\"arguments\":{\"query\":\"test\"}}}"
+text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. It can start a scan only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken spustí jen v rozsahu, který jste zapsali." }
+code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
 text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá." }
-code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\nopen http://127.0.0.1:8787/swagger"
+code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
 label = { en = "Script, in Rhai", cs = "Skript v Rhai" }
 text = { en = "The same calls in a script, from a file or from the editor in the browser.", cs = "Tatáž volání ve skriptu, ze souboru nebo z editoru v prohlížeči." }
-code = "for id in list() {\n  log(id);\n}\ninvoke(\"local-root-just-test\");"
+code = "for id in list() {\n  log(id);\n}\ninvoke(\"local-root-just-test\");\noperate(\"call\", #{ remote: \"waveglass\", tool: \"spectrum\" });"
 
 [routes]
 eyebrow = { en = "Who it is for", cs = "Komu je určen" }
@@ -518,6 +518,7 @@ list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopn
 count = { en = "The number of capabilities", cs = "Počet schopností" }
 invoke = { en = "Runs a capability; answers its result as JSON text", cs = "Spustí schopnost a vrátí výsledek jako text JSON" }
 sh = { en = "Runs a shell command; exec mode and the token only", cs = "Spustí příkaz shellu, jen s režimem exec a tokenem" }
+operate = { en = "Runs an operation of weapon: tools, call, scan, events, library", cs = "Spustí operaci weaponu: tools, call, scan, events, library" }
 log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditního logu" }
 print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 
@@ -552,7 +553,7 @@ effect = { en = "What it does", cs = "Co dělá" }
 read = { en = "reads", cs = "čte" }
 change = { en = "changes its own server", cs = "mění vlastní server" }
 emit = { en = "may reach the network", cs = "může vysílat do sítě" }
-gated = { en = "Refused here: it runs only as `weapon scan`, inside an engagement", cs = "Tudy ne: spustí se jen jako `weapon scan` v rozsahu zakázky" }
+gated = { en = "Refused here: it runs only as the operation `scan`, inside an engagement", cs = "Tudy ne: spustí se jen operací `scan` v rozsahu zakázky" }
 
 [labs.rpc]
 title = { en = "Talk to the MCP server", cs = "Promluvte si se serverem MCP" }
@@ -646,7 +647,7 @@ exec = { en = "The `/exec` endpoint", cs = "Koncový bod `/exec`" }
 sh = { en = "`sh()` in a script", cs = "`sh()` ve skriptu" }
 runs = { en = "runs the command", cs = "příkaz spustí" }
 refuses = { en = "refuses", cs = "odmítne" }
-gap = { en = "The script runs a command for a caller who does not know the token.", cs = "Skript spustí příkaz i tomu, kdo token nezná." }
+gap = { en = "Both doors decide alike. Rust tests run the same cases.", cs = "Oboje dveře rozhodují stejně. Tytéž případy spouštějí testy v Rustu." }
 
 [labs.plugin]
 title = { en = "Read a plugin manifest", cs = "Přečtěte manifest pluginu" }
