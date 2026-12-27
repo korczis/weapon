@@ -18,4 +18,9 @@ echo "weapon coverage gate: >= ${THRESHOLD}% lines (ignoring ${IGNORE})"
 cargo llvm-cov --workspace \
     --ignore-filename-regex "${IGNORE}" \
     --fail-under-lines "${THRESHOLD}" \
-    "$@"
+    "$@" || {
+    status=$?
+    # A run that fails names the lines, also where the report itself went to a file.
+    cargo llvm-cov report --ignore-filename-regex "${IGNORE}" --show-missing-lines | tail -n 12
+    exit "${status}"
+}

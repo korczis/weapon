@@ -53,7 +53,6 @@ async fn serve(state: AppState, mut socket: WebSocket) {
     while let Some(next) = turn(&mut socket, &mut told, &mut session, frame).await {
         frame = next;
     }
-    session.stop();
 }
 
 /// Send `frame`, then wait for the next thing to say; `None` when the client is gone.
@@ -89,6 +88,14 @@ struct Session {
     state: AppState,
     tell: Sender<Value>,
     running: Option<Arc<AtomicBool>>,
+}
+
+/// A session that ends, by its client or with the server, ends its script too. It goes before
+/// the receiver of the events does, so the script never runs on without a reader.
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 impl Session {
@@ -166,17 +173,14 @@ impl Session {
 
     async fn run(&mut self, id: Value, script: String, token: String) -> Result<(), String> {
         let (stop, tell) = (Arc::new(AtomicBool::new(false)), self.tell.clone());
-        let (flag, events, tag) = (stop.clone(), tell.clone(), id.clone());
+        let (events, tag) = (tell.clone(), id.clone());
         let began = Instant::now();
         let run = self
             .state
             .rhai_run(script, &token, "live", stop.clone(), move |event| {
                 let mut frame = json!(event);
                 frame["id"] = tag.clone();
-                // Nobody listens any more: end the script too.
-                if events.blocking_send(frame).is_err() {
-                    flag.store(true, Ordering::Relaxed);
-                }
+                let _ = events.blocking_send(frame);
             });
         let run = run.await?;
         self.running = Some(stop);
