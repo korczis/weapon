@@ -8,5 +8,5 @@
     <text x="80" y="306">Your pentest tools,</text>
     <text x="80" y="420">run as one.</text>
   </g>
-  <text x="80" y="566" font-family="IBM Plex Sans" font-size="25" fill="#aeb8b4">masscan, a software radio and your own scripts. One command line, API and agent interface.</text>
+  <text x="80" y="566" font-family="IBM Plex Sans" font-size="25" fill="#aeb8b4">masscan, a software radio and your own scripts. One command line, one log.</text>
 </svg>
