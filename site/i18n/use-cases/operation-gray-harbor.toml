@@ -1,0 +1,55 @@
+# Operations case — GRAY HARBOR. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "grey"
+audience = "dfir"
+status = "partial"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Attribution after an account takeover", cs = "Atribuce po převzetí účtu" }
+about = { en = "They wanted a name. We gave them everything the open world knew — and stopped exactly at the line, because that is what keeps a name usable in court.", cs = "Chtěli jméno. Dali jsme jim vše, co věděl otevřený svět — a zastavili se přesně na čáře, protože právě to udrží jméno použitelné u soudu." }
+
+[situation]
+en = '''
+A victim of identity theft does not want a lecture; they want the bleeding stopped and an answer. The answer has value only if it is obtained lawfully, because an unlawfully obtained attribution is worthless to the police and dangerous to the victim.
+'''
+cs = '''
+Oběť krádeže identity nechce přednášku; chce zastavit krvácení a odpověď. Odpověď má cenu jen tehdy, je-li získána legálně, protože nezákonně získaná atribuce je pro policii bezcenná a pro oběť nebezpečná.
+'''
+
+[outcome]
+en = '''
+The victim regained control of their accounts and received an evidence package built to survive scrutiny. Attribution was handed to the authorities as the lawful instrument of consequence.
+'''
+cs = '''
+Oběť znovu získala kontrolu nad svými účty a obdržela důkazní balíček postavený tak, aby obstál při zkoumání. Atribuce byla předána úřadům jako zákonný nástroj důsledku.
+'''
+
+[boundary]
+en = '''
+Authorization extended to the victim's own accounts and to public information, and no further. The scope gate makes the boundary explicit: the attacker's systems are never touched. Where attribution pointed at a live actor, the dossier went to counsel and law enforcement, not to a counter-intrusion.
+'''
+cs = '''
+Oprávnění se vztahovalo na vlastní účty oběti a na veřejné informace, a dál ne. Brána rozsahu činí hranici výslovnou: útočníkových systémů se nikdo nedotkne. Kde atribuce ukázala na živého aktéra, dosar šel k právníkovi a orgánům, ne k protiprůniku.
+'''
+
+[abstract]
+en = '''
+An individual whose identity had been taken over across financial and social accounts retained the cell to establish how the compromise happened and who was behind it. Working from the victim's own authorized accounts and from open sources only, weapon reconstructed the compromise timeline and assembled an attribution dossier. The engagement is a grey case precisely because the temptation to pivot into the attacker's own infrastructure is constant; the discipline is to stop at the boundary of public and victim-owned data and hand the rest to counsel and law enforcement.
+'''
+cs = '''
+Jednotlivec, jehož identita byla převzata napříč finančními a sociálními účty, si najal jednotku, aby zjistila, jak ke kompromitaci došlo a kdo za ní stál. Výhradně z vlastních autorizovaných účtů oběti a z otevřených zdrojů weapon zrekonstruoval časovou osu kompromitace a sestavil atribuční dosar. Zakázka je šedý případ právě proto, že pokušení odrazit se do útočníkovy vlastní infrastruktury je neustálé; disciplína spočívá v zastavení na hranici veřejných dat a dat vlastněných obětí a předání zbytku právníkovi a orgánům činným v trestním řízení.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+The cell first secured and preserved the victim's accounts. weapon then correlated open-source signal — reused infrastructure, handles, breach appearances, timing — against the authorized evidence from the victim's own accounts to reconstruct how access was gained and to build a defensible attribution picture.
+'''
+cs = '''
+Jednotka nejprve zabezpečila a zajistila účty oběti. weapon poté zkoreloval otevřené signály — opakovaně použitou infrastrukturu, přezdívky, výskyty v únicích, časování — s autorizovanými důkazy z vlastních účtů oběti, aby zrekonstruoval, jak byl přístup získán, a sestavil obhajitelný atribuční obraz.
+'''

@@ -1,0 +1,66 @@
+# Operations case — THREAT MODEL — SYNTHETIC IDENTITY ASSEMBLY. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "dark"
+audience = "research"
+status = "research"
+capabilities = []
+applications = ["security-research-teaching"]
+
+title = { en = "Industrialized identity theft by entity resolution", cs = "Průmyslová krádež identity slučováním entit" }
+about = { en = "This is how a stranger becomes you at scale. We model it to the last step so we can break it one step before it starts.", cs = "Takhle se z cizince stanete vy, a to ve velkém. Modelujeme to do posledního kroku, abychom to zlomili o krok dřív, než to začne." }
+
+[situation]
+en = '''
+To convert dispersed, individually harmless data fragments into a usable identity — or a population of them — durable enough to pass as real against financial and governmental verification.
+'''
+cs = '''
+Přeměnit rozptýlené, jednotlivě neškodné útržky dat na použitelnou identitu — nebo jejich populaci — dost odolnou, aby prošla jako skutečná proti finančnímu a státnímu ověřování.
+'''
+
+[outcome]
+en = '''
+weapon scans a client's exposure, scores its correlatability — how readily dispersed fragments resolve to them — and drives pre-emptive lockdown of the fragments that make resolution possible. Breaking the resolution stage collapses everything downstream of it.
+'''
+cs = '''
+weapon oskenuje expozici klienta, oboduje její korelovatelnost — jak snadno se rozptýlené útržky rozlišují na něj — a prosadí preventivní uzamčení útržků, které rozlišení umožňují. Zlomení fáze rozlišení složí vše, co je za ní.
+'''
+
+[boundary]
+en = '''
+This is an adversary model, not a service. weapon does not assemble identities, buy breach corpora, or resolve real people across data sets — it is built so a defender can see this pipeline and break it. Every technique below is documented so that the controls that defeat it can be placed and measured. The cell works identity theft only from the victim's side, under a signed mandate, on the victim's own accounts and data.
+'''
+cs = '''
+Toto je model protivníka, ne služba. weapon neskládá identity, nekupuje úniky ani neslučuje reálné lidi napříč datovými sadami — je stavěný tak, aby obránce tuto linku uviděl a dokázal ji přetnout. Každá technika níže je popsaná proto, aby šlo umístit a změřit kontroly, které ji porazí. Jednotka pracuje na krádeži identity jen na straně oběti, pod podepsaným mandátem, na jejích vlastních účtech a datech.
+'''
+
+[abstract]
+en = '''
+This threat model decomposes the industrialization of identity theft. The adversary does not steal a single identity; it manufactures them at scale by aggregating heterogeneous breach corpora, resolving fragments of personal data into coherent subjects through entity-resolution techniques, fabricating synthetic identities that blend real and invented attributes, and monetizing them through credit, account and benefits fraud. The model is presented from the defender's position: the same correlation that makes a subject assemblable is a measurable property of that subject's exposure, and it is the property the cell reduces before an adversary can exploit it.
+'''
+cs = '''
+Tento model hrozby rozebírá industrializaci krádeže identity. Protivník nekrade jednu identitu; vyrábí je ve velkém agregací různorodých korpusů úniků, rozlišováním útržků osobních dat do soudržných subjektů technikami entity resolution, výrobou syntetických identit mísících skutečné a vymyšlené atributy a jejich monetizací skrze úvěrové, účtové a dávkové podvody. Model je podán z pozice obránce: tatáž korelace, která činí subjekt sestavitelným, je měřitelnou vlastností jeho expozice — a právě tu vlastnost jednotka snižuje dřív, než ji protivník zneužije.
+'''
+
+[[sections]]
+id = "kill-chain"
+title = { en = "Kill chain", cs = "Řetězec útoku" }
+[sections.text]
+en = '''
+Aggregation of breach corpora; entity resolution that links fragments across sources to a single subject; synthetic assembly that fuses resolved real attributes with fabricated ones; and monetization. Each stage compounds the last: resolution is what gives aggregation its value, and it is the stage most amenable to disruption.
+'''
+cs = '''
+Agregace korpusů úniků; entity resolution, které spojí útržky napříč zdroji k jedinému subjektu; syntetické sestavení, které sloučí rozlišené skutečné atributy s vymyšlenými; a monetizace. Každá fáze umocňuje předchozí: rozlišení je to, co dává agregaci hodnotu, a je to fáze nejpřístupnější narušení.
+'''
+
+[[sections]]
+id = "why-entity-resolution-is-the-hinge"
+title = { en = "Why entity resolution is the hinge", cs = "Proč je entity resolution tím pantem" }
+[sections.text]
+en = '''
+Linking records across corpora is a graph problem — the same union-find and correlation machinery that the cell's algoglyph layer uses for legitimate analysis. An attacker's ability to resolve a subject is therefore quantifiable: it is a function of how correlatable the subject's exposure is. What can be measured can be reduced.
+'''
+cs = '''
+Propojování záznamů napříč korpusy je grafový problém — tytéž union-find a korelační mechanismy, které vrstva algoglyph používá pro legitimní analýzu. Schopnost útočníka rozlišit subjekt je proto kvantifikovatelná: je funkcí toho, jak korelovatelná je expozice subjektu. Co lze změřit, lze snížit.
+'''

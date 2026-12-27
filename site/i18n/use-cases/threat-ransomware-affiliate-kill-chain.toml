@@ -1,0 +1,66 @@
+# Operations case — THREAT MODEL — RANSOMWARE AFFILIATE KILL CHAIN. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "dark"
+audience = "research"
+status = "research"
+capabilities = []
+applications = ["security-research-teaching"]
+
+title = { en = "The ransomware affiliate kill chain", cs = "Řetězec útoku ransomwarového afiliáta" }
+about = { en = "The people who encrypt you are not geniuses — they are a supply chain. We take the chain apart link by link and put a tripwire on the one that matters.", cs = "Lidé, co vás zašifrují, nejsou géniové — jsou dodavatelský řetězec. Rozebereme ten řetězec článek po článku a na ten, co rozhoduje, dáme nášlapný drát." }
+
+[situation]
+en = '''
+Ransomware is a division of labour. Initial-access brokers sell footholds; affiliates rent the ransomware and do the intrusion; operators run the infrastructure and the leak site. No single actor holds the whole chain, which means the chain can be broken at a seam the attacker does not control.
+'''
+cs = '''
+Ransomware je dělba práce. Brokeři počátečního přístupu prodávají uchycení; affiliate si ransomware pronajímají a provádějí průnik; operátoři provozují infrastrukturu a leak site. Žádný jednotlivý aktér nedrží celý řetězec, což znamená, že řetězec lze zlomit ve spoji, který útočník neovládá.
+'''
+
+[outcome]
+en = '''
+weapon's purple-team instrument rehearses and hardens each link against a synthetic twin, and its egress chokepoint stands as a fail-closed tripwire on the exfiltration step — turning the attacker's unavoidable loud moment into the defender's alarm.
+'''
+cs = '''
+Purple-team nástroj weapon nacvičuje a vytvrzuje každý článek proti syntetickému dvojčeti a jeho egress brána stojí jako fail-closed nášlapný drát na kroku exfiltrace — mění nevyhnutelný hlučný moment útočníka v poplach obránce.
+'''
+
+[boundary]
+en = '''
+A kill chain is read here to be cut, not to be run. weapon neither deploys ransomware nor brokers access; this model exists so a defender can rank the links by how cheaply each can be broken and instrument the decisive one. We rehearse ransomware only against a synthetic twin of a client's own estate, under a signed mandate, and never touch a live third party.
+'''
+cs = '''
+Řetězec útoku tu čteme proto, abychom ho přeťali, ne abychom ho spustili. weapon ransomware nenasazuje ani neobchoduje s přístupy; tento model existuje, aby obránce seřadil články podle toho, jak levně lze každý zlomit, a vyzbrojil ten rozhodující. Ransomware zkoušíme jen proti syntetickému dvojčeti klientova vlastního prostředí, pod podepsaným mandátem, a nikdy se nedotkneme živé třetí strany.
+'''
+
+[abstract]
+en = '''
+This threat model decomposes the modern ransomware-as-a-service economy from the defender's position. Encryption is the final and least interesting act; the value, and the opportunity to intervene, lives in the affiliate lifecycle that precedes it: initial access brokered as a commodity, a loader that establishes a foothold, internal reconnaissance, privilege escalation and lateral movement, staged exfiltration for double extortion, and only then encryption and a public leak site. The model identifies exfiltration as the decisive detection opportunity and the point weapon instruments as a tripwire.
+'''
+cs = '''
+Tento model hrozby rozebírá moderní ekonomiku ransomware-as-a-service z pozice obránce. Šifrování je poslední a nejméně zajímavý akt; hodnota a příležitost zasáhnout leží v affiliate životním cyklu, který mu předchází: počáteční přístup obchodovaný jako komodita, loader, který ustaví uchycení, interní průzkum, eskalace oprávnění a laterální pohyb, postupná exfiltrace pro dvojité vydírání a teprve pak šifrování a veřejný leak site. Model označuje exfiltraci za rozhodující příležitost k detekci a za bod, který weapon instrumentuje jako nášlapný drát.
+'''
+
+[[sections]]
+id = "kill-chain"
+title = { en = "Kill chain", cs = "Řetězec útoku" }
+[sections.text]
+en = '''
+Brokered initial access; loader and foothold; internal reconnaissance; privilege escalation and lateral movement; staged exfiltration; encryption and double-extortion leak site. Backups defeat encryption alone, which is why mature actors exfiltrate first — and exfiltration is noisy.
+'''
+cs = '''
+Obchodovaný počáteční přístup; loader a uchycení; interní průzkum; eskalace oprávnění a laterální pohyb; postupná exfiltrace; šifrování a leak site dvojitého vydírání. Zálohy porazí samotné šifrování, a proto zralí aktéři nejdřív exfiltrují — a exfiltrace je hlučná.
+'''
+
+[[sections]]
+id = "the-decisive-link"
+title = { en = "The decisive link", cs = "Rozhodující článek" }
+[sections.text]
+en = '''
+Exfiltration must cross the egress boundary in volume. That crossing is the single hardest step for an attacker to make quiet and the single easiest for a defender to catch, which is why it is where the cell concentrates.
+'''
+cs = '''
+Exfiltrace musí v objemu překročit egress hranici. Toto překročení je pro útočníka nejtěžší krok, jak udělat potichu, a pro obránce nejsnazší, jak zachytit — proto se tam jednotka soustředí.
+'''

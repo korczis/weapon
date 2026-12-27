@@ -1,0 +1,55 @@
+# Operations case — CLEAN ROOM. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "white"
+audience = "assurance"
+status = "partial"
+capabilities = []
+applications = ["purple-team-exercise"]
+
+title = { en = "Continuous purple-team of a build pipeline", cs = "Nepřetržitý purple-team build pipeline" }
+about = { en = "Their own build pipeline was their biggest unmonitored attack surface. We made it the best-watched thing they owned.", cs = "Jejich vlastní build pipeline byla jejich největší nehlídaná plocha útoku. Udělali jsme z ní to nejlíp sledované, co měli." }
+
+[situation]
+en = '''
+The client shipped daily from workspaces that each quietly accumulated internal tooling, tokens and reachable services. No single operator could see the whole surface, and adversary emulation had historically been a point-in-time exercise that aged out within a sprint.
+'''
+cs = '''
+Klient nasazoval denně z prostředí, která si potichu hromadila interní nástroje, tokeny a dostupné služby. Žádný jednotlivec neviděl celou plochu a emulace protivníka bývala jednorázové cvičení, které zastaralo během jednoho sprintu.
+'''
+
+[outcome]
+en = '''
+Attack surface was tracked as a derived metric and fell cycle over cycle. The instrumented control plane became the client's own standing self-assessment, run between engagements without the cell present.
+'''
+cs = '''
+Plocha útoku se sledovala jako odvozená metrika a klesala cyklus po cyklu. Z instrumentované řídicí roviny se stalo klientovo vlastní stálé sebehodnocení, spouštěné mezi zakázkami i bez přítomnosti jednotky.
+'''
+
+[boundary]
+en = '''
+A written rules-of-engagement agreement named every in-scope asset and the permitted techniques. Scope was enforced in software, not merely on paper: the chokepoint is fail-closed, and every emulated action is logged with its authorization reference. Nothing touched a system the client did not own.
+'''
+cs = '''
+Písemná dohoda o pravidlech zapojení pojmenovala každé aktivum v rozsahu i povolené techniky. Rozsah byl vynucen softwarem, ne jen na papíře: brána je fail-closed a každá emulovaná akce je zalogována s odkazem na své oprávnění. Nic se nedotklo systému, který klient nevlastnil.
+'''
+
+[abstract]
+en = '''
+A fintech engineering organization retained the cell for continuous purple-team coverage of its developer workspaces under a standing rules-of-engagement agreement. weapon was deployed inside the authorized estate to enumerate the workspace's own capabilities — build recipes, internal MCP servers, service binaries, scripts — and re-expose them over a single instrumented control plane (MCP, OpenAPI/Swagger, CLI). Scoped adversary emulation was then run exclusively against author-owned assets, with every outbound action forced through a policy-gated egress chokepoint. The engagement reduced measured attack surface across successive cycles rather than producing a one-off report.
+'''
+cs = '''
+Fintechová inženýrská organizace si jednotku najala na nepřetržité purple-team pokrytí svých vývojářských prostředí na základě stálé dohody o pravidlech zapojení. weapon byl nasazen uvnitř autorizovaného prostředí, aby vyjmenoval jeho vlastní schopnosti — build recepty, interní MCP servery, binárky služeb, skripty — a znovu je vystavil přes jedinou instrumentovanou řídicí rovinu (MCP, OpenAPI/Swagger, CLI). Cílená emulace protivníka pak běžela výhradně proti vlastním aktivům, přičemž každá odchozí akce byla protlačena přes politikou řízenou egress bránu. Zakázka snižovala měřenou plochu útoku napříč cykly, místo aby skončila jednorázovou zprávou.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+weapon discovered and catalogued every capability the workspace exposed and projected it as one map. Emulation playbooks — recon, credential reachability, lateral movement — were executed only against assets the client owned and had placed in scope. The egress chokepoint rejected any action whose destination fell outside the signed scope, so emulation could be aggressive without ever leaving the fence.
+'''
+cs = '''
+weapon objevil a zkatalogizoval každou schopnost, kterou prostředí vystavovalo, a promítl ji do jediné mapy. Emulační playbooky — průzkum, dosažitelnost přihlašovacích údajů, laterální pohyb — běžely jen proti aktivům, která klient vlastnil a zahrnul do rozsahu. Egress brána odmítla každou akci mířící mimo podepsaný rozsah, takže emulace mohla být agresivní, aniž by kdy opustila plot.
+'''

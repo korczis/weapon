@@ -1,0 +1,55 @@
+# Operations case — SPLIT HORIZON. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "grey"
+audience = "dfir"
+status = "partial"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Dismantling an active online extortion", cs = "Rozbití aktivního online vydírání" }
+about = { en = "They had already paid once. The payment was not the end of it — it was the subscription. We cancelled the subscription.", cs = "Už jednou zaplatili. Ta platba nebyla konec — bylo to předplatné. To předplatné jsme zrušili." }
+
+[situation]
+en = '''
+Extortion online is rarely a single event. A victim who pays becomes a known, paying asset, and the demand returns. Ending it requires removing the attacker's leverage and reach, not satisfying the demand.
+'''
+cs = '''
+Online vydírání je zřídka jednorázová událost. Oběť, která zaplatí, se stává známým platícím aktivem a požadavek se vrátí. Ukončit ho znamená odebrat útočníkovi páku a dosah, ne vyhovět požadavku.
+'''
+
+[outcome]
+en = '''
+The extortion infrastructure was taken down and the pressure stopped. The client was shielded against recurrence, and the evidence package supported the authorities' action.
+'''
+cs = '''
+Infrastruktura vydírání byla stažena a tlak ustal. Klient byl ochráněn proti opakování a důkazní balíček podpořil zásah úřadů.
+'''
+
+[boundary]
+en = '''
+The cell did not unmask a private individual by intrusion. De-anonymization and enforcement were performed by the parties empowered to do so — platforms acting on abuse reports and law enforcement acting on evidence — with the dossier built to their standard.
+'''
+cs = '''
+Jednotka neodmaskovala soukromou osobu průnikem. Deanonymizaci a vymáhání provedly strany, které k tomu mají pravomoc — platformy jednající na základě abuse hlášení a orgány činné v trestním řízení jednající na základě důkazů — přičemž dosar byl postaven na jejich úroveň.
+'''
+
+[abstract]
+en = '''
+A private client was being subjected to repeated online extortion after an initial payment had marked them as compliant. The cell's objective was to end the pressure, not to pay it. weapon mapped the extortion infrastructure — platform handles, payment rails and mule accounts — from public and client-provided material, assembled an evidence dossier, and drove takedown through platform abuse channels and law enforcement. The engagement is grey because de-anonymizing a private individual brushes against legal limits; the work was therefore routed through lawful intermediaries rather than through intrusion.
+'''
+cs = '''
+Soukromý klient byl vystaven opakovanému online vydírání poté, co ho první platba označila za povolného. Cílem jednotky bylo tlak ukončit, ne ho platit. weapon zmapoval infrastrukturu vydírání — přezdívky na platformách, platební cesty a mezoúčty — z veřejného a klientem dodaného materiálu, sestavil důkazní dosar a protlačil takedown skrze abuse kanály platforem a orgány činné v trestním řízení. Zakázka je šedá, protože deanonymizace soukromé osoby se otírá o zákonné meze; práce proto vedla přes zákonné prostředníky, ne přes průnik.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+The cell froze further payment and preserved every artifact of the extortion. weapon correlated the attacker's handles, infrastructure and financial rails from open and client-provided sources into a single picture that abuse teams and investigators could act on directly.
+'''
+cs = '''
+Jednotka zastavila další platby a zajistila každý artefakt vydírání. weapon zkoreloval útočníkovy přezdívky, infrastrukturu a finanční cesty z otevřených a klientem dodaných zdrojů do jediného obrazu, podle kterého mohly abuse týmy a vyšetřovatelé přímo konat.
+'''

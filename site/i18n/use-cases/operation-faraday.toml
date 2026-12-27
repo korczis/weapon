@@ -1,0 +1,55 @@
+# Operations case — FARADAY. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "white"
+audience = "blue-team"
+status = "partial"
+capabilities = []
+applications = ["detection-engineering-lab"]
+
+title = { en = "Ransomware rehearsal against a synthetic twin", cs = "Nácvik ransomwaru proti syntetickému dvojčeti" }
+about = { en = "We let the ransomware win — in a sealed room, against a copy — so it could never win for real.", cs = "Nechali jsme ransomware vyhrát — v zapečetěné místnosti, proti kopii — aby nikdy nemohl vyhrát doopravdy." }
+
+[situation]
+en = '''
+Most organizations first execute their incident-response plan during the incident. The plan is then discovered to assume tooling, access and calm that the real event does not provide.
+'''
+cs = '''
+Většina organizací poprvé spustí svůj plán reakce až během incidentu. Teprve pak se zjistí, že plán předpokládá nástroje, přístupy a klid, které skutečná událost neposkytne.
+'''
+
+[outcome]
+en = '''
+Detection coverage became a measured figure that improved against each rehearsal. The client's responders had executed the plan before they ever needed it.
+'''
+cs = '''
+Pokrytí detekce se stalo měřeným číslem, které se s každým nácvikem zlepšovalo. Klientovi reagující lidé plán provedli dřív, než ho vůbec potřebovali.
+'''
+
+[boundary]
+en = '''
+Every target was synthetic and owned by the engagement. The laboratory had no path to production. The exercise produced capability, not exposure: nothing learned could be turned against the live estate.
+'''
+cs = '''
+Každý cíl byl syntetický a patřil zakázce. Laboratoř neměla žádnou cestu do produkce. Cvičení vytvořilo schopnost, ne expozici: nic naučeného nešlo obrátit proti živému prostředí.
+'''
+
+[abstract]
+en = '''
+A regional operator with no appetite for a live test commissioned a ransomware readiness programme. The cell built a synthetic, author-owned twin of the client's estate inside an isolated laboratory and ran weapon through the full ransomware kill chain against it — initial foothold, internal reconnaissance, privilege escalation, lateral movement, staged exfiltration and encryption. Detection coverage was measured at each link, the gaps were turned into an analysis, and the result was a rehearsed incident-response runbook rather than a theoretical one.
+'''
+cs = '''
+Regionální provozovatel bez chuti na živý test si objednal program připravenosti na ransomware. Jednotka postavila syntetické, vlastněné dvojče klientova prostředí uvnitř izolované laboratoře a prohnala přes něj weapon celým ransomwarovým kill chainem — počáteční uchycení, interní průzkum, eskalace oprávnění, laterální pohyb, postupná exfiltrace a šifrování. Pokrytí detekce bylo měřeno na každém článku, mezery se proměnily v analýzu a výsledkem byl nacvičený runbook reakce na incident místo teoretického.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+The estate was reproduced synthetically so that destructive techniques could be exercised end to end without risk to production or data. weapon walked each stage of the kill chain while detection and response were observed; every stage that passed unseen became a documented gap with an owner and a fix.
+'''
+cs = '''
+Prostředí bylo reprodukováno synteticky, aby bylo možné destruktivní techniky procvičit od začátku do konce bez rizika pro produkci či data. weapon prošel každou fázi kill chainu, zatímco se pozorovala detekce a reakce; každá fáze, která prošla neviděna, se stala zdokumentovanou mezerou s vlastníkem a nápravou.
+'''

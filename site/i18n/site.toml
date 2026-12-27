@@ -47,15 +47,11 @@ footer_note = { en = "For authorized targets only: your own systems, or ones you
 footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
 
 [meta]
-title = { en = "weapon: your penetration testing tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
-description = { en = "weapon drives masscan, a software radio and your own scripts, from a terminal, an API or an AI agent. A scan starts only inside the scope the client agreed to.", cs = "weapon řídí masscan, softwarové rádio i vaše skripty, z terminálu, přes API i z AI agenta. Sken se spustí jen v rozsahu dohodnutém s klientem." }
+title = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
+description = { en = "weapon is our framework: it reads an environment like an operator reads a target, drives the whole arsenal from one signed scope, and keeps a record that holds up.", cs = "weapon je náš framework: čte prostředí jako operátor cíl, řídí celý arzenál z jediného podepsaného rozsahu a vede záznam, který obstojí." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
-og_alt = { en = "weapon: your pentest tools, run as one", cs = "weapon: všechny pentestové nástroje z jednoho místa" }
+og_alt = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
 
-[[nav]]
-href = "#run"
-label = { en = "A recorded scan", cs = "Záznam skenu" }
-about = { en = "What passes and what is refused", cs = "Co projde a co je odmítnuto" }
 [[nav]]
 href = "#tools"
 label = { en = "The tools", cs = "Nástroje" }
@@ -94,12 +90,12 @@ label = { en = "Install", cs = "Instalace" }
 about = { en = "Three commands to the first list", cs = "K prvnímu výpisu stačí tři příkazy" }
 
 [hero]
-badge = { en = "Penetration testing · authorized targets only", cs = "Penetrační testování · jen autorizované cíle" }
-title = { en = "Your pentest tools, run as one.", cs = "Všechny pentestové nástroje z jednoho místa." }
-lead = { en = "weapon is a penetration testing tool written in Rust. It drives scanners such as masscan, a software radio and your own scripts, and keeps one record of what they did. You can call all of it from the command line, an API or an AI agent.", cs = "weapon je nástroj pro penetrační testy napsaný v Rustu. Řídí skenery, jako je masscan, softwarové rádio i vaše vlastní skripty a o všem vede jeden záznam. Vše zavoláte z příkazové řádky, přes API i z AI agenta." }
-primary = { en = "Install weapon", cs = "Nainstalovat weapon" }
-secondary = { en = "See a scan run", cs = "Podívat se na sken" }
-note = { en = "weapon scan starts only inside the addresses, ports, rate and time the client agreed to. You write the agreement into a file. Without it the command refuses.", cs = "Příkaz weapon scan se spustí jen v rozsahu adres, portů, rychlosti a času, na kterém jste se s klientem dohodli. Dohodu zapíšete do souboru. Bez něj se sken nespustí." }
+badge = { en = "Private digital operations · authorized, under mandate", cs = "Soukromé digitální operace · autorizovaně, pod mandátem" }
+title = { en = "The whole arsenal, run as one — for the problems nobody else will touch.", cs = "Celý arzenál z jednoho místa — na problémy, na které si nikdo jiný netroufne." }
+lead = { en = "weapon is our framework. We deploy it in the field: it reads an environment the way an operator reads a target, drives recon, OSINT and scripting from one controlled contract — command line, API or AI agent — and keeps a record that holds up afterwards. It is how we take the work other people will not: messy, discreet, done once and never discussed. Legal, under a signed mandate, and it stays between us.", cs = "weapon je náš framework. Nasazujeme ho v terénu: čte prostředí tak, jak operátor čte cíl, řídí průzkum, OSINT a skriptování z jediného řízeného kontraktu — z příkazové řádky, přes API i z AI agenta — a vede záznam, který potom obstojí. Takhle bereme práci, kterou jiní nevezmou: nepříjemnou, diskrétní, odvedenou jednou a nikdy nerozebíranou. Legálně, pod podepsaným mandátem, a zůstane to mezi námi." }
+primary = { en = "What we take on", cs = "Co bereme" }
+secondary = { en = "Inside the framework", cs = "Uvnitř frameworku" }
+note = { en = "Authorized systems only — your own, or ones you are contracted to test. Every action runs inside an explicit, signed scope, with hard limits and a record that holds up. No scope, no action.", cs = "Jen autorizované systémy — vaše vlastní, nebo ty, které máte smluvně testovat. Každá akce běží v explicitním, podepsaném rozsahu, s tvrdými mezemi a záznamem, který obstojí. Bez rozsahu žádná akce." }
 
 # The recorded runs (site/runs.json). Each case names one by its id.
 [run]
@@ -493,11 +489,11 @@ lab = { en = "Lab", cs = "Laboratoř" }
 lab_note = { en = "The model runs in your browser and sends nothing. Its answers are checked against the Rust code by shared test cases. The address keeps your settings.", cs = "Model běží ve vašem prohlížeči a nic neodesílá. Společné testovací případy ověřují, že odpovídá stejně jako kód v Rustu. Nastavení se ukládá do adresy." }
 
 [usecases]
-title = { en = "Use cases", cs = "Případy užití" }
-description = { en = "The jobs people bring weapon to do — recon, detection, triage, assurance. Each names its situation, the outcome, and the boundary it will not cross.", cs = "Úkoly, kvůli kterým lidé weapon nasazují — průzkum, detekce, triáž, ověřování. Každý pojmenuje situaci, výsledek a mez, kterou nepřekročí." }
+title = { en = "Operations", cs = "Operace" }
+description = { en = "Three shades of one craft: white is work you hired us for, grey is the day it is already your problem, dark is the adversary we take apart so a defender can win.", cs = "Tři odstíny jednoho řemesla: bílá je práce na zakázku, šedá je den, kdy je to už váš problém, temná je protivník, kterého rozebereme, aby obránce vyhrál." }
 one = { en = "Use case", cs = "Případ užití" }
-eyebrow = { en = "Use cases", cs = "Případy užití" }
-lead = { en = "The work is serious and the room is small. Each case is written the hard way: the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Každý případ je napsaný natvrdo: pojmenovaná slabina, doložená kontrola, přiznaná mez." }
+eyebrow = { en = "What we take on", cs = "Co bereme" }
+lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victims side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
 situation = { en = "The situation", cs = "Situace" }
 outcome = { en = "What weapon does", cs = "Co weapon udělá" }
 boundary = { en = "The boundary", cs = "Mez" }
@@ -506,20 +502,20 @@ audience_label = { en = "For", cs = "Pro" }
 in_applications = { en = "Applied in", cs = "Nasazeno v" }
 prev = { en = "Previous case", cs = "Předchozí případ" }
 next = { en = "Next case", cs = "Další případ" }
-bands_title = { en = "White, grey, black — stated plainly", cs = "Bílá, šedá, černá — řečeno natvrdo" }
-bands_lead = { en = "The same enumeration serves an authorized assessor and an intruder. weapon reads; it does not exploit. Where the line sits is written down, not hidden.", cs = "Táž enumerace slouží pověřenému auditorovi i vetřelci. weapon čte; nezneužívá. Kde ta čára leží, je napsáno, ne zamlčeno." }
+bands_title = { en = "White, grey, dark", cs = "Bílá, šedá, temná" }
+bands_lead = { en = "The craft is one; the mandate is everything. We read, we model, we never exploit what we were not hired to. Where the line sits is written down, not hidden.", cs = "Řemeslo je jedno; mandát je všechno. Čteme, modelujeme, nikdy nezneužijeme to, na co jsme najatí nebyli. Kde ta čára leží, je napsáno, ne zamlčeno." }
 [[usecases.bands]]
 code = "white"
 label = { en = "White — authorized operations", cs = "Bílá — pověřené operace" }
-text = { en = "Recon and assurance you are contracted to run, on scope you can prove, recorded as dated evidence. This is the default and the floor.", cs = "Průzkum a ověřování, které máte smluvně spustit, na rozsahu, jejž umíte doložit, zaznamenané jako datovaný důkaz. To je výchozí stav i spodní hranice." }
+text = { en = "Work you hired us for, on scope you can prove, recorded as dated evidence: continuous purple-team of your own pipeline, an exposure audit before a deal, ransomware rehearsed against a synthetic twin.", cs = "Práce, na kterou jste si nás najali, na rozsahu, jejž umíte doložit, zaznamenaná jako datovaný důkaz: nepřetržitý purple-team vaší vlastní pipeline, audit expozice před transakcí, ransomware zkoušený proti syntetickému dvojčeti." }
 [[usecases.bands]]
 code = "grey"
-label = { en = "Grey — dual-use, named", cs = "Šedá — dvojí užití, pojmenované" }
-text = { en = "The capabilities a host already carries are the lateral movement an attacker would reuse. weapon indexes them read-only and models their use; it never runs one to classify it.", cs = "Schopnosti, které hostitel už nese, jsou laterální pohyb, jejž by útočník znovu použil. weapon je indexuje jen pro čtení a modeluje jejich použití; žádnou nespustí, aby ji klasifikoval." }
+label = { en = "Grey — at the victims side", cs = "Šedá — na straně oběti" }
+text = { en = "The day it is already your problem — a hijacked account, an extortion thread, an insider moving data. We work from your side, under mandate, to attribute it and shut it down. Quietly, and we never talk about it.", cs = "Den, kdy už je to váš problém — unesený účet, vlákno vydírání, insider přesouvající data. Pracujeme z vaší strany, pod mandátem, abychom to atribuovali a zastavili. Potichu, a nikdy o tom nemluvíme." }
 [[usecases.bands]]
 code = "black"
-label = { en = "Black — the adversary we model", cs = "Černá — protivník, kterého modelujeme" }
-text = { en = "Living-off-the-land: no foreign binary to hash, only the owner's own just, cargo and scripts turned against them. We surface that map so a defender can close it.", cs = "Living-off-the-land: žádná cizí binárka k zahashování, jen vlastní just, cargo a skripty obrácené proti majiteli. Tu mapu zviditelníme, aby ji obránce mohl uzavřít." }
+label = { en = "Dark — the adversary we model", cs = "Temná — protivník, kterého modelujeme" }
+text = { en = "Identity-theft factories, ransomware affiliates, coercion-as-a-service — taken apart to the component, with the one link that is cheapest to break marked. We model these; we never run them.", cs = "Továrny na krádež identity, ransomwaroví afiliáti, vydírání jako služba — rozebrané až na součástku, s vyznačeným článkem, který je nejlevnější zlomit. Tyto modelujeme; nikdy je nespouštíme." }
 
 [applications]
 title = { en = "Applications", cs = "Nasazení" }
@@ -565,6 +561,9 @@ recon = { en = "Reconnaissance", cs = "Průzkum" }
 detection = { en = "Detection", cs = "Detekce" }
 triage = { en = "Triage", cs = "Triáž" }
 assurance = { en = "Assurance", cs = "Ověřování" }
+white = { en = "White", cs = "Bílá" }
+grey = { en = "Grey", cs = "Šedá" }
+dark = { en = "Dark", cs = "Temná" }
 
 [audience]
 dfir = { same = "DFIR" }

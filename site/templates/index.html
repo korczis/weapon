@@ -1,18 +1,17 @@
 {% extends "base.html" %}
 {# The landing: a recorded scan first, then the tools and how they fit together, your own tools, the ways to call them, who it is for and how to start. #}
-{% block main %}{% set told = load_data(path="runs.json") %}
-<section id="top" class="grid gap-8 py-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12 lg:py-10">
-  <div class="min-w-0 lg:pt-4">
+{% block main %}
+<section id="top" class="hero-panel relative isolate overflow-hidden py-14 lg:py-24">
+  <div class="relative z-10 max-w-3xl">
     <p class="mark lit">{{ d.hero.badge }}</p>
     <h1 class="display mt-4 text-4xl md:text-5xl xl:text-6xl">{{ d.hero.title }}</h1>
-    <p class="mt-5 text-lg">{{ d.hero.lead | markdown(inline=true) | safe }}</p>
-    <div class="mt-7 flex flex-col gap-3 sm:flex-row">
-      <a href="#start" class="btn btn-main min-h-12 px-5">{{ d.hero.primary }}</a>
-      <a href="#run" class="btn min-h-12 px-5">{{ d.hero.secondary }}</a>
+    <p class="mt-5 max-w-2xl text-lg md:text-xl">{{ d.hero.lead | markdown(inline=true) | safe }}</p>
+    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+      <a href="#use-cases" class="btn btn-main min-h-12 px-6">{{ d.hero.primary }}</a>
+      <a href="#tools" class="btn min-h-12 px-6">{{ d.hero.secondary }}</a>
     </div>
-    <p class="mt-6 border-s-2 border-brand ps-4">{{ d.hero.note }}</p>
+    <p class="mt-7 border-s-2 border-brand ps-4">{{ d.hero.note }}</p>
   </div>
-  {{<Run r={d.run} told={told} />}}
 </section>
 
 <section id="use-cases" class="mt-16 scroll-mt-24 lg:mt-20">

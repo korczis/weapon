@@ -74,3 +74,29 @@ main { counter-reset: part; }
 /* The way past the menu, seen only when the keyboard reaches it. */
 .skip { position: fixed; top: 1rem; inset-inline-start: 1rem; }
 .skip:not(:focus) { clip-path: inset(50%); }
+
+/* Hero backdrop — sig-nihl: a faint diagonal hatch behind the hero, no raster asset,
+   decorative only (behind z-10 content), so it does not affect text/ground contrast. */
+@layer components {
+  .hero-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image: repeating-linear-gradient(135deg,
+      color-mix(in oklab, var(--color-heading) 6%, transparent) 0,
+      color-mix(in oklab, var(--color-heading) 6%, transparent) 1px,
+      transparent 1px, transparent 11px);
+    -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%);
+    mask-image: linear-gradient(to bottom, black, transparent 85%);
+    pointer-events: none;
+  }
+  .hero-panel::after {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--color-brand);
+    z-index: 0;
+  }
+}

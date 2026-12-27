@@ -1,0 +1,55 @@
+# Operations case — DEAD DROP. Converted from the cell's field drafts.
+# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
+# what weapon does and does not do here.
+
+category = "grey"
+audience = "dfir"
+status = "partial"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Insider data-exfiltration investigation", cs = "Vyšetřování úniku dat insiderem" }
+about = { en = "The leak was coming from inside the house. We proved exactly where, without turning the house upside down.", cs = "Únik přicházel zevnitř domu. Dokázali jsme přesně odkud, aniž bychom obrátili dům vzhůru nohama." }
+
+[situation]
+en = '''
+An insider with legitimate access does not trip the defenses built for outsiders. Detecting exfiltration means watching egress against a baseline of normal, which collides immediately with employee-privacy law unless it is done correctly.
+'''
+cs = '''
+Insider s legitimním přístupem nespustí obrany postavené na cizí lidi. Odhalit exfiltraci znamená sledovat egress proti základní linii normálu, což okamžitě naráží na zákon o soukromí zaměstnanců, pokud to není provedeno správně.
+'''
+
+[outcome]
+en = '''
+The exfiltration was contained and attributed on evidence that stood up to review. The client acted through its lawful employment and legal channels.
+'''
+cs = '''
+Exfiltrace byla zastavena a přiřčena na základě důkazů, které obstály při přezkumu. Klient jednal přes své zákonné pracovněprávní a právní kanály.
+'''
+
+[boundary]
+en = '''
+The company authorized monitoring of its own estate in writing; counsel reviewed scope against local law before deployment; and collection was minimized to the investigation's subject. The cell did not monitor beyond the authorized estate or retain incidental personal data.
+'''
+cs = '''
+Firma písemně autorizovala sledování vlastního prostředí; právník posoudil rozsah proti místnímu právu před nasazením; a sběr byl minimalizován na předmět vyšetřování. Jednotka nesledovala mimo autorizované prostředí ani neuchovávala nahodilá osobní data.
+'''
+
+[abstract]
+en = '''
+A client suspected that proprietary data was being exfiltrated by an insider. Under written authorization covering the company's own estate, the cell deployed weapon to instrument egress and reconstruct the exfiltration path. The case is grey because workplace monitoring and employee privacy are tightly regulated and jurisdiction-dependent; the engagement was therefore built on explicit authorization, counsel review and strict data minimization.
+'''
+cs = '''
+Klient měl podezření, že proprietární data exfiltruje insider. Na základě písemného oprávnění pokrývajícího vlastní prostředí firmy jednotka nasadila weapon, aby instrumentoval egress a zrekonstruoval cestu exfiltrace. Případ je šedý, protože sledování na pracovišti a soukromí zaměstnanců jsou přísně regulované a závislé na jurisdikci; zakázka proto stála na výslovném oprávnění, posouzení právníkem a striktní minimalizaci dat.
+'''
+
+[[sections]]
+id = "method"
+title = { en = "Method", cs = "Metoda" }
+[sections.text]
+en = '''
+weapon's egress instrumentation established a baseline and surfaced the anomalous outbound flow. The exfiltration path was reconstructed into a forensic chain of custody sufficient for an employment and, if required, a criminal process.
+'''
+cs = '''
+Egress instrumentace nástroje weapon ustavila základní linii a vynesla na povrch anomální odchozí tok. Cesta exfiltrace byla zrekonstruována do forenzního řetězce důkazů dostatečného pro pracovněprávní a v případě potřeby i trestní řízení.
+'''
