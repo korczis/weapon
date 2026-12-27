@@ -52,6 +52,10 @@ fi
 
 if [ -z "${WEAPON_ALGOGLYPH_LAB:-}" ]; then
     source_of algoglyph
+    # algoglyph has no toolchain pin, so its lab builds under weapon's pinned Rust (rust-toolchain
+    # .toml). The CI runner installs the wasm target only for stable, so make sure weapon's
+    # toolchain has it too; harmless when it already does (and skipped without rustup, e.g. asdf).
+    command -v rustup >/dev/null 2>&1 && rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
     # algoglyph's lab: the capability runtime as a no-imports wasm module (memory capped at 1 GiB).
     # LTO is off here: this is a test fixture, not a shipped artifact, and the lab's own release
     # LTO turns a few-minute build into a ~34-minute one that overruns CI. The module is otherwise

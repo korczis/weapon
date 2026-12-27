@@ -291,11 +291,7 @@ impl Library {
                 free.call(&mut self.store, (answer, size + 4))?;
                 Ok(text)
             }
-            Abi::Run {
-                input,
-                run,
-                output,
-            } => {
+            Abi::Run { input, run, output } => {
                 let place = input.call(&mut self.store, length)?;
                 self.memory
                     .write(&mut self.store, place as usize, question)?;
@@ -384,7 +380,10 @@ pub(crate) mod tests {
     /// written, out of the way), `run` returns the answer length, `output` returns 0 (the answer
     /// lives in a data segment at offset 0). The answer must be shorter than 64 bytes.
     pub(crate) fn run_module(answer: &[u8]) -> Vec<u8> {
-        assert!(answer.len() < 64, "the test answer fits a one-byte constant");
+        assert!(
+            answer.len() < 64,
+            "the test answer fits a one-byte constant"
+        );
         fn leb(n: usize) -> Vec<u8> {
             vec![u8::try_from(n).ok().filter(|n| *n < 0x80).unwrap()]
         }
@@ -398,7 +397,10 @@ pub(crate) mod tests {
         let i32t = 0x7f;
         let mut out = b"\0asm\x01\0\0\0".to_vec();
         // types: 0 = (i32) -> i32 (input, run); 1 = () -> i32 (output)
-        out.extend(section(1, &[vec![0x60, 1, i32t, 1, i32t], vec![0x60, 0, 1, i32t]]));
+        out.extend(section(
+            1,
+            &[vec![0x60, 1, i32t, 1, i32t], vec![0x60, 0, 1, i32t]],
+        ));
         out.extend(section(3, &[vec![0], vec![0], vec![1]]));
         out.extend(section(5, &[vec![0, 1]]));
         out.extend(section(
@@ -413,9 +415,9 @@ pub(crate) mod tests {
         out.extend(section(
             10,
             &[
-                code(&[0x41, 0x80, 0x08]),                 // input: i32.const 1024
-                code(&[0x41, answer.len() as u8]),         // run: i32.const <len>
-                code(&[0x41, 0]),                          // output: i32.const 0
+                code(&[0x41, 0x80, 0x08]),         // input: i32.const 1024
+                code(&[0x41, answer.len() as u8]), // run: i32.const <len>
+                code(&[0x41, 0]),                  // output: i32.const 0
             ],
         ));
         out.extend(section(
@@ -591,7 +593,10 @@ pub(crate) mod tests {
             Library::entry_envelope(json!({ "ok": { "v": 1 } })).unwrap(),
             json!({ "v": 1 })
         );
-        assert_eq!(Library::entry_envelope(json!({ "v": 2 })).unwrap(), json!({ "v": 2 }));
+        assert_eq!(
+            Library::entry_envelope(json!({ "v": 2 })).unwrap(),
+            json!({ "v": 2 })
+        );
         assert_eq!(
             Library::entry_envelope(json!({ "error": { "message": "boom" } })).unwrap_err(),
             "boom"

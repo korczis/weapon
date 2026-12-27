@@ -42,7 +42,11 @@ fn fixture(repo: &Path) {
         .and_then(Path::parent)
         .expect("weapon checkout root");
     std::fs::create_dir_all(repo.join(".ai")).unwrap();
-    std::fs::copy(root.join(".ai/manifest.yaml"), repo.join(".ai/manifest.yaml")).unwrap();
+    std::fs::copy(
+        root.join(".ai/manifest.yaml"),
+        repo.join(".ai/manifest.yaml"),
+    )
+    .unwrap();
     copy_dir(&root.join(".ai/repo"), &repo.join(".ai/repo"));
 }
 
@@ -51,7 +55,15 @@ fn serve() -> Neighbour {
     start("WEAPON_MAJORDOMUS", "majordomus", |c, port, dir| {
         let repo = dir.join("repo");
         fixture(&repo);
-        c.args(["serve", "--discovery", "filesystem", "--idle", "0", "--host", "127.0.0.1"]);
+        c.args([
+            "serve",
+            "--discovery",
+            "filesystem",
+            "--idle",
+            "0",
+            "--host",
+            "127.0.0.1",
+        ]);
         c.arg("--repo").arg(&repo);
         c.arg(format!("--port={port}"));
     })
@@ -86,7 +98,10 @@ fn majordomus_reads_run_and_every_change_is_closed_without_allow() {
 
     // Every tool that is not read-only is refused with no `allow`, so none reaches the server.
     let changing: Vec<_> = tools.iter().filter(|t| t.effect != Effect::Read).collect();
-    assert!(changing.len() >= 5, "majordomus declares writers: {changing:?}");
+    assert!(
+        changing.len() >= 5,
+        "majordomus declares writers: {changing:?}"
+    );
     for tool in &changing {
         let why = hub.call("majordomus", &tool.name, &json!({})).unwrap_err();
         assert!(

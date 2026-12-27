@@ -46,6 +46,14 @@ fn algoglyph_lab_answers_through_the_input_run_output_convention() {
         }))
         .unwrap();
     // gcd(1071, 462) = 21, and the capability runs its own check on the answer.
-    assert_eq!(answer["output"]["gcd"], json!(21), "the output carries the gcd: {answer}");
-    assert_eq!(answer["check"], json!(true), "the capability's own check held: {answer}");
+    assert_eq!(
+        answer["output"]["gcd"],
+        json!(21),
+        "the output carries the gcd: {answer}"
+    );
+    assert_eq!(
+        answer["check"],
+        json!(true),
+        "the capability's own check held: {answer}"
+    );
 }
