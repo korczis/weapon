@@ -169,7 +169,7 @@ href = "https://github.com/korczis/prismatic-platform"
 topic = "read-only-discovery"
 name = { same = "prismatic" }
 title = { en = "Resolves who is who", cs = "Určí, kdo je kdo" }
-text = { en = "The due-diligence engine: corporate registries, courts and the followthemoney entity model, so a name fragment resolves to a company, its officers and their network. weapon drives its queries and folds the answers into the case.", cs = "Due-diligence engine: obchodní rejstříky, soudy a entitní model followthemoney, takže se útržek jména vyřeší na firmu, její statutáry a jejich síť. weapon řídí jeho dotazy a odpovědi skládá do spisu." }
+text = { en = "The due-diligence engine: corporate registries, courts and the followthemoney entity model, so a name fragment resolves to a company, its officers and their network. It is a sibling project, reachable the way weapon reaches any federated MCP engine, though no connection to it is configured yet.", cs = "Due-diligence engine: obchodní rejstříky, soudy a entitní model followthemoney, takže se útržek jména vyřeší na firmu, její statutáry a jejich síť. Je to sesterský projekt, dosažitelný tak, jak weapon dosáhne na jakýkoli federovaný MCP engine, zatím ale žádné spojení s ním není nastavené." }
 [[tools.items]]
 href = "https://majordomus.dev"
 topic = "proofs-and-measurements"
@@ -206,7 +206,7 @@ kind = "core"
 href = ""
 label = { same = "weapon" }
 scans = ["masscan"]
-to = ["waveglass", "prismatic", "own", "log"]
+to = ["waveglass", "own", "log"]
 [[tools.nodes]]
 id = "masscan"
 kind = "offense"
@@ -239,6 +239,7 @@ id = "prismatic"
 kind = "peer"
 href = "https://github.com/korczis/prismatic-platform"
 topic = "read-only-discovery"
+optional = ["weapon"]
 label = { same = "prismatic" }
 
 [registry]
