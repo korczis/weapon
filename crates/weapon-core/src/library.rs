@@ -106,8 +106,8 @@ impl LibraryEntry {
                 output: self.output.clone().unwrap(),
             }),
             (_, 0) => Err("names only part of entry/alloc/free; give all three".into()),
-            (0, _) => Err("names only part of input/run/output; give all three".into()),
-            _ => unreachable!("one side is zero by the arms above"),
+            // All that is left: no entry/alloc/free part, one or two of input/run/output.
+            _ => Err("names only part of input/run/output; give all three".into()),
         }
     }
 }
@@ -616,6 +616,17 @@ pub(crate) mod tests {
             .unwrap_err(),
             "invalid_input: out_of_range"
         );
+        // An error with only a code, or only a reason, uses whichever it has.
+        assert_eq!(
+            Library::run_envelope(json!({ "ok": false, "error": { "code": "unknown" } }))
+                .unwrap_err(),
+            "unknown"
+        );
+        assert_eq!(
+            Library::run_envelope(json!({ "ok": false, "error": { "reason": "halted" } }))
+                .unwrap_err(),
+            "halted"
+        );
         // A Run answer that is not ok and names no error is still an error, never a false success.
         assert!(Library::run_envelope(json!({ "ok": false })).is_err());
     }
@@ -630,5 +641,11 @@ pub(crate) mod tests {
         let bad = run_module(br#"{"ok":false,"error":{"code":"c","reason":"r"}}"#);
         let mut lib = Library::load(&run_entry(&bad), &bad).unwrap();
         assert_eq!(lib.call(&json!({})).unwrap_err(), "l: c: r");
+    }
+
+    #[test]
+    #[should_panic(expected = "one-byte constant")]
+    fn run_module_guards_its_one_byte_length() {
+        let _ = run_module(&[b'x'; 64]);
     }
 }
