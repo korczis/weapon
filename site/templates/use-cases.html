@@ -7,13 +7,5 @@
 <section class="mt-8" aria-labelledby="bands"><h2 id="bands" class="display text-2xl md:text-3xl">{{ d.usecases.bands_title }}</h2>
 <p class="mt-2 max-w-3xl">{{ d.usecases.bands_lead }}</p>
 <ul class="mt-5 grid gap-4 md:grid-cols-3">{% for b in d.usecases.bands %}<li class="panel p-5"><span class="block font-semibold text-heading">{{ b.label }}</span><span class="mt-1 block text-sm">{{ b.text }}</span></li>{% endfor %}</ul></section>
-<ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for e in x.items %}<li><a href="{{ e.url }}" class="flex h-full flex-col panel p-5 hover:bg-neutral-secondary-medium">
-  <span class="mark">{{ d.category[e.category] }}</span>
-  <span class="mt-1 block text-lg font-semibold text-heading">{{ e.title }}</span>
-  <span class="mt-1 block">{{ e.about }}</span>
-  <span class="mt-4 flex flex-wrap gap-2 text-sm">
-    <span class="rounded-base border border-default px-2 py-0.5 font-medium text-heading">{{ d.status[e.status] }}</span>
-    <span class="rounded-base border border-default px-2 py-0.5">{{ d.audience[e.audience] }}</span>
-  </span>
-</a></li>{% endfor %}</ul>
+<ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for e in x.items %}{{<CaseCard e={e} eyebrow={d.category[e.category]} stats={d.status} min={d.topics.minutes} covers={d.applications.covers} />}}{% endfor %}</ul>
 {% endblock main %}

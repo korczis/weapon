@@ -136,6 +136,48 @@ fn prose(entity: &Value) -> String {
     out
 }
 
+/// The band a case belongs to: `white` (authorized work), `grey` (at the victim's side) or
+/// `dark` (the adversary we model). The functional categories (recon, detection, triage,
+/// assurance) are all white work; only `grey` and `dark` name themselves, and an application —
+/// which carries no category — is white.
+fn band_of(category: &str) -> &'static str {
+    match category {
+        "grey" => "grey",
+        "dark" => "dark",
+        _ => "white",
+    }
+}
+
+/// A deterministic square sigil for a card: a left-right-symmetric 5x5 grid seeded by the id,
+/// drawn in the band's ink over the card surface. Every card gets a unique but on-brand
+/// illustration — derived, never a stock photo — in the one look (black, white, one signal red).
+fn art(id: &str, band: &str) -> String {
+    let ink = match band {
+        "dark" => "#cc0a1e",
+        "grey" => "#71717a",
+        _ => "#18181b",
+    };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in id.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    let mut cells = String::new();
+    for row in 0..5u32 {
+        for col in 0..5u32 {
+            let bit = row * 5 + col.min(4 - col);
+            if (hash >> bit) & 1 == 1 {
+                let (x, y) = (col * 5, row * 5);
+                cells.push_str(&format!("<rect x=\"{x}\" y=\"{y}\" width=\"4\" height=\"4\"/>"));
+            }
+        }
+    }
+    format!(
+        "<svg viewBox=\"0 0 25 25\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"{ink}\" \
+         aria-hidden=\"true\">{cells}</svg>"
+    )
+}
+
 impl Cases {
     fn faults(&self, topics: &BTreeSet<String>) -> Vec<String> {
         let mut out = Vec::new();
@@ -327,8 +369,11 @@ impl Cases {
                         })
                     })
                     .collect();
+                let band = band_of(s(&entity, "category"));
                 entity["id"] = json!(id);
                 entity["kind"] = json!(kind);
+                entity["band"] = json!(band);
+                entity["art"] = json!(art(id, band));
                 entity["url"] = json!(url(&format!("{kind}/{id}/")));
                 entity["words"] = json!(words);
                 entity["minutes"] = json!(words.div_ceil(PACE));
@@ -460,5 +505,27 @@ mod tests {
         let apps = [("pentest".to_string(), application("\"prove\""))];
         let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
         assert!(said.contains("cite or link different things"));
+    }
+
+    #[test]
+    fn the_band_follows_the_category() {
+        assert_eq!(band_of("grey"), "grey");
+        assert_eq!(band_of("dark"), "dark");
+        assert_eq!(band_of("recon"), "white");
+        assert_eq!(band_of(""), "white");
+    }
+
+    #[test]
+    fn the_sigil_is_deterministic_and_coloured_by_band() {
+        // Same input, same art — it is derived from the id, never random.
+        assert_eq!(art("gray-harbor", "grey"), art("gray-harbor", "grey"));
+        // Each band carries its own ink; the dark band is the one signal red.
+        assert!(art("x", "dark").contains("#cc0a1e"));
+        assert!(art("x", "grey").contains("#71717a"));
+        assert!(art("x", "white").contains("#18181b"));
+        // Two different ids draw different sigils.
+        assert_ne!(art("alpha", "white"), art("omega", "white"));
+        let one = art("prove-scope-containment", "white");
+        assert!(one.starts_with("<svg") && one.contains("<rect"));
     }
 }

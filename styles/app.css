@@ -75,6 +75,26 @@ main { counter-reset: part; }
 .skip { position: fixed; top: 1rem; inset-inline-start: 1rem; }
 .skip:not(:focus) { clip-path: inset(50%); }
 
+/* Case cards — a Flowbite Pro advanced card in the one look (sig-nihl): a thick band-coloured
+   top rule (white hairline, grey, the one signal red for dark), a derived square sigil for the
+   header image over a faint hatch, then the title, lead and a meta footer. All derived. */
+@layer components {
+  .case { border-top: 4px solid var(--color-default-medium); }
+  .case[data-band="grey"] { border-top-color: var(--color-neutral-quaternary); }
+  .case[data-band="dark"] { border-top-color: var(--color-brand); }
+  .case-art {
+    display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+    border-bottom: 1px solid var(--color-default);
+    background-image: repeating-linear-gradient(135deg,
+      color-mix(in oklab, var(--color-heading) 5%, transparent) 0,
+      color-mix(in oklab, var(--color-heading) 5%, transparent) 1px,
+      transparent 1px, transparent 10px);
+  }
+  .case-art svg { width: 3.25rem; height: 3.25rem; }
+  .case[data-band="dark"] .case-art { background-color: var(--color-brand-softer); }
+  .case:hover .case-art { border-color: var(--color-default-medium); }
+}
+
 /* Hero backdrop — sig-nihl: a faint diagonal hatch behind the hero, no raster asset,
    decorative only (behind z-10 content), so it does not affect text/ground contrast. */
 @layer components {
