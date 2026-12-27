@@ -1,0 +1,154 @@
+/* The one look of weapon: graphite, one signal amber, hairlines and square corners. Every colour
+   of the site, the editor, the graphs and the charts is a token of this file; `weapon-site check`
+   refuses a colour anywhere else and judges the contrast of each pair in light and in dark. */
+@theme static {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-base: 2px;
+
+  --color-neutral-primary-soft: #f1f2ee;
+  --color-neutral-primary: #ffffff;
+  --color-neutral-primary-medium: #ffffff;
+  --color-neutral-primary-strong: #ffffff;
+  --color-neutral-secondary-soft: #f6f7f4;
+  --color-neutral-secondary: #f6f7f4;
+  --color-neutral-secondary-medium: #f6f7f4;
+  --color-neutral-tertiary-soft: #e9ebe5;
+  --color-neutral-tertiary: #e9ebe5;
+  --color-neutral-tertiary-medium: #e9ebe5;
+  --color-neutral-quaternary: #737b72;
+  --color-neutral-quaternary-medium: #737b72;
+  --color-heading: #10140f;
+  --color-body: #3d453c;
+  --color-body-subtle: #3d453c;
+  --color-default: #c9cec6;
+  --color-default-subtle: #c9cec6;
+  --color-default-medium: #737b72;
+  --color-default-strong: #737b72;
+  --color-brand: #8a4b00;
+  --color-brand-strong: #6e3c00;
+  --color-brand-medium: #c98a3f;
+  --color-brand-soft: #f4e3cc;
+  --color-brand-softer: #faf1e4;
+  --color-brand-subtle: #c98a3f;
+  --color-brand-light: #8a4b00;
+  --color-on-brand: #ffffff;
+  --color-fg-brand: #7f4500;
+  --color-fg-brand-subtle: #c98a3f;
+  --color-fg-brand-strong: #5e3300;
+  --color-fg-success-strong: #14532d;
+  --color-fg-danger-strong: #8f1a1a;
+  --color-fg-warning: #6b3a00;
+  --color-success-soft: #e6f2e9;
+  --color-danger-soft: #fae9e7;
+  --color-warning-soft: #faf1e4;
+  --color-success-subtle: #7fae8d;
+  --color-danger-subtle: #d3938d;
+  --color-warning-subtle: #c98a3f;
+
+  --color-line-core: #8a4b00;
+  --color-line-offense: #b3322b;
+  --color-line-defense: #1f7a45;
+  --color-line-surface: #2f6690;
+  --color-line-peer: #6b5b95;
+  --color-line-kind: #6b6f2a;
+  --color-line-plain: #5b645a;
+  --color-tok-keyword: #6b3fa0;
+  --color-tok-string: #14532d;
+  --color-tok-number: #8f1a1a;
+  --color-tok-call: #7f4500;
+  --color-tok-comment: #565f55;
+}
+
+.dark {
+  --color-neutral-primary-soft: #0a0d10;
+  --color-neutral-primary: #12161a;
+  --color-neutral-primary-medium: #161b20;
+  --color-neutral-primary-strong: #1a2025;
+  --color-neutral-secondary-soft: #0d1114;
+  --color-neutral-secondary: #0d1114;
+  --color-neutral-secondary-medium: #0d1114;
+  --color-neutral-tertiary-soft: #1f262c;
+  --color-neutral-tertiary: #1f262c;
+  --color-neutral-tertiary-medium: #1f262c;
+  --color-neutral-quaternary: #68747d;
+  --color-neutral-quaternary-medium: #68747d;
+  --color-heading: #f1f4f2;
+  --color-body: #aeb8b4;
+  --color-body-subtle: #aeb8b4;
+  --color-default: #2b333a;
+  --color-default-subtle: #2b333a;
+  --color-default-medium: #68747d;
+  --color-default-strong: #68747d;
+  --color-brand: #f0a23a;
+  --color-brand-strong: #ffb95c;
+  --color-brand-medium: #8a5a1c;
+  --color-brand-soft: #3a2810;
+  --color-brand-softer: #21180b;
+  --color-brand-subtle: #8a5a1c;
+  --color-brand-light: #f0a23a;
+  --color-on-brand: #140c00;
+  --color-fg-brand: #f5b155;
+  --color-fg-brand-subtle: #8a5a1c;
+  --color-fg-brand-strong: #ffcf8f;
+  --color-fg-success-strong: #7fdca0;
+  --color-fg-danger-strong: #ff9d94;
+  --color-fg-warning: #ffcf8f;
+  --color-success-soft: #0f2418;
+  --color-danger-soft: #2b1412;
+  --color-warning-soft: #21180b;
+  --color-success-subtle: #2f6b46;
+  --color-danger-subtle: #7d3a34;
+  --color-warning-subtle: #8a5a1c;
+
+  --color-line-core: #f0a23a;
+  --color-line-offense: #f0776c;
+  --color-line-defense: #4fbf7a;
+  --color-line-surface: #6fb1de;
+  --color-line-peer: #a99bd6;
+  --color-line-kind: #bdc25c;
+  --color-line-plain: #8c9791;
+  --color-tok-keyword: #c9a8f0;
+  --color-tok-string: #7fdca0;
+  --color-tok-number: #ff9d94;
+  --color-tok-call: #f5b155;
+  --color-tok-comment: #8c9791;
+}
+
+/* The parts every page is made of. A page writes no look of its own. */
+@utility panel { border: 1px solid var(--color-default); border-radius: var(--radius-base); background: var(--color-neutral-primary); }
+@utility well { border: 1px solid var(--color-default); border-radius: var(--radius-base); background: var(--color-neutral-secondary-soft); }
+@utility mark { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; letter-spacing: 0.04em; color: var(--color-body); background: none; }
+@utility lit { color: var(--color-fg-brand); }
+@utility display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; color: var(--color-heading); text-wrap: balance; }
+@utility btn {
+  display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.5rem; padding-inline: 1rem;
+  border: 1px solid var(--color-default-medium); border-radius: var(--radius-base); font-weight: 600; color: var(--color-heading); background: var(--color-neutral-primary);
+  &:hover { background: var(--color-neutral-tertiary-medium); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+@utility btn-main {
+  border-color: var(--color-brand); color: var(--color-on-brand); background: var(--color-brand);
+  &:hover { background: var(--color-brand-strong); }
+}
+@utility control {
+  display: block; min-height: 2.75rem; width: 100%; padding-inline: 0.75rem; border: 1px solid var(--color-default-medium); border-radius: var(--radius-base);
+  font-size: 1rem; color: var(--color-heading); background-color: var(--color-neutral-secondary-medium);
+  &::placeholder { color: var(--color-body); }
+}
+/* What is chosen in a menu or a list: a filled ground and heavier type, never a frame. */
+@utility pickable {
+  border-radius: var(--radius-base); color: var(--color-heading);
+  &:hover { background: var(--color-neutral-tertiary-medium); }
+  &:is([aria-current], [aria-pressed="true"], [aria-selected="true"]) { background: var(--color-brand-soft); color: var(--color-fg-brand-strong); font-weight: 600; }
+}
+
+@layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  /* One focus mark everywhere; no element draws its own. */
+  :focus-visible { outline: 3px solid var(--color-fg-brand); outline-offset: 2px; }
+  ::selection { background: var(--color-brand); color: var(--color-on-brand); }
+}

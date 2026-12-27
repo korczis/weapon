@@ -18,10 +18,10 @@ description = { en = "What it is", cs = "Co to je" }
 href = "#a"
 label = { en = "First", cs = "První" }
 about = { en = "One", cs = "Jedna" }
-[[what.cards]]
+[[surfaces.tabs]]
 topic = "one"
 title = { en = "Tile", cs = "Dlaždice" }
-[[what.cards]]
+[[surfaces.tabs]]
 topic = "two"
 title = { en = "Tile 2", cs = "Dlaždice 2" }
 [topics]
@@ -29,32 +29,30 @@ title = { en = "Topics", cs = "Témata" }
 description = { en = "All topics", cs = "Všechna témata" }
 one = { en = "Topic", cs = "Téma" }
 [list]
+gone = ["old"]
 title = { en = "All", cs = "Vše" }
 description = { en = "Every one", cs = "Každá" }
 kind = { en = "Kind", cs = "Druh" }
 [danger]
 low = { en = "low", cs = "nízké" }
-[capabilities]
-workspace = { en = "here", cs = "tady" }
 [edges]
-kind_edge = { en = "contains", cs = "obsahuje" }
-peer = { en = "peer", cs = "server" }
 offense = { en = "attack", cs = "útok" }
 default = { en = "flow", cs = "tok" }
 surface = { en = "optional", cs = "volitelné" }
-[[ecosystem.nodes]]
+[[tools.nodes]]
 id = "x"
 kind = "offense"
 href = "https://example.org/"
 label = { en = "tool", cs = "nástroj" }
-[[architecture.nodes]]
+[[tools.nodes]]
 id = "from"
 kind = "core"
 href = "/llms.txt"
 to = ["end"]
 optional = ["end"]
+scans = ["x"]
 label = { en = "from", cs = "odkud" }
-[[architecture.nodes]]
+[[tools.nodes]]
 id = "end"
 kind = "core"
 topic = "one"
@@ -134,6 +132,12 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(front["description"].as_str(), Some("Spustí to"));
     assert!(!front.contains_key("aliases"));
     assert!(files["content/c/run-sh.md"].contains("c/run-sh.html"));
+    let list = &files["content/c/_index.md"];
+    assert!(
+        list.contains("\"c/old\"") && list.contains("\"c/old.html\""),
+        "{list}"
+    );
+    assert!(files["content/c/_index.cs.md"].contains("\"cs/c/old\""));
 
     let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
     assert_eq!(cs["nav"][0]["href"], "/weapon/cs/#a");
@@ -141,20 +145,17 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(cs["items"][0]["runs"], "bash ./scripts/run.sh");
     assert_eq!(cs["items"][0]["file"], "scripts/run.sh");
     assert_eq!(cs["items"][1]["file"], "");
-    let flow = &cs["graphs"]["architecture"];
-    assert_eq!(flow["data"]["nodes"][0]["href"], "/weapon/llms.txt");
-    assert_eq!(flow["legend"][1]["label"], "volitelné");
-    assert_eq!(flow["text"][0]["to"], json!(["kam", "kam"]));
-    assert_eq!(
-        cs["graphs"]["ecosystem"]["data"]["edges"][1]["kind"],
-        "peer"
-    );
+    let flow = &cs["graphs"]["tools"];
+    assert_eq!(flow["data"]["nodes"][1]["href"], "/weapon/llms.txt");
+    assert_eq!(flow["legend"][2]["label"], "volitelné");
+    assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
+    assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
     assert_eq!(same, ["peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     assert_eq!(search.as_array().unwrap().len(), 7);
-    assert_eq!(cs["what"]["cards"][0]["url"], "/weapon/cs/topics/one/");
-    assert_eq!(flow["data"]["nodes"][1]["href"], "/weapon/cs/topics/one/");
+    assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
+    assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");
     let page = &files["content/topics/one.cs.md"];
     let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
@@ -346,8 +347,15 @@ fn each_fault_is_refused() {
 }
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let root = std::env::temp_dir().join(format!("weapon-site-{name}-{}", std::process::id()));
+    let dir = root.join("site");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("lean/Weapon")).unwrap();
+    std::fs::write(
+        root.join("lean/Weapon/Basic.lean"),
+        "theorem a : 1 = 1 := rfl\n",
+    )
+    .unwrap();
     std::fs::create_dir_all(dir.join("i18n/topics")).unwrap();
     std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
@@ -395,7 +403,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
     assert!(said.contains("book is no known work"), "{said}");
     std::fs::write(&caps, "no").unwrap();
     assert!(run(&data).unwrap_err().contains("caps.json"));
-    std::fs::remove_dir_all(dir).unwrap();
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -418,5 +426,5 @@ fn the_binary_answers_with_its_exit_code() {
         "now",
     ];
     assert!(run(&data).unwrap().status.success());
-    std::fs::remove_dir_all(dir).unwrap();
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

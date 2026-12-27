@@ -1,4 +1,4 @@
-//! weapon: weaponize a local dev workspace and re-expose it over MCP and HTTP.
+//! weapon: a penetration testing tool that drives standard and custom tools as one.
 
 mod app;
 mod door;
@@ -27,14 +27,14 @@ use weapon_core::{Config, Registry};
 #[command(
     name = "weapon",
     version,
-    about = "Weaponize a dev workspace over MCP and Swagger"
+    about = "Penetration testing tool: your scanner, radio and scripts, run as one"
 )]
 struct Cli {
     /// Path to a TOML config file.
     #[arg(long, global = true, env = "WEAPON_CONFIG")]
     config: Option<PathBuf>,
 
-    /// Override the workspace root to weaponize.
+    /// The folder whose scripts and recipes become tools.
     #[arg(long, global = true, env = "WEAPON_ROOT")]
     root: Option<PathBuf>,
 

@@ -1,40 +1,44 @@
 {% extends "base.html" %}
-{% block main %}{% set card = "rounded-base border border-default bg-neutral-primary p-6 shadow-xs" %}{% set primary = "inline-flex min-h-12 items-center justify-center rounded-base bg-brand px-5 font-medium text-white shadow-xs hover:bg-brand-strong focus:outline-none focus:ring-4 focus:ring-brand-medium" %}{% set tile = "relative hover:bg-neutral-secondary-medium focus-within:ring-4 focus-within:ring-brand-medium" %}
-<section id="top" class="grid items-center gap-10 py-6 lg:grid-cols-2 lg:py-14">
-  <div class="min-w-0">
-    <p class="inline-flex rounded-full border border-brand-subtle bg-brand-softer px-3 py-1 text-sm font-medium text-fg-brand-strong">{{ d.hero.badge }}</p>
-    <h1 class="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-heading md:text-5xl">{{ d.hero.title }}</h1>
+{# The landing: a recorded scan first, then the tools and how they fit together, your own tools, the ways to call them, who it is for and how to start. #}
+{% block main %}{% set told = load_data(path="runs.json") %}
+<section id="top" class="grid gap-8 py-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12 lg:py-10">
+  <div class="min-w-0 lg:pt-4">
+    <p class="mark lit">{{ d.hero.badge }}</p>
+    <h1 class="display mt-4 text-4xl md:text-5xl xl:text-6xl">{{ d.hero.title }}</h1>
     <p class="mt-5 text-lg">{{ d.hero.lead | markdown(inline=true) | safe }}</p>
     <div class="mt-7 flex flex-col gap-3 sm:flex-row">
-      <a href="{{ d.repo }}" class="{{ primary }}">{{ d.hero.primary }}</a>
-      <a href="{{ d.list_url }}" class="inline-flex min-h-12 items-center justify-center rounded-base border border-default-medium bg-neutral-primary px-5 font-medium text-heading shadow-xs hover:bg-neutral-tertiary-medium focus:outline-none focus:ring-4 focus:ring-neutral-tertiary">{{ d.hero.secondary }}</a>
+      <a href="#start" class="btn btn-main min-h-12 px-5">{{ d.hero.primary }}</a>
+      <a href="#run" class="btn min-h-12 px-5">{{ d.hero.secondary }}</a>
     </div>
-    <p class="prose-links mt-5 text-sm">{{ d.hero.note | markdown(inline=true) | safe }}</p>
+    <p class="mt-6 border-s-2 border-brand ps-4">{{ d.hero.note }}</p>
   </div>
-  <div id="surfaces" class="min-w-0 scroll-mt-24 {{ card }}">
-    <h2 class="text-xl font-bold text-heading">{{ d.surfaces.title }}</h2>
-    <p class="mt-1">{{ d.surfaces.lead }}</p>
-    <ul class="mt-4 flex flex-wrap border-b border-default text-sm font-medium" data-tabs-toggle="#surface-panels" data-tabs-active-classes="text-fg-brand border-brand" data-tabs-inactive-classes="text-body border-transparent hover:text-heading" role="tablist" aria-label="{{ d.surfaces.eyebrow }}">
-      {% for t in d.surfaces.tabs %}<li role="presentation"><button type="button" id="tab-{{ t.id }}" data-tabs-target="#panel-{{ t.id }}" role="tab" aria-controls="panel-{{ t.id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" class="inline-flex min-h-11 items-center border-b-2 px-3">{{ t.label }}</button></li>{% endfor %}
+  {{<Run r={d.run} told={told} />}}
+</section>
+
+<section id="tools" class="mt-16 scroll-mt-24 lg:mt-20">
+  {{<Heading s={d.tools} />}}
+  <ul class="mt-6 border-t border-default">{% for i in d.tools.items %}<li class="grid gap-x-8 gap-y-1 border-b border-default py-5 md:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+    <h3><span class="mark block" translate="no">{{ i.name }}</span><span class="display mt-1 block text-xl">{{ i.title }}</span></h3>
+    <div><p class="max-w-3xl">{{ i.text }}</p><p class="flex flex-wrap gap-x-6">{{<More url={i.url} about={i.name} label={d.tools.paper} />}}{{<More url={i.href} about={i.name} label={d.tools.site} />}}</p></div></li>{% endfor %}</ul>
+  <div class="mt-8">{{<Graph id="tools-graph" title={d.tools.graph} graph={d.graphs.tools} ui={d.ui} />}}</div>
+</section>
+
+<section id="yours" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.registry} />}}
+  <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    {{<Registry r={d.registry} d={d} />}}
+    <ul class="border-t border-default lg:self-start">{% for c in d.registry.ways %}<li class="relative border-b border-default py-4 hover:bg-neutral-tertiary-medium md:px-3" data-tile>{{<TileTitle c={c} />}}<p class="mt-1">{{ c.text }}</p></li>{% endfor %}</ul>
+  </div>
+</section>
+
+<section id="surfaces" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.surfaces} />}}
+  <div class="panel mt-8">
+    <ul class="flex flex-wrap border-b border-default font-medium" data-tabs-toggle="#surface-panels" data-tabs-active-classes="bg-brand-soft text-fg-brand-strong" data-tabs-inactive-classes="text-body hover:text-heading" role="tablist" aria-label="{{ d.surfaces.eyebrow }}">
+      {% for t in d.surfaces.tabs %}<li role="presentation"><button type="button" id="tab-{{ t.id }}" data-tabs-target="#panel-{{ t.id }}" role="tab" aria-controls="panel-{{ t.id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" class="inline-flex min-h-12 items-center px-4">{{ t.label }}</button></li>{% endfor %}
     </ul>
-    <div id="surface-panels">{% for t in d.surfaces.tabs %}<div id="panel-{{ t.id }}" role="tabpanel" aria-labelledby="tab-{{ t.id }}" class="pt-4{% if not loop.first %} hidden{% endif %}"><p class="mb-3">{{ t.text | markdown(inline=true) | safe }}</p>{{<Code id={"code-" ~ t.id} code={t.code} ui={d.ui} />}}<p class="mt-2">{{<More url={t.url} about={t.label} label={d.topics.more} />}}</p></div>{% endfor %}</div>
+    <div id="surface-panels" class="p-4 md:p-6">{% for t in d.surfaces.tabs %}<div id="panel-{{ t.id }}" role="tabpanel" aria-labelledby="tab-{{ t.id }}"{% if not loop.first %} class="hidden"{% endif %}><p class="mb-3 max-w-3xl">{{ t.text | markdown(inline=true) | safe }}</p>{{<Code id={"code-" ~ t.id} code={t.code} ui={d.ui} />}}<p class="mt-2">{{<More url={t.url} about={t.label} label={d.topics.more} />}}</p></div>{% endfor %}</div>
   </div>
-</section>
-
-<dl class="grid gap-4 sm:grid-cols-3">
-  {% for n in d.stats %}<div class="{{ card }} {{ tile }} flex flex-col-reverse" data-tile><dt><a class="stretched" href="{{ n?.url or d.list_url }}">{{ n.label }}</a></dt><dd class="text-4xl font-extrabold text-heading">{% if n.kind == "capabilities" %}{{ d.items | length }}{% elif n.kind == "kinds" %}{{ d.kinds | length }}{% else %}{{ d.surfaces.tabs | length }}{% endif %}</dd></div>{% endfor %}
-</dl>
-
-<section id="what" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.what} />}}
-  <div class="mt-8 grid gap-5 md:grid-cols-3">{% for c in d.what.cards %}<article class="{{ card }} {{ tile }}" data-tile>{{<TileTitle c={c} />}}<p class="mt-2">{{ c.text }}</p></article>{% endfor %}</div>
-</section>
-
-<section id="instrument" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.instrument} />}}
-  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{% for c in d.instrument.cards %}<div class="{{ card }} {{ tile }}" data-tile>
-    <span class="inline-flex h-12 w-12 items-center justify-center rounded-base bg-brand-soft text-fg-brand-strong" aria-hidden="true"><svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">{% if c.icon == "search" %}<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>{% elif c.icon == "code" %}<path d="m8 9-4 3 4 3m8-6 4 3-4 3M13 6l-2 12"/>{% elif c.icon == "bound" %}<path d="M4 4h4M4 4v4m16-4h-4m4 0v4M4 20h4m-4 0v-4m16 4h-4m4 0v-4"/><circle cx="12" cy="12" r="3"/>{% elif c.icon == "shield" %}<path d="m12 3 7 3v5c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/>{% elif c.icon == "log" %}<path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h3"/>{% else %}<path d="M3 12h4l3 8 4-16 3 8h4"/>{% endif %}</svg></span>
-    <div class="mt-4">{{<TileTitle c={c} />}}</div><p class="mt-2">{{ c.text }}</p></div>{% endfor %}</div>
 </section>
 
 <section id="gate" class="mt-20 scroll-mt-24">
@@ -44,46 +48,27 @@
   {% for m in d.gate.more %}<p class="mt-2">{{<More url={m.url} about="" label={m.title} />}}</p>{% endfor %}
 </section>
 
-<section id="capabilities" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.capabilities} />}}
-  <p class="mt-4"><a href="{{ d.list_url }}" class="{{ primary }}">{{ d.capabilities.all }}</a></p>
-  <div class="mt-8 grid gap-5 lg:grid-cols-2">
-    <figure class="{{ card }}" x-data="chart"><figcaption><h3 class="text-lg font-semibold text-heading">{{ d.capabilities.chart }}</h3></figcaption>
-      <div x-ref="box" class="mt-3 h-72 w-full" role="img" aria-label="{{ d.capabilities.chart }}" data-chart></div>
-      <ul class="mt-3">{% for k in d.kinds %}<li><a href="{{ k.url }}" class="flex min-h-11 items-center justify-between rounded-base px-3 font-medium text-heading hover:bg-neutral-tertiary-medium" data-kind-count="{{ k.count }}"><span>{{ k.label }}</span><span>{{ k.count }}</span></a></li>{% endfor %}</ul>
-    </figure>
-    {{<Graph id="kind-graph" title={d.capabilities.graph} graph={d.graphs.kinds} ui={d.ui} />}}
-  </div>
+<section id="routes" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.routes} />}}
+  <div class="mt-8 grid border-t border-default md:grid-cols-3 md:divide-x md:divide-default">{% for w in d.routes.who %}<div class="border-b border-default py-5 md:px-6 md:first:ps-0 md:last:pe-0"><h3 class="display text-xl">{{ w.title }}</h3><p class="mt-2">{{ w.text }}</p><ul class="mt-3">{% for l in w.links %}<li>{{<More url={l.url} about="" label={l.title} />}}</li>{% endfor %}</ul></div>{% endfor %}</div>
 </section>
 
-<section id="ecosystem" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.ecosystem} />}}
-  <div class="mt-8 grid gap-5 lg:grid-cols-3">
-    <div class="min-w-0 lg:col-span-2">{{<Graph id="ecosystem-graph" title={d.ecosystem.graph} graph={d.graphs.ecosystem} ui={d.ui} />}}</div>
-    <div class="space-y-5">{% for c in d.ecosystem.sides %}<article class="{{ card }} {{ tile }}" data-tile>{{<TileTitle c={c} />}}<p class="prose-links mt-2">{{ c.text | markdown(inline=true) | safe }}</p></article>{% endfor %}</div>
-  </div>
-</section>
-
-<section id="architecture" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.architecture} />}}
-  <div class="mt-8">{{<Graph id="architecture-graph" title={d.architecture.graph} graph={d.graphs.architecture} ui={d.ui} />}}</div>
-</section>
-
-<section id="stack" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.stack} />}}
-  <dl class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{% for i in d.stack.items %}<div class="{{ card }} {{ tile }}" data-tile><dt class="font-semibold text-heading"><a class="stretched" href="{{ i.url }}">{{ i.title }}</a></dt><dd class="mt-1">{{ i.text | markdown(inline=true) | safe }}</dd></div>{% endfor %}</dl>
-</section>
-
-<section id="extend" class="mt-20 scroll-mt-24">
-  {{<Heading s={d.extend} />}}
-  <div class="mt-8 grid gap-5 lg:grid-cols-2">{% for c in d.extend.cards %}<article class="min-w-0 {{ card }} {{ tile }}" data-tile>{{<TileTitle c={c} />}}<p class="mb-4 mt-2">{{ c.text | markdown(inline=true) | safe }}</p>{{<Code id={"extend-" ~ loop.index} code={c.code} ui={d.ui} />}}</article>{% endfor %}</div>
+<section id="papers" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.papers} />}}
+  <div class="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">{% for g in d.papers.groups %}<div><h3 class="display text-xl">{{ g.title }}</h3><ul class="mt-2 border-t border-default">{% for c in g.tiles %}{% for p in d.topics_list %}{% if p.url == c.url %}<li class="border-b border-default"><a href="{{ p.url }}" class="pickable flex min-h-11 items-center justify-between gap-4 px-2 py-2" data-paper><span>{{ p.title }}</span>{% if p.lab %}<span class="mark shrink-0">{{ d.topics.lab }}</span>{% endif %}</a></li>{% endif %}{% endfor %}{% endfor %}</ul></div>{% endfor %}</div>
 </section>
 
 <section id="faq" class="mt-20 scroll-mt-24">
   {{<Heading s={d.faq} />}}
-  <div id="faq-list" class="mt-8 max-w-3xl divide-y divide-default border-y border-default" data-accordion="collapse" data-active-classes="text-fg-brand" data-inactive-classes="text-heading">
-    {% for i in d.faq.items %}<div><h3 id="q-{{ loop.index }}"><button type="button" data-accordion-target="#a-{{ loop.index }}" aria-expanded="{% if loop.first %}true{% else %}false{% endif %}" aria-controls="a-{{ loop.index }}" class="flex min-h-14 w-full items-center justify-between gap-4 py-4 text-start text-lg font-semibold">{{ i.q }}<svg data-accordion-icon class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m17 14-5-5-5 5"/></svg></button></h3><div id="a-{{ loop.index }}" class="{% if not loop.first %}hidden{% endif %}" aria-labelledby="q-{{ loop.index }}"><p class="prose-links pb-5">{{ i.a | markdown(inline=true) | safe }}</p></div></div>
+  <div id="faq-list" class="mt-6 divide-y divide-default border-y border-default" data-accordion="collapse" data-active-classes="text-fg-brand" data-inactive-classes="text-heading">
+    {% for i in d.faq.items %}<div><h3 id="q-{{ loop.index }}"><button type="button" data-accordion-target="#a-{{ loop.index }}" aria-expanded="{% if loop.first %}true{% else %}false{% endif %}" aria-controls="a-{{ loop.index }}" class="flex min-h-14 w-full items-center justify-between gap-4 py-4 text-start text-lg font-semibold">{{ i.q }}<svg data-accordion-icon class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m17 14-5-5-5 5"/></svg></button></h3><div id="a-{{ loop.index }}" class="{% if not loop.first %}hidden{% endif %}" aria-labelledby="q-{{ loop.index }}"><p class="prose-links max-w-3xl pb-5">{{ i.a | markdown(inline=true) | safe }}</p></div></div>
     {% endfor %}
   </div>
+</section>
+
+<section id="start" class="mt-20 scroll-mt-24">
+  {{<Heading s={d.start} />}}
+  <div class="mt-8">{{<Code id="start-code" code={d.start.code} ui={d.ui} />}}</div>
+  <div class="mt-5 flex flex-col gap-3 sm:flex-row"><a href="{{ d.repo }}" class="btn btn-main min-h-12 px-5">{{ d.start.primary }}</a>{% for m in d.start.more %}<a href="{{ m.url }}" class="btn min-h-12 px-5">{{ m.title }}</a>{% endfor %}</div>
 </section>
 {% endblock main %}

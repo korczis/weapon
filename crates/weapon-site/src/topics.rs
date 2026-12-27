@@ -9,15 +9,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 /// Where the landing keeps tiles. Each entry must name the topic that explains it.
-const TILES: [&str; 7] = [
-    "/surfaces/tabs",
-    "/what/cards",
-    "/instrument/cards",
-    "/gate/more",
-    "/ecosystem/sides",
-    "/stack/items",
-    "/extend/cards",
-];
+const TILES: [&str; 3] = ["/registry/ways", "/surfaces/tabs", "/gate/more"];
 /// Words a reader takes in per minute.
 const PACE: usize = 200;
 
@@ -86,12 +78,14 @@ impl Topics {
         out
     }
 
-    /// The topics in the order the landing's tiles first name them.
+    /// The topics in the order the landing first names them, its index of papers before the rest.
     pub fn order(&self, words: &Value) -> Result<Vec<String>, String> {
         let mut out: Vec<String> = Vec::new();
         let mut faults = Vec::new();
-        for place in TILES {
-            let tiles = words.pointer(place).and_then(Value::as_array);
+        let groups = words["papers"]["groups"].as_array().into_iter().flatten();
+        let papers = groups.map(|g| ("/papers/groups", g["tiles"].as_array()));
+        let others = TILES.map(|p| (p, words.pointer(p).and_then(Value::as_array)));
+        for (place, tiles) in papers.chain(others) {
             for (i, tile) in tiles.into_iter().flatten().enumerate() {
                 let topic = s(tile, "topic");
                 if !self.all.contains_key(topic) {

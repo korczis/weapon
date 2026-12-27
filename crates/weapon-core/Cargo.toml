@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Discovery, capability registry, audit and Rhai engine for the weapon workspace weaponizer."
+description = "The core of weapon: discovery, engagement, federation, libraries, audit and Rhai."
 
 [dependencies]
 anyhow.workspace = true

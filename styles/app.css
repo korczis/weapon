@@ -1,6 +1,18 @@
 @import "tailwindcss" source(none);
 @import "flowbite/src/themes/default";
+@import "./theme.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-700.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-ext-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-600.css";
 @plugin "flowbite/plugin";
+@plugin "@tailwindcss/typography";
 @import "./rhai.css";
 @source "../site/templates";
 @source "../site/static/assets/app.js";
@@ -21,33 +33,44 @@
 :is(p, dd) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
 
 /* A graph's legend, in the edge colours of static/assets/graph.js. */
-.edge { display: inline-block; width: 1.5rem; border-top: 2px solid light-dark(#4b5563, #9ca3af); color-scheme: light; }
-.dark .edge { color-scheme: dark; }
-.edge-offense { border-color: light-dark(#e34948, #e66767); }
-.edge-defense { border-color: light-dark(#1baf7a, #199e70); }
-.edge-surface { border-color: light-dark(#e87ba4, #d55181); border-top-style: dashed; }
-.edge-peer { border-color: light-dark(#6250d6, #9085e9); border-top-style: dashed; }
+.edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
+.edge-offense { border-color: var(--color-line-offense); }
+.edge-defense { border-color: var(--color-line-defense); }
+.edge-surface { border-color: var(--color-line-surface); border-top-style: dashed; }
+.edge-peer { border-color: var(--color-line-peer); border-top-style: dashed; }
+
+/* The sections of the landing are numbered by their order. */
+main { counter-reset: part; }
+.part { counter-increment: part; border-top: 1px solid var(--color-default-medium); padding-top: 0.75rem; }
+.part .mark::before { content: counter(part, decimal-leading-zero) " / "; color: var(--color-fg-brand); }
 
 /* A target as tall as a finger is as wide as one, however short its word. */
 .min-h-11 { min-width: 2.75rem; }
 
 /* A tile's title link takes the whole tile; links and code inside stay their own targets. */
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.stretched:focus { outline: none; }
-[data-tile] :is(p a, pre, button) { position: relative; z-index: 1; }
+.stretched:focus-visible { outline: none; }
+.stretched:focus-visible::after { outline: 3px solid var(--color-fg-brand); outline-offset: 2px; }
+[data-tile] :is(p a, pre) { position: relative; z-index: 1; }
+[data-tile] button { z-index: 2; }
 [data-tile] div:has(> pre) { z-index: 1; }
 
-/* The running text of a topic. */
-.paper :is(p, ul, ol, pre, table) { margin-top: 1rem; }
-.paper > :first-child { margin-top: 0; }
-.paper :is(p, li) { max-width: 44rem; line-height: 1.75; }
-.paper ul { list-style: disc; padding-inline-start: 1.5rem; }
-.paper ol { list-style: decimal; padding-inline-start: 1.5rem; }
-.paper li { margin-top: 0.375rem; }
-.paper strong { color: var(--color-heading); }
-.paper code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
-.paper pre {
-  max-width: 44rem; padding: 1rem; white-space: pre-wrap; border-radius: var(--radius-base);
-  border: 1px solid var(--color-border-default, var(--color-default)); background: var(--color-neutral-secondary-soft);
+/* The running text of a paper: Tailwind Typography in the colours and faces of the theme. */
+.prose {
+  --tw-prose-body: var(--color-body); --tw-prose-headings: var(--color-heading);
+  --tw-prose-lead: var(--color-body); --tw-prose-links: var(--color-fg-brand);
+  --tw-prose-bold: var(--color-heading); --tw-prose-counters: var(--color-body);
+  --tw-prose-bullets: var(--color-fg-brand); --tw-prose-hr: var(--color-default);
+  --tw-prose-quotes: var(--color-heading); --tw-prose-quote-borders: var(--color-brand);
+  --tw-prose-captions: var(--color-body); --tw-prose-code: var(--color-heading);
+  --tw-prose-pre-code: var(--color-heading); --tw-prose-pre-bg: var(--color-neutral-secondary-soft);
+  --tw-prose-th-borders: var(--color-default-medium); --tw-prose-td-borders: var(--color-default);
 }
+.prose pre { white-space: pre-wrap; border: 1px solid var(--color-default); border-radius: var(--radius-base); }
+.prose code { overflow-wrap: anywhere; font-weight: 400; }
+.prose code::before, .prose code::after { content: none; }
 .formula { font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; white-space: pre-wrap; }
+
+/* The way past the menu, seen only when the keyboard reaches it. */
+.skip { position: fixed; top: 1rem; inset-inline-start: 1rem; }
+.skip:not(:focus) { clip-path: inset(50%); }

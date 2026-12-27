@@ -27,6 +27,7 @@ capabilities.local.json
 /site/static/data/
 /site/static/llms.txt
 /site/static/assets/site.css
+/site/static/assets/files/
 /site/static/assets/vendor/
 node_modules/
 .ai/local/

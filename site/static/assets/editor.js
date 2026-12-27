@@ -116,10 +116,9 @@
     };
   }
 
-  const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-base border px-4 text-sm font-medium focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60 ';
-  const PLAIN = `${BUTTON}border-default bg-neutral-primary text-heading hover:bg-neutral-tertiary-medium focus-visible:ring-neutral-tertiary`;
-  const BRAND = `${BUTTON}border-transparent bg-brand text-white hover:bg-brand-strong focus-visible:ring-brand-medium`;
-  const FIELD = 'block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading focus:border-brand focus:ring-brand';
+  const PLAIN = 'btn';
+  const BRAND = 'btn btn-main';
+  const FIELD = 'control';
 
   function make(tag, props, ...children) {
     const { data, ...rest } = props;
@@ -146,12 +145,12 @@
     const token = make('input', { className: FIELD, type: 'password', autocomplete: 'off', data: { token: '' } });
     const state = make('p', { className: 'text-sm', data: { state: 'off' } });
     state.setAttribute('role', 'status');
-    const code = make('div', { className: 'editor-code overflow-hidden rounded-base border border-default bg-neutral-primary', data: { code: '' } });
-    const out = make('div', { className: 'h-64 overflow-auto rounded-base border border-default bg-neutral-secondary-soft p-3 font-mono text-sm leading-6 text-heading', tabIndex: 0, data: { out: '' } });
+    const code = make('div', { className: 'editor-code panel overflow-hidden', data: { code: '' } });
+    const out = make('div', { className: 'well h-64 overflow-auto p-3 font-mono text-sm leading-6 text-heading', tabIndex: 0, data: { out: '' } });
     out.setAttribute('role', 'log');
     out.setAttribute('aria-label', words.output);
     const bar = 'flex flex-wrap items-end gap-3';
-    root.className = 'editor grid gap-4 rounded-base border border-default bg-neutral-primary p-4 shadow-xs';
+    root.className = 'editor panel grid gap-4 p-4';
     root.replaceChildren(
       make('div', { className: bar }, field(words.script, pick), field(words.name, name), run, stop, save, full),
       code,

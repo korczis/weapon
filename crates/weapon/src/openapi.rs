@@ -11,7 +11,7 @@ pub fn document(version: &str) -> Value {
         "info": {
             "title": "weapon",
             "version": version,
-            "description": "Weaponize a local dev workspace: discover every capability and re-expose it over MCP and HTTP. Pure Rust, extensible with Rhai.",
+            "description": "Penetration testing tool: runs your scripts, recipes and Rhai pipelines over HTTP and logs every call.",
             "license": { "name": "MIT" }
         },
         "paths": {
@@ -20,7 +20,7 @@ pub fn document(version: &str) -> Value {
             },
             "/summary": {
                 "get": {
-                    "summary": "Workspace summary: counts per capability kind and active modes",
+                    "summary": "Summary: counts per capability kind and active modes",
                     "responses": { "200": { "description": "summary", "content": { "application/json": {} } } }
                 }
             },

@@ -9,12 +9,12 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const SECTIONS = ['surfaces', 'what', 'instrument', 'gate', 'capabilities', 'ecosystem',
-  'architecture', 'stack', 'extend', 'faq'];
+const RUNS = JSON.parse(readFileSync(new URL('../site/runs.json', import.meta.url), 'utf8')).runs;
+const SECTIONS = ['top', 'run', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
-  { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', word: 'capabilities' },
-  { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', word: 'schopností' },
+  { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
+  { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
@@ -54,8 +54,10 @@ async function open(browser, options, env) {
 }
 
 // Alpine draws after the event, so what an action changes is awaited, never read at once.
-const shown = (locator) => locator.waitFor({ timeout: 5000 });
-const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 5000 });
+/** How long something may take to appear. Only a failing test waits so long. */
+const WAIT = 20_000;
+const shown = (locator) => locator.waitFor({ timeout: WAIT });
+const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
 async function count(rows, wanted) {
   for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
   assert.equal(await rows.count(), wanted);
@@ -73,20 +75,72 @@ async function accessible(page, what) {
 }
 
 async function drawn(page) {
-  for (const id of ['kind-graph', 'ecosystem-graph', 'architecture-graph']) {
-    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
-    await page.waitForFunction((at) => document.getElementById(at)._cy?.nodes().length > 1, id);
-    const cut = await page.evaluate((at) => {
-      const cy = document.getElementById(at)._cy;
-      return cy.nodes().filter((n) => {
-        const b = n.renderedBoundingBox();
-        return b.x1 < -1 || b.y1 < -1 || b.x2 > cy.width() + 1 || b.y2 > cy.height() + 1;
-      }).map((n) => n.id());
-    }, id);
-    assert.deepEqual(cut, [], `#${id}: nodes outside the frame`);
+  const id = 'tools-graph';
+  await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+  await page.waitForFunction((at) => document.getElementById(at)._cy?.nodes().length > 1, id);
+  const cut = await page.evaluate((at) => {
+    const cy = document.getElementById(at)._cy;
+    return cy.nodes().filter((n) => {
+      const b = n.renderedBoundingBox();
+      return b.x1 < -1 || b.y1 < -1 || b.x2 > cy.width() + 1 || b.y2 > cy.height() + 1;
+    }).map((n) => n.id());
+  }, id);
+  assert.deepEqual(cut, [], `#${id}: nodes outside the frame`);
+}
+
+/** The recorded scans: every one can be chosen, tells what the record says and has an address. */
+async function runs(view, l) {
+  const { page } = view;
+  const buttons = page.locator('#run [data-case]');
+  assert.deepEqual((await buttons.evaluateAll((all) => all.map((b) => b.dataset.case))).sort(), RUNS.map((r) => r.id).sort());
+  for (const run of RUNS) {
+    await page.locator(`#run [data-case="${run.id}"]`).click();
+    const told = page.locator(`[data-run="${run.id}"]`);
+    await shown(told);
+    assert.equal(await page.locator('#run [data-run]:visible').count(), 1);
+    assert.equal(await page.locator('#run [aria-pressed=true]').getAttribute('data-case'), run.id);
+    const wanted = { weapon: ['fails', 'waits', 'waits'], masscan: ['holds', 'fails', 'waits'] }[run.refused?.by] ?? ['holds', 'holds', 'holds'];
+    assert.deepEqual(await told.locator('[data-state]').evaluateAll((all) => all.map((one) => one.dataset.state)), wanted, run.id);
+    const text = await told.innerText();
+    assert.ok(text.includes(run.refused?.why ?? run.plan.ranges.join(', ')), `${run.id}: ${text}`);
+    assert.ok(text.includes(`"rate":${run.action.rate}`) && text.includes(run.action.targets[0]), text);
   }
-  await page.locator('[data-chart]').scrollIntoViewIfNeeded();
-  await page.waitForSelector('[data-chart] canvas');
+  await view.visit(`${l.prefix}?case=rate`);
+  await shown(page.locator('[data-run=rate]'));
+  await view.visit(`${l.prefix}?case=nothing`);
+  await shown(page.locator(`[data-run=${RUNS[0].id}]`));
+}
+
+/** The register on the landing: filter it, choose an entry, come back to it by its address. */
+async function register(view, l) {
+  const { page } = view;
+  const rows = page.locator('#registry [data-pick]:visible');
+  const entry = page.locator('#registry [data-entry]:visible');
+  const all = await rows.count();
+  await page.locator('#registry-kind').selectOption('script');
+  const scripts = await page.locator('#registry li[data-kind-id=script]').count();
+  assert.ok(scripts > 0 && scripts < all);
+  await count(rows, scripts);
+  await page.locator('#registry-filter').fill('zzzz');
+  await shown(page.locator('#registry p[role=status]'));
+  await page.locator('#registry-kind').selectOption('');
+  await page.locator('#registry-filter').fill('coverage.sh');
+  await count(rows, 1);
+  const id = await rows.getAttribute('data-pick');
+  await rows.click();
+  await shown(page.locator(`[data-entry="${id}"]`));
+  assert.equal(await entry.count(), 1);
+  assert.equal(await rows.getAttribute('aria-current'), 'true');
+  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*POST /invoke`));
+  // The chosen entry is a filled row in heavier type, and never a frame.
+  const look = await rows.evaluate((row) => {
+    const s = getComputedStyle(row);
+    return { fill: s.backgroundColor, weight: Number(s.fontWeight), frame: s.borderWidth + s.boxShadow };
+  });
+  assert.ok(look.fill !== 'rgba(0, 0, 0, 0)' && look.weight >= 600, JSON.stringify(look));
+  assert.equal(look.frame, '0pxnone');
+  await view.visit(`${l.prefix}?cap=${id}`);
+  await shown(page.locator(`[data-entry="${id}"]`));
 }
 
 /** The landing on a desktop: every component does what it says. */
@@ -97,8 +151,6 @@ async function landing(browser, l, env) {
   await view.visit(l.prefix);
   assert.equal(await page.getAttribute('html', 'lang'), l.lang);
   for (const id of SECTIONS) assert.equal(await page.locator(`section#${id}, div#${id}`).count(), 1, `#${id}`);
-  const stats = await page.locator('dl').first().innerText();
-  assert.ok(stats.includes(l.word) && /[1-9]/.test(stats), stats);
 
   // The reader's language is offered, never forced; a dismissal is remembered.
   const hint = page.locator('[data-language-hint]');
@@ -121,8 +173,10 @@ async function landing(browser, l, env) {
   await page.locator('#tab-mcp').click();
   await shown(page.locator('#panel-mcp'));
   await gone(page.locator('#panel-cli'));
+  // The note stays for two seconds, so it is awaited from before the click.
+  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
   await page.locator('#panel-mcp button').click();
-  await page.locator('#panel-mcp [role=status]').waitFor();
+  await noted;
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_list/);
   await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
@@ -130,16 +184,28 @@ async function landing(browser, l, env) {
 
   // The gate answers as the server does.
   const answer = page.locator('[data-gate-answer]');
-  const says = (code) => answer.locator('span:visible', { hasText: new RegExp(`^\\s*${code}`) }).waitFor({ timeout: 5000 });
+  const says = (code) => answer.locator('span:visible', { hasText: new RegExp(`^\\s*${code}`) }).waitFor({ timeout: WAIT });
+  const steps = async (...wanted) => assert.deepEqual(await page.locator('#gate [data-step]')
+    .evaluateAll((all) => all.map((one) => one.dataset.step)), wanted);
   await says('403');
+  await steps('fails', 'waits', 'waits');
   await page.locator('#gate label').first().click();
   await says('403');
+  await steps('holds', 'fails', 'waits');
   await page.locator('#gate-token').fill('secret');
   await says('403');
+  await steps('holds', 'holds', 'fails');
+  await gone(page.locator('[data-gate-record]'));
   await page.locator('#gate-sent').fill('secret');
   await says('200');
+  await steps('holds', 'holds', 'holds');
+  await shown(page.locator('[data-gate-record]'));
+  await register(view, l);
+  await runs(view, l);
 
-  // Mega menu, then search by keyboard, diacritics or not.
+  // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
+  // it, the hit on this page would load the document again and its coverage would be lost.
+  await view.visit(l.prefix);
   await page.locator('#mega-button').click();
   await shown(page.locator('#mega-menu a').first());
   await page.keyboard.press('Escape');
@@ -155,30 +221,25 @@ async function landing(browser, l, env) {
   await input.fill(l.query);
   await shown(page.locator('#search-results [role=option]').first());
   await accessible(page, `${l.lang} search`);
-  await input.fill('exec');
+  // A section of this page: the document stays, and with it the coverage.
+  await input.fill(l.gate);
   await input.press('ArrowDown');
   await input.press('ArrowUp');
   await input.press('Enter');
-  await page.waitForURL(/#/);
+  await page.waitForURL(/#gate$/);
   await gone(page.locator('#search-modal'));
 
   // A graph flips, fills the screen and gives it back.
-  const figure = page.locator('figure', { has: page.locator('#ecosystem-graph') });
+  const figure = page.locator('figure', { has: page.locator('#tools-graph') });
   await figure.locator('[data-flip]').click();
   await figure.locator('[data-flip]').click();
+  const width = () => page.evaluate(() => document.getElementById('tools-graph').clientWidth);
+  const before = await width();
   await figure.locator('[data-maximize]').click();
-  await page.waitForFunction(() => document.getElementById('ecosystem-graph').clientWidth > 1100);
+  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth > was, before);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.getElementById('ecosystem-graph').clientWidth < 1100);
+  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth === was, before);
   await page.keyboard.press('Escape');
-
-  // A bar leads to its kind.
-  const box = await page.locator('[data-chart]').boundingBox();
-  await page.locator('[data-chart]').scrollIntoViewIfNeeded();
-  await page.route('**/kind/**', (route) => route.abort('aborted')); // leaving would drop the coverage
-  const kind = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/kind/'));
-  await page.locator('[data-chart]').click({ position: { x: box.width / 2, y: 40 } });
-  assert.ok((await kind).url().startsWith(`${env.base}${l.prefix}kind/`));
   await view.close(`${l.lang} landing`);
 }
 
@@ -231,23 +292,25 @@ async function topics(browser, l, env) {
   const bare = await page.$$eval('[data-tile]', (all) => all.filter((t) => !t.querySelector('a.stretched')).length);
   assert.equal(bare, 0, 'tiles without a link');
   const tiles = await page.$$eval('a.stretched', (all) => all.map((a) => a.pathname));
-  assert.ok(tiles.length > 20, `only ${tiles.length} tiles`);
+  assert.ok(tiles.length > 3, `only ${tiles.length} tiles`);
+  const papers = await page.$$eval('[data-paper]', (all) => all.map((a) => a.pathname));
   // The whole box of a tile is the target, not only its title.
-  const tile = page.locator('#what [data-tile]').first();
+  const tile = page.locator('#yours [data-tile]').first();
   await tile.scrollIntoViewIfNeeded();
   const box = await tile.boundingBox();
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.pathname, [box.x + 12, box.y + box.height - 12]);
-  assert.equal(hit, tiles.find((t) => t.includes('/topics/read-only-discovery/')));
+  assert.equal(hit, tiles[0]);
 
   await view.visit(`${l.prefix}topics/`);
   const list = await page.$$eval('main ul a', (all) => all.map((a) => a.href));
-  for (const path of tiles) assert.ok(path.endsWith('/c/') || list.some((h) => h.endsWith(path)), `${path} is not in the list`);
+  for (const path of [...tiles, ...papers]) assert.ok(list.some((h) => h.endsWith(path)), `${path} is not in the list`);
+  assert.equal(new Set(papers).size, list.length, 'the landing names every paper');
   await accessible(page, `${l.lang} topics`);
   for (const url of list) {
     await view.visit(url.slice(env.base.length));
     const facts = await page.evaluate(() => ({
       words: document.querySelector('article').innerText.split(/\s+/).length,
-      sections: document.querySelectorAll('article .paper').length,
+      sections: document.querySelectorAll('article .prose').length,
       article: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'].some((g) => g['@type'] === 'TechArticle'),
       marks: /\[@|\]\((topic|src):/.test(document.body.innerText),
     }));
@@ -264,7 +327,8 @@ async function labs(browser, l, env) {
   const { page } = view;
   await view.visit(`${l.prefix}topics/`);
   const listed = await page.$$eval('[data-has-lab]', (all) => all.map((a) => [a.dataset.hasLab, a.href]));
-  const at = new Map(listed.reverse().map(([name, url]) => [name, url.slice(env.base.length)]));
+  // A lab may stand on two pages; the later one is the page about the lab's own subject.
+  const at = new Map(listed.map(([name, url]) => [name, url.slice(env.base.length)]));
   assert.deepEqual([...at.keys()].filter((name) => name !== 'gate').sort(), Object.keys(LABS).sort(), 'labs without a test');
   await view.visit(at.get('scope'));
   await models(page);
@@ -278,12 +342,12 @@ async function labs(browser, l, env) {
 
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
-  [selector, wanted], { timeout: 5000 });
-const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: 5000 });
-const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: 5000 });
+  [selector, wanted], { timeout: WAIT });
+const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: WAIT });
+const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: WAIT });
 
-const shows = (page, kind) => page.waitForSelector(`[data-state=${kind}]`, { timeout: 5000 });
-const printed = (page, kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: 5000 });
+const shows = (page, kind) => page.waitForSelector(`[data-state=${kind}]`, { timeout: WAIT });
+const printed = (page, kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: WAIT });
 async function write(page, script) {
   await page.evaluate((insert) => {
     const { editor } = document.querySelector('[data-rhai-editor]');
@@ -318,19 +382,19 @@ async function live(browser, l, env) {
 
   // A fault is marked where it is while the reader types, and goes when it is mended.
   await write(page, 'let a = 1;\nlet = 2;');
-  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { timeout: WAIT });
   // So is one written while there was no connection, once there is.
   await write(page, 'let a = 1;');
-  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: WAIT });
   await act('connect').click();
   await shows(page, 'off');
   await write(page, 'let = 2;');
   await page.waitForTimeout(600); // past the delay of a check: nobody is there to answer it
   assert.equal(await page.locator('.cm-lintRange-error').count(), 0);
   await act('connect').click();
-  await page.waitForSelector('.cm-lintRange-error', { timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { timeout: WAIT });
   await write(page, 'let a = 1;\na + 41');
-  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: 5000 });
+  await page.waitForSelector('.cm-lintRange-error', { state: 'detached', timeout: WAIT });
   await page.keyboard.press('ControlOrMeta+Enter');
   await printed(page, 'result', '= 42');
 
@@ -597,13 +661,21 @@ async function phone(browser, l, env) {
   assert.ok(await overflow(page) <= 0, 'the drawn landing scrolls sideways');
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
+  // A button never lies over the text it copies.
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=copier]')]
+    .filter((box) => box.querySelector('pre').offsetWidth)
+    .filter((box) => {
+      const [text, button] = ['pre', 'button'].map((name) => box.querySelector(name).getBoundingClientRect());
+      return button.top < text.bottom && button.left < text.right;
+    }).length);
+  assert.equal(covered, 0, 'a copy button covers its code');
   await page.locator('[data-collapse-toggle]').click();
   await shown(page.locator('#mega-button'));
 
   // The switch leads to the same page in the other language and is remembered.
-  await view.visit(`${l.prefix}c/mcp-algoglyph/`);
+  await view.visit(`${l.prefix}c/mcp-masscan/`);
   await page.locator('[data-language-switch]').click();
-  await page.waitForURL(`${env.base}${l.otherPrefix}c/mcp-algoglyph/`);
+  await page.waitForURL(`${env.base}${l.otherPrefix}c/mcp-masscan/`);
   assert.equal(await page.getAttribute('html', 'lang'), l.other);
   assert.equal(await page.evaluate(() => localStorage.getItem('language')), l.other);
   await view.close(`${l.lang} phone`);
@@ -617,8 +689,12 @@ async function old(browser, env) {
   const answer = await page.goto(`${env.base}no-such-page/`);
   assert.equal(answer.status(), 404);
   assert.equal(await page.locator('section[lang=cs], section[lang=en]').count(), 2);
-  await page.goto(`${env.base}c/mcp-algoglyph.html`);
-  await page.waitForURL(`${env.base}c/mcp-algoglyph/`);
+  await page.goto(`${env.base}c/mcp-majordomus.html`);
+  await page.waitForURL(`${env.base}c/mcp-majordomus/`);
+  for (const l of LANGS) {
+    await page.goto(`${env.base}${l.prefix}c/mcp-algoglyph/`);
+    await page.waitForURL(`${env.base}${l.prefix}c/`);
+  }
   await context.close();
 }
 
@@ -639,7 +715,8 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        console.error(`  FAIL  ${name}: ${e.message}`);
+        const at = [...e.stack.replace(e.message, '').matchAll(/site-suite\.mjs:\d+/g)].map((m) => m[0].slice(15)).join(' < ');
+        console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }
   };

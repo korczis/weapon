@@ -33,7 +33,7 @@ fn pair() -> Vec<(String, String)> {
 
 fn tiles(ids: &[&str]) -> Value {
     let tiles: Vec<Value> = ids.iter().map(|id| json!({ "topic": id })).collect();
-    json!({ "what": { "cards": tiles } })
+    json!({ "papers": { "groups": [{ "tiles": tiles }] } })
 }
 
 #[test]
@@ -88,9 +88,9 @@ fn a_topic_that_is_not_whole_is_refused() {
 fn a_tile_without_a_topic_and_a_topic_without_a_tile_are_refused() {
     let topics = topics::load(WORKS, &pair()).unwrap();
     let said = topics.order(&tiles(&["one", "three"])).unwrap_err();
-    assert!(said.contains("/what/cards/1: the tile leads to no topic `three`"));
+    assert!(said.contains("/papers/groups/1: the tile leads to no topic `three`"));
     assert!(said.contains("topics/two.toml: no tile leads to it"));
-    let said = topics.order(&json!({ "what": { "cards": [{}] } }));
+    let said = topics.order(&json!({ "surfaces": { "tabs": [{}] } }));
     assert!(said.unwrap_err().contains("no topic ``"));
 }
 

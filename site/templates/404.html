@@ -13,7 +13,7 @@
 <body class="bg-neutral-primary-soft text-base text-body antialiased">
   <main id="main" class="mx-auto flex min-h-dvh max-w-screen-md flex-col justify-center gap-6 px-4 py-16">
     <h1 class="text-7xl font-extrabold text-fg-brand">404</h1>
-    {% for d in [cs, en] %}<section lang="{{ d.lang }}" class="rounded-base border border-default bg-neutral-primary p-6 shadow-xs"><h2 class="text-2xl font-bold text-heading">{{ d.missing.title }}</h2><p class="mt-2">{{ d.missing.text }}</p><p class="mt-4 flex flex-wrap gap-x-6"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.home }}">{{ d.missing.home }}</a><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.list_url }}">{{ d.capabilities.all }}</a></p></section>
+    {% for d in [cs, en] %}<section lang="{{ d.lang }}" class="panel p-6"><h2 class="display text-2xl md:text-3xl">{{ d.missing.title }}</h2><p class="mt-2">{{ d.missing.text }}</p><p class="mt-4 flex flex-wrap gap-x-6"><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.home }}">{{ d.missing.home }}</a><a class="inline-flex min-h-11 items-center font-medium text-fg-brand underline" href="{{ d.list_url }}">{{ d.capabilities.all }}</a></p></section>
     {% endfor %}
   </main>
 </body>

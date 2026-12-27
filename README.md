@@ -5,27 +5,28 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 [![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
-**A CEH / purple-team toolkit for an authorized dev workspace.** `weapon`
-discovers every capability under a dev tree — `just` recipes, Cargo binaries,
-scripts, federated MCP servers — and re-exposes them over **MCP** and an
-**OpenAPI/Swagger** API. Capabilities are composed with **Rhai** pipelines:
-recon on the offensive side, the same discipline turned to defence.
+**Your pentest tools, run as one.** `weapon` is a penetration testing tool in Rust. It drives
+scanners such as masscan, a software radio and your own scripts from one command line, and opens
+your scripts to programs over HTTP and to agents over MCP. `weapon scan` starts only inside the
+addresses, ports, rate and time the client agreed to, and every call is logged.
 
-A research tool for ethical hacking, pure Rust, run on your **own authorized**
-systems or ones you are contracted to test.
+For your **own** systems, or ones you are contracted to test.
 
-- **Site:** <https://korczis.github.io/weapon/>
-- **Paper:** [`PAPER.md`](PAPER.md) — threat model, ATT&CK, detections and a responsible-disclosure self-audit.
-- **Talk:** [`TALK.md`](TALK.md) — CEH / purple-team session outline.
-- **Demo:** [`demo/`](demo/) — a reproducible end-to-end run against a synthetic, credential-free lab. `just demo`.
-- **Paper:** [`PAPER.md`](PAPER.md) — academic write-up (threat model, ATT&CK,
-  detections, responsible-disclosure self-audit).
-- **Talk:** [`TALK.md`](TALK.md) — CEH / DEFCON-style session outline.
-- **Demo:** [`demo/`](demo/) — reproducible end-to-end run against a **synthetic,
-  credential-free** lab, with detections. `just demo` / `just demo-test`.
-- **Discovery is read-only** for file sources (it parses `justfile`, `Cargo.toml`
-  and scripts); native plugins are the one native-code path and load only on an
-  explicit opt-in, never during a scan.
+| Project | What it does here |
+| --- | --- |
+| [masscan](https://korczis.github.io/masscan/) | finds open ports; weapon runs it inside the engagement |
+| [waveglass](https://korczis.github.io/waveglass/) | hears what transmits nearby; a server and a library weapon loads |
+| [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass |
+| [Majordomus](https://majordomus.dev) | holds the work on all of them to its rules |
+
+- **Site:** <https://korczis.github.io/weapon/>, with a recorded scan, papers and labs
+- **Joining a tool:** [`docs/federation.md`](docs/federation.md)
+- **Paper:** [`PAPER.md`](PAPER.md): threat model, ATT&CK, detections and an audit of the tool against its own claims
+- **Talk:** [`TALK.md`](TALK.md)
+- **Demo:** [`demo/`](demo/): a run against a synthetic lab without credentials, `just demo`
+
+- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. The exception is a native
+  plugin: a library in the plugin folder is loaded when discovery runs, and so runs its code.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
@@ -63,7 +64,7 @@ systems or ones you are contracted to test.
 
 ```mermaid
 flowchart LR
-  subgraph WS["workspace + submodules"]
+  subgraph WS["your scripts, recipes and submodules"]
     J[just recipes]
     C[cargo binaries]
     S[scripts]
@@ -135,6 +136,11 @@ just site       # derive, render and check, into site/public
 just site-e2e   # both languages in a real browser
 ```
 
+The look is one file, `styles/theme.css`: colours for light and dark, IBM Plex, corners, focus and
+the parts pages are made of. `weapon-site look site` runs with every build and refuses a class, a
+style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
+landing opens with the live register of this repository; `?cap=<id>` in the address opens an entry.
+
 ## Federation and submodules (DRY)
 
 `weapon` does not re-implement its neighbours. Each one stays its own process, reached over
@@ -178,7 +184,7 @@ capabilities that `weapon invoke` can run.
   refused every other way. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it.
-- **Public and clean** — no workspace data is committed; `scripts/lockfile-public.sh`
+- **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any `Cargo.lock` source outside crates.io.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
@@ -203,7 +209,7 @@ TALK.md               CEH / DEFCON-style talk outline
 ## Licence & scope
 
 MIT. This is a research tool for your own authorized environment. The published
-engine is generic: it embeds no workspace data, and client work is never named.
+engine is generic: it embeds no data of its user, and client work is never named.
 
 ## AI agents
 

@@ -133,7 +133,7 @@ impl Default for RemoteMcp {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// Workspace root to weaponize.
+    /// The folder whose scripts and recipes become tools.
     pub root: PathBuf,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
     pub engagement: PathBuf,

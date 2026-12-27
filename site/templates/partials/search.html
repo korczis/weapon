@@ -1,9 +1,9 @@
 {# The Pro search modal: Flowbite opens, traps and closes it; Alpine filters the index it fetches on first use. #}
 <div id="search-modal" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-50 hidden h-full w-full items-start justify-center overflow-y-auto p-4 md:pt-24" x-data="search('{{ d.root }}data/search.{{ lang }}.json')" @keydown.window="shortcut($event)">
-  <div class="relative w-full max-w-2xl rounded-base border border-default bg-neutral-primary shadow-lg">
+  <div class="relative w-full max-w-2xl panel">
     <div class="flex items-center gap-2 border-b border-default p-3">
       <label for="search-input" class="sr-only">{{ d.ui.search }}</label>
-      <input id="search-input" type="search" x-model="query" @focus="load()" @input="at = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="go()" autocomplete="off" placeholder="{{ d.ui.search_placeholder }}" role="combobox" aria-expanded="true" aria-controls="search-results" :aria-activedescendant="'hit-' + at" class="block min-h-11 w-full rounded-base border border-default-medium bg-neutral-secondary-medium px-3 text-base text-heading placeholder:text-body focus:border-brand focus:ring-brand">
+      <input id="search-input" type="search" x-model="query" @focus="load()" @input="at = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="go()" autocomplete="off" placeholder="{{ d.ui.search_placeholder }}" role="combobox" aria-expanded="true" aria-controls="search-results" :aria-activedescendant="'hit-' + at" class="control">
       <button type="button" data-modal-hide="search-modal" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-base hover:bg-neutral-tertiary-medium"><span class="sr-only">{{ d.ui.close }}</span><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <ul id="search-results" role="listbox" aria-label="{{ d.ui.search }}" class="max-h-[60dvh] overflow-y-auto p-2">

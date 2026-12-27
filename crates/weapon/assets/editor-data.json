@@ -1,6 +1,6 @@
 {
  "en": {
-  "about": "Write a pipeline over the capabilities of this workspace and watch it run.",
+  "about": "Write a pipeline over the capabilities of this repository and watch it run.",
   "address": "Address of the server",
   "back": "Back to the page",
   "choose": "Choose a script",
@@ -10,7 +10,7 @@
   "disconnect": "Disconnect",
   "editing": "Rhai script",
   "examples": "Examples",
-  "files": "In this workspace",
+  "files": "In this repository",
   "full": "Fill the screen",
   "functions": {
    "count": "The number of capabilities",
@@ -38,7 +38,7 @@
   "token": "Exec token, only for sh()"
  },
  "cs": {
-  "about": "Napište pipeline nad schopnostmi tohoto workspace a sledujte, jak běží.",
+  "about": "Napište pipeline nad schopnostmi tohoto repozitáře a sledujte, jak běží.",
   "address": "Adresa serveru",
   "back": "Zpět na stránku",
   "choose": "Vyberte skript",
@@ -48,7 +48,7 @@
   "disconnect": "Odpojit",
   "editing": "Skript v Rhai",
   "examples": "Příklady",
-  "files": "V tomto workspace",
+  "files": "V tomto repozitáři",
   "full": "Na celou obrazovku",
   "functions": {
    "count": "Počet schopností",
