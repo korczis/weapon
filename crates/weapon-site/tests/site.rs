@@ -18,6 +18,17 @@ description = { en = "What it is", cs = "Co to je" }
 href = "#a"
 label = { en = "First", cs = "První" }
 about = { en = "One", cs = "Jedna" }
+[[menus]]
+id = "services"
+[[menus]]
+id = "applications"
+[[menus]]
+id = "use-cases"
+[services]
+title = { en = "Services", cs = "Služby" }
+description = { en = "What we do", cs = "Co děláme" }
+all = { en = "All services", cs = "Všechny služby" }
+one = { en = "Service", cs = "Služba" }
 [[surfaces.tabs]]
 topic = "one"
 title = { en = "Tile", cs = "Dlaždice" }
@@ -226,6 +237,23 @@ fn works() -> String {
     std::iter::once(WORKS.to_string()).chain(more).collect()
 }
 
+const SERVICE: &str = r#"
+status = "partial"
+applications = ["engage"]
+title = { en = "Vetting", cs = "Prověrka" }
+about = { en = "Who stands behind it.", cs = "Kdo za tím stojí." }
+abstract = { en = "Short.", cs = "Krátce." }
+context = { en = "A question.", cs = "Otázka." }
+supplies = { en = "A name.", cs = "Jméno." }
+deliverable = { en = "A file.", cs = "Spis." }
+basis = { en = "A mandate.", cs = "Mandát." }
+does_not_fit = { en = "Not a person.", cs = "Ne osobu." }
+[[sections]]
+id = "s"
+title = { en = "First", cs = "První" }
+text = { en = "Text.", cs = "Věta." }
+"#;
+
 fn caps() -> Value {
     json!([
         { "id": "peer", "name": "peer", "kind": "mcp_server", "danger": "low", "source": "stdio://peer" },
@@ -236,12 +264,26 @@ fn caps() -> Value {
 }
 
 fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> {
-    let words = model::load(WORDS).unwrap();
+    files_of(caps, about, WORDS)
+}
+
+fn files_of(caps: &Value, about: &str, words: &str) -> Result<BTreeMap<String, String>, String> {
+    let words = model::load(words).unwrap();
     let about = model::load(about).unwrap();
     let more = TOPIC.replace("First topic", "Second topic");
     let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
     let topics = topics::load(WORKS, &topics).unwrap();
-    let cases = cases::load(WORKS, &BTreeSet::new(), &[], &[]).unwrap();
+    let cases = cases::load(
+        WORKS,
+        &BTreeSet::from(["one".to_string()]),
+        &[
+            ("job".into(), USE_CASE.into()),
+            ("later".into(), USE_CASE2.into()),
+        ],
+        &[("engage".into(), APPLICATION.into())],
+        &[("vet".into(), SERVICE.into())],
+    )
+    .unwrap();
     project::files(caps, &words, &about, &topics, &cases, "0123456789", "now")
         .map(|f| f.into_iter().collect())
 }
@@ -259,6 +301,8 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "topics/_index",
         "topics/one",
         "topics/two",
+        "services/_index",
+        "services/vet",
     ] {
         assert!(files.contains_key(&format!("content/{page}.md")), "{page}");
         assert!(
@@ -293,7 +337,8 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
     assert_eq!(same, ["peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
-    assert_eq!(search.as_array().unwrap().len(), 7);
+    assert_eq!(search.as_array().unwrap().len(), 11);
+    assert_eq!(search[1]["kind"], "Služba");
     assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
     assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");
@@ -311,6 +356,33 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         "{ld}"
     );
     assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
+}
+
+#[test]
+fn a_menu_of_the_navbar_is_its_family_of_pages() {
+    let files = files(&caps(), ABOUT).unwrap();
+    let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
+    let menus = cs["menus"].as_array().unwrap();
+    let services = json!({
+        "id": "services", "label": "Služby", "all": "Všechny služby", "url": "/weapon/cs/services/",
+        "items": [{ "title": "Prověrka", "about": "Kdo za tím stojí.",
+                    "url": "/weapon/cs/services/vet/" }],
+    });
+    assert_eq!(menus[0], services);
+    assert_eq!(
+        menus[1]["items"][0]["url"],
+        "/weapon/cs/applications/engage/"
+    );
+    assert_eq!(menus[2]["items"].as_array().unwrap().len(), 2);
+    // A service says so to a search engine; an application stays a paper.
+    assert!(files["content/services/vet.md"].contains(r#""@type":"Service""#));
+    assert!(files["content/applications/engage.md"].contains("TechArticle"));
+    assert!(files["static/llms.txt"]
+        .contains("[Vetting](https://korczis.github.io/weapon/services/vet/)"));
+
+    let wrong = WORDS.replace("id = \"use-cases\"", "id = \"ghosts\"");
+    let said = files_of(&caps(), ABOUT, &wrong).unwrap_err();
+    assert!(said.contains("`ghosts` is no family of pages"), "{said}");
 }
 
 #[test]
@@ -505,6 +577,8 @@ fn temp(name: &str) -> PathBuf {
     std::fs::write(dir.join("i18n/use-cases/later.toml"), paper(USE_CASE2)).unwrap();
     std::fs::create_dir_all(dir.join("i18n/applications")).unwrap();
     std::fs::write(dir.join("i18n/applications/engage.toml"), APPLICATION).unwrap();
+    std::fs::create_dir_all(dir.join("i18n/services")).unwrap();
+    std::fs::write(dir.join("i18n/services/vet.toml"), SERVICE).unwrap();
     std::fs::write(dir.join("i18n/references.toml"), works()).unwrap();
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();

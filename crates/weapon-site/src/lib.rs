@@ -55,6 +55,7 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
         &topic_ids,
         &maybe_texts(&site.join("i18n/use-cases"))?,
         &maybe_texts(&site.join("i18n/applications"))?,
+        &maybe_texts(&site.join("i18n/services"))?,
     )?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
@@ -87,8 +88,8 @@ fn theorems(dir: &Path) -> Result<usize, String> {
     Ok(found)
 }
 
-/// The TOML files of an optional folder, or nothing when the folder is not there: use cases and
-/// applications are content a site may carry or not, unlike the topics it must explain.
+/// The TOML files of an optional folder, or nothing when the folder is not there: use cases,
+/// applications and services are content a site may carry or not, unlike the topics it must explain.
 fn maybe_texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
     if dir.exists() {
         texts(dir)

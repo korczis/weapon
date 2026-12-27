@@ -2,7 +2,7 @@
 //!
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
-use crate::cases::Cases;
+use crate::cases::{Cases, Told};
 use crate::model::Words;
 use crate::paper;
 use crate::topics::Topics;
@@ -16,6 +16,12 @@ const EDGES: [(&str, &str); 4] = [
     ("scans", "offense"),
     ("limits", "defense"),
     ("optional", "surface"),
+];
+/// The families of pages a `[[menus]]` entry may open: the route and its group of words.
+const FAMILIES: [(&str, &str); 3] = [
+    ("services", "services"),
+    ("applications", "applications"),
+    ("use-cases", "usecases"),
 ];
 const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
 
@@ -48,10 +54,10 @@ pub fn files(
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
         let told = topics.told(i, &order, commit, |path| site.url(path));
-        let (use_cases, applications) = cases.told(i, &topic_ids, commit, |path| site.url(path));
+        let cases = cases.told(i, &topic_ids, commit, |path| site.url(path));
         out.push((
             format!("data/{lang}.json"),
-            site.shared(&entries, &kinds, &told, &use_cases, &applications),
+            site.shared(&entries, &kinds, &told, &cases)?,
         ));
         out.extend(site.pages(&entries, &kinds));
         out.extend(site.topic_pages(&told));
@@ -60,20 +66,27 @@ pub fn files(
             "usecases",
             "use-cases.html",
             "use-case.html",
-            &use_cases,
+            &cases.use_cases,
         ));
         out.extend(site.case_pages(
             "applications",
             "applications",
             "applications.html",
             "application.html",
-            &applications,
+            &cases.applications,
+        ));
+        out.extend(site.case_pages(
+            "services",
+            "services",
+            "services.html",
+            "service.html",
+            &cases.services,
         ));
         out.push((
             format!("static/data/search.{lang}.json"),
-            site.search(&entries, &kinds, &told, &use_cases, &applications),
+            site.search(&entries, &kinds, &told, &cases),
         ));
-        llms.push_str(&site.llms(&entries, &told, &use_cases, &applications));
+        llms.push_str(&site.llms(&entries, &told, &cases));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
     let terms = words.same.iter().chain(&about.same).map(String::as_str);
@@ -190,9 +203,8 @@ impl Lang<'_> {
         entries: &[Value],
         kinds: &[Value],
         topics: &[Value],
-        use_cases: &[Value],
-        applications: &[Value],
-    ) -> String {
+        cases: &Told,
+    ) -> Result<String, String> {
         let mut all = self.words.clone();
         self.links(&mut all);
         all["lang"] = json!(self.lang);
@@ -202,21 +214,49 @@ impl Lang<'_> {
         all["topics_url"] = json!(self.url("topics/"));
         all["use_cases_url"] = json!(self.url("use-cases/"));
         all["applications_url"] = json!(self.url("applications/"));
+        all["services_url"] = json!(self.url("services/"));
         let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
         all["topics_list"] = topics.iter().map(short).collect();
         let brief = |e: &Value| {
             json!({ "title": e["title"], "about": e["about"], "url": e["url"],
             "status": e["status"], "category": e["category"], "audience": e["audience"] })
         };
-        all["use_cases_list"] = use_cases.iter().map(&brief).collect();
-        all["applications_list"] = applications.iter().map(&brief).collect();
+        all["use_cases_list"] = cases.use_cases.iter().map(&brief).collect();
+        all["applications_list"] = cases.applications.iter().map(&brief).collect();
+        all["services_list"] = cases.services.iter().map(&brief).collect();
+        all["menus"] = self.menus(cases)?;
         all["repo"] = json!(REPO);
         all["commit"] = json!(self.commit);
         all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
         all["items"] = json!(entries);
         all["kinds"] = json!(kinds);
         all["graphs"] = json!({ "tools": self.tools() });
-        pretty(&all)
+        Ok(pretty(&all))
+    }
+
+    /// The dropdowns of the navbar: one per `[[menus]]` entry, which names a family. The label,
+    /// the address of the whole list and every item come from the family itself.
+    fn menus(&self, cases: &Told) -> Result<Value, String> {
+        let mut out = Vec::new();
+        for menu in self.words["menus"].as_array().into_iter().flatten() {
+            let id = s(menu, "id");
+            let family = FAMILIES.iter().find(|(kind, _)| *kind == id);
+            let (kind, group) =
+                family.ok_or_else(|| format!("[[menus]]: `{id}` is no family of pages"))?;
+            let entities = match *kind {
+                "services" => &cases.services,
+                "applications" => &cases.applications,
+                _ => &cases.use_cases,
+            };
+            let items: Vec<Value> = entities
+                .iter()
+                .map(|e| json!({ "title": e["title"], "about": e["about"], "url": e["url"] }))
+                .collect();
+            out.push(json!({ "id": id, "label": self.word(group, "title"),
+                             "all": self.word(group, "all"),
+                             "url": self.url(&format!("{kind}/")), "items": items }));
+        }
+        Ok(json!(out))
     }
 
     /// Point every `href` at this language's own pages, and every tile at its topic.
@@ -403,7 +443,7 @@ impl Lang<'_> {
         out
     }
 
-    /// A use case or application list and a page for each, with its neighbours and cross-links.
+    /// A use case, application or service list and a page for each, with its neighbours and cross-links.
     /// `group` is the i18n group with the index title and description, `kind` the route segment.
     fn case_pages(
         &self,
@@ -437,6 +477,23 @@ impl Lang<'_> {
                 .map(|r| json!({ "@type": "CreativeWork", "name": r["work"], "url": r["href"] }))
                 .collect();
             let desc = summary(s(e, "about"));
+            let at = format!("{ORIGIN}{}", self.url(&path));
+            let author = json!({ "@type": "Person", "name": "Tomas Korcak" });
+            let what = if kind == "services" {
+                json!({ "@type": "Service", "name": e["title"], "description": e["about"],
+                        "url": at, "provider": author })
+            } else {
+                let article = if kind == "use-cases" {
+                    "ScholarlyArticle"
+                } else {
+                    "TechArticle"
+                };
+                json!({ "@type": article, "headline": e["title"], "keywords": e["keywords"],
+                        "abstract": e["about"], "inLanguage": self.lang,
+                        "mainEntityOfPage": at,
+                        "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
+                        "author": author, "wordCount": e["words"], "citation": cited })
+            };
             out.push(self.page(
                 &format!("{kind}/{}", s(e, "id")),
                 one,
@@ -445,13 +502,7 @@ impl Lang<'_> {
                 &desc,
                 std::slice::from_ref(&list),
                 model,
-                json!([{ "@type": if kind == "use-cases" { "ScholarlyArticle" } else { "TechArticle" },
-                         "headline": e["title"], "keywords": e["keywords"],
-                         "abstract": e["about"], "inLanguage": self.lang,
-                         "mainEntityOfPage": format!("{ORIGIN}{}", self.url(&path)),
-                         "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
-                         "author": { "@type": "Person", "name": "Tomas Korcak" },
-                         "wordCount": e["words"], "citation": cited }]),
+                json!([what]),
             ));
         }
         out
@@ -589,14 +640,7 @@ impl Lang<'_> {
         ])
     }
 
-    fn search(
-        &self,
-        entries: &[Value],
-        kinds: &[Value],
-        topics: &[Value],
-        use_cases: &[Value],
-        applications: &[Value],
-    ) -> String {
+    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value], cases: &Told) -> String {
         let nav = self.words["nav"].as_array().into_iter().flatten();
         let mut rows: Vec<Value> = nav
             .map(|n| {
@@ -604,14 +648,16 @@ impl Lang<'_> {
                     "kind": self.word("ui", "explore") })
             })
             .collect();
-        rows.extend(use_cases.iter().map(|e| {
-            json!({ "name": e["title"], "about": e["about"], "url": e["url"],
-                    "kind": self.word("usecases", "one") })
-        }));
-        rows.extend(applications.iter().map(|e| {
-            json!({ "name": e["title"], "about": e["about"], "url": e["url"],
-                    "kind": self.word("applications", "one") })
-        }));
+        for (group, family) in [
+            ("services", &cases.services),
+            ("usecases", &cases.use_cases),
+            ("applications", &cases.applications),
+        ] {
+            rows.extend(family.iter().map(|e| {
+                json!({ "name": e["title"], "about": e["about"], "url": e["url"],
+                        "kind": self.word(group, "one") })
+            }));
+        }
         rows.extend(topics.iter().map(|t| {
             json!({ "name": t["title"], "about": t["about"], "url": t["url"],
                     "kind": self.word("topics", "one") })
@@ -627,20 +673,15 @@ impl Lang<'_> {
         json!(rows).to_string()
     }
 
-    fn llms(
-        &self,
-        entries: &[Value],
-        topics: &[Value],
-        use_cases: &[Value],
-        applications: &[Value],
-    ) -> String {
+    fn llms(&self, entries: &[Value], topics: &[Value], cases: &Told) -> String {
         let mut out = format!(
             "\n## {}\n\n> {}\n\n{}\n\n",
             self.word("ui", "lang_name"),
             self.word("meta", "description"),
             self.word("ui", "footer_note"),
         );
-        for e in use_cases.iter().chain(applications) {
+        let served = cases.services.iter().chain(&cases.use_cases);
+        for e in served.chain(&cases.applications) {
             let (name, about) = (s(e, "title"), s(e, "about"));
             out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(e, "url")));
         }

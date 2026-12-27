@@ -131,14 +131,20 @@ server needs its sentence in both. Every tile of the landing leads to a topic (`
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
-The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are the
-other two entity families: the job a reader brings weapon to do, and the engagement those jobs
-compose into. Each is one file per entity, rendered by `crates/weapon-site/src/cases.rs` the same
-way topics are. A use case is a **paper**: a question, contributions, related work, a model, a method,
-an evaluation, limits and verified references, with figures, tables and equations the build numbers,
-and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a part
-(rule `project.use-case-is-a-paper`). The measurements the papers report are scripts in
-`docs/experiments/`; `just experiments` runs them again and compares them with the published numbers. An application says where weapon fits and where it does *not*. Every cross-link between a case and an
+The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
+further entity families: the job a reader brings weapon to do, and the engagement those jobs
+compose into. The **services** (`site/i18n/services/`) are what the practice offers a client: what
+the client brings and receives, the lawful basis and where the service ends. The navbar's
+dropdowns come from `[[menus]]` in `site/i18n/site.toml`: an entry names a family of pages, and its
+label and items are derived. Each entity is one file, rendered by
+`crates/weapon-site/src/cases.rs` the same way topics are.
+
+A use case is a **paper**: a question, contributions, related work, a model, a method, an
+evaluation, limits and verified references, with figures, tables and equations the build numbers,
+and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a
+part (rule `project.use-case-is-a-paper`). The measurements the papers report are scripts in
+`docs/experiments/`; `just experiments` runs them again and compares them with the published
+numbers. An application says where weapon fits and where it does *not*. Every cross-link between a case and an
 application is checked both ways, the voice is held to `docs/register.md` (name the failure, prove
 the control, state the limit), and the home page routes white, grey and black readings to them.
 

@@ -78,6 +78,19 @@ not a service.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.
 
+## Services
+
+The services (`site/i18n/services/`) are work people do under a written mandate; weapon and
+prismatic are tools they use for it. The claims above still bind what a page says of the tools.
+
+- A service page names what the client brings, what they receive, the lawful basis and where the
+  service ends. `weapon-site data` refuses one that lacks any of them.
+- It promises a finding with its source, never an outcome: no "prevented", no "protects", no
+  promise that a third party will remove something.
+- Private sources, a mailbox or a closed profile, are read only with the consent of their holder.
+- A client's words appear only from a real client who agreed to it. A sample quote is an invented
+  quote.
+
 ## A worked rewrite
 
 Before: "A CEH & purple-team toolkit for your dev workspace. Safe by default! 🔒"
