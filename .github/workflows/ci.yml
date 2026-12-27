@@ -122,6 +122,27 @@ jobs:
         working-directory: lean
         run: lake build
 
+  # The measurements of the use-case papers, on the platform they were made on.
+  experiments:
+    name: the papers' experiments
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+      - name: The recipe runner the generated labs use
+        run: brew install just
+      - name: Build weapon, and fetch what the scope-gate experiment builds offline
+        run: cargo fetch --locked && cargo build -p weapon
+      - name: Every published result again
+        run: bash scripts/experiments.sh
+
   # On the trunk the deploy runs the same action (pages.yml), so the site is built once.
   site:
     name: site in both languages

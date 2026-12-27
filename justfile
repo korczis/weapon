@@ -62,8 +62,12 @@ demo-test: build
 demo-clean:
     rm -rf target/weapon-lab
 
+# The measurements of the use-case papers, run again and compared with what they publish.
+experiments: build
+    bash scripts/experiments.sh
+
 # Full local verification, mirroring CI.
-verify: lint test coverage lean lockfile-public site site-e2e demo-test
+verify: lint test coverage lean lockfile-public site site-e2e demo-test experiments
     @echo "weapon: all gates green"
 
 # Discovery / servers (local use).
