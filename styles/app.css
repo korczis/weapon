@@ -91,12 +91,4 @@ main { counter-reset: part; }
     mask-image: linear-gradient(to bottom, black, transparent 85%);
     pointer-events: none;
   }
-  .hero-panel::after {
-    content: "";
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: var(--color-brand);
-    z-index: 0;
-  }
 }
