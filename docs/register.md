@@ -22,12 +22,13 @@ those three moves. A claim that is none of them is cut.
    dwell time, exfiltration, confused deputy. Not "incident", "situation", "challenge",
    "journey". The true name reads hard, and that is the point.
 3. **Prove or qualify — never assert bare.** Every security claim is either linked to its proof,
-   test or source, or marked plainly as not yet done ("in progress", "tracked", "advertisement
-   only in v0.1"). An honest "not yet" is more credible than a confident "yes". This is the
+   test or source, or marked plainly as not yet done ("in progress", "tracked", "tested, not
+   proven"). An honest "not yet" is more credible than a confident "yes". This is the
    paper's own method (§6, §7.4); it is the house style everywhere.
-4. **State the limit beside the claim.** A refused `exec` is not logged yet. The `sh()` token is
-   compared by presence, not value, and that is tested, not proven. Federation lists endpoints;
-   it does not call them yet. Say so in the same breath as the capability, not in a footnote.
+4. **State the limit beside the claim.** A refused `exec` is not logged yet. On the remote `/rhai`
+   and live-editor surface the `sh()` token is now compared by value, tested in the doors lab but
+   not Lean-proven. Federation calls a neighbour's tools live; it does not yet re-expose them as
+   weapon's own invocable capabilities. Say so in the same breath as the capability, not in a footnote.
 5. **Short declaratives, verb first.** "Discovery parses. It never executes." One idea per
    sentence. The period does the work an exclamation mark pretends to.
 6. **Second person for consequence, third for mechanism.** "What an adversary who can read your
@@ -69,10 +70,11 @@ not a service.
   incident must say which step weapon does and which it does not.
 - A shipped detection/SIEM rule pack. The detections and the ATT&CK map are the paper's content
   and the demo's step — a method and a demonstration, not a product feature.
-- Live federated tool-calling. Federation is advertisement-only in v0.1: it lists endpoints, it
-  does not proxy their calls yet.
+- Re-exposing a neighbour's tools as weapon's own first-class invocable capabilities. weapon calls
+  a neighbour's tools live (`weapon call`, `weapon react`); it does not yet proxy them through its
+  own `invoke` surface.
 - Enforced authorization everywhere, `danger` triage, a fail-closed tamper-evident audit, a kill
-  switch — these are the open self-audit findings (F1, F2, F4, F5), named as such.
+  switch — these are the open self-audit findings (F1, F4, F5), named as such.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.
 
@@ -84,4 +86,4 @@ After: "Your developer workspace is an attack surface. weapon indexes every capa
 the recipes, binaries and scripts your team wrote — and puts the controls that bound their use on
 the execution path: the exec gate and the egress chokepoint, proven in Lean 4 and tested against
 their own bypass. 'Safe by default' decays when it lives in prose; here it is in code, and we
-name the five places it is not done yet."
+name the four places it is not done yet."

@@ -238,10 +238,11 @@ We state the invariant in Lean 4 (`lean/Weapon/Basic.lean`) and prove:
 The Rust implementation (`config.rs::exec_allowed`) mirrors the Lean definition
 verbatim and is unit-tested against the same facts. **A critical qualification,
 established in §6:** the Lean theorem constrains the *predicate* `execAllowed`;
-it does not prove that every execution path consults it. One path (Rhai `sh()`)
-did not check the token value, only its presence, until F2 was fixed — a gap between the proven model
-and the implementation that is precisely the kind of error formal methods are
-meant to surface, and here does, by contrast.
+it does not prove that every execution path consults it, nor that the token is
+compared by value. One path (Rhai `sh()` on the remote surface) checked only the
+token's presence until F2 was fixed; the shipped tree now compares the value
+there, verified by test rather than by Lean — the kind of model-versus-code gap
+that formal methods are meant to surface, and here did.
 
 **A second formalized control: the egress chokepoint (ADR 0001 §4).** The exec
 gate guards *running a command*; the egress chokepoint guards *putting a packet
@@ -361,7 +362,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | When audited, HTTP mounted `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser could drive a running `weapon serve`; loopback is not a trust boundary against a browser |
-| F2 | "exec is behind a token" | Rhai `sh()` checks only that a token *is set* (`exec_allowed()`), not that the caller supplied the correct value | `POST /rhai` with `sh("…")` executes arbitrary commands without knowing the token, whenever exec is enabled |
+| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by the doors lab (`tests/lab-vectors.json`, `doors`), tested not Lean-proven |
 | F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
 | F5 | "Everything is audited" | Rejected exec attempts are not logged; audit-write failure is non-fatal and silent | Reconnaissance and failed probes leave no trace; audit is not fail-closed |
@@ -374,7 +375,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**The required fixes. F1's foreign-origin half has landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback); F1's missing local token, F2 and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
+**The required fixes. F1's foreign-origin half and F2 have landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback; `cfg_for` in `app.rs` compares the exec-token value on the remote Rhai path, verified by the doors lab). F1's missing local token and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -448,9 +449,10 @@ difference between a promise and an architecture.
 *Implementation status (honest, per §8.6).* Today the exec gate and audit log
 exist and the exec gate is Lean-proven; the scope-bound egress chokepoint
 (ADR 0001 §4) is likewise implemented as a type-level control and Lean-proven,
-with static and runtime tests that nothing emits around it; enforced
-authorization on every mutating surface (F1/F2) and `danger` enforcement (F4) are
-in progress; parse-only
+with static and runtime tests that nothing emits around it; the remote Rhai
+`sh()` path now compares the exec-token value (F2), verified by the doors lab
+rather than by Lean; enforced authorization on every mutating surface — F1's
+local token — and `danger` enforcement (F4) are in progress; parse-only
 discovery with opt-in plugin loading (F3), fail-closed audit of rejections (F5),
 and a single runtime kill switch are tracked follow-ups. Listing them here as
 architecture is the point — they are requirements the system must meet, not
@@ -480,21 +482,26 @@ Two Rhai pipelines (`demo/pipelines/`) demonstrate agent-style composition:
 synthetic pivot recipes in sequence and collects their (simulated) output — all
 against the lab, all audited.
 
-### 8.4 The bypass (F2), demonstrated
+### 8.4 The bypass (F2), against the pre-fix code
 
-With `exec` enabled, we show `POST /rhai` running `sh(...)` with **no** or a
-**wrong** token, confirming F2 against the synthetic lab, and show the audit log
-*failing to record the rejected attempts* (F5).
+Against the pre-fix code, with `exec` enabled, `POST /rhai` running `sh(...)` with
+**no** or a **wrong** token executed commands anyway — F2, demonstrated on the
+synthetic lab — while the audit log *failed to record the rejected attempts* (F5).
+The exec-token value check has since landed on main: the doors lab now drives
+`sh()` through the same HTTP surface with a right and a wrong token and shows the
+wrong token refused, so this bypass no longer reproduces on the shipped tree. F5
+remains open.
 
 ### 8.5 Blue flip and live remediation
 
 We tail the audit log and run the parent-process detection (§7.2) against the
 pipeline execution, showing the agent-driven invocation lighting up where a human
-`just` invocation does not. We then apply the F1–F5 fixes and re-run §8.4,
-showing the bypass now fails *through the Rhai surface* and the rejection being
-audited. The tests go green on that staging branch, and the remediation is
-proposed as the responsible-disclosure PR — it is not yet merged into the shipped
-tree, where F1's missing local token, F2 and F4 remain open (§8.6).
+`just` invocation does not. We then apply the remaining F1/F4/F5 fixes and re-run
+§8.4, showing each rejected attempt audited. F2's fix — the exec-token value check
+on the Rhai surface — has already merged into the shipped tree and is covered by
+the doors lab; the rest go green on a staging branch, proposed as the
+responsible-disclosure PR, not yet merged into the shipped tree, where F1's
+missing local token and F4 remain open (§8.6).
 
 ### 8.6 Reproducibility and quality bar
 
@@ -512,11 +519,13 @@ third party.
 build and pass their tests, clippy is clean, `cargo fmt` is enforced, and the
 demo suite is green. The line-coverage gate is enforced at 100% in CI, with two
 documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
-bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. The F1/F2
-authorization gaps in §6 (no token between local programs, the `sh()` token path) remain tracked
-follow-ups — the paper's thesis (§6) is precisely that a quality bar asserted in
-prose decays unless measured and enforced, and those two are named here as
-requirements the system must still meet, not as properties it already holds.
+bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. F2's
+`sh()` token path has been closed on the shipped tree — the remote Rhai surface
+now compares the token value, verified by the doors lab rather than by Lean. F1's
+remaining authorization gap in §6 (no token between local programs) stays a tracked
+follow-up — the paper's thesis (§6) is precisely that a quality bar asserted in
+prose decays unless measured and enforced, and it is named here as a
+requirement the system must still meet, not as a property it already holds.
 
 ---
 
@@ -535,11 +544,12 @@ tempo (business-hours triage, manual correlation) is mismatched to an adversary
 that enumerates and pivots in seconds, overnight.
 
 **Formal methods help exactly where prose fails.** The §4 proof is genuine and
-useful, yet §6/F2 shows arbitrary execution reachable without the token. The
-contradiction is instructive: the proof bounds a predicate; assurance also
-requires that every path consult it and that tests attempt the violation. The
-remediation closes that loop (code on the path, a test that tries the bypass, an
-audit record when it is tried).
+useful, yet §6/F2 showed arbitrary execution reachable without the token's value
+until the value check landed. The contradiction is instructive: the proof bounds
+a predicate; assurance also requires that every path consult it and that tests
+attempt the violation. The remediation closed that loop for F2 on the shipped
+tree (code on the path, and the doors lab test that tries the bypass), while the
+audit record of refused attempts (F5) remains a follow-up.
 
 ---
 

@@ -1,10 +1,10 @@
 //! The projection and the gate, on a small site.
 
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::process::Command;
-use weapon_site::{check, model, project, run, topics};
+use weapon_site::{cases, check, model, project, run, topics};
 
 const WORDS: &str = r##"
 [ui]
@@ -102,7 +102,8 @@ fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> 
     let more = TOPIC.replace("First topic", "Second topic");
     let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
     let topics = topics::load(WORKS, &topics).unwrap();
-    project::files(caps, &words, &about, &topics, "0123456789", "now")
+    let cases = cases::load(WORKS, &BTreeSet::new(), &[], &[]).unwrap();
+    project::files(caps, &words, &about, &topics, &cases, "0123456789", "now")
         .map(|f| f.into_iter().collect())
 }
 

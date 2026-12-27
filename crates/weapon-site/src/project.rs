@@ -2,6 +2,7 @@
 //!
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
+use crate::cases::Cases;
 use crate::model::Words;
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
@@ -23,6 +24,7 @@ pub fn files(
     words: &Words,
     about: &Words,
     topics: &Topics,
+    cases: &Cases,
     commit: &str,
     built_at: &str,
 ) -> Result<Vec<(String, String)>, String> {
@@ -30,6 +32,7 @@ pub fn files(
     let caps = caps.ok_or("discovery found no capability")?;
     explained(caps, &about.by_lang[0])?;
     let order = topics.order(&words.by_lang[0])?;
+    let topic_ids = topics.ids();
     let mut out = Vec::new();
     let mut llms = String::from("# weapon\n");
     for (i, (lang, prefix)) in LANGS.iter().enumerate() {
@@ -43,17 +46,20 @@ pub fn files(
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
         let told = topics.told(i, &order, commit, |path| site.url(path));
+        let (use_cases, applications) = cases.told(i, &topic_ids, commit, |path| site.url(path));
         out.push((
             format!("data/{lang}.json"),
-            site.shared(&entries, &kinds, &told),
+            site.shared(&entries, &kinds, &told, &use_cases, &applications),
         ));
         out.extend(site.pages(&entries, &kinds));
         out.extend(site.topic_pages(&told));
+        out.extend(site.case_pages("use-cases", "usecases", "use-cases.html", "use-case.html", &use_cases));
+        out.extend(site.case_pages("applications", "applications", "applications.html", "application.html", &applications));
         out.push((
             format!("static/data/search.{lang}.json"),
-            site.search(&entries, &kinds, &told),
+            site.search(&entries, &kinds, &told, &use_cases, &applications),
         ));
-        llms.push_str(&site.llms(&entries, &told));
+        llms.push_str(&site.llms(&entries, &told, &use_cases, &applications));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
     let terms = words.same.iter().chain(&about.same).map(String::as_str);
@@ -164,7 +170,8 @@ impl Lang<'_> {
     }
 
     /// What every template of this language reads.
-    fn shared(&self, entries: &[Value], kinds: &[Value], topics: &[Value]) -> String {
+    fn shared(&self, entries: &[Value], kinds: &[Value], topics: &[Value],
+              use_cases: &[Value], applications: &[Value]) -> String {
         let mut all = self.words.clone();
         self.links(&mut all);
         all["lang"] = json!(self.lang);
@@ -172,8 +179,14 @@ impl Lang<'_> {
         all["home"] = json!(self.url(""));
         all["list_url"] = json!(self.url("c/"));
         all["topics_url"] = json!(self.url("topics/"));
+        all["use_cases_url"] = json!(self.url("use-cases/"));
+        all["applications_url"] = json!(self.url("applications/"));
         let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
         all["topics_list"] = topics.iter().map(short).collect();
+        let brief = |e: &Value| json!({ "title": e["title"], "about": e["about"], "url": e["url"],
+            "status": e["status"], "category": e["category"], "audience": e["audience"] });
+        all["use_cases_list"] = use_cases.iter().map(&brief).collect();
+        all["applications_list"] = applications.iter().map(&brief).collect();
         all["repo"] = json!(REPO);
         all["commit"] = json!(self.commit);
         all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
@@ -367,6 +380,59 @@ impl Lang<'_> {
         out
     }
 
+    /// A use case or application list and a page for each, with its neighbours and cross-links.
+    /// `group` is the i18n group with the index title and description, `kind` the route segment.
+    fn case_pages(
+        &self,
+        kind: &str,
+        group: &str,
+        index: &str,
+        one: &str,
+        entities: &[Value],
+    ) -> Vec<(String, String)> {
+        let list = (self.word(group, "title"), format!("{kind}/"));
+        let mut out = vec![self.page(
+            &format!("{kind}/_index"),
+            index,
+            &format!("{kind}/"),
+            list.0,
+            self.word(group, "description"),
+            &[],
+            json!({ "items": entities }),
+            json!([]),
+        )];
+        for (i, e) in entities.iter().enumerate() {
+            let mut model = json!({ "item": e });
+            for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
+                if let Some(near) = at.and_then(|at| entities.get(at)) {
+                    model[key] = json!({ "title": near["title"], "url": near["url"] });
+                }
+            }
+            let path = format!("{kind}/{}/", s(e, "id"));
+            let cited = e["refs"].as_array().into_iter().flatten();
+            let cited: Vec<Value> = cited
+                .map(|r| json!({ "@type": "CreativeWork", "name": r["work"], "url": r["href"] }))
+                .collect();
+            let desc = summary(s(e, "about"));
+            out.push(self.page(
+                &format!("{kind}/{}", s(e, "id")),
+                one,
+                &path,
+                s(e, "title"),
+                &desc,
+                std::slice::from_ref(&list),
+                model,
+                json!([{ "@type": "TechArticle", "headline": e["title"],
+                         "abstract": e["about"], "inLanguage": self.lang,
+                         "mainEntityOfPage": format!("{ORIGIN}{}", self.url(&path)),
+                         "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
+                         "author": { "@type": "Person", "name": "Tomas Korcak" },
+                         "wordCount": e["words"], "citation": cited }]),
+            ));
+        }
+        out
+    }
+
     /// One content file: its front matter is the page's whole model.
     #[allow(clippy::too_many_arguments)]
     fn page(
@@ -474,7 +540,8 @@ impl Lang<'_> {
         ])
     }
 
-    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value]) -> String {
+    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value],
+              use_cases: &[Value], applications: &[Value]) -> String {
         let nav = self.words["nav"].as_array().into_iter().flatten();
         let mut rows: Vec<Value> = nav
             .map(|n| {
@@ -482,6 +549,14 @@ impl Lang<'_> {
                     "kind": self.word("ui", "explore") })
             })
             .collect();
+        rows.extend(use_cases.iter().map(|e| {
+            json!({ "name": e["title"], "about": e["about"], "url": e["url"],
+                    "kind": self.word("usecases", "one") })
+        }));
+        rows.extend(applications.iter().map(|e| {
+            json!({ "name": e["title"], "about": e["about"], "url": e["url"],
+                    "kind": self.word("applications", "one") })
+        }));
         rows.extend(topics.iter().map(|t| {
             json!({ "name": t["title"], "about": t["about"], "url": t["url"],
                     "kind": self.word("topics", "one") })
@@ -497,13 +572,18 @@ impl Lang<'_> {
         json!(rows).to_string()
     }
 
-    fn llms(&self, entries: &[Value], topics: &[Value]) -> String {
+    fn llms(&self, entries: &[Value], topics: &[Value],
+            use_cases: &[Value], applications: &[Value]) -> String {
         let mut out = format!(
             "\n## {}\n\n> {}\n\n{}\n\n",
             self.word("ui", "lang_name"),
             self.word("meta", "description"),
             self.word("ui", "footer_note"),
         );
+        for e in use_cases.iter().chain(applications) {
+            let (name, about) = (s(e, "title"), s(e, "about"));
+            out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(e, "url")));
+        }
         for t in topics {
             let (name, about) = (s(t, "title"), s(t, "about"));
             out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(t, "url")));
@@ -539,6 +619,91 @@ pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
 
+/// A meta description within the 50-to-170-character window the gate asks for, from a longer
+/// `about`: the whole text when it already fits, else its first sentences up to the window, else
+/// a word-boundary cut with an ellipsis. Lengths are counted in characters, as the gate counts.
+fn summary(about: &str) -> String {
+    const MIN: usize = 50;
+    const MAX: usize = 170;
+    if about.chars().count() <= MAX {
+        return about.to_string();
+    }
+    let (mut end, mut count, mut prev) = (None, 0usize, '\0');
+    for (at, c) in about.char_indices() {
+        count += 1;
+        if count > MAX {
+            break;
+        }
+        if c == ' ' && matches!(prev, '.' | '!' | '?') && count - 1 >= MIN {
+            end = Some(at);
+        }
+        prev = c;
+    }
+    if let Some(at) = end {
+        return about[..at].trim_end().to_string();
+    }
+    let (mut cut, mut count) = (0, 0usize);
+    for (at, c) in about.char_indices() {
+        count += 1;
+        if count >= MAX {
+            break;
+        }
+        if c == ' ' {
+            cut = at;
+        }
+    }
+    format!("{}…", about[..cut].trim_end())
+}
+
 fn pretty(value: &Value) -> String {
     format!("{value:#}\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::summary;
+
+    #[test]
+    fn a_short_about_is_its_own_description() {
+        let about = "A developer host hands an attacker a map; weapon reads it read-only.";
+        assert_eq!(summary(about), about);
+    }
+
+    #[test]
+    fn a_long_about_is_cut_at_a_sentence_close_inside_the_window() {
+        let about = "weapon reads the host read-only, the same enumeration an intruder performs. \
+                     Then it records the surface as dated evidence and bounds every scan by a scope \
+                     the operator can prove before anything runs on the wire.";
+        let got = summary(about);
+        assert_eq!(
+            got,
+            "weapon reads the host read-only, the same enumeration an intruder performs."
+        );
+        assert!((50..=170).contains(&got.chars().count()));
+    }
+
+    #[test]
+    fn with_no_sentence_close_it_cuts_at_a_word_and_adds_an_ellipsis() {
+        let about = "weapon indexes the capabilities a host already carries and models their use \
+                     without ever running one to classify it, and records the surface as dated \
+                     evidence bounded by a scope the operator can prove before anything runs";
+        assert!(about.chars().count() > 170, "fixture must exceed the window");
+        let got = summary(about);
+        assert!(got.ends_with('…'), "{got}");
+        assert!((50..=170).contains(&got.chars().count()), "{}", got.chars().count());
+        // The ellipsis follows a whole word: drop it and the rest is a prefix of the original.
+        let body = got.trim_end_matches('…');
+        assert!(about.starts_with(body), "cut must fall on a word boundary: {got}");
+        assert!(!body.ends_with(' '), "{got}");
+    }
+
+    #[test]
+    fn length_is_counted_in_characters_not_bytes() {
+        // Each `č` is two bytes but one character; a 120-character Czech text already fits.
+        let about = "č".repeat(120);
+        assert_eq!(summary(&about), about);
+        // 200 characters must be cut to at most 170 characters, never 170 bytes.
+        let long = "č".repeat(200);
+        assert!(summary(&long).chars().count() <= 170);
+    }
 }

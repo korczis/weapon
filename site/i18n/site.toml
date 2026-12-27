@@ -73,6 +73,14 @@ href = "#gate"
 label = { en = "Closed commands", cs = "Zavřené příkazy" }
 about = { en = "Try the rule that opens them", cs = "Vyzkoušejte pravidlo, které je otevře" }
 [[nav]]
+href = "use-cases/"
+label = { en = "Use cases", cs = "Případy užití" }
+about = { en = "The job to be done, and the line it will not cross", cs = "Úkol, který se má udělat, a čára, kterou nepřekročí" }
+[[nav]]
+href = "applications/"
+label = { en = "Applications", cs = "Nasazení" }
+about = { en = "The engagements these cases compose into", cs = "Nasazení, do kterých se tyto případy skládají" }
+[[nav]]
 href = "topics/"
 label = { en = "Papers and labs", cs = "Výklad a laboratoře" }
 about = { en = "How each part works and where it ends", cs = "Jak jednotlivé části fungují a kde mají meze" }
@@ -483,6 +491,87 @@ next = { en = "Next", cs = "Další" }
 more = { en = "Read the explanation", cs = "Přečíst výklad" }
 lab = { en = "Lab", cs = "Laboratoř" }
 lab_note = { en = "The model runs in your browser and sends nothing. Its answers are checked against the Rust code by shared test cases. The address keeps your settings.", cs = "Model běží ve vašem prohlížeči a nic neodesílá. Společné testovací případy ověřují, že odpovídá stejně jako kód v Rustu. Nastavení se ukládá do adresy." }
+
+[usecases]
+title = { en = "Use cases", cs = "Případy užití" }
+description = { en = "The jobs people bring weapon to do — recon, detection, triage, assurance. Each names its situation, the outcome, and the boundary it will not cross.", cs = "Úkoly, kvůli kterým lidé weapon nasazují — průzkum, detekce, triáž, ověřování. Každý pojmenuje situaci, výsledek a mez, kterou nepřekročí." }
+one = { en = "Use case", cs = "Případ užití" }
+eyebrow = { en = "Use cases", cs = "Případy užití" }
+lead = { en = "The work is serious and the room is small. Each case is written the hard way: the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Každý případ je napsaný natvrdo: pojmenovaná slabina, doložená kontrola, přiznaná mez." }
+situation = { en = "The situation", cs = "Situace" }
+outcome = { en = "What weapon does", cs = "Co weapon udělá" }
+boundary = { en = "The boundary", cs = "Mez" }
+status_label = { en = "State", cs = "Stav" }
+audience_label = { en = "For", cs = "Pro" }
+in_applications = { en = "Applied in", cs = "Nasazeno v" }
+prev = { en = "Previous case", cs = "Předchozí případ" }
+next = { en = "Next case", cs = "Další případ" }
+bands_title = { en = "White, grey, black — stated plainly", cs = "Bílá, šedá, černá — řečeno natvrdo" }
+bands_lead = { en = "The same enumeration serves an authorized assessor and an intruder. weapon reads; it does not exploit. Where the line sits is written down, not hidden.", cs = "Táž enumerace slouží pověřenému auditorovi i vetřelci. weapon čte; nezneužívá. Kde ta čára leží, je napsáno, ne zamlčeno." }
+[[usecases.bands]]
+code = "white"
+label = { en = "White — authorized operations", cs = "Bílá — pověřené operace" }
+text = { en = "Recon and assurance you are contracted to run, on scope you can prove, recorded as dated evidence. This is the default and the floor.", cs = "Průzkum a ověřování, které máte smluvně spustit, na rozsahu, jejž umíte doložit, zaznamenané jako datovaný důkaz. To je výchozí stav i spodní hranice." }
+[[usecases.bands]]
+code = "grey"
+label = { en = "Grey — dual-use, named", cs = "Šedá — dvojí užití, pojmenované" }
+text = { en = "The capabilities a host already carries are the lateral movement an attacker would reuse. weapon indexes them read-only and models their use; it never runs one to classify it.", cs = "Schopnosti, které hostitel už nese, jsou laterální pohyb, jejž by útočník znovu použil. weapon je indexuje jen pro čtení a modeluje jejich použití; žádnou nespustí, aby ji klasifikoval." }
+[[usecases.bands]]
+code = "black"
+label = { en = "Black — the adversary we model", cs = "Černá — protivník, kterého modelujeme" }
+text = { en = "Living-off-the-land: no foreign binary to hash, only the owner's own just, cargo and scripts turned against them. We surface that map so a defender can close it.", cs = "Living-off-the-land: žádná cizí binárka k zahashování, jen vlastní just, cargo a skripty obrácené proti majiteli. Tu mapu zviditelníme, aby ji obránce mohl uzavřít." }
+
+[applications]
+title = { en = "Applications", cs = "Nasazení" }
+description = { en = "The engagements the use cases compose into — a pentest, a detection lab, a compromise assessment, a control review. Each says where weapon fits, and where it does not.", cs = "Nasazení, do kterých se případy skládají — pentest, detekční laboratoř, posouzení kompromitace, přezkum kontrol. Každé řekne, kam weapon patří a kam ne." }
+one = { en = "Application", cs = "Nasazení" }
+eyebrow = { en = "Applications", cs = "Nasazení" }
+lead = { en = "Where the cases meet a real engagement — and where another tool is the right one.", cs = "Kde se případy potkají se skutečným nasazením — a kde je správným nástrojem něco jiného." }
+context = { en = "The context", cs = "Kontext" }
+fits = { en = "Where weapon fits", cs = "Kam weapon patří" }
+does_not_fit = { en = "Where it does not fit", cs = "Kam nepatří" }
+status_label = { en = "State", cs = "Stav" }
+covers = { en = "Use cases it composes", cs = "Případy, které skládá" }
+prev = { en = "Previous application", cs = "Předchozí nasazení" }
+next = { en = "Next application", cs = "Další nasazení" }
+
+# Technical names kept identical in both languages where they appear as link labels in the
+# use cases and applications; declared `same` so the bilingual gate reads them as names, not as
+# untranslated text (rule project.site-is-zola-and-bilingual).
+[terms]
+discovery = { same = "discovery" }
+read_only_discovery = { same = "read-only discovery" }
+scoped_recon_lower = { same = "scoped recon" }
+scoped_recon_upper = { same = "Scoped recon" }
+recon_pipeline = { same = "recon pipeline" }
+rhai_pipeline = { same = "Rhai pipeline" }
+pipeline = { same = "pipeline" }
+rust_workspace = { same = "Rust workspace" }
+egress_chokepoint = { same = "egress chokepoint" }
+mcp_server = { same = "MCP server" }
+http_openapi = { same = "HTTP/OpenAPI" }
+json_rpc = { same = "JSON-RPC" }
+lean_4 = { same = "Lean 4" }
+purple_flip = { same = "purple flip" }
+spec = { same = "spec" }
+
+[status]
+shipped = { en = "shipped", cs = "hotovo" }
+partial = { en = "partial", cs = "zčásti" }
+research = { en = "research", cs = "výzkum" }
+
+[category]
+recon = { en = "Reconnaissance", cs = "Průzkum" }
+detection = { en = "Detection", cs = "Detekce" }
+triage = { en = "Triage", cs = "Triáž" }
+assurance = { en = "Assurance", cs = "Ověřování" }
+
+[audience]
+dfir = { same = "DFIR" }
+"blue-team" = { en = "Blue team", cs = "Modrý tým" }
+"red-team" = { en = "Red team", cs = "Červený tým" }
+assurance = { en = "Assurance", cs = "Ověřování" }
+research = { en = "Research", cs = "Výzkum" }
 
 [labs.editor]
 title = { en = "Rhai editor", cs = "Editor skriptů Rhai" }
