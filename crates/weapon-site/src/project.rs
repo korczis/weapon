@@ -665,7 +665,7 @@ fn summary(about: &str) -> String {
         if count > MAX {
             break;
         }
-        if c == ' ' && matches!(prev, '.' | '!' | '?') && count - 1 >= MIN {
+        if c == ' ' && matches!(prev, '.' | '!' | '?') && count > MIN {
             end = Some(at);
         }
         prev = c;
