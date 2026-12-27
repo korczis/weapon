@@ -71,6 +71,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - name: Their pinned sources
+        run: git submodule update --init --depth 1 external/masscan external/waveglass
       - name: Rust for waveglass, with the target of its libraries
         run: |
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
