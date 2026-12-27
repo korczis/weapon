@@ -4,9 +4,10 @@
 //! compiles offline and from a public registry without surprises.
 
 use serde_json::{json, Value};
+use weapon_core::operations::OPERATIONS;
 
 pub fn document(version: &str) -> Value {
-    json!({
+    let mut document = json!({
         "openapi": "3.0.3",
         "info": {
             "title": "weapon",
@@ -116,7 +117,16 @@ pub fn document(version: &str) -> Value {
                 }
             }
         }
-    })
+    });
+    for o in &OPERATIONS {
+        document["paths"][format!("/{}", o.name)] = json!({ "post": {
+            "summary": o.about,
+            "x-effect": o.effect,
+            "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
+        } });
+    }
+    document
 }
 
 /// The answer of `/rhai/check` and of the MCP tool.
@@ -166,5 +176,9 @@ mod tests {
         assert_eq!(doc["info"]["version"], "0.1.0");
         assert!(doc["paths"]["/capabilities"].is_object());
         assert!(doc["paths"]["/invoke"]["post"].is_object());
+        for o in &OPERATIONS {
+            let post = &doc["paths"][format!("/{}", o.name)]["post"];
+            assert_eq!(post["summary"], o.about);
+        }
     }
 }

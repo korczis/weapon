@@ -56,6 +56,7 @@ description = "Port scans as jobs with events; masscan judges scope and rate"
 allow = []                      # ["masscan_scan_start"] lets it scan
 # Its own programs are listed and not run, so a scan cannot go round the engagement.
 sources = ["external/masscan"]
+# contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token
 # timeout_seconds = 60
 
@@ -85,6 +86,21 @@ transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
 
+[federation.scan.events]
+tool = "masscan_jobs_events"
+job = "job"
+after = "after"
+limit = "limit"
+wait = "wait-ms"
+cursor = "/cursor"
+missed = "/missed"
+events = "/events"
+finished = "/finished"
+kind = "/type"
+data = "/data"
+page = 500
+wait_ms = 5000
+
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.
 [[federation]]
@@ -100,4 +116,6 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # path = "survey.wasm"
 # sha256 = "..."                # shasum -a 256 survey.wasm
 # entry = "wg_call"
+# alloc = "wg_alloc"
+# free = "wg_free"
 # begin = { op = "begin", bands = [] }

@@ -33,9 +33,9 @@ pub struct LibraryEntry {
     pub sha256: String,
     /// The function that is asked.
     pub entry: String,
-    #[serde(default = "alloc")]
+    /// The function that gives a place of a length.
     pub alloc: String,
-    #[serde(default = "free")]
+    /// The function that takes it back.
     pub free: String,
     /// What is asked first, once, for a library that has to be set up.
     #[serde(default)]
@@ -48,12 +48,6 @@ pub struct LibraryEntry {
     pub memory_mib: usize,
 }
 
-fn alloc() -> String {
-    "wg_alloc".into()
-}
-fn free() -> String {
-    "wg_free".into()
-}
 fn fuel() -> u64 {
     2_000_000_000
 }
@@ -190,13 +184,13 @@ impl Library {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
     /// A module in the binary format: `alloc` answers 1024, `free` does nothing, `ask` runs
     /// `body`. Memory starts with `data` at 0.
-    fn module(body: &[u8], data: &[u8], import: bool) -> Vec<u8> {
+    pub(crate) fn module(body: &[u8], data: &[u8], import: bool) -> Vec<u8> {
         fn section(id: u8, items: &[Vec<u8>]) -> Vec<u8> {
             let mut inner = leb(items.len());
             inner.extend(items.concat());
@@ -247,20 +241,20 @@ mod tests {
         out
     }
 
-    fn answers(text: &str) -> Vec<u8> {
+    pub(crate) fn answers(text: &str) -> Vec<u8> {
         [&(text.len() as u32).to_le_bytes(), text.as_bytes()].concat()
     }
 
-    fn entry(bytes: &[u8]) -> LibraryEntry {
+    pub(crate) fn entry(bytes: &[u8]) -> LibraryEntry {
         let text = format!(
-            "name = 'l'\npath = 'l.wasm'\nentry = 'ask'\nsha256 = '{}'",
+            "name = 'l'\npath = 'l.wasm'\nentry = 'ask'\nalloc = 'wg_alloc'\nfree = 'wg_free'\nsha256 = '{}'",
             hash(bytes)
         );
         toml::from_str(&text).unwrap()
     }
 
     /// `ask` answers what stands at 0.
-    const FROM_ZERO: [u8; 2] = [0x41, 0];
+    pub(crate) const FROM_ZERO: [u8; 2] = [0x41, 0];
 
     fn told(text: &str) -> Result<Value, String> {
         let bytes = module(&FROM_ZERO, &answers(text), false);

@@ -9,6 +9,7 @@ use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
+use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
 use weapon_core::rhai_engine::{self, Event, Fault};
 use weapon_core::{scripts, Config, Registry};
@@ -125,6 +126,22 @@ impl AppState {
         .await
         .map_err(message)?
         .map_err(message)
+    }
+
+    /// Run one of weapon's own operations (`weapon_core::operations`).
+    pub async fn operate(
+        &self,
+        name: &'static str,
+        input: Value,
+        caller: &'static str,
+    ) -> Result<Value, String> {
+        let (cfg, audit) = (self.cfg.clone(), self.audit.clone());
+        tokio::task::spawn_blocking(move || {
+            let cfg = &cfg;
+            Desk { cfg, audit, caller }.run(name, input)
+        })
+        .await
+        .map_err(message)?
     }
 
     /// Start a script that tells what it does and can be stopped. Its `sh()` works only for a

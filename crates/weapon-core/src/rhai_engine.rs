@@ -8,13 +8,14 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use rhai::{Array, Engine, EvalAltResult, Position};
+use rhai::{Array, Engine, EvalAltResult, Map, Position};
 use serde::Serialize;
 use serde_json::json;
 
 use crate::audit::Audit;
 use crate::capability::{execute_raw, InvokeResult};
 use crate::config::Config;
+use crate::operations::Desk;
 use crate::registry::Registry;
 
 /// One function weapon gives to a script.
@@ -26,7 +27,7 @@ pub struct Function {
 }
 
 /// The API of a script, for editors, agents and the OpenAPI document.
-pub const FUNCTIONS: [Function; 6] = [
+pub const FUNCTIONS: [Function; 7] = [
     Function {
         name: "list",
         signature: "list() -> array",
@@ -46,6 +47,11 @@ pub const FUNCTIONS: [Function; 6] = [
         name: "sh",
         signature: "sh(command) -> string",
         about: "Run a shell command; exec mode only",
+    },
+    Function {
+        name: "operate",
+        signature: "operate(name, input) -> value",
+        about: "Run an operation of weapon: tools, call, scan, events or library",
     },
     Function {
         name: "log",
@@ -106,6 +112,7 @@ impl From<String> for Fault {
 }
 
 type Answer = Result<String, Box<EvalAltResult>>;
+type Value = Result<rhai::Dynamic, Box<EvalAltResult>>;
 
 fn engine() -> Engine {
     let mut engine = Engine::new();
@@ -241,6 +248,24 @@ pub fn run(
         })
     });
 
+    let (h, whole) = (host.clone(), cfg.clone());
+    engine.register_fn("operate", move |name: &str, input: Map| -> Value {
+        if h.stop.load(Ordering::Relaxed) {
+            return Err(stopped());
+        }
+        let input = rhai::serde::from_dynamic(&input.into())?;
+        (h.tell)(Event::Call {
+            name: name.into(),
+            args: vec![],
+        });
+        let desk = Desk {
+            cfg: &whole,
+            audit: h.audit.clone(),
+            caller: &h.caller,
+        };
+        rhai::serde::to_dynamic(desk.run(name, input)?)
+    });
+
     engine.register_fn("log", move |message: &str| {
         host.audit
             .record("rhai.log", &host.caller, json!({ "message": message }));
@@ -304,6 +329,17 @@ mod tests {
         let out = run_script(&cfg, echo_registry(), audit(), r#"invoke("echo")"#, "test").unwrap();
         assert!(out.contains("\"stdout\""));
         assert!(out.contains("hi"));
+    }
+
+    #[test]
+    fn operate_runs_the_operations_and_can_be_stopped() {
+        let cfg = Config::default();
+        let ask = r#"operate("tools", #{ remote: "nobody" })"#;
+        let end = run_script(&cfg, echo_registry(), audit(), ask, "test");
+        assert!(end.unwrap_err().to_string().contains("nobody"));
+        let stop = Arc::new(AtomicBool::new(true));
+        let end = run(&cfg, echo_registry(), audit(), ask, "test", stop, |_| {});
+        assert!(end.unwrap_err().message.contains("stopped"));
     }
 
     #[test]

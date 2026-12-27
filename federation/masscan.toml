@@ -25,3 +25,18 @@ rate = "/rate"
 transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
+
+[events]
+tool = "masscan_jobs_events"
+job = "job"
+after = "after"
+limit = "limit"
+wait = "wait-ms"
+cursor = "/cursor"
+missed = "/missed"
+events = "/events"
+finished = "/finished"
+kind = "/type"
+data = "/data"
+page = 500
+wait_ms = 5000

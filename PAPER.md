@@ -255,7 +255,7 @@ the scanner for its plan and compares the planned addresses, ports and rate with
 permit, which closes the confused-deputy path by which a target is understood
 differently on the other side. The intent is logged before the start, or nothing
 starts; a job that differs from its plan is cancelled. ADR 0003 has the design, and
-`crates/weapon-core/tests/neighbours.rs` runs it on the real masscan server.
+`crates/weapon/tests/neighbours.rs` runs it on the real masscan server.
 
 The gate is a predicate (`lean/Weapon/Egress.lean`, mirroring `egress::authorize`):
 

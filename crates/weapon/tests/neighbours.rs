@@ -6,6 +6,7 @@
 //! this. The tests are marked ignored so that a plain `cargo test` says it left them out.
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -14,8 +15,9 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
-use weapon_core::config::{Config, RemoteMcp};
+use weapon_core::config::{Config, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
+use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
 use weapon_core::remote::{Caller, Effect, Hub};
 
@@ -81,6 +83,11 @@ impl Neighbour {
     }
 }
 
+/// How weapon asks masscan: the table a user copies.
+fn tools() -> ScanTools {
+    toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap()
+}
+
 fn masscan() -> (Neighbour, Hub) {
     let server = start("WEAPON_MASSCAND", "masscan", |c, port, dir| {
         c.args(["--mcp", "--allow", "192.0.2.0/24"]);
@@ -91,7 +98,7 @@ fn masscan() -> (Neighbour, Hub) {
     let hub = server.hub(RemoteMcp {
         name: "masscan".into(),
         allow: vec!["masscan_scan_start".into()],
-        scan: Some(toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap()),
+        scan: Some(tools()),
         ..RemoteMcp::default()
     });
     (server, hub)
@@ -153,8 +160,9 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     assert_eq!(job["plan"]["transmits"], false);
     let id = job["id"].as_str().unwrap().to_string();
     let mut events = Vec::new();
-    let read = |cursor| weapon_core::masscan::page(&mut hub, "masscan", &id, cursor);
-    weapon_core::masscan::follow("masscan", &id, read, |e| events.push(e)).unwrap();
+    let table = tools().events.unwrap();
+    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
+    jobs::follow("masscan", &id, read, |e| events.push(e)).unwrap();
     assert!(!events.is_empty());
     let end = hub
         .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
@@ -272,7 +280,7 @@ fn the_library_of_waveglass_remembers_what_its_radio_showed() {
     let path =
         PathBuf::from(std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh"));
     let entry: LibraryEntry = serde_json::from_value(json!({
-        "name": "survey", "path": path, "entry": "wg_call",
+        "name": "survey", "path": path, "entry": "wg_call", "alloc": "wg_alloc", "free": "wg_free",
         "sha256": hash(&std::fs::read(&path).unwrap()),
         "begin": { "op": "begin", "bands": [{ "label": "FM", "width": 220_000, "step": 100_000,
             "parts": [{ "from": 87.5, "to": 108, "name": "Radio" }] }] },
@@ -365,12 +373,12 @@ fn the_recorded_runs_are_what_happens() {
             Ok(job) => {
                 run["plan"] = json!({ "ranges": job["plan"]["ranges"], "ports": job["plan"]["ports"],
                     "probes": job["plan"]["probes"] });
+                let table = tools().events.unwrap();
                 let read = |cursor| {
                     let id = job["id"].as_str().unwrap();
-                    weapon_core::masscan::page(&mut hub, "masscan", id, cursor)
+                    jobs::page(&mut hub, "masscan", &table, id, cursor)
                 };
-                weapon_core::masscan::follow("masscan", job["id"].as_str().unwrap(), read, |_| ())
-                    .unwrap();
+                jobs::follow("masscan", job["id"].as_str().unwrap(), read, |_| ()).unwrap();
                 let end = hub
                     .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
                     .unwrap();
@@ -393,4 +401,222 @@ fn the_recorded_runs_are_what_happens() {
         kept, told,
         "record again with WEAPON_RECORD=1 scripts/neighbours.sh"
     );
+}
+
+/// weapon itself, as an operator runs it: one configuration, the real binary, four ways in.
+struct Weapon {
+    config: PathBuf,
+    dir: PathBuf,
+    url: String,
+    server: Child,
+}
+
+impl Drop for Weapon {
+    fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
+    }
+}
+
+impl Weapon {
+    fn command(config: &PathBuf) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
+        command
+            .arg("--config")
+            .arg(config)
+            .current_dir(config.parent().unwrap());
+        command
+    }
+
+    fn new(scanner: &Neighbour, radio: &Neighbour) -> Self {
+        let dir = scanner.dir.join("weapon");
+        std::fs::create_dir_all(dir.join("root")).unwrap();
+        let survey = std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh");
+        let free = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let config = json!({
+            "root": dir.join("root"), "bind": free.to_string(),
+            "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
+            "library": [{ "name": "survey", "path": survey, "entry": "wg_call",
+                "alloc": "wg_alloc", "free": "wg_free",
+                "sha256": hash(&std::fs::read(&survey).unwrap()),
+                "begin": { "op": "begin", "bands": [] } }],
+            "federation": [
+                { "name": "masscan", "url": scanner.url, "allow": ["masscan_scan_start"], "scan": tools() },
+                { "name": "waveglass", "url": radio.url, "effects": { "spectrum": "read" } },
+            ],
+        });
+        std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
+        let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
+                     rate = 100\nseconds = 30\nexpires = '2999-01-01T00:00:00Z'";
+        std::fs::write(dir.join("engagement.toml"), grant).unwrap();
+        let config = dir.join("weapon.toml");
+        let mut serve = Self::command(&config);
+        serve
+            .arg("serve")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let url = format!("http://{free}");
+        let server = serve.spawn().unwrap();
+        let end = Instant::now() + Duration::from_secs(30);
+        while ureq::get(&url).call().is_err() {
+            assert!(Instant::now() < end, "weapon does not serve");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Self {
+            config,
+            dir,
+            url,
+            server,
+        }
+    }
+
+    fn cli(&self, words: &[&str]) -> Result<Value, String> {
+        let out = Self::command(&self.config).args(words).output().unwrap();
+        if !out.status.success() {
+            return Err(String::from_utf8(out.stderr).unwrap());
+        }
+        serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
+    }
+
+    fn http(&self, name: &str, input: &Value) -> Result<Value, String> {
+        match ureq::post(&format!("{}/{name}", self.url)).send_json(input) {
+            Ok(answer) => answer.into_json().map_err(|e| e.to_string()),
+            Err(ureq::Error::Status(_, answer)) => {
+                let told: Value = answer.into_json().unwrap();
+                Err(told["error"].as_str().unwrap().into())
+            }
+            Err(e) => panic!("{e}"),
+        }
+    }
+
+    fn mcp(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let mut server = Self::command(&self.config);
+        server
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        let mut server = server.spawn().unwrap();
+        let ask = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": format!("weapon_{name}"), "arguments": input } });
+        writeln!(server.stdin.take().unwrap(), "{ask}").unwrap();
+        let out = server.wait_with_output().unwrap();
+        let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        if told["result"]["isError"] == true {
+            return Err(text.into());
+        }
+        serde_json::from_str(text).map_err(|e| e.to_string())
+    }
+
+    fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let map = input.to_string().replace('{', "#{");
+        let script = format!("#{{ told: operate(\"{name}\", {map}) }}.to_json()");
+        let answer = self.http("rhai", &json!({ "script": script }))?;
+        let text = answer["result"].as_str().unwrap();
+        let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        Ok(answer["told"].take())
+    }
+
+    /// The same question through every door.
+    fn everywhere(&self, name: &str, input: &Value, words: &[&str]) -> [Result<Value, String>; 4] {
+        [
+            self.cli(words),
+            self.http(name, input),
+            self.mcp(name, input),
+            self.rhai(name, input),
+        ]
+    }
+}
+
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
+    let ((scanner, mut hub), (radio, _)) = (masscan(), waveglass());
+    let weapon = Weapon::new(&scanner, &radio);
+
+    let mut asked = json!({ "targets": ["192.0.2.0/28"], "ports": "80,443", "rate": 100,
+        "seconds": 20, "offline": true });
+    let input = json!({ "remote": "masscan", "action": asked });
+    let text = asked.to_string();
+    let jobs = weapon.everywhere("scan", &input, &["scan", "masscan", &text]);
+    let mut ids = BTreeSet::new();
+    for job in jobs {
+        let job = job.unwrap();
+        assert_eq!(job["plan"]["ranges"], json!(["192.0.2.0/28"]), "{job}");
+        ids.insert(job["id"].as_str().unwrap().to_string());
+    }
+    assert_eq!(ids.len(), 4, "each door started its own scan");
+    let id = ids.first().unwrap();
+    let end = Instant::now() + Duration::from_secs(60);
+    loop {
+        let job = hub
+            .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
+            .unwrap();
+        if job["state"] == "succeeded" {
+            assert_eq!(job["progress"]["sent"], 32, "16 addresses, 2 ports: {job}");
+            break;
+        }
+        assert!(Instant::now() < end, "{job}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    let input = json!({ "remote": "masscan", "job": id });
+    let pages = weapon.everywhere("events", &input, &["events", "masscan", id]);
+    let pages: Vec<_> = pages.into_iter().map(Result::unwrap).collect();
+    assert!(!pages[0]["events"].as_array().unwrap().is_empty());
+    assert!(pages.iter().all(|p| *p == pages[0]), "{pages:?}");
+
+    asked["targets"] = json!(["203.0.113.0/28"]);
+    let input = json!({ "remote": "masscan", "action": asked });
+    let text = asked.to_string();
+    for refused in weapon.everywhere("scan", &input, &["scan", "masscan", &text]) {
+        let why = refused.unwrap_err();
+        assert!(why.contains("outside"), "{why}");
+    }
+    let input = json!({ "remote": "masscan", "tool": "masscan_scan_start" });
+    for refused in weapon.everywhere("call", &input, &["call", "masscan", "masscan_scan_start"]) {
+        let why = refused.unwrap_err();
+        assert!(why.contains("may reach the network"), "{why}");
+    }
+    let known = hub
+        .call("masscan", "masscan_jobs_list", &json!({}))
+        .unwrap();
+    assert_eq!(known["jobs"].as_array().map(Vec::len), Some(4), "{known}");
+
+    let args = json!({ "points": 64 });
+    let input = json!({ "remote": "waveglass", "tool": "spectrum", "args": args });
+    let text = args.to_string();
+    let words = ["call", "waveglass", "spectrum", &text];
+    for heard in weapon.everywhere("call", &input, &words) {
+        assert!(heard.as_ref().unwrap()["db"].is_array(), "{heard:?}");
+    }
+    let question = json!({ "op": "ask", "question": "emissions", "args": {}, "here": 0 });
+    let input = json!({ "name": "survey", "questions": [question] });
+    let text = question.to_string();
+    for told in weapon.everywhere("library", &input, &["library", "survey", &text]) {
+        assert!(
+            told.as_ref().unwrap()[0]["emissions"].is_array(),
+            "{told:?}"
+        );
+    }
+
+    let told = weapon.everywhere(
+        "tools",
+        &json!({ "remote": "masscan" }),
+        &["tools", "masscan"],
+    );
+    let told: Vec<_> = told.into_iter().map(Result::unwrap).collect();
+    assert!(told.iter().all(|t| *t == told[0]) && told[0]["contract"].is_string());
+
+    let log = std::fs::read_to_string(weapon.dir.join("audit.jsonl")).unwrap();
+    let lines = log
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap());
+    let emits: Vec<_> = lines.filter(|l| l["action"] == "remote.emit").collect();
+    assert_eq!(emits.len(), 4, "{log}");
+    assert!(emits.iter().all(|l| l.to_string().contains("letter 7")));
 }

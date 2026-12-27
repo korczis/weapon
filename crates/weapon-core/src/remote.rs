@@ -18,6 +18,7 @@ use crate::audit::Audit;
 use crate::capability::Danger;
 use crate::config::{Config, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
+use crate::library::hash;
 
 const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
@@ -88,6 +89,18 @@ fn effect_of(tool: &Value, operator: Option<Effect>) -> Effect {
     said.max(operator).unwrap_or(Effect::Emit)
 }
 
+/// The same value with its keys in order, so that a hash of it does not depend on who wrote it.
+fn ordered(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let sorted: BTreeMap<_, _> = fields.iter().map(|(k, v)| (k, ordered(v))).collect();
+            json!(sorted)
+        }
+        Value::Array(items) => items.iter().map(ordered).collect(),
+        other => other.clone(),
+    }
+}
+
 /// One connected MCP server.
 struct Remote {
     cfg: RemoteMcp,
@@ -97,6 +110,7 @@ struct Remote {
     version: String,
     next_id: u64,
     tools: BTreeMap<String, Tool>,
+    contract: String,
 }
 
 impl Remote {
@@ -125,9 +139,16 @@ impl Remote {
             version: PROTOCOL_VERSION.into(),
             next_id: 0,
             tools: BTreeMap::new(),
+            contract: String::new(),
         };
         remote.handshake()?;
         remote.load_tools()?;
+        if !cfg.contract.is_empty() && !cfg.contract.eq_ignore_ascii_case(&remote.contract) {
+            return Err(format!(
+                "{}: its tools are {}, the configuration names another contract",
+                cfg.name, remote.contract
+            ));
+        }
         Ok(remote)
     }
 
@@ -149,6 +170,7 @@ impl Remote {
 
     fn load_tools(&mut self) -> Result<(), String> {
         let mut params = json!({});
+        let mut all = Vec::new();
         for _ in 0..MAX_PAGES {
             let page = self.request("tools/list", params)?;
             for tool in page["tools"].as_array().into_iter().flatten() {
@@ -165,10 +187,15 @@ impl Remote {
                     name: name.clone(),
                 };
                 self.tools.insert(name, entry);
+                all.push(ordered(tool).to_string());
             }
             match page["nextCursor"].as_str() {
                 Some(cursor) => params = json!({ "cursor": cursor }),
-                None => return Ok(()),
+                None => {
+                    all.sort_unstable();
+                    self.contract = hash(all.join("\n").as_bytes());
+                    return Ok(());
+                }
             }
         }
         Err(format!("{}: the tool list does not end", self.cfg.name))
@@ -372,6 +399,11 @@ impl Hub {
         Ok(self.remote(remote)?.tools.values().cloned().collect())
     }
 
+    /// The hash of everything the server says about its tools.
+    pub fn contract(&mut self, remote: &str) -> Result<String, String> {
+        Ok(self.remote(remote)?.contract.clone())
+    }
+
     /// Ask a scanner what it would do, and judge the answer. Nothing is started.
     pub fn plan(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
         let server = self.open_for_calls(remote)?;
@@ -482,7 +514,7 @@ impl Caller for Hub {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     /// The site's lab answers these cases with its own model of these functions.
     #[test]
     fn the_permission_lab_agrees() {
@@ -544,7 +576,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     /// Answers each request with the next canned reply and keeps what it was sent.
-    fn server(replies: Vec<String>) -> (String, Arc<Mutex<Vec<String>>>) {
+    pub(crate) fn server(replies: Vec<String>) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/mcp", listener.local_addr().unwrap());
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -584,12 +616,12 @@ mod tests {
         )
     }
 
-    fn reply(id: u64, result: Value) -> String {
+    pub(crate) fn reply(id: u64, result: Value) -> String {
         let body = json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string();
         http("application/json", "", &body)
     }
 
-    fn hello() -> Vec<String> {
+    pub(crate) fn hello() -> Vec<String> {
         let body = json!({ "id": 1, "result": { "protocolVersion": "2025-03-26" } }).to_string();
         vec![
             http("application/json", "Mcp-Session-Id: s-1\r\n", &body),
@@ -655,6 +687,32 @@ mod tests {
         assert!(seen[3].contains(r#""arguments":{}"#));
         let audit = std::fs::read_to_string(audit).unwrap();
         assert!(audit.contains("remote.call") && !audit.contains("t-1"));
+    }
+
+    #[test]
+    fn a_pinned_contract_holds_the_server_to_its_tools() {
+        // The order of tools and of keys is not the contract.
+        let shuffled = json!({ "tools": [
+            { "name": "wipe" },
+            { "annotations": { "readOnlyHint": true }, "description": "Plan", "name": "plan" },
+            { "annotations":
+                { "openWorldHint": false, "destructiveHint": false, "readOnlyHint": false },
+              "name": "scan" },
+        ] });
+        let mut changed = listing();
+        changed["tools"][0]["description"] = "Plan, and something else".into();
+        let connect = |tools: Value, pin: &str| {
+            let mut replies = hello();
+            replies.push(reply(2, tools));
+            let (url, _) = server(replies);
+            let (mut hub, _) = hub(&url, &[], "");
+            hub.endpoints[0].contract = pin.into();
+            hub.contract("m")
+        };
+        let seen = connect(listing(), "").unwrap();
+        assert_eq!(connect(shuffled, &seen.to_uppercase()), Ok(seen.clone()));
+        let why = connect(changed, &seen).unwrap_err();
+        assert!(why.contains("another contract"), "{why}");
     }
 
     #[test]
@@ -774,7 +832,7 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 3);
     }
 
-    fn tools_of_a_scanner() -> ScanTools {
+    pub(crate) fn tools_of_a_scanner() -> ScanTools {
         toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap()
     }
 
@@ -801,7 +859,7 @@ mod tests {
         ] })
     }
 
-    const ALL: [&str; 7] = [
+    pub(crate) const ALL: [&str; 7] = [
         "range",
         "exclude",
         "ports",
@@ -811,16 +869,16 @@ mod tests {
         "idempotency-key",
     ];
 
-    fn usual(known: &[&str]) -> Value {
+    pub(crate) fn usual(known: &[&str]) -> Value {
         let inner = json!({ "readOnlyHint": false, "openWorldHint": false });
         scanner(known, json!({ "readOnlyHint": true }), inner)
     }
 
-    fn plan(ranges: &str, print: &str) -> Value {
+    pub(crate) fn plan(ranges: &str, print: &str) -> Value {
         json!({ "ranges": [ranges], "ports": "80", "rate": 50.0, "transmits": true, "fingerprint": print, "refusal": null })
     }
 
-    fn told(value: Value) -> Value {
+    pub(crate) fn told(value: Value) -> Value {
         json!({ "structuredContent": value })
     }
 

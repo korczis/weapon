@@ -61,7 +61,7 @@
 {# A lab's answer: green when `ok` holds, red when not. #}
 {% component Says(ok, text) %}<p x-show="{{ ok }}" x-cloak class="font-semibold text-heading">{{ text | markdown(inline=true) | safe }}</p>{% endcomponent Says %}
 
-{# Real runs of the scanner, recorded by crates/weapon-core/tests/neighbours.rs. The request chosen stands in the address; without a script the first one is shown. #}
+{# Real runs of the scanner, recorded by crates/weapon/tests/neighbours.rs. The request chosen stands in the address; without a script the first one is shown. #}
 {% component Run(r, told) %}{% set e = told.engagement %}<div id="run" class="panel min-w-0 scroll-mt-24 lg:self-start" x-data="recorded" aria-labelledby="run-title">
   <h2 id="run-title" class="border-b border-default px-4 py-3 font-semibold text-heading">{{ r.title }}</h2>
   <div class="flex flex-wrap gap-1 border-b border-default p-2" role="group" aria-label="{{ r.choose }}">{% for c in r.cases %}<button type="button" @click="pick('{{ c.id }}')" :aria-pressed="at === '{{ c.id }}'" data-case="{{ c.id }}" class="pickable min-h-11 rounded-base px-3">{{ c.label }}</button>{% endfor %}</div>

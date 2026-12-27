@@ -48,6 +48,10 @@ pub struct RemoteMcp {
     /// server says, and never lowers it.
     #[serde(default)]
     pub effects: BTreeMap<String, Effect>,
+    /// The hash of the tools the operator looked at (`weapon tools` tells it). When it is set,
+    /// a server that publishes anything else is not used.
+    #[serde(default)]
+    pub contract: String,
     /// Folders with the server's own programs. They are listed and never run by `invoke`,
     /// so that a scan goes through the server and its gate.
     #[serde(default)]
@@ -81,6 +85,31 @@ pub struct ScanTools {
     pub job: String,
     /// JSON pointer to the plan inside the answer of `start`.
     pub job_plan: String,
+    /// How a job's events are read, for a scanner that tells them.
+    #[serde(default)]
+    pub events: Option<JobEvents>,
+}
+
+/// The tool that tells a job's events: its arguments, and JSON pointers into its answer.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobEvents {
+    pub tool: String,
+    pub job: String,
+    pub after: String,
+    pub limit: String,
+    pub wait: String,
+    pub cursor: String,
+    pub missed: String,
+    pub events: String,
+    pub finished: String,
+    /// Pointers into one event.
+    pub kind: String,
+    pub data: String,
+    /// The most events of one page.
+    pub page: u64,
+    /// How long the server may wait for the first of them.
+    pub wait_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,6 +150,7 @@ impl Default for RemoteMcp {
             description: String::new(),
             allow: Vec::new(),
             effects: BTreeMap::new(),
+            contract: String::new(),
             sources: Vec::new(),
             scan: None,
             token_env: String::new(),
@@ -225,6 +255,23 @@ impl Config {
             if let Ok(n) = v.parse() {
                 self.max_depth = n;
             }
+        }
+    }
+
+    /// How the events of this scanner's jobs are read.
+    pub fn job_events(&self, remote: &str) -> Result<&JobEvents, String> {
+        let entry = self.federation.iter().find(|r| r.name == remote);
+        let scan = entry.and_then(|r| r.scan.as_ref());
+        let events = scan.and_then(|s| s.events.as_ref());
+        events.ok_or_else(|| format!("the configuration does not say how {remote} tells events"))
+    }
+
+    /// The scanner that is meant when none is named: the only one there is.
+    pub fn only_scanner(&self) -> Result<&str, String> {
+        let mut all = self.federation.iter().filter(|r| r.scan.is_some());
+        match (all.next(), all.next()) {
+            (Some(one), None) => Ok(&one.name),
+            _ => Err("name the scanner: the configuration has none, or more than one".into()),
         }
     }
 
@@ -390,5 +437,19 @@ mod tests {
         for (key, saved) in [("HOME", saved_home), ("USERPROFILE", saved_profile)] {
             saved.into_iter().for_each(|v| std::env::set_var(key, v));
         }
+    }
+
+    #[test]
+    fn the_only_scanner_need_not_be_named() {
+        let text = include_str!("../../../weapon.example.toml");
+        let mut cfg: Config = toml::from_str(text).unwrap();
+        assert_eq!(cfg.only_scanner(), Ok("masscan"));
+        let copied: ScanTools =
+            toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
+        let own = cfg.job_events("masscan").unwrap();
+        assert_eq!(format!("{own:?}"), format!("{:?}", copied.events.unwrap()));
+        cfg.federation.extend(cfg.federation.clone());
+        assert!(cfg.only_scanner().is_err());
+        assert!(cfg.job_events("waveglass").is_err());
     }
 }
