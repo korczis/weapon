@@ -53,3 +53,25 @@ The cell first secured and preserved the victim's accounts. weapon then correlat
 cs = '''
 Jednotka nejprve zabezpečila a zajistila účty oběti. weapon poté zkoreloval otevřené signály — opakovaně použitou infrastrukturu, přezdívky, výskyty v únicích, časování — s autorizovanými důkazy z vlastních účtů oběti, aby zrekonstruoval, jak byl přístup získán, a sestavil obhajitelný atribuční obraz.
 '''
+
+[[sections]]
+id = "dossier"
+title = { en = "The attribution dossier", cs = "Atribuční spis" }
+[sections.text]
+en = '''
+The dossier assembled only what the open world and the victim's own authorized accounts already held: the sequence of the takeover, the reused credentials and session artifacts that linked the events, and the public handles and infrastructure the correlation pointed to. Each claim was tied to its source so that a reader — counsel, a platform, or law enforcement — could re-derive it, because an attribution that cannot be re-derived is an accusation, not evidence.
+'''
+cs = '''
+Spis sestavil jen to, co už držel otevřený svět a vlastní autorizované účty oběti: sled převzetí, znovupoužité přihlašovací údaje a stopy relací, které události spojily, a veřejné identifikátory a infrastrukturu, kam korelace ukazovala. Každé tvrzení bylo navázáno na svůj zdroj, aby je čtenář — právní zástupce, platforma nebo policie — mohl znovu odvodit, protože atribuce, kterou nelze znovu odvodit, je obvinění, ne důkaz.
+'''
+
+[[sections]]
+id = "line"
+title = { en = "The line we did not cross", cs = "Čára, kterou jsme nepřekročili" }
+[sections.text]
+en = '''
+The constant temptation in an attribution case is to pivot into the attacker's own infrastructure to confirm the last step. The cell does not. Reconnaissance stopped at the boundary of public and victim-owned data, and everything beyond it was handed to counsel and law enforcement, who hold the legal authority the cell does not. That restraint is not timidity; it is what keeps the resulting name admissible rather than tainted.
+'''
+cs = '''
+Stálým pokušením v atribučním případu je skočit do útočníkovy vlastní infrastruktury a potvrdit poslední krok. Jednotka to nedělá. Průzkum se zastavil na hranici veřejných a obětí vlastněných dat a vše za ní se předalo právnímu zástupci a policii, kteří mají zákonnou pravomoc, již jednotka nemá. Ta zdrženlivost není bázlivost; je to to, co udrží výsledné jméno přípustné, a ne znehodnocené.
+'''

@@ -53,3 +53,25 @@ The cell froze further payment and preserved every artifact of the extortion. we
 cs = '''
 Jednotka zastavila další platby a zajistila každý artefakt vydírání. weapon zkoreloval útočníkovy přezdívky, infrastrukturu a finanční cesty z otevřených a klientem dodaných zdrojů do jediného obrazu, podle kterého mohly abuse týmy a vyšetřovatelé přímo konat.
 '''
+
+[[sections]]
+id = "infrastructure"
+title = { en = "Mapping the infrastructure", cs = "Zmapování infrastruktury" }
+[sections.text]
+en = '''
+From public posts and the material the client already held, the extortion operation was mapped as a structure rather than a single account: the handles that made contact, the payment rails that carried the first transfer, and the mule accounts that moved it onward. Seeing the operation whole showed that the demand was not an event but a subscription, and it identified the nodes a lawful takedown could actually remove.
+'''
+cs = '''
+Z veřejných příspěvků a materiálu, který klient už držel, byla vyděračská operace zmapována jako struktura, ne jediný účet: identifikátory, které navázaly kontakt, platební cesty, které nesly první převod, a nastrčené účty, které jej posílaly dál. Vidět operaci vcelku ukázalo, že požadavek nebyl událost, ale předplatné, a určilo uzly, které zákonné stažení skutečně odstranit mohlo.
+'''
+
+[[sections]]
+id = "takedown"
+title = { en = "Lawful takedown", cs = "Zákonné stažení" }
+[sections.text]
+en = '''
+The pressure was ended through lawful intermediaries, not intrusion: platform abuse channels removed the accounts and content, payment providers froze the rails, and law enforcement received the dossier. De-anonymizing a private person directly would have crossed a legal line and handed the adversary a grievance; routing the work through the parties with authority ended the extortion and kept the client on the right side of it.
+'''
+cs = '''
+Tlak byl ukončen přes zákonné prostředníky, ne průnikem: kanály pro zneužití platforem odstranily účty a obsah, poskytovatelé plateb zmrazili cesty a policie dostala spis. Přímé odanonymnění soukromé osoby by překročilo zákonnou čáru a dalo protivníkovi křivdu; vedení práce přes strany s pravomocí vydírání ukončilo a udrželo klienta na jeho správné straně.
+'''
