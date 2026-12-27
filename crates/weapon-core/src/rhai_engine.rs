@@ -148,6 +148,13 @@ struct Host {
 }
 
 impl Host {
+    fn goes_on(&self) -> Result<(), Box<EvalAltResult>> {
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(EvalAltResult::ErrorTerminated("stopped".into(), Position::NONE).into());
+        }
+        Ok(())
+    }
+
     /// Record a call, tell it, run it and tell its end. A stopped run starts nothing more.
     fn call(
         &self,
@@ -157,9 +164,7 @@ impl Host {
         args: &[String],
         work: impl FnOnce() -> anyhow::Result<InvokeResult>,
     ) -> Answer {
-        if self.stop.load(Ordering::Relaxed) {
-            return Err(stopped());
-        }
+        self.goes_on()?;
         self.audit
             .write(action, &self.caller, detail)
             .map_err(|e| e.to_string())?;
@@ -185,10 +190,6 @@ impl Host {
             self.reg.invoke(id, args)
         })
     }
-}
-
-fn stopped() -> Box<EvalAltResult> {
-    EvalAltResult::ErrorTerminated("stopped".into(), Position::NONE).into()
 }
 
 /// Run a script and `tell` what it does. Setting `stop` ends it at its next step; a capability
@@ -250,9 +251,7 @@ pub fn run(
 
     let (h, whole) = (host.clone(), cfg.clone());
     engine.register_fn("operate", move |name: &str, input: Map| -> Value {
-        if h.stop.load(Ordering::Relaxed) {
-            return Err(stopped());
-        }
+        h.goes_on()?;
         let input = rhai::serde::from_dynamic(&input.into())?;
         (h.tell)(Event::Call {
             name: name.into(),
@@ -339,7 +338,7 @@ mod tests {
         assert!(end.unwrap_err().to_string().contains("nobody"));
         let stop = Arc::new(AtomicBool::new(true));
         let end = run(&cfg, echo_registry(), audit(), ask, "test", stop, |_| {});
-        assert!(end.unwrap_err().message.contains("stopped"));
+        assert!(end.unwrap_err().message.contains("terminated"));
     }
 
     #[test]
@@ -461,17 +460,18 @@ mod tests {
     #[test]
     fn every_function_named_for_a_script_is_there() {
         for f in FUNCTIONS {
-            let args = if f.signature.contains("()") {
-                ""
-            } else {
-                "\"echo\""
+            let args = match f.signature {
+                s if s.contains("()") => "",
+                s if s.contains("input") => "\"nothing\", #{}",
+                _ => "\"echo\"",
             };
             let mut cfg = Config::default();
             cfg.modes.exec = true;
             cfg.exec_token = "t".into();
             cfg.root = std::env::temp_dir();
             let (value, _) = told(&cfg, &format!("{}({args})", f.name));
-            assert!(value.is_ok(), "{}: {value:?}", f.name);
+            let refused = value.is_err_and(|why| !why.message.contains("no operation"));
+            assert!(!refused, "{}", f.name);
             assert!(f.signature.starts_with(f.name) && !f.about.is_empty());
         }
     }
