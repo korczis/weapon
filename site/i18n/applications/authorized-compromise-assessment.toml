@@ -1,0 +1,63 @@
+# Application content. Grammar matches topics and use-cases.
+# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
+# use_cases lists the use-cases this application composes (bidirectional).
+
+status = "partial"
+use_cases = ["inventory-host-reachability", "audit-mcp-agent-reach", "quiet-preassessment", "invocation-timeline"]
+
+title = { en = "Authorized compromise assessment of a developer host", cs = "Autorizované posouzení kompromitace vývojářského hostitele" }
+about = { en = "A contracted responder or an internal IR team is cleared to touch one developer host or segment. weapon is the read-only half of the early map — what capability lives there and what it can reach — and it names the incident-response steps it does not perform.", cs = "Nasmlouvaný respondent nebo interní IR tým má povolení sáhnout na jednoho vývojářského hostitele nebo segment. weapon je ta read-only polovina rané mapy — jaká schopnost tam žije a kam dosáhne — a pojmenovává kroky odezvy na incident, které neprovádí." }
+
+[context]
+en = '''
+A contracted responder or an internal IR team is cleared to touch one developer host or one segment, named in a letter of authorization and bounded to those addresses and that owner. Before anyone runs a heavier step, the first question is reach: what capability lives on that host and what it can get to. The exposure is carried by the team under the authorization, so the early steps must claim nothing the record cannot support, and they must not change the host they are assessing.
+'''
+cs = '''
+Nasmlouvaný respondent nebo interní IR tým má povolení sáhnout na jednoho vývojářského hostitele nebo jeden segment, pojmenovaný v autorizačním dopise a ohraničený na ty adresy a toho vlastníka. Než kdokoli spustí těžší krok, první otázka zní dosah: jaká schopnost na tom hostiteli žije a kam se dostane. Expozici nese tým pod autorizací, takže rané kroky nesmí tvrdit nic, co záznam neunese, a nesmí změnit hostitele, kterého posuzují.
+'''
+
+[fits]
+en = '''
+It fits when the host or segment is inside a written authorization and you want a quiet, repeatable read before touching anything live. weapon's [discovery](topic:read-only-discovery) parses file sources and never executes them, so the inventory does not itself alter the host. You compose the reach questions as a re-runnable [Rhai pipeline](topic:rhai-pipelines) and keep an [audit log](topic:audit-log) of every query that ran, which is the record you hand the engagement owner. It fits a team that measures an attack surface it is authorized to measure, not one it would act on.
+'''
+cs = '''
+Hodí se, když je hostitel nebo segment uvnitř písemné autorizace a chcete tichý, opakovatelný náhled dřív, než sáhnete na cokoli živého. [Discovery](topic:read-only-discovery) ve weaponu parsuje souborové zdroje a nikdy je nespouští, takže inventura sama hostitele nemění. Dotazy na dosah skládáte jako znovuspustitelnou [pipeline v Rhai](topic:rhai-pipelines) a vedete [auditní log](topic:audit-log) o každém dotazu, který proběhl, což je záznam, který předáte vlastníkovi zakázky. Hodí se týmu, který měří útočnou plochu, již je oprávněn měřit, ne takovou, na niž by zasahoval.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when there is no signed authorization, or the host is not yours and not contracted — weapon is for authorized systems only, flatly. It does not fit as incident response: weapon does not acquire an image, isolate a host, kill a process or decrypt anything, and it is not a forensic-acquisition tool. It does not fit as a complete chain of custody — the [audit log](topic:audit-log) is append-only but not fail-closed; a refused attempt is not written, and a failed write does not stop the work (finding F5). And weapon does not itself emit or capture packets: it can drive a scoped scan on the [@masscan] server through `weapon call` and `weapon react`, but that server emits the scan's packets, and [federation](topic:mcp-federation) does not yet re-expose the server's tools as weapon's own invocable capabilities.
+'''
+cs = '''
+Nehodí se, když není podepsaná autorizace nebo hostitel není váš a není nasmlouvaný — weapon je výhradně pro autorizované systémy, bez okolků. Nehodí se jako odezva na incident: weapon nepořizuje obraz, neizoluje hostitele, nezabíjí proces a nic nedešifruje, a není nástrojem forenzního sběru. Nehodí se jako úplný řetězec správy důkazů — [auditní log](topic:audit-log) je append-only, ale ne fail-closed; odmítnutý pokus se nezapíše a neúspěšný zápis práci nezastaví (nález F5). A weapon sám neemituje ani nezachytává pakety: scoped sken na serveru [@masscan] umí řídit přes `weapon call` a `weapon react`, ale pakety skenu emituje ten server, a [federace](topic:mcp-federation) zatím znovu nevystavuje nástroje toho serveru jako vlastní vyvolatelné schopnosti weaponu.
+'''
+
+[abstract]
+en = '''
+A compromise assessment begins with a map of reach, not with a conclusion. This application uses weapon for the read-only half of that map on a host or segment the team is authorized to assess: the file-sourced capabilities present, and the network each one can address. It states what weapon measures and what it deliberately leaves to the responder — acquisition, isolation, remediation and decryption — so the early steps of the assessment carry no claim weapon cannot support.
+'''
+cs = '''
+Posouzení kompromitace začíná mapou dosahu, ne závěrem. Tato aplikace používá weapon pro read-only polovinu té mapy na hostiteli nebo segmentu, který je tým oprávněn posoudit: přítomné souborové schopnosti a síť, kam každá z nich dosáhne. Uvádí, co weapon měří a co záměrně nechává respondentovi — sběr, izolaci, nápravu a dešifrování — takže rané kroky posouzení nenesou žádné tvrzení, které weapon neunese.
+'''
+
+[[sections]]
+id = "what-weapon-reads"
+title = { en = "What weapon reads", cs = "Co weapon čte" }
+[sections.text]
+en = '''
+weapon's discovery is a parser, not an interpreter. It reads the host's file-sourced capability — the `just` recipes, the scripts and the declared binaries [@just] — and classifies each as file-and-directory discovery, software discovery or network-service reach, the same primitives an adversary enumerates after a foothold [@t1083] [@t1518] [@t1046]. Because it only reads, the inventory is safe to run early and often, and it is identical on re-run, so two responders on the same host see the same [attack surface](topic:workspace-attack-surface). The map is the team's own capability turned against itself for measurement, which is why it is read-only by construction and not by policy.
+'''
+cs = '''
+Discovery ve weaponu je parser, ne interpret. Čte souborovou schopnost hostitele — recepty `just`, skripty a deklarované binárky [@just] — a každou klasifikuje jako průzkum souborů a adresářů, průzkum softwaru nebo dosah na síťové služby, tytéž primitiva, která útočník enumeruje po získání opory [@t1083] [@t1518] [@t1046]. Protože jen čte, je inventura bezpečná ke spuštění brzy a často a je při opakovaném běhu totožná, takže dva respondenti na témže hostiteli vidí stejnou [útočnou plochu](topic:workspace-attack-surface). Mapa je vlastní schopnost týmu obrácená proti sobě kvůli měření, a právě proto je read-only konstrukcí, ne politikou.
+'''
+
+[[sections]]
+id = "what-it-leaves-to-ir"
+title = { en = "What it leaves to incident response", cs = "Co nechává odezvě na incident" }
+[sections.text]
+en = '''
+After the map, weapon stops. The responder's work — acquiring an image, isolating the segment, killing a process, decrypting a payload, remediating — is not weapon's, and weapon makes no move toward it. What weapon hands forward is the [audit log](topic:audit-log): an append-only JSON Lines record [@jsonl] of the discovery queries that ran, timestamped, that the engagement owner reads alongside the authorization letter. State its one gap plainly: the log records what ran, not what was refused, and a failed write to it does not halt the assessment (finding F5). So it is a usable activity record, not yet a tamper-evident chain of custody; pair it with the IR team's own evidence handling, and say which is which.
+'''
+cs = '''
+Po mapě weapon končí. Práce respondenta — pořízení obrazu, izolace segmentu, zabití procesu, dešifrování payloadu, náprava — není weaponu vlastní a weapon se k ní nijak nepohne. Co weapon předává dál, je [auditní log](topic:audit-log): append-only záznam ve formátu JSON Lines [@jsonl] o dotazech discovery, které proběhly, s časovými razítky, který vlastník zakázky čte vedle autorizačního dopisu. Jeho jedinou mezeru uveďte na rovinu: log zaznamenává, co proběhlo, ne co bylo odmítnuto, a neúspěšný zápis do něj posouzení nezastaví (nález F5). Je to tedy použitelný záznam aktivity, zatím ne proti neoprávněné změně odolný řetězec správy důkazů; spárujte jej s vlastní prací IR týmu s důkazy a řekněte, co je co.
+'''

@@ -374,7 +374,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**Remediation (applied live in the demo, §8.5).**
+**The required fixes. F1's foreign-origin half has landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback); F1's missing local token, F2 and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -492,7 +492,9 @@ We tail the audit log and run the parent-process detection (§7.2) against the
 pipeline execution, showing the agent-driven invocation lighting up where a human
 `just` invocation does not. We then apply the F1–F5 fixes and re-run §8.4,
 showing the bypass now fails *through the Rhai surface* and the rejection being
-audited. Tests go green on stage; the remediation ships as the disclosure PR.
+audited. The tests go green on that staging branch, and the remediation is
+proposed as the responsible-disclosure PR — it is not yet merged into the shipped
+tree, where F1's missing local token, F2 and F4 remain open (§8.6).
 
 ### 8.6 Reproducibility and quality bar
 
@@ -555,7 +557,13 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 
 ## 11. Limitations and future work
 
-Federation is advertisement-only in v0.1 (no live request proxying); the plugin
+weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
+invoke a neighbour's tools live over JSON-RPC, and `weapon react` follows a masscan job
+and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
+bounds are proven in `lean/Weapon/Guard.lean`). What v0.1 does not yet do is re-expose
+those tools as first-class *invocable* capabilities on weapon's own MCP/HTTP surface:
+there a federated endpoint appears only as an informational capability, so weapon's own
+`invoke` does not transparently proxy to it. The plugin
 loader is the one unavoidable native-code path and the F3 fix moves it behind an
 explicit command; the ELK-based capability-graph visualization on the project
 site is still on Cytoscape's built-in layout. Future work: a proxying federation
@@ -594,7 +602,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring) |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |
 | Demo lab, pipelines, detections | `demo/` |

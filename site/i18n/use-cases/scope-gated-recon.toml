@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "recon"
+audience = "red-team"
+status = "partial"
+capabilities = []
+applications = ["authorized-external-pentest"]
+
+title = { en = "Run port discovery that cannot leave the scope", cs = "Spustit skenování portů, které nemůže opustit rozsah" }
+about = { en = "A red-team port sweep that strays outside the signed ranges is a breach of the engagement. weapon binds every emitting scan to a scope permit the type system enforces — and is exact about which part of the pipeline it actually controls.", cs = "Red-team sken portů, který vybočí z podepsaných rozsahů, je porušení zakázky. weapon váže každý vysílající sken na scope permit, který vynucuje typový systém — a je přesný v tom, kterou část pipeline skutečně ovládá." }
+
+[situation]
+en = '''
+You have a signed external engagement: a set of CIDR ranges [@cidr], a packet-rate ceiling, a deadline, and a nonce that ties the authorization to this job. You want masscan-class port discovery — fast, broad network service discovery [@t1046] — but the whole value of "authorized" collapses if one packet reaches an address outside the signed ranges. The ceiling and the deadline are contract terms, not suggestions, and a stray packet is the kind of thing a client's counsel asks you to disprove.
+'''
+cs = '''
+Máte podepsanou externí zakázku: sadu rozsahů CIDR [@cidr], strop rychlosti paketů, termín a nonce, který váže autorizaci na tuto práci. Chcete skenování portů třídy masscan — rychlé, široké objevování síťových služeb [@t1046] — ale celá hodnota slova „autorizovaný" se hroutí, pokud jeden paket dosáhne adresy mimo podepsané rozsahy. Strop a termín jsou smluvní podmínky, ne návrhy, a zbloudilý paket je přesně to, co vás právní zástupce klienta požádá vyvrátit.
+'''
+
+[outcome]
+en = '''
+weapon gates the emitting path with a scope permit. [Scoped recon](topic:scoped-recon) requires an [`EgressPermit`](src:crates/weapon-core/src/egress.rs) whose single constructor checks the resolved targets against the ranges, the rate budget, the deadline and the nonce before any emission is built; out-of-scope targets are refused, not clamped. The refusals are theorems in [Lean 4](topic:proofs-and-measurements) [@lean4], over the same decision function the code runs, so "it stayed in scope" is a property of the type, not a habit of the operator.
+'''
+cs = '''
+weapon hlídá vysílající cestu scope permitem. [Scoped recon](topic:scoped-recon) vyžaduje [`EgressPermit`](src:crates/weapon-core/src/egress.rs), jehož jediný konstruktor zkontroluje rozřešené cíle proti rozsahům, rozpočtu rychlosti, termínu a nonce, než se postaví jakákoli emise; cíle mimo rozsah jsou odmítnuty, ne ořezány. Odmítnutí jsou věty v [Leanu 4](topic:proofs-and-measurements) [@lean4], nad toutéž rozhodovací funkcí, kterou kód spouští, takže „zůstalo to v rozsahu" je vlastnost typu, ne zvyk operátora.
+'''
+
+[boundary]
+en = '''
+Be exact about what weapon calls and what it proves. weapon calls the [masscan MCP server](src:crates/weapon-core/src/masscan.rs) [@masscan] live — `weapon call masscan masscan_scan_*` goes over a tested [JSON-RPC MCP client](src:crates/weapon-core/src/remote.rs) — and the masscan server runs the scan inside the operator's scope. weapon's own guarantee is narrower and stronger: its [egress chokepoint](src:crates/weapon-core/src/egress.rs) gates weapon's own emit path, Lean-proven, so it is not a capture of what masscan put on the wire. What is **not** yet shipped is only this: a neighbour's tools are not re-exposed as first-class invocable capabilities on weapon's own surface — a [federated endpoint](src:crates/weapon-core/src/federation.rs) appears there as an informational capability, so weapon's own `invoke` does not transparently proxy to it. The claim you defend is "weapon's emit path refuses out-of-scope targets by construction, and the federated call to masscan is live and audited", not "weapon observed every packet".
+'''
+cs = '''
+Buďte přesní v tom, co weapon volá a co dokazuje. weapon volá [MCP server masscan](src:crates/weapon-core/src/masscan.rs) [@masscan] živě — `weapon call masscan masscan_scan_*` jde přes testovaný [JSON-RPC MCP klient](src:crates/weapon-core/src/remote.rs) — a server masscan spustí sken uvnitř rozsahu operátora. Vlastní záruka weaponu je užší a silnější: jeho [egress chokepoint](src:crates/weapon-core/src/egress.rs) hlídá vlastní cestu emise weaponu, dokázanou v Leanu, takže to není zachycení toho, co masscan poslal po drátě. Co **zatím** není dodané, je jen tohle: schopnosti souseda nejsou znovu vystaveny jako prvotřídní volatelné schopnosti na vlastním povrchu weaponu — [federovaný endpoint](src:crates/weapon-core/src/federation.rs) se tam objeví jako informační schopnost, takže vlastní `invoke` weaponu k němu transparentně neproxuje. Tvrzení, které obhájíte, zní „cesta emise weaponu odmítá cíle mimo rozsah konstrukcí a federované volání masscanu je živé a auditované", ne „weapon pozoroval každý paket".
+'''
+
+[abstract]
+en = '''
+Fast port discovery is the loudest, most scope-sensitive thing a red team does: a misconfigured range or a fat-fingered CIDR [@cidr] and packets land where no one signed for them. weapon moves scope adherence off the operator's discipline and onto the type system. An emitting scan cannot be built without a permit, and the permit's only constructor runs the full check — ranges, rate, deadline, nonce — on the resolved targets. The refusals are proven in [Lean](topic:proofs-and-measurements). weapon then calls the masscan server live over its MCP client, and the masscan server runs the scan; the honest scope of weapon's own proof is its emit path, and the one piece [federation](topic:mcp-federation) has not shipped — re-exposing a neighbour's tools as invocable on weapon's own surface — is the line this page draws.
+'''
+cs = '''
+Rychlé skenování portů je to nejhlučnější a na rozsah nejcitlivější, co red team dělá: špatně nastavený rozsah nebo překlepnutý CIDR [@cidr] a pakety přistanou tam, kam nikdo nepodepsal. weapon přesouvá dodržení rozsahu z disciplíny operátora na typový systém. Vysílající sken nelze sestavit bez permitu a jediný konstruktor permitu provede celou kontrolu — rozsahy, rychlost, termín, nonce — nad rozřešenými cíli. Odmítnutí jsou dokázaná v [Leanu](topic:proofs-and-measurements). weapon pak volá server masscan živě přes svůj MCP klient a server masscan sken spustí; poctivý rozsah vlastního důkazu weaponu je jeho cesta emise a ten jeden kus, který [federace](topic:mcp-federation) nedodala — znovu vystavit schopnosti souseda jako volatelné na vlastním povrchu weaponu — je čára, kterou tato stránka vede.
+'''
+
+[[sections]]
+id = "four-constraints"
+title = { en = "Scope is four constraints, checked together", cs = "Rozsah jsou čtyři omezení, kontrolovaná společně" }
+[sections.text]
+en = '''
+An authorization is not just a target list. It is the ranges, a rate ceiling that keeps the sweep from looking like an attack, a deadline after which consent lapses, and a nonce that binds the grant to this engagement so an old permit cannot be replayed. [Scoped recon](topic:scoped-recon) checks all four in one place against the targets the scanner will actually send [@cidr], because a check on upstream-claimed targets is a confused deputy waiting to happen [@saltzer].
+'''
+cs = '''
+Autorizace není jen seznam cílů. Jsou to rozsahy, strop rychlosti, který brání tomu, aby sken vypadal jako útok, termín, po kterém souhlas vyprší, a nonce, který váže udělení na tuto zakázku, aby starý permit nešlo přehrát. [Scoped recon](topic:scoped-recon) kontroluje všechny čtyři na jednom místě proti cílům, které skener skutečně odešle [@cidr], protože kontrola nad cíli tvrzenými výše v řetězci je confused deputy čekající, až se stane [@saltzer].
+'''
+
+[[sections]]
+id = "proven-refusal"
+title = { en = "Proven refusal, not careful operation", cs = "Dokázané odmítnutí, ne opatrný provoz" }
+[sections.text]
+en = '''
+The [egress permit](src:crates/weapon-core/src/egress.rs) has a single constructor; there is no other way to obtain one, and the emitting function demands it. The [Lean file](src:lean/Weapon/Egress.lean) proves each refusal independently — out-of-scope target, exceeded rate, passed deadline, replayed nonce, empty set — over the decision function the running code calls [@lean4]. So the argument you hand a client is structural: the emit path could not have sent an out-of-scope packet, because the permit that authorizes emission cannot be constructed off the checked path.
+'''
+cs = '''
+[Egress permit](src:crates/weapon-core/src/egress.rs) má jediný konstruktor; jiná cesta, jak ho získat, neexistuje, a vysílající funkce ho vyžaduje. [Soubor v Leanu](src:lean/Weapon/Egress.lean) dokazuje každé odmítnutí zvlášť — cíl mimo rozsah, překročená rychlost, uplynulý termín, přehraný nonce, prázdná množina — nad rozhodovací funkcí, kterou běžící kód volá [@lean4]. Argument, který předáte klientovi, je tedy strukturální: cesta emise nemohla odeslat paket mimo rozsah, protože permit, který emisi autorizuje, nelze sestavit mimo kontrolovanou cestu.
+'''
+
+[[sections]]
+id = "weapon-stops-masscan-starts"
+title = { en = "Where weapon stops and masscan starts", cs = "Kde weapon končí a masscan začíná" }
+[sections.text]
+en = '''
+weapon drives the scan by calling the [masscan endpoint](src:crates/weapon-core/src/masscan.rs) live [@masscan]; the masscan server performs the network service discovery [@t1046] and enforces scope on its side, while weapon's Lean-proven egress permit gates weapon's own emit path. The seam [federation](topic:mcp-federation) has not closed is re-exposure: a neighbour's tools are reachable through `weapon call`, not yet as first-class capabilities that weapon's own `invoke` proxies. For the engagement record, combine weapon's permit evidence and audit entries with masscan's own job output, and attribute each precisely rather than letting one tool's guarantee cover the other's work.
+'''
+cs = '''
+weapon řídí sken tím, že volá [endpoint masscanu](src:crates/weapon-core/src/masscan.rs) živě [@masscan]; server masscan provádí objevování síťových služeb [@t1046] a vynucuje rozsah na své straně, zatímco egress permit weaponu dokázaný v Leanu hlídá vlastní cestu emise weaponu. Šev, který [federace](topic:mcp-federation) nezavřela, je znovuvystavení: schopnosti souseda jsou dosažitelné přes `weapon call`, zatím ne jako prvotřídní schopnosti, které proxuje vlastní `invoke` weaponu. Do záznamu o zakázce zkombinujte důkaz permitu weaponu a auditní záznamy s vlastním výstupem úlohy masscanu a každé přesně přiřaďte, místo abyste nechali záruku jednoho nástroje pokrývat práci druhého.
+'''

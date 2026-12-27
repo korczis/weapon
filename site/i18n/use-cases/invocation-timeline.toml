@@ -1,0 +1,78 @@
+# Use-case content. Grammar matches topics: every text is {en, cs};
+# cite references.toml by key; link a topic by its id;
+# link a source file by its path. boundary is REQUIRED and states
+# plainly what weapon does and does not do here.
+
+category = "triage"
+audience = "dfir"
+status = "partial"
+capabilities = []
+applications = ["authorized-compromise-assessment"]
+
+title = { en = "Build an invocation timeline for the report", cs = "Sestavit časovou osu volání pro zprávu" }
+about = { en = "An incident report needs a record of what the broker did and when. weapon writes an append-only invocation log — and this page is exact about what that log is and the two ways it falls short of a chain of custody.", cs = "Zpráva o incidentu potřebuje záznam toho, co broker udělal a kdy. weapon píše log volání pouze pro připojení — a tato stránka je přesná v tom, co ten log je a ve dvou věcech, kterými nedosahuje na řetězec správy důkazů." }
+
+[situation]
+en = '''
+Your incident report needs a timeline: what was invoked on this host, in what order, when. A reviewer, a client's counsel, possibly a court will read it, so each line must be something you can stand behind. The failure mode is a timeline that looks authoritative but is silently incomplete or silently mutable — a record that implies more rigour than it has.
+'''
+cs = '''
+Vaše zpráva o incidentu potřebuje časovou osu: co bylo na tomto hostiteli zavoláno, v jakém pořadí, kdy. Přečte si ji posuzovatel, právní zástupce klienta, možná soud, takže každý řádek musí být něco, za čím si stojíte. Chybový režim je časová osa, která vypadá autoritativně, ale je potichu neúplná nebo potichu měnitelná — záznam, který naznačuje víc přísnosti, než má.
+'''
+
+[outcome]
+en = '''
+Every capability weapon brokers is written to an [append-only audit log](topic:audit-log) as one [JSON line](src:crates/weapon-core/src/audit.rs) per invocation [@jsonl]: the capability, its arguments, a timestamp, the outcome. The log is ordered and append-structured, so reconstructing the sequence of brokered actions is a straight read, and the format is trivially diffable and greppable for the report's appendix.
+'''
+cs = '''
+Každá schopnost, kterou weapon zprostředkuje, se zapíše do [auditního logu pouze pro připojení](topic:audit-log) jako jeden [řádek JSON](src:crates/weapon-core/src/audit.rs) na volání [@jsonl]: schopnost, její argumenty, časové razítko, výsledek. Log je uspořádaný a strukturovaný pro připojování, takže rekonstrukce sledu zprostředkovaných akcí je přímé čtení, a formát se dá triviálně diffovat a grepovat do přílohy zprávy.
+'''
+
+[boundary]
+en = '''
+Call it what it is: a log of actions taken, not a chain of custody. Two gaps keep it from being tamper-evident evidence. First, it records invocations that ran, not attempts that were refused (paper finding F5) — a blocked call leaves no line, so the log cannot prove what someone tried and failed to do. Second, a failed write to the log is not fatal; the work proceeds, so a gap in the log does not stop the action it should have recorded. A real chain of custody fails closed and is cryptographically tamper-evident [@schneier]; this is neither yet. State the timeline as a record of brokered actions, dated and append-only, and do not let it borrow the authority of evidence it has not earned [@saltzer].
+'''
+cs = '''
+Říkejte tomu, co to je: log provedených akcí, ne řetězec správy důkazů. Dvě mezery mu brání být proti neoprávněné změně odolným důkazem. Zaprvé zaznamenává volání, která proběhla, ne pokusy, které byly odmítnuty (nález F5 v paperu) — blokované volání nezanechá řádek, takže log nedokáže prokázat, co se někdo pokusil udělat a neuspěl. Zadruhé neúspěšný zápis do logu není fatální; práce pokračuje, takže mezera v logu nezastaví akci, kterou měla zaznamenat. Skutečný řetězec správy důkazů selhává uzavřením a je kryptograficky odolný proti neoprávněné změně [@schneier]; tohle zatím není ani jedno. Uveďte časovou osu jako záznam zprostředkovaných akcí, datovaný a pouze pro připojení, a nenechte ho půjčovat si autoritu důkazu, kterou si nezasloužil [@saltzer].
+'''
+
+[abstract]
+en = '''
+A timeline is the spine of an incident report, and its credibility rests entirely on what each line can be trusted to mean. weapon produces a timeline of the actions it brokered: an [append-only log](topic:audit-log), one JSON object per invocation, ordered and dated [@jsonl]. That is genuinely useful and genuinely limited, and the limits are the point of this page. The log sees successes, not refusals, and tolerates its own write failures, so it is a record of what happened through weapon, not a fail-closed, tamper-evident chain of custody [@schneier]. An honest report says which it is.
+'''
+cs = '''
+Časová osa je páteří zprávy o incidentu a její věrohodnost stojí zcela na tom, čemu lze u každého řádku věřit, že to znamená. weapon vytváří časovou osu akcí, které zprostředkoval: [log pouze pro připojení](topic:audit-log), jeden objekt JSON na volání, uspořádaný a datovaný [@jsonl]. To je opravdu užitečné a opravdu omezené, a ta omezení jsou smyslem této stránky. Log vidí úspěchy, ne odmítnutí, a toleruje vlastní selhání zápisu, takže je záznamem toho, co se stalo skrze weapon, ne řetězcem správy důkazů, který selhává uzavřením a je odolný proti neoprávněné změně [@schneier]. Poctivá zpráva řekne, co z toho je.
+'''
+
+[[sections]]
+id = "what-it-records"
+title = { en = "What the log records", cs = "Co log zaznamenává" }
+[sections.text]
+en = '''
+Each brokered invocation appends one line to the [audit log](topic:audit-log): a timestamp, the capability name, the arguments, the result. The [writer](src:crates/weapon-core/src/audit.rs) only appends, never rewrites, so order is preserved and a reader reconstructs the sequence without trusting an index. The JSON Lines format [@jsonl] means each record stands alone and the file is read, filtered and diffed with ordinary tools — the qualities a report's appendix wants, and the reason the format was chosen over a database that would hide its own edits.
+'''
+cs = '''
+Každé zprostředkované volání připojí jeden řádek do [auditního logu](topic:audit-log): časové razítko, jméno schopnosti, argumenty, výsledek. [Zapisovač](src:crates/weapon-core/src/audit.rs) jen připojuje, nikdy nepřepisuje, takže pořadí je zachováno a čtenář zrekonstruuje sled, aniž by věřil nějakému indexu. Formát JSON Lines [@jsonl] znamená, že každý záznam stojí sám o sobě a soubor se čte, filtruje a diffuje běžnými nástroji — vlastnosti, které příloha zprávy chce, a důvod, proč byl formát zvolen před databází, jež by své vlastní úpravy skryla.
+'''
+
+[[sections]]
+id = "timeline-not-evidence"
+title = { en = "Why it is a timeline, not evidence", cs = "Proč je to časová osa, ne důkaz" }
+[sections.text]
+en = '''
+Two properties separate a log from a chain of custody. A chain of custody is complete — it records the refused as well as the done — and tamper-evident, so a later edit is detectable [@schneier]. weapon's log is neither. A refused invocation writes nothing (finding F5), so absence in the log is not proof of absence in fact. And because a write failure is swallowed rather than fatal, the log can have holes it does not announce. These are design gaps named in the self-audit, not accidents of this host, and they bound exactly what the timeline can carry in a report.
+'''
+cs = '''
+Log od řetězce správy důkazů oddělují dvě vlastnosti. Řetězec správy důkazů je úplný — zaznamenává odmítnuté stejně jako provedené — a odolný proti neoprávněné změně, takže pozdější úpravu lze zjistit [@schneier]. Log weaponu není ani jedno. Odmítnuté volání nezapíše nic (nález F5), takže nepřítomnost v logu není důkazem nepřítomnosti ve skutečnosti. A protože je selhání zápisu spolknuto místo fatální, může mít log díry, které neohlásí. To jsou návrhové mezery pojmenované v self-auditu, ne nehody tohoto hostitele, a vymezují přesně to, co časová osa ve zprávě unese.
+'''
+
+[[sections]]
+id = "cite-it-honestly"
+title = { en = "How to cite it honestly", cs = "Jak ho poctivě citovat" }
+[sections.text]
+en = '''
+Present the log for what it demonstrably is: an append-only, dated record of the invocations weapon brokered, reproducible from the file itself. Do not present it as the complete set of attempts, and do not claim it is tamper-evident. Where the report needs those properties, say they are tracked and not yet shipped (F5), and lean the stronger parts of your argument on controls that are proven — the egress permit and the exec-gate theorem live in [Lean](topic:proofs-and-measurements), the audit log does not [@saltzer]. The discipline is the register's: state the limit beside the claim.
+'''
+cs = '''
+Předkládejte log jako to, čím prokazatelně je: záznam volání, která weapon zprostředkoval, pouze pro připojení, datovaný a reprodukovatelný ze souboru samotného. Nepředkládejte ho jako úplnou množinu pokusů a netvrďte, že je odolný proti neoprávněné změně. Kde zpráva tyto vlastnosti potřebuje, řekněte, že jsou sledované a zatím nedodané (F5), a silnější části svého argumentu opřete o kontroly, které jsou dokázané — egress permit a věta o bráně exec žijí v [Leanu](topic:proofs-and-measurements), auditní log ne [@saltzer]. Disciplína je disciplínou registru: uveďte mez vedle tvrzení.
+'''

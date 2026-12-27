@@ -1,0 +1,87 @@
+# Editorial register
+
+The voice every weapon surface is written in: the site, this paper, the READMEs, the
+use-cases and the applications. It is a gate, not a preference — a line that breaks it is a
+defect, the same as a failing test. It exists because the reader is not a hobbyist. They are an
+operator, a responder, a defender or an assurance reviewer, often arriving from a bad day — a
+breach, ransomware, extortion, a compromised internal system — and they can tell in one sentence
+whether the author has stood where they stand. Gravity is the credibility signal. We earn it by
+naming the failure and proving the control, never by adjectives.
+
+## The through-line
+
+**Name the failure. Prove the control. State the limit.** Every claim on every surface is one of
+those three moves. A claim that is none of them is cut.
+
+## Rules
+
+1. **State the mechanism, not the mood.** What it does and what it refuses — not "powerful",
+   "robust", "enterprise-grade", "comprehensive". A claim with a Lean file path behind it
+   outranks ten adjectives.
+2. **Name the failure plainly.** breach, compromise, bypass, blast radius, lateral movement,
+   dwell time, exfiltration, confused deputy. Not "incident", "situation", "challenge",
+   "journey". The true name reads hard, and that is the point.
+3. **Prove or qualify — never assert bare.** Every security claim is either linked to its proof,
+   test or source, or marked plainly as not yet done ("in progress", "tracked", "advertisement
+   only in v0.1"). An honest "not yet" is more credible than a confident "yes". This is the
+   paper's own method (§6, §7.4); it is the house style everywhere.
+4. **State the limit beside the claim.** A refused `exec` is not logged yet. The `sh()` token is
+   compared by presence, not value, and that is tested, not proven. Federation lists endpoints;
+   it does not call them yet. Say so in the same breath as the capability, not in a footnote.
+5. **Short declaratives, verb first.** "Discovery parses. It never executes." One idea per
+   sentence. The period does the work an exclamation mark pretends to.
+6. **Second person for consequence, third for mechanism.** "What an adversary who can read your
+   workspace already has" (them) vs. "the permit's single constructor grants only when the check
+   has run" (the system). The tool has no feelings; do not narrate them.
+7. **Numbers are load-bearing and dated.** "five classes of latent abuse", "seven MCP tools".
+   Never "comprehensive". A figure derived from the build is cited; a figure typed by hand is a
+   defect. Do not claim a coverage number as reached if the gate has not reached it.
+8. **Ethics is a boundary, not an apology.** "Authorized systems only. `exec` ships off,
+   token-gated, scoped." Flat and final. No hand-wringing paragraph, no disclaimer wall.
+9. **Lead with the adversarial reading where it is true.** "Your `justfile` is a pre-authored
+   map of lateral movement." Reframe the familiar as the threat. Use it where it is accurate,
+   not for effect.
+10. **Every hard term links to its page.** egress chokepoint, exec gate, `EgressPermit`, ATT&CK
+    T1059. Plain-naming only works when the hard word is one click from its definition.
+
+## Ban list (kill on sight)
+
+- Superlatives and hype: awesome, powerful, robust, magic, effortless, seamless, delightful,
+  supercharge, unleash, level up, next-gen, military-grade, enterprise-grade, unstoppable.
+- Reassurance theatre: "don't worry", "peace of mind", "simply", "just", "easy", "no setup
+  needed", "one click". Minimizing language around security reads as a red flag to this reader.
+- Toy framing: a cozy/personal "your dev workspace", friendly tile verbs ("Explore!", "Play",
+  "Try", "Discover magic"), mascots, emoji, exclamation marks, gradient hero blobs for their own
+  sake, hacker-cosplay (skulls, terminal-green, "pwn").
+- Hollywood: the lone-genius hacker, the dramatic countdown. The real adversary model is "a
+  capable system that acts faster than people can supervise it and mistakes probability for
+  proof" (§5.2). Economics change; the exploit does not.
+- Hedge-stacking: "might possibly help you potentially".
+
+## Claims you may not make
+
+These would be fabrication or overclaim. weapon is a capability broker and a research artifact,
+not a service.
+
+- A breach-response, containment, decryption, forensic-acquisition or SOC service. weapon does
+  **discovery, gated invocation, an audit log, federation (masscan recon) and Rhai composition**.
+  It does **not** acquire evidence, contain, remediate or decrypt. A use-case that touches a live
+  incident must say which step weapon does and which it does not.
+- A shipped detection/SIEM rule pack. The detections and the ATT&CK map are the paper's content
+  and the demo's step — a method and a demonstration, not a product feature.
+- Live federated tool-calling. Federation is advertisement-only in v0.1: it lists endpoints, it
+  does not proxy their calls yet.
+- Enforced authorization everywhere, `danger` triage, a fail-closed tamper-evident audit, a kill
+  switch — these are the open self-audit findings (F1, F2, F4, F5), named as such.
+- Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
+  nothing in the repository measures.
+
+## A worked rewrite
+
+Before: "A CEH & purple-team toolkit for your dev workspace. Safe by default! 🔒"
+
+After: "Your developer workspace is an attack surface. weapon indexes every capability on it —
+the recipes, binaries and scripts your team wrote — and puts the controls that bound their use on
+the execution path: the exec gate and the egress chokepoint, proven in Lean 4 and tested against
+their own bypass. 'Safe by default' decays when it lives in prose; here it is in code, and we
+name the five places it is not done yet."
