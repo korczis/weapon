@@ -21,21 +21,49 @@ const PACE: usize = 200;
 
 /// Required keys of a use case.
 const USE_CASE_KEYS: [&str; 11] = [
-    "title", "about", "abstract", "situation", "outcome", "boundary", "sections", "status",
-    "category", "audience", "applications",
+    "title",
+    "about",
+    "abstract",
+    "situation",
+    "outcome",
+    "boundary",
+    "sections",
+    "status",
+    "category",
+    "audience",
+    "applications",
 ];
 /// Required keys of an application.
 const APPLICATION_KEYS: [&str; 9] = [
-    "title", "about", "abstract", "context", "fits", "does_not_fit", "sections", "status",
+    "title",
+    "about",
+    "abstract",
+    "context",
+    "fits",
+    "does_not_fit",
+    "sections",
+    "status",
     "use_cases",
 ];
 /// The prose blocks a reader reads; the ones an entity does not have are skipped.
 const BLOCKS: [&str; 7] = [
-    "abstract", "situation", "context", "fits", "does_not_fit", "outcome", "boundary",
+    "abstract",
+    "situation",
+    "context",
+    "fits",
+    "does_not_fit",
+    "outcome",
+    "boundary",
 ];
 /// The blocks the renderer turns marks into links inside, besides each section's text.
 const RENDERED: [&str; 7] = [
-    "abstract", "situation", "outcome", "boundary", "context", "fits", "does_not_fit",
+    "abstract",
+    "situation",
+    "outcome",
+    "boundary",
+    "context",
+    "fits",
+    "does_not_fit",
 ];
 
 /// Every use case and application by its id, and the works they may cite.
@@ -117,8 +145,22 @@ impl Cases {
         for (id, words) in &self.applications {
             self.one(id, words, &APPLICATION_KEYS, topics, &mut out);
         }
-        self.linked("use case", &self.use_cases, "applications", &self.applications, "use_cases", &mut out);
-        self.linked("application", &self.applications, "use_cases", &self.use_cases, "applications", &mut out);
+        self.linked(
+            "use case",
+            &self.use_cases,
+            "applications",
+            &self.applications,
+            "use_cases",
+            &mut out,
+        );
+        self.linked(
+            "application",
+            &self.applications,
+            "use_cases",
+            &self.use_cases,
+            "applications",
+            &mut out,
+        );
         out
     }
 
@@ -199,12 +241,26 @@ impl Cases {
         url: impl Fn(&str) -> String,
     ) -> (Vec<Value>, Vec<Value>) {
         let uc = self.render(
-            lang, "use-cases", &self.use_cases, "applications", "applications",
-            &self.applications, topics, commit, &url,
+            lang,
+            "use-cases",
+            &self.use_cases,
+            "applications",
+            "applications",
+            &self.applications,
+            topics,
+            commit,
+            &url,
         );
         let app = self.render(
-            lang, "applications", &self.applications, "use_cases", "use-cases",
-            &self.use_cases, topics, commit, &url,
+            lang,
+            "applications",
+            &self.applications,
+            "use_cases",
+            "use-cases",
+            &self.use_cases,
+            topics,
+            commit,
+            &url,
         );
         (uc, app)
     }
@@ -240,7 +296,8 @@ impl Cases {
                     }
                     for (i, mark) in cited.iter().enumerate() {
                         let n = i + 1;
-                        text = text.replace(&format!("[@{mark}]"), &format!("[\\[{n}\\]](#ref-{n})"));
+                        text =
+                            text.replace(&format!("[@{mark}]"), &format!("[\\[{n}\\]](#ref-{n})"));
                     }
                     json!(text)
                 };
@@ -354,11 +411,17 @@ mod tests {
     fn a_missing_block_a_bad_status_and_a_broken_cross_ref_are_refused() {
         // boundary dropped, status unknown, applications names one that does not exist.
         let bad = use_case("\"ghost\"", "").replace("status = \"partial\"", "status = \"nope\"");
-        let bad = bad.replace("[boundary]\nen = \"It does recon only.\"\ncs = \"Jen recon.\"\n", "");
+        let bad = bad.replace(
+            "[boundary]\nen = \"It does recon only.\"\ncs = \"Jen recon.\"\n",
+            "",
+        );
         let said = load(WORKS, &topics(), &[("prove".into(), bad)], &[]).unwrap_err();
         assert!(said.contains("prove: no boundary"), "{said}");
         assert!(said.contains("status `nope`"), "{said}");
-        assert!(said.contains("names applications `ghost`, which does not exist"), "{said}");
+        assert!(
+            said.contains("names applications `ghost`, which does not exist"),
+            "{said}"
+        );
     }
 
     #[test]
@@ -367,7 +430,10 @@ mod tests {
         let ucs = [("prove".to_string(), use_case("\"pentest\"", ""))];
         let apps = [("pentest".to_string(), application(""))];
         let said = load(WORKS, &topics(), &ucs, &apps).unwrap_err();
-        assert!(said.contains("`pentest` does not name it back in use_cases"), "{said}");
+        assert!(
+            said.contains("`pentest` does not name it back in use_cases"),
+            "{said}"
+        );
         // An unknown topic and an unknown work.
         let uc = use_case("\"pentest\"", "")
             .replace("topic:scoped-recon", "topic:ghost")
@@ -375,7 +441,10 @@ mod tests {
         let apps = [("pentest".to_string(), application("\"prove\""))];
         let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
         assert!(said.contains("ghost is no known work or topic"), "{said}");
-        assert!(said.contains("ghostwork is no known work or topic"), "{said}");
+        assert!(
+            said.contains("ghostwork is no known work or topic"),
+            "{said}"
+        );
     }
 
     #[test]

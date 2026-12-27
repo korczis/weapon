@@ -6,9 +6,28 @@ use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
 const RAW: [&str; 22] = [
-    "gone", "href", "id", "code", "kind", "to", "scans", "limits", "optional", "topic", "lab",
-    "preset", "sources", "formula", "work", "by", "status", "category", "audience",
-    "capabilities", "applications", "use_cases",
+    "gone",
+    "href",
+    "id",
+    "code",
+    "kind",
+    "to",
+    "scans",
+    "limits",
+    "optional",
+    "topic",
+    "lab",
+    "preset",
+    "sources",
+    "formula",
+    "work",
+    "by",
+    "status",
+    "category",
+    "audience",
+    "capabilities",
+    "applications",
+    "use_cases",
 ];
 /// A term that is the same in both languages is a name, not a sentence.
 const SAME_MAX_WORDS: usize = 4;

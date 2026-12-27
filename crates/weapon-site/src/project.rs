@@ -53,8 +53,20 @@ pub fn files(
         ));
         out.extend(site.pages(&entries, &kinds));
         out.extend(site.topic_pages(&told));
-        out.extend(site.case_pages("use-cases", "usecases", "use-cases.html", "use-case.html", &use_cases));
-        out.extend(site.case_pages("applications", "applications", "applications.html", "application.html", &applications));
+        out.extend(site.case_pages(
+            "use-cases",
+            "usecases",
+            "use-cases.html",
+            "use-case.html",
+            &use_cases,
+        ));
+        out.extend(site.case_pages(
+            "applications",
+            "applications",
+            "applications.html",
+            "application.html",
+            &applications,
+        ));
         out.push((
             format!("static/data/search.{lang}.json"),
             site.search(&entries, &kinds, &told, &use_cases, &applications),
@@ -170,8 +182,14 @@ impl Lang<'_> {
     }
 
     /// What every template of this language reads.
-    fn shared(&self, entries: &[Value], kinds: &[Value], topics: &[Value],
-              use_cases: &[Value], applications: &[Value]) -> String {
+    fn shared(
+        &self,
+        entries: &[Value],
+        kinds: &[Value],
+        topics: &[Value],
+        use_cases: &[Value],
+        applications: &[Value],
+    ) -> String {
         let mut all = self.words.clone();
         self.links(&mut all);
         all["lang"] = json!(self.lang);
@@ -183,8 +201,10 @@ impl Lang<'_> {
         all["applications_url"] = json!(self.url("applications/"));
         let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
         all["topics_list"] = topics.iter().map(short).collect();
-        let brief = |e: &Value| json!({ "title": e["title"], "about": e["about"], "url": e["url"],
-            "status": e["status"], "category": e["category"], "audience": e["audience"] });
+        let brief = |e: &Value| {
+            json!({ "title": e["title"], "about": e["about"], "url": e["url"],
+            "status": e["status"], "category": e["category"], "audience": e["audience"] })
+        };
         all["use_cases_list"] = use_cases.iter().map(&brief).collect();
         all["applications_list"] = applications.iter().map(&brief).collect();
         all["repo"] = json!(REPO);
@@ -540,8 +560,14 @@ impl Lang<'_> {
         ])
     }
 
-    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value],
-              use_cases: &[Value], applications: &[Value]) -> String {
+    fn search(
+        &self,
+        entries: &[Value],
+        kinds: &[Value],
+        topics: &[Value],
+        use_cases: &[Value],
+        applications: &[Value],
+    ) -> String {
         let nav = self.words["nav"].as_array().into_iter().flatten();
         let mut rows: Vec<Value> = nav
             .map(|n| {
@@ -572,8 +598,13 @@ impl Lang<'_> {
         json!(rows).to_string()
     }
 
-    fn llms(&self, entries: &[Value], topics: &[Value],
-            use_cases: &[Value], applications: &[Value]) -> String {
+    fn llms(
+        &self,
+        entries: &[Value],
+        topics: &[Value],
+        use_cases: &[Value],
+        applications: &[Value],
+    ) -> String {
         let mut out = format!(
             "\n## {}\n\n> {}\n\n{}\n\n",
             self.word("ui", "lang_name"),
@@ -687,13 +718,23 @@ mod tests {
         let about = "weapon indexes the capabilities a host already carries and models their use \
                      without ever running one to classify it, and records the surface as dated \
                      evidence bounded by a scope the operator can prove before anything runs";
-        assert!(about.chars().count() > 170, "fixture must exceed the window");
+        assert!(
+            about.chars().count() > 170,
+            "fixture must exceed the window"
+        );
         let got = summary(about);
         assert!(got.ends_with('…'), "{got}");
-        assert!((50..=170).contains(&got.chars().count()), "{}", got.chars().count());
+        assert!(
+            (50..=170).contains(&got.chars().count()),
+            "{}",
+            got.chars().count()
+        );
         // The ellipsis follows a whole word: drop it and the rest is a prefix of the original.
         let body = got.trim_end_matches('…');
-        assert!(about.starts_with(body), "cut must fall on a word boundary: {got}");
+        assert!(
+            about.starts_with(body),
+            "cut must fall on a word boundary: {got}"
+        );
         assert!(!body.ends_with(' '), "{got}");
     }
 
