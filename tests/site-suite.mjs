@@ -429,6 +429,40 @@ async function api(browser, l, env) {
   return ops.length;
 }
 
+/** A click that lands while the graph is being laid out: the figure gives the screen back and is asked
+    to fill it again. The first drawing takes two layouts and the second one, so without an order the
+    first would end last and leave a small graph in the full frame. Nothing is delayed. */
+async function overtaken(page) {
+  const { layouts, full, height } = await page.evaluate(async () => {
+    const button = document.querySelector('.figure [data-maximize]');
+    const { ELK, weaponGraph } = window;
+    const { render } = weaponGraph;
+    let asked = 0;
+    window.ELK = class extends ELK {
+      layout(graph) {
+        asked += 1;
+        if (asked === 1) button.click();
+        return super.layout(graph);
+      }
+    };
+    await new Promise((done) => {
+      let ended = 0;
+      weaponGraph.render = async (...all) => {
+        await render(...all);
+        ended += 1;
+        if (ended === 2) done();
+      };
+      button.click();
+    });
+    Object.assign(window, { ELK });
+    Object.assign(weaponGraph, { render });
+    return { layouts: asked, full: button.getAttribute('aria-pressed'),
+      height: document.querySelector('.figure [x-ref="box"]').style.height };
+  });
+  assert.equal(layouts, 3, 'the two drawings no longer differ in length, so this proves nothing');
+  assert.deepEqual({ full, height }, { full: 'true', height: '' }, 'an overtaken drawing replaced the newer one');
+}
+
 /** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
     figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
 async function papers(browser, l, env) {
@@ -457,9 +491,13 @@ async function papers(browser, l, env) {
     await accessible(page, url);
   }
   // The figure fills the screen and gives it back on Escape.
+  await page.locator('.figure [x-ref="box"]').first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('.figure [x-ref="box"]').style.height);
   await page.locator('[data-maximize]').first().click();
   await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'true');
   await page.waitForFunction(() => document.querySelector('.figure [x-ref="box"]').getBoundingClientRect().height > innerHeight / 2);
+  await page.waitForFunction(() => !document.querySelector('.figure [x-ref="box"]').style.height);
+  await overtaken(page);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'false');
   // Print the last one from the dark theme.

@@ -205,6 +205,7 @@
   const graph = () => ({
     dir: '',
     full: false,
+    drawing: null,
     init() {
       this.data = JSON.parse(this.$root.querySelector('[data-graph]').textContent);
       whenSeen(this.$refs.box, () => this.draw());
@@ -219,13 +220,15 @@
       this.$refs.box.after(image);
       await image.decode();
     },
-    async draw() {
-      await Promise.all(['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script));
-      const box = this.$refs.box;
-      await window.weaponGraph.render(window.ELK, window.cytoscape, box, this.data, {
-        dir: this.dir,
-        full: this.full,
-      });
+    // One drawing after another: some take two layouts, so side by side an older one could end last.
+    draw() {
+      const libraries = ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script);
+      this.drawing = Promise.all([this.drawing, ...libraries]).then(() =>
+        window.weaponGraph.render(window.ELK, window.cytoscape, this.$refs.box, this.data, {
+          dir: this.dir,
+          full: this.full,
+        }));
+      return this.drawing;
     },
     flip() {
       this.dir = this.dir === 'DOWN' ? 'RIGHT' : 'DOWN';
