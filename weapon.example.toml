@@ -129,16 +129,20 @@ offset = "offset"
 limit = "limit"
 state = "/state"
 done = "succeeded"
+created = "/created"
 records = "/records"
 next = "/next"
+total = "/total"
 ip = "/ip"
 port = "/port"
 proto = "/proto"
 status = "/status"
 service = "/service"
 banner = "/banner"
-open = "open"
-page = 5000
+open = ["open", "up"]
+closed = ["closed"]
+steady = ["X509"]
+page = 500
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.

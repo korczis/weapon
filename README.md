@@ -49,8 +49,9 @@ For your **own** systems, or ones you are contracted to test.
   ordinary path runs a tool that only reads, runs one that changes its own server when it stands in
   `allow`, and refuses every other. The decision is proven on a model (`lean/Weapon/Egress.lean`).
 - **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
-  ports opened and closed, and which hosts answered alike. weapon reads the records from masscan;
-  algoglyph groups the hosts and sees numbers only, never an address or a banner
+  ports opened and closed, and which hosts answered alike: the same certificate, or the same open
+  ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
+  hosts and sees numbers only, never an address or a text of a host
   ([how](docs/federation.md#comparing-two-scans)).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
@@ -230,13 +231,14 @@ they are listed and not run.
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
-- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement and the library).
+- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the
+  difference of two scans and the library).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
   refused every other way. The difference of two scans
-  (`lean/Weapon/Findings.lean`) loses nothing. The cross-layer correlation scoring
+  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, and `Live.lean` proves that a foreign web page is refused.

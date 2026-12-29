@@ -151,7 +151,7 @@ says = { en = "The agreement allows it, but the operator of masscan does not. Bo
 [tools]
 eyebrow = { en = "The tools", cs = "Nástroje" }
 title = { en = "Six projects, one operation", cs = "Šest projektů, jedna operace" }
-lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic of the radio, prismatic resolves entities across the public record, and Majordomus sets the rules under which all six are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá za rádio, prismatic slučuje entity napříč veřejným záznamem a Majordomus určuje pravidla, podle kterých všech šest projektů vzniká." }
+lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic: the signal of the radio, and which scanned hosts belong together. prismatic resolves entities across the public record, and Majordomus sets the rules under which all six are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá: signál z rádia i to, kteří skenovaní hostitelé patří k sobě. prismatic slučuje entity napříč veřejným záznamem a Majordomus určuje pravidla, podle kterých všech šest projektů vzniká." }
 graph = { en = "How they fit together", cs = "Jak do sebe zapadají" }
 site = { en = "Project page", cs = "Stránka projektu" }
 paper = { en = "How it works", cs = "Jak to funguje" }
@@ -171,8 +171,8 @@ text = { en = "A software radio with a server. It tells which signals it has hea
 href = "https://korczis.github.io/algoglyph/"
 topic = "mcp-federation"
 name = { same = "algoglyph" }
-title = { en = "Computes the signal", cs = "Počítá signál" }
-text = { en = "The signal processing that waveglass uses to turn samples into spectrum, sound and data. It also draws each algorithm, so that you can see what the numbers mean.", cs = "Zpracování signálu, kterým waveglass mění vzorky na spektrum, zvuk a data. Každý algoritmus také kreslí, takže je vidět, co čísla znamenají." }
+title = { en = "Computes signals and groups", cs = "Počítá signály a skupiny" }
+text = { en = "The signal processing that waveglass uses to turn samples into spectrum, sound and data. For weapon it finds which hosts of a scan answered alike. It also draws each algorithm, so that you can see what the numbers mean.", cs = "Zpracování signálu, kterým waveglass mění vzorky na spektrum, zvuk a data. Pro weapon zjistí, kteří hostitelé ze skenu odpověděli stejně. Každý algoritmus také kreslí, takže je vidět, co čísla znamenají." }
 [[tools.items]]
 href = "https://github.com/korczis/prismatic-platform"
 topic = "read-only-discovery"
@@ -215,7 +215,7 @@ kind = "core"
 href = ""
 label = { same = "weapon" }
 scans = ["masscan"]
-to = ["waveglass", "own", "log"]
+to = ["waveglass", "algoglyph", "own", "log"]
 [[tools.nodes]]
 id = "masscan"
 kind = "offense"

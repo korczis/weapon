@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# weapon against the real neighbours: masscan and waveglass (crates/weapon/tests/neighbours.rs)
-# and majordomus (crates/weapon/tests/majordomus.rs).
+# weapon against the real neighbours: masscan and waveglass (crates/weapon/tests/neighbours.rs),
+# majordomus (crates/weapon/tests/majordomus.rs) and algoglyph (crates/weapon/tests/algoglyph.rs).
 #
-# A program is taken from WEAPON_MASSCAND, WEAPON_WAVEGLASS and WEAPON_MAJORDOMUS, else built from
-# the pinned submodule under external/ (masscan, waveglass) or installed as a pinned release
+# A program is taken from WEAPON_MASSCAND, WEAPON_WAVEGLASS, WEAPON_MAJORDOMUS and
+# WEAPON_ALGOGLYPH_LAB, else built from the pinned submodule under external/ (masscan, waveglass, algoglyph) or installed as a pinned release
 # (majordomus). A missing one is an error, never a skip. Nothing is transmitted.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -111,9 +111,13 @@ pub struct JobRecords {
     /// Pointer to the job's state, and the state of one that ran to its end.
     pub state: String,
     pub done: String,
-    /// Pointers into a page: the records, and what `offset` takes for the next one.
+    /// Pointer to the time the job was made, a number that grows.
+    pub created: String,
+    /// Pointers into a page: the records, what `offset` takes for the next page (null after the
+    /// last one), and how many records there are.
     pub records: String,
     pub next: String,
+    pub total: String,
     /// Pointers into one record.
     pub ip: String,
     pub port: String,
@@ -121,8 +125,11 @@ pub struct JobRecords {
     pub status: String,
     pub service: String,
     pub banner: String,
-    /// The status of an open port.
-    pub open: String,
+    /// The statuses of a port that answered as open, or of a host that is up, and of a closed one.
+    pub open: Vec<String>,
+    pub closed: Vec<String>,
+    /// The services whose text is the same at every connection, so that it tells hosts apart.
+    pub steady: Vec<String>,
     pub page: u64,
 }
 
@@ -574,6 +581,11 @@ mod tests {
         assert_eq!(format!("{own:?}"), format!("{:?}", copied.events.unwrap()));
         let own = cfg.job_records("masscan").unwrap().1;
         assert_eq!(format!("{own:?}"), format!("{:?}", copied.records.unwrap()));
+        // The groups stand in the example as a comment: their lines are the file's own.
+        let groups = include_str!("../../../federation/algoglyph.toml").lines();
+        for line in groups.filter(|l| l.contains(" = ")) {
+            assert!(text.contains(&format!("\n# {line}\n")), "{line}");
+        }
         cfg.federation.extend(cfg.federation.clone());
         assert!(cfg.only_scanner().is_err());
         assert!(cfg.job_events("waveglass").is_err());

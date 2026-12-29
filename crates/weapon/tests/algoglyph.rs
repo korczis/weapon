@@ -67,6 +67,60 @@ fn algoglyph_lab_answers_through_the_input_run_output_convention() {
     );
 }
 
+fn grouping() -> Groups {
+    toml::from_str(include_str!("../../../federation/algoglyph.toml")).unwrap()
+}
+
+/// The limits weapon states are algoglyph's own: it takes a graph of that size and refuses one
+/// vertex or one edge more. When it takes more one day, this fails too, and the file follows.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn the_limits_of_the_grouping_are_the_ones_algoglyph_keeps() {
+    let by = grouping();
+    let mut lab = Library::open(&entry_of_the_lab()).unwrap();
+    let mut takes = |vertices: usize, edges: usize| {
+        let edges = vec![[0, 1]; edges];
+        let input = json!({ "vertices": vertices, "edges": edges });
+        let told = lab.call(&json!({ "op": "invoke", "id": by.capability, "input": input }));
+        told.is_ok_and(|told| told["check"] == true)
+    };
+    assert!(takes(by.most_vertices, 1));
+    assert!(
+        !takes(by.most_vertices + 1, 1),
+        "algoglyph takes more vertices"
+    );
+    assert!(takes(2, by.most_edges));
+    assert!(!takes(2, by.most_edges + 1), "algoglyph takes more edges");
+}
+
+/// Every tool, argument and place that `federation/masscan.toml` names for records is in the real
+/// masscan, and a page of ours is one it gives.
+fn masscan_tells_records_as_configured(hub: &mut Hub, entry: &RemoteMcp, job: &str) {
+    let scan = entry.scan.as_ref().unwrap();
+    let at = scan.records.as_ref().unwrap();
+    let tools = hub.tools("masscan").unwrap();
+    let schema = |name: &str| {
+        let tool = tools.iter().find(|t| t.name == name);
+        tool.unwrap_or_else(|| panic!("masscan has no {name}"))
+            .input_schema["properties"]
+            .clone()
+    };
+    assert!(schema(&at.job_tool)[&at.job].is_object());
+    let args = schema(&at.tool);
+    assert!(args[&at.job].is_object() && args[&at.offset].is_object());
+    assert!(at.page <= args[&at.limit]["maximum"].as_u64().unwrap());
+    let told = hub
+        .call("masscan", &at.job_tool, &json!({ &at.job: job }))
+        .unwrap();
+    assert_eq!(told.pointer(&at.state).unwrap(), at.done.as_str());
+    assert!(told.pointer(&at.created).unwrap().as_u64().unwrap() > 0);
+    let asked = json!({ &at.job: job, &at.offset: 0, &at.limit: 1 });
+    let page = hub.call("masscan", &at.tool, &asked).unwrap();
+    // More than one page: the next offset is the number of records told so far.
+    assert_eq!(page.pointer(&at.next).unwrap(), 1);
+    assert!(page.pointer(&at.total).unwrap().as_u64().unwrap() > 1);
+}
+
 /// Offline scans of the real masscan, whose records are written beside them as masscan keeps them:
 /// nothing is transmitted, and everything after the scan is the real way.
 fn scanned(server: &mut Neighbour, hub: &mut Hub, records: [Value; 2]) -> Vec<String> {
@@ -141,29 +195,25 @@ fn two_scans_of_masscan_are_compared_and_algoglyph_groups_the_hosts() {
     let before = json!([open("192.0.2.1", 22), open("192.0.2.2", 80)]);
     let after = json!([
         open("192.0.2.1", 22),
-        said("192.0.2.1", 22, "ssh", "key A"),
+        said("192.0.2.1", 22, "X509", "cert A"),
         open("192.0.2.2", 22),
-        said("192.0.2.2", 22, "ssh", "key A"),
+        said("192.0.2.2", 22, "X509", "cert A"),
         open("192.0.2.2", 443),
-        said("192.0.2.2", 443, "ssl", "cert B"),
+        said("192.0.2.2", 443, "X509", "cert B"),
         open("192.0.2.3", 443),
-        said("192.0.2.3", 443, "ssl", "cert B"),
+        said("192.0.2.3", 443, "X509", "cert B"),
         open("192.0.2.4", 80),
         open("192.0.2.5", 80),
         open("192.0.2.6", 22),
     ]);
     let (mut first, mut hub, _) = masscan(None);
     let ids = scanned(&mut first, &mut hub, [before, after]);
-    let (server, _, entry) = masscan(Some(&first.dir));
+    let (server, mut hub, entry) = masscan(Some(&first.dir));
+    masscan_tells_records_as_configured(&mut hub, &entry, &ids[1]);
     let cfg = Config {
         federation: vec![entry],
         libraries: vec![entry_of_the_lab()],
-        groups: Some(Groups {
-            library: "algoglyph".into(),
-            capability: "algoglyph.connected-components".into(),
-            most_vertices: 400,
-            most_edges: 4000,
-        }),
+        groups: Some(grouping()),
         ..Config::default()
     };
     let desk = Desk {

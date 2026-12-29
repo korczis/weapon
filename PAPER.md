@@ -597,7 +597,8 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
-engagement and read it, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
+engagement and read it, `weapon compare` says what changed between two scans and has algoglyph group
+the hosts, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). The same calls are served over HTTP and MCP. What v0.1
 does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin

@@ -101,7 +101,8 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         after: u64,
     },
-    /// What opened and closed between two scans, and which hosts of the later answered alike.
+    /// What opened and closed between two scans, and which hosts of the later answered alike
+    /// (their texts are untrusted).
     Compare {
         remote: String,
         /// The id of the earlier job.

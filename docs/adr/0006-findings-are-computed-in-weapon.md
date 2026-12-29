@@ -58,3 +58,20 @@ trunk of masscan, without waiting for its open pull requests.
   the difference is answered and `not_grouped` says why there are no groups.
 - A group says that hosts answered alike. It does not say that they have one owner.
 - A lost packet looks like a closed port.
+
+## Note of 2026-12-29: what three readers found before the merge
+
+Three independent readers judged the first version. Each point below was checked in the sources of
+masscan and algoglyph, and each has a test.
+
+- A page without `next`, or with one that skips records, was read as the last page, so ports looked
+  closed. Now only an explicit null whose count matches `total` ends the list.
+- Nothing bounded the pages or the time. Now both have a limit.
+- Any banner linked hosts, and the documents gave the SSH key as the example. masscan's SSH text holds
+  the whole key exchange and differs at every connection, so that link never appeared. Now the
+  configuration names the services whose text stays the same: for masscan the certificate, `X509`.
+- A resumed scan has the plan of the whole one. Now another fingerprint is a caveat.
+- An ARP answer has the status `up`, which was dropped. Now it counts as open.
+- Banners were answered whole. Now a hash and the first 200 characters are.
+
+Reading the host key out of the SSH exchange would link hosts by it. That is not built.

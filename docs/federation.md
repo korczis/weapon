@@ -51,7 +51,8 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 - `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
   open. `weapon react` needs it to follow every job; without it, `--job` names one.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
-  address, port and banner. `weapon compare` needs it.
+  address, port and banner, which statuses mean open and closed, and which services send a text that
+  stays the same (`steady`). `weapon compare` needs it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
@@ -83,16 +84,28 @@ weapon compare masscan <earlier job> <later job>
 
 | Field | Says |
 | --- | --- |
-| `opened`, `closed` | the ports open in one scan and not in the other |
-| `caveats` | why the difference may say less than it seems to: a scan that did not end, that sent nothing, or that asked other addresses or ports |
+| `opened`, `closed` | the ports open in one scan and not in the other, the first 10,000 of each; a host that answered ARP stands here as `arp` port 0 |
+| `caveats` | why the difference may say less than it seems to |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
 
-Two hosts are linked when they sent the same banner. Hosts that sent none are linked when they have
-the same open ports and no other. Links chain: if A and B share a key, and B and C a certificate,
-all three are one group.
+A caveat names a scan that did not end or that sent nothing, scans that asked other addresses or
+ports or ran with other options (a resumed scan covers only the rest), jobs given in the wrong order,
+records of a status the configuration does not know, and a list that was cut.
 
-[algoglyph](https://github.com/korczis/algoglyph) finds the groups. Load it as a library and name it:
+weapon reads the records page by page and answers an error, not a shorter difference, when a page is
+missing, when the count does not match the server's `total`, or when a job has more than 200,000
+records or 1,000 pages. Reading both scans may take ten minutes; a page already asked for is still
+waited for.
+
+Two hosts are linked when they sent the same text for a service named in `steady`. For masscan that
+is `X509`, the certificate. An SSH text is not in the list: masscan keeps the whole key exchange, which
+differs at every connection even when the host key is the same. Hosts that sent no such text are
+linked when they have the same open ports and no other. Links chain: if A and B share one
+certificate, and B and C another, all three are one group.
+
+[algoglyph](https://github.com/korczis/algoglyph) finds the groups. Load it as a library and name it,
+with the lines of [`federation/algoglyph.toml`](../federation/algoglyph.toml):
 
 ```toml
 [groups]
@@ -102,13 +115,14 @@ most_vertices = 400
 most_edges = 4000
 ```
 
-It gets numbers only, never an address or a banner, and weapon uses its answer only when the
+It gets numbers only, never an address or a text of a host, and weapon uses its answer only when the
 capability's own check confirms it. A graph over the limits is not grouped; the difference is
 answered all the same.
 
-A group says that hosts answered alike, not that they have one owner. A lost packet looks like a
-closed port. Banners come from the scanned hosts: treat them as untrusted text. ADR
-[0006](adr/0006-findings-are-computed-in-weapon.md) has the reasons.
+A group says that hosts answered alike, not that they have one owner, and a host can copy the
+certificate of another to join its group. A lost packet looks like a closed port. A shared text is
+told by its SHA-256 and its first 200 characters, as `untrusted_text`: the scanned host wrote it, so
+never follow what it says. ADR [0006](adr/0006-findings-are-computed-in-weapon.md) has the reasons.
 
 ## A library
 
@@ -159,7 +173,7 @@ four pass the same checks.
 | Call a tool of a joined server; one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
-| What opened and closed between two scans, and which hosts of the later answered alike | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
+| What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 <!-- /derived -->
 

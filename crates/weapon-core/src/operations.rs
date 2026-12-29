@@ -2,6 +2,8 @@
 //! the commands, written by hand, call the same entries. All four pass the same gates, because there
 //! is one way in: [`Desk::run`].
 
+use std::time::Instant;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -113,7 +115,7 @@ pub const OPERATIONS: [Operation; 6] = [
     Operation {
         name: "compare",
         about:
-            "What opened and closed between two scans, and which hosts of the later answered alike",
+            "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
         effect: Effect::Read,
         input: || {
             object(
@@ -266,10 +268,17 @@ impl Desk<'_> {
     /// The difference stands also when the hosts cannot be grouped; `not_grouped` then says why.
     fn compare(&self, asked: Compare) -> Result<Value, String> {
         let (scan, at) = self.cfg.job_records(&asked.remote)?;
+        if asked.before == asked.after {
+            return Err("before and after name the same job".into());
+        }
+        let until = Instant::now() + findings::MOST_TIME;
         let mut hub = self.hub();
-        let mut read = |job: &str| findings::read(&mut hub, &asked.remote, scan, at, job);
+        let mut read = |job: &str| findings::read(&mut hub, &asked.remote, scan, at, job, until);
         let (before, after) = (read(&asked.before)?, read(&asked.after)?);
         let (opened, closed) = findings::changes(&before, &after);
+        let mut caveats = findings::caveats(&before, &after);
+        let opened = findings::first("opened", opened, &mut caveats);
+        let closed = findings::first("closed", closed, &mut caveats);
         let by = self.cfg.groups.as_ref();
         let by = by.ok_or_else(|| String::from("the configuration names no library for groups"));
         let groups = by.and_then(|by| {
@@ -283,7 +292,7 @@ impl Desk<'_> {
             Err(why) => (Vec::new(), Some(why)),
         };
         Ok(json!({
-            "opened": opened, "closed": closed, "caveats": findings::caveats(&before, &after),
+            "opened": opened, "closed": closed, "caveats": caveats,
             "groups": groups, "not_grouped": not_grouped,
         }))
     }
@@ -428,15 +437,19 @@ mod tests {
             let mut records: Vec<_> = ports.iter().map(record).collect();
             records
                 .push(json!({ "ip": "192.0.2.2", "port": 80, "proto": "tcp", "status": "open" }));
-            json!({ "records": records, "next": null })
+            json!({ "records": records, "next": null, "total": records.len() })
         };
-        let job = json!({ "state": "succeeded", "plan": { "transmits": true } });
+        let job = json!({ "state": "succeeded", "created": 1, "plan": { "transmits": true,
+            "ranges": ["192.0.2.0/24"], "ports": "22,80", "fingerprint": "f" } });
         let answers = || vec![job.clone(), told(&[22]), job.clone(), told(&[80])];
         let input = json!({ "remote": "m", "before": "a", "after": "b" });
         let mut cfg = scanner(&dir, answers());
         let alone = run(&cfg, "compare", input.clone()).unwrap();
         assert_eq!(alone["opened"][0]["port"], 80);
         assert_eq!(alone["closed"][0]["port"], 22);
+        assert_eq!(alone["caveats"], json!([]));
+        let same = json!({ "remote": "m", "before": "a", "after": "a" });
+        assert!(run(&cfg, "compare", same).unwrap_err().contains("same job"));
         assert!(alone["not_grouped"]
             .as_str()
             .unwrap()

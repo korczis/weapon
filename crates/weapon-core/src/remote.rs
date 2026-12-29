@@ -354,7 +354,8 @@ fn content(result: &Value) -> Value {
 fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, String> {
     let body = BufReader::new(body.take(MAX_REPLY));
     if !stream {
-        return serde_json::from_reader(body).map_err(|e| e.to_string());
+        let told = serde_json::from_reader(body);
+        return told.map_err(|e| format!("{e} (at most 16 MiB of a reply are read)"));
     }
     let mut data = String::new();
     for line in body.lines() {
@@ -370,7 +371,7 @@ fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, Strin
             }
         }
     }
-    Err("the stream ended without a reply".into())
+    Err("the stream ended without a reply (at most 16 MiB of it are read)".into())
 }
 
 /// Every configured server, connected when it is first used.

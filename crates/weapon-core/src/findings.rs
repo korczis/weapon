@@ -8,15 +8,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::config::{Groups, JobRecords, ScanTools};
+use crate::library::hash;
 use crate::remote::Caller;
 
-/// The most records of one scan that are read.
+/// The most records of one scan that are read, and the most pages they may come in.
 const MOST_RECORDS: usize = 200_000;
+const MOST_PAGES: usize = 1_000;
+/// How long both scans may take to read. A page that was asked for is still waited for.
+pub const MOST_TIME: Duration = Duration::from_secs(600);
+/// The most ports that `opened` and `closed` tell, each.
+const MOST_PORTS: usize = 10_000;
+/// How much of a text of a scanned host is told.
+const START: usize = 200;
 
 /// A port of a host, with its protocol.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -26,13 +35,21 @@ pub struct Port {
     pub proto: String,
 }
 
+/// A text that a scanned host sent: its hash, and how it starts.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Text {
+    pub service: String,
+    pub sha256: String,
+    pub untrusted_text: String,
+}
+
 /// Something hosts can have in common.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Trait {
-    /// The same text, sent by the scanned hosts. Untrusted.
-    Banner { service: String, text: String },
-    /// The same open ports and no other, among hosts that sent no text.
+    /// The same text of a service whose text stays the same from one connection to the next.
+    Banner(Text),
+    /// The same open ports and no other, among hosts that sent no such text.
     Ports(Vec<String>),
 }
 
@@ -40,13 +57,18 @@ pub enum Trait {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Seen {
     pub open: BTreeSet<Port>,
-    pub banners: BTreeMap<IpAddr, BTreeSet<(String, String)>>,
+    pub texts: BTreeMap<IpAddr, BTreeSet<Text>>,
     pub ranges: Value,
     pub ports: Value,
+    pub fingerprint: Value,
+    /// When the job was made, on the scanner's clock.
+    pub created: u64,
     /// Whether it ran to its end.
     pub done: bool,
     /// Whether it sent anything.
     pub transmits: bool,
+    /// Records whose status the configuration does not name.
+    pub unknown: usize,
 }
 
 /// Hosts linked through what they have in common, directly or through one another.
@@ -60,57 +82,83 @@ fn text<'a>(from: &'a Value, place: &str) -> &'a str {
     from.pointer(place).and_then(Value::as_str).unwrap_or("")
 }
 
-/// Read a job and all its records.
+/// Read a job and all its records. An answer that leaves something out is an error: read on, it
+/// would look like a scan that found less.
 pub fn read(
     caller: &mut dyn Caller,
     remote: &str,
     scan: &ScanTools,
     at: &JobRecords,
     job: &str,
+    until: Instant,
 ) -> Result<Seen, String> {
     let told = caller.call(remote, &at.job_tool, &json!({ &at.job: job }))?;
-    let plan = told.pointer(&scan.job_plan).cloned().unwrap_or_default();
-    let part = |place: &str| plan.pointer(place).cloned().unwrap_or_default();
+    let part = |place: &str| {
+        let value = told.pointer(place).filter(|v| !v.is_null()).cloned();
+        value.ok_or_else(|| format!("{remote} does not tell `{place}` of {job}"))
+    };
+    let plan = |place: &str| part(&format!("{}{place}", scan.job_plan));
     let mut seen = Seen {
-        ranges: part(&scan.answer.ranges),
-        ports: part(&scan.answer.ports),
-        done: text(&told, &at.state) == at.done,
-        transmits: part(&scan.answer.transmits) == true,
+        ranges: plan(&scan.answer.ranges)?,
+        ports: plan(&scan.answer.ports)?,
+        fingerprint: plan(&scan.answer.fingerprint)?,
+        transmits: plan(&scan.answer.transmits)? == true,
+        created: part(&at.created)?.as_u64().unwrap_or(0),
+        done: part(&at.state)? == at.done.as_str(),
         ..Seen::default()
     };
-    let (mut offset, mut count) = (0, 0);
-    loop {
+    let mut offset = 0;
+    for _ in 0..MOST_PAGES {
+        if Instant::now() >= until {
+            return Err(format!("reading the records of {job} took too long"));
+        }
         let args = json!({ &at.job: job, &at.offset: offset, &at.limit: at.page });
         let page = caller.call(remote, &at.tool, &args)?;
         let records = page.pointer(&at.records).and_then(Value::as_array);
         let records = records.ok_or_else(|| format!("{remote} answered no records of {job}"))?;
-        count += records.len();
-        if count > MOST_RECORDS {
+        offset += records.len();
+        if offset > MOST_RECORDS {
             return Err(format!("{job} has more than {MOST_RECORDS} records"));
         }
         for record in records {
-            seen.take(at, record)
-                .ok_or_else(|| format!("{remote} answered a record without address or port"))?;
+            seen.take(at, record).ok_or_else(|| {
+                format!("{remote} answered a record without address, port, or status and banner")
+            })?;
         }
-        match page.pointer(&at.next).and_then(Value::as_u64) {
-            None => return Ok(seen),
-            Some(next) if next > offset => offset = next,
-            Some(_) => return Err(format!("{remote} moved the records of {job} backwards")),
+        let place = |place: &str| page.pointer(place).cloned();
+        match (place(&at.next), place(&at.total)) {
+            (Some(Value::Null), Some(total)) if total == offset => return Ok(seen),
+            (Some(next), Some(_)) if next == offset && !records.is_empty() => {}
+            _ => return Err(format!("{remote} left out records of {job} after {offset}")),
         }
     }
+    Err(format!("{job} has more than {MOST_PAGES} pages of records"))
 }
 
 impl Seen {
     fn take(&mut self, at: &JobRecords, record: &Value) -> Option<()> {
         let ip: IpAddr = text(record, &at.ip).parse().ok()?;
         let port = record.pointer(&at.port)?.as_u64()?.try_into().ok()?;
-        if text(record, &at.status) == at.open {
-            let proto = text(record, &at.proto).into();
-            self.open.insert(Port { ip, port, proto });
+        let told = |place: &str| record.pointer(place).and_then(Value::as_str);
+        let (status, banner) = (told(&at.status), told(&at.banner));
+        status.or(banner)?;
+        if let Some(status) = status {
+            let is = |all: &[String]| all.iter().any(|s| s == status);
+            if is(&at.open) {
+                let proto = text(record, &at.proto).into();
+                self.open.insert(Port { ip, port, proto });
+            } else if !is(&at.closed) {
+                self.unknown += 1;
+            }
         }
-        if let Some(banner) = record.pointer(&at.banner).and_then(Value::as_str) {
-            let known = self.banners.entry(ip).or_default();
-            known.insert((text(record, &at.service).into(), banner.into()));
+        let service = text(record, &at.service);
+        let steady = at.steady.iter().any(|s| s == service);
+        if let Some(banner) = banner.filter(|b| steady && !b.is_empty()) {
+            self.texts.entry(ip).or_default().insert(Text {
+                service: service.into(),
+                sha256: hash(banner.as_bytes()),
+                untrusted_text: banner.chars().take(START).collect(),
+            });
         }
         Some(())
     }
@@ -126,10 +174,8 @@ impl Seen {
         let mut all: BTreeMap<_, _> = ports
             .map(|(ip, ports)| (ip, BTreeSet::from([Trait::Ports(ports)])))
             .collect();
-        for (ip, banners) in &self.banners {
-            let banners = banners.iter().cloned();
-            let said = banners.map(|(service, text)| Trait::Banner { service, text });
-            all.insert(*ip, said.collect());
+        for (ip, texts) in &self.texts {
+            all.insert(*ip, texts.iter().cloned().map(Trait::Banner).collect());
         }
         all
     }
@@ -142,6 +188,18 @@ pub fn changes(before: &Seen, after: &Seen) -> (Vec<Port>, Vec<Port>) {
     (without(after, before), without(before, after))
 }
 
+/// The first ports of a list, and a caveat when there are more.
+pub fn first(name: &str, mut ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Port> {
+    if ports.len() > MOST_PORTS {
+        let all = ports.len();
+        caveats.push(format!(
+            "`{name}` tells the first {MOST_PORTS} of {all} ports"
+        ));
+        ports.truncate(MOST_PORTS);
+    }
+    ports
+}
+
 /// Why the difference may say less than it seems to.
 pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
     let mut all = Vec::new();
@@ -152,9 +210,21 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
         if !scan.transmits {
             all.push(format!("`{name}` sent nothing, so it found nothing"));
         }
+        if scan.unknown > 0 {
+            let n = scan.unknown;
+            all.push(format!(
+                "`{name}` has {n} records of an unknown status, left out"
+            ));
+        }
+    }
+    if before.created > after.created {
+        all.push("`before` was made after `after`: opened and closed are swapped".into());
     }
     if (&before.ranges, &before.ports) != (&after.ranges, &after.ports) {
         all.push("the scans asked different addresses or ports".into());
+    } else if before.fingerprint != after.fingerprint {
+        // A resumed scan, a shard and one that wrote its results elsewhere have the same plan.
+        all.push("the scans ran with different options, so one may cover only a part".into());
     }
     all
 }
@@ -239,17 +309,12 @@ mod tests {
     }
 
     fn by() -> Groups {
-        Groups {
-            library: "lib".into(),
-            capability: "components".into(),
-            most_vertices: 400,
-            most_edges: 4000,
-        }
+        toml::from_str(include_str!("../../../federation/algoglyph.toml")).unwrap()
     }
 
     fn job(state: &str) -> Value {
-        json!({ "state": state, "plan": { "ranges": ["192.0.2.0/28"], "ports": "80",
-            "transmits": true } })
+        json!({ "state": state, "created": 5, "plan": { "ranges": ["192.0.2.0/28"],
+            "ports": "80", "transmits": true, "fingerprint": "f" } })
     }
 
     fn open(ip: &str, port: u16) -> Value {
@@ -261,15 +326,20 @@ mod tests {
             "banner": text })
     }
 
+    fn page(records: Value, next: Value, total: usize) -> Value {
+        json!({ "records": records, "next": next, "total": total })
+    }
+
     fn all(pages: Vec<Value>) -> (Result<Seen, String>, Vec<Value>) {
         let mut pages = Pages(pages, Vec::new());
         let scan = table();
         let at = scan.records.clone().unwrap();
-        (read(&mut pages, "masscan", &scan, &at, "j"), pages.1)
+        let until = Instant::now() + MOST_TIME;
+        (read(&mut pages, "masscan", &scan, &at, "j", until), pages.1)
     }
 
     fn seen(records: Vec<Value>) -> Seen {
-        let page = json!({ "records": records, "next": null });
+        let page = page(json!(records), Value::Null, records.len());
         all(vec![job("succeeded"), page]).0.unwrap()
     }
 
@@ -277,14 +347,15 @@ mod tests {
     fn every_page_of_a_job_is_read_and_a_closed_port_is_not_open() {
         let mut closed = open("192.0.2.2", 80);
         closed["status"] = "closed".into();
+        let first = json!([open("192.0.2.1", 80), closed]);
         let (seen, asked) = all(vec![
             job("cancelled"),
-            json!({ "records": [open("192.0.2.1", 80), closed], "next": 2 }),
-            json!({ "records": [banner("192.0.2.1", "ssh", "x")], "next": null }),
+            page(first, json!(2), 3),
+            page(json!([banner("192.0.2.1", "X509", "x")]), Value::Null, 3),
         ]);
         let seen = seen.unwrap();
-        assert_eq!((seen.open.len(), seen.banners.len()), (1, 1));
-        assert_eq!((seen.done, seen.transmits), (false, true));
+        assert_eq!((seen.open.len(), seen.texts.len()), (1, 1));
+        assert_eq!((seen.done, seen.transmits, seen.unknown), (false, true, 0));
         assert_eq!(
             (&asked[1]["offset"], &asked[2]["offset"]),
             (&json!(0), &json!(2))
@@ -293,28 +364,70 @@ mod tests {
 
     #[test]
     fn an_answer_that_makes_no_sense_is_an_error() {
-        let page = |records: Value, next: Value| json!({ "records": records, "next": next });
-        let many = vec![open("192.0.2.1", 80); MOST_RECORDS + 1];
+        let many = json!(vec![open("192.0.2.1", 80); MOST_RECORDS + 1]);
+        let last = |records: Value| page(records, Value::Null, 1);
         for (answer, wanted) in [
             (json!({}), "no records"),
+            (last(json!([{ "ip": "a", "port": 1 }])), "without address"),
+            (last(json!([{ "ip": "::1" }])), "without address"),
             (
-                page(json!([{ "ip": "a", "port": 1 }]), Value::Null),
+                last(json!([{ "ip": "::1", "port": 65536 }])),
                 "without address",
             ),
+            // Neither a status nor a banner where the configuration says: not a closed port.
             (
-                page(json!([open("::1", 80), { "ip": "::1" }]), Value::Null),
-                "without address",
+                last(json!([{ "ip": "::1", "port": 80 }])),
+                "status and banner",
             ),
-            (
-                page(json!([{ "ip": "::1", "port": 65536 }]), Value::Null),
-                "without address",
-            ),
-            (page(json!([]), json!(0)), "backwards"),
-            (page(json!(many), Value::Null), "more than"),
+            (last(many), "more than"),
         ] {
             let why = all(vec![job("succeeded"), answer]).0.unwrap_err();
             assert!(why.contains(wanted), "{why}");
         }
+    }
+
+    #[test]
+    fn a_list_that_was_cut_is_never_taken_for_a_whole_one() {
+        let one = || json!([open("192.0.2.1", 80)]);
+        for answer in [
+            json!({ "records": one(), "total": 1 }),
+            json!({ "records": one(), "next": null }),
+            page(one(), json!("1"), 3),
+            page(one(), json!(900), 3),
+            page(one(), json!(0), 3),
+            page(one(), Value::Null, 3),
+            // An empty page that names itself as the next one would be followed for ever.
+            page(json!([]), json!(0), 3),
+        ] {
+            let why = all(vec![job("succeeded"), answer]).0.unwrap_err();
+            assert!(why.contains("left out records"), "{why}");
+        }
+        for place in [
+            "/state",
+            "/created",
+            "/plan/ranges",
+            "/plan/ports",
+            "/plan/transmits",
+        ] {
+            let mut told = job("succeeded");
+            *told.pointer_mut(place).unwrap() = Value::Null;
+            let why = all(vec![told]).0.unwrap_err();
+            assert!(why.contains(place), "{why}");
+        }
+    }
+
+    #[test]
+    fn reading_ends_after_so_many_pages_and_so_much_time() {
+        let mut pages = vec![job("succeeded")];
+        for n in 1..=MOST_PAGES {
+            pages.push(page(json!([open("192.0.2.1", 80)]), json!(n), 9999));
+        }
+        assert!(all(pages).0.unwrap_err().contains("pages of records"));
+        let mut one = Pages(vec![job("succeeded")], Vec::new());
+        let scan = table();
+        let at = scan.records.clone().unwrap();
+        let why = read(&mut one, "masscan", &scan, &at, "j", Instant::now()).unwrap_err();
+        assert!(why.contains("too long"), "{why}");
     }
 
     #[test]
@@ -331,11 +444,68 @@ mod tests {
             json!([{ "ip": "192.0.2.9", "port": 80, "proto": "tcp" }])
         );
         assert!(caveats(&before, &after).is_empty());
+        // Resumed, or written elsewhere: the same plan with another fingerprint.
+        after.fingerprint = "g".into();
+        assert!(caveats(&before, &after)[0].contains("only a part"));
         after.ports = "443".into();
-        (after.done, after.transmits) = (false, false);
+        (after.done, after.transmits, after.created) = (false, false, 1);
         let told = caveats(&before, &after);
-        assert_eq!(told.len(), 3, "{told:?}");
-        assert!(told[0].contains("`after`") && told[2].contains("different"));
+        assert_eq!(told.len(), 4, "{told:?}");
+        assert!(told[0].contains("`after`") && told[2].contains("swapped"));
+        assert!(told[3].contains("different addresses"));
+    }
+
+    #[test]
+    fn a_host_that_answered_arp_is_seen_and_an_unknown_status_is_told() {
+        let arp = |ip: &str, status: &str| json!({ "ip": ip, "port": 0, "proto": "arp", "status": status });
+        let before = seen(vec![arp("192.0.2.1", "up"), arp("192.0.2.2", "up")]);
+        let after = seen(vec![arp("192.0.2.2", "up"), arp("192.0.2.3", "odd")]);
+        let (opened, closed) = changes(&before, &after);
+        assert_eq!((opened.len(), closed.len()), (0, 1));
+        assert!(caveats(&before, &after)[0].contains("1 records of an unknown status"));
+    }
+
+    #[test]
+    fn a_long_list_of_ports_is_cut_and_says_so() {
+        let port = Port {
+            ip: "192.0.2.1".parse().unwrap(),
+            port: 80,
+            proto: "tcp".into(),
+        };
+        let mut told = Vec::new();
+        assert_eq!(first("opened", vec![port.clone()], &mut told).len(), 1);
+        assert!(told.is_empty());
+        let many = first("opened", vec![port; MOST_PORTS + 1], &mut told);
+        assert_eq!(many.len(), MOST_PORTS);
+        assert!(told[0].contains("of 10001 ports"), "{told:?}");
+    }
+
+    #[test]
+    fn only_a_steady_text_links_hosts_and_a_long_one_is_told_by_its_start() {
+        // An SSH text holds the whole key exchange, so it differs at every connection. An empty
+        // one says nothing. Both hosts are compared by their ports then.
+        let told = seen(vec![
+            open("192.0.2.1", 22),
+            banner("192.0.2.1", "ssh", "SSH-2.0-x cookie 1"),
+            open("192.0.2.2", 22),
+            banner("192.0.2.2", "ssh", "SSH-2.0-x cookie 2"),
+            open("192.0.2.3", 9999),
+            banner("192.0.2.3", "X509", ""),
+            open("192.0.2.4", 7),
+            banner("192.0.2.4", "X509", ""),
+        ]);
+        let told = groups(&told, &by(), &mut components).unwrap();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(told[0].shared, [Trait::Ports(vec!["tcp/22".into()])]);
+        let long = "č".repeat(5000);
+        let told = seen(vec![
+            banner("192.0.2.1", "X509", &long),
+            banner("192.0.2.2", "X509", &long),
+        ]);
+        let told = json!(groups(&told, &by(), &mut components).unwrap());
+        let text = &told[0]["shared"][0]["banner"];
+        assert_eq!(text["untrusted_text"], "č".repeat(START));
+        assert_eq!(text["sha256"], hash(long.as_bytes()));
     }
 
     /// A stand-in for the library: smallest label first, by repeated passes.
@@ -355,13 +525,13 @@ mod tests {
     #[test]
     fn hosts_are_linked_through_one_another_and_the_library_sees_numbers_only() {
         let seen = seen(vec![
-            banner("192.0.2.1", "ssh", "key A"),
-            banner("192.0.2.2", "ssh", "key A"),
-            banner("192.0.2.2", "ssl", "cert B"),
-            banner("192.0.2.3", "ssl", "cert B"),
-            // It has a banner of its own, so its port links it to nobody.
+            banner("192.0.2.1", "X509", "cert A"),
+            banner("192.0.2.2", "X509", "cert A"),
+            banner("192.0.2.2", "X509", "cert B"),
+            banner("192.0.2.3", "X509", "cert B"),
+            // It has a certificate of its own, so its port links it to nobody.
             open("192.0.2.4", 80),
-            banner("192.0.2.4", "ssh", "key C"),
+            banner("192.0.2.4", "X509", "cert C"),
             open("192.0.2.5", 80),
             open("192.0.2.6", 80),
             open("192.0.2.7", 80),
@@ -369,19 +539,22 @@ mod tests {
         ]);
         let ask = |question: Value| {
             let text = question.to_string();
-            assert!(!text.contains("192.0") && !text.contains("key"), "{text}");
+            assert!(!text.contains("192.0") && !text.contains("cert"), "{text}");
             components(question)
         };
         let told = json!(groups(&seen, &by(), &mut { ask }).unwrap());
-        assert_eq!(
-            told,
-            json!([
-                { "hosts": ["192.0.2.1", "192.0.2.2", "192.0.2.3"], "shared": [
-                    { "banner": { "service": "ssh", "text": "key A" } },
-                    { "banner": { "service": "ssl", "text": "cert B" } } ] },
-                { "hosts": ["192.0.2.5", "192.0.2.6"], "shared": [{ "ports": ["tcp/80"] }] },
-            ])
-        );
+        let cert = |text: &str| {
+            json!({ "banner": { "service": "X509", "sha256": hash(text.as_bytes()),
+                "untrusted_text": text } })
+        };
+        let hosts = json!(["192.0.2.1", "192.0.2.2", "192.0.2.3"]);
+        assert_eq!(told[0]["hosts"], hosts);
+        let shared = told[0]["shared"].as_array().unwrap();
+        assert_eq!(shared.len(), 2);
+        assert!(shared.contains(&cert("cert A")) && shared.contains(&cert("cert B")));
+        let ports =
+            json!({ "hosts": ["192.0.2.5", "192.0.2.6"], "shared": [{ "ports": ["tcp/80"] }] });
+        assert_eq!((&told[1], told.as_array().unwrap().len()), (&ports, 2));
     }
 
     #[test]
@@ -401,7 +574,7 @@ mod tests {
                 most_edges: edges,
                 ..by()
             };
-            assert!(why(&small, Value::Null).contains("more than lib takes"));
+            assert!(why(&small, Value::Null).contains("more than algoglyph takes"));
         }
         let alone = seen(vec![open("192.0.2.1", 80)]);
         assert_eq!(groups(&alone, &by(), &mut components), Ok(vec![]));
