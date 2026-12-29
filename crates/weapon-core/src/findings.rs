@@ -107,6 +107,9 @@ pub fn read(
         done: part(&at.state)? == at.done.as_str(),
         ..Seen::default()
     };
+    // The job tells how many records it has. Fewer in the list means that some were lost.
+    let count = part(&at.count)?;
+    let count = count.as_u64().unwrap_or(u64::MAX);
     let mut offset = 0;
     for _ in 0..MOST_PAGES {
         if Instant::now() >= until {
@@ -127,7 +130,9 @@ pub fn read(
         }
         let place = |place: &str| page.pointer(place).cloned();
         match (place(&at.next), place(&at.total)) {
-            (Some(Value::Null), Some(total)) if total == offset => return Ok(seen),
+            (Some(Value::Null), Some(total)) if total == offset && offset as u64 >= count => {
+                return Ok(seen)
+            }
             (Some(next), Some(_)) if next == offset && !records.is_empty() => {}
             _ => return Err(format!("{remote} left out records of {job} after {offset}")),
         }
@@ -209,6 +214,10 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
         }
         if !scan.transmits {
             all.push(format!("`{name}` sent nothing, so it found nothing"));
+        } else if scan.open.is_empty() {
+            all.push(format!(
+                "`{name}` tells no open port: none was open, or its results went elsewhere"
+            ));
         }
         if scan.unknown > 0 {
             let n = scan.unknown;
@@ -223,8 +232,11 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
     if (&before.ranges, &before.ports) != (&after.ranges, &after.ports) {
         all.push("the scans asked different addresses or ports".into());
     } else if before.fingerprint != after.fingerprint {
-        // A resumed scan, a shard and one that wrote its results elsewhere have the same plan.
-        all.push("the scans ran with different options, so one may cover only a part".into());
+        // A resumed scan and another shard have the same plan. The other way round it says too much:
+        // masscan names a file of the job in the plan, so two equal scans can differ here.
+        all.push(
+            "the scans may have run with different options, so one may cover only a part".into(),
+        );
     }
     all
 }
@@ -313,7 +325,7 @@ mod tests {
     }
 
     fn job(state: &str) -> Value {
-        json!({ "state": state, "created": 5, "plan": { "ranges": ["192.0.2.0/28"],
+        json!({ "state": state, "created": 5, "records": 0, "plan": { "ranges": ["192.0.2.0/28"],
             "ports": "80", "transmits": true, "fingerprint": "f" } })
     }
 
@@ -403,6 +415,7 @@ mod tests {
             assert!(why.contains("left out records"), "{why}");
         }
         for place in [
+            "/records",
             "/state",
             "/created",
             "/plan/ranges",
@@ -414,6 +427,22 @@ mod tests {
             let why = all(vec![told]).0.unwrap_err();
             assert!(why.contains(place), "{why}");
         }
+    }
+
+    #[test]
+    fn a_job_that_tells_more_records_than_its_list_is_an_error() {
+        let mut told = job("succeeded");
+        told["records"] = 2.into();
+        let why = all(vec![told, page(json!([]), Value::Null, 0)]).0;
+        assert!(why.unwrap_err().contains("left out records"));
+    }
+
+    #[test]
+    fn two_scans_without_an_open_port_are_not_told_as_unchanged_in_silence() {
+        // So do two jobs look that wrote binary files: succeeded, the same plan, no records.
+        let told = caveats(&seen(vec![]), &seen(vec![]));
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert!(told[0].contains("results went elsewhere"));
     }
 
     #[test]

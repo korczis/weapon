@@ -113,6 +113,7 @@ fn masscan_tells_records_as_configured(hub: &mut Hub, entry: &RemoteMcp, job: &s
         .call("masscan", &at.job_tool, &json!({ &at.job: job }))
         .unwrap();
     assert_eq!(told.pointer(&at.state).unwrap(), at.done.as_str());
+    assert!(told.pointer(&at.count).unwrap().as_u64().unwrap() > 1);
     assert!(told.pointer(&at.created).unwrap().as_u64().unwrap() > 0);
     let asked = json!({ &at.job: job, &at.offset: 0, &at.limit: 1 });
     let page = hub.call("masscan", &at.tool, &asked).unwrap();

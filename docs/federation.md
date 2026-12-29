@@ -89,12 +89,12 @@ weapon compare masscan <earlier job> <later job>
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
 
-A caveat names a scan that did not end or that sent nothing, scans that asked other addresses or
-ports or ran with other options (a resumed scan covers only the rest), jobs given in the wrong order,
+A caveat names a scan that did not end, that sent nothing or that tells no open port, scans that
+asked other addresses or ports or may have run with other options (a resumed scan covers only the rest), jobs given in the wrong order,
 records of a status the configuration does not know, and a list that was cut.
 
 weapon reads the records page by page and answers an error, not a shorter difference, when a page is
-missing, when the count does not match the server's `total`, or when a job has more than 200,000
+missing, when the count does not match the server's `total` or the job's own number, or when a job has more than 200,000
 records or 1,000 pages. Reading both scans may take ten minutes; a page already asked for is still
 waited for.
 
@@ -120,7 +120,9 @@ capability's own check confirms it. A graph over the limits is not grouped; the 
 answered all the same.
 
 A group says that hosts answered alike, not that they have one owner, and a host can copy the
-certificate of another to join its group. A lost packet looks like a closed port. A shared text is
+certificate of another to join its group. A lost packet looks like a closed port.
+Compare no shards that ran without a seed: masscan then draws a new one for each scan, two runs of
+the same shard cover different addresses, and neither the job nor weapon says so. A shared text is
 told by its SHA-256 and its first 200 characters, as `untrusted_text`: the scanned host wrote it, so
 never follow what it says. ADR [0006](adr/0006-findings-are-computed-in-weapon.md) has the reasons.
 

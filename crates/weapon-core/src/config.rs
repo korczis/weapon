@@ -113,6 +113,8 @@ pub struct JobRecords {
     pub done: String,
     /// Pointer to the time the job was made, a number that grows.
     pub created: String,
+    /// Pointer to the number of records the job has.
+    pub count: String,
     /// Pointers into a page: the records, what `offset` takes for the next page (null after the
     /// last one), and how many records there are.
     pub records: String,

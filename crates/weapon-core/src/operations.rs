@@ -439,7 +439,7 @@ mod tests {
                 .push(json!({ "ip": "192.0.2.2", "port": 80, "proto": "tcp", "status": "open" }));
             json!({ "records": records, "next": null, "total": records.len() })
         };
-        let job = json!({ "state": "succeeded", "created": 1, "plan": { "transmits": true,
+        let job = json!({ "state": "succeeded", "created": 1, "records": 2, "plan": { "transmits": true,
             "ranges": ["192.0.2.0/24"], "ports": "22,80", "fingerprint": "f" } });
         let answers = || vec![job.clone(), told(&[22]), job.clone(), told(&[80])];
         let input = json!({ "remote": "m", "before": "a", "after": "b" });

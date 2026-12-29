@@ -22,9 +22,10 @@ had invented the records, so they agreed with the mistakes. ADR 0006 lists them.
 
 - What weapon needs to know of a neighbour stands in `federation/<neighbour>.toml`. The code holds none
   of it, and tests read that file.
-- Every value there is asked of the real program by a test in `scripts/neighbours.sh`: a tool and its
-  arguments, a place in an answer, the largest page, the largest graph.
-- What a value means is read in the neighbour's source or contract, never guessed from its name.
+- What a program can answer is asked of the real one by a test in `scripts/neighbours.sh`: a tool and
+  its arguments, a place in an answer, the largest page, the largest graph.
+- What it cannot, such as which status means open or which text stays the same, is read in the
+  neighbour's source or contract, never guessed from its name.
 - An answer that lacks something the file names is an error. It is never read as "nothing there".
 - A document that repeats a limit is compared with the file by `crates/weapon/tests/docs.rs`.
 - Moving the pin of a submodule in `external/` runs the neighbours job on the new version, and the change

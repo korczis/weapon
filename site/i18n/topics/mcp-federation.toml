@@ -75,14 +75,14 @@ en = '''
 
 Two hosts are linked when they sent the same certificate. An SSH banner does not count, because masscan keeps the whole key exchange and that differs at every connection. Hosts without a certificate are linked when they have the same open ports and no other. Links chain, so the groups are the connected components of a graph. algoglyph receives the numbers of its vertices and edges, never an address or a banner, and weapon uses the answer only when the check that comes with the algorithm confirms it.
 
-The answer states its own limits. A scan that did not end, that sent nothing, or that asked other addresses or ran with other options is named among the caveats. If a page of the records is missing, weapon answers an error and no difference. A graph of more than 400 vertices or 4000 edges is not grouped, and the answer says so. A group means that hosts answered alike, not that they have one owner, and a lost packet looks like a closed port.
+The answer states its own limits. A scan that did not end, that sent nothing or that found no open port is named among the caveats, and so are two scans that asked other addresses or ports or may have run with other options. If a page of the records is missing, weapon answers an error and no difference. A graph of more than 400 vertices or 4000 edges is not grouped, and the answer says so. A group means that hosts answered alike, not that they have one owner, and a lost packet looks like a closed port.
 '''
 cs = '''
 `weapon compare` spojuje, co vědí dva sousedé. Z masscanu přečte záznamy dvou hotových skenů a řekne, které porty se otevřely a které zavřely. Potom se zeptá algoglyphu, kteří hostitelé z pozdějšího skenu patří k sobě.
 
 Dva hostitele spojuje stejný certifikát. Banner SSH se nepočítá, protože masscan ukládá celou výměnu klíčů a ta je při každém spojení jiná. Hostitele bez certifikátu spojuje stejná sada otevřených portů. Vazby se řetězí, takže skupiny jsou souvislé komponenty grafu. algoglyph dostane jen čísla vrcholů a hran, nikdy adresu ani banner, a weapon jeho odpověď použije, jen když ji potvrdí kontrola, která k algoritmu patří.
 
-Odpověď sama uvádí, kde končí. Sken, který nedoběhl, nic nevyslal, ptal se na jiné adresy nebo běžel s jinými volbami, je mezi výhradami. Když chybí stránka záznamů, weapon vrátí chybu a žádný rozdíl. Graf s více než 400 vrcholy nebo 4000 hranami se na skupiny nedělí a odpověď to řekne. Skupina znamená, že hostitelé odpověděli stejně, ne že mají jednoho vlastníka, a ztracený paket vypadá jako zavřený port.
+Odpověď sama přiznává své meze. Mezi výhradami je sken, který nedoběhl, nic nevyslal nebo nenašel žádný otevřený port, a také dvojice skenů, které se ptaly na jiné adresy nebo porty nebo mohly běžet s jinými volbami. Když chybí stránka záznamů, weapon vrátí chybu a žádný rozdíl. Graf s více než 400 vrcholy nebo 4000 hranami se na skupiny nedělí a odpověď to řekne. Skupina znamená, že hostitelé odpověděli stejně, ne že mají jednoho vlastníka, a ztracený paket vypadá jako zavřený port.
 '''
 [[sections]]
 id = "client"

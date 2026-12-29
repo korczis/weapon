@@ -28,7 +28,11 @@ Read in the source of the pinned masscan (`17361ba`) on 2026-12-29. No live scan
 - **An `X509` banner is the certificate**, which stays the same.
 - **An ARP answer has the status `up`**, port 0 and the protocol `arp`. It is neither open nor closed.
 - **A resumed job is a new job** with the ranges and ports of the whole scan, and it ends as
-  `succeeded`. Only the plan's `fingerprint` tells it apart. The same holds for a shard.
+  `succeeded`. The plan's `fingerprint` and the job's `operation` (`scan.resume`) tell it apart.
+- **A shard without a seed is not repeatable.** masscan draws a new seed at each start, so the same
+  shard covers other addresses, with the same fingerprint. Nothing in the job says so.
+- **A fingerprint can differ for equal scans**: with `includefile`, `excludefile` or `hello-file` it
+  holds the path of the job's own folder.
 - **A job with another `output-format` than `ndjson` has no records**, although it succeeded.
 - **Every result is sent twice**, as `structuredContent` and as text, so a page takes more than double
   its records against weapon's limit of 16 MiB for a reply.
@@ -36,5 +40,5 @@ Read in the source of the pinned masscan (`17361ba`) on 2026-12-29. No live scan
 # Evidence
 
 `rust/masscand/src/engine.rs` (`jobs.results`, `resumed`, `filled`), `rust/masscand/src/mcp.rs`,
-`src/proto-ssh.c` and the tool contract
+`src/main.c` (the seed), `src/proto-ssh.c` and the tool contract
 `external/masscan/docs/generated/mcp-tools.json`, all in the submodule.

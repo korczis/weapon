@@ -74,4 +74,9 @@ masscan and algoglyph, and each has a test.
 - An ARP answer has the status `up`, which was dropped. Now it counts as open.
 - Banners were answered whole. Now a hash and the first 200 characters are.
 
+A fourth reader judged the repair and found two more. Two scans that keep no records, because their
+results went to a file, compared as unchanged: now a scan without an open port is a caveat. The
+number of records the job tells was not compared with the list: now fewer is an error. One limit
+stays: shards without a seed cover other addresses at every run, and nothing tells it.
+
 Reading the host key out of the SSH exchange would link hosts by it. That is not built.
