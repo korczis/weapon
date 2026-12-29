@@ -81,10 +81,11 @@ fn prepare(to: &Sender<Word>) -> io::Result<Home> {
         let _ = signal(SignalKind::from_raw(quiet.as_raw()))?;
     }
     let to = to.clone();
-    apart(move || {
+    let hear = move || {
         let _ = io::copy(&mut io::stdin(), &mut io::sink());
         let _ = to.send(Word::Stop("stopped, weapon ended or was told to".into()));
-    })?;
+    };
+    apart(hear)?;
     let now = Utc::now().timestamp_micros();
     let name = format!("weapon-home-{}-{now}", std::process::id());
     let home = std::env::temp_dir().join(name);
