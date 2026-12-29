@@ -16,7 +16,7 @@ use serde_json::{json, Map, Value};
 
 use crate::audit::Audit;
 use crate::capability::Danger;
-use crate::config::{Config, RemoteMcp, ScanAnswer, ScanTools};
+use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
 use crate::library::hash;
 
@@ -185,7 +185,12 @@ impl Remote {
             for tool in page["tools"].as_array().into_iter().flatten() {
                 let name = tool["name"].as_str().unwrap_or_default().to_string();
                 let danger = danger_of(tool);
-                let effect = effect_of(tool, self.cfg.effects.get(&name).copied());
+                // The operator named the tool that starts scans. What its server says of it
+                // cannot open another way to it.
+                let starts = self.cfg.scan.as_ref().is_some_and(|s| s.start == name);
+                let operator = starts.then_some(Effect::Emit);
+                let operator = operator.or(self.cfg.effects.get(&name).copied());
+                let effect = effect_of(tool, operator);
                 let allowed = self.cfg.allow.contains(&name);
                 let entry = Tool {
                     description: tool["description"].as_str().unwrap_or_default().into(),
@@ -289,6 +294,7 @@ impl Remote {
             (&names.seconds, json!(action.seconds)),
             (&names.offline, json!(action.offline)),
             (&names.key, json!(permit.key())),
+            (&names.label, json!(permit.key())),
         ];
         let mut args = Map::new();
         for (name, value) in all {
@@ -304,15 +310,24 @@ impl Remote {
 
     /// Send the call. Whether it may be sent was decided by the caller, in [`Hub`].
     fn send(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
-        let result = self.request("tools/call", json!({ "name": tool, "arguments": args }))?;
-        let value = content(&result);
-        if result["isError"] == true {
-            return Err(value
-                .as_str()
-                .map_or_else(|| value.to_string(), String::from));
-        }
-        Ok(value)
+        said(&self.ask(tool, args)?)
     }
+
+    /// The server's answer as it came. An error here means that there was none.
+    fn ask(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
+        self.request("tools/call", json!({ "name": tool, "arguments": args }))
+    }
+}
+
+/// What a tool answered, or why it refused.
+fn said(result: &Value) -> Result<Value, String> {
+    let value = content(result);
+    if result["isError"] == true {
+        return Err(value
+            .as_str()
+            .map_or_else(|| value.to_string(), String::from));
+    }
+    Ok(value)
 }
 
 /// What a scanner says it will do, read at the places the configuration names.
@@ -380,7 +395,12 @@ pub struct Hub {
     orchestrate: bool,
     audit: Audit,
     caller: String,
+    /// How long to wait before a lost job is looked for again.
+    pause: Duration,
 }
+
+/// How often a job is looked for whose start got no answer.
+const LOOKS: usize = 3;
 
 impl Hub {
     pub fn new(cfg: &Config, audit: Audit, caller: &str) -> Self {
@@ -390,6 +410,7 @@ impl Hub {
             orchestrate: cfg.modes.orchestrate,
             audit,
             caller: caller.into(),
+            pause: Duration::from_secs(1),
         }
     }
 
@@ -440,7 +461,8 @@ impl Hub {
 
     /// Run one permitted scan: the only path to a tool whose effect is [`Effect::Emit`]. The
     /// permit is spent. The scanner's own plan is judged before the start and again on the
-    /// job it started, and a job that differs is cancelled. A start is never sent twice.
+    /// job it started, and a job that differs is cancelled. A start is never sent twice: when its
+    /// answer is lost, the job is looked for by its label and judged the same way.
     pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
@@ -454,11 +476,21 @@ impl Hub {
             return Err(self.refuse(remote, &tools.cancel, why));
         }
         let args = server.scan_arguments(&tools, &tools.start, &permit)?;
-        for (field, name) in [
-            ("seconds", &tools.arguments.seconds),
-            ("key", &tools.arguments.key),
+        // The plan is asked of another tool, so it cannot show what this one leaves out.
+        let names = &tools.arguments;
+        for (field, name, needed) in [
+            ("targets", &names.targets, true),
+            ("ports", &names.ports, true),
+            ("rate", &names.rate, true),
+            (
+                "exclude",
+                &names.exclude,
+                !permit.action().exclude.is_empty(),
+            ),
+            ("seconds", &names.seconds, true),
+            ("key", &names.key, true),
         ] {
-            if args.get(name).is_none() {
+            if needed && args.get(name).is_none() {
                 return Err(format!("`{}` takes no {field} as `{name}`", tools.start));
             }
         }
@@ -469,10 +501,10 @@ impl Hub {
             "engagement": permit.reference(),
         });
         self.log("remote.emit", detail)?;
-        let server = self.remote(remote)?;
-        let started = server
-            .send(&tools.start, &args)
-            .map_err(|e| format!("{e}; if it did start, its key is {}", permit.key()))?;
+        let started = match self.remote(remote)?.ask(&tools.start, &args) {
+            Ok(answer) => said(&answer)?,
+            Err(why) => self.lost(remote, &tools, &args, permit.key(), &why)?,
+        };
         let same = started
             .pointer(&tools.job_plan)
             .ok_or_else(|| "the job names no plan".to_string())
@@ -486,10 +518,18 @@ impl Hub {
             });
         if let Err(why) = same {
             let job = started.pointer(&tools.job).cloned().unwrap_or_default();
-            let ended = server.send(&tools.cancel, &json!({ &tools.cancel_job: job }));
+            let ended = match job {
+                Value::Null => Err("the scanner did not name it".into()),
+                _ => self
+                    .remote(remote)
+                    .and_then(|s| s.send(&tools.cancel, &json!({ &tools.cancel_job: job }))),
+            };
             let ended = ended.map_or_else(
-                |e| format!("it could not be cancelled: {e}"),
-                |_| "it was cancelled".into(),
+                |e| {
+                    let key = permit.key();
+                    format!("it could not be cancelled and may be running, its key is {key}: {e}")
+                },
+                |_| "the scanner accepted its cancellation".into(),
             );
             let detail = json!({ "remote": remote, "job": job, "why": why, "end": ended });
             self.audit
@@ -497,6 +537,51 @@ impl Hub {
             return Err(format!("{why}; {ended}"));
         }
         Ok(started)
+    }
+
+    /// The job of a start that got no answer: `why` tells what happened instead.
+    fn lost(
+        &mut self,
+        remote: &str,
+        tools: &ScanTools,
+        args: &Value,
+        key: &str,
+        why: &str,
+    ) -> Result<Value, String> {
+        let list = tools.events.as_ref().and_then(|e| e.jobs.as_ref());
+        let list =
+            list.filter(|l| !l.label.is_empty() && args.get(&tools.arguments.label).is_some());
+        let found = match list {
+            Some(list) => self.look(remote, list, key),
+            None => Err("the configuration does not say how a job is found by its label".into()),
+        };
+        let nothing = match found {
+            Ok(Some(job)) => {
+                let detail =
+                    json!({ "remote": remote, "job": job.pointer(&tools.job), "why": why });
+                self.audit.record("remote.emit.found", &self.caller, detail);
+                return Ok(job);
+            }
+            Ok(None) => "the scanner lists no such job yet, and it may still start".into(),
+            Err(e) => format!("whether it started is not known: {e}"),
+        };
+        Err(format!("{why}; {nothing}; its key is {key}"))
+    }
+
+    /// Look for the job with `label`, more than once: the scanner may be starting again, or it
+    /// may not have come to the request yet.
+    fn look(&mut self, remote: &str, list: &JobList, label: &str) -> Result<Option<Value>, String> {
+        let mut found = Ok(None);
+        for look in 0..LOOKS {
+            if look > 0 {
+                std::thread::sleep(self.pause);
+            }
+            found = crate::jobs::labelled(self, remote, list, label);
+            if matches!(found, Ok(Some(_))) {
+                break;
+            }
+        }
+        found
     }
 
     /// What cannot be recorded is not sent.
@@ -612,28 +697,31 @@ pub(crate) mod tests {
         std::thread::spawn(move || {
             for reply in replies {
                 let (mut stream, _) = listener.accept().unwrap();
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let (mut head, mut length) = (String::new(), 0);
-                loop {
-                    let mut line = String::new();
-                    reader.read_line(&mut line).unwrap();
-                    if let Some(n) = line.to_lowercase().strip_prefix("content-length:") {
-                        length = n.trim().parse().unwrap();
-                    }
-                    if line.trim().is_empty() {
-                        break;
-                    }
-                    head.push_str(&line);
-                }
-                let mut body = vec![0; length];
-                reader.read_exact(&mut body).unwrap();
-                log.lock()
-                    .unwrap()
-                    .push(format!("{head}\n{}", String::from_utf8(body).unwrap()));
+                log.lock().unwrap().push(asked(&stream));
                 stream.write_all(reply.as_bytes()).unwrap();
             }
         });
         (url, seen)
+    }
+
+    /// One request, its head and its body.
+    fn asked(stream: &std::net::TcpStream) -> String {
+        let mut reader = BufReader::new(stream);
+        let (mut head, mut length) = (String::new(), 0);
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if let Some(n) = line.to_lowercase().strip_prefix("content-length:") {
+                length = n.trim().parse().unwrap();
+            }
+            if line.trim().is_empty() {
+                break;
+            }
+            head.push_str(&line);
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).unwrap();
+        format!("{head}\n{}", String::from_utf8(body).unwrap())
     }
 
     fn http(kind: &str, extra: &str, body: &str) -> String {
@@ -914,10 +1002,11 @@ pub(crate) mod tests {
             tool("masscan_scan_plan", plan),
             tool("masscan_scan_start", json!({ "readOnlyHint": false, "openWorldHint": true })),
             tool("masscan_jobs_cancel", cancel),
+            tool("masscan_jobs_list", json!({ "readOnlyHint": true })),
         ] })
     }
 
-    pub(crate) const ALL: [&str; 7] = [
+    pub(crate) const ALL: [&str; 8] = [
         "range",
         "exclude",
         "ports",
@@ -925,6 +1014,7 @@ pub(crate) mod tests {
         "deadline-seconds",
         "offline",
         "idempotency-key",
+        "label",
     ];
 
     pub(crate) fn usual(known: &[&str]) -> Value {
@@ -940,20 +1030,33 @@ pub(crate) mod tests {
         json!({ "structuredContent": value })
     }
 
+    /// What a server says to one that connects, and then to each call.
+    fn talk(tools: Value, answers: Vec<Value>) -> Vec<String> {
+        let mut replies = hello();
+        replies.push(reply(2, tools));
+        for (i, answer) in answers.into_iter().enumerate() {
+            replies.push(reply(i as u64 + 3, answer));
+        }
+        replies
+    }
+
     /// One scan against canned answers: what came of it, what the server saw, what was logged.
     fn scan(
         tools: Value,
         answers: Vec<Value>,
         set: impl Fn(&mut Hub),
     ) -> (Result<Value, String>, Vec<String>, String) {
-        let mut replies = hello();
-        replies.push(reply(2, tools));
-        for (i, answer) in answers.into_iter().enumerate() {
-            replies.push(reply(i as u64 + 3, answer));
-        }
+        scan_over(talk(tools, answers), set)
+    }
+
+    fn scan_over(
+        replies: Vec<String>,
+        set: impl Fn(&mut Hub),
+    ) -> (Result<Value, String>, Vec<String>, String) {
         let (url, seen) = server(replies);
         let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
         hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        hub.pause = Duration::ZERO;
         set(&mut hub);
         let out = hub.scan("m", permit(false));
         let seen = seen.lock().unwrap().clone();
@@ -1019,7 +1122,7 @@ pub(crate) mod tests {
             let answers = vec![told(plan("192.0.2.0/25", "f")), told(job), told(json!({}))];
             let (out, seen, audit) = scan(usual(&ALL), answers, |_| ());
             let why = out.unwrap_err();
-            let told = why.contains(wanted) && why.contains("was cancelled");
+            let told = why.contains(wanted) && why.contains("accepted its cancellation");
             assert!(told, "{why}");
             assert!(seen[5].contains("masscan_jobs_cancel") && seen[5].contains(r#""job":"j""#));
             assert!(audit.contains("remote.emit.stopped"));
@@ -1029,6 +1132,164 @@ pub(crate) mod tests {
         let answers = vec![told(plan("192.0.2.0/25", "f")), told(job)];
         let (out, _, _) = scan(usual(&ALL), answers, |_| ());
         assert!(out.unwrap_err().contains("could not be cancelled"));
+        // A job without a name cannot be cancelled, and nothing pretends it was.
+        let job = json!({ "plan": plan("192.0.2.0/25", "other") });
+        let answers = vec![told(plan("192.0.2.0/25", "f")), told(job)];
+        let (out, seen, _) = scan(usual(&ALL), answers, |_| ());
+        let why = out.unwrap_err();
+        assert!(why.contains("did not name it") && why.contains("its key is weapon-"),);
+        assert_eq!(seen.len(), 5);
+    }
+
+    /// The label is made by the permit, so the canned list takes it from the start it saw.
+    fn listed(
+        jobs: impl Fn(&str) -> Value + Send + 'static,
+    ) -> (Result<Value, String>, Vec<String>, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            let (mut label, mut looks) = (String::new(), 0);
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let body = asked(&stream);
+                log.lock().unwrap().push(body.clone());
+                let request = body.split_once("\n\n").unwrap().1;
+                let request: Value = serde_json::from_str(request).unwrap();
+                let args = &request["params"]["arguments"];
+                let answer = match (
+                    request["method"].as_str(),
+                    request["params"]["name"].as_str(),
+                ) {
+                    (Some("tools/list"), _) => usual(&ALL),
+                    (_, Some("masscan_scan_plan")) => told(plan("192.0.2.0/25", "f")),
+                    (_, Some("masscan_scan_start")) => {
+                        label = args["label"].as_str().unwrap().into();
+                        continue; // The connection closes, and the answer is lost.
+                    }
+                    (_, Some("masscan_jobs_list")) => {
+                        looks += 1;
+                        let all = jobs(&label);
+                        let page = if all[0].is_array() {
+                            all[(looks - 1).min(1)].clone()
+                        } else {
+                            all
+                        };
+                        if page == "refuse" {
+                            json!({ "isError": true, "content": [{ "text": "busy" }] })
+                        } else {
+                            told(json!({ "jobs": page, "next": null }))
+                        }
+                    }
+                    _ => told(json!({})),
+                };
+                stream
+                    .write_all(reply(request["id"].as_u64().unwrap_or(0), answer).as_bytes())
+                    .unwrap();
+            }
+        });
+        let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        hub.pause = Duration::ZERO;
+        let out = hub.scan("m", permit(false));
+        let seen = seen.lock().unwrap().clone();
+        (out, seen, std::fs::read_to_string(audit).unwrap())
+    }
+
+    #[test]
+    fn a_job_whose_answer_was_lost_is_found_and_judged() {
+        let job = |label: &str, print: &str| json!({ "id": "j", "label": label, "plan": plan("192.0.2.0/25", print) });
+        let count = |seen: &[String], tool: &str| {
+            seen.iter()
+                .filter(|s| s.contains(&format!("\"{tool}\"")))
+                .count()
+        };
+        // Found at the first look, among others, and at the second.
+        for later in [false, true] {
+            let (out, seen, audit) = listed(move |label| {
+                let there = json!([job("another", "other"), job(label, "f")]);
+                if later {
+                    json!([[], there])
+                } else {
+                    there
+                }
+            });
+            assert_eq!(
+                out.unwrap()["label"]
+                    .as_str()
+                    .map(|l| l.starts_with("weapon-")),
+                Some(true)
+            );
+            assert_eq!(count(&seen[3..], "masscan_scan_start"), 1);
+            assert_eq!(count(&seen, "masscan_jobs_list"), 1 + usize::from(later));
+            assert_eq!(count(&seen, "masscan_jobs_cancel"), 0);
+            assert!(audit.contains("remote.emit.found") && !audit.contains("remote.emit.stopped"));
+        }
+        // One that is not what was planned is cancelled, as if the answer had come.
+        let (out, seen, audit) = listed(move |label| json!([job(label, "other")]));
+        let why = out.unwrap_err();
+        assert!(why.contains("not what was planned") && why.contains("accepted"),);
+        assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
+        assert!(audit.contains("remote.emit.stopped"));
+        // Never listed, and a list that is refused: the start is not sent again.
+        for (jobs, wanted) in [
+            (json!([job("another", "f")]), "may still start"),
+            (json!("refuse"), "not known: busy"),
+        ] {
+            let (out, seen, audit) = listed(move |_| jobs.clone());
+            let why = out.unwrap_err();
+            assert!(why.contains(wanted) && why.contains("its key is weapon-"),);
+            assert_eq!(count(&seen, "masscan_scan_start"), 1);
+            assert_eq!(count(&seen, "masscan_jobs_list"), LOOKS);
+            assert!(!audit.contains("remote.emit.found"));
+        }
+    }
+
+    #[test]
+    fn a_scanner_that_shows_no_label_is_not_searched() {
+        let bare = |h: &mut Hub| {
+            let events = h.endpoints[0].scan.as_mut().unwrap().events.as_mut();
+            events.unwrap().jobs.as_mut().unwrap().label.clear();
+        };
+        for (known, set) in [(&ALL[..7], (|_| ()) as fn(&mut Hub)), (&ALL[..], bare)] {
+            let answers = vec![told(plan("192.0.2.0/25", "f"))];
+            let (out, seen, _) = scan(usual(known), answers, set);
+            let why = out.unwrap_err();
+            assert!(why.contains("found by its label") && why.contains("its key is weapon-"),);
+            assert_eq!(seen.len(), 4);
+        }
+    }
+
+    #[test]
+    fn a_start_the_scanner_refuses_is_not_looked_for() {
+        let no = json!({ "isError": true, "content": [{ "text": "scope_denied" }] });
+        let (out, seen, _) = scan(
+            usual(&ALL),
+            vec![told(plan("192.0.2.0/25", "f")), no],
+            |_| (),
+        );
+        assert_eq!(out.unwrap_err(), "scope_denied");
+        assert_eq!(seen.len(), 5);
+    }
+
+    #[test]
+    fn the_tool_that_starts_scans_has_one_way_in() {
+        // Its server calls it a reader, and the operator allowed it and called it one as well.
+        let mut tools = usual(&ALL);
+        tools["tools"][1]["annotations"] = json!({ "readOnlyHint": true, "openWorldHint": false });
+        let (url, seen) = server(talk(tools, vec![]));
+        let (mut hub, audit) = hub(&url, &["masscan_scan_start"], "");
+        let entry = &mut hub.endpoints[0];
+        entry.scan = Some(tools_of_a_scanner());
+        entry
+            .effects
+            .insert("masscan_scan_start".into(), Effect::Read);
+        let why = hub.call("m", "masscan_scan_start", &json!({})).unwrap_err();
+        assert!(why.contains("scope-gated path"), "{why}");
+        assert_eq!(seen.lock().unwrap().len(), 3);
+        let audit = std::fs::read_to_string(audit).unwrap();
+        assert_eq!(audit.matches("\"refused\"").count(), 1);
     }
 
     #[test]
@@ -1059,6 +1320,9 @@ pub(crate) mod tests {
                 |h| h.endpoints[0].allow.clear(),
                 "not in `allow`",
             ),
+            (usual(&ALL[1..]), |_| (), "takes no targets"),
+            (usual(&["range", "rate"]), |_| (), "takes no ports"),
+            (usual(&["range", "ports"]), |_| (), "takes no rate"),
             (usual(&ALL[..4]), |_| (), "takes no seconds"),
             (usual(&ALL[..6]), |_| (), "takes no key"),
             (scanner(&ALL, json!({}), inner), |_| (), "more than plan"),
