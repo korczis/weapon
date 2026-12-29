@@ -14,14 +14,14 @@ id = "modes"
 title = { en = "Three modes", cs = "Tři režimy" }
 [sections.text]
 en = '''
-- **Introspection** lets a caller read the [registry](topic:capability-contract). It is on.
+- **Introspection** lets a caller read the [registry](topic:capability-contract) and build it again. It is on. Switched off, callers see only the modes, and a capability can be invoked only by a name already known.
 - **Orchestration** lets a caller invoke what was found and run [pipelines](topic:rhai-pipelines). It is on.
 - **Exec** lets a caller run any command in a shell. It is off.
 
 The line between the last two is the difference between a list written by the owners of the workspace and the whole language of the shell [@t1059]. It is a difference of degree, not a wall: a recipe can itself do anything, and one that passes its arguments to a shell opens the same power under another name.
 '''
 cs = '''
-- **Introspekce** dovoluje číst [registr](topic:capability-contract). Je zapnutá.
+- **Introspekce** dovoluje číst [registr](topic:capability-contract) a sestavit ho znovu. Je zapnutá. Po vypnutí vidí volající jen režimy a schopnost může zavolat jen ten, kdo už zná její jméno.
 - **Řízení schopností** dovoluje volat, co se našlo, a spouštět [pipeline](topic:rhai-pipelines). Je zapnuté.
 - **Exec** dovoluje spustit v shellu libovolný příkaz. Je vypnutý.
 

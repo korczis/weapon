@@ -173,7 +173,8 @@ as informational `McpServer` capabilities.
 
 A design claim — "discovery parses files, it never executes anything" — holds for
 the file sources but **not** for native plugins, which are `dlopen`ed during the
-scan. We return to this in §6.
+scan. None is loaded unless the operator names a folder outside the scanned tree. We return to
+this in §6.
 
 ### 3.3 Capability model
 
@@ -214,7 +215,7 @@ The entire trust model reduces to three booleans and one derived predicate:
 
 | Mode | Default | Grants |
 | --- | --- | --- |
-| `introspect` | on | discover, list, describe (read-only) |
+| `introspect` | on | discover, list, describe (read-only); refused on every surface when off |
 | `orchestrate` | on | invoke discovered capabilities; run Rhai pipelines |
 | `exec` | **off** | run an arbitrary shell command |
 
@@ -363,7 +364,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | When audited, HTTP mounted `CorsLayer::permissive()`; `/invoke` and `/rhai` require no auth | Any origin in the developer's browser could drive a running `weapon serve`; loopback is not a trust boundary against a browser |
 | F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by the doors lab (`tests/lab-vectors.json`, `doors`), tested not Lean-proven |
-| F3 | "Discovery is read-only; it never executes anything" | Discovery `dlopen`s every library in the plugins dir and calls into it | Attacker-planted plugin runs native code during a "read-only" scan |
+| F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, and only a folder the operator names outside the tree | An attacker-planted plugin would have run native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | Field exists; nothing consults it; all discovered recipes are `Medium` | A destructive recipe is indistinguishable from a safe one; no elevated-confirmation path |
 | F5 | "Everything is audited" | Rejected exec attempts are not logged (open). At audit a failed write was also non-fatal; **fixed on main**: `invoke` and `exec` stop when their line cannot be written | Reconnaissance and failed probes leave no trace |
 
@@ -375,7 +376,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**The required fixes. F1's foreign-origin half and F2 have landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback; `cfg_for` in `app.rs` compares the exec-token value on the remote Rhai path, verified by the doors lab). F1's missing local token and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
+**The required fixes. F1's foreign-origin half, F2 and F3 have landed on main (`door.rs` refuses a foreign origin and a foreign host name on loopback; `cfg_for` in `app.rs` compares the exec-token value on the remote Rhai path, verified by the doors lab; `trusted_dir` in `plugin.rs` refuses a plugins folder of the scanned tree). F1's missing local token and F4 remain tracked, demonstrated on a staging branch in §8.5 and not yet in the shipped tree.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -383,8 +384,9 @@ contributor adds a surface.
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
   test that a wrong/absent token fails *through the Rhai surface* (done: `cfg_for` in
   `crates/weapon/src/app.rs`; `tests/lab-vectors.json`, `doors`).
-- F3: make discovery parse-only by default; load native plugins only under an
-  explicit opt-in command, never during a scan.
+- F3: make discovery parse-only by default; load native plugins only from a folder the operator
+  names outside the scanned tree (done: `trusted_dir` in `crates/weapon-core/src/plugin.rs`,
+  measured by `docs/experiments/quiet-reading`).
 - F4: enforce `danger` — `High` capabilities require elevated mode / second
   confirmation.
 - F5: log rejections (open); make audit-write failure fail-closed for `invoke` and `exec`
@@ -436,7 +438,7 @@ this artifact, and each is a direct answer to a phase of §5.2:
 | Control | Mechanism | Prevents (§5.2) |
 | --- | --- | --- |
 | **Enforced authorization** | token required on every mutating surface, checked by value on every path including Rhai `sh()` (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
-| **Isolation** | explicit scope/root; no network bind beyond loopback+token; plugins loaded only on opt-in, never during a read-only scan (F3) | Phases I–III |
+| **Isolation** | explicit scope/root; no network bind beyond loopback+token; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
 | **Audit trail** | append-only JSONL of every invoke, exec *and rejection*, fail-closed on write error, shipped and monitored (F5) | Phase IV |
 | **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode / a second confirmation, default-deny (F4) | Phases III–IV |
 | **Scope-bound egress** | packet-emitting tools reach the wire only through a scope gate that takes an unforgeable, Lean-proven `EgressPermit`, checked on the *resolved* targets; the generic call path refuses them outright (ADR 0001 §4) | Phases I, III |
@@ -453,8 +455,8 @@ exist and the exec gate is Lean-proven; the scope-bound egress chokepoint
 with static and runtime tests that nothing emits around it; the remote Rhai
 `sh()` path now compares the exec-token value (F2), verified by the doors lab
 rather than by Lean; enforced authorization on every mutating surface — F1's
-local token — and `danger` enforcement (F4) are in progress; parse-only
-discovery with opt-in plugin loading (F3), fail-closed audit of rejections (F5),
+local token — and `danger` enforcement (F4) are in progress; discovery
+that loads no plugin of the scanned tree (F3) has landed; an audit of rejections (F5)
 and a single runtime kill switch are tracked follow-ups. Listing them here as
 architecture is the point — they are requirements the system must meet, not
 features we claim it already has.
@@ -575,8 +577,8 @@ bounds are proven in `lean/Weapon/Guard.lean`). What v0.1 does not yet do is re-
 those tools as first-class *invocable* capabilities on weapon's own MCP/HTTP surface:
 there a federated endpoint appears only as an informational capability, so weapon's own
 `invoke` does not transparently proxy to it. The plugin
-loader is the one unavoidable native-code path and the F3 fix moves it behind an
-explicit command; the ELK-based capability-graph visualization on the project
+loader is the one unavoidable native-code path, and it opens only a folder the operator
+names outside the scanned tree (F3); the ELK-based capability-graph visualization on the project
 site is still on Cytoscape's built-in layout. Future work: a proxying federation
 layer (and its own authz model), a capability-provenance/`danger` classifier,
 and a formal treatment that binds *reachability of `execute_raw`* rather than only

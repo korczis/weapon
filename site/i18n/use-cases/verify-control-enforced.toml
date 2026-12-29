@@ -13,10 +13,10 @@ keywords = { en = "security assurance, complete mediation, formal verification, 
 
 [abstract]
 en = '''
-A security control can be described, tested and even proven, and still be absent from one of the paths that reach the operation it protects. This paper gives a review procedure for that failure. A control is written as a refusal, every path to the protected operation is listed, and each proof, test or structural argument is credited only with the paths and inputs it covers. What remains is reported as a gap. The procedure is applied to weapon, whose history contains a suitable case: a script function reached the shell without the caller's token, while six theorems about the gate held and a test vector recorded the open shell as the expected result. Of twelve input states, the flawed and the corrected rule differ in two. We show which evidence could have separated them, and grade eight controls of the current revision, three of which nothing enforces.
+A security control can be described, tested and even proven, and still be absent from one of the paths that reach the operation it protects. This paper gives a review procedure for that failure. A control is written as a refusal, every path to the protected operation is listed, and each proof, test or structural argument is credited only with the paths and inputs it covers. What remains is reported as a gap. The procedure is applied to weapon, whose history contains a suitable case: a script function reached the shell without the caller's token, while six theorems about the gate held and a test vector recorded the open shell as the expected result. Of twelve input states, the flawed and the corrected rule differ in two. We show which evidence could have separated them, and grade eight controls. Nothing enforced three of them; one of the three has been enforced since.
 '''
 cs = '''
-Bezpečnostní opatření může být popsané, otestované, a dokonce i dokázané, a přesto chybět na některé z cest k operaci, kterou má chránit. Text popisuje postup posouzení, který takovou chybu hledá. Opatření se zapíše jako odmítnutí, vypíší se všechny cesty k chráněné operaci a každému důkazu, testu nebo argumentu ze stavby kódu se přiznají jen ty cesty a vstupy, které pokrývá. Zbytek se uvede jako mezera. Postup používáme na weapon, v jehož historii je vhodný případ: funkce skriptu se dostala k shellu bez tokenu volajícího, ačkoli šest vět o bráně platilo a testovací vektor uváděl otevřený shell jako očekávaný výsledek. Chybné a opravené pravidlo se liší ve dvou z dvanácti stavů vstupu. Ukazujeme, který doklad je mohl odlišit, a hodnotíme osm opatření současné revize. Tři z nich nevynucuje nic.
+Bezpečnostní opatření může být popsané, otestované, a dokonce i dokázané, a přesto chybět na některé z cest k operaci, kterou má chránit. Text popisuje postup posouzení, který takovou chybu hledá. Opatření se zapíše jako odmítnutí, vypíší se všechny cesty k chráněné operaci a každému důkazu, testu nebo argumentu ze stavby kódu se přiznají jen ty cesty a vstupy, které pokrývá. Zbytek se uvede jako mezera. Postup používáme na weapon, v jehož historii je vhodný případ: funkce skriptu se dostala k shellu bez tokenu volajícího, ačkoli šest vět o bráně platilo a testovací vektor uváděl otevřený shell jako očekávaný výsledek. Chybné a opravené pravidlo se liší ve dvou z dvanácti stavů vstupu. Ukazujeme, který doklad je mohl odlišit, a hodnotíme osm opatření. Tři z nich nevynucovalo nic a jedno z těchto tří se od té doby vynucuje.
 '''
 
 [question]
@@ -37,8 +37,8 @@ cs = "Postup posouzení zakončený úmyslně vloženým porušením, který pro
 en = "A worked case from the history of weapon in which a proof and a test both agreed with a defect ([tab:states])."
 cs = "Rozbor případu z historie weaponu, v němž se důkaz i test shodly s chybou ([tab:states])."
 [[contributions]]
-en = "A graded list of eight controls of the current revision, with the remainder of each ([tab:controls])."
-cs = "Ohodnocený seznam osmi opatření současné revize s tím, co u každého zbývá ([tab:controls])."
+en = "A graded list of eight controls of weapon, with the remainder of each ([tab:controls])."
+cs = "Ohodnocený seznam osmi opatření weaponu s tím, co u každého zbývá ([tab:controls])."
 
 [evidence]
 en = '''
@@ -234,21 +234,25 @@ cs = '''
 [[sections]]
 id = "controls"
 role = "evaluation"
-title = { en = "Eight controls of the current revision", cs = "Osm opatření současné revize" }
+title = { en = "Eight controls of weapon", cs = "Osm opatření weaponu" }
 [sections.text]
 en = '''
 [tab:controls] applies steps 1 to 4 to eight controls that weapon's documentation or configuration names. Step 5 was carried out only for the exec gate, where the version history supplies the violation. The other rows are therefore a reading of the evidence, not a test of it.
 
 The scope check has the strongest evidence. The [permit](src:crates/weapon-core/src/egress.rs) has a private field and one constructor, which performs the check, and a [Lean model](src:lean/Weapon/Egress.lean) proves that each kind of excess is refused. The rule for foreign web pages has [a model](src:lean/Weapon/Live.lean) and a test that walks [every route of the OpenAPI document](src:crates/weapon/src/http.rs), so that a documented route added later is tested without a new test.
 
-Three rows carry no enforcement. Refused attempts are not logged, which the project lists as finding F5. The danger marking is shown to callers and no code on the invocation path reads it. The introspect flag was a discovery of this review. The configuration offers it as a mode, the summary reports it, and no branch depends on it. We set it to false and the capability list was still served in full.
+Three rows carried no enforcement when the review was made, at revision a7d9c1f. Refused attempts are not logged, which the project lists as finding F5. The danger marking is shown to callers and no code on the invocation path reads it. The introspect flag was a discovery of this review. The configuration offered it as a mode, the summary reported it, and no branch depended on it. We set it to false and the capability list was still served in full.
+
+The flag has been enforced since. The [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over MCP and HTTP, a script can neither list nor count, and the editor receives no names. Each refusal has a test. An invocation by a known name still works, because it belongs to another mode.
 '''
 cs = '''
 [tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
 
 Nejsilnější doklady má kontrola rozsahu. [Povolení](src:crates/weapon-core/src/egress.rs) má soukromé pole a jediný konstruktor, který kontrolu provádí, a [model v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že se odmítne každý druh překročení. Pravidlo pro cizí webové stránky má [svůj model](src:lean/Weapon/Live.lean) a test, který prochází [všechny cesty z dokumentu OpenAPI](src:crates/weapon/src/http.rs), takže i dokumentovaná cesta přidaná později se otestuje bez nového testu.
 
-U tří řádků vynucení chybí. Odmítnuté pokusy se nezapisují, což projekt vede jako nález F5. Označení nebezpečnosti se volajícím ukazuje a žádný kód na cestě volání ho nečte. Přepínač introspect odhalilo až toto posouzení. Konfigurace ho nabízí jako režim, souhrn ho uvádí a žádná větev programu na něm nezávisí. Nastavili jsme ho na false a seznam schopností se stále vydal celý.
+U tří řádků vynucení v době posouzení, v revizi a7d9c1f, chybělo. Odmítnuté pokusy se nezapisují, což projekt vede jako nález F5. Označení nebezpečnosti se volajícím ukazuje a žádný kód na cestě volání ho nečte. Přepínač introspect odhalilo až toto posouzení. Konfigurace ho nabízela jako režim, souhrn ho uváděl a žádná větev programu na něm nezávisela. Nastavili jsme ho na false a seznam schopností se stále vydal celý.
+
+Od té doby se přepínač vynucuje. [Výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) se přes MCP i HTTP odmítnou, skript nemůže schopnosti vypsat ani spočítat a editor nedostane jejich jména. Každé odmítnutí má svůj test. Volání podle známého jména funguje dál, protože patří k jinému režimu.
 '''
 [sections.table]
 caption = { en = "Controls of weapon with their evidence and remaining gap", cs = "Opatření weaponu, jejich doklady a zbývající mezera" }
@@ -263,7 +267,7 @@ en = '''
 | No call without a log line | tests with an unwritable log | listing the tools of a remote server is not logged |
 | Refusals are logged | none; a vector states the absence | the whole control (F5) |
 | Danger limits invocation | field is displayed | the whole control (F4) |
-| Introspection can be switched off | flag is displayed | the whole control |
+| Introspection can be switched off | tests on every surface, added after the review | known names can still be invoked; not proven |
 '''
 cs = '''
 | Opatření | Doklady | Zbývající mezera |
@@ -275,7 +279,7 @@ cs = '''
 | Bez řádku v logu není volání | testy s logem, do něhož nejde psát | výpis nástrojů vzdáleného serveru se nezapisuje |
 | Odmítnutí se zapisují | žádné, vektor uvádí, že chybějí | celé opatření (F5) |
 | Nebezpečnost omezuje volání | pole se jen zobrazuje | celé opatření (F4) |
-| Introspekci lze vypnout | přepínač se jen zobrazuje | celé opatření |
+| Introspekci lze vypnout | testy na každém rozhraní, přidané po posouzení | známá jména lze dál volat, není dokázáno |
 '''
 
 [[sections]]
@@ -318,10 +322,10 @@ Výsledek se týká zdrojového kódu v jedné revizi. Neosvědčuje binárku, k
 en = '''
 A control is enforced when no path and no input remain outside the evidence. Treating proofs, tests and structure as sets over the same pairs makes the remainder visible, and seeding a violation shows whether the evidence would have noticed. In the examined case six theorems and five test cases left two states of twelve open, and one of the five recorded the defect as correct behaviour.
 
-The review leaves concrete work for weapon: extend the model of the gate by the sent token, log refusals, and either enforce or remove the danger marking and the introspect flag. A switch that does nothing is worse than a missing one, because an operator will rely on it.
+The review leaves concrete work for weapon: extend the model of the gate by the sent token, log refusals, and either enforce or remove the danger marking. The introspect flag was on this list and is now enforced. A switch that does nothing is worse than a missing one, because an operator will rely on it.
 '''
 cs = '''
 Opatření je vynucené, když mimo doklady nezbude žádná cesta ani vstup. Bereme-li důkazy, testy a stavbu kódu jako množiny nad stejnými dvojicemi, zbytek je vidět a vložené porušení ukáže, zda by si ho doklady všimly. Ve zkoumaném případě nechalo šest vět a pět testovacích případů otevřené dva stavy z dvanácti a jeden z pěti případů popisoval chybu jako správné chování.
 
-Pro weapon z posouzení plyne konkrétní práce: rozšířit model brány o poslaný token, zapisovat odmítnutí a označení nebezpečnosti i přepínač introspect buď vynucovat, nebo odstranit. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
+Pro weapon z posouzení plyne konkrétní práce: rozšířit model brány o poslaný token, zapisovat odmítnutí a označení nebezpečnosti buď vynucovat, nebo odstranit. Přepínač introspect na tomto seznamu byl a dnes se vynucuje. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
 '''

@@ -25,8 +25,10 @@ For your **own** systems, or ones you are contracted to test.
 - **Talk:** [`TALK.md`](TALK.md)
 - **Demo:** [`demo/`](demo/): a run against a synthetic lab without credentials, `just demo`
 
-- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. The exception is a native
-  plugin: a library in the plugin folder is loaded when discovery runs, and so runs its code.
+- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. A native plugin runs code when
+  it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
+- **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
+  recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec

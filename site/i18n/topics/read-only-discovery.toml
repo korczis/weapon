@@ -50,29 +50,33 @@ Submoduly ve složce `external/` se procházejí zvlášť, takže každá schop
 [[sections]]
 id = "pattern"
 title = { en = "A recipe is a pattern", cs = "Recept je vzor" }
-formula = '^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])'
+formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
 [sections.text]
 en = '''
-A line is a recipe header when it does not start with white space, does not contain `:=` and matches the expression above. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
+A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
 
-The parameter part of the expression excludes the equals sign, which keeps assignments out. It also keeps out every recipe whose parameter has a default value. The lab above shows it, and so does this repository: its `justfile` defines `discover`, `serve` and `mcp` with such parameters, and none of the three is in the [list of capabilities](topic:capability-contract) that the site is built from.
+An assignment stays out because its colon is followed by an equals sign. The header also says how many arguments the recipe takes. weapon refuses a word too many, because `just` would [run it as a second recipe](/weapon/use-cases/audit-mcp-agent-reach/).
+
+Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](/weapon/use-cases/inventory-host-reachability/) showed how much was lost.
 '''
 cs = '''
-Řádek je hlavičkou receptu, když nezačíná mezerou, neobsahuje `:=` a odpovídá výrazu výše. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
+Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
 
-Část výrazu pro parametry nepřipouští rovnítko, a tím vylučuje přiřazení. Vylučuje ale i každý recept, jehož parametr má výchozí hodnotu. Ukazuje to laboratoř výše i tento repozitář: jeho `justfile` definuje s takovými parametry `discover`, `serve` a `mcp` a ani jeden z nich není v [seznamu schopností](topic:capability-contract), z něhož je web sestaven.
+Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, kolik argumentů recept bere. Slovo navíc weapon odmítne, protože `just` by ho [spustil jako druhý recept](/weapon/cs/use-cases/audit-mcp-agent-reach/).
+
+Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](/weapon/cs/use-cases/inventory-host-reachability/).
 '''
 [[sections]]
 id = "errors"
 title = { en = "Two kinds of error", cs = "Dva druhy chyb" }
 [sections.text]
 en = '''
-Any static reading can err in two ways. It can **miss** what exists, as with default values, and it can **report** what does not, for instance a line inside a multi-line string that looks like a header. For an inventory of an attack surface the first error is the worse one: a capability that is absent from the list is also absent from the review.
+Any static reading can err in two ways. It can **miss** what exists, such as a recipe from an imported file, and it can **report** what does not, for instance a line inside a multi-line string that looks like a header. For an inventory of an attack surface the first error is the worse one: a capability that is absent from the list is also absent from the review.
 
 There is a third, quieter loss. An identifier is built from the module, the name of the containing folder and the recipe; for a script, from the module and the file name. Two folders with the same name in different places therefore collide, and only the first capability found is kept.
 '''
 cs = '''
-Každé statické čtení se může mýlit dvěma způsoby. Může **přehlédnout**, co existuje, jako u výchozích hodnot, a může **ohlásit**, co neexistuje, třeba řádek uvnitř víceřádkového řetězce, který vypadá jako hlavička. U soupisu plochy útoku je horší první chyba: schopnost, která chybí v seznamu, chybí i při jeho kontrole.
+Každé statické čtení se může mýlit dvěma způsoby. Může **přehlédnout**, co existuje, třeba recept z importovaného souboru, a může **ohlásit**, co neexistuje, třeba řádek uvnitř víceřádkového řetězce, který vypadá jako hlavička. U soupisu plochy útoku je horší první chyba: schopnost, která chybí v seznamu, chybí i při jeho kontrole.
 
 Je tu i třetí, tišší ztráta. Identifikátor se skládá z modulu, názvu nadřazené složky a receptu, u skriptu z modulu a názvu souboru. Dvě stejně pojmenované složky na různých místech se proto střetnou a zůstane jen schopnost, která se našla jako první.
 '''
@@ -81,8 +85,8 @@ id = "exception"
 title = { en = "The source that is not only read", cs = "Zdroj, který se nejen čte" }
 [sections.text]
 en = '''
-The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). A library in the plugin folder is loaded during the scan, and loading a library runs its code. The folder is empty unless someone fills it, so the exception is easy to forget, which is the reason to state it.
+The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). Loading a library runs its code. weapon therefore loads one only from a folder that you name in the configuration and that lies outside the workspace. The files under examination are never run.
 '''
 cs = '''
-Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Knihovna ve složce pluginů se během průchodu načte a načtení knihovny spustí její kód. Dokud do složky někdo něco nedá, je prázdná, takže se na výjimku snadno zapomene. Právě proto je dobré ji uvést.
+Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Načtení knihovny spustí její kód. weapon ji proto načte jen ze složky, kterou uvedete v konfiguraci a která leží mimo workspace. Zkoumané soubory se nikdy nespustí.
 '''

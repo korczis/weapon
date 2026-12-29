@@ -191,7 +191,7 @@ title = { en = "Twenty generated labs", cs = "Dvacet vygenerovaných laboratoř�
 en = '''
 We generated the lab twenty times in twenty folders and ran steps 3 to 5 in each, with one further call of the production recipe to obtain a result. [tab:runs] counts how many different files remained among the twenty, before and after normalization.
 
-Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 116 lines differed. After the folder was renamed, all twenty were equal. Every raw log differs as well, by its time stamps only. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave two and six.
+Every raw catalog differs from every other, because it contains absolute paths. In a pair of catalogs that we compared line by line, 19 of 121 lines differed. After the folder was renamed, all twenty were equal. Every raw log differs as well, by its time stamps only. The raw results fell into three groups of 14, 4 and 2 files, which shows the danger of deciding by eye. A reader who happens to compare two of the fourteen concludes that the duration is stable. It has merely been rounded to milliseconds. The number of groups is itself a matter of timing: later series gave two and six.
 
 The demo has its own [test script](src:demo/tests/e2e.test.sh) with eleven assertions, and all passed. They search for expected identifiers and messages. That is weaker than equality of normalized files, since an additional, unexpected capability would not fail them.
 
@@ -200,7 +200,7 @@ The Lean files were rebuilt from a clean copy with version 4.36.0 and were accep
 cs = '''
 Laboratoř jsme vygenerovali dvacetkrát do dvaceti složek a v každé provedli kroky 3 až 5. Navíc jsme jednou zavolali produkční recept, abychom získali i výsledek. [tab:runs] udává, kolik různých souborů mezi dvaceti zůstalo před normalizací a po ní.
 
-Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 116. Po přejmenování složky se všech dvacet rovnalo. Liší se i všechny surové logy, a to jen časovými razítky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: pozdější série měly dvě a šest.
+Každý surový katalog se liší od všech ostatních, protože obsahuje absolutní cesty. Ve dvojici katalogů, kterou jsme porovnali po řádcích, se lišilo 19 řádků ze 121. Po přejmenování složky se všech dvacet rovnalo. Liší se i všechny surové logy, a to jen časovými razítky. Surové výsledky se rozpadly do tří skupin po 14, 4 a 2 souborech a na nich je vidět, proč nerozhodovat od oka. Kdo náhodou porovná dva ze čtrnácti, usoudí, že doba běhu je stálá. Je ale pouze zaokrouhlená na milisekundy. Také počet skupin závisí na časování: pozdější série měly dvě a šest.
 
 Ukázka má vlastní [testovací skript](src:demo/tests/e2e.test.sh) s jedenácti kontrolami a všechny prošly. Hledají očekávané identifikátory a hlášení. To je slabší než rovnost normalizovaných souborů, protože schopnost, která navíc přibyla, by je neporušila.
 

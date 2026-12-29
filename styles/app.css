@@ -116,6 +116,7 @@ main { counter-reset: part; }
 /* A paper: tables that read as tables, and a print that is a document, not a screenshot. */
 .paper-table table { margin-block: 0; min-width: 32rem; font-size: 0.9375rem; }
 .paper-table :is(th, td) { vertical-align: top; }
+.paper-table th code { overflow-wrap: normal; }
 .paper-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .paper-table thead { border-top: 2px solid var(--color-heading); }
 .paper-table tbody { border-bottom: 2px solid var(--color-heading); }
