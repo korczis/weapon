@@ -51,7 +51,7 @@ pub const FUNCTIONS: [Function; 7] = [
     Function {
         name: "operate",
         signature: "operate(name, input) -> value",
-        about: "Run an operation of weapon: tools, call, scan, events or library",
+        about: "Run an operation of weapon: tools, call, scan, events, compare or library",
     },
     Function {
         name: "log",

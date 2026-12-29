@@ -45,6 +45,8 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
   open. `weapon react` needs it to follow every job; without it, `--job` names one.
+- `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
+  address, port and banner. `weapon compare` needs it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
@@ -65,6 +67,41 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 5. The job is compared with the plan. A job that differs is cancelled.
 
 `"offline": true` in the action does everything except transmit.
+
+## Comparing two scans
+
+```bash
+weapon compare masscan <earlier job> <later job>
+```
+
+| Field | Says |
+| --- | --- |
+| `opened`, `closed` | the ports open in one scan and not in the other |
+| `caveats` | why the difference may say less than it seems to: a scan that did not end, that sent nothing, or that asked other addresses or ports |
+| `groups` | hosts of the later scan that answered alike, and what they share |
+| `not_grouped` | why there are no groups, else null |
+
+Two hosts are linked when they sent the same banner. Hosts that sent none are linked when they have
+the same open ports and no other. Links chain: if A and B share a key, and B and C a certificate,
+all three are one group.
+
+[algoglyph](https://github.com/korczis/algoglyph) finds the groups. Load it as a library and name it:
+
+```toml
+[groups]
+library = "algoglyph"
+capability = "algoglyph.connected-components"
+most_vertices = 400
+most_edges = 4000
+```
+
+It gets numbers only, never an address or a banner, and weapon uses its answer only when the
+capability's own check confirms it. A graph over the limits is not grouped; the difference is
+answered all the same.
+
+A group says that hosts answered alike, not that they have one owner. A lost packet looks like a
+closed port. Banners come from the scanned hosts: treat them as untrusted text. ADR
+[0006](adr/0006-findings-are-computed-in-weapon.md) has the reasons.
 
 ## A library
 
@@ -109,6 +146,7 @@ derived from that list, take the same input and pass the same checks.
 | Call one | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
 | Plan or run a scan | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
 | What a scan found | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
+| Compare two scans | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 
 ```bash

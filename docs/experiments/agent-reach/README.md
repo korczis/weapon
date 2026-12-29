@@ -20,7 +20,7 @@ node docs/experiments/agent-reach/run.mjs target/debug/weapon
 | invoke an unknown name | error | 1 |
 | invoke `staging` with the argument `prod` | refused | 1 |
 
-The server advertises 14 tools. At revision a7d9c1f the first two probes returned all 6
+The server advertises 15 tools. At revision a7d9c1f the first two probes returned all 6
 capabilities and the last ran both recipes; the paper reports both states.
 Until 29 December 2026 a refusal was not logged, and the four refusals that now add 1 line added 0.
 A filter on an unknown kind is a malformed request and still adds none.

@@ -1,5 +1,5 @@
 lab = "permission"
-sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "docs/reactions.md", "weapon.example.toml"]
+sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/findings.rs", "docs/reactions.md", "weapon.example.toml"]
 title = { en = "Federation: calling another server's tools", cs = "Federace: volání nástrojů jiného serveru" }
 about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }
 [abstract]
@@ -65,6 +65,24 @@ cs = '''
 Nápověda je výrok serveru o sobě samém. Nepoctivý nebo nedbalý server může ničící nástroj označit za pouze čtoucí a weapon by ho nechal proběhnout. Anotace tedy pomáhá proti nehodám a nepomáhá proti zlému sousedovi. S kým se propojit, zůstává na rozhodnutí správce.
 
 Správce může server opravit jedním směrem. Záznam v `effects` zpřísní, co server tvrdí, a doplní ho tam, kde mlčí. Výrok serveru nikdy nezmírní, takže překlep v konfiguraci skener neotevře. V kódu weapon není žádný seznam nebezpečných nástrojů: skener, o kterém nikdo neslyšel, je zavřený stejně jako masscan.
+'''
+[[sections]]
+id = "compare"
+title = { en = "Two neighbours, one answer", cs = "Dva sousedé, jedna odpověď" }
+[sections.text]
+en = '''
+`weapon compare` joins what two neighbours know. It reads the records of two finished scans from masscan and says which ports opened and which closed. Then it asks algoglyph which hosts of the later scan belong together.
+
+Two hosts are linked when they sent the same banner, for example the same SSH key. Hosts that sent none are linked when they have the same open ports and no other. Links chain, so the groups are the connected components of a graph. algoglyph receives the numbers of its vertices and edges, never an address or a banner, and weapon uses the answer only when the check that comes with the algorithm confirms it.
+
+The answer states its own limits. A scan that did not end, that sent nothing or that asked other addresses is named among the caveats. A graph of more than 400 vertices or 4000 edges is not grouped, and the answer says so. A group means that hosts answered alike, not that they have one owner, and a lost packet looks like a closed port.
+'''
+cs = '''
+`weapon compare` spojuje, co vědí dva sousedé. Z masscanu přečte záznamy dvou hotových skenů a řekne, které porty se otevřely a které zavřely. Potom se zeptá algoglyphu, kteří hostitelé z pozdějšího skenu patří k sobě.
+
+Dva hostitele spojuje stejný banner, například stejný klíč SSH. Ty, kteří žádný neposlali, spojuje stejná sada otevřených portů. Vazby se řetězí, takže skupiny jsou souvislé komponenty grafu. algoglyph dostane jen čísla vrcholů a hran, nikdy adresu ani banner, a weapon jeho odpověď použije, jen když ji potvrdí kontrola, která k algoritmu patří.
+
+Odpověď sama uvádí, kde končí. Sken, který nedoběhl, nic nevyslal nebo se ptal na jiné adresy, je mezi výhradami. Graf s více než 400 vrcholy nebo 4000 hranami se na skupiny nedělí a odpověď to řekne. Skupina znamená, že hostitelé odpověděli stejně, ne že mají jednoho vlastníka, a ztracený paket vypadá jako zavřený port.
 '''
 [[sections]]
 id = "client"

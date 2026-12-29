@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 use crate::audit::Audit;
 use crate::config::Config;
 use crate::engagement::{Action, Engagement};
+use crate::findings;
 use crate::jobs;
 use crate::library::Library;
 use crate::remote::{Caller, Effect, Hub};
@@ -29,7 +30,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 5] = [
+pub const OPERATIONS: [Operation; 6] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -110,6 +111,24 @@ pub const OPERATIONS: [Operation; 5] = [
         run: |desk, input| desk.events(read(input)?),
     },
     Operation {
+        name: "compare",
+        about:
+            "What opened and closed between two scans, and which hosts of the later answered alike",
+        effect: Effect::Read,
+        input: || {
+            object(
+                &["remote", "before", "after"],
+                json!({
+                    "remote": text("The scanner's name in the configuration"),
+                    "before": text("The id of the earlier job"),
+                    "after": text("The id of the later job"),
+                }),
+                json!({ "remote": "masscan", "before": "j-1", "after": "j-2" }),
+            )
+        },
+        run: |desk, input| desk.compare(read(input)?),
+    },
+    Operation {
         name: "library",
         about: "Ask a library that runs inside weapon; the questions share its memory",
         effect: Effect::Read,
@@ -176,6 +195,14 @@ struct Events {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Compare {
+    remote: String,
+    before: String,
+    after: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Ask {
     name: String,
     questions: Vec<Value>,
@@ -236,6 +263,31 @@ impl Desk<'_> {
         Ok(json!(page))
     }
 
+    /// The difference stands also when the hosts cannot be grouped; `not_grouped` then says why.
+    fn compare(&self, asked: Compare) -> Result<Value, String> {
+        let (scan, at) = self.cfg.job_records(&asked.remote)?;
+        let mut hub = self.hub();
+        let mut read = |job: &str| findings::read(&mut hub, &asked.remote, scan, at, job);
+        let (before, after) = (read(&asked.before)?, read(&asked.after)?);
+        let (opened, closed) = findings::changes(&before, &after);
+        let by = self.cfg.groups.as_ref();
+        let by = by.ok_or_else(|| String::from("the configuration names no library for groups"));
+        let groups = by.and_then(|by| {
+            findings::groups(&after, by, &mut |question| {
+                let (name, questions) = (by.library.clone(), vec![question]);
+                self.library(Ask { name, questions }).map(|a| a[0].clone())
+            })
+        });
+        let (groups, not_grouped) = match groups {
+            Ok(groups) => (groups, None),
+            Err(why) => (Vec::new(), Some(why)),
+        };
+        Ok(json!({
+            "opened": opened, "closed": closed, "caveats": findings::caveats(&before, &after),
+            "groups": groups, "not_grouped": not_grouped,
+        }))
+    }
+
     fn library(&self, asked: Ask) -> Result<Value, String> {
         if !self.cfg.modes.orchestrate {
             let (detail, why) = (
@@ -286,7 +338,11 @@ mod tests {
         let mut tools = usual(&ALL);
         let events =
             json!({ "name": "masscan_jobs_events", "annotations": { "readOnlyHint": true } });
-        tools["tools"].as_array_mut().unwrap().push(events);
+        let reads = ["masscan_jobs_get", "masscan_jobs_results"];
+        let reads = reads.map(|n| json!({ "name": n, "annotations": { "readOnlyHint": true } }));
+        let tools_told = tools["tools"].as_array_mut().unwrap();
+        tools_told.push(events);
+        tools_told.extend(reads);
         replies.push(reply(2, tools));
         for (id, answer) in (3..).zip(answers) {
             replies.push(reply(id, told(answer)));
@@ -318,7 +374,7 @@ mod tests {
     fn a_server_is_read_and_called() {
         let dir = dir("read");
         let told = run(&scanner(&dir, vec![]), "tools", json!({ "remote": "m" })).unwrap();
-        assert_eq!(told["tools"].as_array().unwrap().len(), 4);
+        assert_eq!(told["tools"].as_array().unwrap().len(), 6);
         assert_eq!(told["contract"].as_str().unwrap().len(), 64);
         let input = json!({ "remote": "m", "tool": "masscan_scan_plan" });
         let answer = run(&scanner(&dir, vec![json!({ "n": 1 })]), "call", input).unwrap();
@@ -360,6 +416,54 @@ mod tests {
         lost.federation[0].scan = None;
         let why = run(&lost, "events", json!({ "remote": "m", "job": "j" })).unwrap_err();
         assert!(why.contains("how m tells events"), "{why}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn two_scans_are_compared_and_the_hosts_grouped() {
+        let dir = dir("compare");
+        let told = |ports: &[u16]| {
+            let record =
+                |p| json!({ "ip": "192.0.2.1", "port": p, "proto": "tcp", "status": "open" });
+            let mut records: Vec<_> = ports.iter().map(record).collect();
+            records
+                .push(json!({ "ip": "192.0.2.2", "port": 80, "proto": "tcp", "status": "open" }));
+            json!({ "records": records, "next": null })
+        };
+        let job = json!({ "state": "succeeded", "plan": { "transmits": true } });
+        let answers = || vec![job.clone(), told(&[22]), job.clone(), told(&[80])];
+        let input = json!({ "remote": "m", "before": "a", "after": "b" });
+        let mut cfg = scanner(&dir, answers());
+        let alone = run(&cfg, "compare", input.clone()).unwrap();
+        assert_eq!(alone["opened"][0]["port"], 80);
+        assert_eq!(alone["closed"][0]["port"], 22);
+        assert!(alone["not_grouped"]
+            .as_str()
+            .unwrap()
+            .contains("no library"));
+
+        let answer = "{\"check\":true,\"output\":{\"comp\":[0,0,0]}}";
+        let bytes = library::module(&library::FROM_ZERO, &library::answers(answer), false);
+        let mut entry = library::entry(&bytes);
+        entry.path = dir.join("l.wasm");
+        std::fs::write(&entry.path, &bytes).unwrap();
+        cfg = scanner(&dir, answers());
+        cfg.groups = Some(crate::config::Groups {
+            library: entry.name.clone(),
+            capability: "components".into(),
+            most_vertices: 9,
+            most_edges: 9,
+        });
+        cfg.libraries = vec![entry];
+        let both = run(&cfg, "compare", input.clone()).unwrap();
+        assert_eq!(both["not_grouped"], Value::Null, "{both}");
+        assert_eq!(
+            both["groups"][0]["hosts"],
+            json!(["192.0.2.1", "192.0.2.2"])
+        );
+        cfg.federation[0].scan = None;
+        let why = run(&cfg, "compare", input).unwrap_err();
+        assert!(why.contains("how m tells records"), "{why}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

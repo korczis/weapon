@@ -16,7 +16,7 @@ For your **own** systems, or ones you are contracted to test.
 | --- | --- |
 | [masscan](https://korczis.github.io/masscan/) | finds open ports; weapon runs it inside the engagement |
 | [waveglass](https://korczis.github.io/waveglass/) | hears what transmits nearby; a server and a library weapon loads |
-| [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass |
+| [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass, and groups the hosts of a scan |
 | [Majordomus](https://majordomus.dev) | holds the work on all of them to its rules |
 
 - **Site:** <https://korczis.github.io/weapon/>, with a recorded scan, papers and labs
@@ -47,6 +47,10 @@ For your **own** systems, or ones you are contracted to test.
   by itself is outside this path. What a federated tool does is read from its server's contract, and
   the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
   model (`lean/Weapon/Egress.lean`).
+- **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
+  ports opened and closed, and which hosts answered alike. weapon reads the records from masscan;
+  algoglyph groups the hosts and sees numbers only, never an address or a banner
+  ([how](docs/federation.md#comparing-two-scans)).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
@@ -220,7 +224,8 @@ capabilities that `weapon invoke` can run.
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
-  refused every other way. The cross-layer correlation scoring
+  refused every other way. The difference of two scans
+  (`lean/Weapon/Findings.lean`) loses nothing. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`

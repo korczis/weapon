@@ -91,6 +91,51 @@ pub struct ScanTools {
     /// How a job's events are read, for a scanner that tells them.
     #[serde(default)]
     pub events: Option<JobEvents>,
+    /// How a job and what it found are read, for `weapon compare`.
+    #[serde(default)]
+    pub records: Option<JobRecords>,
+}
+
+/// The tools that tell a job and its records: their arguments, and JSON pointers.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobRecords {
+    /// The tool that tells one job. Its plan stands at `job_plan` of the scanner.
+    pub job_tool: String,
+    /// The tool that tells the records.
+    pub tool: String,
+    /// The arguments: the job, of both tools, then the records to skip and the size of a page.
+    pub job: String,
+    pub offset: String,
+    pub limit: String,
+    /// Pointer to the job's state, and the state of one that ran to its end.
+    pub state: String,
+    pub done: String,
+    /// Pointers into a page: the records, and what `offset` takes for the next one.
+    pub records: String,
+    pub next: String,
+    /// Pointers into one record.
+    pub ip: String,
+    pub port: String,
+    pub proto: String,
+    pub status: String,
+    pub service: String,
+    pub banner: String,
+    /// The status of an open port.
+    pub open: String,
+    pub page: u64,
+}
+
+/// The library that says which hosts belong together, and the largest graph it takes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Groups {
+    /// The name of a `[[library]]`.
+    pub library: String,
+    /// Its capability that splits an undirected graph into connected components.
+    pub capability: String,
+    pub most_vertices: usize,
+    pub most_edges: usize,
 }
 
 /// The tool that tells a job's events: its arguments, and JSON pointers into its answer.
@@ -195,6 +240,8 @@ pub struct Config {
     /// Libraries of other projects, loaded when they are first asked.
     #[serde(rename = "library")]
     pub libraries: Vec<LibraryEntry>,
+    /// Who groups the hosts of a scan. Without it they are not grouped.
+    pub groups: Option<Groups>,
     /// Directory holding vendored submodules (scanned in addition to `root`).
     pub modules_dir: PathBuf,
     /// HTTP bind address. Keep it on loopback unless you know what you are doing.
@@ -231,6 +278,7 @@ impl Default for Config {
             root: home_dir().join("dev"),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
+            groups: None,
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
@@ -305,6 +353,13 @@ impl Config {
     pub fn job_events(&self, remote: &str) -> Result<&JobEvents, String> {
         let events = self.scanner(remote).and_then(|s| s.events.as_ref());
         events.ok_or_else(|| format!("the configuration does not say how {remote} tells events"))
+    }
+
+    /// How this scanner's jobs and records are read.
+    pub fn job_records(&self, remote: &str) -> Result<(&ScanTools, &JobRecords), String> {
+        let scan = self.scanner(remote);
+        let both = scan.and_then(|s| Some((s, s.records.as_ref()?)));
+        both.ok_or_else(|| format!("the configuration does not say how {remote} tells records"))
     }
 
     /// The scanner that is meant when none is named: the only one there is.
@@ -517,6 +572,8 @@ mod tests {
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let own = cfg.job_events("masscan").unwrap();
         assert_eq!(format!("{own:?}"), format!("{:?}", copied.events.unwrap()));
+        let own = cfg.job_records("masscan").unwrap().1;
+        assert_eq!(format!("{own:?}"), format!("{:?}", copied.records.unwrap()));
         cfg.federation.extend(cfg.federation.clone());
         assert!(cfg.only_scanner().is_err());
         assert!(cfg.job_events("waveglass").is_err());

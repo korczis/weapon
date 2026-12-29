@@ -51,3 +51,22 @@ id = "/id"
 state = "/state"
 open = ["queued", "running"]
 page = 500
+
+[records]
+job_tool = "masscan_jobs_get"
+tool = "masscan_jobs_results"
+job = "job"
+offset = "offset"
+limit = "limit"
+state = "/state"
+done = "succeeded"
+records = "/records"
+next = "/next"
+ip = "/ip"
+port = "/port"
+proto = "/proto"
+status = "/status"
+service = "/service"
+banner = "/banner"
+open = "open"
+page = 5000

@@ -101,6 +101,14 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         after: u64,
     },
+    /// What opened and closed between two scans, and which hosts of the later answered alike.
+    Compare {
+        remote: String,
+        /// The id of the earlier job.
+        before: String,
+        /// The id of the later job.
+        after: String,
+    },
     /// Follow the scans of a scanner, or one of them, and run Rhai handlers on their events.
     React {
         script: PathBuf,
@@ -271,6 +279,14 @@ async fn main() -> anyhow::Result<()> {
         Command::Events { remote, job, after } => {
             let input = json!({ "remote": remote, "job": job, "after": after });
             operate(&cfg, "events", input)?;
+        }
+        Command::Compare {
+            remote,
+            before,
+            after,
+        } => {
+            let input = json!({ "remote": remote, "before": before, "after": after });
+            operate(&cfg, "compare", input)?;
         }
         Command::Library { name, questions } => {
             let input = json!({ "name": name, "questions": questions });

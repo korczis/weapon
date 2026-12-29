@@ -680,7 +680,7 @@ list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopn
 count = { en = "The number of capabilities", cs = "Počet schopností" }
 invoke = { en = "Runs a capability; answers its result as JSON text", cs = "Spustí schopnost a vrátí výsledek jako text JSON" }
 sh = { en = "Runs a shell command; exec mode and the token only", cs = "Spustí příkaz shellu, jen s režimem exec a tokenem" }
-operate = { en = "Runs an operation of weapon: tools, call, scan, events, library", cs = "Spustí operaci weaponu: tools, call, scan, events, library" }
+operate = { en = "Runs an operation of weapon: tools, call, scan, events, compare, library", cs = "Spustí operaci weaponu: tools, call, scan, events, compare, library" }
 log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditního logu" }
 print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 

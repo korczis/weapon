@@ -8,6 +8,7 @@ use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_core::audit::Audit;
 use weapon_core::capability::slug;
 use weapon_core::engagement::{Action, Engagement, Planned};
+use weapon_core::findings::{changes, Port, Seen};
 use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
 use weapon_core::rhai_engine::{check, run};
@@ -124,6 +125,24 @@ fn bench_permit(c: &mut Criterion) {
     });
 }
 
+/// The difference of two scans of 10,000 open ports each, half of them the same.
+fn bench_changes(c: &mut Criterion) {
+    let scan = |from: u32| Seen {
+        open: (from..from + 10_000)
+            .map(|n| Port {
+                ip: std::net::Ipv4Addr::from(0xc000_0200 + n / 4).into(),
+                port: 80 + (n % 4) as u16,
+                proto: "tcp".into(),
+            })
+            .collect(),
+        ..Seen::default()
+    };
+    let (before, after) = (scan(0), scan(5_000));
+    c.bench_function("findings_changes_10000", |b| {
+        b.iter(|| changes(&before, &after))
+    });
+}
+
 /// One frame into waveglass's survey library, when scripts/neighbours.sh has built it.
 fn bench_library(c: &mut Criterion) {
     let Ok(path) = std::env::var("WEAPON_WAVEGLASS_SURVEY") else {
@@ -152,6 +171,7 @@ criterion_group!(
     bench_check,
     bench_run,
     bench_permit,
+    bench_changes,
     bench_library
 );
 criterion_main!(benches);
