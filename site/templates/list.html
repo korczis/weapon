@@ -6,7 +6,7 @@
 <section class="mt-8 panel" x-data="table" aria-label="{{ d.capabilities.all }}">
   <div class="flex flex-col gap-3 p-4 md:flex-row">
     <div class="flex-1"><label for="filter" class="sr-only">{{ d.list.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.list.filter }}" autocomplete="off" class="control"></div>
-    <button id="kind-button" type="button" data-dropdown-toggle="kind-menu" class="btn">{{ d.list.kind_filter }}<span x-show="kinds.length" x-cloak x-text="kinds.length" class="ms-2 rounded-full bg-brand px-2 text-sm text-on-brand"></span></button>
+    <button id="kind-button" type="button" aria-controls="kind-menu" aria-expanded="false" data-dropdown-toggle="kind-menu" class="btn">{{ d.list.kind_filter }}<span x-show="kinds.length" x-cloak x-text="kinds.length" class="ms-2 rounded-full bg-brand px-2 text-sm text-on-brand"></span></button>
     <div id="kind-menu" class="z-20 hidden w-64 panel-medium p-2"><ul aria-labelledby="kind-button">{% for k in d.kinds %}<li><label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-base px-2 text-heading hover:bg-neutral-tertiary-medium"><input type="checkbox" value="{{ k.id }}" x-model="kinds" class="h-5 w-5 rounded-base border-default-strong text-brand">{{ k.label }}<span class="ms-auto text-sm">{{ k.count }}</span></label></li>{% endfor %}</ul></div>
     <button type="button" x-show="q || kinds.length" x-cloak @click="clear()" class="inline-flex min-h-11 items-center justify-center rounded-base px-3 font-medium text-fg-brand hover:underline" data-clear>{{ d.list.clear }}</button>
   </div>
