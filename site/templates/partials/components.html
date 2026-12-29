@@ -14,7 +14,7 @@
       <button type="button" @click="act('out')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.zoom_out }}" title="{{ ui.zoom_out }}" data-act="out"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg></button>
       <button type="button" @click="act('in')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.zoom_in }}" title="{{ ui.zoom_in }}" data-act="in"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m-7-7h14"/></svg></button>
       <button type="button" @click="act('fit')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.fit }}" title="{{ ui.fit }}" data-act="fit"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg></button>
-      <button type="button" @click="flip()" class="btn text-sm" data-flip>{{ ui.flip }}</button>
+      <button type="button" @click="flip()" :disabled="!drawn" class="btn text-sm" data-flip>{{ ui.flip }}</button>
       <button type="button" @click="maximize()" :aria-pressed="full" class="btn text-sm" data-maximize><span x-show="!full">{{ ui.maximize }}</span><span x-show="full" x-cloak>{{ ui.restore }}</span></button>
     </span>
   </figcaption>

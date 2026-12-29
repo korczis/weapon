@@ -54,7 +54,7 @@
       edges: proj.edges.map(function (e, i) {
         return { id: 'e' + i, sources: [e.source], targets: [e.target] };
       }),
-    });
+    }).then(function (laid) { laid.dir = dir; return laid; });
   }
 
   // Cytoscape's weights and distances of the bend points, relative to the line between the ends.
@@ -260,6 +260,7 @@
       cy.nodes('[href]').forEach(function (n) { n.style('cursor', 'pointer'); });
 
       el._cy = cy;
+      el._dir = laid.dir;
       el._full = !!opts.full;
       fit(el);
     }).catch(function () {
