@@ -514,6 +514,13 @@ async function fingers(browser, l, env) {
   await page.waitForFunction((zoom) => document.getElementById('tools-graph')._cy.zoom() === zoom, home.zoom);
   assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
   await shot(env, figure, `graph-${l.lang}-phone`);
+  // On a phone the graph chose top to bottom by itself, so the first flip turns it left to right.
+  await figure.locator('[data-flip]').click();
+  await page.waitForFunction(() => document.getElementById('tools-graph')._cy.edges()
+    .every((e) => e.target().position('x') > e.source().position('x')));
+  await figure.locator('[data-flip]').click();
+  await page.waitForFunction(() => document.getElementById('tools-graph')._cy.edges()
+    .every((e) => e.target().position('y') > e.source().position('y')));
 
   await figure.locator('[data-maximize]').tap();
   await page.waitForFunction(() => document.getElementById('tools-graph')._full);
@@ -1332,7 +1339,12 @@ export async function suite(browser, env) {
   for (const l of LANGS) {
     for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
-  if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
+  if (env.only?.length) {
+    // A name that is no part would run nothing and pass.
+    const unknown = env.only.filter((name) => !parts.some(([part]) => part === name));
+    if (unknown.length) throw new Error(`no part is called ${unknown.join(', ')}; there are ${parts.map(([part]) => part).join(', ')}`);
+    parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
+  }
   const failed = [];
   const worker = async () => {
     for (let next = parts.shift(); next; next = parts.shift()) {
