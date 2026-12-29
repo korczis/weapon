@@ -221,9 +221,10 @@
       await image.decode();
     },
     // One drawing after another: some take two layouts, so side by side an older one could end last.
+    // One that failed is waited for too, and does not stop the next.
     draw() {
       const libraries = ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script);
-      this.drawing = Promise.all([this.drawing, ...libraries]).then(() =>
+      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...libraries]).then(() =>
         window.weaponGraph.render(window.ELK, window.cytoscape, this.$refs.box, this.data, {
           dir: this.dir,
           full: this.full,

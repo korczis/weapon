@@ -463,6 +463,20 @@ async function overtaken(page) {
   assert.deepEqual({ full, height }, { full: 'true', height: '' }, 'an overtaken drawing replaced the newer one');
 }
 
+/** A drawing that fails takes only itself down: the next one is drawn. */
+async function recovers(page) {
+  const drawn = await page.evaluate(async () => {
+    const graph = window.Alpine.$data(document.querySelector('.figure [x-ref="box"]'));
+    const { weaponGraph } = window;
+    const { render } = weaponGraph;
+    weaponGraph.render = () => Promise.reject(new Error('a failed drawing'));
+    const failed = await graph.draw().then(() => false, () => true);
+    Object.assign(weaponGraph, { render });
+    return { failed, next: await graph.draw().then(() => true, () => false) };
+  });
+  assert.deepEqual(drawn, { failed: true, next: true }, 'one failed drawing stops all later ones');
+}
+
 /** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
     figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
 async function papers(browser, l, env) {
@@ -498,6 +512,7 @@ async function papers(browser, l, env) {
   await page.waitForFunction(() => document.querySelector('.figure [x-ref="box"]').getBoundingClientRect().height > innerHeight / 2);
   await page.waitForFunction(() => !document.querySelector('.figure [x-ref="box"]').style.height);
   await overtaken(page);
+  await recovers(page);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'false');
   // Print the last one from the dark theme.
