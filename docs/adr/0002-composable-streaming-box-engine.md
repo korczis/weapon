@@ -29,9 +29,9 @@ the next, with Rhai handlers on the events and a visual editor.
 
 | Part | State |
 | --- | --- |
-| Programs as data, one engine | built: `crates/weapon-arsenal`, seven programs |
+| Programs as data, one engine | built: `crates/weapon-arsenal`, six programs |
 | Gate before a local program | built: `gate.rs`, on the engagement of ADR 0003 and the elevated mode of ADR 0004 |
-| Findings read line by line | built: `parse.rs` for nmap, naabu, subfinder, gau and dnstwist |
+| Findings read line by line | built: `parse.rs` for nmap, subfinder, gau and dnstwist |
 | One box that streams its events | built: `crates/weapon-flow`, reached by `weapon arsenal run` |
 | masscan as a box of this engine | planned; `weapon scan` runs it today |
 | A schema for each parameter, with forms, OpenAPI, MCP and CLI derived from it | planned |
@@ -44,12 +44,15 @@ the next, with Rhai handlers on the events and a visual editor.
 
 1. **A box tells events in order**: `started` with the command line, `finding`, `line`, and one of
    `exited` or `failed` at the end. A finding is told before the line it was read from.
-2. **The gate rides the box.** `weapon_flow::stream` takes a `Cleared` and nothing else, and spends
+2. **The gate rides the box.** `weapon_flow::guard` takes a `Cleared` and nothing else, and spends
    it. For an active program a `Cleared` holds the `Permit` of `weapon-core`. No new decision on
    scope was added, so `lean/Weapon/Egress.lean` stays the model of it.
-3. **The run is a task of its own.** A stream that works only when it is read would let a stalled
-   reader carry a scan past its time. Here the limit holds while nobody reads, the reader's delay
-   slows the program down, and a reader that leaves stops it.
+3. **The run has a process of its own.** weapon starts itself again as the guard, which owns the
+   program and its limit. A run inside the first process ended without its program when a signal
+   killed weapon, and lasted without a limit when one suspended it. The guard hears of the end of the
+   first process from a pipe. In it, reading, parsing and writing have threads apart from the one that
+   counts the time, so a stalled reader or a long line does not lengthen a scan. The programs get no
+   configuration of the user ([`docs/arsenal.md`](../arsenal.md)).
 4. **Weapon cuts the target.** Excluded addresses are taken out and the rest is told in networks, so
    no program has to understand exclusions or ranges.
 
@@ -57,9 +60,9 @@ the next, with Rhai handlers on the events and a visual editor.
 
 - The draft had its own engagement file with domains, given on the command line. There is one
   engagement, and the configuration names it.
-- The draft had a seam for spawning and exempted the real one from coverage. The tests let `/bin/sh`
-  stand in for the scanner, so nothing is exempt.
-- httpx, nuclei, katana and nikto were in the catalog. An engagement cannot bound them
+- The draft had a seam for spawning and exempted the real one from coverage. The tests start
+  the built weapon with a shell script as its nmap, so nothing is exempt.
+- httpx, nuclei, katana, nikto and naabu were in the catalog. An engagement cannot bound them
   ([`docs/arsenal.md`](../arsenal.md)).
 
 ## Planned, and what has to hold

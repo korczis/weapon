@@ -10,7 +10,6 @@ mod openapi;
 mod token;
 
 use std::cell::RefCell;
-use std::io::Write;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -18,7 +17,6 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
-use tokio::signal::unix::SignalKind;
 use weapon_arsenal::Asked;
 use weapon_core::audit::Audit;
 use weapon_core::jobs;
@@ -26,7 +24,6 @@ use weapon_core::operations::Desk;
 use weapon_core::reactor::{Limits, Reactor};
 use weapon_core::remote::Hub;
 use weapon_core::{Config, Registry};
-use weapon_flow::BoxEvent;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -42,6 +39,10 @@ struct Cli {
     /// The folder whose scripts and recipes become tools.
     #[arg(long, global = true, env = "WEAPON_ROOT")]
     root: Option<PathBuf>,
+
+    /// Set by weapon when it starts itself to guard a program of the arsenal.
+    #[arg(long, hide = true)]
+    guarded: bool,
 
     #[command(subcommand)]
     command: Command,
@@ -158,35 +159,24 @@ enum Arsenal {
     },
 }
 
-/// Judge one run of the arsenal, then follow it. Its program ends when weapon is told to.
-async fn arsenal(cfg: &Config, asked: &Asked, only_plan: bool) -> anyhow::Result<()> {
+/// One run of the arsenal. This process only follows it: the same command line is started again
+/// as the guard, which judges the run and owns the program.
+fn arsenal(cfg: &Config, asked: &Asked, only_plan: bool, guarded: bool) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
-    let cleared = weapon_arsenal::clear(cfg, audit, "cli", asked, chrono::Utc::now())
-        .map_err(anyhow::Error::msg)?;
+    if !only_plan && !guarded {
+        let mut guard = std::process::Command::new(std::env::current_exe()?);
+        guard.arg("--guarded").args(std::env::args_os().skip(1));
+        let exit = weapon_flow::follow(guard, &audit, "cli").map_err(anyhow::Error::msg)?;
+        std::process::exit(exit);
+    }
+    let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
+    let cleared =
+        weapon_arsenal::clear(cfg, audit, "cli", asked, now, vars).map_err(anyhow::Error::msg)?;
     if only_plan {
         println!("{}", serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
     }
-    let mut told = tokio::signal::unix::signal(SignalKind::terminate())?;
-    let mut live = weapon_flow::stream(cleared);
-    let mut exit = 1;
-    loop {
-        let event = tokio::select! {
-            event = live.events.recv() => event,
-            _ = told.recv() => break,
-            _ = tokio::signal::ctrl_c() => break,
-        };
-        let Some(event) = event else { break };
-        if let BoxEvent::Exited { code } = event {
-            exit = code.unwrap_or(1);
-        }
-        // A reader that is gone, such as `head`, must not end weapon before the program.
-        if writeln!(std::io::stdout(), "{}", json!(event)).is_err() {
-            break;
-        }
-    }
-    live.stop().await;
-    std::process::exit(exit)
+    std::process::exit(weapon_flow::guard(cleared).map_err(anyhow::Error::msg)?)
 }
 
 /// Run an operation of weapon and print its answer.
@@ -380,7 +370,7 @@ async fn main() -> anyhow::Result<()> {
                     target,
                     limits,
                 };
-                arsenal(&cfg, &asked, plan).await?;
+                arsenal(&cfg, &asked, plan, cli.guarded)?;
             }
         },
         Command::Serve => {

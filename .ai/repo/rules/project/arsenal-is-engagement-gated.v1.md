@@ -19,23 +19,28 @@ programs whose ports and rate nobody bounded.
 
 # Required behaviour
 
-- `clear` in `crates/weapon-arsenal/src/gate.rs` is the only maker of a `Cleared`, and `stream` in
-  `crates/weapon-flow/src/lib.rs` takes nothing else.
+- `clear` in `crates/weapon-arsenal/src/gate.rs` is the only maker of a `Cleared`, and `guard` in
+  `crates/weapon-flow/src/guard.rs` takes nothing else.
 - The gate asks `Config::may_run`, `Modes::permit` and `Engagement::permit`. It adds no second
   decision on addresses, ports, rate or time.
 - A run is written to the audit log before it starts, and a refusal goes through `Audit::refuse`.
 - An active program takes addresses and no names, until an engagement can name hosts.
-- That a new active program holds its limits is tried on the loopback address before it is added,
-  and `docs/arsenal.md` says with which version.
+- A program gets the environment of `surroundings.rs` and an empty home. Adding a variable to it needs a
+  reason why no program reads options, targets or secrets from it.
+- The guard kills the group of the program at its limit, after its end and when the pipe to it closes.
+  Nothing that reads, parses or writes runs in the thread that decides this.
+- That a new active program holds its limits, and that no file or variable adds to them, is tried on the
+  loopback address before it is added, and `docs/arsenal.md` says with which version.
 
 # Failure behaviour
 
-`cargo test -p weapon-arsenal -p weapon-flow` fails when an active entry lacks a limit, when a
-refusal leaves no line, when a run outlives its time and when `docs/arsenal.md` differs from the
-catalog. No test finds out whether a program is rightly called passive: a reviewer asks.
+`cargo test -p weapon-arsenal -p weapon-flow -p weapon` fails when an active entry lacks a limit, when a
+refusal leaves no line, when a program outlives its time or weapon, when it gets a variable that is not
+on the list and when `docs/arsenal.md` differs from the catalog. No test measures the packets on the
+wire or looks for a program that starts its own session. No test finds out whether a program is rightly called passive: a reviewer asks.
 
 # Verification
 
 ```sh
-cargo test -p weapon-arsenal -p weapon-flow
+cargo test -p weapon-arsenal -p weapon-flow -p weapon
 ```

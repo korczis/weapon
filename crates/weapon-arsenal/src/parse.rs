@@ -16,8 +16,9 @@ pub struct Finding {
     pub title: String,
 }
 
-/// The most of an unfinished element that is kept, so that no output can fill the memory.
-const LONGEST: usize = 1 << 20;
+/// The most of an unfinished element that is kept. It is looked at again with every line, so it
+/// is short; an element of a port has a few hundred bytes.
+const LONGEST: usize = 1 << 14;
 
 /// Reads the output of one program.
 #[derive(Debug)]
@@ -51,10 +52,6 @@ impl Parser {
             "subfinder" => about("subdomain", line, line.into()),
             // The registry of web archives holds pages of the host and of its subdomains.
             "gau" if line.contains("://") => about("known-url", line, line.into()),
-            "naabu" => line.rsplit_once(':').and_then(|(host, port)| {
-                let port: u16 = port.parse().ok()?;
-                about("open-port", host, format!("{port}/tcp"))
-            }),
             // fuzzer,domain,dns_a,...; the name itself is the row `*original`.
             "dnstwist" => {
                 let mut cells = line.split(',');
@@ -69,32 +66,32 @@ impl Parser {
         found.into_iter().collect()
     }
 
-    /// nmap writes XML. An address names the host that the ports after it belong to.
+    /// nmap writes XML. An address names the host that the ports after it belong to. The text is
+    /// walked once, so that no output takes more time than its length.
     fn nmap(&mut self, line: &str) -> Vec<Finding> {
         self.rest.push_str(line);
-        self.rest.push(' ');
-        let mut out = Vec::new();
-        loop {
-            let place = |opening: &str| self.rest.find(opening);
-            let (start, closing) = match (place("<address "), place("<port ")) {
-                (Some(host), port) if port.is_none_or(|p| host < p) => (host, "/>"),
-                (_, Some(port)) => (port, "</port>"),
+        let text = std::mem::take(&mut self.rest);
+        let (mut rest, mut out) = (&*text, Vec::new());
+        while let Some(start) = rest.find('<') {
+            rest = &rest[start..];
+            let closing = match rest {
+                _ if rest.starts_with("<address ") => "/>",
+                _ if rest.starts_with("<port ") => "</port>",
                 _ => {
-                    self.rest.clear();
-                    return out;
+                    rest = &rest[1..];
+                    continue;
                 }
             };
-            let Some(length) = self.rest[start..].find(closing) else {
-                self.rest.drain(..start);
-                if self.rest.len() > LONGEST {
-                    self.rest.clear();
+            let Some(length) = rest.find(closing) else {
+                if rest.len() <= LONGEST {
+                    self.rest = rest.into();
                 }
-                return out;
+                break;
             };
-            let end = start + length + closing.len();
-            let element: String = self.rest.drain(..end).skip(start).collect();
+            let (element, after) = rest.split_at(length + closing.len());
+            rest = after;
             if closing == "/>" {
-                if let Ok(host @ Target::Range(_)) = Target::parse(attribute(&element, "addr")) {
+                if let Ok(host @ Target::Range(_)) = Target::parse(attribute(element, "addr")) {
                     self.target = host;
                 }
                 continue;
@@ -102,10 +99,8 @@ impl Parser {
             let state = element.split_once("<state ").map_or("", |(_, s)| s);
             if attribute(state, "state") == "open" {
                 let service = element.split_once("<service ").map_or("", |(_, s)| s);
-                let (port, protocol) = (
-                    attribute(&element, "portid"),
-                    attribute(&element, "protocol"),
-                );
+                let of = |key| attribute(element, key);
+                let (port, protocol) = (of("portid"), of("protocol"));
                 let title = format!("{port}/{protocol} {}", attribute(service, "name"));
                 out.push(Finding {
                     kind: "open-port",
@@ -114,6 +109,7 @@ impl Parser {
                 });
             }
         }
+        out
     }
 }
 
@@ -164,11 +160,16 @@ mod tests {
     }
 
     #[test]
+    fn a_long_line_is_read_in_a_time_that_fits_its_length() {
+        let started = std::time::Instant::now();
+        let flood = "<port </port>".repeat(1_000_000);
+        assert!(told("nmap", &[&flood, &"<address ".repeat(1_000_000)]).is_empty());
+        let took = started.elapsed().as_secs();
+        assert!(took < 10, "{took} s");
+    }
+
+    #[test]
     fn each_program_is_read_in_its_own_words() {
-        assert_eq!(
-            told("naabu", &["192.0.2.1:22", "192.0.2.1:x", "text", "-:1"]),
-            ["open-port 192.0.2.1 22/tcp"]
-        );
         assert_eq!(
             told("subfinder", &["a.example.com", "", "no name"]),
             ["subdomain a.example.com a.example.com"]

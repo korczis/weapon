@@ -2,8 +2,8 @@
 //! here and, when its output is worth reading, a line in [`crate::parse`].
 //!
 //! An active entry has to hand its program every limit an engagement sets: a test refuses one
-//! that does not. That is why httpx, nuclei, katana and nikto are absent. They count requests
-//! and not packets, or open connections to ports and hosts nobody named.
+//! that does not. Handing a limit over is not enough, the program also has to keep to it and read
+//! no other instructions. `docs/arsenal.md` says which programs failed that, and how.
 
 use serde::Serialize;
 use weapon_core::engagement::Action;
@@ -32,8 +32,6 @@ pub enum Arg {
     Name,
     /// The permitted networks, one word each.
     Networks,
-    /// The permitted networks as one word, with commas.
-    NetworkList,
     /// The permitted ports.
     Ports,
     /// The permitted packets per second.
@@ -60,13 +58,14 @@ pub struct Plan {
     /// What an active program may touch, the excluded addresses left out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<String>,
-    pub program: &'static str,
+    /// Where it was found; its name alone until then.
+    pub program: String,
     pub argv: Vec<String>,
 }
 
-use Arg::{Any, Fixed, Name, NetworkList, Networks, Ports, Rate};
+use Arg::{Any, Fixed, Name, Networks, Ports, Rate};
 
-pub const TOOLS: [Tool; 7] = [
+pub const TOOLS: [Tool; 6] = [
     Tool {
         id: "whois",
         program: "whois",
@@ -107,7 +106,7 @@ pub const TOOLS: [Tool; 7] = [
         program: "nmap",
         mode: Mode::Active,
         about: "Open TCP ports, by connecting to them",
-        // No ping, no name lookups and no version probes: `--max-rate` does not hold for the last.
+        // No ping, no name lookups and no version probes, whose rate `--max-rate` does not limit.
         args: &[
             Fixed("-sT"),
             Fixed("-n"),
@@ -119,29 +118,6 @@ pub const TOOLS: [Tool; 7] = [
             Fixed("-oX"),
             Fixed("-"),
             Networks,
-        ],
-    },
-    Tool {
-        id: "naabu",
-        program: "naabu",
-        mode: Mode::Active,
-        about: "Open TCP ports, by connecting to them",
-        // An empty configuration, because naabu's own file can add ports and programs.
-        args: &[
-            Fixed("-silent"),
-            Fixed("-duc"),
-            Fixed("-no-stdin"),
-            Fixed("-config"),
-            Fixed("/dev/null"),
-            Fixed("-Pn"),
-            Fixed("-s"),
-            Fixed("c"),
-            Fixed("-p"),
-            Ports,
-            Fixed("-rate"),
-            Rate,
-            Fixed("-host"),
-            NetworkList,
         ],
     },
 ];
@@ -179,7 +155,6 @@ impl Tool {
                 Name if matches!(target, Target::Name(_)) => argv.push(target.to_string()),
                 Name => return Err(format!("`{}` takes a host name", self.id)),
                 Networks => argv.extend(networks.iter().cloned()),
-                NetworkList => argv.push(networks.join(",")),
                 Ports => argv.push(limit(|a| a.ports.clone())?),
                 Rate => argv.push(limit(|a| a.rate.to_string())?),
             }
@@ -189,7 +164,7 @@ impl Tool {
             mode: self.mode,
             target: target.clone(),
             networks,
-            program: self.program,
+            program: self.program.into(),
             argv,
         })
     }
@@ -200,7 +175,7 @@ impl Tool {
             Fixed(word) => *word,
             Any => "TARGET",
             Name => "NAME",
-            Networks | NetworkList => "NETWORKS",
+            Networks => "NETWORKS",
             Ports => "PORTS",
             Rate => "RATE",
         };
@@ -253,7 +228,7 @@ mod tests {
     fn an_active_program_is_handed_every_limit() {
         for tool in &TOOLS {
             let has = |arg: Arg| tool.args.contains(&arg);
-            let held = has(Ports) && has(Rate) && (has(Networks) || has(NetworkList));
+            let held = has(Ports) && has(Rate) && has(Networks);
             assert_eq!(held, tool.mode == Mode::Active, "{}", tool.id);
             assert_eq!(held, tool.danger() == Danger::High, "{}", tool.id);
             assert_eq!(get(tool.id).unwrap().id, tool.id);
@@ -275,9 +250,6 @@ mod tests {
             line("nmap").join(" "),
             "-sT -n -Pn -p 80,443 --max-rate 50 -oX - 192.0.2.4 192.0.2.6/31"
         );
-        let naabu = line("naabu").join(" ");
-        let end = "-p 80,443 -rate 50 -host 192.0.2.4,192.0.2.6/31";
-        assert!(naabu.ends_with(end), "{naabu}");
         let nothing = Action {
             exclude: vec!["192.0.2.0/24".into()],
             ..action()
@@ -295,7 +267,7 @@ mod tests {
         let plan = |id: &str, target| get(id).unwrap().plan(target, None);
         let dig = plan("dig", &name).unwrap();
         assert_eq!(
-            (dig.program, dig.argv.join(" ")),
+            (&*dig.program, dig.argv.join(" ")),
             ("dig", "+short example.com".into())
         );
         assert_eq!(plan("whois", &net).unwrap().argv, ["192.0.2.0/24"]);

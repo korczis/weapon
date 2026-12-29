@@ -11,7 +11,8 @@ weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --pl
 
 With `--plan` the run is judged and its command line is printed. Without it the program starts, and
 every event is one JSON object on a line: `started`, `finding`, `line`, and at the end `exited` or
-`failed`. weapon does not install the programs; it looks them up on `PATH`.
+`failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
+an error, also with `--plan`.
 
 ## The programs
 
@@ -23,7 +24,6 @@ every event is one JSON object on a line: `started`, `finding`, `line`, and at t
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
 | `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn -p PORTS --max-rate RATE -oX - NETWORKS` |
-| `naabu` | active | Open TCP ports, by connecting to them | `naabu -silent -duc -no-stdin -config /dev/null -Pn -s c -p PORTS -rate RATE -host NETWORKS` |
 
 The table is derived from `TOOLS` in
 [`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), and a test refuses this page when it differs.
@@ -49,27 +49,71 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   addresses, and whoever holds a name decides where it leads. Excluded addresses are cut out of the
   target before the program sees it.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
-- **Rate.** It is handed to the program, which has to hold it. It counts probes; the answers of this
-  machine's own TCP stack to an open port are not counted.
-- **Duration.** weapon kills the program and the programs it started when the time is over, also
-  while nobody reads the output. A run may not outlast the engagement, and this is asked again at
-  the start.
-- **Log.** `arsenal.run` holds the command line and the reference of the engagement, `arsenal.end`
-  how the run ended, `refused` what was turned down and why.
+- **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
+  probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
+  does not see those packets. So there are more packets on the wire than the rate says, most of all
+  towards silent ports. The rate also holds for one run: two runs at once may each use all of it.
+- **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
+  whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
+  second. A run may not outlast the engagement, and this is asked again at the start.
+- **Log.** `arsenal.run` holds the command line with the full path of the program and the reference of
+  the engagement, `arsenal.end` how the run ended, `refused` what was turned down and why.
 
-Limits: when weapon itself is killed with SIGKILL, nobody stops the program. weapon trusts the
-program that `PATH` finds. Whether a program holds its rate was tried on the loopback address with
-nmap 7.993 and naabu 2.8.0 and is not tested in CI, which has neither.
+## What the program gets
+
+A program reads more than its command line: `NMAP_ARGS` in the environment adds targets and options to
+nmap, and a configuration file can do the same. So it starts with
+
+- `PATH` without its relative entries, `LANG`, `LC_*` and `TMPDIR`, and no other variable of yours;
+- an empty folder as its home, its configuration folder and its working directory, which is removed
+  after the run.
+
+**Your own configuration and API keys are not used**, by the passive programs either: subfinder and
+gau ask only the sources that need no key. A proxy set in the environment is not used.
+
+weapon takes the first program of that name in an absolute folder of `PATH`. It refuses one that runs
+as another user (setuid or setgid), since it could not stop it. It does not check what the program is.
+nmap finds the home of the account without `HOME` and may read its tables of names in `~/.nmap`; they
+name ports in the output.
+
+## Who stops it
+
+`weapon arsenal run` is two processes. The one you start only passes the output on. It starts weapon
+again as the guard, which judges the run, owns the process group of the program and kills that group
+
+- when the time is over, also while nobody reads the output,
+- when the program ends, since its children may go on,
+- when the first process ends or gets HUP, INT, QUIT, USR1, USR2, PIPE or TERM. It holds a pipe to the
+  guard, which closes with it, so this covers SIGKILL too.
+
+A first process that is suspended, with Ctrl-Z or SIGSTOP, changes nothing for the guard: the limit
+holds. When the guard alone is killed, the first process kills the program.
+
+**What gets away:**
+
+- A process that starts a session of its own (`setsid`) leaves the group. Nothing stops it. Whether
+  one of the programs above does it was not examined.
+- When both processes of weapon are killed with SIGKILL at the same moment, as by `killall -KILL weapon`,
+  the program goes on. A guard that is stopped with SIGSTOP does not count the time.
+- A program that weapon failed to kill is named in the end of the run.
+
+The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
+how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
 
 ## How it is built
 
 - `weapon-arsenal` decides. `clear` gives a `Cleared`, which cannot be built elsewhere or copied; it
   holds the `Permit` of `weapon-core`, whose decision is proven on a model in
   [`Egress.lean`](../lean/Weapon/Egress.lean). The crate starts nothing.
-- `weapon-flow` runs. `stream` takes a `Cleared` and nothing else, and spends it.
+- `weapon-flow` runs. `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
+  in front of it. The guard is started with the same arguments and judges them itself, so starting it by
+  hand is no way around the engagement.
 
 ## Not built
 
+- **naabu.** It was here and was taken out. It merges the configuration file in the home of the user
+  into its options, also when `-config` names another file, so extra ports, hosts and a command to run
+  came from there. And it sends in bursts: at a rate of 20 it opened 39 connections in a second.
 - **httpx, nuclei, katana, nikto.** Their limits count requests and not packets, or they open
   connections to ports and hosts that nobody named. An engagement cannot bound them today.
 - **Host names in an engagement**, which web tools need.
