@@ -111,6 +111,8 @@ struct Remote {
     next_id: u64,
     tools: BTreeMap<String, Tool>,
     contract: String,
+    /// Set when the server could not be reached or refused the connection's session.
+    lost: bool,
 }
 
 impl Remote {
@@ -140,6 +142,7 @@ impl Remote {
             next_id: 0,
             tools: BTreeMap::new(),
             contract: String::new(),
+            lost: false,
         };
         remote.handshake()?;
         remote.load_tools()?;
@@ -219,9 +222,9 @@ impl Remote {
         if let Some(token) = &self.token {
             request = request.set("Authorization", &format!("Bearer {token}"));
         }
-        let response = request
-            .send_json(body)
-            .map_err(|e| format!("{}: {e}", self.cfg.name))?;
+        let sent = request.send_json(body);
+        self.lost = sent.is_err();
+        let response = sent.map_err(|e| format!("{}: {e}", self.cfg.name))?;
         if let Some(session) = response.header("Mcp-Session-Id") {
             self.session = Some(session.into());
         }
@@ -390,7 +393,10 @@ impl Hub {
         }
     }
 
+    /// The connection to a server. One that failed is made anew, so that a server that was
+    /// started again is asked, and its contract judged, again.
     fn remote(&mut self, name: &str) -> Result<&mut Remote, String> {
+        self.open.retain(|_, remote| !remote.lost);
         if !self.open.contains_key(name) {
             let endpoint = self.endpoints.iter().find(|e| e.name == name);
             let endpoint = endpoint.ok_or_else(|| format!("no federated server `{name}`"))?;
@@ -738,6 +744,33 @@ pub(crate) mod tests {
         assert_eq!(connect(shuffled, &seen.to_uppercase()), Ok(seen.clone()));
         let why = connect(changed, &seen).unwrap_err();
         assert!(why.contains("another contract"), "{why}");
+    }
+
+    #[test]
+    fn a_server_that_was_started_again_is_met_and_judged_again() {
+        let gone = "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+        let mut replies = Vec::new();
+        for tools in [listing(), listing(), json!({ "tools": [] })] {
+            replies.extend(hello());
+            replies.push(reply(2, tools));
+            replies.push(gone.into());
+        }
+        let (url, seen) = server(replies);
+        let (mut hub, audit) = hub(&url, &[], "");
+        hub.endpoints[0].contract = hub.contract("m").unwrap();
+        for _ in 0..2 {
+            let lost = hub.call("m", "plan", &json!({})).unwrap_err();
+            assert!(lost.contains("404"), "{lost}");
+        }
+        let why = hub.call("m", "plan", &json!({})).unwrap_err();
+        assert!(why.contains("another contract"), "{why}");
+        // Each lost call was sent once, and the changed server got none.
+        let seen = seen.lock().unwrap();
+        let calls = seen.iter().filter(|s| s.contains("tools/call")).count();
+        assert_eq!((calls, seen.len()), (2, 11));
+        assert!(!seen[4].contains("s-1"), "the old session is not shown");
+        let audit = std::fs::read_to_string(audit).unwrap();
+        assert_eq!(audit.matches("\"refused\"").count(), 1);
     }
 
     #[test]
