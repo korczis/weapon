@@ -49,10 +49,11 @@ For your **own** systems, or ones you are contracted to test.
   the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
   model (`lean/Weapon/Egress.lean`).
 - **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
-  --rate 100 --seconds 60` runs nmap or naabu inside the same engagement and only in elevated mode, hands it the
-  permitted addresses, ports and rate, and kills it when its time is over. The program itself has to hold
-  the rate. Passive ones, such as whois and dig, need no engagement. Command line only:
-  [`docs/arsenal.md`](docs/arsenal.md).
+  --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
+  permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
+  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. Programs
+  start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
+  engagement. Command line only, limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
@@ -242,7 +243,7 @@ Run everything with `just verify`.
 ```
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon-arsenal/ the programs of this machine as data, and the gate before them
-crates/weapon-flow/   runs one of them and streams what it does
+crates/weapon-flow/   runs one of them, stops it and streams what it does
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)

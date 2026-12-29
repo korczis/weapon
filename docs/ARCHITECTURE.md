@@ -10,16 +10,18 @@ flowchart TB
     L["your recipes, scripts<br/>and plugins"]
     F["joined servers over MCP<br/>masscan, waveglass, majordomus, algoglyph"]
     W["libraries inside weapon<br/>wasm modules"]
+    P["installed programs<br/>nmap, whois, dig"]
   end
   L --> R["capability registry"]
   F --> O["operations"]
   W --> O
-  R & O --> G["modes, engagement, limits"]
+  P --> N["arsenal"]
+  R & O & N --> G["modes, engagement, limits"]
   G --> S["command line, HTTP, MCP, Rhai"]
   G --> A[/"audit log"/]
 ```
 
-## Two registries
+## Two registries and a list of programs
 
 **Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
 scripts and Rhai modules; a native plugin loads only from a folder the operator names outside the tree
@@ -31,6 +33,10 @@ reach the joined servers and the libraries: `tools`, `call`, `scan`, `events` an
 name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
 page by page with `events`.
+
+**The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). It is reached from the command line only, with
+`weapon arsenal`, and tells its events while the program runs ([`arsenal.md`](arsenal.md)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
@@ -59,10 +65,12 @@ network one, with low confidence by design. It is a library function: no surface
 2. **The modes.** `orchestrate`, `exec` and `elevated` say what may run at all.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
    never one that may reach the network.
-4. **The engagement.** `scan` runs only inside the operator's engagement: targets, ports, rate, time.
+4. **The engagement.** `scan` and the active programs of the arsenal run only inside the operator's
+   engagement: targets, ports, rate, time.
 5. **The audit log.** The intent is written first; if it cannot be written, nothing starts.
 
-The engagement covers `scan` and nothing else. **A recipe or a script of yours that touches a network is
+The engagement covers these two and nothing else. The passive programs of the arsenal, such as `whois`,
+ask third parties without it. **A recipe or a script of yours that touches a network is
 not checked against it.** weapon starts it like any other program, so what it reaches is your
 responsibility.
 
@@ -73,7 +81,7 @@ tie them to the code.
 
 ## Not built
 
-- Typed boxes joined by wires in a visual editor.
+- Typed boxes joined by wires in a visual editor, and the arsenal on HTTP, MCP and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
