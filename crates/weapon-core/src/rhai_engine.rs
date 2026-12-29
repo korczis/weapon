@@ -199,6 +199,15 @@ impl Host {
     }
 }
 
+/// Rhai's own `to_json` writes a control character as `\u{0}`, which is no JSON, and a banner of
+/// a scanned host holds such characters.
+pub(crate) fn write_real_json(engine: &mut Engine) {
+    engine.register_fn("to_json", |map: Map| -> Answer {
+        let told = serde_json::to_string(&rhai::Dynamic::from_map(map));
+        Ok(told.as_ref().map_err(ToString::to_string).cloned()?)
+    });
+}
+
 /// Run a script and `tell` what it does. Setting `stop` ends it at its next step; a capability
 /// that already runs is waited for, never killed. Blocking.
 pub fn run(
@@ -211,6 +220,7 @@ pub fn run(
     tell: impl Fn(Event) + 'static,
 ) -> Result<String, Fault> {
     let mut engine = engine();
+    write_real_json(&mut engine);
     let host = Rc::new(Host {
         reg,
         audit,
@@ -504,6 +514,19 @@ mod tests {
         };
         (host.tell)(Event::Print { text: "".into() });
         assert!(host.invoke(&Modes::default(), "echo", &[]).is_err());
+    }
+
+    #[test]
+    fn what_a_script_writes_as_json_is_json() {
+        let text = "\0 \u{1b}[0m ' \" \\ \n \u{fffd} č";
+        let map = json!({ "text": text, "none": null, "list": [1, true, { "deep": text }] });
+        let quoted = serde_json::to_string(&map.to_string()).unwrap();
+        let (value, _) = told(
+            &Config::default(),
+            &format!("parse_json({quoted}).to_json()"),
+        );
+        let read: serde_json::Value = serde_json::from_str(&value.unwrap()).unwrap();
+        assert_eq!(read, map);
     }
 
     #[test]

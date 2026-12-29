@@ -181,6 +181,7 @@ impl Reactor {
         engine.set_max_string_size(1024 * 1024);
         engine.set_max_array_size(100_000);
         engine.set_max_map_size(100_000);
+        crate::rhai_engine::write_real_json(&mut engine);
         let state = shared.clone();
         engine.on_progress(move |_| {
             (Instant::now() > state.borrow().until).then(|| "the deadline passed".into())

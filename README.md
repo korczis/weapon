@@ -50,7 +50,7 @@ For your **own** systems, or ones you are contracted to test.
   `allow`, and refuses every other. The decision is proven on a model (`lean/Weapon/Egress.lean`).
 - **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
   ports opened and closed, and which hosts answered alike: the same certificate, or the same open
-  ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
+  ports. Scans that weapon starts ask for no certificates, so their hosts are grouped by ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
   hosts and sees numbers only, never an address or a text of a host
   ([how](docs/federation.md#comparing-two-scans)).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and

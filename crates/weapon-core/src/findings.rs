@@ -24,6 +24,11 @@ const MOST_PAGES: usize = 1_000;
 pub const MOST_TIME: Duration = Duration::from_secs(600);
 /// The most ports that `opened` and `closed` tell, each.
 const MOST_PORTS: usize = 10_000;
+/// The most of them for one host, when there are more: a host that answers on every port must not
+/// hide the others.
+const MOST_OF_HOST: usize = 100;
+/// The longest name of a protocol.
+const LONGEST_PROTO: usize = 16;
 /// How much of a text of a scanned host is told.
 const START: usize = 200;
 
@@ -93,7 +98,7 @@ pub fn read(
     job: &str,
     until: Instant,
 ) -> Result<Seen, String> {
-    let told = caller.call(remote, &at.job_tool, &json!({ &at.job: job }))?;
+    let told = caller.read(remote, &at.job_tool, &json!({ &at.job: job }))?;
     let part = |place: &str| {
         let value = told.pointer(place).filter(|v| !v.is_null()).cloned();
         value.ok_or_else(|| format!("{remote} does not tell `{place}` of {job}"))
@@ -117,7 +122,7 @@ pub fn read(
             return Err(format!("reading the records of {job} took too long"));
         }
         let args = json!({ &at.job: job, &at.offset: offset, &at.limit: at.page });
-        let page = caller.call(remote, &at.tool, &args)?;
+        let page = caller.read(remote, &at.tool, &args)?;
         let records = page.pointer(&at.records).and_then(Value::as_array);
         let records = records.ok_or_else(|| format!("{remote} answered no records of {job}"))?;
         offset += records.len();
@@ -126,7 +131,8 @@ pub fn read(
         }
         for record in records {
             seen.take(at, record).ok_or_else(|| {
-                format!("{remote} answered a record without address, port, or status and banner")
+                format!("{remote} answered a record without address, port, or status and banner, or with an \
+                     overlong protocol")
             })?;
         }
         let place = |place: &str| page.pointer(place).cloned();
@@ -151,7 +157,9 @@ impl Seen {
         if let Some(status) = status {
             let is = |all: &[String]| all.iter().any(|s| s == status);
             if is(&at.open) {
-                let proto = text(record, &at.proto).into();
+                let proto = Some(text(record, &at.proto))
+                    .filter(|p| p.len() <= LONGEST_PROTO)?
+                    .into();
                 self.open.insert(Port { ip, port, proto });
             } else if !is(&at.closed) {
                 self.unknown += 1;
@@ -172,7 +180,8 @@ impl Seen {
     /// The hosts, and what each one could share with another.
     fn traits(&self) -> BTreeMap<IpAddr, BTreeSet<Trait>> {
         let mut ports: BTreeMap<IpAddr, Vec<String>> = BTreeMap::new();
-        for p in &self.open {
+        // ARP and ICMP answers have port 0. They say that a host is up, which links nobody.
+        for p in self.open.iter().filter(|p| p.port > 0) {
             let name = format!("{}/{}", p.proto, p.port);
             ports.entry(p.ip).or_default().push(name);
         }
@@ -198,10 +207,17 @@ pub fn changes(before: &Seen, after: &Seen) -> (Vec<Port>, Vec<Port>) {
 pub fn first(name: &str, mut ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Port> {
     if ports.len() > MOST_PORTS {
         let all = ports.len();
-        caveats.push(format!(
-            "`{name}` tells the first {MOST_PORTS} of {all} ports"
-        ));
+        let mut told: BTreeMap<IpAddr, usize> = BTreeMap::new();
+        ports.retain(|p| {
+            let n = told.entry(p.ip).or_default();
+            *n += 1;
+            *n <= MOST_OF_HOST
+        });
         ports.truncate(MOST_PORTS);
+        let shown = ports.len();
+        caveats.push(format!(
+            "`{name}` tells {shown} of {all} ports, at most {MOST_OF_HOST} of a host"
+        ));
     }
     ports
 }
@@ -240,6 +256,29 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
         );
     }
     all
+}
+
+/// Whether the labels are the connected components: the ends of each edge have one label, so no
+/// component is split, and there are as many labels as components, so none are joined.
+fn are_components(edges: &[(usize, usize)], labels: &[u64]) -> bool {
+    let mut parent: Vec<usize> = (0..labels.len()).collect();
+    let mut components = labels.len();
+    for &(a, b) in edges {
+        let mut root = |mut at: usize| {
+            while parent[at] != at {
+                parent[at] = parent[parent[at]];
+                at = parent[at];
+            }
+            at
+        };
+        let (a, b) = (root(a), root(b));
+        if a != b {
+            parent[a] = b;
+            components -= 1;
+        }
+    }
+    let kinds: BTreeSet<u64> = labels.iter().copied().collect();
+    edges.iter().all(|&(a, b)| labels[a] == labels[b]) && kinds.len() == components
 }
 
 /// Group the hosts of a scan. `ask` puts one question to the library.
@@ -284,6 +323,12 @@ pub fn groups(
     let labels: Option<Vec<u64>> = serde_json::from_value(told["output"]["comp"].clone()).ok();
     let labels = labels.filter(|l| l.len() == vertices);
     let labels = labels.ok_or_else(|| format!("{} answered no components", by.library))?;
+    if !are_components(&edges, &labels) {
+        return Err(format!(
+            "{} answered other groups than the links make",
+            by.library
+        ));
+    }
     let mut all: BTreeMap<u64, Group> = BTreeMap::new();
     let empty = || Group {
         hosts: Vec::new(),
@@ -392,6 +437,12 @@ mod tests {
                 last(json!([{ "ip": "::1", "port": 80 }])),
                 "status and banner",
             ),
+            (
+                last(
+                    json!([{ "ip": "::1", "port": 1, "status": "open", "proto": "x".repeat(17) }]),
+                ),
+                "overlong",
+            ),
             (last(many), "more than"),
         ] {
             let why = all(vec![job("succeeded"), answer]).0.unwrap_err();
@@ -492,6 +543,7 @@ mod tests {
         let after = seen(vec![arp("192.0.2.2", "up"), arp("192.0.2.3", "odd")]);
         let (opened, closed) = changes(&before, &after);
         assert_eq!((opened.len(), closed.len()), (0, 1));
+        assert_eq!(groups(&before, &by(), &mut components), Ok(vec![]));
         assert!(caveats(&before, &after)[0].contains("1 records of an unknown status"));
     }
 
@@ -502,12 +554,32 @@ mod tests {
             port: 80,
             proto: "tcp".into(),
         };
+        let hosts = |n: usize| -> Vec<Port> {
+            let host = |i: usize| Port {
+                ip: std::net::Ipv4Addr::from(0xc000_0200 + i as u32).into(),
+                ..port.clone()
+            };
+            (0..n).map(host).collect()
+        };
         let mut told = Vec::new();
         assert_eq!(first("opened", vec![port.clone()], &mut told).len(), 1);
         assert!(told.is_empty());
-        let many = first("opened", vec![port; MOST_PORTS + 1], &mut told);
+        let many = first("opened", hosts(MOST_PORTS + 1), &mut told);
         assert_eq!(many.len(), MOST_PORTS);
         assert!(told[0].contains("of 10001 ports"), "{told:?}");
+        // The host that answers on every port comes first, and the one after it is still told.
+        let on = |ip: &str, port: u16| Port {
+            ip: ip.parse().unwrap(),
+            port,
+            proto: "tcp".into(),
+        };
+        let mut ports: Vec<Port> = (1..=20_000).map(|p| on("192.0.2.1", p)).collect();
+        ports.push(on("192.0.2.2", 22));
+        let told = first("opened", ports, &mut Vec::new());
+        assert_eq!(
+            (told.len(), told[MOST_OF_HOST].port),
+            (MOST_OF_HOST + 1, 22)
+        );
     }
 
     #[test]
@@ -587,6 +659,32 @@ mod tests {
         assert_eq!((&told[1], told.as_array().unwrap().len()), (&ports, 2));
     }
 
+    /// Every graph of four vertices with every labelling: accepted exactly when the labels split the
+    /// vertices as the reference does.
+    #[test]
+    fn only_the_components_themselves_are_accepted() {
+        let pairs = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+        let mut accepted = 0;
+        for graph in 0..64 {
+            let chosen = pairs
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| graph >> i & 1 == 1);
+            let edges: Vec<(usize, usize)> = chosen.map(|(_, e)| *e).collect();
+            let told = components(json!({ "input": { "vertices": 4, "edges": edges } })).unwrap();
+            let right: Vec<u64> = serde_json::from_value(told["output"]["comp"].clone()).unwrap();
+            for n in 0..256_u64 {
+                let labels = [n & 3, n >> 2 & 3, n >> 4 & 3, n >> 6];
+                let same = pairs
+                    .iter()
+                    .all(|&(a, b)| (labels[a] == labels[b]) == (right[a] == right[b]));
+                assert_eq!(are_components(&edges, &labels), same);
+                accepted += usize::from(same);
+            }
+        }
+        assert!(accepted > 0);
+    }
+
     #[test]
     fn an_answer_the_library_does_not_confirm_is_not_used() {
         let two = seen(vec![open("192.0.2.1", 80), open("192.0.2.2", 80)]);
@@ -596,6 +694,10 @@ mod tests {
         assert!(why(&by(), doubt).contains("did not confirm"));
         let short = json!({ "output": { "comp": [0] }, "check": true });
         assert!(why(&by(), short).contains("no components"));
+        for wrong in [json!([0, 1, 2]), json!([0, 0, 1])] {
+            let told = json!({ "output": { "comp": wrong }, "check": true });
+            assert!(why(&by(), told).contains("other groups"));
+        }
         let lost = groups(&two, &by(), &mut |_| Err("trap".into()));
         assert_eq!(lost, Err("trap".into()));
         for (vertices, edges) in [(2, 4000), (400, 1)] {

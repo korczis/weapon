@@ -80,4 +80,11 @@ results went to a file, compared as unchanged: now a scan without an open port i
 number of records the job tells was not compared with the list: now fewer is an error. One limit
 stays: shards without a seed cover other addresses at every run, and nothing tells it.
 
+On 2026-12-30 it ran against the machines of a real network, and another session reviewed it. All 8
+SSH texts differed between two scans, and the certificate did not. A configuration could name a tool
+that changes the server where weapon reads: now such a tool is refused. weapon now counts the groups
+itself, because the library's answer was believed when its own check said so. Scans that run at the
+same time lose answers; `docs/federation.md` has the measurement. A script's `to_json()` wrote a control
+character of a banner in a form that is no JSON; now it writes JSON.
+
 Reading the host key out of the SSH exchange would link hosts by it. That is not built.

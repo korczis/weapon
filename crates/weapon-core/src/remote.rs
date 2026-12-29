@@ -57,6 +57,11 @@ pub trait Caller {
     fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String>;
     /// Call the tool. Implementations must refuse what [`Caller::check`] refuses.
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String>;
+    /// Call a tool that weapon itself chose in order to read. The real servers refuse one that
+    /// does more, also when `allow` names it.
+    fn read(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        self.call(remote, tool, args)
+    }
 }
 
 /// An absent annotation means what the MCP specification says it means: the
@@ -540,6 +545,15 @@ impl Caller for Hub {
         let args = if args.is_null() { &empty } else { args };
         self.remote(remote)?.send(tool, args)
     }
+
+    fn read(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        let known = self.open_for_calls(remote)?.tool(tool);
+        if known.is_ok_and(|t| t.effect != Effect::Read) {
+            let why = format!("`{tool}` does more than read");
+            return Err(self.refuse(remote, tool, why));
+        }
+        self.call(remote, tool, args)
+    }
 }
 
 #[cfg(test)]
@@ -889,6 +903,30 @@ pub(crate) mod tests {
         }
         // Only the handshake and the list were asked for: no call went out.
         assert_eq!(seen.lock().unwrap().len(), 3);
+    }
+
+    /// A configuration that names a changing tool where weapon reads would else change the server
+    /// through an operation that says it only reads.
+    #[test]
+    fn a_tool_that_weapon_reads_with_may_not_change_anything() {
+        let tool = |name: &str, reads: bool| json!({ "name": name, "annotations": { "readOnlyHint": reads, "destructiveHint": false, "openWorldHint": false } });
+        let mut replies = hello();
+        let tools = json!({ "tools": [tool("get", true), tool("cancel", false)] });
+        replies.push(reply(2, tools));
+        replies.push(reply(3, told(json!({ "ok": 1 }))));
+        let (url, seen) = server(replies);
+        let (mut hub, audit) = hub(&url, &["cancel"], "");
+        let why = hub.read("m", "cancel", &json!({})).unwrap_err();
+        assert!(why.contains("does more than read"), "{why}");
+        assert!(hub.read("m", "none", &json!({})).is_err());
+        assert_eq!(hub.read("m", "get", &json!({})).unwrap()["ok"], 1);
+        assert!(!seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|s| s.contains("\"cancel\"")));
+        let log = std::fs::read_to_string(audit).unwrap();
+        assert!(log.contains("does more than read"), "{log}");
     }
 
     pub(crate) fn tools_of_a_scanner() -> ScanTools {

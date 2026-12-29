@@ -202,9 +202,22 @@ fn bench_read_and_group(c: &mut Criterion) {
     let mut many = job(2_500, 10_000);
     c.bench_function("findings_read_10000", |b| b.iter(|| see(&mut many)));
     let few = see(&mut job(300, 300));
+    // The right answer is found once, so the measurement is weapon's own work.
+    let mut told = None;
     let mut answer = |question: serde_json::Value| {
-        let vertices = question["input"]["vertices"].as_u64().unwrap();
-        let comp: Vec<u64> = (0..vertices).collect();
+        let comp = told.get_or_insert_with(|| {
+            let input = &question["input"];
+            let mut comp: Vec<u64> = (0..input["vertices"].as_u64().unwrap()).collect();
+            let edges: Vec<(usize, usize)> =
+                serde_json::from_value(input["edges"].clone()).unwrap();
+            for _ in 0..comp.len() {
+                for (a, b) in &edges {
+                    let least = comp[*a].min(comp[*b]);
+                    (comp[*a], comp[*b]) = (least, least);
+                }
+            }
+            comp
+        });
         Ok(serde_json::json!({ "check": true, "output": { "comp": comp } }))
     };
     c.bench_function("findings_groups_300", |b| {

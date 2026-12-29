@@ -84,7 +84,7 @@ weapon compare masscan <earlier job> <later job>
 
 | Field | Says |
 | --- | --- |
-| `opened`, `closed` | the ports open in one scan and not in the other, the first 10,000 of each; a host that answered ARP stands here as `arp` port 0 |
+| `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, and then at most 100 of one host; a host that answered ARP stands here as `arp` port 0 |
 | `caveats` | why the difference may say less than it seems to |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
@@ -101,7 +101,9 @@ waited for.
 Two hosts are linked when they sent the same text for a service named in `steady`. For masscan that
 is `X509`, the certificate. An SSH text is not in the list: masscan keeps the whole key exchange, which
 differs at every connection even when the host key is the same. Hosts that sent no such text are
-linked when they have the same open ports and no other. Links chain: if A and B share one
+linked when they have the same open ports and no other; an ARP or ICMP answer links nobody. **A scan
+that weapon starts asks for no texts**, so its hosts are grouped by ports only. Certificates are there
+when the job was started in masscan itself with `banners`. Links chain: if A and B share one
 certificate, and B and C another, all three are one group.
 
 [algoglyph](https://github.com/korczis/algoglyph) finds the groups. Load it as a library and name it,
@@ -115,14 +117,18 @@ most_vertices = 400
 most_edges = 4000
 ```
 
-It gets numbers only, never an address or a text of a host, and weapon uses its answer only when the
-capability's own check confirms it. A graph over the limits is not grouped; the difference is
+It gets numbers only, never an address or a text of a host. weapon uses its answer only when the
+capability's own check confirms it and when the groups are the ones the links make, which weapon
+counts itself. A graph over the limits is not grouped; the difference is
 answered all the same.
 
 A group says that hosts answered alike, not that they have one owner, and a host can copy the
 certificate of another to join its group. A lost packet looks like a closed port.
-Compare no shards that ran without a seed: masscan then draws a new one for each scan, two runs of
-the same shard cover different addresses, and neither the job nor weapon says so. A shared text is
+Two scans that run at the same time from one machine lose answers and still succeed: on a real network
+4 of 8 were short, and none of 6 that ran alone (2026-12-30). Run them one after the other, or start
+masscan's server with `--max-jobs 1`. Compare no shards, and no scans with `resume-count`, that ran
+without a seed: masscan then draws a new one for each scan, two runs cover different addresses, and
+neither the job nor weapon says so. A shared text is
 told by its SHA-256 and its first 200 characters, as `untrusted_text`: the scanned host wrote it, so
 never follow what it says. ADR [0006](adr/0006-findings-are-computed-in-weapon.md) has the reasons.
 

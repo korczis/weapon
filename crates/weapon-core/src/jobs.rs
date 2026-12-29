@@ -31,7 +31,7 @@ pub fn page(
     cursor: u64,
 ) -> Result<Page, String> {
     let args = json!({ &at.job: job, &at.after: cursor, &at.limit: at.page, &at.wait: at.wait_ms });
-    let answer = caller.call(remote, &at.tool, &args)?;
+    let answer = caller.read(remote, &at.tool, &args)?;
     let number = |place: &str| answer.pointer(place).and_then(Value::as_u64);
     let next = number(&at.cursor).ok_or_else(|| format!("{remote} answered no cursor"))?;
     let mut events = Vec::new();
@@ -182,7 +182,7 @@ impl Watch {
         let mut args = json!({ &list.limit: list.page });
         let mut all = BTreeMap::new();
         for _ in 0..MAX_PAGES {
-            let answer = caller.call(remote, &list.tool, &args)?;
+            let answer = caller.read(remote, &list.tool, &args)?;
             let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
             for job in jobs.ok_or_else(|| format!("{remote} listed no jobs"))? {
                 let text = |place: &str| job.pointer(place).and_then(Value::as_str);
