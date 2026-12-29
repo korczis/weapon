@@ -2,14 +2,14 @@ status = "partial"
 applications = ["osint-due-diligence", "control-assurance-review"]
 
 title = { en = "Supplier vetting for critical operations", cs = "Prověření dodavatelů kritických provozů" }
-about = { en = "Which of your suppliers could stop you, who stands behind them, and what the law expects you to know about them.", cs = "Kteří dodavatelé vás mohou zastavit, kdo za nimi stojí a co o nich máte podle zákona vědět." }
+about = { en = "Which of your suppliers could stop you, who stands behind them, and how that bears on your duties under the law.", cs = "Kteří dodavatelé vás mohou zastavit, kdo za nimi stojí a jak to souvisí s vašimi zákonnými povinnostmi." }
 
 [abstract]
 en = '''
 For operators who answer for their supply chain under the cybersecurity or critical-infrastructure acts. We check the suppliers your operation depends on, record who owns them and what is on file against them, and map the result to the duties you name.
 '''
 cs = '''
-Pro provozovatele, kteří za svůj dodavatelský řetězec odpovídají podle zákona o kybernetické bezpečnosti nebo o kritické infrastruktuře. Prověříme dodavatele, na kterých váš provoz stojí, zapíšeme, kdo je vlastní a co je o nich vedeno, a výsledek přiřadíme k povinnostem, které na vás dopadají.
+Pro provozovatele, kteří za svůj dodavatelský řetězec odpovídají podle zákona o kybernetické bezpečnosti nebo o kritické infrastruktuře. Prověříme dodavatele, na kterých váš provoz stojí, zapíšeme, kdo je vlastní a co je o nich vedeno, a výsledek přiřadíme k povinnostem, které určíte.
 '''
 
 [context]
@@ -42,10 +42,10 @@ Ke každému dodavateli jeden list: vlastníci, insolvence, soudní spory, sankc
 
 [basis]
 en = '''
-The duties come from [the NIS2 directive](https://eur-lex.europa.eu/eli/dir/2022/2555/oj) and, in Czechia, from Acts 264/2025 and 266/2025 Coll. Where they do not apply to you, a documented legitimate interest does the work. Your lawyer confirms which of the two it is.
+The duties come from [the NIS2 directive](https://eur-lex.europa.eu/eli/dir/2022/2555/oj), in Czechia Act 264/2025 Coll., and from [the CER directive](https://eur-lex.europa.eu/eli/dir/2022/2557/oj), in Czechia Act 266/2025 Coll. They require supplier risk to be managed; they do not prescribe this review. Ask your lawyer which duties apply to you. Processing personal data needs a lawful basis of its own, written down before collection starts.
 '''
 cs = '''
-Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/2555/oj) a v Česku ze zákonů č. 264/2025 Sb. a č. 266/2025 Sb. Pokud se vás netýkají, opíráme se o doložený oprávněný zájem. Co z toho platí, potvrdí váš právník.
+Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/2555/oj), v Česku ze zákona č. 264/2025 Sb., a ze [směrnice CER](https://eur-lex.europa.eu/eli/dir/2022/2557/oj), v Česku ze zákona č. 266/2025 Sb. Ukládají řídit rizika dodavatelů, tuto prověrku ale nepředepisují. Které povinnosti se vás týkají, ověřte u svého právníka. Zpracování osobních údajů potřebuje vlastní právní základ, zapsaný před začátkem sběru.
 '''
 
 [does_not_fit]
