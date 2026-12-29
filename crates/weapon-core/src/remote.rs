@@ -1143,7 +1143,7 @@ pub(crate) mod tests {
 
     /// The label is made by the permit, so the canned list takes it from the start it saw.
     fn listed(
-        jobs: impl Fn(&str) -> Value + Send + 'static,
+        jobs: Box<dyn Fn(&str) -> Value + Send>,
     ) -> (Result<Value, String>, Vec<String>, String) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/mcp", listener.local_addr().unwrap());
@@ -1207,14 +1207,14 @@ pub(crate) mod tests {
         };
         // Found at the first look, among others, and at the second.
         for later in [false, true] {
-            let (out, seen, audit) = listed(move |label| {
+            let (out, seen, audit) = listed(Box::new(move |label| {
                 let there = json!([job("another", "other"), job(label, "f")]);
                 if later {
                     json!([[], there])
                 } else {
                     there
                 }
-            });
+            }));
             assert_eq!(
                 out.unwrap()["label"]
                     .as_str()
@@ -1227,7 +1227,7 @@ pub(crate) mod tests {
             assert!(audit.contains("remote.emit.found") && !audit.contains("remote.emit.stopped"));
         }
         // One that is not what was planned is cancelled, as if the answer had come.
-        let (out, seen, audit) = listed(move |label| json!([job(label, "other")]));
+        let (out, seen, audit) = listed(Box::new(move |label| json!([job(label, "other")])));
         let why = out.unwrap_err();
         assert!(why.contains("not what was planned") && why.contains("accepted"),);
         assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
@@ -1237,7 +1237,7 @@ pub(crate) mod tests {
             (json!([job("another", "f")]), "may still start"),
             (json!("refuse"), "not known: busy"),
         ] {
-            let (out, seen, audit) = listed(move |_| jobs.clone());
+            let (out, seen, audit) = listed(Box::new(move |_| jobs.clone()));
             let why = out.unwrap_err();
             assert!(why.contains(wanted) && why.contains("its key is weapon-"),);
             assert_eq!(count(&seen, "masscan_scan_start"), 1);
