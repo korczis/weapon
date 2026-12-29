@@ -133,3 +133,720 @@ href = "https://cwe.mitre.org/data/definitions/208.html"
 by = "I. Fette, A. Melnikov, 2011"
 work = "RFC 6455: The WebSocket Protocol"
 href = "https://www.rfc-editor.org/rfc/rfc6455"
+[akerlof]
+by = "G. A. Akerlof, 1970"
+work = "The Market for \"Lemons\": Quality Uncertainty and the Market Mechanism"
+venue = "The Quarterly Journal of Economics"
+href = "https://doi.org/10.2307/1879431"
+[censys]
+by = "Z. Durumeric, D. Adrian, A. Mirian, M. Bailey, J. A. Halderman, 2015"
+work = "A Search Engine Backed by Internet-Wide Scanning"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/2810103.2813703"
+[ct-rise]
+by = "Q. Scheitle, O. Gasser, T. Nolte, J. Amann, L. Brent, G. Carle, R. Holz, T. C. Schmidt, M. Wählisch, 2018"
+work = "The Rise of Certificate Transparency and Its Implications on the Internet Ecosystem"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/3278532.3278562"
+[git-secrets]
+by = "M. Meli, M. R. McNiece, B. Reaves, 2019"
+work = "How Bad Can It Git? Characterizing Secret Leakage in Public GitHub Repositories"
+venue = "NDSS"
+href = "https://doi.org/10.14722/ndss.2019.23418"
+[stolen-credentials]
+by = "K. Thomas, F. Li, A. Zand, J. Barrett, J. Ranieri, L. Invernizzi et al., 2017"
+work = "Data Breaches, Phishing, or Malware? Understanding the Risks of Stolen Credentials"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/3133956.3134067"
+[cvss]
+by = "P. Mell, K. Scarfone, S. Romanosky, 2006"
+work = "Common Vulnerability Scoring System"
+venue = "IEEE Security & Privacy"
+href = "https://doi.org/10.1109/MSP.2006.145"
+[allodi]
+by = "L. Allodi, F. Massacci, 2014"
+work = "Comparing Vulnerability Severity and Exploits Using Case-Control Studies"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/2630069"
+[epss]
+by = "J. Jacobs, S. Romanosky, B. Edwards, I. Adjerid, M. Roytman, 2021"
+work = "Exploit Prediction Scoring System (EPSS)"
+venue = "Digital Threats: Research and Practice"
+href = "https://doi.org/10.1145/3436242"
+[fellegi]
+by = "I. P. Fellegi, A. B. Sunter, 1969"
+work = "A Theory for Record Linkage"
+venue = "Journal of the American Statistical Association"
+href = "https://doi.org/10.1080/01621459.1969.10501049"
+[anderson]
+by = "J. P. Anderson, 1972"
+work = "Computer Security Technology Planning Study"
+venue = "Technical report ESD-TR-73-51, US Air Force"
+href = "https://csrc.nist.gov/files/pubs/conference/1998/10/08/proceedings-of-the-21st-nissc-1998/final/docs/early-cs-papers/ande72.pdf"
+[typestate]
+by = "R. E. Strom, S. Yemini, 1986"
+work = "Typestate: A Programming Language Concept for Enhancing Software Reliability"
+venue = "IEEE Transactions on Software Engineering"
+href = "https://doi.org/10.1109/TSE.1986.6312929"
+[rustbelt]
+by = "R. Jung, J.-H. Jourdan, R. Krebbers, D. Dreyer, 2017"
+work = "RustBelt: Securing the Foundations of the Rust Programming Language"
+venue = "Proceedings of the ACM on Programming Languages"
+href = "https://doi.org/10.1145/3158154"
+[macaroons]
+by = "A. Birgisson, J. G. Politz, Ú. Erlingsson, A. Taly, M. Vrable, M. Lentczner, 2014"
+work = "Macaroons: Cookies with Contextual Caveats for Decentralized Authorization in the Cloud"
+venue = "NDSS"
+href = "https://doi.org/10.14722/ndss.2014.23212"
+[zmap]
+by = "Z. Durumeric, E. Wustrow, J. A. Halderman, 2013"
+work = "ZMap: Fast Internet-wide Scanning and Its Security Applications"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity13/technical-sessions/paper/durumeric"
+[gsn]
+by = "Assurance Case Working Group, SCSC"
+work = "Goal Structuring Notation"
+venue = "Community standard"
+href = "https://scsc.uk/gsn"
+[sel4]
+by = "G. Klein, K. Elphinstone, G. Heiser, J. Andronick, D. Cock, P. Derrin et al., 2009"
+work = "seL4: Formal Verification of an OS Kernel"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/1629575.1629596"
+[verified-bugs]
+by = "P. Fonseca, K. Zhang, X. Wang, A. Krishnamurthy, 2017"
+work = "An Empirical Study on the Correctness of Formally Verified Distributed Systems"
+venue = "EuroSys"
+href = "https://doi.org/10.1145/3064176.3064183"
+[social-proofs]
+by = "R. A. De Millo, R. J. Lipton, A. J. Perlis, 1979"
+work = "Social Processes and Proofs of Theorems and Programs"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/359104.359106"
+[tamper-evident]
+by = "S. A. Crosby, D. S. Wallach, 2009"
+work = "Efficient Data Structures for Tamper-Evident Logging"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/legacy/event/sec09/tech/full_papers/crosby.pdf"
+[mutation]
+by = "Y. Jia, M. Harman, 2011"
+work = "An Analysis and Survey of the Development of Mutation Testing"
+venue = "IEEE Transactions on Software Engineering"
+href = "https://doi.org/10.1109/TSE.2010.62"
+[hints]
+by = "R. A. DeMillo, R. J. Lipton, F. G. Sayward, 1978"
+work = "Hints on Test Data Selection: Help for the Practicing Programmer"
+venue = "Computer"
+href = "https://doi.org/10.1109/C-M.1978.218136"
+[attack-graphs]
+by = "O. Sheyner, J. Haines, S. Jha, R. Lippmann, J. M. Wing, 2002"
+work = "Automated Generation and Analysis of Attack Graphs"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SECPRI.2002.1004377"
+[surface-metric]
+by = "P. K. Manadhata, J. M. Wing, 2011"
+work = "An Attack Surface Metric"
+venue = "IEEE Transactions on Software Engineering"
+href = "https://doi.org/10.1109/TSE.2010.60"
+[survivalism]
+by = "F. Barr-Smith, X. Ugarte-Pedrero, M. Graziano, R. Spolaor, I. Martinovic, 2021"
+work = "Survivalism: Systematic Analysis of Windows Malware Living-Off-The-Land"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP40001.2021.00047"
+[soundiness]
+by = "B. Livshits, M. Sridharan, Y. Smaragdakis, O. Lhoták, J. N. Amaral, B.-Y. E. Chang et al., 2015"
+work = "In Defense of Soundiness: A Manifesto"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/2644805"
+[heat-ray]
+by = "J. Dunagan, A. X. Zheng, D. R. Simon, 2009"
+work = "Heat-ray: Combating Identity Snowball Attacks Using Machine Learning, Combinatorial Optimization and Attack Graphs"
+venue = "ACM SOSP"
+href = "https://doi.org/10.1145/1629575.1629605"
+[recapture]
+by = "H. Petersson, T. Thelin, P. Runeson, C. Wohlin, 2004"
+work = "Capture-Recapture in Software Inspections after 10 Years Research: Theory, Evaluation and Application"
+venue = "Journal of Systems and Software"
+href = "https://doi.org/10.1016/S0164-1212(03)00090-6"
+[rfc3227]
+by = "D. Brezinski, T. Killalea, 2002"
+work = "RFC 3227: Guidelines for Evidence Collection and Archiving"
+venue = "IETF, Best Current Practice 55"
+href = "https://www.rfc-editor.org/rfc/rfc3227"
+[nist-forensics]
+by = "NIST, 2006"
+work = "SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
+venue = "NIST Special Publication"
+href = "https://csrc.nist.gov/pubs/sp/800/86/final"
+[live-risks]
+by = "B. D. Carrier, 2006"
+work = "Risks of Live Digital Forensic Analysis"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/1113034.1113069"
+[live-forensics]
+by = "F. Adelstein, 2006"
+work = "Live Forensics: Diagnosing Your System without Killing It First"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/1113034.1113070"
+[sound]
+by = "E. Casey, 2007"
+work = "What Does “Forensically Sound” Really Mean?"
+venue = "Digital Investigation"
+href = "https://doi.org/10.1016/j.diin.2007.05.001"
+[memory]
+by = "S. Vömel, F. C. Freiling, 2012"
+work = "Correctness, Atomicity, and Integrity: Defining Criteria for Forensically-Sound Memory Acquisition"
+venue = "Digital Investigation"
+href = "https://doi.org/10.1016/j.diin.2012.04.005"
+[volatile]
+by = "I. Sutherland, J. Evans, T. Tryfonas, A. Blyth, 2008"
+work = "Acquiring Volatile Operating System Data Tools and Techniques"
+venue = "ACM SIGOPS Operating Systems Review"
+href = "https://doi.org/10.1145/1368506.1368516"
+[posix-times]
+by = "The Open Group, POSIX.1-2024"
+work = "General Concepts: File Times Update"
+venue = "Base Definitions, chapter 4"
+href = "https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap04.html"
+[t1057]
+by = "MITRE ATT&CK"
+work = "T1057: Process Discovery"
+venue = "Enterprise techniques"
+href = "https://attack.mitre.org/techniques/T1057/"
+[soc-alarms]
+by = "B. A. Alahmadi, L. Axon, I. Martinovic, 2022"
+work = "99% False Positives: A Qualitative Study of SOC Analysts' Perspectives on Security Alarms"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity22/presentation/alahmadi"
+[julisch]
+by = "K. Julisch, 2003"
+work = "Clustering intrusion detection alarms to support root cause analysis"
+venue = "ACM Transactions on Information and System Security"
+href = "https://doi.org/10.1145/950191.950192"
+[nodoze]
+by = "W. U. Hassan, S. Guo, D. Li, Z. Chen, K. Jee, Z. Li, A. Bates, 2019"
+work = "NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage"
+venue = "NDSS"
+href = "https://doi.org/10.14722/ndss.2019.23349"
+[siem-evasion]
+by = "R. Uetz, M. Herzog, L. Hackländer, S. Schwarz, M. Henze, 2024"
+work = "You Cannot Escape Me: Detecting Evasions of SIEM Rules in Enterprise Networks"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity24/presentation/uetz"
+[honeywords]
+by = "A. Juels, R. L. Rivest, 2013"
+work = "Honeywords: Making Password-Cracking Detectable"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/2508859.2516671"
+[virkud]
+by = "A. Virkud, M. A. Inam, A. Riddle, J. Liu, G. Wang, A. Bates, 2024"
+work = "How does Endpoint Detection use the MITRE ATT&CK Framework?"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity24/presentation/virkud"
+[attack-design]
+by = "B. E. Strom, A. Applebaum, D. P. Miller, K. C. Nickels, A. G. Pennington, C. B. Thomas, 2020"
+work = "MITRE ATT&CK: Design and Philosophy"
+venue = "The MITRE Corporation"
+href = "https://attack.mitre.org/docs/ATTACK_Design_and_Philosophy_March_2020.pdf"
+[attack-survey]
+by = "B. Al-Sada, A. Sadighian, G. Oligeri, 2024"
+work = "MITRE ATT&CK: State of the Art and Way Forward"
+venue = "ACM Computing Surveys"
+href = "https://doi.org/10.1145/3687300"
+[holmes]
+by = "S. M. Milajerdi, R. Gjomemo, B. Eshete, R. Sekar, V. N. Venkatakrishnan, 2019"
+work = "HOLMES: Real-Time APT Detection through Correlation of Suspicious Information Flows"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2019.00026"
+[kappa]
+by = "J. Cohen, 1960"
+work = "A Coefficient of Agreement for Nominal Scales"
+venue = "Educational and Psychological Measurement"
+href = "https://doi.org/10.1177/001316446002000104"
+[t1021]
+by = "MITRE ATT&CK"
+work = "T1021: Remote Services"
+href = "https://attack.mitre.org/techniques/T1021/"
+[purplelab]
+by = "R. E. Domínguez Moleros, 2026"
+work = "A Reproducible Purple Team Laboratory for Validating Detections Across Heterogeneous Attack Surfaces"
+venue = "Interfases"
+href = "https://doi.org/10.26439/interfases2026.n024.9205"
+[red-emulation]
+by = "A. Applebaum, D. Miller, B. Strom, C. Korban, R. Wolf, 2016"
+work = "Intelligent, automated red team emulation"
+venue = "Annual Computer Security Applications Conference"
+href = "https://doi.org/10.1145/2991079.2991111"
+[zero-numerator]
+by = "J. A. Hanley, A. Lippman-Hand, 1983"
+work = "If Nothing Goes Wrong, Is Everything All Right? Interpreting Zero Numerators"
+venue = "JAMA"
+href = "https://doi.org/10.1001/jama.1983.03330370053031"
+[comm]
+by = "Linux man-pages"
+work = "proc_pid_comm(5): the command name of a process"
+href = "https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html"
+[ranges]
+by = "M. M. Yamin, B. Katt, V. Gkioulos, 2020"
+work = "Cyber ranges and security testbeds: Scenarios, functions, tools and architecture"
+venue = "Computers & Security"
+href = "https://doi.org/10.1016/j.cose.2019.101636"
+[lamport]
+by = "L. Lamport, 1978"
+work = "Time, clocks, and the ordering of events in a distributed system"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/359545.359563"
+[host-clocks]
+by = "F. Buchholz, B. Tjaden, 2007"
+work = "A brief study of time"
+venue = "Digital Investigation"
+href = "https://doi.org/10.1016/j.diin.2007.06.004"
+[crosby]
+by = "S. A. Crosby, D. S. Wallach, 2009"
+work = "Efficient Data Structures for Tamper-Evident Logging"
+venue = "USENIX Security Symposium"
+href = "https://www.usenix.org/conference/usenixsecurity09/technical-sessions/presentation/efficient-data-structures-tamper-evident"
+[timestamp]
+by = "S. Haber, W. S. Stornetta, 1991"
+work = "How to time-stamp a digital document"
+venue = "Journal of Cryptology"
+href = "https://doi.org/10.1007/BF00196791"
+[write]
+by = "The Open Group, POSIX.1-2024"
+work = "write: write on a file"
+href = "https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html"
+[lampson]
+by = "B. W. Lampson, 1974"
+work = "Protection"
+venue = "ACM SIGOPS Operating Systems Review"
+href = "https://doi.org/10.1145/775265.775268"
+[hru]
+by = "M. A. Harrison, W. L. Ruzzo, J. D. Ullman, 1976"
+work = "Protection in operating systems"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/360303.360333"
+[backtracker]
+by = "S. T. King, P. M. Chen, 2003"
+work = "Backtracking intrusions"
+venue = "ACM Symposium on Operating Systems Principles"
+href = "https://doi.org/10.1145/945445.945467"
+[injection]
+by = "K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, M. Fritz, 2023"
+work = "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection"
+venue = "ACM Workshop on Artificial Intelligence and Security"
+href = "https://doi.org/10.1145/3605764.3623985"
+[agentdojo]
+by = "E. Debenedetti, J. Zhang, M. Balunović, L. Beurer-Kellner, M. Fischer, F. Tramèr, 2024"
+work = "AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents"
+venue = "arXiv:2406.13352"
+href = "https://arxiv.org/abs/2406.13352"
+[hooks]
+by = "A. Edwards, T. Jaeger, X. Zhang, 2002"
+work = "Runtime verification of authorization hook placement for the Linux security modules framework"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/586110.586141"
+[coverage]
+by = "L. Inozemtseva, R. Holmes, 2014"
+work = "Coverage is not strongly correlated with test suite effectiveness"
+venue = "ICSE"
+href = "https://doi.org/10.1145/2568225.2568271"
+[assess]
+by = "NIST, 2022"
+work = "SP 800-53A Rev. 5: Assessing Security and Privacy Controls in Information Systems and Organizations"
+href = "https://csrc.nist.gov/pubs/sp/800/53/a/r5/final"
+[cwe288]
+by = "MITRE CWE"
+work = "CWE-288: Authentication Bypass Using an Alternate Path or Channel"
+href = "https://cwe.mitre.org/data/definitions/288.html"
+[peng]
+by = "R. D. Peng, 2011"
+work = "Reproducible Research in Computational Science"
+venue = "Science"
+href = "https://doi.org/10.1126/science.1213847"
+[nasem]
+by = "National Academies of Sciences, Engineering, and Medicine, 2019"
+work = "Reproducibility and Replicability in Science"
+venue = "The National Academies Press"
+href = "https://doi.org/10.17226/25303"
+[collberg]
+by = "C. Collberg, T. A. Proebsting, 2016"
+work = "Repeatability in computer systems research"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/2812803"
+[artifacts]
+by = "D. Olszewski, A. Lu, C. Stillman, K. Warren, C. Kitroser, A. Pascual et al., 2023"
+work = "“Get in Researchers; We're Measuring Reproducibility”: A Reproducibility Study of Machine Learning Papers in Tier 1 Security Conferences"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/3576915.3623130"
+[socbed]
+by = "R. Uetz, C. Hemminghaus, L. Hackländer, P. Schlipper, M. Henze, 2021"
+work = "Reproducible and Adaptable Log Data Generation for Sound Cybersecurity Experiments"
+venue = "ACSAC"
+href = "https://doi.org/10.1145/3485832.3488020"
+[builds]
+by = "C. Lamb, S. Zacchiroli, 2022"
+work = "Reproducible Builds: Increasing the Integrity of Software Supply Chains"
+venue = "IEEE Software"
+href = "https://doi.org/10.1109/MS.2021.3073045"
+[trust]
+by = "K. Thompson, 1984"
+work = "Reflections on trusting trust"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/358198.358210"
+[wrongdata]
+by = "T. Mytkowicz, A. Diwan, M. Hauswirth, P. F. Sweeney, 2009"
+work = "Producing wrong data without doing anything obviously wrong!"
+venue = "ASPLOS"
+href = "https://doi.org/10.1145/1508244.1508275"
+[snakemake]
+by = "J. Köster, S. Rahmann, 2012"
+work = "Snakemake—a scalable bioinformatics workflow engine"
+venue = "Bioinformatics"
+href = "https://doi.org/10.1093/bioinformatics/bts480"
+[nextflow]
+by = "P. Di Tommaso, M. Chatzou, E. W. Floden, P. Prieto Barja, E. Palumbo, C. Notredame, 2017"
+work = "Nextflow enables reproducible computational workflows"
+venue = "Nature Biotechnology"
+href = "https://doi.org/10.1038/nbt.3820"
+[notebooks]
+by = "J. F. Pimentel, L. Murta, V. Braganholo, J. Freire, 2019"
+work = "A Large-Scale Study About Quality and Reproducibility of Jupyter Notebooks"
+venue = "Mining Software Repositories"
+href = "https://doi.org/10.1109/MSR.2019.00077"
+[nix]
+by = "E. Dolstra, M. de Jonge, E. Visser, 2004"
+work = "Nix: A Safe and Policy-Free System for Software Deployment"
+venue = "USENIX LISA"
+href = "https://www.usenix.org/legacy/event/lisa04/tech/dolstra.html"
+[intoto]
+by = "S. Torres-Arias, H. Afzali, T. K. Kuppusamy, R. Curtmola, J. Cappos, 2019"
+work = "in-toto: Providing farm-to-table guarantees for bits and bytes"
+venue = "USENIX Security"
+href = "https://www.usenix.org/conference/usenixsecurity19/presentation/torres-arias"
+[review]
+by = "A. Bacchelli, C. Bird, 2013"
+work = "Expectations, outcomes, and challenges of modern code review"
+venue = "ICSE"
+href = "https://doi.org/10.1109/ICSE.2013.6606617"
+[smells]
+by = "A. Rahman, C. Parnin, L. Williams, 2019"
+work = "The Seven Sins: Security Smells in Infrastructure as Code Scripts"
+venue = "ICSE"
+href = "https://doi.org/10.1109/ICSE.2019.00033"
+[sok-supply]
+by = "P. Ladisa, H. Plate, M. Martinez, O. Barais, 2023"
+work = "SoK: Taxonomy of Attacks on Open-Source Software Supply Chains"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP46215.2023.10179304"
+[attack-graph]
+by = "P. Ammann, D. Wijesekera, S. Kaushik, 2002"
+work = "Scalable, graph-based network vulnerability analysis"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/586110.586140"
+[gha]
+by = "I. Koishybayev, A. Nahapetyan, R. Zachariah, S. Muralee, B. Reaves, A. Kapravelos, A. Machiry, 2022"
+work = "Characterizing the Security of Github CI Workflows"
+venue = "USENIX Security"
+href = "https://www.usenix.org/conference/usenixsecurity22/presentation/koishybayev"
+[prooftest]
+by = "J. Jin, L. Pang, B. Hu, X. Wang, 2016"
+work = "Impact of proof test interval and coverage on probability of failure of safety instrumented function"
+venue = "Annals of Nuclear Energy"
+href = "https://doi.org/10.1016/j.anucene.2015.09.028"
+[sp204d]
+by = "R. Chandramouli, F. Kautz, S. Torres-Arias, 2024"
+work = "SP 800-204D: Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-204D"
+[homoliak]
+by = "I. Homoliak, F. Toffalini, J. Guarnizo, Y. Elovici, M. Ochoa, 2019"
+work = "Insight Into Insiders and IT: A Survey of Insider Threat Taxonomies, Analysis, Modeling, and Countermeasures"
+venue = "ACM Computing Surveys"
+href = "https://doi.org/10.1145/3303771"
+[glasser]
+by = "J. Glasser, B. Lindauer, 2013"
+work = "Bridging the Gap: A Pragmatic Approach to Generating Insider Threat Data"
+venue = "IEEE Security and Privacy Workshops"
+href = "https://doi.org/10.1109/SPW.2013.37"
+[termination]
+by = "M. Hanley, J. Montelibano, 2011"
+work = "Insider Threat Control: Using Centralized Logging to Detect Data Exfiltration Near Insider Termination"
+venue = "CMU Software Engineering Institute"
+href = "https://doi.org/10.21236/ada610463"
+[barbulescu]
+by = "European Court of Human Rights, Grand Chamber, 2017"
+work = "Bărbulescu v. Romania, application no. 61496/08"
+href = "https://hudoc.echr.coe.int/eng?i=001-177082"
+[wp249]
+by = "Article 29 Working Party, 2017"
+work = "Opinion 2/2017 on data processing at work (WP 249)"
+href = "https://ec.europa.eu/newsroom/article29/items/610169"
+[gdpr]
+by = "European Union, 2016"
+work = "Regulation (EU) 2016/679 (General Data Protection Regulation)"
+href = "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+[labour]
+by = "Česká republika, 2006"
+work = "Zákon č. 262/2006 Sb., zákoník práce, § 316"
+href = "https://www.zakonyprolidi.cz/cs/2006-262"
+[sp86]
+by = "K. Kent, S. Chevalier, T. Grance, H. Dang, 2006"
+work = "SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-86"
+[hierarchy]
+by = "R. Cook, I. W. Evett, G. Jackson, P. J. Jones, J. A. Lambert, 1998"
+work = "A hierarchy of propositions: deciding which level to address in casework"
+venue = "Science & Justice"
+href = "https://doi.org/10.1016/S1355-0306%2898%2972117-3"
+[kharraz]
+by = "A. Kharraz, W. Robertson, D. Balzarotti, L. Bilge, E. Kirda, 2015"
+work = "Cutting the Gordian Knot: A Look Under the Hood of Ransomware Attacks"
+venue = "DIMVA"
+href = "https://doi.org/10.1007/978-3-319-20550-2_1"
+[cryptodrop]
+by = "N. Scaife, H. Carter, P. Traynor, K. R. B. Butler, 2016"
+work = "CryptoLock (and Drop It): Stopping Ransomware Attacks on User Data"
+venue = "IEEE ICDCS"
+href = "https://doi.org/10.1109/ICDCS.2016.46"
+[shieldfs]
+by = "A. Continella, A. Guagnelli, G. Zingaro, G. De Pasquale, A. Barenghi, S. Zanero, F. Maggi, 2016"
+work = "ShieldFS: a self-healing, ransomware-aware filesystem"
+venue = "ACSAC"
+href = "https://doi.org/10.1145/2991079.2991110"
+[rossow]
+by = "C. Rossow, C. J. Dietrich, C. Grier, C. Kreibich, V. Paxson, N. Pohlmann, H. Bos, M. van Steen, 2012"
+work = "Prudent Practices for Designing Malware Experiments: Status Quo and Outlook"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2012.14"
+[connolly19]
+by = "L. Y. Connolly, D. S. Wall, 2019"
+work = "The rise of crypto-ransomware in a changing cybercrime landscape: Taxonomising countermeasures"
+venue = "Computers & Security"
+href = "https://doi.org/10.1016/j.cose.2019.101568"
+[connolly20]
+by = "L. Y. Connolly, D. S. Wall, M. Lang, B. Oddson, 2020"
+work = "An empirical study of ransomware attacks on organizations: an assessment of severity and salient factors affecting vulnerability"
+venue = "Journal of Cybersecurity"
+href = "https://doi.org/10.1093/cybsec/tyaa023"
+[sp84]
+by = "T. Grance, T. Nolan, K. Burke, R. Dudley, G. White, T. Good, 2006"
+work = "SP 800-84: Guide to Test, Training, and Exercise Programs for IT Plans and Capabilities"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-84"
+[sp61]
+by = "A. Nelson, S. Rekhi, M. Souppaya, K. Scarfone, 2025"
+work = "SP 800-61r3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.SP.800-61r3"
+[ir8374]
+by = "W. C. Barker, W. Fisher, K. Scarfone, M. Souppaya, 2022"
+work = "IR 8374: Ransomware Risk Management"
+venue = "NIST"
+href = "https://doi.org/10.6028/NIST.IR.8374"
+[t1486]
+by = "MITRE ATT&CK"
+work = "T1486: Data Encrypted for Impact"
+href = "https://attack.mitre.org/techniques/T1486/"
+[hijack]
+by = "E. Bursztein, B. Benko, D. Margolis, T. Pietraszek, A. Archer, A. Aquino, A. Pitsillidis, S. Savage, 2014"
+work = "Handcrafted Fraud and Extortion: Manual Account Hijacking in the Wild"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/2663716.2663749"
+[pwnd]
+by = "J. Onaolapo, E. Mariconti, G. Stringhini, 2016"
+work = "What Happens After You Are Pwnd: Understanding the Use of Leaked Webmail Credentials in the Wild"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/2987443.2987475"
+[aunt]
+by = "R. Shay, I. Ion, R. W. Reeder, S. Consolvo, 2014"
+work = "\"My religious aunt asked why i was trying to sell her viagra\": experiences with account hijacking"
+venue = "ACM CHI"
+href = "https://doi.org/10.1145/2556288.2557330"
+[rid]
+by = "T. Rid, B. Buchanan, 2014"
+work = "Attributing Cyber Attacks"
+venue = "Journal of Strategic Studies"
+href = "https://doi.org/10.1080/01402390.2014.977382"
+[kwan]
+by = "M. Kwan, K.-P. Chow, F. Law, P. Lai, 2008"
+work = "Reasoning About Evidence Using Bayesian Networks"
+venue = "Advances in Digital Forensics IV"
+href = "https://doi.org/10.1007/978-0-387-84927-0_22"
+[rfc6302]
+by = "A. Durand, I. Gashinsky, D. Lee, S. Sheppard, 2011"
+work = "RFC 6302: Logging Recommendations for Internet-Facing Servers"
+href = "https://www.rfc-editor.org/rfc/rfc6302"
+[attacks-directive]
+by = "European Union, 2013"
+work = "Directive 2013/40/EU on attacks against information systems"
+href = "https://eur-lex.europa.eu/eli/dir/2013/40/oj"
+[t1195]
+by = "MITRE ATT&CK"
+work = "T1195: Supply Chain Compromise"
+href = "https://attack.mitre.org/techniques/T1195/"
+[takedown]
+by = "T. Moore, R. Clayton, 2007"
+work = "Examining the Impact of Website Take-down on Phishing"
+venue = "APWG eCrime Researchers Summit"
+href = "https://doi.org/10.1145/1299015.1299016"
+[notice]
+by = "T. Moore, R. Clayton, 2008"
+work = "The Impact of Incentives on Notice and Take-down"
+venue = "Managing Information Risk and the Economics of Security"
+href = "https://doi.org/10.1007/978-0-387-09762-6_10"
+[oneclick]
+by = "N. Christin, S. S. Yanagihara, K. Kamataki, 2010"
+work = "Dissecting One Click Frauds"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/1866307.1866310"
+[police-takedown]
+by = "A. Hutchings, R. Clayton, R. Anderson, 2016"
+work = "Taking Down Websites to Prevent Crime"
+venue = "APWG Symposium on Electronic Crime Research"
+href = "https://doi.org/10.1109/ECRIME.2016.7487947"
+[booters]
+by = "B. Collier, D. R. Thomas, R. Clayton, A. Hutchings, 2019"
+work = "Booting the Booters: Evaluating the Effects of Police Interventions in the Market for Denial-of-Service Attacks"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/3355369.3355592"
+[click]
+by = "K. Levchenko, A. Pitsillidis, N. Chachra, B. Enright, M. Félegyházi, C. Grier et al., 2011"
+work = "Click Trajectories: End-to-End Analysis of the Spam Value Chain"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2011.24"
+[priceless]
+by = "D. McCoy, H. Dharmdasani, C. Kreibich, G. M. Voelker, S. Savage, 2012"
+work = "Priceless: The Role of Payments in Abuse-advertised Goods"
+venue = "ACM CCS"
+href = "https://doi.org/10.1145/2382196.2382285"
+[bitcoins]
+by = "S. Meiklejohn, M. Pomarole, G. Jordan, K. Levchenko, D. McCoy, G. M. Voelker, S. Savage, 2013"
+work = "A Fistful of Bitcoins: Characterizing Payments Among Men with No Names"
+venue = "ACM Internet Measurement Conference"
+href = "https://doi.org/10.1145/2504730.2504747"
+[sextortion-minors]
+by = "J. Wolak, D. Finkelhor, W. Walsh, L. Treitman, 2018"
+work = "Sextortion of Minors: Characteristics and Dynamics"
+venue = "Journal of Adolescent Health"
+href = "https://doi.org/10.1016/j.jadohealth.2017.08.014"
+[sextortion-types]
+by = "R. Liggett O'Malley, K. M. Holt, 2020"
+work = "Cyber Sextortion: An Exploratory Analysis of Different Perpetrators Engaging in a Similar Crime"
+venue = "Journal of Interpersonal Violence"
+href = "https://doi.org/10.1177/0886260520909186"
+[sextortion-spam]
+by = "M. Paquet-Clouston, M. Romiti, B. Haslhofer, T. Charvat, 2019"
+work = "Spams meet Cryptocurrencies: Sextortion in the Bitcoin Ecosystem"
+venue = "ACM Advances in Financial Technologies"
+href = "https://doi.org/10.1145/3318041.3355466"
+[dsa]
+by = "European Union, 2022"
+work = "Regulation (EU) 2022/2065 (Digital Services Act)"
+href = "https://eur-lex.europa.eu/eli/reg/2022/2065/oj"
+[mules]
+by = "D. Florêncio, C. Herley, 2012"
+work = "Is Everything We Know About Password-Stealing Wrong?"
+venue = "IEEE Security & Privacy"
+href = "https://doi.org/10.1109/MSP.2012.57"
+[commodity]
+by = "K. Thomas, D. Y. Huang, D. Wang, E. Bursztein, C. Grier, T. J. Holt et al., 2015"
+work = "Framing Dependencies Introduced by Underground Commoditization"
+venue = "Workshop on the Economics of Information Security"
+href = "https://research.google/pubs/framing-dependencies-introduced-by-underground-commoditization/"
+[pay-or-not]
+by = "E. Cartwright, J. Hernandez Castro, A. Cartwright, 2019"
+work = "To pay or not: game theoretic models of ransomware"
+venue = "Journal of Cybersecurity"
+href = "https://doi.org/10.1093/cybsec/tyz009"
+[becker]
+by = "G. S. Becker, 1968"
+work = "Crime and Punishment: An Economic Approach"
+venue = "Journal of Political Economy"
+href = "https://doi.org/10.1086/259394"
+[killchain]
+by = "E. M. Hutchins, M. J. Cloppert, R. M. Amin"
+work = "Intelligence-Driven Computer Network Defense Informed by Analysis of Adversary Campaigns and Intrusion Kill Chains"
+venue = "Lockheed Martin"
+href = "https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/cyber/LM-White-Paper-Intel-Driven-Defense.pdf"
+[raas]
+by = "P. H. Meland, Y. F. F. Bayoumy, G. Sindre, 2020"
+work = "The Ransomware-as-a-Service economy within the darknet"
+venue = "Computers & Security"
+href = "https://doi.org/10.1016/j.cose.2020.101762"
+[conti]
+by = "I. W. Gray, J. Cable, B. Brown, V. Cuiujuclu, D. McCoy, 2022"
+work = "Money Over Morals: A Business Analysis of Conti Ransomware"
+venue = "APWG Symposium on Electronic Crime Research"
+href = "https://doi.org/10.1109/eCrime57793.2022.10142119"
+[ransom-tracking]
+by = "D. Y. Huang, M. M. Aliapoulios, V. G. Li, L. Invernizzi, E. Bursztein, K. McRoberts et al., 2018"
+work = "Tracking Ransomware End-to-end"
+venue = "IEEE Symposium on Security and Privacy"
+href = "https://doi.org/10.1109/SP.2018.00047"
+[two-markets]
+by = "K. Oosthoek, J. Cable, G. Smaragdakis, 2023"
+work = "A Tale of Two Markets: Investigating the Ransomware Payments Economy"
+venue = "Communications of the ACM"
+href = "https://doi.org/10.1145/3582489"
+[ransom-dutch]
+by = "T. Meurs, M. Junger, E. Tews, A. Abhishta, 2022"
+work = "Ransomware: How attacker's effort, victim characteristics and context influence ransom requested, payment and financial loss"
+venue = "APWG Symposium on Electronic Crime Research"
+href = "https://doi.org/10.1109/eCrime57793.2022.10142138"
+[t1490]
+by = "MITRE ATT&CK"
+work = "T1490: Inhibit System Recovery"
+href = "https://attack.mitre.org/techniques/T1490/"
+[response]
+by = "NIST, 2025"
+work = "SP 800-61 Rev. 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management"
+href = "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+[kanon]
+by = "L. Sweeney, 2002"
+work = "k-Anonymity: A Model for Protecting Privacy"
+venue = "International Journal of Uncertainty, Fuzziness and Knowledge-Based Systems"
+href = "https://doi.org/10.1142/S0218488502001648"
+[unique]
+by = "P. Golle, 2006"
+work = "Revisiting the Uniqueness of Simple Demographics in the US Population"
+venue = "ACM Workshop on Privacy in the Electronic Society"
+href = "https://doi.org/10.1145/1179601.1179615"
+[reident]
+by = "L. Rocher, J. M. Hendrickx, Y.-A. de Montjoye, 2019"
+work = "Estimating the success of re-identifications in incomplete datasets using generative models"
+venue = "Nature Communications"
+href = "https://doi.org/10.1038/s41467-019-10933-3"
+[ssn]
+by = "A. Acquisti, R. Gross, 2009"
+work = "Predicting Social Security numbers from public data"
+venue = "Proceedings of the National Academy of Sciences"
+href = "https://doi.org/10.1073/pnas.0904891106"
+[er]
+by = "O. Binette, R. C. Steorts, 2022"
+work = "(Almost) all of entity resolution"
+venue = "Science Advances"
+href = "https://doi.org/10.1126/sciadv.abi8021"
+[union]
+by = "R. E. Tarjan, 1975"
+work = "Efficiency of a Good But Not Linear Set Union Algorithm"
+venue = "Journal of the ACM"
+href = "https://doi.org/10.1145/321879.321884"
+[idtheft]
+by = "K. B. Anderson, E. Durbin, M. A. Salinger, 2008"
+work = "Identity Theft"
+venue = "Journal of Economic Perspectives"
+href = "https://doi.org/10.1257/jep.22.2.171"
+[idcrime]
+by = "C. Phua, K. Smith-Miles, V. Lee, R. Gayler, 2012"
+work = "Resilient Identity Crime Detection"
+venue = "IEEE Transactions on Knowledge and Data Engineering"
+href = "https://doi.org/10.1109/TKDE.2010.262"
+[proofing]
+by = "NIST, 2025"
+work = "SP 800-63A-4: Digital Identity Guidelines, Identity Proofing and Enrollment"
+href = "https://pages.nist.gov/800-63-4/sp800-63a.html"
+[fed]
+by = "Federal Reserve System, 2019"
+work = "Synthetic Identity Fraud in the U.S. Payment System"
+href = "https://fedpaymentsimprovement.org/wp-content/uploads/frs-synthetic-identity-payments-fraud-white-paper-july-2019.pdf"

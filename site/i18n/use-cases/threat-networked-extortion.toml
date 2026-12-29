@@ -1,66 +1,288 @@
-# Operations case — THREAT MODEL — COERCION AS A SERVICE. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
-
 category = "dark"
 audience = "research"
 status = "research"
 capabilities = []
 applications = ["security-research-teaching"]
 
-title = { en = "Networked extortion, selection to laundering", cs = "Síťové vydírání od výběru po praní" }
-about = { en = "The darkest work is understanding the person doing it well enough to take their leverage away. We model the coercion cold, and we answer it in the light.", cs = "Nejtemnější práce je pochopit toho, kdo ji dělá, dost dobře na to, abychom mu vzali páku. Nátlak modelujeme chladně a odpovídáme na něj na světle." }
+title = { en = "Networked extortion: where interruption costs most", cs = "Síťové vydírání: kde přerušení stojí nejvíc" }
+about = { en = "A defender's cost model of online extortion as a chain of stages, and what it says about reducing exposure compared with interrupting payment.", cs = "Obráncův nákladový model online vydírání jako řetězce fází a co z něj plyne pro snižování expozice ve srovnání se zásahem do plateb." }
+keywords = { en = "online extortion, crime script, cybercrime economics, money mules, intervention analysis", cs = "online vydírání, scénář trestného činu, ekonomika kyberkriminality, bílí koně, analýza zásahů" }
+
+[abstract]
+en = '''
+Online extortion run by groups is a business with a sequence of stages: finding people, engaging them, gaining leverage, applying pressure, collecting and cashing out. A defender with limited means has to choose the stage at which to interfere. A common argument selects the two ends, exposure and laundering, without comparing them. This paper builds a small cost model of the chain and shows what the comparison depends on. When the stages multiply, halving the success rate of any one of them halves the revenue. The stages differ in how much the operation has already spent on a case when it is lost. In a constructed example, halving the first response rate leaves 41 % of the profit, while halving the payment rate or the cash-out rate turns the profit into a loss. The difference vanishes when labour costs nothing. The model is for defenders and contains no operational detail.
+'''
+cs = '''
+Online vydírání provozované skupinami je podnikání s řadou fází: vyhledat lidi, navázat s nimi kontakt, získat páku, vyvinout tlak, vybrat platbu a dostat peníze ven. Obránce s omezenými prostředky musí zvolit fázi, do které zasáhne. Často se bez srovnání doporučují oba konce řetězce, expozice a praní peněz. Text sestavuje malý nákladový model a ukazuje, na čem takové srovnání závisí. Pokud se úspěšnosti fází násobí, sníží poloviční úspěšnost kterékoli z nich příjem na polovinu. Fáze se liší tím, kolik už operace do ztraceného případu vložila. V sestaveném příkladu ponechá poloviční podíl prvních odpovědí 41 % zisku, kdežto poloviční podíl platících nebo poloviční úspěšnost výběru peněz obrátí zisk ve ztrátu. Když práce nic nestojí, rozdíl zmizí. Model je určen obráncům a neobsahuje provozní podrobnosti.
+'''
+
+[question]
+en = '''
+At which stage of a networked extortion operation does a given reduction in success cost the operator most, and under what assumptions does the answer change?
+'''
+cs = '''
+Ve které fázi síťového vydírání stojí stejné snížení úspěšnosti provozovatele nejvíc a za jakých předpokladů se odpověď změní?
+'''
+
+[[contributions]]
+en = "A description of extortion as five stages with their inputs, their visible traces and the parties able to interfere ([tab:model])."
+cs = "Popis vydírání v pěti fázích s jejich vstupy, viditelnými stopami a stranami, které mohou zasáhnout ([tab:model])."
+[[contributions]]
+en = "A cost model that separates lost revenue from wasted effort and so makes interventions comparable ([eq:method])."
+cs = "Nákladový model, který odděluje ztracený příjem od promarněné práce, takže lze zásahy srovnat ([eq:method])."
+[[contributions]]
+en = "A worked comparison with the condition under which its ranking collapses, and tests that could refute the model ([tab:tests])."
+cs = "Vypočtené srovnání s podmínkou, za níž se jeho pořadí zhroutí, a zkoušky, které mohou model vyvrátit ([tab:tests])."
+
+[evidence]
+en = '''
+Published measurements of sextortion, payment scams, spam-advertised goods and related interventions, and one constructed numerical example. Its parameters are invented for the calculation and are not estimates of any real operation.
+'''
+cs = '''
+Text stojí na publikovaných měřeních sexuálního vydírání, platebních podvodů, zboží propagovaného spamem a souvisejících zásahů a na jednom sestaveném číselném příkladu. Jeho parametry jsou vymyšlené pro výpočet a neodhadují žádnou skutečnou operaci.
+'''
 
 [situation]
 en = '''
-To extract repeated payment or compliance by making the cost of refusal — exposure, humiliation, loss — feel certain and imminent. The product sold is not information; it is fear, maintained over time.
+An extortionist sells the absence of harm. The threat may concern an intimate image, stolen data or a reputation, and the material may be real or invented. For the target the event is personal. For a group that repeats it with many people it is a process with inputs, a yield and costs, and it can be analysed as one.
+
+Such an analysis is useful because defenders are divided. A school teaches people to share less. A platform removes profiles. A bank screens incoming transfers. The police follow a few cases. Each party sees one stage and can argue that its own stage is decisive. The question of where one more unit of effort should go cannot be answered from inside a single stage.
+
+There are also data to build on. A study of 4.3 million sextortion messages traced payments worth at least 1.3 million US dollars over eleven months and found that one entity probably controlled the financial backbone of most campaigns [@sextortion-spam]. Such a result says where an operation is concentrated. It does not say directly what interference would do to its profit. This paper supplies the missing step in its simplest form.
 '''
 cs = '''
-Vymáhat opakovanou platbu nebo povolnost tím, že náklady odmítnutí — odhalení, ponížení, ztráta — působí jistě a bezprostředně. Prodávaným produktem není informace; je to strach, udržovaný v čase.
+Vyděrač prodává to, že se škoda nestane. Hrozba se může týkat intimního snímku, odcizených dat nebo pověsti a materiál může být skutečný i smyšlený. Pro oběť je to osobní událost. Pro skupinu, která ji opakuje u mnoha lidí, je to proces se vstupy, výtěžkem a náklady a tak se dá i rozebrat.
+
+Takový rozbor je užitečný, protože obránci jsou rozdělení. Škola učí lidi méně sdílet. Platforma odstraňuje profily. Banka prověřuje příchozí převody. Policie sleduje několik případů. Každý vidí jednu fázi a může tvrdit, že právě ta rozhoduje. Kam patří další jednotka úsilí, se zevnitř jediné fáze zodpovědět nedá.
+
+Je také na čem stavět. Studie 4,3 milionu vyděračských zpráv vysledovala za jedenáct měsíců platby nejméně za 1,3 milionu amerických dolarů a zjistila, že finanční páteř většiny kampaní pravděpodobně ovládal jediný subjekt [@sextortion-spam]. Takový výsledek říká, kde je operace soustředěná. Co by zásah udělal s jejím ziskem, z něj přímo neplyne. Tento krok doplňujeme v nejjednodušší podobě.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-weapon maps and reduces the victim's exposure surface so they become hard to select, preserves every artifact to evidentiary standard, and supports lawful disruption of the payment rails through platforms, financial institutions and law enforcement. The coercion is answered by removing its leverage and its revenue, not by paying it.
+**Value chains of cybercrime.** Levchenko et al. measured the naming, hosting, payment and fulfilment behind spam-advertised goods and compared the prospects of intervention at each link. Payment was the narrowest one: a handful of banks served 95 % of the advertised products [@click]. McCoy et al. later observed what happens when that link is attacked and how merchants adapt [@priceless]. Thomas et al. systematised the underground economy into profit centres and support centres and argued that dependence on bought services creates fragile points [@commodity]. We take the method of asking the same question of every link.
+
+**Extortion and shame.** Christin et al. analysed a fraud in which people pay a sum they do not owe because they fear embarrassment. They attributed its growth to high expected gains and low risk, and found that a few groups were seemingly responsible for most incidents [@oneclick]. Studies of offenders and victims show that sextortion is not one phenomenon. Some offenders seek money, others images, contact or control [@sextortion-types], and many young victims know the offender personally [@sextortion-minors]. A model of profit describes only the first group.
+
+**Cashing out.** Florêncio and Herley argued that stolen credentials are not the scarce resource in bank fraud. Transfers from a victim's account can be reversed, so the operation depends on mules, who accept reversible transfers and send irreversible ones [@mules]. Work on public ledgers shows that flows of cryptocurrency can be followed across clusters of addresses, although attribution rests on heuristics [@bitcoins].
+
+**Deterrence and spillover.** The economic view of crime weighs expected gain against expected cost [@becker]. Cartwright et al. applied models of kidnapping to ransomware and stressed spillover: one victim's payment or protection changes the incentives that other victims face [@pay-or-not].
 '''
 cs = '''
-weapon mapuje a zmenšuje plochu expozice oběti, aby byla těžko vybíratelná, zajišťuje každý artefakt na důkazní úroveň a podporuje zákonné narušení platebních cest skrze platformy, finanční instituce a orgány činné v trestním řízení. Na nátlak se odpovídá odebráním jeho páky a příjmu, ne jeho placením.
+**Hodnotové řetězce kyberkriminality.** Levchenko a kol. změřili jména, hosting, platby a dodávky za zbožím propagovaným spamem a porovnali vyhlídky zásahu v každém článku. Nejužší byly platby: 95 % nabízených výrobků obsluhovala hrstka bank [@click]. McCoy a kol. později pozorovali, co se stane, když se na tento článek zaútočí, a jak se obchodníci přizpůsobí [@priceless]. Thomas a kol. rozdělili podzemní ekonomiku na výdělečná a podpůrná střediska a dovodili, že závislost na kupovaných službách vytváří křehká místa [@commodity]. Přebíráme od nich postup: klást každému článku tutéž otázku.
+
+**Vydírání a stud.** Christin a kol. rozebrali podvod, při němž lidé platí částku, kterou nedluží, protože se bojí ostudy. Jeho růst přičetli vysokému očekávanému zisku a nízkému riziku a zjistili, že za většinou případů stojí zřejmě několik málo skupin [@oneclick]. Studie pachatelů a obětí ukazují, že sexuální vydírání není jeden jev. Někteří pachatelé chtějí peníze, jiní snímky, kontakt nebo kontrolu [@sextortion-types] a mnoho mladých obětí pachatele osobně zná [@sextortion-minors]. Model zisku popisuje jen první skupinu.
+
+**Výběr peněz.** Florêncio a Herley dovodili, že vzácným zdrojem bankovního podvodu nejsou odcizené přihlašovací údaje. Převod z účtu oběti lze vrátit, takže operace závisí na bílých koních, kteří přijmou vratný převod a odešlou nevratný [@mules]. Práce o veřejných účetních knihách ukazují, že toky kryptoměn lze sledovat mezi shluky adres, přiřazení ke konkrétním subjektům ale stojí na heuristikách [@bitcoins].
+
+**Odstrašení a přelévání.** Ekonomický pohled na zločin poměřuje očekávaný zisk s očekávanými náklady [@becker]. Cartwright a kol. použili na ransomware modely únosů a zdůraznili přelévání: platba nebo ochrana jedné oběti mění podmínky, za nichž pachatel jedná s ostatními [@pay-or-not].
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Stages and dependencies", cs = "Fáze a závislosti" }
+[sections.text]
+en = '''
+We describe an operation by five stages, shown in [fig:model]. *Selection* yields people who can be reached. *Engagement* turns some of them into people who answer. *Leverage* gives the operation something to threaten with. *Pressure* turns some of these cases into payments. *Cash-out* turns payments into money that the operator can spend. The adversary is a group that seeks profit, can count, and drops an activity that loses money.
+
+[tab:model] lists what each stage depends on, what it leaves visible and who can interfere. Two stages have a dependency outside the operator's control. Engagement needs an account on somebody else's platform, and cash-out needs a bank, an exchange or a person with an account. The other dependencies are labour and information.
+
+The table also shows why the victim is poorly placed to end the process alone. By the time the victim recognises extortion, three stages are over. The victim's own decision affects the fourth, and it is taken under pressure. The interventions that do not rest on the victim's composure belong to platforms, payment services and the police.
+'''
+cs = '''
+Operaci popisujeme pěti fázemi podle [fig:model]. *Výběr* dává lidi, které lze oslovit. *Navázání kontaktu* z některých udělá lidi, kteří odpovídají. *Páka* dá operaci něco, čím může hrozit. *Tlak* promění část těchto případů v platby. *Výběr peněz* promění platby v prostředky, které může provozovatel utratit. Protivníkem je skupina, která chce zisk, umí počítat a ztrátové činnosti zanechá.
+
+[tab:model] uvádí, na čem každá fáze závisí, co po ní zůstává vidět a kdo může zasáhnout. Dvě fáze závisejí na něčem, co provozovatel neovládá. Navázání kontaktu potřebuje účet na cizí platformě a výběr peněz banku, směnárnu nebo člověka s účtem. Ostatní závislosti jsou práce a informace.
+
+Z tabulky je také vidět, proč oběť sotva může proces ukončit sama. Než vydírání rozpozná, tři fáze už proběhly. Její rozhodnutí ovlivní čtvrtou a padá pod tlakem. Zásahy, které nestojí na duchapřítomnosti oběti, mají v rukou platformy, platební služby a policie.
+'''
+[sections.figure]
+caption = { en = "Stages of the operation and the parties that can interfere", cs = "Fáze operace a strany, které mohou zasáhnout" }
+nodes = [
+  { id = "select", kind = "offense", label = { en = "Selection", cs = "Výběr lidí" } },
+  { id = "engage", kind = "offense", label = { en = "Engagement", cs = "Navázání kontaktu" } },
+  { id = "leverage", kind = "offense", label = { en = "Leverage", cs = "Páka" } },
+  { id = "pressure", kind = "offense", label = { en = "Pressure", cs = "Tlak" } },
+  { id = "cash", kind = "offense", label = { en = "Cash-out", cs = "Výběr peněz" } },
+  { id = "person", kind = "surface", label = { en = "Smaller exposure", cs = "Menší expozice" } },
+  { id = "platform", kind = "defense", label = { en = "Platform", cs = "Platforma" } },
+  { id = "support", kind = "defense", label = { en = "Victim support", cs = "Pomoc obětem" } },
+  { id = "bank", kind = "defense", label = { en = "Bank, exchange", cs = "Banka, směnárna" } },
+]
+edges = [
+  ["select", "engage", "offense"],
+  ["engage", "leverage", "offense"],
+  ["leverage", "pressure", "offense"],
+  ["pressure", "cash", "offense"],
+  ["person", "select", "surface"],
+  ["platform", "engage", "defense"],
+  ["support", "pressure", "defense"],
+  ["bank", "cash", "defense"],
+]
+[sections.table]
+caption = { en = "What each stage depends on, what it shows and who can interfere", cs = "Na čem která fáze závisí, co je z ní vidět a kdo může zasáhnout" }
+[sections.table.body]
+en = '''
+| Stage | Depends on | Visible trace | Who can interfere |
+|---|---|---|---|
+| Selection | reachable people, public or leaked data | little; reading leaves few traces | the person, data holders |
+| Engagement | an account on a platform, labour | many similar first messages | the platform |
+| Leverage | the target's trust, or material from a leak | a request for material or a move to another channel | the platform, the target |
+| Pressure | the target's fear and isolation, labour | threats, deadlines | victim support, the police |
+| Cash-out | a receiving account, a way to move money on | incoming payments from unrelated people | the bank, the exchange, the police |
+'''
+cs = '''
+| Fáze | Závisí na | Viditelná stopa | Kdo může zasáhnout |
+|---|---|---|---|
+| Výběr lidí | dosažitelní lidé, veřejná nebo uniklá data | nepatrná, čtení zanechá málo stop | sám člověk, správci dat |
+| Navázání kontaktu | účet na platformě, práce | mnoho podobných prvních zpráv | platforma |
+| Páka | důvěra oběti nebo materiál z úniku | žádost o materiál nebo přechod na jiný kanál | platforma, oslovený člověk |
+| Tlak | strach a osamocení oběti, práce | výhrůžky, lhůty | pomoc obětem, policie |
+| Výběr peněz | účet pro příjem a cesta, jak peníze poslat dál | příchozí platby od lidí bez vzájemného vztahu | banka, směnárna, policie |
+'''
+
+[[sections]]
+id = "method"
+role = "method"
+title = { en = "Cost model and the comparison", cs = "Nákladový model a srovnání" }
+formula = "Π = n · ( p₁p₂p₃p₄ · v·(1 − φ)  −  c₁ − p₁c₂ − p₁p₂c₃ )"
+[sections.text]
+en = '''
+Let *n* people be contacted. A share *p*₁ answers, a share *p*₂ of those comes under leverage, a share *p*₃ of those pays, and a share *p*₄ of payments reaches the operator. A payment has the size *v*, and *φ* is the share kept by whoever moves the money. The costs are *c*₁ for each contact, *c*₂ for each person who answers and *c*₃ for each pressure case. The profit is [eq:method]. Fixed costs are left out, because they do not affect the comparison.
+
+The first term contains all four rates as a product. Halving any of them halves revenue, so revenue gives no reason to prefer one stage. The cost terms do. A case lost at the first stage has cost only *c*₁. A case lost at payment has cost all three amounts.
+
+The comparison proceeds as follows. We halve one rate at a time, compute the new profit, and then ask how many more people the operation must contact to recover the old profit, if all else stays equal. This second number matters because contacting more people is the cheapest reaction available. If profit per contact is negative, no number suffices.
+'''
+cs = '''
+Operace osloví *n* lidí. Podíl *p*₁ odpoví, na podíl *p*₂ z nich získá páku, podíl *p*₃ z těch zaplatí a podíl *p*₄ plateb se dostane k provozovateli. Platba má výši *v* a *φ* je podíl, který si nechá ten, kdo peníze přesouvá. Náklady jsou *c*₁ za každé oslovení, *c*₂ za každého, kdo odpoví, a *c*₃ za každý případ, v němž se vyvíjí tlak. Zisk udává [eq:method]. Fixní náklady vynecháváme, protože srovnání neovlivní.
+
+První člen obsahuje všechny čtyři podíly jako součin. Poloviční hodnota kteréhokoli z nich sníží příjem na polovinu, takže z příjmu neplyne důvod dát některé fázi přednost. Z nákladů ano. Případ ztracený v první fázi stál jen *c*₁. Případ ztracený při placení stál všechny tři částky.
+
+Srovnání probíhá takto. Vždy jeden podíl snížíme na polovinu, spočteme nový zisk a pak se ptáme, kolikrát víc lidí musí operace oslovit, aby se při jinak stejných podmínkách vrátila k původnímu zisku. Na tomto druhém čísle záleží, protože oslovit víc lidí je nejlevnější dostupná reakce. Je-li zisk na jedno oslovení záporný, nestačí žádný počet.
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Constructed comparison", cs = "Sestavené srovnání" }
+[sections.text]
+en = '''
+The constructed operation contacts 10,000 people. The rates are 2 %, 25 %, 20 % and 80 %, a payment is 1,000 units, and movers keep 25 %. A contact costs 0.05, an answering person 8 and a pressure case 20. Then 200 people answer, 50 come under leverage and 10 pay. Revenue is 6,000, costs are 3,100 and profit is 2,900.
+
+[tab:example] halves one rate at a time. Revenue is 3,000 in every row. An intervention at the first answer saves the operator the later labour, so 41 % of the profit survives, and contacting 2.4 times as many people restores it. At payment or cash-out the labour has been spent and the operation loses 100. The break-even points are close: with these costs the operation needs a cash-out rate above 41 %, or a payment rate above 10 %.
+
+**When the ranking collapses.** The last column repeats the calculation with *c*₂ and *c*₃ equal to zero, as if conversation and pressure were fully automated. The undisturbed profit is then 5,500, and every intervention leaves 2,500. The advantage of the late stages came entirely from wasted labour. A defender who expects automation should therefore not rely on this argument. The case for cash-out has to rest on its other property, the dependence on accounts that belong to somebody else.
+'''
+cs = '''
+Sestavená operace osloví 10 000 lidí. Podíly jsou 2 %, 25 %, 20 % a 80 %, platba činí 1 000 jednotek a ti, kdo peníze přesouvají, si nechají 25 %. Oslovení stojí 0,05, odpovídající člověk 8 a případ s tlakem 20. Odpoví tedy 200 lidí, na 50 získá operace páku a 10 zaplatí. Příjem je 6 000, náklady 3 100 a zisk 2 900.
+
+[tab:example] snižuje na polovinu vždy jeden podíl. Příjem je v každém řádku 3 000. Zásah u první odpovědi ušetří provozovateli pozdější práci, takže mu zůstane 41 % zisku a k původnímu se vrátí, když osloví 2,4krát víc lidí. U placení a výběru peněz je už práce vynaložená a operace prodělá 100. Hranice rentability je blízko: při těchto nákladech potřebuje operace úspěšnost výběru peněz nad 41 % nebo podíl platících nad 10 %.
+
+**Kdy se pořadí zhroutí.** Poslední sloupec opakuje výpočet s nulovými *c*₂ a *c*₃, jako by rozhovor i tlak plně obstaral stroj. Nerušený zisk je pak 5 500 a každý zásah ponechá 2 500. Výhoda pozdních fází plynula celá z promarněné práce. Obránce, který čeká automatizaci, se proto o tento argument opírat nemá. Zásah u výběru peněz musí obhájit jeho druhá vlastnost, závislost na účtech, které patří někomu jinému.
+'''
+[sections.table]
+caption = { en = "Effect of halving one rate at a time (constructed data, undisturbed profit 2,900)", cs = "Účinek snížení vždy jednoho podílu na polovinu (sestavená data, nerušený zisk 2 900)" }
+[sections.table.body]
+en = '''
+| Halved rate | Revenue | Costs | Profit | Contacts needed to recover | Profit without labour costs |
+|---|---:|---:|---:|---:|---:|
+| First answer | 3,000 | 1,800 | 1,200 | 2.4 × | 2,500 |
+| Leverage gained | 3,000 | 2,600 | 400 | 7.3 × | 2,500 |
+| Payment made | 3,000 | 3,100 | −100 | none suffices | 2,500 |
+| Cash-out | 3,000 | 3,100 | −100 | none suffices | 2,500 |
+'''
+cs = '''
+| Snížený podíl | Příjem | Náklady | Zisk | Oslovení potřebná k návratu | Zisk bez nákladů na práci |
+|---|---:|---:|---:|---:|---:|
+| První odpověď | 3 000 | 1 800 | 1 200 | 2,4krát víc | 2 500 |
+| Získaná páka | 3 000 | 2 600 | 400 | 7,3krát víc | 2 500 |
+| Zaplacení | 3 000 | 3 100 | −100 | žádný počet nestačí | 2 500 |
+| Výběr peněz | 3 000 | 3 100 | −100 | žádný počet nestačí | 2 500 |
+'''
+
+[[sections]]
+id = "tests"
+role = "evaluation"
+title = { en = "How the model could be refuted", cs = "Jak lze model vyvrátit" }
+[sections.text]
+en = '''
+A model with invented parameters is useful only if it says something that observation could contradict. [tab:tests] states three predictions, the data that would test each one and the result that would count against it. The data exist with platforms, banks and victim support services. They are rarely joined, and joining them raises questions of privacy that an aggregate count per week would largely avoid.
+
+The first prediction is the most exposed. After an intervention at an early stage the model expects more first contacts, since contacting is cheap. If the number of contacts does not rise, either contacting costs more than assumed or the operator is limited by labour and not by reach.
+'''
+cs = '''
+Model s vymyšlenými parametry je k něčemu jen tehdy, když tvrdí něco, čemu může pozorování odporovat. [tab:tests] uvádí tři předpovědi, data, která by je prověřila, a výsledek, který by svědčil proti nim. Data mají platformy, banky a služby na pomoc obětem. Málokdy se spojují a jejich spojení otevírá otázky soukromí, kterým by se dalo z větší části vyhnout souhrnným počtem za týden.
+
+Nejvíc riskuje první předpověď. Po zásahu v rané fázi model čeká víc prvních oslovení, protože jsou levná. Pokud jejich počet nevzroste, stojí oslovení víc, než předpokládáme, nebo provozovatele neomezuje dosah, ale práce.
+'''
+[sections.table]
+caption = { en = "Predictions, the data that test them and the contrary result", cs = "Předpovědi, data k jejich prověření a výsledek, který jim odporuje" }
+[sections.table.body]
+en = '''
+| Prediction | Data to collect | Counts against the model |
+|---|---|---|
+| Early interference raises the number of first contacts | weekly first-contact reports before and after removal of profiles | the number stays or falls |
+| Late interference lowers activity at all stages | first contacts after receiving accounts are closed | contacts continue unchanged for the agreed period |
+| Labour, where it is present, limits the number of cases | cases handled in parallel by one operator account | case numbers grow with contacts without limit |
+'''
+cs = '''
+| Předpověď | Potřebná data | Proti modelu svědčí |
+|---|---|---|
+| Raný zásah zvýší počet prvních oslovení | týdenní hlášení prvních oslovení před odstraněním profilů a po něm | počet zůstane nebo klesne |
+| Pozdní zásah sníží činnost ve všech fázích | první oslovení po uzavření účtů pro příjem | oslovování pokračuje po dohodnutou dobu beze změny |
+| Práce, kde je potřeba, omezuje počet případů | případy vedené souběžně z jednoho účtu provozovatele | případů přibývá s oslovením bez omezení |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Exposure still matters to the person.** The model measures harm to the operation. A person who becomes harder to find gains real protection, although the operation may turn to somebody else. Advice on exposure should be offered for that reason and not as a means of ending the crime. If very many people follow it, the pool shrinks and contacts become dearer, but that is a different claim and needs its own evidence.
+
+**Support for the victim is an intervention.** The payment rate depends on fear and isolation. In one large survey half of the incidents had never been disclosed [@sextortion-minors]. Someone who can speak to a trusted person before the deadline has another option than paying. In the model this lowers *p*₃, one of the two most costly points for the operator, and it helps the person at the same time. No other entry in the table has both effects.
+
+**Adaptation.** Rates are treated as independent and fixed. An operator who loses receiving accounts will look for others, and merchants under payment pressure did adapt [@priceless]. The observed effect will then depend on replacement time, which this model does not contain. A multiplicative chain also ignores repeated demands on one victim. Repetition raises *v* and moves the break-even points in the operator's favour.
+
+**Limits of the numbers.** The ranking of the first two stages depends on the ratio of labour to contact costs. We chose values that make it visible. Anyone applying the model must estimate them again.
+'''
+cs = '''
+**Pro člověka má expozice význam i tak.** Model měří škodu, která vznikne operaci. Kdo je hůř k nalezení, získá skutečnou ochranu, i když se operace může obrátit na někoho jiného. Rady ke snížení expozice se mají dávat z tohoto důvodu, ne jako prostředek k ukončení zločinu. Kdyby se jimi řídilo opravdu mnoho lidí, okruh cílů by se zmenšil a oslovení zdražilo, to je ale jiné tvrzení a potřebuje vlastní důkazy.
+
+**Podpora oběti je zásah.** Podíl platících závisí na strachu a osamocení. V jednom velkém průzkumu zůstala polovina případů utajená [@sextortion-minors]. Kdo si může před vypršením lhůty promluvit s někým, komu věří, má jinou možnost než zaplatit. V modelu to snižuje *p*₃, jedno ze dvou míst, která provozovatele stojí nejvíc, a současně to pomáhá člověku. Oba účinky nemá v tabulce žádná jiná položka.
+
+**Přizpůsobení.** Podíly bereme jako nezávislé a neměnné. Provozovatel, který přijde o účty pro příjem, bude hledat jiné a obchodníci pod tlakem na platby se skutečně přizpůsobili [@priceless]. Pozorovaný účinek pak závisí na době náhrady, kterou tento model neobsahuje. Násobený řetězec také pomíjí opakované požadavky vůči jedné oběti. Opakování zvyšuje *v* a posouvá hranici rentability ve prospěch provozovatele.
+
+**Meze čísel.** Pořadí prvních dvou fází závisí na poměru nákladů na práci a na oslovení. Zvolili jsme hodnoty, při nichž je vidět. Kdo chce model použít, musí je odhadnout znovu.
 '''
 
 [boundary]
 en = '''
-Coercion-as-a-service is dissected here to be dismantled. weapon does not threaten, dox, or pressure anyone; the model names the two points where the scheme is fragile so a defender — or a victim's representative under mandate — can collapse it. Every extortion engagement the cell takes is defensive, on behalf of the target, and reported to counsel.
+The paper describes extortion at the level of stages and costs. It gives no instructions for selecting, contacting or pressing anyone and none for moving money. The parameters are invented, and no real group, victim or case is described. The model covers offenders who seek money from many people. It does not cover coercion by a partner or acquaintance, where the offender does not count costs in this way and the first concern is the victim's safety.
+
+The status is *research*. weapon contains no part of this model and does not measure a person's exposure, trace payments or preserve evidence. What it can contribute to defensive work of this kind is limited to [repeatable scripts](topic:rhai-pipelines) for calculations such as the one above and a [record of the calls](topic:audit-log) made through its server. That record is a [plain file of appended lines](src:crates/weapon-core/src/audit.rs) and not evidence in the legal sense.
 '''
 cs = '''
-Vydírání jako službu tu rozebíráme proto, abychom je rozložili. weapon nikomu nevyhrožuje, nikoho nedoxuje ani netlačí; model pojmenuje dvě místa, kde je schéma křehké, aby je obránce — nebo zástupce oběti pod mandátem — mohl zhroutit. Každá zakázka na vydírání, kterou jednotka bere, je obranná, jménem cíle, a hlášená právnímu zástupci.
+Text popisuje vydírání na úrovni fází a nákladů. Neobsahuje návod, jak někoho vybrat, oslovit nebo na něj tlačit, ani jak přesouvat peníze. Parametry jsou vymyšlené a nepopisuje se žádná skutečná skupina, oběť ani případ. Model se týká pachatelů, kteří chtějí peníze od mnoha lidí. Netýká se nátlaku ze strany partnera nebo známého, kde pachatel náklady takto nepočítá a kde jde především o bezpečí oběti.
+
+Stav je *výzkum*. weapon žádnou část tohoto modelu neobsahuje, neměří expozici člověka, nesleduje platby a nezajišťuje důkazy. K obranné práci tohoto druhu může přispět jen [opakovatelnými skripty](topic:rhai-pipelines) pro výpočty, jako je ten výše, a [záznamem volání](topic:audit-log), která prošla jeho serverem. Tento záznam je [obyčejný soubor s připisovanými řádky](src:crates/weapon-core/src/audit.rs), ne důkaz v právním smyslu.
 '''
 
-[abstract]
+[outcome]
 en = '''
-This threat model decomposes networked online extortion — the operations behind sextortion, data-ransom and reputational coercion — from the defender's position. The adversary selects targets through open-source reconnaissance, acquires or fabricates compromising material, escalates pressure through calibrated psychological leverage, and launders the proceeds. The model treats coercion as an engineered process with identifiable inputs, and it maps the two places that process is most vulnerable: the exposure that makes a target selectable, and the laundering that makes the crime pay.
-'''
-cs = '''
-Tento model hrozby rozebírá síťové online vydírání — operace za sextortion, datovým výkupným a reputačním nátlakem — z pozice obránce. Protivník vybírá cíle průzkumem z otevřených zdrojů, získává nebo vyrábí kompromitující materiál, eskaluje tlak kalibrovanou psychologickou pákou a pere výnosy. Model pojímá nátlak jako inženýrský proces s identifikovatelnými vstupy a mapuje dvě místa, kde je ten proces nejzranitelnější: expozici, která činí cíl vybíratelným, a praní peněz, které zločin činí výnosným.
-'''
+In a chain whose rates multiply, every stage is equally good for reducing revenue. What separates the stages is the effort already sunk into a case and the operator's ability to compensate. In the constructed example, interference at payment and at cash-out made the operation unprofitable, while the same relative reduction at first contact could be repaired by contacting 2.4 times as many people.
 
-[[sections]]
-id = "process"
-title = { en = "Process", cs = "Proces" }
-[sections.text]
-en = '''
-Target selection from open-source exposure; acquisition or fabrication of leverage; escalation through calibrated pressure and deadlines; and laundering of proceeds through mule accounts and mixing. Pressure is engineered, not spontaneous, which is precisely why it can be answered methodically rather than emotionally.
+The conclusion holds only while conversation and pressure cost labour. Its more durable part is structural: cash-out depends on accounts owned by others, and a victim who has support depends less on the extortionist's promise. These are the two places where we would test an intervention first, with the contrary results of [tab:tests] agreed before the test.
 '''
 cs = '''
-Výběr cíle z otevřené expozice; získání nebo výroba páky; eskalace kalibrovaným tlakem a termíny; a praní výnosů přes mezoúčty a míchání. Tlak je vyinženýrovaný, ne spontánní, což je přesně důvod, proč na něj lze odpovídat metodicky, ne emocionálně.
-'''
+V řetězci, jehož podíly se násobí, je pro snížení příjmu každá fáze stejně dobrá. Fáze se liší tím, kolik práce už operace do případu vložila a zda dokáže ztrátu nahradit. V sestaveném příkladu udělal zásah u placení a u výběru peněz z operace ztrátovou, kdežto stejné poměrné snížení u prvního kontaktu se dalo napravit oslovením 2,4krát většího počtu lidí.
 
-[[sections]]
-id = "the-two-vulnerable-points"
-title = { en = "The two vulnerable points", cs = "Dva zranitelné body" }
-[sections.text]
-en = '''
-Selection depends on a target being findable and exposed; shrink the exposure and the target leaves the adversary's addressable set. Laundering depends on usable financial rails; map and report them and the operation stops paying. Both are defender-addressable without touching the adversary's systems.
-'''
-cs = '''
-Výběr závisí na tom, že cíl je nalezitelný a exponovaný; zmenšete expozici a cíl opustí adresovatelnou množinu protivníka. Praní závisí na použitelných finančních cestách; zmapujte je a nahlaste a operace přestane vydělávat. Oba body jsou řešitelné obráncem, aniž by se dotkl systémů protivníka.
+Závěr platí, jen dokud rozhovor a tlak stojí práci. Trvalejší je jeho strukturní část: výběr peněz závisí na účtech, které patří jiným, a oběť, která má oporu, je na vyděračově slibu závislá méně. Na těchto dvou místech bychom zásah vyzkoušeli nejdřív a výsledky svědčící proti modelu bychom podle [tab:tests] dohodli předem.
 '''

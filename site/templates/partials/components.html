@@ -24,6 +24,16 @@
 
 {% component Crumbs(crumbs, label) %}<nav aria-label="{{ label }}" class="mb-6"><ol class="flex flex-wrap items-center gap-x-2">{% for c in crumbs %}<li class="inline-flex items-center gap-2">{% if loop.last %}<span aria-current="page" class="text-heading"{% if c?.code %} translate="no"{% endif %}>{{ c.name }}</span>{% else %}<a class="inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="{{ c.url }}"{% if c.name == "weapon" %} translate="no"{% endif %}>{{ c.name }}</a><span aria-hidden="true">/</span>{% endif %}</li>{% endfor %}</ol></nav>{% endcomponent Crumbs %}
 
+{# A dropdown of the navbar over one family of pages (`[[menus]]` in site.toml): every item, then the whole list. #}
+{% component Dropdown(m, button) %}<li>
+            <button id="{{ m.id }}-button" type="button" data-dropdown-toggle="{{ m.id }}-menu" data-dropdown-placement="bottom-start" class="{{ button }} justify-between">{{ m.label }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button>
+            <div id="{{ m.id }}-menu" class="z-50 hidden w-[calc(100vw-2rem)] max-w-md panel-medium" data-menu="{{ m.id }}">
+              <ul class="max-h-[60dvh] overflow-y-auto p-3" aria-labelledby="{{ m.id }}-button">{% for e in m.items %}<li><a href="{{ e.url }}" class="block min-h-11 rounded-base p-3 hover:bg-neutral-tertiary-medium"><span class="block font-semibold text-heading">{{ e.title }}</span><span class="block text-sm text-body">{{ e.about }}</span></a></li>
+                {% endfor %}</ul>
+              <a href="{{ m.url }}" class="flex min-h-11 items-center border-t border-default px-6 py-3 font-medium text-fg-brand hover:underline">{{ m.all }}</a>
+            </div>
+          </li>{% endcomponent Dropdown %}
+
 {% component Risk(danger, label) %}<span class="mark inline-flex items-center gap-2 whitespace-nowrap {% if danger == "high" %}text-fg-danger-strong{% endif %}"><svg class="h-2.5 w-2.5" viewBox="0 0 10 10" aria-hidden="true">{% if danger == "low" %}<circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.500"/>{% elif danger == "medium" %}<circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.500"/><path d="M5 1a4 4 0 0 1 0 8z" fill="currentColor"/>{% else %}<path d="M5 0l5 10H0z" fill="currentColor"/>{% endif %}</svg>{{ label }}</span>{% endcomponent Risk %}
 
 {% component Tile(e) %}<li><a href="{{ e.url }}" class="block h-full panel p-5 hover:bg-neutral-secondary-medium"><span class="block font-semibold text-heading" translate="no">{{ e.name }}</span><span class="mt-1 block">{{ e.about }}</span></a></li>{% endcomponent Tile %}
@@ -35,6 +45,9 @@
    header image, an eyebrow, the title, its lead, and a meta footer, over a thick band-coloured
    top rule (white / grey / the one signal red for dark). Everything is derived from the entity. #}
 {% component CaseCard(e, eyebrow, stats, min, covers) %}<li><a href="{{ e.url }}" data-band="{{ e.band }}" class="group flex h-full flex-col panel case overflow-hidden hover:bg-neutral-secondary-medium"><span class="case-art">{{ e.art | safe }}</span><span class="flex flex-1 flex-col p-5"><span class="mark">{{ eyebrow }}</span><span class="mt-1 block text-lg font-semibold text-heading">{{ e.title }}</span><span class="mt-1 block flex-1">{{ e.about }}</span><span class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-3 text-sm"><span class="rounded-base border border-default px-2 py-0.5 font-medium text-heading">{{ stats[e.status] }}</span><span class="text-body-subtle">{{ e.minutes }} {{ min }}</span>{% if e.kind == "applications" and e.links | length > 0 %}<span class="text-body-subtle">· {{ e.links | length }} {{ covers }}</span>{% endif %}</span></span></a></li>{% endcomponent CaseCard %}
+
+{# Where a client writes: the one address of the data, with the page as the subject. #}
+{% component Contact(c, subject) %}<section id="contact" class="panel mt-10 scroll-mt-24 p-6" aria-labelledby="contact-t"><h2 id="contact-t" class="display text-2xl md:text-3xl">{{ c.title }}</h2><p class="mt-2 max-w-3xl text-lg">{{ c.text }}</p><a class="btn btn-main mt-4" href="mailto:{{ c.email }}?subject={{ subject | urlencode }}">{{ c.email }}</a></section>{% endcomponent Contact %}
 
 {% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only">{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
 

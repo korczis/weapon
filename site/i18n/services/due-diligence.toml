@@ -1,0 +1,82 @@
+# A service: what the client brings, what they get, on what lawful basis, and where it ends.
+# `status` is the state of the software behind it. `applications` links one way; the
+# application's page derives the other.
+
+status = "partial"
+applications = ["osint-due-diligence"]
+
+title = { en = "Due diligence before you sign", cs = "Due diligence před podpisem" }
+about = { en = "Who owns the company, who runs it, what the registries and courts hold on it, and what nobody could confirm.", cs = "Kdo firmu vlastní, kdo ji řídí, co o ní vedou rejstříky a soudy a co se nepodařilo potvrdit." }
+
+[abstract]
+en = '''
+You are about to invest, buy or sign. We trace the counterparty through public records and hand you a file in which every finding names its source and its date, and every gap is written down as a gap.
+'''
+cs = '''
+Chystáte se investovat, koupit nebo podepsat. Protistranu dohledáme ve veřejných záznamech a předáme vám spis, kde má každé zjištění zdroj a datum a každá mezera je zapsaná jako mezera.
+'''
+
+[context]
+en = '''
+The costly fact is rarely hidden. It sits in a deed nobody opened, in an insolvency filed under a former name, or in a director's other company. A presentation from the seller will not mention it.
+'''
+cs = '''
+Drahá skutečnost bývá málokdy utajená. Leží v listině, kterou nikdo neotevřel, v insolvenci vedené pod dřívějším názvem nebo v jiné firmě téhož jednatele. Prezentace od prodávajícího ji nezmíní.
+'''
+
+[supplies]
+en = '''
+- the company's name and registration number, or the closest thing you have to them
+- the countries it operates in
+- the decision you face and the date by which you must take it
+'''
+cs = '''
+- název a IČO firmy, nebo to, co se jim nejvíc blíží
+- země, ve kterých působí
+- rozhodnutí, které máte před sebou, a termín, do kdy ho musíte udělat
+'''
+
+[deliverable]
+en = '''
+A written file and a graph of the people and companies around the target. Findings are sorted into confirmed, inferred and unresolved. Each confirmed finding carries its record, so your lawyer can open the same source.
+'''
+cs = '''
+Písemný spis a graf osob a firem kolem prověřovaného subjektu. Zjištění jsou rozdělená na potvrzená, odvozená a nevyřešená. Každé potvrzené má u sebe záznam, takže váš právník otevře tentýž zdroj.
+'''
+
+[basis]
+en = '''
+Registers are public, but the people in them are still protected. We work on a documented legitimate interest under [Article 6(1)(f) of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), weighed before collection starts, and collect what the decision needs.
+'''
+cs = '''
+Rejstříky jsou veřejné, lidé v nich jsou ale pořád chránění. Pracujeme na základě doloženého oprávněného zájmu podle [čl. 6 odst. 1 písm. f) GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), který posoudíme před začátkem sběru, a sbíráme jen to, co rozhodnutí potřebuje.
+'''
+
+[does_not_fit]
+en = '''
+It is not a background check on a private person, and it is not a guarantee against fraud. A clean file means the sources we read held nothing, on the day we read them. It is not legal, tax or accounting advice.
+'''
+cs = '''
+Není to prověrka soukromé osoby ani záruka proti podvodu. Čistý spis znamená, že zdroje, které jsme četli, v den čtení nic neobsahovaly. Není to právní, daňové ani účetní poradenství.
+'''
+
+[[sections]]
+id = "sources"
+title = { en = "What is read", cs = "Co se čte" }
+[sections.text]
+en = '''
+In Czechia we read ARES, the commercial register and its collection of deeds, the insolvency register and court records. Abroad we read company registers and sanctions lists where they are open. The collection runs in prismatic, our due-diligence engine. A person checks each match before it enters the file, because two people with one name are the most common error in this work.
+'''
+cs = '''
+V Česku čteme ARES, obchodní rejstřík a jeho sbírku listin, insolvenční rejstřík a soudní záznamy. V zahraničí rejstříky firem a sankční seznamy tam, kde jsou otevřené. Sběr běží v prismaticu, našem enginu pro due diligence. Každou shodu před zařazením do spisu ověří člověk, protože dva lidé téhož jména jsou v této práci nejčastější chyba.
+'''
+[[sections]]
+id = "timing"
+title = { en = "Before the deal and after it", cs = "Před obchodem a po něm" }
+[sections.text]
+en = '''
+Ordered before you sign, the file changes the price, the warranties or the decision. Ordered after, it tells you what was on record at the time, which is what a dispute will turn on.
+'''
+cs = '''
+Před podpisem spis změní cenu, záruky nebo samotné rozhodnutí. Po podpisu řekne, co bylo tehdy dohledatelné, a o to se spor opře.
+'''

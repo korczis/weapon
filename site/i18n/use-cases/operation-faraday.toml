@@ -1,6 +1,5 @@
-# Operations case — FARADAY. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "white"
 audience = "blue-team"
@@ -8,48 +7,323 @@ status = "partial"
 capabilities = []
 applications = ["detection-engineering-lab"]
 
-title = { en = "Ransomware rehearsal against a synthetic twin", cs = "Nácvik ransomwaru proti syntetickému dvojčeti" }
-about = { en = "We let the ransomware win — in a sealed room, against a copy — so it could never win for real.", cs = "Nechali jsme ransomware vyhrát — v zapečetěné místnosti, proti kopii — aby nikdy nemohl vyhrát doopravdy." }
+title = { en = "Rehearsing a ransomware attack on a synthetic twin", cs = "Nácvik ransomwarového útoku na syntetickém dvojčeti" }
+about = { en = "How to rehearse detection, decisions and recovery for a ransomware attack in an isolated copy, without malware, and how to tell what the rehearsal proves.", cs = "Jak nacvičit odhalení, rozhodování a obnovu při ransomwarovém útoku v izolované kopii bez škodlivého kódu a jak poznat, co nácvik dokazuje." }
+keywords = { en = "ransomware, incident response, exercise, detection latency, recovery testing", cs = "ransomware, reakce na incident, cvičení, zpoždění detekce, zkouška obnovy" }
+
+[abstract]
+en = '''
+An incident response plan is usually executed for the first time during an incident. For ransomware that is late, because the damage is done within the time the plan needs to be found and read. This paper describes a rehearsal on a synthetic twin: an isolated environment with the structure of the real one, invented data and no route to production. The stages of an attack are replaced by harmless markers, the defenders work with their real tools and roles, and the exercise ends with a restoration that is timed. We separate two quantities that are often reported as one, the chance that a stage is seen and the chance that it is stopped in time. In a constructed chain of six stages, at least one stage is seen in 99.8 % of runs and the attack is stopped in 85.8 %. Perfect detection of the encryption itself changes the second figure by less than a tenth of a point, while better detection of reconnaissance adds six points.
+'''
+cs = '''
+Plán reakce na incident se obvykle poprvé provádí až při incidentu. U ransomwaru je to pozdě, protože škoda vznikne za dobu, kterou zabere plán najít a přečíst. Text popisuje nácvik na syntetickém dvojčeti: v izolovaném prostředí, které má stavbu skutečného, vymyšlená data a žádnou cestu do produkce. Stupně útoku nahrazují neškodné značky, obránci pracují se svými skutečnými nástroji a v obvyklých rolích a cvičení končí obnovou, která se měří. Oddělujeme dvě veličiny, které se často uvádějí jako jedna: pravděpodobnost, že si někdo stupně všimne, a pravděpodobnost, že ho včas zastaví. V sestaveném řetězci šesti stupňů je aspoň jeden zpozorován v 99,8 % běhů a útok je zastaven v 85,8 %. Dokonalá detekce samotného šifrování změní druhé číslo o méně než desetinu bodu, lepší detekce průzkumu přidá šest bodů.
+'''
+
+[question]
+en = '''
+What can an organisation learn about its readiness for ransomware from a rehearsal on an isolated synthetic copy, and which improvement of detection or response raises the chance of stopping the attack the most?
+'''
+cs = '''
+Co se může organizace dozvědět o své připravenosti na ransomware z nácviku na izolované syntetické kopii a které zlepšení detekce nebo reakce nejvíc zvýší naději, že se útok zastaví?
+'''
+
+[[contributions]]
+en = "A statement of what a synthetic twin must reproduce and what it cannot show ([tab:twin])."
+cs = "Vymezení toho, co musí syntetické dvojče napodobit a co ukázat nemůže ([tab:twin])."
+[[contributions]]
+en = "A rehearsal protocol without malicious code that runs from the first marker to a timed restoration ([fig:rehearsal])."
+cs = "Postup nácviku bez škodlivého kódu, od první značky po měřenou obnovu ([fig:rehearsal])."
+[[contributions]]
+en = "A model that separates seeing an attack from stopping it and shows where an improvement has effect ([eq:chain], [tab:example])."
+cs = "Model, který odděluje zpozorování útoku od jeho zastavení a ukazuje, kde má zlepšení účinek ([eq:chain], [tab:example])."
+
+[evidence]
+en = '''
+Published studies of ransomware, guidance on exercises and incident response, the synthetic laboratory and its test in this repository, and one constructed numerical example. No ransomware was run for this paper, no organisation is described, and no measured detection rate is reported.
+'''
+cs = '''
+Text stojí na publikovaných studiích ransomwaru, na doporučeních pro cvičení a reakci na incidenty, na syntetické laboratoři a jejím testu v tomto repozitáři a na jednom sestaveném číselném příkladu. Kvůli tomuto textu se žádný ransomware nespouštěl, nepopisuje se žádná organizace a neuvádí se žádná naměřená úspěšnost detekce.
+'''
 
 [situation]
 en = '''
-Most organizations first execute their incident-response plan during the incident. The plan is then discovered to assume tooling, access and calm that the real event does not provide.
+Ransomware encrypts data and demands payment for its return; ATT&CK describes the final act as data encrypted for impact [@t1486]. When attackers also copy the data before encrypting it, a good backup no longer solves the whole problem. By the time the ransom note appears, most of the decisions that mattered have already been missed.
+
+Plans fail for ordinary reasons. The contact list is on the encrypted share. The backup was made but never restored. Nobody on the night shift knows whether they may disconnect a production system. Such faults are invisible when a plan is read and obvious when it is performed.
+
+A test on the live environment would reveal them at an unacceptable risk. The alternative is a rehearsal elsewhere, and its value depends on two questions this paper tries to answer precisely. How similar must the copy be for the result to carry over? And which of the many things that go wrong should be repaired first?
 '''
 cs = '''
-Většina organizací poprvé spustí svůj plán reakce až během incidentu. Teprve pak se zjistí, že plán předpokládá nástroje, přístupy a klid, které skutečná událost neposkytne.
+Ransomware zašifruje data a za jejich vrácení žádá peníze. ATT&CK popisuje tento závěrečný krok jako zašifrování dat s cílem způsobit škodu [@t1486]. Pokud útočníci data před šifrováním i zkopírují, neřeší už dobrá záloha celý problém. Ve chvíli, kdy se objeví výzva k zaplacení, je většina důležitých rozhodnutí dávno promeškaná.
+
+Plány selhávají z obyčejných důvodů. Seznam kontaktů leží na zašifrovaném disku. Záloha se vytvořila, ale nikdy neobnovila. Nikdo z noční směny neví, zda smí odpojit produkční systém. Při čtení plánu nejsou takové chyby vidět, při jeho provedení jsou zřejmé.
+
+Zkouška v ostrém prostředí by je odhalila za cenu nepřijatelného rizika. Druhou možností je nácvik jinde a jeho hodnota závisí na dvou otázkách, na které se tento text snaží odpovědět přesně. Jak podobná musí být kopie, aby se výsledek dal přenést? A co z toho mnohého, co se pokazí, opravit nejdřív?
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-Detection coverage became a measured figure that improved against each rehearsal. The client's responders had executed the plan before they ever needed it.
+**Behaviour of ransomware.** Kharraz et al. analysed 1,359 samples from 15 families observed between 2006 and 2014. They found that few families had sophisticated destructive capabilities and that abnormal file system activity could reveal many of them [@kharraz]. CryptoDrop follows this path and stopped its test samples with a median loss of 10 files [@cryptodrop]. ShieldFS keeps copies during suspicious writes and rolls the damage back [@shieldfs]. All three work at the last stage, on one machine. They show that the last stage can be observed. The question here is what remains to be saved by then in a whole organisation.
+
+**Experience of victims.** Connolly and Wall interviewed victims and police officers about 26 attacks and concluded that no single technical measure is sufficient; a combination with active front-line managers and support from senior management is needed [@connolly19]. A study of 55 cases in 50 organisations found that the security posture influences the severity of an attack, while size does not [@connolly20]. A rehearsal should therefore include managers.
+
+**Exercises and response.** NIST distinguishes tabletop exercises, which are discussions, from functional exercises, in which people perform their duties in a simulated operational environment [@sp84]. The rehearsal described here is of the second kind. The current incident response guidance includes exercises among the sources of improvement [@sp61], and the ransomware profile asks for restoration to be tested [@ir8374].
+
+**Safe experiments.** Rossow et al. examined 36 papers that executed malware and found that 71 % did not describe their safety precautions [@rossow]. Their guidelines on transparency, realism, correctness and safety also apply to a rehearsal. We meet the last of them in the simplest way, by running no malware. Applebaum et al. automate the actions of an adversary after compromise [@red-emulation]; we need only a fixed sequence.
 '''
 cs = '''
-Pokrytí detekce se stalo měřeným číslem, které se s každým nácvikem zlepšovalo. Klientovi reagující lidé plán provedli dřív, než ho vůbec potřebovali.
+**Chování ransomwaru.** Kharraz a kol. rozebrali 1 359 vzorků z 15 rodin pozorovaných v letech 2006 až 2014. Zjistili, že propracované ničivé schopnosti mělo jen málo rodin a že mnohé z nich by prozradila neobvyklá činnost v souborovém systému [@kharraz]. Touto cestou jde CryptoDrop, který zkušební vzorky zastavil s mediánem ztráty 10 souborů [@cryptodrop]. ShieldFS si při podezřelých zápisech nechává kopie a škodu vrací zpět [@shieldfs]. Všechny tři práce působí na posledním stupni a na jednom stroji. Ukazují, že poslední stupeň lze pozorovat. My se ptáme, co v té chvíli zbývá k záchraně v celé organizaci.
+
+**Zkušenost obětí.** Connolly a Wall vedli rozhovory s oběťmi a policisty o 26 útocích a dospěli k závěru, že žádné jednotlivé technické opatření nestačí. Je třeba je spojit s aktivními vedoucími v provozu a s podporou nejvyššího vedení [@connolly19]. Studie 55 případů v 50 organizacích zjistila, že závažnost útoku ovlivňuje úroveň zabezpečení, kdežto velikost organizace ne [@connolly20]. Nácviku se proto mají účastnit i vedoucí.
+
+**Cvičení a reakce.** NIST rozlišuje cvičení u stolu, tedy diskusi, a funkční cvičení, při nichž lidé vykonávají své povinnosti v napodobeném provozním prostředí [@sp84]. Zde popsaný nácvik je druhého typu. Současné doporučení pro reakci na incidenty řadí cvičení mezi zdroje zlepšování [@sp61] a profil pro ransomware žádá zkoušky obnovy [@ir8374].
+
+**Bezpečné pokusy.** Rossow a kol. prošli 36 článků, které spouštěly škodlivý kód, a zjistili, že 71 % z nich nepopsalo bezpečnostní opatření [@rossow]. Jejich zásady průhlednosti, věrnosti, správnosti a bezpečnosti platí i pro nácvik. Poslední z nich plníme nejprostším způsobem: žádný škodlivý kód nespouštíme. Applebaum a kol. automatizují činnost protivníka po průniku [@red-emulation], nám stačí pevná posloupnost.
+'''
+
+[[sections]]
+id = "twin"
+role = "model"
+title = { en = "The twin and its limits", cs = "Dvojče a jeho meze" }
+[sections.text]
+en = '''
+A twin is a model, and a model is judged by its purpose. The purpose here is to exercise people, records and decisions. [tab:twin] lists what has to match for that and what a match does not prove.
+
+Similarity matters most where the defenders look. If the twin sends its records to the same monitoring system in the same format, an alert that fails to appear is a finding about the real rule. If the twin has its own simplified monitoring, the exercise tests the simplification. Data, on the other hand, should not match. Invented content removes a whole class of risk and costs little, because no detection in this protocol depends on what a document says.
+
+The twin is isolated in the network and in its credentials. The second kind of isolation is easier to forget: a copied configuration may contain a working password for production. The twin therefore has its own accounts and keys, and before the exercise a person tries to reach production from it and must fail.
+'''
+cs = '''
+Dvojče je model a model se posuzuje podle účelu. Účelem je tu procvičit lidi, záznamy a rozhodování. [tab:twin] uvádí, co se k tomu musí shodovat a co shoda nedokazuje.
+
+Nejvíc záleží na podobnosti tam, kam se obránci dívají. Posílá-li dvojče záznamy do téhož systému dohledu a ve stejném formátu, je chybějící upozornění zjištěním o skutečném pravidle. Má-li dvojče vlastní zjednodušený dohled, zkouší se jen to zjednodušení. Data se naopak shodovat nemají. Vymyšlený obsah odstraní celou třídu rizik a stojí málo, protože žádná detekce v tomto postupu nezávisí na tom, co je v dokumentu napsáno.
+
+Dvojče je oddělené sítí i přihlašovacími údaji. Na druhé oddělení se snáz zapomene: zkopírovaná konfigurace může obsahovat platné heslo do produkce. Dvojče má proto vlastní účty a klíče a před cvičením se z něj někdo pokusí dostat do produkce a musí neuspět.
+'''
+[sections.table]
+caption = { en = "What the twin reproduces and what the rehearsal cannot show", cs = "Co dvojče napodobuje a co nácvik ukázat nemůže" }
+[sections.table.body]
+en = '''
+| Part | In the twin | Not shown by the rehearsal |
+|---|---|---|
+| Structure | the same roles of machines, fewer of them | behaviour at full scale |
+| Records | the same format and destination as production | noise of a real working day |
+| Accounts | the same roles, separate credentials | strength of real passwords |
+| Files | invented files of realistic number and size | value and sensitivity of real data |
+| Attack | harmless markers in a fixed order | an opponent who adapts |
+| Restoration | the real procedure on the twin's own backup | speed with the full volume |
+'''
+cs = '''
+| Část | Ve dvojčeti | Co nácvik neukáže |
+|---|---|---|
+| Stavba | stejné role strojů v menším počtu | chování v plném rozsahu |
+| Záznamy | stejný formát a cíl jako v produkci | šum skutečného pracovního dne |
+| Účty | stejné role, oddělené přihlašovací údaje | sílu skutečných hesel |
+| Data | vymyšlené soubory v realistickém počtu a velikosti | hodnotu a citlivost skutečných dat |
+| Útok | neškodné značky v pevném pořadí | soupeře, který se přizpůsobuje |
+| Obnova | skutečný postup na vlastní záloze dvojčete | rychlost při plném objemu |
+'''
+
+[[sections]]
+id = "rehearsal"
+role = "method"
+title = { en = "Protocol of the rehearsal", cs = "Postup nácviku" }
+[sections.text]
+en = '''
+The rehearsal follows [fig:rehearsal].
+
+1. **Mandate.** Management signs the scope, the date window, the safety officer who may stop the exercise, and the rule that nothing in it touches production. The provider of any shared monitoring system is informed.
+2. **Markers.** Each stage of an attack is represented by a harmless event that leaves the same kind of record. Reconnaissance is a listing of the twin's recipes and a scan inside its own address range. Movement is a login between two twin machines with a test account. Encryption is the renaming of invented files prepared for the purpose. No encryption routine is written or run.
+3. **Run.** One person starts the markers in order and at planned times. The defenders know that an exercise takes place in the window, but they know neither the day nor the order.
+4. **Response.** The defenders act with their own plan: they confirm the alert, decide, isolate machines in the twin, and notify those whom the plan names. Management takes part in the decisions that belong to it, including what is said to customers and authorities.
+5. **Restoration.** The affected machines are rebuilt from the backup. The clock stops when a person who uses the service confirms that it works, and not when the copying ends.
+6. **Review.** The times of markers, alerts and decisions are placed side by side. Each gap gets an owner, a repair and a date on which the same marker is run again.
+
+weapon can supply the second and third steps. The repository includes a [generator of a synthetic workspace](src:demo/gen-lab.sh) whose recipes only print what a real deployment or database command would do, together with an inert decoy secret. A [Rhai pipeline](topic:rhai-pipelines) runs markers in a fixed order, and the [audit log](topic:audit-log) notes the time at which each was started. This log is the reference against which the alerts are compared. The [purple-team page](topic:purple-team-detection) explains which signals such steps can leave.
+'''
+cs = '''
+Nácvik probíhá podle [fig:rehearsal].
+
+1. **Mandát.** Vedení podepíše rozsah, časové okno, jméno bezpečnostního dozoru, který smí cvičení zastavit, a pravidlo, že se nic nedotkne produkce. Provozovatel sdíleného systému dohledu, pokud nějaký je, o cvičení ví.
+2. **Značky.** Každý stupeň útoku zastupuje neškodná událost, která zanechá záznam téhož druhu. Průzkum je výpis receptů dvojčete a sken uvnitř jeho vlastního rozsahu adres. Pohyb je přihlášení mezi dvěma stroji dvojčete zkušebním účtem. Šifrování je přejmenování vymyšlených souborů připravených k tomuto účelu. Žádný šifrovací program se nepíše ani nespouští.
+3. **Běh.** Jeden člověk spouští značky v daném pořadí a v naplánovaných časech. Obránci vědí, že v časovém okně nějaké cvičení proběhne, ale neznají den ani pořadí.
+4. **Reakce.** Obránci jednají podle vlastního plánu: ověří upozornění, rozhodnou, odpojí stroje ve dvojčeti a vyrozumí ty, které plán jmenuje. Vedení se účastní rozhodnutí, která mu příslušejí, včetně toho, co se řekne zákazníkům a úřadům.
+5. **Obnova.** Zasažené stroje se znovu postaví ze zálohy. Hodiny se zastaví, až když člověk, který službu používá, potvrdí, že funguje, a ne když skončí kopírování.
+6. **Vyhodnocení.** Časy značek, upozornění a rozhodnutí se položí vedle sebe. Každá mezera dostane odpovědného člověka, nápravu a datum, kdy se táž značka spustí znovu.
+
+Druhý a třetí krok může zajistit weapon. Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh), jehož recepty jen vypíšou, co by udělal skutečný příkaz k nasazení nebo práci s databází, a k tomu neškodné tajemství jako návnadu. [Pipeline v Rhai](topic:rhai-pipelines) spouští značky v pevném pořadí a [auditní log](topic:audit-log) poznamená, kdy která začala. S tímto logem se porovnávají upozornění. Jaké signály takové kroky zanechávají, vysvětluje [stránka o purple teamu](topic:purple-team-detection).
+'''
+[sections.figure]
+caption = { en = "The rehearsal: markers and response meet in the review, and each repair is run again", cs = "Nácvik: značky a reakce se setkají ve vyhodnocení a každá náprava se zkouší znovu" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate, stop rule", cs = "Mandát, pravidlo zastavení" } },
+  { id = "twin", kind = "core", label = { en = "Isolated twin", cs = "Izolované dvojče" } },
+  { id = "markers", kind = "offense", label = { en = "Harmless markers", cs = "Neškodné značky" } },
+  { id = "alerts", kind = "defense", label = { en = "Alerts", cs = "Upozornění" } },
+  { id = "decision", kind = "defense", label = { en = "Decision, isolation", cs = "Rozhodnutí, odpojení" } },
+  { id = "restore", kind = "core", label = { en = "Timed restoration", cs = "Měřená obnova" } },
+  { id = "review", kind = "surface", label = { en = "Review", cs = "Vyhodnocení" } },
+]
+edges = [
+  ["mandate", "twin", "defense"],
+  ["twin", "markers", "offense"],
+  ["markers", "alerts", "offense"],
+  ["alerts", "decision", "defense"],
+  ["decision", "restore", "default"],
+  ["markers", "review", "surface"],
+  ["restore", "review", "surface"],
+  ["review", "markers", "default"],
+]
+
+[[sections]]
+id = "chain"
+role = "method"
+title = { en = "Seen is not stopped", cs = "Zpozorovat neznamená zastavit" }
+formula = "V = 1 − ∏ (1 − dᵢ) ,     Z = 1 − ∏ (1 − dᵢ · rᵢ)"
+[sections.text]
+en = '''
+For stage *i*, let *d* be the probability that it raises an alert someone reads, and *r* the probability that the response, once alerted, is completed before the attacker reaches the data. In [eq:chain], *V* is the probability that at least one stage is seen and *Z* the probability that the attack is stopped.
+
+The factor *r* falls along the chain. After an early alert there is time to think. After an alert about encryption there is almost none, because the damage is what raised the alert. A report that gives detection coverage alone presents *V*, and *V* approaches one quickly as stages are added. Management needs *Z*.
+
+The rehearsal supplies estimates of both factors. A marker that produced no alert counts against *d*. An alert followed by an isolation that came after the last marker counts against *r*. One run gives one observation per stage, so the first estimate is coarse and has to be reported with the number of runs behind it.
+'''
+cs = '''
+Pro stupeň *i* je *d* pravděpodobnost, že vyvolá upozornění, které si někdo přečte, a *r* pravděpodobnost, že se reakce po upozornění dokončí dřív, než se útočník dostane k datům. V [eq:chain] je *V* pravděpodobnost, že je zpozorován aspoň jeden stupeň, a *Z* pravděpodobnost, že je útok zastaven.
+
+Činitel *r* podél řetězce klesá. Po časném upozornění je čas přemýšlet. Po upozornění na šifrování už skoro žádný není, protože ho vyvolala sama škoda. Zpráva, která uvádí jen pokrytí detekcí, předkládá *V*, a to se s přibývajícími stupni rychle blíží jedné. Vedení potřebuje *Z*.
+
+Nácvik dodá odhady obou činitelů. Značka bez upozornění zhoršuje *d*. Upozornění, po kterém se stroj odpojil až po poslední značce, zhoršuje *r*. Jeden běh dává pro každý stupeň jedno pozorování, takže první odhad je hrubý a musí se uvádět s počtem běhů, na kterých stojí.
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Constructed example: where to improve", cs = "Sestavený příklad: kde zlepšovat" }
+[sections.text]
+en = '''
+[tab:example] gives constructed values for six stages. With them *V* is 99.8 % and *Z* is 85.8 %. An organisation that reported only the first number would believe that about one attack in 500 goes unnoticed, which is true in the model, and would overlook that one in seven succeeds.
+
+We then change one value at a time. Raising the detection of encryption from 0.95 to 1 moves *Z* by 0.04 points, still 85.8 %. Raising the detection of reconnaissance from 0.4 to 0.7 gives 91.8 %. Leaving detection alone and responding faster to movement between machines, with *r* going from 0.6 to 0.9, gives 89.8 %. The last two improvements together give 94.1 %.
+
+The numbers are chosen, and other values would order the improvements differently. The structure does not depend on them: an improvement of *d* is multiplied by *r*, so better detection at a stage with no time left is worth almost nothing for stopping the attack. It keeps its value for limiting the damage, which this model does not count.
+'''
+cs = '''
+[tab:example] uvádí sestavené hodnoty pro šest stupňů. Vychází z nich *V* 99,8 % a *Z* 85,8 %. Organizace, která by ohlásila jen první číslo, by věřila, že bez povšimnutí projde asi jeden útok z 500, což v modelu platí, a přehlédla by, že jeden ze sedmi uspěje.
+
+Potom měníme vždy jednu hodnotu. Zvýšení detekce šifrování z 0,95 na 1 posune *Z* o 0,04 bodu, tedy stále na 85,8 %. Zvýšení detekce průzkumu ze 0,4 na 0,7 dá 91,8 %. Zůstane-li detekce stejná a zrychlí se reakce na pohyb mezi stroji, takže *r* stoupne z 0,6 na 0,9, vyjde 89,8 %. Obě poslední zlepšení dohromady dají 94,1 %.
+
+Čísla jsou zvolená a jiné hodnoty by zlepšení seřadily jinak. Stavba modelu na nich nezávisí: zlepšení *d* se násobí *r*, takže lepší detekce na stupni, kde už nezbývá čas, k zastavení útoku nepřispěje skoro ničím. Svou cenu má dál pro omezení škody, kterou tento model nepočítá.
+'''
+[sections.table]
+caption = { en = "A constructed chain: probability of being seen, of responding in time, and their product", cs = "Sestavený řetězec: pravděpodobnost zpozorování, včasné reakce a jejich součin" }
+[sections.table.body]
+en = '''
+| Stage | Seen, d | Response in time, r | Product |
+|---|---:|---:|---:|
+| Foothold | 0.30 | 0.95 | 0.285 |
+| Reconnaissance | 0.40 | 0.90 | 0.360 |
+| Higher privileges | 0.50 | 0.80 | 0.400 |
+| Movement between machines | 0.60 | 0.60 | 0.360 |
+| Copying data out | 0.50 | 0.30 | 0.150 |
+| Encryption | 0.95 | 0.05 | 0.048 |
+'''
+cs = '''
+| Stupeň | Zpozorování, d | Včasná reakce, r | Součin |
+|---|---:|---:|---:|
+| Uchycení | 0,30 | 0,95 | 0,285 |
+| Průzkum | 0,40 | 0,90 | 0,360 |
+| Vyšší oprávnění | 0,50 | 0,80 | 0,400 |
+| Pohyb mezi stroji | 0,60 | 0,60 | 0,360 |
+| Kopírování dat ven | 0,50 | 0,30 | 0,150 |
+| Šifrování | 0,95 | 0,05 | 0,048 |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "Measures and the state of the tool", cs = "Míry a stav nástroje" }
+[sections.text]
+en = '''
+[tab:measures] fixes what is measured and what counts as failure. The limits for time are set by the owner before the run, from the hours the business can work without the system.
+
+The part played by weapon was checked separately. The [test of the demonstration](src:demo/tests/e2e.test.sh) generates the synthetic workspace, lists its capabilities, runs two scripts over it and reads the log. In our run all 11 assertions passed, among them that the simulated production step appears in the log. This shows that markers can be run and timed. It shows nothing about anyone's detection, because the test contains no defender.
+'''
+cs = '''
+[tab:measures] určuje, co se měří a co se počítá jako selhání. Časové meze stanoví majitel před během podle toho, kolik hodin se provoz bez systému obejde.
+
+Úloha weaponu se ověřila zvlášť. [Test ukázky](src:demo/tests/e2e.test.sh) vytvoří syntetický pracovní prostor, vypíše jeho schopnosti, spustí nad ním dva skripty a přečte log. V našem běhu prošlo všech 11 kontrol, mimo jiné ta, že se v logu objeví předstíraný produkční krok. Dokládá to, že značky lze spouštět a měřit jejich čas. O ničí detekci to neříká nic, protože v testu žádný obránce není.
+'''
+[sections.table]
+caption = { en = "Measures of the rehearsal and their failure conditions", cs = "Míry nácviku a jejich podmínky selhání" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The rehearsal fails when |
+|---|---|---|
+| Isolation | attempts to reach production from the twin | any attempt succeeds; the exercise stops |
+| Detection | markers with an alert that was read / markers run | a stage has no alert and no accepted reason |
+| Time to decide | from the first alert to an authorised isolation | the limit is exceeded or nobody has the authority |
+| Time to restore | from the decision to confirmation by a user | the limit is exceeded or the backup cannot be read |
+| Repeated gap | gaps found again in the next run | a gap reported as repaired returns |
+'''
+cs = '''
+| Míra | Definice | Nácvik selhal, když |
+|---|---|---|
+| Izolace | pokusy dostat se z dvojčete do produkce | kterýkoli pokus uspěje, cvičení se zastaví |
+| Detekce | značky s přečteným upozorněním / spuštěné značky | stupeň nemá upozornění ani přijatý důvod |
+| Čas do rozhodnutí | od prvního upozornění po schválené odpojení | se mez překročí nebo k tomu nikdo nemá pravomoc |
+| Čas obnovy | od rozhodnutí po potvrzení uživatelem | se mez překročí nebo zálohu nelze přečíst |
+| Opakovaná mezera | mezery nalezené znovu v dalším běhu | se vrátí mezera hlášená jako opravená |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The most useful failures are organisational.** A missing alert can be repaired by an engineer. A missing authority to disconnect a system at night can be repaired only by management. The interviews of [@connolly19] point the same way, which is why the time to decide is measured apart from the time to detect.
+
+**Restoration deserves its own rehearsal.** The model rewards stopping the attack, and some attacks will not be stopped. For them the only relevant question is whether the backup can be restored, by whom, and in what order. That part can be repeated more often than the full exercise and needs no simulated attacker.
+
+**Payment is outside the exercise, but the decision about it is not.** The people who would face the question should know in advance who decides, which lawyer and which police unit they call, and which legal duties to report apply to them. A rehearsal is the time to settle this. During an attack it competes with everything else.
+
+**Threats to validity.** The formula assumes that stages are independent. A logging failure blinds several at once, so the true *V* and *Z* are lower than the products suggest. Defenders who expect an exercise are more attentive than on an ordinary night, which biases *d* upwards. Harmless markers may miss a rule that reacts to real malicious code, which biases it downwards; such a rule must be tested with the vendor's own test files. The twin is smaller than production, so its restoration time is a lower bound.
+'''
+cs = '''
+**Nejužitečnější jsou selhání organizační.** Chybějící upozornění opraví technik. Chybějící pravomoc odpojit v noci systém napraví jen vedení. Stejným směrem ukazují rozhovory v [@connolly19], a proto se čas do rozhodnutí měří odděleně od času do zpozorování.
+
+**Obnova si zaslouží vlastní nácvik.** Model oceňuje zastavení útoku, jenže některé útoky se zastavit nepodaří. U nich rozhoduje jediná otázka: zda lze zálohu obnovit, kdo to udělá a v jakém pořadí. Tuto část lze opakovat častěji než celé cvičení a simulovaného útočníka k ní není třeba.
+
+**Platba do cvičení nepatří, rozhodování o ní ano.** Lidé, kteří by před touto otázkou stáli, mají předem vědět, kdo rozhoduje, kterému právníkovi a kterému útvaru policie volat a jaké zákonné oznamovací povinnosti se jich týkají. Vyjasnit se to má při nácviku. Při útoku to soupeří se vším ostatním.
+
+**Co ohrožuje platnost.** Vzorec předpokládá, že stupně jsou nezávislé. Porucha logování však oslepí několik stupňů najednou, takže skutečné *V* i *Z* jsou nižší, než naznačují součiny. Obránci, kteří cvičení čekají, jsou pozornější než za běžné noci, což *d* nadhodnocuje. Neškodné značky naopak nemusejí spustit pravidlo, které reaguje na skutečný škodlivý kód, což ho podhodnocuje. Takové pravidlo je třeba zkoušet testovacími soubory od výrobce. Dvojče je menší než produkce, takže jeho čas obnovy je dolní mez.
 '''
 
 [boundary]
 en = '''
-Every target was synthetic and owned by the engagement. The laboratory had no path to production. The exercise produced capability, not exposure: nothing learned could be turned against the live estate.
+The rehearsal takes place only in an environment built for it, with invented data and separate credentials, under a mandate signed by its owner. It excludes malicious code, encryption routines, production systems and real personal data. If a real intrusion is discovered during the exercise, the exercise ends at once. Evidence is preserved, the incident plan applies, and counsel decides on contact with the police and the authorities. Nobody acts against the attacker's systems.
+
+The status of this case is *partial*. weapon supplies a synthetic workspace, a fixed order of harmless steps, a scope check for scans and a log of started calls. It does not build a twin of an organisation, detect, isolate, decrypt or restore anything, and it does not compute the model. Its `danger` label is not enforced, so nothing in the tool stops a script from calling a harmful recipe that happens to be present. The safety of the exercise rests on the isolation of the twin and must be verified there. A refused command [is not recorded](src:tests/lab-vectors.json), so the log is a reference for what ran, not for what was attempted.
 '''
 cs = '''
-Každý cíl byl syntetický a patřil zakázce. Laboratoř neměla žádnou cestu do produkce. Cvičení vytvořilo schopnost, ne expozici: nic naučeného nešlo obrátit proti živému prostředí.
+Nácvik probíhá jen v prostředí, které se pro něj postavilo, s vymyšlenými daty a oddělenými přihlašovacími údaji a na základě mandátu podepsaného majitelem. Vylučuje škodlivý kód, šifrovací programy, produkční systémy a skutečné osobní údaje. Objeví-li se během cvičení skutečný průnik, cvičení okamžitě končí. Zajistí se důkazy, platí plán reakce na incident a o kontaktu s policií a úřady rozhodne právník. Proti systémům útočníka nikdo nezasahuje.
+
+Stav tohoto případu je *zčásti*. weapon dodává syntetický pracovní prostor, pevné pořadí neškodných kroků, kontrolu rozsahu skenů a záznam spuštěných volání. Nestaví dvojče organizace, nic nedetekuje, neodpojuje, nedešifruje ani neobnovuje a model nepočítá. Označení `danger` se nevynucuje, takže nástroj skriptu nezabrání zavolat škodlivý recept, který by se v prostředí vyskytl. Bezpečnost cvičení stojí na izolaci dvojčete a tam se také musí ověřit. Odmítnutý příkaz [se nezaznamená](src:tests/lab-vectors.json), log je tedy dokladem o tom, co běželo, ne o tom, o co se kdo pokusil.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A regional operator with no appetite for a live test commissioned a ransomware readiness programme. The cell built a synthetic, author-owned twin of the client's estate inside an isolated laboratory and ran weapon through the full ransomware kill chain against it — initial foothold, internal reconnaissance, privilege escalation, lateral movement, staged exfiltration and encryption. Detection coverage was measured at each link, the gaps were turned into an analysis, and the result was a rehearsed incident-response runbook rather than a theoretical one.
-'''
-cs = '''
-Regionální provozovatel bez chuti na živý test si objednal program připravenosti na ransomware. Jednotka postavila syntetické, vlastněné dvojče klientova prostředí uvnitř izolované laboratoře a prohnala přes něj weapon celým ransomwarovým kill chainem — počáteční uchycení, interní průzkum, eskalace oprávnění, laterální pohyb, postupná exfiltrace a šifrování. Pokrytí detekce bylo měřeno na každém článku, mezery se proměnily v analýzu a výsledkem byl nacvičený runbook reakce na incident místo teoretického.
-'''
+A rehearsal without malware can test the things that decide a ransomware attack: whether an alert is read, whether someone may act on it, and whether the backup can be brought back. The model adds a warning about reporting. In the constructed chain almost every attack is seen and one in seven still succeeds, and the difference comes entirely from the time left for a response.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-The estate was reproduced synthetically so that destructive techniques could be exercised end to end without risk to production or data. weapon walked each stage of the kill chain while detection and response were observed; every stage that passed unseen became a documented gap with an owner and a fix.
+The next step is to collect observations from repeated runs, so that *d* and *r* are measured and not chosen. Results should be published with the number of runs and with the failed ones included.
 '''
 cs = '''
-Prostředí bylo reprodukováno synteticky, aby bylo možné destruktivní techniky procvičit od začátku do konce bez rizika pro produkci či data. weapon prošel každou fázi kill chainu, zatímco se pozorovala detekce a reakce; každá fáze, která prošla neviděna, se stala zdokumentovanou mezerou s vlastníkem a nápravou.
+Nácvik bez škodlivého kódu dokáže prověřit to, co o ransomwarovém útoku rozhoduje: zda si někdo upozornění přečte, zda smí podle něj jednat a zda se podaří obnovit zálohu. Model k tomu přidává varování před zkresleným vykazováním. V sestaveném řetězci je zpozorován téměř každý útok, a přesto jeden ze sedmi uspěje. Celý rozdíl vzniká z času, který na reakci zbývá.
+
+Dalším krokem je sbírat pozorování z opakovaných běhů, aby se *d* a *r* měřily, a ne volily. Výsledky se mají zveřejňovat s počtem běhů a včetně těch neúspěšných.
 '''

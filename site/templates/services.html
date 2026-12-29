@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{# Every service, derived from i18n/services/, and the terms under which any of them is taken. #}
+{% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<h1 class="display text-4xl md:text-5xl">{{ d.services.title }}</h1>
+<p class="mt-3 max-w-3xl text-lg">{{ d.services.description }}</p>
+<ul class="mt-8 grid gap-4 sm:grid-cols-2">{% for e in x.items %}{{<CaseCard e={e} eyebrow={d.services.one} stats={d.status} min={d.topics.minutes} covers="" />}}{% endfor %}</ul>
+<section id="terms" class="mt-14 scroll-mt-24" aria-labelledby="terms-t"><h2 id="terms-t" class="display text-2xl md:text-3xl">{{ d.services.terms_title }}</h2>
+  <dl class="mt-4 border-t border-default">{% for c in d.services.terms %}<div class="grid gap-x-8 gap-y-1 border-b border-default py-4 md:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]"><dt class="font-semibold text-heading">{{ c.title }}</dt><dd class="max-w-3xl">{{ c.text }}</dd></div>{% endfor %}</dl>
+</section>
+{{<Contact c={d.services.contact} subject={d.services.title} />}}
+{% endblock main %}

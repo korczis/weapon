@@ -1,8 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id.
-# Structured fields (category, audience, status, capabilities, applications)
-# are plain strings/lists the site type resolves. boundary is REQUIRED and
-# states plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "assurance"
 audience = "assurance"
@@ -11,69 +8,324 @@ capabilities = []
 applications = ["control-assurance-review", "security-research-teaching"]
 
 title = { en = "Verify a control is enforced, not just claimed", cs = "Ověřit, že opatření je vynucené, ne jen tvrzené" }
-about = { en = "A README that says a control exists is a claim, not a control. weapon lets a reviewer sort every security control into proven, tested or prose-only, read the proof or the test for the first two, and face the one proof that covers less than the control it is taken to prove.", cs = "README, které říká, že opatření existuje, je tvrzení, ne opatření. weapon umožní posuzovateli roztřídit každé bezpečnostní opatření na dokázané, testované nebo jen v próze, přečíst si u prvních dvou důkaz nebo test a postavit se tomu jedinému důkazu, který pokrývá méně než opatření, jež má dokazovat." }
+about = { en = "How a reviewer matches proofs, tests and code to every path that reaches a protected operation, and writes down the part that nothing covers.", cs = "Jak posuzovatel přiřadí důkazy, testy a kód ke každé cestě k chráněné operaci a zapíše, co nepokrývá nic." }
+keywords = { en = "security assurance, complete mediation, formal verification, negative testing, evidence", cs = "bezpečnostní ujištění, úplné zprostředkování, formální verifikace, negativní testy, doklady" }
+
+[abstract]
+en = '''
+A security control can be described, tested and even proven, and still be absent from one of the paths that reach the operation it protects. This paper gives a review procedure for that failure. A control is written as a refusal, every path to the protected operation is listed, and each proof, test or structural argument is credited only with the paths and inputs it covers. What remains is reported as a gap. The procedure is applied to weapon, whose history contains a suitable case: a script function reached the shell without the caller's token, while six theorems about the gate held and a test vector recorded the open shell as the expected result. Of twelve input states, the flawed and the corrected rule differ in two. We show which evidence could have separated them, and grade eight controls. Nothing enforced three of them; one of the three has been enforced since.
+'''
+cs = '''
+Bezpečnostní opatření může být popsané, otestované, a dokonce i dokázané, a přesto chybět na některé z cest k operaci, kterou má chránit. Text popisuje postup posouzení, který takovou chybu hledá. Opatření se zapíše jako odmítnutí, vypíší se všechny cesty k chráněné operaci a každému důkazu, testu nebo argumentu ze stavby kódu se přiznají jen ty cesty a vstupy, které pokrývá. Zbytek se uvede jako mezera. Postup používáme na weapon, v jehož historii je vhodný případ: funkce skriptu se dostala k shellu bez tokenu volajícího, ačkoli šest vět o bráně platilo a testovací vektor uváděl otevřený shell jako očekávaný výsledek. Chybné a opravené pravidlo se liší ve dvou z dvanácti stavů vstupu. Ukazujeme, který doklad je mohl odlišit, a hodnotíme osm opatření. Tři z nich nevynucovalo nic a jedno z těchto tří se od té doby vynucuje.
+'''
+
+[question]
+en = '''
+Given a claimed control and the evidence offered for it, how can a reviewer establish that the control stands on every path to the operation it protects, and state precisely where the evidence stops?
+'''
+cs = '''
+Jak může posuzovatel u tvrzeného opatření a předložených dokladů zjistit, že opatření stojí na každé cestě k chráněné operaci, a přesně říct, kde doklady končí?
+'''
+
+[[contributions]]
+en = "A definition of the evidence gap of a control over paths and inputs, which makes different kinds of evidence comparable ([eq:model])."
+cs = "Definice mezery v dokladech k opatření nad cestami a vstupy, díky níž lze porovnávat různé druhy dokladů ([eq:model])."
+[[contributions]]
+en = "A review procedure that ends with a seeded violation, so that the evidence itself is tested ([fig:procedure])."
+cs = "Postup posouzení zakončený úmyslně vloženým porušením, který prověří i samotné doklady ([fig:procedure])."
+[[contributions]]
+en = "A worked case from the history of weapon in which a proof and a test both agreed with a defect ([tab:states])."
+cs = "Rozbor případu z historie weaponu, v němž se důkaz i test shodly s chybou ([tab:states])."
+[[contributions]]
+en = "A graded list of eight controls of weapon, with the remainder of each ([tab:controls])."
+cs = "Ohodnocený seznam osmi opatření weaponu s tím, co u každého zbývá ([tab:controls])."
+
+[evidence]
+en = '''
+The source, tests, Lean files and version history of weapon at the revision named above. The proofs were rebuilt and the introspect flag was probed for this paper. The state table is an enumeration over the published rules and was computed, not measured. No external audit is reported.
+'''
+cs = '''
+Text stojí na zdrojovém kódu, testech, souborech v Leanu a historii verzí weaponu v revizi uvedené výše. Důkazy jsme pro něj znovu sestavili a přepínač introspect jsme vyzkoušeli za běhu. Tabulka stavů je výčet podle zveřejněných pravidel, je tedy vypočtená, ne naměřená. O žádném externím auditu text nereferuje.
+'''
 
 [situation]
 en = '''
-You review a security claim and must decide one thing: is this control on the execution path, or only in the documentation? The failure you guard against is the control that decays into prose — a line that reads "exec is off by default" while a second path reaches a shell without ever consulting it. An assertion in a README ages silently; the code moves and the sentence stays. You need evidence you can read, and you need it to be the same rule the running program obeys, not a second description of it.
+A reviewer is handed a sentence: arbitrary commands are off by default and need a token. The sentence is in the README, a proof is attached and the tests are green. The task is to decide whether the running program behaves that way.
+
+The difficulty is rarely that the sentence is false when it is written. Programs acquire new entrances. An HTTP route, a script engine or an editor channel is added later and calls the protected operation by its own way. The rule in the first entrance is still correct, and still tested, while the second entrance does not consult it. The weakness is common enough to have its own entry in the CWE catalogue, authentication bypass using an alternate path or channel [@cwe288].
+
+NIST's guide to assessing controls names three methods, to examine, to interview and to test, and asks that the depth and coverage of each be chosen deliberately [@assess]. It leaves open how the result of a proof is to be combined with that of a test. This paper proposes a common measure: the set of paths and inputs for which a piece of evidence excludes a violation.
 '''
 cs = '''
-Posuzujete bezpečnostní tvrzení a musíte rozhodnout jednu věc: je toto opatření na cestě vykonávání, nebo jen v dokumentaci? Selhání, proti kterému se bráníte, je opatření, které zchátrá do prózy — řádek „exec je ve výchozím stavu vypnutý", zatímco druhá cesta dosáhne shellu, aniž by se ho kdy zeptala. Tvrzení v README tiše stárne; kód se pohne a věta zůstane. Potřebujete důkaz, který si přečtete, a potřebujete, aby to bylo totéž pravidlo, které běžící program dodržuje, ne jeho druhý popis.
+Posuzovatel dostane do ruky větu: libovolné příkazy jsou ve výchozím stavu vypnuté a vyžadují token. Věta stojí v README, je k ní přiložený důkaz a testy procházejí. Úkolem je rozhodnout, zda se tak chová běžící program.
+
+Potíž málokdy spočívá v tom, že by věta neplatila, když vznikla. Programům přibývají vchody. Později se přidá cesta HTTP, skriptovací stroj nebo kanál editoru a každý z nich volá chráněnou operaci po svém. Pravidlo u prvního vchodu je stále správné a stále otestované, jen se na něj druhý vchod neptá. Tato slabina je tak běžná, že má v katalogu CWE vlastní položku: obejití autentizace jinou cestou nebo kanálem [@cwe288].
+
+Příručka NIST k posuzování opatření uvádí tři metody, zkoumání, rozhovor a test, a žádá, aby se u každé vědomě zvolila hloubka a pokrytí [@assess]. Nechává otevřené, jak spojit výsledek důkazu s výsledkem testu. Text navrhuje společnou míru: množinu cest a vstupů, u nichž daný doklad porušení vylučuje.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-You produce a per-control map with three columns. **Proven**: a theorem in [Lean 4](topic:proofs-and-measurements) over the exact decision function the code calls — the [exec gate](topic:exec-gate) and the [egress chokepoint](topic:scoped-recon) sit here. **Tested**: a passing test with no proof, such as the negative test that the ordinary call path emits no packet. **Prose-only**: a claim with neither, flagged for work. The map's discipline is that a control may not move a column without the artifact that column demands, so a sentence can never borrow a proof's authority.
+**Mediation.** Anderson's study set the terms: a mechanism that validates references must be tamper-proof, always invoked, and small enough to be analysed [@anderson]. Saltzer and Schroeder called the second requirement complete mediation and added fail-safe defaults [@saltzer]. Always invoked is a statement about all paths, and it is the one that a local proof or a local test does not establish.
+
+**Checking the placement of checks.** Edwards, Jaeger and Zhang examined whether the authorization hooks of the Linux Security Modules framework cover the operations they should. They compared static and runtime analysis and found them complementary: static analysis can cover all type-safe paths with more false alarms, runtime analysis is simpler and sees only what is executed [@hooks]. Our procedure has the same two halves at the scale of one reviewer.
+
+**What proofs leave out.** The seL4 project proved an operating system kernel down to its C implementation and listed the assumptions that remain, among them the compiler and the hardware [@sel4]. Fonseca et al. studied three verified distributed systems and found 16 bugs, mostly at the interface between verified and unverified parts [@verified-bugs]. Most of the defects lay in what the proofs assumed.
+
+**What tests leave out.** DeMillo, Lipton and Sayward proposed judging test data by whether it separates a program from slightly wrong versions of it [@hints]; the idea grew into mutation testing [@mutation]. Inozemtseva and Holmes found only a low to moderate correlation between coverage and the ability to detect faults once the size of the test suite is controlled for [@coverage]. A coverage figure is therefore weak evidence that a control is tested against its violation.
 '''
 cs = '''
-Vytvoříte mapu po jednotlivých opatřeních se třemi sloupci. **Dokázané**: věta v [Leanu 4](topic:proofs-and-measurements) nad přesně tou rozhodovací funkcí, kterou kód volá — [brána exec](topic:exec-gate) a [egress chokepoint](topic:scoped-recon) jsou tady. **Testované**: procházející test bez důkazu, například negativní test, že obyčejná cesta volání nevyšle žádný paket. **Jen v próze**: tvrzení bez obojího, označené k práci. Kázeň mapy je v tom, že opatření nesmí změnit sloupec bez artefaktu, který ten sloupec vyžaduje, takže věta si nikdy nemůže vypůjčit autoritu důkazu.
+**Zprostředkování.** Základní pojmy určila Andersonova studie: mechanismus, který ověřuje přístupy, musí být odolný proti zásahu, vždy vyvolaný a tak malý, aby šel rozebrat [@anderson]. Druhý požadavek nazvali Saltzer a Schroeder úplným zprostředkováním a přidali bezpečné výchozí hodnoty [@saltzer]. „Vždy vyvolaný“ je výrok o všech cestách a právě ten místní důkaz ani místní test nedoloží.
+
+**Kontrola umístění kontrol.** Edwards, Jaeger a Zhang zkoumali, zda autorizační body rámce Linux Security Modules pokrývají operace, které pokrývat mají. Porovnali statickou a běhovou analýzu a shledali, že se doplňují: statická může pokrýt všechny typově bezpečné cesty za cenu falešných poplachů, běhová je jednodušší a vidí jen to, co se vykoná [@hooks]. Náš postup má tytéž dvě poloviny v měřítku jednoho posuzovatele.
+
+**Co vynechávají důkazy.** Projekt seL4 dokázal jádro operačního systému až po implementaci v C a vypsal předpoklady, které zbývají, mimo jiné překladač a hardware [@sel4]. Fonseca a kol. prostudovali tři verifikované distribuované systémy a našli 16 chyb, většinou na rozhraní verifikovaných a neverifikovaných částí [@verified-bugs]. Většina chyb tedy ležela v tom, co důkazy předpokládaly.
+
+**Co vynechávají testy.** DeMillo, Lipton a Sayward navrhli posuzovat testovací data podle toho, zda odliší program od jeho mírně chybných verzí [@hints]. Z myšlenky vyrostlo mutační testování [@mutation]. Inozemtseva a Holmes zjistili, že při zohlednění velikosti testovací sady souvisí pokrytí se schopností odhalit chyby jen slabě až středně [@coverage]. Údaj o pokrytí je proto slabým dokladem, že se opatření zkouší proti svému porušení.
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Evidence and its gap", cs = "Doklady a jejich mezera" }
+formula = "Γ(k) = (P × X) \\ ⋃ { cov(e) : e ∈ E(k) }"
+[sections.text]
+en = '''
+A control *k* protects one operation. *P* is the set of paths by which a caller can reach that operation, and *X* the set of inputs on which the rule depends. A piece of evidence *e* covers those pairs of a path and an input for which it excludes a violation. The gap of [eq:model] is everything that no evidence covers. A control is enforced, as far as the evidence shows, when its gap is empty.
+
+The definition forces two honest answers. A theorem about a function covers every input of that function, and only those paths on which the program calls it with the values the theorem speaks about. A test covers its path and its inputs, and nothing else unless an argument extends it. A sentence covers nothing.
+
+[tab:model] lists the kinds of evidence met in this review. Structural evidence deserves its row. When an operation can be called only with a value of a type that has a single constructor, and the constructor performs the check, the compiler has examined all paths within the program.
+
+The adversary of the model is a caller who may choose any path and any input. An attacker who can replace the program is outside it.
+'''
+cs = '''
+Opatření *k* chrání jednu operaci. *P* je množina cest, jimiž se k ní volající může dostat, a *X* množina vstupů, na nichž pravidlo závisí. Doklad *e* pokrývá ty dvojice cesty a vstupu, u kterých vylučuje porušení. Mezera podle [eq:model] je všechno, co nepokrývá žádný doklad. Opatření je podle dokladů vynucené, když je jeho mezera prázdná.
+
+Definice si vynucuje dvě poctivé odpovědi. Věta o funkci pokrývá všechny vstupy této funkce, ale jen ty cesty, na kterých ji program volá s hodnotami, o nichž věta mluví. Test pokrývá svou cestu a své vstupy a nic dalšího, pokud ho nerozšíří nějaký argument. Věta v dokumentaci nepokrývá nic.
+
+[tab:model] uvádí druhy dokladů, se kterými se toto posouzení setkalo. Zvláštní řádek si zaslouží doklad ze stavby kódu. Jde-li operaci zavolat jen s hodnotou typu, který má jediný konstruktor, a kontrolu provádí tento konstruktor, prošel všechny cesty uvnitř programu překladač.
+
+Protivníkem v modelu je volající, který si může zvolit libovolnou cestu a libovolný vstup. Útočník, který dokáže vyměnit samotný program, je mimo model.
+'''
+[sections.table]
+caption = { en = "Kinds of evidence and what each covers", cs = "Druhy dokladů a co který pokrývá" }
+[sections.table.body]
+en = '''
+| Evidence | Covers | Leaves open |
+|---|---|---|
+| Theorem on a model | all inputs of the modelled rule | whether the code matches the model and is called |
+| Structure of types | all paths inside the program | whether the check itself is right |
+| Negative test | one path with chosen inputs | other paths, other inputs |
+| Line coverage | lines that ran | whether any violation was tried |
+| Documentation | nothing | everything |
+'''
+cs = '''
+| Doklad | Co pokrývá | Co nechává otevřené |
+|---|---|---|
+| Věta nad modelem | všechny vstupy modelovaného pravidla | zda kód odpovídá modelu a zda se volá |
+| Stavba typů | všechny cesty uvnitř programu | zda je správná sama kontrola |
+| Negativní test | jednu cestu se zvolenými vstupy | jiné cesty, jiné vstupy |
+| Pokrytí řádků | řádky, které proběhly | zda se někdo pokusil o porušení |
+| Dokumentace | nic | všechno |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Review procedure", cs = "Postup posouzení" }
+[sections.text]
+en = '''
+The review follows [fig:procedure] once for every control.
+
+1. **Restate the claim as a refusal.** "Exec is protected by a token" becomes "a call without the configured token does not reach the shell". A refusal can be violated, so it can be tested.
+2. **List the paths from the operation backwards.** Start at the function that performs the operation and collect its callers up to the entrances. Starting from the documentation finds only the documented entrances.
+3. **List the inputs of the rule.** Include absent, wrong and right values. A wrong value and an absent one are different inputs.
+4. **Assign the evidence.** For each theorem, test and structural argument, mark the pairs it covers. For a theorem, read the definition it is about and compare its variables with those of the claim.
+5. **Seed a violation.** In a scratch copy, weaken the rule on one path and run the evidence. Evidence that still passes did not cover that pair, and its mark is removed.
+6. **Report the gap.** Name the pairs left over. A gap with a reason is acceptable. A gap nobody wrote down is a finding.
+
+Step 5 separates this procedure from reading. It takes little work per path and is the only step that questions the evidence as well as the program.
+'''
+cs = '''
+Posouzení projde postup podle [fig:procedure] pro každé opatření jednou.
+
+1. **Přeformulovat tvrzení na odmítnutí.** Z věty „exec je chráněný tokenem“ se stane „volání bez nastaveného tokenu se k shellu nedostane“. Odmítnutí jde porušit, a proto ho lze testovat.
+2. **Vypsat cesty od operace zpět.** Začít u funkce, která operaci provádí, a sbírat její volající až ke vchodům. Kdo začne u dokumentace, najde jen vchody, které jsou v ní popsané.
+3. **Vypsat vstupy pravidla.** Patří k nim hodnota chybějící, špatná i správná. Špatná a chybějící hodnota jsou různé vstupy.
+4. **Přiřadit doklady.** U každé věty, testu a argumentu ze stavby kódu vyznačit dvojice, které pokrývají. U věty přečíst definici, o které mluví, a porovnat její proměnné s proměnnými tvrzení.
+5. **Vložit porušení.** V pracovní kopii pravidlo na jedné cestě oslabit a doklady spustit. Doklad, který stále prochází, danou dvojici nepokrýval a jeho značka se maže.
+6. **Uvést mezeru.** Pojmenovat dvojice, které zbyly. Odůvodněná mezera je přijatelná. Mezera, kterou nikdo nezapsal, je nález.
+
+Pátým krokem se postup liší od pouhého čtení. Na jednu cestu stojí jen málo práce a jako jediný zpochybňuje kromě programu i doklady.
+'''
+[sections.figure]
+caption = { en = "Matching evidence to paths, with a seeded violation as the test of the evidence", cs = "Přiřazení dokladů k cestám a vložené porušení jako zkouška dokladů" }
+nodes = [
+  { id = "claim", kind = "surface", label = { en = "Claimed control", cs = "Tvrzené opatření" } },
+  { id = "refusal", kind = "core", label = { en = "Refusal", cs = "Odmítnutí" } },
+  { id = "paths", kind = "core", label = { en = "All paths", cs = "Všechny cesty" } },
+  { id = "inputs", kind = "core", label = { en = "All inputs", cs = "Všechny vstupy" } },
+  { id = "evidence", kind = "defense", label = { en = "Assigned evidence", cs = "Přiřazené doklady" } },
+  { id = "seed", kind = "offense", label = { en = "Seeded violation", cs = "Vložené porušení" } },
+  { id = "enforced", kind = "defense", label = { en = "Enforced", cs = "Vynucené" } },
+  { id = "gap", kind = "surface", label = { en = "Reported gap", cs = "Uvedená mezera" } },
+]
+edges = [
+  ["claim", "refusal", "default"],
+  ["refusal", "paths", "default"],
+  ["refusal", "inputs", "default"],
+  ["paths", "evidence", "default"],
+  ["inputs", "evidence", "default"],
+  ["evidence", "seed", "offense"],
+  ["seed", "enforced", "defense"],
+  ["seed", "gap", "surface"],
+]
+
+[[sections]]
+id = "states"
+role = "evaluation"
+title = { en = "Case: a proof and a test that agreed with a defect", cs = "Případ: důkaz a test, které se shodly s chybou" }
+[sections.text]
+en = '''
+weapon's [exec gate](topic:exec-gate) opens the shell when a flag is on and a token is set. The [Lean file](src:lean/Weapon/Basic.lean) defines this rule and proves six theorems about it, for example that the default configuration refuses whatever the token. The Rust function [`exec_allowed`](src:crates/weapon-core/src/config.rs) states the same rule. Neither mentions the token that the caller sends. Comparing it is the task of the code around the gate [@lean4].
+
+There are two paths to the shell on the remote surfaces: the `exec` call, and the function `sh()` inside a [script](topic:rhai-pipelines). An earlier revision compared the caller's token on the first path only. A script sent over HTTP or MCP reached the shell whenever the flag was on and a token was set. This was finding F2 of the project's self-audit. It is [fixed](src:crates/weapon/src/app.rs): both paths now compare the value.
+
+[tab:states] enumerates the twelve states of flag, configured token and sent token. The rule by presence and the rule by value differ in two of them, a missing and a wrong token with the gate open. The six theorems hold in both revisions, because they speak only of flag and presence; the Lean file did not change with the fix. The shared [test vectors](src:tests/lab-vectors.json) held five cases, one of which covers the missing token. Before the fix that case expected the script to reach the shell. The test had recorded what the program did, and it agreed with the defect.
+
+Step 4 finds this without running anything: the claim contains a variable, the sent token, that the theorem does not. Step 1 finds it as well, since the refusal contradicts the expected value of the vector. Today the vector expects a refusal on both paths, and a [separate test](src:crates/weapon/src/live.rs) of the editor channel sends a wrong token.
+'''
+cs = '''
+[Brána exec](topic:exec-gate) weaponu otevírá shell, když je zapnutý přepínač a nastavený token. [Soubor v Leanu](src:lean/Weapon/Basic.lean) toto pravidlo definuje a dokazuje o něm šest vět, například že výchozí konfigurace odmítá při jakémkoli tokenu. Totéž pravidlo zapisuje funkce v Rustu [`exec_allowed`](src:crates/weapon-core/src/config.rs). Ani jedno z toho nemluví o tokenu, který posílá volající. Porovnat ho je úkolem kódu kolem brány [@lean4].
+
+Na vzdálených rozhraních vedou k shellu dvě cesty: volání `exec` a funkce `sh()` uvnitř [skriptu](topic:rhai-pipelines). Starší revize porovnávala token volajícího jen na první z nich. Skript poslaný přes HTTP nebo MCP se k shellu dostal vždy, když byl přepínač zapnutý a token nastavený. Šlo o nález F2 z vlastního auditu projektu. Je [opravený](src:crates/weapon/src/app.rs): hodnotu teď porovnávají obě cesty.
+
+[tab:states] vypisuje dvanáct stavů přepínače, nastaveného tokenu a poslaného tokenu. Pravidlo podle přítomnosti a pravidlo podle hodnoty se liší ve dvou z nich, při chybějícím a při špatném tokenu s otevřenou bránou. Šest vět platí v obou revizích, protože mluví jen o přepínači a přítomnosti. Soubor v Leanu se s opravou nezměnil. Společné [testovací vektory](src:tests/lab-vectors.json) měly pět případů a jeden z nich pokrývá chybějící token. Před opravou tento případ očekával, že se skript k shellu dostane. Test zapsal, co program dělal, a shodl se s chybou.
+
+Čtvrtý krok na to přijde, aniž by se cokoli spustilo: v tvrzení je proměnná, poslaný token, která ve větě chybí. Přijde na to i první krok, protože odmítnutí odporuje očekávané hodnotě vektoru. Dnes vektor očekává odmítnutí na obou cestách a [samostatný test](src:crates/weapon/src/live.rs) kanálu editoru posílá špatný token.
+'''
+[sections.table]
+caption = { en = "Twelve input states: does a script reach the shell?", cs = "Dvanáct stavů vstupu: dostane se skript k shellu?" }
+[sections.table.body]
+en = '''
+| Flag | Token configured | Token sent | States | Rule by presence | Rule by value |
+|---|---|---|---:|---|---|
+| off | either | any | 6 | refused | refused |
+| on | no | any | 3 | refused | refused |
+| on | yes | missing | 1 | opened | refused |
+| on | yes | wrong | 1 | opened | refused |
+| on | yes | right | 1 | opened | opened |
+'''
+cs = '''
+| Přepínač | Nastavený token | Poslaný token | Počet stavů | Pravidlo podle přítomnosti | Pravidlo podle hodnoty |
+|---|---|---|---:|---|---|
+| vypnutý | ano i ne | libovolný | 6 | odmítne | odmítne |
+| zapnutý | ne | libovolný | 3 | odmítne | odmítne |
+| zapnutý | ano | chybí | 1 | otevře | odmítne |
+| zapnutý | ano | špatný | 1 | otevře | odmítne |
+| zapnutý | ano | správný | 1 | otevře | otevře |
+'''
+
+[[sections]]
+id = "controls"
+role = "evaluation"
+title = { en = "Eight controls of weapon", cs = "Osm opatření weaponu" }
+[sections.text]
+en = '''
+[tab:controls] applies steps 1 to 4 to eight controls that weapon's documentation or configuration names. Step 5 was carried out only for the exec gate, where the version history supplies the violation. The other rows are therefore a reading of the evidence, not a test of it.
+
+The scope check has the strongest evidence. The [permit](src:crates/weapon-core/src/egress.rs) has a private field and one constructor, which performs the check, and a [Lean model](src:lean/Weapon/Egress.lean) proves that each kind of excess is refused. The rule for foreign web pages has [a model](src:lean/Weapon/Live.lean) and a test that walks [every route of the OpenAPI document](src:crates/weapon/src/http.rs), so that a documented route added later is tested without a new test.
+
+Three rows carried no enforcement when the review was made, at revision a7d9c1f. Refused attempts are not logged, which the project lists as finding F5. The danger marking is shown to callers and no code on the invocation path reads it. The introspect flag was a discovery of this review. The configuration offered it as a mode, the summary reported it, and no branch depended on it. We set it to false and the capability list was still served in full.
+
+The flag has been enforced since. The [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over MCP and HTTP, a script can neither list nor count, and the editor receives no names. Each refusal has a test. An invocation by a known name still works, because it belongs to another mode.
+'''
+cs = '''
+[tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
+
+Nejsilnější doklady má kontrola rozsahu. [Povolení](src:crates/weapon-core/src/egress.rs) má soukromé pole a jediný konstruktor, který kontrolu provádí, a [model v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že se odmítne každý druh překročení. Pravidlo pro cizí webové stránky má [svůj model](src:lean/Weapon/Live.lean) a test, který prochází [všechny cesty z dokumentu OpenAPI](src:crates/weapon/src/http.rs), takže i dokumentovaná cesta přidaná později se otestuje bez nového testu.
+
+U tří řádků vynucení v době posouzení, v revizi a7d9c1f, chybělo. Odmítnuté pokusy se nezapisují, což projekt vede jako nález F5. Označení nebezpečnosti se volajícím ukazuje a žádný kód na cestě volání ho nečte. Přepínač introspect odhalilo až toto posouzení. Konfigurace ho nabízela jako režim, souhrn ho uváděl a žádná větev programu na něm nezávisela. Nastavili jsme ho na false a seznam schopností se stále vydal celý.
+
+Od té doby se přepínač vynucuje. [Výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) se přes MCP i HTTP odmítnou, skript nemůže schopnosti vypsat ani spočítat a editor nedostane jejich jména. Každé odmítnutí má svůj test. Volání podle známého jména funguje dál, protože patří k jinému režimu.
+'''
+[sections.table]
+caption = { en = "Controls of weapon with their evidence and remaining gap", cs = "Opatření weaponu, jejich doklady a zbývající mezera" }
+[sections.table.body]
+en = '''
+| Control | Evidence | Remaining gap |
+|---|---|---|
+| Exec is off by default | theorem, unit test | match of model and code |
+| The shell needs the right token | tests on both paths | not proven; comparison is not constant-time |
+| A scan stays in the engagement | theorems, single constructor, tests | IPv6 is not modelled |
+| Foreign pages are refused | theorems, test over all documented routes | other local programs need no token (F1) |
+| No call without a log line | tests with an unwritable log | listing the tools of a remote server is not logged |
+| Refusals are logged | none; a vector states the absence | the whole control (F5) |
+| Danger limits invocation | field is displayed | the whole control (F4) |
+| Introspection can be switched off | tests on every surface, added after the review | known names can still be invoked; not proven |
+'''
+cs = '''
+| Opatření | Doklady | Zbývající mezera |
+|---|---|---|
+| Exec je ve výchozím stavu vypnutý | věta, jednotkový test | shoda modelu a kódu |
+| Shell vyžaduje správný token | testy na obou cestách | není dokázáno, porovnání netrvá konstantní dobu |
+| Sken zůstane v zakázce | věty, jediný konstruktor, testy | IPv6 v modelu není |
+| Cizí stránky se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy token nepotřebují (F1) |
+| Bez řádku v logu není volání | testy s logem, do něhož nejde psát | výpis nástrojů vzdáleného serveru se nezapisuje |
+| Odmítnutí se zapisují | žádné, vektor uvádí, že chybějí | celé opatření (F5) |
+| Nebezpečnost omezuje volání | pole se jen zobrazuje | celé opatření (F4) |
+| Introspekci lze vypnout | testy na každém rozhraní, přidané po posouzení | známá jména lze dál volat, není dokázáno |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Order of evidence.** It is tempting to rank evidence, with proofs above tests. The case of F2 argues against a single scale. The theorem was stronger on inputs and silent about a path; a single test with a missing token, written as a refusal, would have been enough. The definition in [eq:model] does not rank evidence. It asks what each piece adds.
+
+**Coverage.** The project's gate requires that [every line outside two documented exemptions](src:scripts/coverage.sh) is executed by a test. The line that lacked the comparison was executed too. The figure is worth keeping because it exposes code that nobody runs, and it says nothing about rules that nobody wrote.
+
+**A remark on timing.** The token comparison is an ordinary string comparison, whose duration can depend on the position of the first difference [@cwe208]. We did not measure whether this can be observed over loopback. It is listed as a gap for that reason.
+
+**Threats to validity.** The author of the review is also the author of the program, which is the weakest arrangement for assurance. The eight controls were chosen from the documentation, so a control that should exist and is nowhere mentioned is missing from the table. The paths were listed by reading; a tool that computes callers would be more reliable in a larger program.
+'''
+cs = '''
+**Pořadí dokladů.** Nabízí se doklady seřadit a důkazy postavit nad testy. Případ F2 mluví proti jediné stupnici. Věta byla silnější ve vstupech a o jedné cestě mlčela. Stačil by jediný test s chybějícím tokenem, zapsaný jako odmítnutí. Vztah [eq:model] doklady neřadí. Ptá se, co který přidává.
+
+**Pokrytí.** Brána projektu vyžaduje, aby test provedl [každý řádek mimo dvě zdokumentované výjimky](src:scripts/coverage.sh). Proveden byl i řádek, v němž porovnání chybělo. Údaj má smysl sledovat, protože odhalí kód, který nikdo nespouští. O pravidlech, která nikdo nenapsal, neříká nic.
+
+**Poznámka k času.** Token se porovnává jako obyčejný řetězec a doba porovnání může záviset na místě prvního rozdílu [@cwe208]. Zda se to dá přes loopback pozorovat, jsme neměřili. Proto je to v tabulce uvedené jako mezera.
+
+**Co ohrožuje platnost.** Autor posouzení je zároveň autorem programu, a to je pro ujištění nejslabší uspořádání. Osm opatření jsme vybrali z dokumentace, takže v tabulce chybí opatření, které by existovat mělo a nikde se o něm nepíše. Cesty jsme vypsali čtením. U většího programu by byl spolehlivější nástroj, který volající funkce spočítá.
 '''
 
 [boundary]
 en = '''
-weapon gives you the proofs, the tests, and the honest placement of each control. It does **not** certify the running deployment: a Lean theorem is over the decision function, not over the binary on your disk unless you build that binary yourself. It does **not** make the [audit log](topic:audit-log) admissible evidence — a refused attempt is not written, and a failed write is not fatal (finding F5). And the exec-gate proof is honest but narrow: the Lean theorem ranges over the token's *presence*, not its *value*; the `sh()` value check that closed F2 lives in code and in the doors lab test, not in the proof (finding F2). The line-coverage gate passes at 100 % of lines outside two documented exemptions — the `main.rs` bootstrap and the [`dlopen` FFI boundary](topic:native-plugins) — and benchmarks; a passing coverage gate is still a statement about the tests, not about every property a theorem leaves unproven, which is exactly what F2 now shows. The map is worth having precisely because it forces you to write that scope down instead of hiding it behind a green badge.
+The status of this case is *partial*. weapon supplies the material of the review: source, tests, [proofs](topic:proofs-and-measurements) and a written list of open findings. The reviewer lists the paths, assigns the evidence and seeds the violations. No command of weapon produces [tab:controls].
+
+The result concerns the source at one revision. It does not certify a binary somebody else built, a deployment or its configuration. The theorems are about models, and their match with the Rust code rests on reading and on tests of the same facts. The [audit log](topic:audit-log) is written before an action starts and the action does not start when the write fails, but the log is not protected against later changes and holds no refused attempts. The procedure is meant for software the reviewer may inspect and modify in a copy.
 '''
 cs = '''
-weapon vám dá důkazy, testy a poctivé zařazení každého opatření. **Necertifikuje** běžící nasazení: věta v Leanu je nad rozhodovací funkcí, ne nad binárkou na vašem disku, pokud si tu binárku nesestavíte sami. **Nedělá** z [auditního logu](topic:audit-log) přípustný důkaz — odmítnutý pokus se nezapíše a neúspěšný zápis není fatální (nález F5). A důkaz brány exec je poctivý, ale úzký: věta v Leanu se vztahuje na *přítomnost* tokenu, ne na jeho *hodnotu*; kontrola hodnoty v `sh()`, která F2 uzavřela, žije v kódu a v doors lab testu, ne v důkazu (nález F2). Brána pokrytí řádků prochází na 100 % řádků mimo dvě zdokumentované výjimky — bootstrap v `main.rs` a [hranici FFI `dlopen`](topic:native-plugins) — a benchmarky; procházející brána pokrytí je přesto výrok o testech, ne o každé vlastnosti, kterou věta nechává nedokázanou, což je přesně to, co teď F2 ukazuje. Mapa stojí za to právě proto, že vás nutí ten rozsah zapsat, ne ho schovat za zelený odznak.
+Stav tohoto případu je *zčásti*. weapon dodává materiál k posouzení: zdrojový kód, testy, [důkazy](topic:proofs-and-measurements) a písemný seznam otevřených nálezů. Cesty vypisuje, doklady přiřazuje a porušení vkládá posuzovatel. Žádný příkaz weaponu tabulku [tab:controls] nevytvoří.
+
+Výsledek se týká zdrojového kódu v jedné revizi. Neosvědčuje binárku, kterou sestavil někdo jiný, ani nasazení a jeho konfiguraci. Věty mluví o modelech a jejich shoda s kódem v Rustu se opírá o čtení a o testy týchž faktů. [Auditní log](topic:audit-log) se zapisuje před zahájením akce, a když zápis selže, akce nezačne. Proti pozdějším změnám ale log chráněný není a odmítnuté pokusy neobsahuje. Postup je určen pro software, který posuzovatel smí zkoumat a v kopii upravovat.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Assurance work fails when a control is believed on the strength of its description. weapon is built so that a reviewer can refuse that shortcut: every claim is either a theorem over the function the code runs, a test that exercises the path, or an admission that it is neither. This page shows how to build the three-column map from the repository, what the two proven controls actually establish, and why F2 — the gap between what the exec-gate proof covers and what the code enforces — belongs on the same page as the proof rather than in a footnote. The point is not that weapon is fully enforced. The point is that you can tell, line by line, which controls are and which are not.
-'''
-cs = '''
-Assurance práce selhává, když se opatření věří na základě jeho popisu. weapon je postavený tak, aby posuzovatel tuto zkratku mohl odmítnout: každé tvrzení je buď věta nad funkcí, kterou kód spouští, test, který cestu projde, nebo přiznání, že není ani jedno. Tato stránka ukazuje, jak sestavit tříslupcovou mapu z repozitáře, co dvě dokázaná opatření skutečně zakládají a proč F2 — mezera mezi tím, co důkaz brány exec pokrývá, a tím, co kód vynucuje — patří na stejnou stránku jako důkaz, ne do poznámky pod čarou. Nejde o to, že weapon je plně vynucený. Jde o to, že řádek po řádku poznáte, která opatření jsou a která nejsou.
-'''
+A control is enforced when no path and no input remain outside the evidence. Treating proofs, tests and structure as sets over the same pairs makes the remainder visible, and seeding a violation shows whether the evidence would have noticed. In the examined case six theorems and five test cases left two states of twelve open, and one of the five recorded the defect as correct behaviour.
 
-[[sections]]
-id = "three-columns"
-title = { en = "Three columns, one rule", cs = "Tři sloupce, jedno pravidlo" }
-[sections.text]
-en = '''
-Sort each control by the strongest artifact behind it. A proven control has a theorem over the decision function the running code calls, so the proof and the gate are one rule, not two. A tested control has a passing test but no proof, so it holds for the inputs the test chose and is silent about the rest. A prose-only control has a sentence and nothing executable. The map is only honest if the columns are exclusive: a control with a test and a proof is proven, and a control whose only evidence is a comment is prose-only however confident the comment sounds. This is the paper's own method — prove or qualify, never assert bare [@schneier].
+The review leaves concrete work for weapon: extend the model of the gate by the sent token, log refusals, and either enforce or remove the danger marking. The introspect flag was on this list and is now enforced. A switch that does nothing is worse than a missing one, because an operator will rely on it.
 '''
 cs = '''
-Zařaďte každé opatření podle nejsilnějšího artefaktu za ním. Dokázané opatření má větu nad rozhodovací funkcí, kterou běžící kód volá, takže důkaz a brána jsou jedno pravidlo, ne dvě. Testované opatření má procházející test, ale žádný důkaz, takže platí pro vstupy, které test zvolil, a o zbytku mlčí. Opatření jen v próze má větu a nic spustitelného. Mapa je poctivá, jen když jsou sloupce výlučné: opatření s testem i důkazem je dokázané a opatření, jehož jediným důkazem je komentář, je jen v próze, ať komentář zní sebejistěji. Je to vlastní metoda paperu — dokázat nebo kvalifikovat, nikdy netvrdit nahou [@schneier].
-'''
+Opatření je vynucené, když mimo doklady nezbude žádná cesta ani vstup. Bereme-li důkazy, testy a stavbu kódu jako množiny nad stejnými dvojicemi, zbytek je vidět a vložené porušení ukáže, zda by si ho doklady všimly. Ve zkoumaném případě nechalo šest vět a pět testovacích případů otevřené dva stavy z dvanácti a jeden z pěti případů popisoval chybu jako správné chování.
 
-[[sections]]
-id = "read-the-proofs"
-title = { en = "Read the proofs, not the badge", cs = "Čtěte důkazy, ne odznak" }
-[sections.text]
-en = '''
-Two controls earn the proven column. The [exec-gate proof](src:lean/Weapon/Basic.lean) establishes that an arbitrary command runs only when the flag is on and the token is non-empty, with the corollaries that the default refuses whatever the token and that a disabled flag cannot be overridden — fail-safe defaults and separation of privilege, stated as theorems [@saltzer]. The [egress proof](src:lean/Weapon/Egress.lean) establishes that an emitting scan's permit is granted only for in-scope, in-budget, unexpired targets, each refusal proved on its own [@lean4]. The tested column holds the [negative end-to-end test](src:demo/tests/e2e.test.sh) that the ordinary path emits nothing. Read each artifact against the control it is supposed to back; a proof over the wrong function is prose with a `.lean` extension.
-'''
-cs = '''
-Dva opatření si zaslouží sloupec dokázané. [Důkaz brány exec](src:lean/Weapon/Basic.lean) zakládá, že libovolný příkaz běží, jen když je přepínač zapnutý a token neprázdný, s důsledky, že výchozí stav odmítá, ať je token jakýkoli, a že vypnutý přepínač nelze přebít — bezpečné výchozí hodnoty a oddělení pravomocí, vyslovené jako věty [@saltzer]. [Důkaz egressu](src:lean/Weapon/Egress.lean) zakládá, že permit vysílajícího skenu je udělen jen pro cíle v rozsahu, v rozpočtu a bez vypršení, každé odmítnutí dokázané zvlášť [@lean4]. Sloupec testované drží [negativní end-to-end test](src:demo/tests/e2e.test.sh), že obyčejná cesta nevyšle nic. Čtěte každý artefakt proti opatření, které má krýt; důkaz nad špatnou funkcí je próza s příponou `.lean`.
-'''
-
-[[sections]]
-id = "counter-example"
-title = { en = "The counter-example belongs on the map", cs = "Protipříklad patří na mapu" }
-[sections.text]
-en = '''
-A proven control can still disappoint the reader who misreads its scope, and the map must show that. The exec-gate theorem is true, but it ranges over the token's *presence*: it establishes that exec needs the flag on and a non-empty token, and nothing more. The control that ships is stronger than the theorem — on the remote surface a [Rhai pipeline](topic:rhai-pipelines)'s `sh()` is reached only with the correct token *value*, and a pipeline invoked over HTTP carries an empty token, so `sh()` is off for it [@t1059]. That value check is the fix for finding F2; it is verified by the doors lab test, not by Lean, so it belongs on the map beside the proof — as a tested control, not a proven one — not in a disclaimer. Note too that the comparison of a caller's token is an ordinary one, which can leak timing in principle [@cwe208]; on loopback with a long random token the effect is negligible, but a reviewer records it rather than assumes it away.
-'''
-cs = '''
-Dokázané opatření může přesto zklamat čtenáře, který špatně přečte jeho rozsah, a mapa to musí ukázat. Věta brány exec je pravdivá, ale vztahuje se na *přítomnost* tokenu: zakládá, že exec potřebuje zapnutý přepínač a neprázdný token, a nic víc. Opatření, které se dodává, je silnější než věta — na vzdáleném povrchu se k `sh()` [pipeline v Rhai](topic:rhai-pipelines) dostane jen se správnou *hodnotou* tokenu a pipeline vyvolaná přes HTTP nese prázdný token, takže `sh()` je pro ni vypnuté [@t1059]. Ta kontrola hodnoty je oprava nálezu F2; je ověřená doors lab testem, ne Leanem, takže patří na mapu vedle důkazu — jako testované opatření, ne dokázané — ne do zřeknutí se odpovědnosti. Všimněte si také, že porovnání tokenu volajícího je obyčejné a může v zásadě prozradit časování [@cwe208]; na loopbacku s dlouhým náhodným tokenem je účinek zanedbatelný, ale posuzovatel to zaznamená, místo aby to odbyl.
+Pro weapon z posouzení plyne konkrétní práce: rozšířit model brány o poslaný token, zapisovat odmítnutí a označení nebezpečnosti buď vynucovat, nebo odstranit. Přepínač introspect na tomto seznamu byl a dnes se vynucuje. Přepínač, který nic nedělá, je horší než žádný, protože se na něj provozovatel spolehne.
 '''

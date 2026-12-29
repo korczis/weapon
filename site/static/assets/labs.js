@@ -8,13 +8,33 @@
 
   const slug = (parts) => parts.join('-').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '');
 
+  // discovery.rs, fold: every string, command and parenthesis becomes the letter x, so that a
+  // default is one word. A quote left open swallows the rest of the line.
+  function fold(line) {
+    let out = '';
+    let depth = 0;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if ('\'"`'.includes(c)) {
+        for (i++; i < line.length && line[i] !== c; i++) if (c === '"' && line[i] === '\\') i++;
+      } else if (c === '(') depth++;
+      else if (c === ')' && depth) depth--;
+      else {
+        if (!depth) out += c;
+        continue;
+      }
+      if (!depth) out += 'x';
+    }
+    return out;
+  }
+
   // discovery.rs, discover_just: the names of a justfile's recipes, as capability ids.
   const RESERVED = ['set', 'export', 'alias', 'import', 'mod'];
+  const HEADER = /^@?([A-Za-z0-9_][\w-]*)(?:\s+[*+]?\$?[A-Za-z_][\w-]*(?:\s*=\s*[\w-]+)?)*\s*:(?:$|[^=])/;
   function recipes(text) {
     const seen = new Map();
     for (const line of text.split(/\r?\n/)) {
-      if (/^\s/.test(line) || line.includes(':=')) continue;
-      const found = /^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])/.exec(line);
+      const found = HEADER.exec(fold(line));
       if (!found || RESERVED.includes(found[1])) continue;
       const id = slug(['local', 'repo', 'just', found[1]]);
       if (!seen.has(id)) seen.set(id, { id, name: found[1] });

@@ -5,7 +5,10 @@ use serde_json::{Map, Value};
 use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
-const RAW: [&str; 22] = [
+const RAW: [&str; 25] = [
+    "role",
+    "edges",
+    "venue",
     "gone",
     "href",
     "id",

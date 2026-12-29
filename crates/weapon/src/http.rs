@@ -9,9 +9,7 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post, MethodRouter};
 use axum::{Json, Router};
 use serde_json::{json, Value};
-use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::registry::Filter;
 use weapon_core::Config;
 
 use crate::app::AppState;
@@ -98,44 +96,41 @@ async fn swagger() -> Html<&'static str> {
     Html(openapi::SWAGGER_HTML)
 }
 
-async fn discover(State(state): State<AppState>) -> Json<Value> {
-    let n = state.rediscover().await;
-    Json(json!({ "capabilities": n }))
+/// A caller that may not look is forbidden; what it asked wrongly is its own fault.
+fn refused(state: &AppState, why: String) -> (StatusCode, Json<Value>) {
+    let status = match state.cfg.may_look() {
+        Ok(()) => StatusCode::BAD_REQUEST,
+        Err(_) => StatusCode::FORBIDDEN,
+    };
+    (status, Json(json!({ "error": why })))
 }
 
-fn parse_kind(s: &str) -> Option<CapabilityKind> {
-    use CapabilityKind::*;
-    match s.to_lowercase().as_str() {
-        "just_recipe" | "just" => Some(JustRecipe),
-        "cargo_bin" | "cargo" => Some(CargoBin),
-        "script" => Some(Script),
-        "mcp_server" | "mcp" => Some(McpServer),
-        "rhai_pipeline" | "rhai" => Some(RhaiPipeline),
-        "plugin" => Some(Plugin),
-        "exec" => Some(Exec),
-        _ => None,
+async fn discover(State(state): State<AppState>) -> impl IntoResponse {
+    match state.discover().await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => refused(&state, e),
     }
 }
 
 async fn list_caps(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
-) -> Json<Value> {
-    let filter = Filter {
-        kind: params.get("kind").and_then(|k| parse_kind(k)),
-        tag: params.get("tag").cloned(),
-        query: params.get("query").cloned(),
-    };
-    Json(state.list_json(filter).await)
+) -> impl IntoResponse {
+    let asked = |key: &str| params.get(key).map(String::as_str);
+    match state.list_json(asked).await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => refused(&state, e),
+    }
 }
 
 async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     match state.describe_json(&id).await {
-        Some(v) => (StatusCode::OK, Json(v)),
-        None => (
+        Ok(Some(v)) => (StatusCode::OK, Json(v)),
+        Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": format!("unknown capability: {id}") })),
         ),
+        Err(e) => refused(&state, e),
     }
 }
 
@@ -407,14 +402,29 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn discover_summary_and_parse_kind() {
+    async fn discover_and_summary_answer_and_an_unknown_kind_is_refused() {
         let (st, body) = post(test_state(), "/discover", json!({}), None).await;
         assert_eq!(st, StatusCode::OK);
         assert!(body["capabilities"].as_u64().unwrap() >= 1);
         let (st, _s) = get(test_state(), "/summary").await;
         assert_eq!(st, StatusCode::OK);
-        assert_eq!(parse_kind("cargo"), Some(CapabilityKind::CargoBin));
-        assert_eq!(parse_kind("nonsense"), None);
+        let (st, told) = get(test_state(), "/capabilities?kind=nonsense").await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        assert!(told["error"].as_str().unwrap().contains("unknown kind"));
+    }
+
+    #[tokio::test]
+    async fn introspect_off_forbids_what_shows_the_capabilities() {
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.modes.introspect = false;
+        let state = AppState::new(cfg);
+        let (st, _) = post(state.clone(), "/discover", json!({}), None).await;
+        assert_eq!(st, StatusCode::FORBIDDEN);
+        for uri in ["/capabilities", "/capabilities/local-say-sh"] {
+            let (st, told) = get(state.clone(), uri).await;
+            assert_eq!(st, StatusCode::FORBIDDEN);
+            assert_eq!(told["error"], "introspect mode is disabled");
+        }
     }
 
     #[tokio::test]

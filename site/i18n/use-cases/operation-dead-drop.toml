@@ -1,6 +1,5 @@
-# Operations case — DEAD DROP. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "grey"
 audience = "dfir"
@@ -8,48 +7,316 @@ status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
-title = { en = "Insider data-exfiltration investigation", cs = "Vyšetřování úniku dat insiderem" }
-about = { en = "The leak was coming from inside the house. We proved exactly where, without turning the house upside down.", cs = "Únik přicházel zevnitř domu. Dokázali jsme přesně odkud, aniž bychom obrátili dům vzhůru nohama." }
+title = { en = "Investigating data exfiltration by an insider", cs = "Vyšetřování úniku dat zevnitř firmy" }
+about = { en = "How an employer can investigate a suspected leak by an insider while looking at as few people, and as little of their data, as the question allows.", cs = "Jak může zaměstnavatel vyšetřit podezření na únik dat zevnitř a přitom se dívat na co nejméně lidí a co nejméně jejich údajů." }
+keywords = { en = "insider threat, data exfiltration, workplace privacy, digital forensics, evidence evaluation", cs = "vnitřní hrozba, únik dat, soukromí na pracovišti, digitální forenzní analýza, hodnocení důkazů" }
+
+[abstract]
+en = '''
+An insider who takes data uses access that was granted, so the defences built against strangers stay silent. The obvious remedy, watching everyone, conflicts with the law on workplace privacy and produces mostly false suspicion. This paper describes a staged investigation that starts from the leaked data and not from the staff. It first asks who could have had the data, then examines records of transfer for that group only, and opens content last and under separate approval. We separate three levels of claim, about a device, an act and a person, and state which evidence supports each. On a constructed case with 1,000 employees, a screening rule applied to everyone flags about 20 innocent people and leaves a 4 % probability that a flagged person is the source. The same rule applied to the 40 people with access flags fewer than one and gives 54 %. The order of the steps also decides how many people are examined at all.
+'''
+cs = '''
+Kdo vynáší data zevnitř firmy, používá přístup, který mu byl přidělen, a obrana postavená proti cizím mlčí. Zdánlivě přirozené řešení, sledovat všechny, naráží na právo na soukromí na pracovišti a přináší hlavně falešná podezření. Text popisuje vyšetřování po stupních, které vychází z uniklých dat, a ne ze zaměstnanců. Nejprve se ptá, kdo data vůbec mohl mít, potom jen u této skupiny zkoumá záznamy o přenosech a obsah otevírá až nakonec a se zvláštním souhlasem. Rozlišujeme tři úrovně tvrzení, o zařízení, o činu a o osobě, a uvádíme, který důkaz podpírá kterou. V sestaveném případu s 1 000 zaměstnanci označí pravidlo použité na všechny asi 20 nevinných lidí a pravděpodobnost, že označený člověk je zdrojem, je 4 %. Totéž pravidlo použité na 40 lidí s přístupem označí méně než jednoho nevinného a dá 54 %. Pořadí kroků rozhoduje i o tom, kolik lidí se bude vůbec zkoumat.
+'''
+
+[question]
+en = '''
+How can an employer find out whether and how data left through an insider, with conclusions that withstand review, while examining no more people and no more personal data than the question requires?
+'''
+cs = '''
+Jak může zaměstnavatel zjistit, zda a jak data odešla přes někoho zevnitř, aby závěry obstály při přezkumu a aby se přitom nezkoumalo víc lidí a víc osobních údajů, než otázka vyžaduje?
+'''
+
+[[contributions]]
+en = "A mapping from three levels of claim to the evidence each needs and to the explanations that remain open ([tab:claims])."
+cs = "Přiřazení tří úrovní tvrzení k důkazům, které potřebují, a k vysvětlením, která zůstávají otevřená ([tab:claims])."
+[[contributions]]
+en = "A staged protocol in which every widening of the view needs a reason and an approval of its own ([fig:stages])."
+cs = "Postup po stupních, v němž každé rozšíření pohledu potřebuje vlastní důvod a vlastní souhlas ([fig:stages])."
+[[contributions]]
+en = "A calculation that shows why the order of the stages matters for privacy even where it does not matter for the conclusion ([eq:order], [tab:screening])."
+cs = "Výpočet, který ukazuje, proč na pořadí stupňů záleží kvůli soukromí i tam, kde na něm nezáleží kvůli závěru ([eq:order], [tab:screening])."
+
+[evidence]
+en = '''
+Published research on insider threats and forensic practice, European and Czech legal sources, the source code of weapon at the revision named above, and one constructed numerical example. The paper reports no investigation and no data about any person. It is not legal advice.
+'''
+cs = '''
+Text stojí na publikovaném výzkumu vnitřních hrozeb a forenzní praxe, na evropských a českých právních pramenech, na zdrojovém kódu weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Nepopisuje žádné vyšetřování ani údaje o žádné osobě. Není právní radou.
+'''
 
 [situation]
 en = '''
-An insider with legitimate access does not trip the defenses built for outsiders. Detecting exfiltration means watching egress against a baseline of normal, which collides immediately with employee-privacy law unless it is done correctly.
+A confidential document appears where it should not be: with a competitor, in the press, on a public server. The organisation suspects one of its own people. At that moment two mistakes are close at hand. One is to do nothing, because the matter is delicate. The other is to collect everything about everybody, because the matter is urgent.
+
+The second mistake is the more tempting for a technical team, since the records already exist. Mail gateways, proxies and endpoint agents can show in minutes what each employee sent and where. Reading them without a legal basis may breach the employee's right to private life. It can also make the findings unusable in the very proceedings they were collected for.
+
+The suspicion itself is often weak. The document may have left through a partner, a misconfigured share or a stolen account. An investigation that begins with the question "which employee did it?" has already excluded those explanations without examining them. The protocol below therefore begins with the data. It treats the insider as one hypothesis among several, and it widens the view only when a narrower one has been exhausted.
 '''
 cs = '''
-Insider s legitimním přístupem nespustí obrany postavené na cizí lidi. Odhalit exfiltraci znamená sledovat egress proti základní linii normálu, což okamžitě naráží na zákon o soukromí zaměstnanců, pokud to není provedeno správně.
+Důvěrný dokument se objeví tam, kde nemá být: u konkurence, v novinách, na veřejném serveru. Firma podezírá někoho z vlastních lidí. V té chvíli jsou nasnadě dvě chyby. Jednou je neudělat nic, protože věc je choulostivá. Druhou je posbírat všechno o všech, protože věc spěchá.
+
+Druhá chyba láká technický tým víc, protože záznamy už existují. Poštovní brány, proxy servery a agenti na stanicích dokážou během minut ukázat, co kdo poslal a kam. Číst je bez právního základu však může porušit právo zaměstnance na soukromý život. Zjištění se tím také mohou stát nepoužitelnými právě v řízení, kvůli kterému se sbírala.
+
+Samotné podezření bývá slabé. Dokument mohl odejít přes partnera, přes špatně nastavené sdílení nebo přes ukradený účet. Vyšetřování, které začne otázkou „který zaměstnanec to udělal?“, tato vysvětlení vyloučilo, aniž by je prozkoumalo. Popsaný postup proto začíná u dat. Člověka zevnitř bere jako jednu z několika hypotéz a pohled rozšiřuje teprve tehdy, když se užší vyčerpal.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work and legal frame", cs = "Související práce a právní rámec" }
+[sections.text]
 en = '''
-The exfiltration was contained and attributed on evidence that stood up to review. The client acted through its lawful employment and legal channels.
+**Insider threat research.** Homoliak et al. survey the field and order it into incidents and datasets, analysis, simulation and defence [@homoliak]. Real data on malicious insiders is hard to obtain, which is why Glasser and Lindauer generate synthetic data and discuss what realism means in it [@glasser]. Reported detection rates should therefore be read with care, because many come from generated data. Hanley and Montelibano draw on a collection of cases and report that many insiders who stole intellectual property took at least some of it within 30 days of their termination [@termination]. That finding helps to choose a time window. It does not make a person who has resigned a suspect.
+
+**Rare events.** Axelsson showed that when intrusions are rare, the false alarm rate decides whether a detector is useful [@axelsson]. A single leaker among many employees is a rare event in exactly this sense.
+
+**Forensic practice.** NIST describes how forensic techniques fit into incident response and asks for clear policies and for consultation with legal counsel [@sp86]. RFC 3227 gives the principles of collection: record every step, note clock differences, change as little as possible and respect privacy rules [@rfc3227].
+
+**Law.** In *Bărbulescu v. Romania* the European Court of Human Rights listed what courts should weigh when an employer monitors communications. The list includes prior notice, the extent of the monitoring, legitimate reasons, less intrusive alternatives, consequences and safeguards. It separates the flow of communications from their content, which requires a weightier justification [@barbulescu]. The Article 29 Working Party adds that prevention should be given much more weight than detection [@wp249]. The GDPR requires a legal basis, purpose limitation and data minimisation [@gdpr]. In the Czech Republic, Section 316 of the Labour Code allows monitoring that intrudes on privacy only for a serious reason that lies in the special nature of the employer's activity, and requires the employer to inform employees of its extent and methods [@labour].
 '''
 cs = '''
-Exfiltrace byla zastavena a přiřčena na základě důkazů, které obstály při přezkumu. Klient jednal přes své zákonné pracovněprávní a právní kanály.
+**Výzkum vnitřních hrozeb.** Homoliak a kol. podávají přehled oboru a třídí ho na incidenty a datové sady, analýzu, simulaci a obranu [@homoliak]. Skutečná data o lidech, kteří firmě škodí zevnitř, se získávají těžko. Glasser a Lindauer proto vytvářejí data syntetická a rozebírají, co u nich znamená věrnost [@glasser]. Publikované úspěšnosti detekce je tedy třeba číst opatrně, protože mnohé vycházejí z vytvořených dat. Hanley a Montelibano čerpají ze sbírky případů a uvádějí, že mnozí z těch, kdo odcizili duševní vlastnictví, vzali aspoň jeho část do 30 dnů od svého odchodu [@termination]. Toto zjištění pomáhá zvolit časové okno. Z člověka, který dal výpověď, podezřelého nedělá.
+
+**Vzácné jevy.** Axelsson ukázal, že u vzácných průniků rozhoduje o užitečnosti detektoru podíl planých poplachů [@axelsson]. Jediný původce úniku mezi mnoha zaměstnanci je vzácný jev přesně v tomto smyslu.
+
+**Forenzní praxe.** NIST popisuje, jak forenzní techniky zapadají do reakce na incident, a žádá jasná pravidla a konzultaci s právníkem [@sp86]. RFC 3227 uvádí zásady sběru: zaznamenat každý krok, poznamenat odchylky hodin, měnit co nejméně a ctít pravidla ochrany soukromí [@rfc3227].
+
+**Právo.** Evropský soud pro lidská práva ve věci *Bărbulescu proti Rumunsku* vyjmenoval, co mají soudy vážit, když zaměstnavatel sleduje komunikaci. Patří sem předchozí upozornění, rozsah sledování, oprávněné důvody, mírnější prostředky, důsledky a záruky. Soud odděluje tok komunikace od jejího obsahu, který vyžaduje závažnější odůvodnění [@barbulescu]. Pracovní skupina podle článku 29 dodává, že prevence má mít mnohem větší váhu než odhalování [@wp249]. GDPR vyžaduje právní základ, omezení účelu a minimalizaci údajů [@gdpr]. Český zákoník práce v § 316 připouští sledování narušující soukromí jen ze závažného důvodu, který spočívá ve zvláštní povaze činnosti zaměstnavatele, a ukládá informovat zaměstnance o rozsahu a způsobech kontroly [@labour].
+'''
+
+[[sections]]
+id = "claims"
+role = "model"
+title = { en = "Three levels of claim", cs = "Tři úrovně tvrzení" }
+[sections.text]
+en = '''
+Forensic science distinguishes propositions about the source of a trace, about an activity and about an offence, and asks the expert to say which level the evidence addresses [@hierarchy]. We use an analogous ladder for records of data transfer, shown in [tab:claims].
+
+The first level concerns a device or an account: these bytes left from here at this time. Network and system records can support it well. The second concerns an act: this file was copied and sent. It needs a link between the transfer and the particular document. The third concerns a person: this employee did it, knowingly. Records alone rarely reach it, because an account may be shared, stolen or used by software that synchronises files without anyone's decision.
+
+The fourth column is the working tool. For each claim the investigator writes down the innocent explanations that the evidence has not yet excluded. A report that leaves the column empty has not been finished. Intent and guilt do not appear in the table at all. They belong to a hearing or a court.
+'''
+cs = '''
+Forenzní věda rozlišuje výroky o původu stopy, o činnosti a o trestném činu a žádá od znalce, aby řekl, které úrovně se důkaz týká [@hierarchy]. Pro záznamy o přenosech dat používáme obdobný žebřík, který uvádí [tab:claims].
+
+První úroveň se týká zařízení nebo účtu: odtud v tuto dobu odešlo tolik bajtů. Síťové a systémové záznamy ji umějí podepřít dobře. Druhá se týká činu: tento soubor byl zkopírován a odeslán. Potřebuje spojení mezi přenosem a konkrétním dokumentem. Třetí se týká osoby: udělal to vědomě tento zaměstnanec. Samotné záznamy na ni málokdy stačí, protože účet může být sdílený, ukradený nebo ho může používat program, který soubory synchronizuje bez něčího rozhodnutí.
+
+Pracovním nástrojem je čtvrtý sloupec. Vyšetřovatel ke každému tvrzení zapíše nevinná vysvětlení, která důkaz zatím nevyloučil. Zpráva, která nechá sloupec prázdný, není hotová. Úmysl a vina v tabulce vůbec nejsou. Patří do projednání se zaměstnancem nebo k soudu.
+'''
+[sections.table]
+caption = { en = "Levels of claim, the evidence they need and what stays open", cs = "Úrovně tvrzení, důkazy, které potřebují, a co zůstává otevřené" }
+[sections.table.body]
+en = '''
+| Level | Claim | Evidence needed | Still to be excluded |
+|---|---|---|---|
+| Device | data left from this account or machine | flow records, proxy log, device log | backup or synchronisation software |
+| Act | this document was transferred | access record, matching size, time or fingerprint | work duty, a different version |
+| Person | this employee carried it out | presence, authentication, exclusive use | shared session, stolen account |
+'''
+cs = '''
+| Úroveň | Tvrzení | Potřebné důkazy | Co je třeba vyloučit |
+|---|---|---|---|
+| Zařízení | data odešla z tohoto účtu nebo stroje | záznamy toků, log proxy, log zařízení | zálohovací nebo synchronizační program |
+| Čin | byl přenesen tento dokument | záznam o přístupu, shoda velikosti, času nebo otisku | pracovní úkol, jiná verze |
+| Osoba | provedl to tento zaměstnanec | přítomnost, přihlášení, výlučné užívání | sdílená relace, ukradený účet |
+'''
+
+[[sections]]
+id = "stages"
+role = "method"
+title = { en = "Staged protocol", cs = "Postup po stupních" }
+[sections.text]
+en = '''
+The stages of [fig:stages] go from data to people. Each has its own approval, and each may end the investigation.
+
+1. **Mandate.** Management states the question in writing. Counsel and the data protection officer confirm the legal basis, the notice that employees have already received, the time window and the people allowed to see results. Where employee representatives must be involved, they are involved now.
+2. **Preservation.** Logs with a short retention period are copied before anyone reads them. Each copy gets a fingerprint, a time, a note of the clock difference and the name of the person who made it. Preserving a log is a smaller intrusion than searching it, and it keeps the later choice open.
+3. **The data.** Which version leaked, when did it come into being, and who or what had access to it? This stage uses permissions and document history. External explanations, such as a partner or an open share, are tested here.
+4. **Flows.** For the accounts on the access list, and only for them, the records of transfer in the window are examined: destination, time and volume. No message is opened.
+5. **Content.** If one or two accounts remain and the flow records cannot settle the matter, counsel decides about access to the content of named items. Items marked as private are left closed.
+6. **Hearing.** The person concerned is heard before a conclusion is written. An innocent explanation is often known only to them.
+
+Two people carry out stages four and five together, one searching and one recording. Whatever was collected about people who turn out to be uninvolved is deleted on a date fixed in the mandate.
+
+weapon has a narrow part in this. On a workstation that the organisation owns and that is in the mandate, [discovery](topic:read-only-discovery) can list the scripts and recipes able to move data out, without running them. That answers a question about the act: was there a ready-made way? If weapon itself was used on the machine, its [audit log](topic:audit-log) shows started calls with their time.
+'''
+cs = '''
+Stupně na [fig:stages] postupují od dat k lidem. Každý má vlastní souhlas a každý může vyšetřování ukončit.
+
+1. **Mandát.** Vedení písemně položí otázku. Právník a pověřenec pro ochranu osobních údajů potvrdí právní základ, upozornění, které zaměstnanci už dostali, časové okno a okruh lidí, kteří smějí vidět výsledky. Mají-li se zapojit zástupci zaměstnanců, zapojí se teď.
+2. **Zajištění.** Logy s krátkou dobou uchování se zkopírují dřív, než je kdokoli čte. Každá kopie dostane otisk, čas, poznámku o odchylce hodin a jméno toho, kdo ji pořídil. Zajistit log je menší zásah než v něm hledat a pozdější rozhodnutí zůstává otevřené.
+3. **Data.** Která verze unikla, kdy vznikla a kdo nebo co k ní mělo přístup? Tento stupeň pracuje s oprávněními a s historií dokumentu. Zde se prověří i vysvětlení mimo firmu, třeba partner nebo otevřené sdílení.
+4. **Toky.** U účtů ze seznamu přístupů, a jen u nich, se v časovém okně prozkoumají záznamy o přenosech: cíl, čas a objem. Žádná zpráva se neotevírá.
+5. **Obsah.** Zbude-li jeden nebo dva účty a záznamy o tocích věc nerozhodnou, rozhodne o přístupu k obsahu jmenovitě určených položek právník. Položky označené jako soukromé zůstanou zavřené.
+6. **Vyjádření.** Dotčený člověk dostane slovo dřív, než se napíše závěr. Nevinné vysvětlení často zná jen on.
+
+Čtvrtý a pátý stupeň provádějí dva lidé společně, jeden hledá a druhý zapisuje. Co se nasbíralo o lidech, kteří s věcí nemají nic společného, se smaže k datu určenému v mandátu.
+
+weapon tu má úzkou úlohu. Na pracovní stanici, která patří firmě a je v mandátu, umí [discovery](topic:read-only-discovery) vypsat skripty a recepty schopné přenést data ven, aniž by je spustila. Odpovídá tím na otázku o činu: existovala hotová cesta? Pokud se na stroji používal samotný weapon, jeho [auditní log](topic:audit-log) ukazuje spuštěná volání s časem.
+'''
+[sections.figure]
+caption = { en = "Stages of the investigation; each arrow to a wider view needs its own approval", cs = "Stupně vyšetřování; každá šipka k širšímu pohledu potřebuje vlastní souhlas" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Written mandate", cs = "Písemný mandát" } },
+  { id = "preserve", kind = "core", label = { en = "Preserved logs", cs = "Zajištěné logy" } },
+  { id = "data", kind = "core", label = { en = "Access list", cs = "Seznam přístupů" } },
+  { id = "outside", kind = "peer", label = { en = "Outside cause", cs = "Příčina mimo firmu" } },
+  { id = "flows", kind = "core", label = { en = "Transfer records", cs = "Záznamy o přenosech" } },
+  { id = "approve", kind = "defense", label = { en = "Counsel decides", cs = "Rozhodnutí právníka" } },
+  { id = "content", kind = "surface", label = { en = "Named content", cs = "Určený obsah" } },
+  { id = "hearing", kind = "surface", label = { en = "Hearing", cs = "Vyjádření" } },
+]
+edges = [
+  ["mandate", "preserve", "defense"],
+  ["preserve", "data", "default"],
+  ["data", "outside", "peer"],
+  ["data", "flows", "default"],
+  ["flows", "approve", "defense"],
+  ["approve", "content", "defense"],
+  ["flows", "hearing", "surface"],
+  ["content", "hearing", "surface"],
+]
+
+[[sections]]
+id = "order"
+role = "method"
+title = { en = "What a flag means", cs = "Co znamená označení" }
+formula = "O₁ = O₀ · L ,     L = h / f ,     P = O₁ / (1 + O₁)"
+[sections.text]
+en = '''
+A screening rule flags accounts whose transfers in the window look unusual. Let *h* be the probability that it flags the true source and *f* the probability that it flags an uninvolved person. A flag multiplies the prior odds *O*₀ that the person is the source by the likelihood ratio *L*, as in [eq:order]. The result *P* is the probability that a flagged person is the source.
+
+The rule contributes *L* and nothing else. The prior odds come from what is known before the rule is applied, above all from the number of people who could have had the document. Reading the access list first or last gives the same final *P*, provided the two pieces of evidence are independent. The order is not neutral in another respect: it determines how many people have their transfers examined before the answer is reached.
+'''
+cs = '''
+Třídicí pravidlo označí účty, jejichž přenosy v daném okně vypadají neobvykle. Nechť *h* je pravděpodobnost, že označí skutečný zdroj, a *f* pravděpodobnost, že označí člověka, který s věcí nemá nic společného. Označení vynásobí výchozí šance *O*₀, že člověk je zdrojem, věrohodnostním poměrem *L* podle [eq:order]. Výsledné *P* je pravděpodobnost, že označený člověk je zdrojem.
+
+Pravidlo přináší *L* a nic víc. Výchozí šance plynou z toho, co je známo před jeho použitím, hlavně z počtu lidí, kteří dokument mohli mít. Ať se seznam přístupů přečte jako první, nebo jako poslední, konečné *P* vyjde stejně, pokud jsou oba důkazy nezávislé. V jiném ohledu však pořadí neutrální není: určuje, kolika lidem se prozkoumají přenosy, než se dojde k odpovědi.
+'''
+
+[[sections]]
+id = "screening"
+role = "evaluation"
+title = { en = "Constructed example", cs = "Sestavený příklad" }
+[sections.text]
+en = '''
+Take an organisation of 1,000 people with exactly one source, and a document that 40 people could open. The rule has *h* = 0.9 and *f* = 0.02, so *L* = 45. All numbers are constructed.
+
+Applied to everyone, the rule flags about 20 uninvolved people. A flagged person is the source with a probability of 4.3 %. Applied to the access list, it flags 0.78 uninvolved people on average, and the probability is 53.6 % ([tab:screening]). A further independent finding with a likelihood ratio of 20, for instance a local copy of the leaked version, would raise it to 95.8 %.
+
+Two readings matter. First, a flag alone is a poor accusation even in the better case: at 54 % it is close to a coin toss. Second, screening everyone and intersecting with the list afterwards reaches the same 53.6 %, but by then the transfers of 960 people without access to the document have been examined for nothing.
+
+The list may be wrong. If there is a 10 % chance that the source is not on it, the probability in the second row falls from 53.6 % to 50.9 %. If the false alarm rate is 5 % instead of 2 %, it falls to 31.6 %. The false alarm rate deserves more care than the completeness of the list, at least with these numbers.
+'''
+cs = '''
+Mějme firmu s 1 000 lidmi, právě jeden zdroj a dokument, který mohlo otevřít 40 lidí. Pravidlo má *h* = 0,9 a *f* = 0,02, takže *L* = 45. Všechna čísla jsou sestavená.
+
+Použije-li se na všechny, označí asi 20 lidí, kteří s věcí nemají nic společného. Označený člověk je zdrojem s pravděpodobností 4,3 %. Použije-li se na seznam přístupů, označí jich v průměru 0,78 a pravděpodobnost je 53,6 % ([tab:screening]). Další nezávislé zjištění s věrohodnostním poměrem 20, například místní kopie uniklé verze, by ji zvedlo na 95,8 %.
+
+Plyne z toho dvojí. Zaprvé, samotné označení je chabé obvinění i v lepším případě: 54 % je blízko hodu mincí. Zadruhé, prověřit všechny a teprve potom výsledek porovnat se seznamem vede ke stejným 53,6 %, jenže mezitím se zbytečně prozkoumaly přenosy 960 lidí, kteří k dokumentu přístup neměli.
+
+Seznam může být chybný. Existuje-li 10% možnost, že na něm zdroj není, klesne pravděpodobnost ve druhém řádku z 53,6 % na 50,9 %. Je-li podíl planých poplachů 5 % místo 2 %, klesne na 31,6 %. Aspoň při těchto číslech si tedy podíl planých poplachů zaslouží víc péče než úplnost seznamu.
+'''
+[sections.table]
+caption = { en = "The same screening rule applied to everyone and to the access list, constructed numbers", cs = "Totéž pravidlo použité na všechny a na seznam přístupů, sestavená čísla" }
+[sections.table.body]
+en = '''
+| Group examined | People examined | Uninvolved people flagged | Probability that a flagged person is the source |
+|---|---:|---:|---:|
+| All employees | 1,000 | 19.98 | 4.3 % |
+| Access list only | 40 | 0.78 | 53.6 % |
+| Access list and a second finding, *L* = 20 | 40 | below 0.78 | 95.8 % |
+'''
+cs = '''
+| Zkoumaná skupina | Zkoumaných lidí | Neprávem označených | Pravděpodobnost, že označený je zdrojem |
+|---|---:|---:|---:|
+| Všichni zaměstnanci | 1 000 | 19,98 | 4,3 % |
+| Jen seznam přístupů | 40 | 0,78 | 53,6 % |
+| Seznam přístupů a druhé zjištění, *L* = 20 | 40 | méně než 0,78 | 95,8 % |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "How the investigation is judged", cs = "Podle čeho se vyšetřování posuzuje" }
+[sections.text]
+en = '''
+The measures of [tab:measures] are fixed in the mandate, before any record is read. The first needs a rehearsal: a colleague with authorisation transfers a marked harmless file, and the team must find it with the records it intends to use. If it cannot, the silence of those records about the real case means nothing.
+
+The remaining measures protect the people concerned and the use of the result. They can be checked from the investigation file alone, by someone who took no part in the work.
+'''
+cs = '''
+Míry v [tab:measures] se určí v mandátu dřív, než se přečte jediný záznam. První potřebuje zkoušku: pověřený kolega přenese označený neškodný soubor a tým ho musí najít v záznamech, které chce používat. Nenajde-li ho, pak mlčení týchž záznamů o skutečném případu nic neznamená.
+
+Ostatní míry chrání dotčené lidi a použitelnost výsledku. Dají se ověřit ze samotného vyšetřovacího spisu a může to udělat někdo, kdo se práce neúčastnil.
+'''
+[sections.table]
+caption = { en = "Measures fixed before the first record is read", cs = "Míry určené před přečtením prvního záznamu" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The investigation fails when |
+|---|---|---|
+| Visibility | marked test transfers found / made | a test transfer is not found |
+| Breadth | people examined / people on the access list | anyone outside the list was examined without a new approval |
+| Integrity | copies whose fingerprint still matches / copies made | a copy does not match or has no record of its origin |
+| Alternatives | open explanations stated in the report | the report names a person and states none |
+| Deletion | records of uninvolved people deleted by the date | any remain after it |
+'''
+cs = '''
+| Míra | Definice | Vyšetřování selhalo, když |
+|---|---|---|
+| Viditelnost | nalezené označené přenosy / provedené přenosy | se zkušební přenos nenašel |
+| Šíře | zkoumaní lidé / lidé na seznamu přístupů | byl bez nového souhlasu zkoumán někdo mimo seznam |
+| Neporušenost | kopie se shodným otiskem / pořízené kopie | se kopie neshoduje nebo nemá záznam o původu |
+| Jiná vysvětlení | otevřená vysvětlení uvedená ve zprávě | zpráva jmenuje člověka a žádné neuvádí |
+| Výmaz | záznamy nezúčastněných smazané k danému datu | po tomto datu nějaké zbývají |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Speed and law conflict less often than expected.** A narrow question is answered faster, produces fewer false leads and is easier to justify. In the example the lawful order of steps is also the efficient one. The conflict is real where records expire quickly, and preservation without reading is the answer to it.
+
+**The investigator is an insider too.** Whoever may read the transfers of colleagues holds a power that can itself be abused. Two-person work, a record of each query and a reviewer from outside the team limit it. A log that its keeper can alter is weak protection. Forward-secure logging makes later changes detectable [@schneier], and a copy held by someone else achieves part of the same.
+
+**A stolen account looks like an insider.** At the first level of [tab:claims] the two cannot be told apart. If the authentication records show an unusual device or place, the case becomes an intrusion, and incident response takes precedence over the personnel question.
+
+**Threats to validity.** The likelihood ratio in the example is treated as known and constant. In practice *f* differs between a sales team that sends large files daily and an accounting team that does not, so it must be measured per group. The findings multiplied in the example were assumed independent. A local copy and an unusual transfer often have one cause, for instance a work assignment, and then their combined weight is smaller. A person who knows the rules can also stay below them. The method finds ordinary behaviour, and its silence does not clear anyone.
+'''
+cs = '''
+**Rychlost a právo spolu soupeří méně, než se čeká.** Úzká otázka se zodpoví rychleji, přinese méně falešných stop a snáz se odůvodní. V příkladu je zákonné pořadí kroků zároveň úsporné. Skutečný střet nastává tam, kde záznamy rychle zanikají, a řeší ho zajištění bez čtení.
+
+**I vyšetřovatel je člověk zevnitř.** Kdo smí číst přenosy kolegů, má moc, která se dá zneužít. Omezuje ji práce ve dvou, záznam každého dotazu a kontrola někým mimo tým. Log, který může jeho správce změnit, chrání slabě. Logování s dopřednou bezpečností umožní pozdější změny odhalit [@schneier] a kopie u někoho jiného splní část téhož.
+
+**Ukradený účet vypadá jako člověk zevnitř.** Na první úrovni [tab:claims] se tyto dva případy nedají rozlišit. Ukazují-li záznamy o přihlášení neobvyklé zařízení nebo místo, stává se z případu průnik a reakce na incident má přednost před personální otázkou.
+
+**Co ohrožuje platnost.** Věrohodnostní poměr se v příkladu bere jako známý a stálý. Ve skutečnosti se *f* liší mezi obchodním týmem, který denně posílá velké soubory, a účtárnou, která to nedělá, takže se musí měřit po skupinách. Zjištění, která příklad násobí, se považují za nezávislá. Místní kopie a neobvyklý přenos však mívají jednu příčinu, třeba pracovní úkol, a jejich společná váha je pak menší. Kdo pravidla zná, může se také držet pod nimi. Metoda nachází běžné chování a její mlčení nikoho neočišťuje.
 '''
 
 [boundary]
 en = '''
-The company authorized monitoring of its own estate in writing; counsel reviewed scope against local law before deployment; and collection was minimized to the investigation's subject. The cell did not monitor beyond the authorized estate or retain incidental personal data.
+The protocol applies to systems the employer owns, under a written mandate reviewed by counsel for the country concerned. It excludes private accounts and devices, covert recording, tricking an employee into disclosure, and reading content without separate approval. Entering an outside service where the data ended up is not permitted, even with a password found during the work; its operator is asked, or the authorities are. When a criminal offence is suspected, counsel decides on a report to the police, and from then on evidence is handled as they direct. Dismissal is decided by the employer with counsel, never by the technical team.
+
+The status of this case is *partial*. weapon does not monitor outgoing traffic, establish a baseline of transfers, capture mail, take forensic images or calculate the probabilities above. It lists capabilities read-only and records calls that it started. Discovery on the examined machine should use a copy of the files where possible, and with no plugin folder configured, because native plugins are loaded during a scan. The log names the surface a call came through and [not a person](topic:audit-log), so on its own it cannot support the third level of claim. It is not protected against a later change by the same user.
 '''
 cs = '''
-Firma písemně autorizovala sledování vlastního prostředí; právník posoudil rozsah proti místnímu právu před nasazením; a sběr byl minimalizován na předmět vyšetřování. Jednotka nesledovala mimo autorizované prostředí ani neuchovávala nahodilá osobní data.
+Postup platí pro systémy, které zaměstnavatel vlastní, na základě písemného mandátu, který posoudil právník znalý práva dané země. Vylučuje soukromé účty a zařízení, skryté nahrávání, vylákání přiznání lstí a čtení obsahu bez zvláštního souhlasu. Není dovoleno vstoupit do cizí služby, kde data skončila, ani s heslem nalezeným při práci. Požádá se její provozovatel, nebo příslušné orgány. Vznikne-li podezření na trestný čin, rozhodne o oznámení policii právník a s důkazy se dál zachází podle jejích pokynů. O propuštění rozhoduje zaměstnavatel s právníkem, nikdy technický tým.
+
+Stav tohoto případu je *zčásti*. weapon nesleduje odchozí provoz, nevytváří obraz běžných přenosů, nezachytává poštu, nepořizuje forenzní obrazy a nepočítá uvedené pravděpodobnosti. Schopnosti vypisuje pouhým čtením a zaznamenává volání, která spustil. Discovery má na zkoumaném stroji pracovat pokud možno s kopií souborů a bez nastavené složky pluginů, protože nativní pluginy se při skenu načítají. Log uvádí rozhraní, kterým volání přišlo, a [ne osobu](topic:audit-log), takže sám o sobě třetí úroveň tvrzení podepřít nemůže. Proti pozdější změně týmž uživatelem není chráněný.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A client suspected that proprietary data was being exfiltrated by an insider. Under written authorization covering the company's own estate, the cell deployed weapon to instrument egress and reconstruct the exfiltration path. The case is grey because workplace monitoring and employee privacy are tightly regulated and jurisdiction-dependent; the engagement was therefore built on explicit authorization, counsel review and strict data minimization.
-'''
-cs = '''
-Klient měl podezření, že proprietární data exfiltruje insider. Na základě písemného oprávnění pokrývajícího vlastní prostředí firmy jednotka nasadila weapon, aby instrumentoval egress a zrekonstruoval cestu exfiltrace. Případ je šedý, protože sledování na pracovišti a soukromí zaměstnanců jsou přísně regulované a závislé na jurisdikci; zakázka proto stála na výslovném oprávnění, posouzení právníkem a striktní minimalizaci dat.
-'''
+An investigation of an insider can be narrow and still conclusive. It starts from the document, limits the group by access, reads the records of transfer before any content, and says at which level of [tab:claims] its evidence stops. In the constructed case this order examines 40 people instead of 1,000 and lifts the meaning of a flag from 4 % to 54 %, which is still too little to accuse anyone.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-weapon's egress instrumentation established a baseline and surfaced the anomalous outbound flow. The exfiltration path was reconstructed into a forensic chain of custody sufficient for an employment and, if required, a criminal process.
+What the calculation needs most is an honest false alarm rate. Organisations can measure it in advance, on their own aggregated records and with marked test transfers, before a case arises and without examining any individual.
 '''
 cs = '''
-Egress instrumentace nástroje weapon ustavila základní linii a vynesla na povrch anomální odchozí tok. Cesta exfiltrace byla zrekonstruována do forenzního řetězce důkazů dostatečného pro pracovněprávní a v případě potřeby i trestní řízení.
+Vyšetřování úniku zevnitř může být úzké, a přesto průkazné. Vychází z dokumentu, okruh lidí omezí podle přístupu, záznamy o přenosech čte dřív než jakýkoli obsah a řekne, na které úrovni [tab:claims] jeho důkazy končí. V sestaveném případu toto pořadí zkoumá 40 lidí místo 1 000 a zvedá význam označení ze 4 % na 54 %, což na obvinění stále nestačí.
+
+Výpočet nejvíc potřebuje poctivě zjištěný podíl planých poplachů. Firma ho může změřit předem, na vlastních souhrnných záznamech a s označenými zkušebními přenosy, dřív než nějaký případ nastane a bez zkoumání jednotlivců.
 '''

@@ -1,0 +1,78 @@
+status = "partial"
+applications = ["osint-due-diligence", "control-assurance-review"]
+
+title = { en = "Supplier vetting for critical operations", cs = "Prověření dodavatelů kritických provozů" }
+about = { en = "Which of your suppliers could stop you, who stands behind them, and what the law expects you to know about them.", cs = "Kteří dodavatelé vás mohou zastavit, kdo za nimi stojí a co o nich máte podle zákona vědět." }
+
+[abstract]
+en = '''
+For operators who answer for their supply chain under the cybersecurity or critical-infrastructure acts. We check the suppliers your operation depends on, record who owns them and what is on file against them, and map the result to the duties you name.
+'''
+cs = '''
+Pro provozovatele, kteří za svůj dodavatelský řetězec odpovídají podle zákona o kybernetické bezpečnosti nebo o kritické infrastruktuře. Prověříme dodavatele, na kterých váš provoz stojí, zapíšeme, kdo je vlastní a co je o nich vedeno, a výsledek přiřadíme k povinnostem, které na vás dopadají.
+'''
+
+[context]
+en = '''
+A supplier fails you in two ways: it goes under, or it is the way in. Purchasing sees the first one late, and nobody owns the second. The questionnaire the supplier filled in describes the supplier it would like to be.
+'''
+cs = '''
+Dodavatel vás může zklamat dvěma způsoby: zkrachuje, nebo se přes něj někdo dostane k vám. Prvního si nákup všimne pozdě a za druhý nikdo neodpovídá. Dotazník, který dodavatel vyplnil, popisuje firmu, jakou by chtěl být.
+'''
+
+[supplies]
+en = '''
+- the list of suppliers and what stops if each of them stops
+- the duties you fall under, or the question whether you do
+- the contracts, where they give you a right to ask
+'''
+cs = '''
+- seznam dodavatelů a co se zastaví, když se zastaví každý z nich
+- povinnosti, které se vás týkají, nebo otázku, zda se vás týkají
+- smlouvy, pokud vám dávají právo se ptát
+'''
+
+[deliverable]
+en = '''
+One sheet per supplier: ownership, insolvency, court cases, sanctions, and the open questions to put to them. Above the sheets, an order of priority by what their failure would cost your operation.
+'''
+cs = '''
+Ke každému dodavateli jeden list: vlastníci, insolvence, soudní spory, sankce a otevřené otázky, které mu máte položit. Nad listy je pořadí priorit podle toho, co by jeho výpadek udělal s vaším provozem.
+'''
+
+[basis]
+en = '''
+The duties come from [the NIS2 directive](https://eur-lex.europa.eu/eli/dir/2022/2555/oj) and, in Czechia, from Acts 264/2025 and 266/2025 Coll. Where they do not apply to you, a documented legitimate interest does the work. Your lawyer confirms which of the two it is.
+'''
+cs = '''
+Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/2555/oj) a v Česku ze zákonů č. 264/2025 Sb. a č. 266/2025 Sb. Pokud se vás netýkají, opíráme se o doložený oprávněný zájem. Co z toho platí, potvrdí váš právník.
+'''
+
+[does_not_fit]
+en = '''
+It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting.
+'''
+cs = '''
+Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka.
+'''
+
+[[sections]]
+id = "order"
+title = { en = "Dependence first, risk second", cs = "Nejdřív závislost, potom riziko" }
+[sections.text]
+en = '''
+We start from what your operation cannot run without. A risky supplier you can replace in a day waits. A sound one you cannot replace gets a full sheet, because its first bad year is yours as well.
+'''
+cs = '''
+Začínáme tím, bez čeho váš provoz nepoběží. Rizikový dodavatel, kterého nahradíte za den, počká. Zdravý, kterého nahradit nejde, dostane celý list, protože jeho první špatný rok bude i váš.
+'''
+[[sections]]
+id = "timing"
+title = { en = "Before the contract and during it", cs = "Před smlouvou a během ní" }
+[sections.text]
+en = '''
+Before the contract, the findings go into its terms. During it, the same registers are read again and compared with the last sheet, so that a new owner or an insolvency petition does not reach you from the press.
+'''
+cs = '''
+Před smlouvou se zjištění promítnou do jejích podmínek. Během ní čteme tytéž rejstříky znovu a porovnáváme je s posledním listem, abyste se o novém vlastníkovi nebo insolvenčním návrhu nedozvěděli z tisku.
+'''

@@ -89,6 +89,11 @@ href = "#start"
 label = { en = "Install", cs = "Instalace" }
 about = { en = "Three commands to the first list", cs = "K prvnímu výpisu stačí tři příkazy" }
 
+# The dropdowns of the navbar, in order. Each names a family of pages (services, applications or
+# use-cases); its label, its items and the link to all of them come from that family.
+[[menus]]
+id = "services"
+
 [hero]
 badge = { en = "Private digital operations · authorized, under mandate", cs = "Soukromé digitální operace · autorizovaně, pod mandátem" }
 title = { en = "The whole arsenal, run as one — for the problems nobody else will touch.", cs = "Celý arzenál z jednoho místa — na problémy, na které si nikdo jiný netroufne." }
@@ -234,14 +239,6 @@ kind = "surface"
 href = "https://korczis.github.io/algoglyph/"
 label = { same = "algoglyph" }
 
-[[tools.nodes]]
-id = "prismatic"
-kind = "peer"
-href = "https://github.com/korczis/prismatic-platform"
-topic = "read-only-discovery"
-optional = ["weapon"]
-label = { same = "prismatic" }
-
 [registry]
 eyebrow = { en = "Your own tools", cs = "Vaše nástroje" }
 title = { en = "Scripts and recipes join by themselves", cs = "Skripty a recepty se přidají samy" }
@@ -268,7 +265,7 @@ text = { en = "A script gets each event of a scan and decides what follows, with
 [[registry.ways]]
 topic = "native-plugins"
 title = { en = "Load a native plugin", cs = "Načtěte nativní plugin" }
-text = { en = "A library in one folder adds tools through a stable C interface.", cs = "Knihovna v určené složce přidá nástroje přes stabilní rozhraní v C." }
+text = { en = "A library in a folder you name adds tools through a stable C interface.", cs = "Knihovna ve složce, kterou určíte, přidá nástroje přes stabilní rozhraní v C." }
 
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
@@ -459,7 +456,7 @@ q = { en = "Does it ship exploits?", cs = "Obsahuje exploity?" }
 a = { en = "No. It runs the tools you already have and carries no exploitation payloads of its own.", cs = "Ne. Spouští nástroje, které už máte, a vlastní útočný kód neobsahuje." }
 [[faq.items]]
 q = { en = "Can discovery change my files?", cs = "Může zjišťování změnit moje soubory?" }
-a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. The exception is a native plugin: a library in the plugin folder is loaded, and so runs its code.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Výjimkou je nativní plugin: knihovna ve složce pluginů se načte, a tím spustí svůj kód." }
+a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. A native plugin does run code when it loads, so weapon takes one only from a folder you name outside the workspace.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Nativní plugin při načtení kód spustí, proto ho weapon vezme jen ze složky mimo workspace, kterou sami uvedete." }
 [[faq.items]]
 q = { en = "Where do I read about the risks?", cs = "Kde se dočtu o rizicích?" }
 a = { en = "The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weapon/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
@@ -481,7 +478,7 @@ links = [
 [[footer]]
 title = { en = "For programs", cs = "Pro programy" }
 links = [
-  { href = "api/", label = { en = "API reference", cs = "Referenční API" } },
+  { href = "api/", label = { en = "API reference", cs = "Přehled API" } },
   { href = "/openapi.json", label = { same = "openapi.json" } },
   { href = "/llms.txt", label = { same = "llms.txt" } },
   { href = "/data/capabilities.json", label = { same = "capabilities.json" } },
@@ -516,9 +513,6 @@ description = { en = "Three shades of one craft: white is work you hired us for,
 one = { en = "Use case", cs = "Případ užití" }
 eyebrow = { en = "What we take on", cs = "Co bereme" }
 lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victims side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
-situation = { en = "The situation", cs = "Situace" }
-outcome = { en = "What weapon does", cs = "Co weapon udělá" }
-boundary = { en = "The boundary", cs = "Mez" }
 status_label = { en = "State", cs = "Stav" }
 audience_label = { en = "For", cs = "Pro" }
 in_applications = { en = "Applied in", cs = "Nasazeno v" }
@@ -538,6 +532,42 @@ text = { en = "The day it is already your problem — a hijacked account, an ext
 code = "black"
 label = { en = "Dark — the adversary we model", cs = "Temná — protivník, kterého modelujeme" }
 text = { en = "Identity-theft factories, ransomware affiliates, coercion-as-a-service — taken apart to the component, with the one link that is cheapest to break marked. We model these; we never run them.", cs = "Továrny na krádež identity, ransomwaroví afiliáti, vydírání jako služba — rozebrané až na součástku, s vyznačeným článkem, který je nejlevnější zlomit. Tyto modelujeme; nikdy je nespouštíme." }
+
+[services]
+title = { en = "Services", cs = "Služby" }
+description = { en = "What we do for a client under a written mandate. Each service says what you bring, what you receive, on what lawful basis, and where it ends.", cs = "Co děláme pro klienta na základě písemného mandátu. U každé služby stojí, co dodáte, co dostanete, o jaký právní základ se opírá a kde končí." }
+one = { en = "Service", cs = "Služba" }
+all = { en = "All services and our terms", cs = "Všechny služby a naše podmínky" }
+eyebrow = { en = "Services", cs = "Služby" }
+lead = { en = "People do the work and answer for it. The software collects and keeps the record.", cs = "Práci dělají lidé a ručí za ni. Software sbírá podklady a vede záznam." }
+context = { en = "The problem", cs = "V čem je problém" }
+supplies = { en = "What you bring", cs = "Co dodáte" }
+deliverable = { en = "What you receive", cs = "Co dostanete" }
+basis = { en = "The lawful basis", cs = "Právní základ" }
+does_not_fit = { en = "Where it ends", cs = "Kde služba končí" }
+status_label = { en = "Software behind it", cs = "Software v pozadí" }
+applied = { en = "The method in detail", cs = "Metoda podrobně" }
+offered = { en = "Offered as a service", cs = "Nabízíme jako službu" }
+prev = { en = "Previous service", cs = "Předchozí služba" }
+next = { en = "Next service", cs = "Další služba" }
+terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho pracujeme a pro koho ne" }
+# The one place the address is written: every page, link and JSON-LD record reads it from here.
+[services.contact]
+title = { en = "Write to us", cs = "Napište nám" }
+text = { en = "Say who you are, what you need to find out and why. Leave confidential material out of the first message: email is not a safe place for it.", cs = "Napište, kdo jste, co potřebujete zjistit a proč. Důvěrné podklady do první zprávy nedávejte: email pro ně není bezpečné místo." }
+email = { same = "korczis@gmail.com" }
+[[services.terms]]
+title = { en = "The mandate comes first", cs = "Nejdřív mandát" }
+text = { en = "No work starts without a written purpose, a scope and a lawful basis. If we cannot name one, we decline.", cs = "Bez písemného účelu, rozsahu a právního základu práce nezačne. Když ho neumíme pojmenovat, zakázku odmítneme." }
+[[services.terms]]
+title = { en = "Not against human rights", cs = "Ne proti lidským právům" }
+text = { en = "We do not work for a state, an agency or a private party known or suspected of violating human rights or of discrimination.", cs = "Nepracujeme pro stát, úřad ani soukromý subjekt, o kterém se ví nebo má podezření, že porušuje lidská práva nebo diskriminuje." }
+[[services.terms]]
+title = { en = "One method for everyone", cs = "Jedna metoda pro všechny" }
+text = { en = "A higher fee buys more hours, never a softer finding. The person or company under review is judged by the same steps, whoever pays.", cs = "Vyšší cena koupí víc hodin, nikdy mírnější zjištění. Prověřovaný člověk nebo firma prochází stejnými kroky, ať platí kdokoli." }
+[[services.terms]]
+title = { en = "Open to those at risk", cs = "I pro ty, kdo jsou v ohrožení" }
+text = { en = "People who face discrimination or repression can have their own footprint reviewed, to see what it gives away before someone else does.", cs = "Lidé, kterým hrozí diskriminace nebo represe, si u nás mohou nechat prověřit vlastní stopu, aby věděli, co prozrazuje, dřív než někdo jiný." }
 
 [applications]
 title = { en = "Applications", cs = "Nasazení" }
@@ -572,6 +602,27 @@ json_rpc = { same = "JSON-RPC" }
 lean_4 = { same = "Lean 4" }
 purple_flip = { same = "purple flip" }
 spec = { same = "spec" }
+
+[paper]
+kind = { en = "Working paper", cs = "Odborný text" }
+revision = { en = "Revision", cs = "Revize" }
+length = { en = "Length", cs = "Délka" }
+keywords = { en = "Keywords", cs = "Klíčová slova" }
+question = { en = "Research question", cs = "Výzkumná otázka" }
+contributions = { en = "Contributions", cs = "Přínosy" }
+evidence = { en = "Basis of evidence", cs = "Na čem text stojí" }
+introduction = { en = "Introduction", cs = "Úvod" }
+limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
+conclusion = { en = "Conclusion", cs = "Závěr" }
+cite = { en = "Cite this paper", cs = "Citovat tento text" }
+print = { en = "Print or save as PDF", cs = "Vytisknout nebo uložit jako PDF" }
+
+[figure_edges]
+default = { en = "leads to the next step", cs = "vede k dalšímu kroku" }
+offense = { en = "adversary action", cs = "krok protivníka" }
+defense = { en = "control or refusal", cs = "kontrola nebo odmítnutí" }
+surface = { en = "evidence or feedback", cs = "důkaz nebo zpětná vazba" }
+peer = { en = "exchange with another party", cs = "výměna s další stranou" }
 
 [status]
 shipped = { en = "shipped", cs = "hotovo" }
@@ -637,7 +688,7 @@ title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vy�
 input = { en = "A justfile", cs = "Soubor justfile" }
 found = { en = "Capabilities found", cs = "Nalezené schopnosti" }
 none = { en = "No recipe matches the pattern.", cs = "Vzoru neodpovídá žádný recept." }
-hint = { en = "Add a recipe whose parameter has a default value, such as `serve root=\".\":`, and watch it stay out of the list.", cs = "Přidejte recept, jehož parametr má výchozí hodnotu, třeba `serve root=\".\":`, a uvidíte, že v seznamu chybí." }
+hint = { en = "Add an assignment such as `port := \"80\"` and watch it stay out, then a recipe with a default value such as `serve port=\"80\":`.", cs = "Přidejte přiřazení, třeba `port := \"80\"`, které v seznamu nebude, a pak recept s výchozí hodnotou, třeba `serve port=\"80\":`." }
 
 [labs.calls]
 title = { en = "One capability, three calls", cs = "Jedna schopnost, tři volání" }

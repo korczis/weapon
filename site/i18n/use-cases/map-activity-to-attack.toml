@@ -1,8 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id.
-# Structured fields (category, audience, status, capabilities, applications)
-# are plain strings/lists the site type resolves. boundary is REQUIRED and
-# states plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "detection"
 audience = "blue-team"
@@ -10,70 +7,301 @@ status = "partial"
 capabilities = []
 applications = ["purple-team-exercise", "detection-engineering-lab"]
 
-title = { en = "Map what weapon did to ATT&CK techniques", cs = "Namapovat, co weapon udělal, na techniky ATT&CK" }
-about = { en = "An exercise is only as useful as the coverage question it answers. weapon's recon and pipeline runs translate into technique-level ATT&CK coverage — discovery to execution to lateral movement — so a defender can ask which techniques their controls would notice, without being handed evasion tradecraft.", cs = "Cvičení je užitečné jen natolik, nakolik odpovídá na otázku pokrytí. Recon a pipeline běhy weaponu se přeloží do pokrytí ATT&CK na úrovni technik — od discovery přes execution po laterální pohyb — takže obránce se může ptát, které techniky by jeho opatření zaznamenala, aniž by dostal do ruky evasion tradecraft." }
+title = { en = "What an ATT&CK map of an exercise may claim", cs = "Co smí tvrdit mapa cvičení podle ATT&CK" }
+about = { en = "A technique on a map can be named, performed, recorded or alerted on. This paper keeps the four apart and recounts our own published map by that rule.", cs = "Technika na mapě může být pojmenovaná, provedená, zaznamenaná, nebo ohlášená. Text tyto čtyři stavy odděluje a podle nich přepočítává naši vlastní zveřejněnou mapu." }
+keywords = { en = "MITRE ATT&CK, detection coverage, inter-rater agreement, purple team, telemetry", cs = "MITRE ATT&CK, pokrytí detekcí, shoda hodnotitelů, purple team, telemetrie" }
+
+[abstract]
+en = '''
+After a security exercise the result is often drawn as a map of ATT&CK techniques, and the number of filled cells is read as coverage. The number depends on what a filled cell means, and maps rarely say. This paper defines four states for a technique in an exercise: named, performed, recorded and alerted on. Each state needs its own evidence and contains the next, so three ratios can be computed and compared. We apply the definition to the map in the working paper of this repository and to one run of its demonstration. The map names eight techniques. The run performed two of them beyond dispute, left a record of one in weapon's own log and raised no alert, because the demonstration evaluates no detection rule. The same exercise can therefore be reported as eight, two, one or zero. We also give a protocol for two independent raters and the conditions under which a map should be rejected.
+'''
+cs = '''
+Výsledek bezpečnostního cvičení se často kreslí jako mapa technik ATT&CK a počet vyplněných polí se čte jako pokrytí. Číslo závisí na tom, co vyplněné pole znamená, a to mapy uvádějí zřídka. Text zavádí čtyři stavy techniky ve cvičení: pojmenovaná, provedená, zaznamenaná a ohlášená. Každý stav potřebuje vlastní důkaz a zahrnuje v sobě ten následující, takže lze spočítat a porovnat tři poměry. Definici používáme na mapu z pracovního článku v tomto repozitáři a na jeden běh jeho ukázky. Mapa jmenuje osm technik. Běh z nich nesporně provedl dvě, ve vlastním logu weaponu zanechal záznam o jedné a nevyvolal žádný poplach, protože ukázka žádné detekční pravidlo nevyhodnocuje. Totéž cvičení se tedy dá vykázat jako osm, dvě, jedna i nula. Uvádíme také postup pro dva nezávislé hodnotitele a podmínky, za kterých se má mapa odmítnout.
+'''
+
+[question]
+en = '''
+What evidence must stand behind a technique on a map of an exercise before the map may be used to say what a defender would have seen?
+'''
+cs = '''
+Jaký důkaz musí stát za technikou na mapě cvičení, aby se z mapy dalo usuzovat, co by obránce viděl?
+'''
+
+[[contributions]]
+en = "Four nested states of a technique, each with the evidence it requires ([tab:states]), and the ratios that follow from them ([eq:states])."
+cs = "Čtyři do sebe vnořené stavy techniky, u každého důkaz, který vyžaduje ([tab:states]), a poměry, které z nich plynou ([eq:states])."
+[[contributions]]
+en = "A recount of our own published map against a recorded run, technique by technique ([tab:recount])."
+cs = "Přepočet naší vlastní zveřejněné mapy podle zaznamenaného běhu, techniku po technice ([tab:recount])."
+[[contributions]]
+en = "Conditions for rejecting a map, including a test of agreement between two raters ([tab:measures])."
+cs = "Podmínky pro odmítnutí mapy, včetně zkoušky shody dvou hodnotitelů ([tab:measures])."
+
+[evidence]
+en = '''
+The published design document of ATT&CK and studies of its use, the source code of weapon at the revision named above, and one run of the repository's demonstration against its synthetic lab. The two raters in the agreement example are constructed. No customer environment was assessed.
+'''
+cs = '''
+Zveřejněný popis návrhu ATT&CK a studie o jeho používání, zdrojový kód weaponu v revizi uvedené výše a jeden běh ukázky z repozitáře proti její syntetické laboratoři. Dva hodnotitelé v příkladu shody jsou sestavení. Žádné prostředí zákazníka jsme neposuzovali.
+'''
 
 [situation]
 en = '''
-After an exercise, the question that matters is not "did one alert fire" but "which techniques would we have seen, and which would have passed unnoticed". The failure you guard against is a coverage gap you cannot name: a class of adversary behavior your telemetry is simply blind to, invisible until an incident finds it for you. You want what the tool actually did — on the wire and in the logs — translated into the vocabulary your detection program is organized around, so coverage becomes a list you can check rather than a feeling.
+A purple-team exercise ends with a question from someone who was not in the room: which kinds of attack would we notice? ATT&CK offers a vocabulary for the answer, and most reports use it. A matrix is drawn, some cells are coloured, and the coloured share becomes a figure on a slide.
+
+The figure carries more meaning than its evidence. One team colours a cell because the technique was discussed, another because a tool carried it out, a third because an alert appeared. All three pictures look the same. A manager who compares this year's matrix with last year's may be comparing two definitions.
+
+The authors of ATT&CK warned about this. Their design document says that full coverage is unrealistic, that the knowledge base is not a checklist, and that each organisation has to decide what it means by coverage [@attack-design]. This paper proposes one such definition for the narrow case of a single exercise with a known script, where the list of performed actions is available and can be checked. We then turn it on ourselves.
 '''
 cs = '''
-Po cvičení nezáleží na otázce „spustil se jeden poplach", ale „které techniky bychom viděli a které by prošly bez povšimnutí". Selhání, proti kterému se bráníte, je mezera v pokrytí, kterou neumíte pojmenovat: třída chování protivníka, ke které je vaše telemetrie prostě slepá, neviditelná, dokud ji za vás nenajde incident. Chcete to, co nástroj skutečně udělal — na drátě i v lozích — přeložené do slovníku, kolem kterého je váš detekční program uspořádán, aby se pokrytí stalo seznamem ke kontrole, ne pocitem.
+Cvičení purple teamu končí otázkou někoho, kdo u něj nebyl: kterých druhů útoku bychom si všimli? ATT&CK nabízí pro odpověď slovník a většina zpráv ho používá. Nakreslí se matice, některá pole se vybarví a podíl vybarvených se stane číslem v prezentaci.
+
+Číslo pak říká víc než důkazy, které za ním stojí. Jeden tým vybarví pole, protože se o technice mluvilo, druhý proto, že ji nástroj provedl, a třetí proto, že se objevil poplach. Všechny tři obrázky vypadají stejně. Kdo porovnává letošní matici s loňskou, možná porovnává dvě definice.
+
+Autoři ATT&CK na to upozornili. V popisu návrhu píšou, že úplné pokrytí je nereálné, že databáze není kontrolní seznam a že si každá organizace musí určit, co pokrytím myslí [@attack-design]. Tento text jednu takovou definici navrhuje, a to pro úzký případ jediného cvičení se známým scénářem, kde je seznam provedených akcí k dispozici a dá se ověřit. Pak ji obracíme proti sobě.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-You translate a run into technique-level coverage along a chain: file-source [discovery](topic:read-only-discovery) maps to T1083 and, where [scoped recon](topic:scoped-recon) touches the network, to T1046; [pipeline](topic:rhai-pipelines) invocation and the exec path map to execution under T1059; the capability index that reads a workspace's recipes is reconnaissance of a software-and-tool inventory in the sense of T1518. Lateral movement, command-and-control and exfiltration are named as the next links in the chain where weapon's [federation](topic:mcp-federation) and composition would sit. The output is a coverage list keyed to techniques, built from what the run observably did [@t1083].
+**Coverage as a measure.** Virkud et al. studied four sets of detection rules annotated with ATT&CK, three commercial and one written by a community. They concluded that many techniques cannot be realised as detection rules, and that covering a technique in two products does not consistently mean covering the same threats [@virkud]. Their object is the rule set. Ours is the exercise, where the same ambiguity enters one step earlier.
+
+**Use of the framework.** Al-Sada et al. reviewed more than fifty research contributions built on ATT&CK and classified them by use case and method [@attack-survey]. The breadth of uses explains why one coloured cell can carry several meanings.
+
+**From events to stages.** HOLMES correlates suspicious information flows and summarises them as a high-level graph of the attacker's actions [@holmes]. There the link from an event to a stage is computed from recorded data. In an exercise report it is usually a judgement made by a person, so it can be wrong in ways that should be measured.
+
+**Agreement.** Cohen's coefficient compares the agreement of two raters with the agreement expected by chance [@kappa]. We use it to test the mapping step.
 '''
 cs = '''
-Běh přeložíte do pokrytí na úrovni technik podél řetězce: [discovery](topic:read-only-discovery) ze souborových zdrojů se mapuje na T1083 a tam, kde se [scoped recon](topic:scoped-recon) dotkne sítě, na T1046; volání [pipeline](topic:rhai-pipelines) a cesta exec se mapují na execution pod T1059; index schopností, který čte recepty workspace, je průzkum inventáře softwaru a nástrojů ve smyslu T1518. Laterální pohyb, command-and-control a exfiltrace jsou pojmenované jako další články řetězce, kam by [federace](topic:mcp-federation) a kompozice weaponu patřily. Výstupem je seznam pokrytí klíčovaný podle technik, sestavený z toho, co běh pozorovatelně udělal [@t1083].
+**Pokrytí jako míra.** Virkud a kol. zkoumali čtyři sady detekčních pravidel označených podle ATT&CK, tři komerční a jednu komunitní. Došli k závěru, že mnoho technik nelze jako detekční pravidlo uskutečnit a že pokrytí téže techniky ve dvou produktech neznamená vždy pokrytí týchž hrozeb [@virkud]. Jejich předmětem je sada pravidel. Naším je cvičení, do kterého stejná nejasnost vstupuje o krok dřív.
+
+**Využití rámce.** Al-Sada a kol. prošli přes padesát výzkumných prací postavených na ATT&CK a roztřídili je podle účelu a metody [@attack-survey]. Tak široké použití vysvětluje, proč může jedno vybarvené pole nést několik významů.
+
+**Od událostí k fázím.** HOLMES hledá souvislosti mezi podezřelými toky informací a shrnuje je do přehledného grafu útočníkových akcí [@holmes]. Vazba události na fázi se tam počítá ze zaznamenaných dat. Ve zprávě ze cvičení ji obvykle určuje člověk úsudkem, takže se může mýlit způsobem, který je třeba měřit.
+
+**Shoda.** Cohenův koeficient porovnává shodu dvou hodnotitelů se shodou, kterou by dala náhoda [@kappa]. Používáme ho ke zkoušce samotného mapování.
+'''
+
+[[sections]]
+id = "states"
+role = "model"
+title = { en = "Four states of a technique", cs = "Čtyři stavy techniky" }
+formula = "N ⊇ P ⊇ R ⊇ A ,     ρ₁ = |P| / |N| ,   ρ₂ = |R| / |P| ,   ρ₃ = |A| / |P|"
+[sections.text]
+en = '''
+Let *N* be the set of techniques named on the map. A technique belongs to *P* if the exercise performed it, to *R* if a sensor recorded an event that can be tied to that action, and to *A* if a detection rule reported it. [tab:states] lists the evidence each state requires.
+
+The sets are nested by definition, which gives the ratios of [eq:states]. The first measures how much of the map the exercise tested. The second and the third measure the defender, and both divide by *P*. A technique that was never performed says nothing about the sensors, whether or not an alert would have come.
+
+Two rules decide membership in *P*. A simulated action, such as a script that prints the command it would run, stays in *N*. An action counts for the technique whose published description matches its effect. The name of the tool or the intention of the operator does not decide it.
+'''
+cs = '''
+Ať *N* je množina technik, které mapa jmenuje. Technika patří do *P*, pokud ji cvičení provedlo, do *R*, pokud senzor zaznamenal událost, kterou lze s tou akcí spojit, a do *A*, pokud ji ohlásilo detekční pravidlo. Jaký důkaz který stav vyžaduje, uvádí [tab:states].
+
+Množiny jsou do sebe vnořené přímo z definice a z toho plynou poměry v [eq:states]. První měří, jakou část mapy cvičení vyzkoušelo. Druhý a třetí měří obránce a oba se dělí počtem *P*. Technika, kterou nikdo neprovedl, o senzorech nevypovídá nic, ať by se poplach ozval, nebo ne.
+
+O příslušnosti k *P* rozhodují dvě pravidla. Simulovaná akce, třeba skript, který jen vypíše příkaz, jejž by spustil, zůstává v *N*. Akce se počítá k té technice, jejíž zveřejněný popis odpovídá jejímu účinku. Jméno nástroje ani záměr obsluhy o tom nerozhodují.
+'''
+[sections.table]
+caption = { en = "States of a technique and the evidence each requires", cs = "Stavy techniky a důkaz, který každý vyžaduje" }
+[sections.table.body]
+en = '''
+| State | Required evidence | What it does not show |
+|---|---|---|
+| Named | the technique appears in the plan or the report | that anything happened |
+| Performed | the action, its time and its effect | that anyone could see it |
+| Recorded | an event from a sensor, tied to the action | that anyone was told |
+| Alerted on | the output of a rule, tied to the event | that the rule is quiet on honest work |
+'''
+cs = '''
+| Stav | Potřebný důkaz | Co ještě neukazuje |
+|---|---|---|
+| Pojmenovaná | technika je v plánu nebo ve zprávě | že se něco stalo |
+| Provedená | akce, její čas a účinek | že ji někdo mohl vidět |
+| Zaznamenaná | událost ze senzoru spojená s akcí | že se to někdo dozvěděl |
+| Ohlášená | výstup pravidla spojený s událostí | že pravidlo mlčí při poctivé práci |
+'''
+
+[[sections]]
+id = "method"
+role = "method"
+title = { en = "Mapping procedure", cs = "Postup mapování" }
+[sections.text]
+en = '''
+[fig:method] shows the order of work. It starts from actions and reaches techniques last, so that no cell is filled before something is known to have happened.
+
+1. **Action list.** Write down each action of the exercise with its time and effect. For weapon the calls come from the [audit log](topic:audit-log). Actions the log omits, such as [discovery](topic:read-only-discovery), are taken from the script of the exercise.
+2. **Two raters.** Two people assign techniques to the actions independently, with the ATT&CK page open, and note the sentence they relied on.
+3. **Agreement.** Compute Cohen's coefficient, then discuss the differences. Pairs that stay unresolved are reported as disputed and are not counted.
+4. **Records.** For each performed action, look for the event in each sensor. Name the sensor. "Recorded" without a source cannot be checked.
+5. **Alerts.** Run the rules over the recorded events and note which of them fired, and on what.
+6. **Report.** Publish the four counts, the three ratios and the list of disputed pairs. Add the procedure beside each technique, that is, how it was performed. The design document asks for the same: a technique can be carried out in many ways, and a mapper should be able to say which of them are covered [@attack-design].
+'''
+cs = '''
+Pořadí práce ukazuje [fig:method]. Začíná se u akcí a k technikám se dojde až nakonec, aby se žádné pole nevyplnilo dřív, než je jisté, že se něco stalo.
+
+1. **Seznam akcí.** Každou akci cvičení zapíšeme s časem a účinkem. U weaponu pocházejí volání z [auditního logu](topic:audit-log). Akce, které log vynechává, třeba [zjišťování schopností](topic:read-only-discovery), bereme ze scénáře cvičení.
+2. **Dva hodnotitelé.** Dva lidé přiřadí akcím techniky nezávisle na sobě, s otevřenou stránkou ATT&CK, a poznamenají si větu, o kterou se opřeli.
+3. **Shoda.** Spočítáme Cohenův koeficient a pak rozdíly probereme. Dvojice, které se nevyřeší, uvedeme jako sporné a nepočítáme je.
+4. **Záznamy.** Pro každou provedenou akci hledáme událost v každém senzoru. Senzor jmenujeme. „Zaznamenaná“ bez uvedení zdroje se nedá ověřit.
+5. **Poplachy.** Nad zaznamenanými událostmi spustíme pravidla a zapíšeme, která se ozvala a na co.
+6. **Zpráva.** Zveřejníme čtyři počty, tři poměry a seznam sporných dvojic. Ke každé technice připíšeme, jakým způsobem byla provedena. Totéž žádá popis návrhu ATT&CK: techniku lze provést mnoha způsoby a kdo mapuje, má umět říct, které z nich jsou pokryté [@attack-design].
+'''
+[sections.figure]
+caption = { en = "Order of the mapping, from actions to ratios", cs = "Pořadí mapování od akcí k poměrům" }
+nodes = [
+  { id = "exercise", kind = "offense", label = { en = "Exercise", cs = "Cvičení" } },
+  { id = "actions", kind = "core", label = { en = "Action list", cs = "Seznam akcí" } },
+  { id = "first", kind = "peer", label = { en = "First rater", cs = "První hodnotitel" } },
+  { id = "second", kind = "peer", label = { en = "Second rater", cs = "Druhý hodnotitel" } },
+  { id = "agree", kind = "core", label = { en = "Agreement", cs = "Shoda" } },
+  { id = "disputed", kind = "surface", label = { en = "Disputed pairs", cs = "Sporné dvojice" } },
+  { id = "records", kind = "defense", label = { en = "Sensor records", cs = "Záznamy senzorů" } },
+  { id = "alerts", kind = "defense", label = { en = "Rule output", cs = "Výstup pravidel" } },
+  { id = "report", kind = "core", label = { en = "Counts and ratios", cs = "Počty a poměry" } },
+]
+edges = [
+  ["exercise", "actions", "offense"],
+  ["actions", "first", "peer"],
+  ["actions", "second", "peer"],
+  ["first", "agree", "default"],
+  ["second", "agree", "default"],
+  ["agree", "disputed", "surface"],
+  ["agree", "records", "default"],
+  ["records", "alerts", "defense"],
+  ["alerts", "report", "default"],
+  ["disputed", "report", "surface"],
+]
+
+[[sections]]
+id = "recount"
+role = "evaluation"
+title = { en = "Recounting our own map", cs = "Přepočet naší vlastní mapy" }
+[sections.text]
+en = '''
+Section 7.1 of the [working paper](src:PAPER.md) maps weapon to ATT&CK. Its table has seven rows and names eight techniques. We ran the [demonstration](src:demo/e2e.sh) at this revision and placed each technique in the highest state its evidence allows. The only sensor was weapon's audit log.
+
+[tab:recount] gives the result. Reading the workspace matches file and directory discovery [@t1083], and invoking recipes matches execution through an interpreter [@t1059]. These two are performed. Software discovery is described as listing the software installed on a system [@t1518]; the run listed recipes and scripts in one folder. We consider that pair disputed.
+
+The remaining five fall out for different reasons. The lab's remote access script [prints a sentence](src:demo/gen-lab.sh) and opens no connection, so remote services [@t1021] were simulated. The demonstration works from the command line, so there was no channel to control and nothing left over one. No processes were listed. The last row, execution by trusted tools, describes the same action as T1059 and would count it twice. T1218 covers signed system binaries of the kind the LOLBAS project collects [@lolbas], and `just` is not one.
+
+Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reports a missing test: the demonstration has no step that evaluates a rule.
+'''
+cs = '''
+Kapitola 7.1 [pracovního článku](src:PAPER.md) mapuje weapon na ATT&CK. Její tabulka má sedm řádků a jmenuje osm technik. Spustili jsme [ukázku](src:demo/e2e.sh) v této revizi a každou techniku zařadili do nejvyššího stavu, který její důkazy dovolují. Jediným senzorem byl auditní log weaponu.
+
+Výsledek je v [tab:recount]. Čtení pracovního prostoru odpovídá zjišťování souborů a adresářů [@t1083] a spouštění receptů odpovídá vykonávání přes interpret [@t1059]. Tyto dvě techniky jsou provedené. Zjišťování softwaru je popsáno jako výpis softwaru nainstalovaného v systému [@t1518], kdežto běh vypsal recepty a skripty z jedné složky. Tuto dvojici považujeme za spornou.
+
+Zbylých pět vypadlo z různých důvodů. Skript pro vzdálený přístup v laboratoři [vypíše větu](src:demo/gen-lab.sh) a žádné spojení neotevře, vzdálené služby [@t1021] byly tedy jen simulované. Ukázka pracuje z příkazové řádky, takže neexistoval řídicí kanál a nic jím neodešlo. Procesy nikdo nevypisoval. Poslední řádek, vykonávání důvěryhodnými nástroji, popisuje tutéž akci jako T1059 a počítal by ji dvakrát. T1218 se týká podepsaných systémových programů, jaké sbírá projekt LOLBAS [@lolbas], a `just` mezi ně nepatří.
+
+Počítáme-li spornou techniku jen jako pojmenovanou, je ρ₁ rovno 2/8, ρ₂ je 1/2 a ρ₃ je 0/2. Nula tu hlásí chybějící zkoušku: ukázka nemá krok, který by nějaké pravidlo vyhodnotil.
+'''
+[sections.table]
+caption = { en = "The eight techniques of the published map after one recorded run", cs = "Osm technik zveřejněné mapy po jednom zaznamenaném běhu" }
+[sections.table.body]
+en = '''
+| Technique | What the run did | Lines in the log | State |
+|---|---|---:|---|
+| `T1083` files and directories | read the workspace | 0 | performed |
+| `T1059` interpreter | ran 4 recipes and scripts | 4 | recorded |
+| `T1518` installed software | listed recipes and scripts | 0 | disputed |
+| `T1057` processes | did not list any | 0 | named |
+| `T1021` remote services | printed a message | 1 | named, simulated |
+| `T1071` application protocol | used the command line | 0 | named |
+| `T1218` trusted tools | same action as T1059 | 4 | named, duplicate |
+| `T1041` exfiltration | sent nothing | 0 | named |
+'''
+cs = '''
+| Technika | Co běh udělal | Řádků v logu | Stav |
+|---|---|---:|---|
+| `T1083` soubory a adresáře | přečetl pracovní prostor | 0 | provedená |
+| `T1059` interpret | spustil 4 recepty a skripty | 4 | zaznamenaná |
+| `T1518` nainstalovaný software | vypsal recepty a skripty | 0 | sporná |
+| `T1057` procesy | žádné nevypsal | 0 | pojmenovaná |
+| `T1021` vzdálené služby | vypsal zprávu | 1 | pojmenovaná, simulovaná |
+| `T1071` aplikační protokol | použil příkazovou řádku | 0 | pojmenovaná |
+| `T1218` důvěryhodné nástroje | tatáž akce jako T1059 | 4 | pojmenovaná, dvojí |
+| `T1041` vynášení dat | nic neodeslal | 0 | pojmenovaná |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "When a map should be rejected", cs = "Kdy mapu odmítnout" }
+[sections.text]
+en = '''
+[tab:measures] fixes four measures before the exercise. The agreement threshold of 0.6 is our choice and should be stated in the report.
+
+A constructed example shows how strict it is. Two raters judge the eight techniques of [tab:recount]. The first marks T1083 and T1059 as performed. The second adds T1518. They agree on seven of eight, chance alone would give 0.5625, and the coefficient is 0.71. If the second rater also counts the printed message as remote access, they agree on six of eight, chance gives 0.5, and the coefficient falls to 0.50. A single misunderstanding about simulation is enough to fail the map. With eight items the coefficient is coarse, so the list of disputed pairs says more than the number.
+'''
+cs = '''
+[tab:measures] určuje čtyři míry ještě před cvičením. Práh shody 0,6 je naše volba a zpráva ho má uvést.
+
+Jak je přísný, ukáže sestavený příklad. Dva hodnotitelé posuzují osm technik z [tab:recount]. První označí za provedené T1083 a T1059. Druhý přidá T1518. Shodnou se v sedmi případech z osmi, samotná náhoda by dala 0,5625 a koeficient vyjde 0,71. Započítá-li druhý hodnotitel vypsanou zprávu i jako vzdálený přístup, shodnou se v šesti z osmi, náhoda dává 0,5 a koeficient klesne na 0,50. K odmítnutí mapy tak stačí jediné nedorozumění o tom, co je simulace. Při osmi položkách je koeficient hrubý, takže seznam sporných dvojic řekne víc než samo číslo.
+'''
+[sections.table]
+caption = { en = "Measures fixed before the exercise, with their failure conditions", cs = "Míry určené před cvičením a jejich podmínky selhání" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The map is rejected when |
+|---|---|---|
+| Agreement | Cohen's coefficient of two raters | it is below 0.6 |
+| Traceability | cells with a linked action / filled cells | any filled cell has no action |
+| Independence | actions counted once / actions counted | one action fills two cells without a reason |
+| Test depth | performed techniques with a rule evaluated / performed | the share is zero and the report speaks of detection |
+'''
+cs = '''
+| Míra | Definice | Mapa se odmítne, když |
+|---|---|---|
+| Shoda | Cohenův koeficient dvou hodnotitelů | je pod 0,6 |
+| Doložitelnost | pole s odkazem na akci / vyplněná pole | některé vyplněné pole nemá akci |
+| Nezávislost | akce počítané jednou / všechny počítané akce | jedna akce bez důvodu plní dvě pole |
+| Hloubka zkoušky | provedené techniky s vyhodnoceným pravidlem / provedené | podíl je nula a zpráva mluví o detekci |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**A smaller map is easier to act on.** Our recount leaves two performed techniques and points at one concrete gap: discovery is performed and absent from the log. The original seven rows did not show it. The table in the working paper remains valid as a threat model, which is a statement about what could happen. It should not be read as the result of an exercise.
+
+**Named techniques keep a purpose.** They are the plan for the next exercise. Network discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [writes the intent to the log first](src:crates/weapon-core/src/remote.rs), so that technique could reach the recorded state in a lab that includes a scanner.
+
+**Threats to validity.** We rated our own map, once, without a second person, so the recount breaks the second step of its own procedure. A reader can repeat it from [tab:recount] and may disagree about T1518. The log is only one sensor; host telemetry would probably record more of the run, and ρ₂ would rise. The technique level hides differences between procedures: recording four recipe calls says little about other ways of running a command. Lastly, ATT&CK changes between versions, so a report should name the version it used.
+'''
+cs = '''
+**S menší mapou se lépe pracuje.** Po přepočtu zbyly dvě provedené techniky a jedna konkrétní mezera: zjišťování se provede a v logu není. Z původních sedmi řádků to vidět nebylo. Tabulka v pracovním článku dál platí jako model hrozeb, tedy jako výrok o tom, co by se mohlo stát. Jako výsledek cvičení se číst nemá.
+
+**Pojmenované techniky mají svůj účel.** Jsou plánem dalšího cvičení. Příkladem je zjišťování síťových služeb [@t1046]: weapon umí přes sousední skener spustit [sken v rozsahu](topic:scoped-recon) a [záměr nejdřív zapíše do logu](src:crates/weapon-core/src/remote.rs), takže v laboratoři se skenerem by technika mohla dosáhnout stavu zaznamenaná.
+
+**Co ohrožuje platnost.** Hodnotili jsme vlastní mapu, jednou a bez druhého člověka, takže přepočet porušuje druhý krok vlastního postupu. Čtenář ho může podle [tab:recount] zopakovat a u T1518 s námi nemusí souhlasit. Log je jen jeden senzor. Telemetrie stroje by z běhu nejspíš zaznamenala víc a ρ₂ by vzrostlo. Úroveň technik zakrývá rozdíly mezi způsoby provedení: záznam čtyř volání receptů vypovídá málo o jiných cestách, jak spustit příkaz. A konečně se ATT&CK mezi verzemi mění, takže zpráva má uvést, se kterou verzí pracovala.
 '''
 
 [boundary]
 en = '''
-weapon does the activity and the technique-level mapping; it does **not** carry out the full chain. Lateral movement, C2 and exfiltration are named as technique classes, not performed — weapon does the discovery and can drive a scoped scan, but it does not itself take those post-exploitation steps, so the lateral link is drawn on the map, not walked. The map is deliberately technique-level and omits evasion tradecraft — it tells a defender which classes to cover, not how to slip past them. It is the paper's content and the demo's step, not a shipped ATT&CK-tagged rule pack, and it reads an [audit log](topic:audit-log) that is not fail-closed (finding F5). Authorized systems only; the living-off-the-land framing is a defender's map, deliberately short of a how-to [@lolbas].
+The status of this case is *partial*. weapon performs actions and logs its calls. It does not assign techniques, rate agreement or evaluate detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository carry no ATT&CK labels that a program could read.
+
+The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log leaves out refused calls (finding F5 of the working paper), so an attempt that weapon stopped cannot be counted from it. Exercises belong on systems whose owner has agreed to them.
 '''
 cs = '''
-weapon dělá aktivitu a mapování na úrovni technik; **neprovádí** celý řetězec. Laterální pohyb, C2 a exfiltrace jsou pojmenované jako třídy technik, ne provedené — weapon dělá discovery a umí řídit scoped sken, ale sám tyto kroky po exploitaci nepodniká, takže laterální článek je na mapě nakreslený, ne prošlapaný. Mapa je záměrně na úrovni technik a vynechává evasion tradecraft — řekne obránci, které třídy pokrýt, ne jak kolem nich proklouznout. Je to obsah paperu a krok dema, ne dodaný balík pravidel otagovaný ATT&CK, a čte [auditní log](topic:audit-log), který není fail-closed (nález F5). Pouze autorizované systémy; rámec living-off-the-land je obráncova mapa, záměrně bez návodu [@lolbas].
+Stav tohoto případu je *zčásti*. weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a detekční pravidla nevyhodnocuje, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři nenesou žádná označení ATT&CK, která by uměl přečíst program.
+
+Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu chybějí odmítnutá volání (nález F5 pracovního článku), takže pokus, který weapon zastavil, z něj spočítat nelze. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A coverage question needs a shared vocabulary, and ATT&CK is the one most detection programs already use. This page maps what a weapon run observably does onto techniques, so a defender can turn an exercise into a checkable coverage list. It walks the chain from discovery through execution to the lateral, C2 and exfiltration links, and it is careful about which links weapon performs and which it only names. The map stays at technique level on purpose: it is a defender's inventory of what to watch for, not a recipe for evading controls, and it leaves evasion tradecraft out. Coverage you can name is coverage you can fix; a gap you cannot name waits for an incident to name it.
-'''
-cs = '''
-Otázka pokrytí potřebuje sdílený slovník a ATT&CK je ten, který většina detekčních programů už používá. Tato stránka mapuje to, co běh weaponu pozorovatelně dělá, na techniky, aby obránce mohl proměnit cvičení v kontrolovatelný seznam pokrytí. Prochází řetězec od discovery přes execution po články laterálního pohybu, C2 a exfiltrace a je pečlivá v tom, které články weapon provádí a které jen pojmenuje. Mapa zůstává záměrně na úrovni technik: je to obráncův inventář toho, co hlídat, ne recept na obcházení opatření, a evasion tradecraft vynechává. Pokrytí, které umíte pojmenovat, je pokrytí, které umíte opravit; mezera, kterou pojmenovat neumíte, čeká, až ji pojmenuje incident.
-'''
+A technique on a map is a claim, and four different claims are in common use. Separating them changed our own result from eight filled cells to two performed techniques, one record and no alert. None of these numbers is wrong. Each answers a different question, and only the ratios over performed techniques speak about the defender.
 
-[[sections]]
-id = "the-chain"
-title = { en = "The chain weapon can walk", cs = "Řetězec, který weapon projde" }
-[sections.text]
-en = '''
-Start at the techniques the run demonstrably exercises. Reading a workspace's files to enumerate capabilities is file and directory discovery, T1083, and enumerating the installed recipes and binaries is software discovery in the sense of T1518 [@t1518]. Where a scan reaches the network, it is network service discovery, T1046 [@t1046]. Invoking a found recipe or running the exec path is execution through a command interpreter, T1059 [@t1059]. These are not analogies; they are what the [recon pipeline](src:demo/pipelines/recon.rhai) does when it counts the surface and records it. Mapping each observed action to its technique gives a defender the first, best-evidenced half of the chain, built from facts the run leaves behind rather than from a threat model on a slide.
+The next step is to add the missing part to the demonstration: a detection rule evaluated over the recorded run, and a second rater who has not read this paper.
 '''
 cs = '''
-Začněte u technik, které běh prokazatelně vykonává. Čtení souborů workspace k výčtu schopností je discovery souborů a adresářů, T1083, a výčet nainstalovaných receptů a binárek je discovery softwaru ve smyslu T1518 [@t1518]. Tam, kde sken dosáhne sítě, jde o discovery síťových služeb, T1046 [@t1046]. Volání nalezeného receptu nebo spuštění cesty exec je execution přes interpret příkazů, T1059 [@t1059]. Nejsou to analogie; je to to, co [recon pipeline](src:demo/pipelines/recon.rhai) dělá, když spočítá povrch a zaznamená ho. Mapování každé pozorované akce na její techniku dá obránci první, nejlépe doloženou polovinu řetězce, sestavenou z faktů, které běh zanechá, ne z threat modelu na slidu.
-'''
+Technika na mapě je tvrzení a běžně se používají čtyři různá. Když jsme je oddělili, změnil se náš vlastní výsledek z osmi vyplněných polí na dvě provedené techniky, jeden záznam a žádný poplach. Žádné z těch čísel není chybné. Každé odpovídá na jinou otázku a o obránci vypovídají jen poměry počítané z provedených technik.
 
-[[sections]]
-id = "living-off-the-land"
-title = { en = "Living off the land, at technique level", cs = "Living off the land, na úrovni technik" }
-[sections.text]
-en = '''
-The defense-evasion story here is one technique class, stated plainly: an agent that uses the workspace's own trusted recipes and binaries leaves no new file to match, the living-off-the-land pattern defenders know from signed system tools [@lolbas]. The [pivot map](src:demo/pipelines/pivot-map.rhai) in the repository shows composition across discovered capabilities — the shape of how one reached capability leads to the next. We name the technique class so you know to cover it, and we stop there. How to make such abuse harder to notice is evasion tradecraft, and this map omits it on purpose: the goal is to raise the defender's coverage, not to hand anyone a quieter way in [@gtfobins].
-'''
-cs = '''
-Příběh defense-evasion je tu jedna třída technik, řečená jasně: agent, který používá vlastní důvěryhodné recepty a binárky workspace, nezanechá žádný nový soubor k rozpoznání, vzor living-off-the-land, který obránci znají z podepsaných systémových nástrojů [@lolbas]. [Pivot map](src:demo/pipelines/pivot-map.rhai) v repozitáři ukazuje kompozici napříč objevenými schopnostmi — tvar toho, jak jedna dosažená schopnost vede k další. Třídu techniky pojmenujeme, abyste věděli, že ji máte pokrýt, a tam skončíme. Jak takové zneužití ztížit k všimnutí, je evasion tradecraft, a tato mapa ho záměrně vynechává: cílem je zvednout obráncovo pokrytí, ne komukoli podat tišší cestu dovnitř [@gtfobins].
-'''
-
-[[sections]]
-id = "what-the-map-is-for"
-title = { en = "What the map is for, and is not", cs = "K čemu mapa je a k čemu ne" }
-[sections.text]
-en = '''
-Read the map as a coverage inventory with honest edges. The discovery and execution links are performed and therefore best evidenced. The lateral, C2 and exfiltration links are named as the techniques that would follow, because weapon performs the discovery and can drive a scoped scan [@masscan] but does not itself carry out lateral movement, C2 or exfiltration — the lateral step is drawn on the map, not driven on the wire. Keep the whole thing at technique level and resist filling cells with sub-technique tradecraft; the value to a defender is the question "which of these would we notice", and that question is answered by coverage, not by detail. The map is the paper's method and the demo's step, not a product that tags your alerts for you.
-'''
-cs = '''
-Čtěte mapu jako inventář pokrytí s poctivými okraji. Články discovery a execution jsou provedené, a tedy nejlépe doložené. Články laterálního pohybu, C2 a exfiltrace jsou pojmenované jako techniky, které by následovaly, protože weapon provádí discovery a umí řídit scoped sken [@masscan], ale sám neprovádí laterální pohyb, C2 ani exfiltraci — laterální krok je na mapě nakreslený, ne na drátě proveden. Držte celek na úrovni technik a odolejte plnění buněk tradecraftem dílčích technik; hodnotou pro obránce je otázka „kterého z nich bychom si všimli", a tu otázku zodpovídá pokrytí, ne detail. Mapa je metoda paperu a krok dema, ne produkt, který vám otaguje poplachy.
+Dalším krokem je doplnit do ukázky to, co chybí: detekční pravidlo vyhodnocené nad zaznamenaným během a druhého hodnotitele, který tento text nečetl.
 '''

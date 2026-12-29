@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{# One service: the problem, what the client brings and receives, the lawful basis, and where it
+   ends. Every text is rendered from i18n/services/ in both languages. #}
+{% block main %}{% set t = x.item %}{% set card = "panel p-6" %}{% set toc = "flex min-h-11 items-center text-fg-brand hover:underline py-1.5 leading-5" %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+  <article class="min-w-0">
+    <p class="mark">{{ d.services.one }}</p>
+    <h1 class="display text-4xl md:text-5xl">{{ t.title }}</h1>
+    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span class="inline-flex items-center rounded-base border border-default bg-neutral-secondary px-2 py-0.5 font-medium text-heading">{{ d.services.status_label }}: {{ d.status[t.status] }}</span>
+      <span>{{ t.minutes }} {{ d.topics.minutes }}</span>
+    </div>
+    <div class="prose prose-lg mt-4 max-w-3xl">{{ t.abstract | markdown | safe }}</div>
+    <section id="context" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.context }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.context | markdown | safe }}</div></section>
+    <div class="mt-10 grid gap-4 md:grid-cols-2">{% for b in ["supplies", "deliverable"] %}<section id="{{ b }}" class="{{ card }} scroll-mt-24"><h2 class="display text-2xl">{{ d.services[b] }}</h2><div class="prose mt-2">{{ t[b] | markdown | safe }}</div></section>{% endfor %}</div>
+    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ s.title }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ s.text | markdown | safe }}</div></section>{% endfor %}
+    <section id="basis" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.basis }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.basis | markdown | safe }}</div></section>
+    <section id="does-not-fit" class="{{ card }} mt-10 scroll-mt-24 border-s-4 border-danger-subtle"><h2 class="display text-2xl md:text-3xl">{{ d.services.does_not_fit }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.does_not_fit | markdown | safe }}</div></section>
+    {{<Contact c={d.services.contact} subject={t.title} />}}
+  </article>
+  <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
+    <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
+      {% for b in ["context", "supplies", "deliverable"] %}<li><a class="{{ toc }}" href="#{{ b }}">{{ d.services[b] }}</a></li>{% endfor %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
+      <li><a class="{{ toc }}" href="#basis">{{ d.services.basis }}</a></li>
+      <li><a class="{{ toc }}" href="#does-not-fit">{{ d.services.does_not_fit }}</a></li>
+      <li><a class="{{ toc }}" href="#contact">{{ d.services.contact.title }}</a></li>
+    </ul></nav>
+    {% if t.links | length > 0 %}<nav class="mt-6" aria-labelledby="applied"><h2 id="applied" class="font-semibold text-heading">{{ d.services.applied }}</h2><ul class="mt-1 border-s border-default ps-4">{% for u in t.links %}<li><a class="{{ toc }}" href="{{ u.url }}">{{ u.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  </aside>
+</div>
+<nav class="mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ d.services.title }}">
+  {% if x?.prev %}<a class="{{ card }} block hover:bg-neutral-secondary-medium" href="{{ x.prev.url }}" rel="prev"><span class="block text-sm">{{ d.services.prev }}</span><span class="font-semibold text-heading">{{ x.prev.title }}</span></a>{% endif %}
+  {% if x?.next %}<a class="{{ card }} block hover:bg-neutral-secondary-medium sm:col-start-2 sm:text-end" href="{{ x.next.url }}" rel="next"><span class="block text-sm">{{ d.services.next }}</span><span class="font-semibold text-heading">{{ x.next.title }}</span></a>{% endif %}
+</nav>
+{% endblock main %}

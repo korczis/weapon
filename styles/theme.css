@@ -120,6 +120,8 @@
 
 /* The parts every page is made of. A page writes no look of its own. */
 @utility panel { border: 1px solid var(--color-default); border-radius: var(--radius-base); background: var(--color-neutral-primary); }
+/* A panel that floats over the page: a menu. */
+@utility panel-medium { border: 1px solid var(--color-default-medium); border-radius: var(--radius-base); background: var(--color-neutral-primary); }
 @utility well { border: 1px solid var(--color-default); border-radius: var(--radius-base); background: var(--color-neutral-secondary-soft); }
 @utility mark { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; letter-spacing: 0.04em; color: var(--color-body); background: none; }
 @utility lit { color: var(--color-fg-brand); }

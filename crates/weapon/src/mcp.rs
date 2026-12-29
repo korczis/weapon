@@ -5,8 +5,8 @@
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::registry::Filter;
 use weapon_core::remote::Effect;
 
 use crate::app::AppState;
@@ -109,13 +109,14 @@ const READS: [&str; 5] = [
 ];
 
 pub(crate) fn tool_defs() -> Vec<Value> {
+    let kinds = CapabilityKind::WORDS.map(|(word, _)| word);
     let own = json!([
         { "name": "weapon_summary", "description": "Summary: capability counts and active modes",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_discover", "description": "Re-run discovery and return the new capability count",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_list", "description": "List capabilities, optionally filtered",
-          "inputSchema": { "type": "object", "properties": { "query": {"type":"string"}, "kind": {"type":"string"}, "tag": {"type":"string"} } } },
+          "inputSchema": { "type": "object", "properties": { "query": {"type":"string"}, "kind": {"type":"string","enum":kinds}, "tag": {"type":"string"} } } },
         { "name": "weapon_describe", "description": "Describe one capability by id",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
@@ -159,21 +160,21 @@ fn operation(tool: &str) -> Option<&'static str> {
 pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
     match name {
         "weapon_summary" => (pretty(&state.summary().await), false),
-        "weapon_discover" => {
-            let n = state.rediscover().await;
-            (json!({ "capabilities": n }).to_string(), false)
-        }
+        "weapon_discover" => match state.discover().await {
+            Ok(v) => (v.to_string(), false),
+            Err(e) => (e, true),
+        },
         "weapon_list" => {
-            let filter = Filter {
-                kind: None,
-                tag: args.get("tag").and_then(|v| v.as_str()).map(String::from),
-                query: args.get("query").and_then(|v| v.as_str()).map(String::from),
-            };
-            (pretty(&state.list_json(filter).await), false)
+            let asked = |key: &str| args.get(key).and_then(Value::as_str);
+            match state.list_json(asked).await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            }
         }
         "weapon_describe" => match state.describe_json(&str_arg(args, "id")).await {
-            Some(v) => (pretty(&v), false),
-            None => ("unknown capability".into(), true),
+            Ok(Some(v)) => (pretty(&v), false),
+            Ok(None) => ("unknown capability".into(), true),
+            Err(e) => (e, true),
         },
         "weapon_invoke" => {
             let id = str_arg(args, "id");
@@ -295,6 +296,36 @@ mod tests {
         assert!(text.contains("\"capabilities\""));
         let (_t, err2) = call_tool(&s, "weapon_list", &json!({"query":"serve","tag":"just"})).await;
         assert!(!err2);
+    }
+
+    #[tokio::test]
+    async fn a_list_is_filtered_by_kind_and_an_unknown_kind_is_refused() {
+        let s = state();
+        let (text, failed) = call_tool(&s, "weapon_list", &json!({ "kind": "script" })).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!((told.as_array().unwrap().len(), failed), (1, false));
+        assert_eq!(told[0]["name"], "say.sh");
+        let (text, failed) = call_tool(&s, "weapon_list", &json!({ "kind": "scripts" })).await;
+        assert!(failed && text.contains("unknown kind"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn introspect_off_closes_the_tools_that_show_what_there_is() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.modes.introspect = false;
+        let s = AppState::new(cfg);
+        for tool in ["weapon_discover", "weapon_list", "weapon_describe"] {
+            let (text, failed) = call_tool(&s, tool, &json!({ "id": "local-say-sh" })).await;
+            assert!(failed && text.contains("introspect"), "{tool}: {text}");
+        }
+    }
+
+    /// `just` runs a word too many as a second recipe, so weapon refuses the word.
+    #[tokio::test]
+    async fn an_argument_never_runs_a_second_recipe() {
+        let asked = json!({ "id": "local-proj-just-serve", "args": ["serve"] });
+        let (text, failed) = call_tool(&state(), "weapon_invoke", &asked).await;
+        assert!(failed && text.contains("at most 0 argument(s)"), "{text}");
     }
 
     #[tokio::test]

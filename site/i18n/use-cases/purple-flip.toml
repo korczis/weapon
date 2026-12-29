@@ -1,8 +1,5 @@
-# Use-case content. Grammar matches topics: every text is {en, cs};
-# cite references.toml by key; link a topic by its id.
-# Structured fields (category, audience, status, capabilities, applications)
-# are plain strings/lists the site type resolves. boundary is REQUIRED and
-# states plainly what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "detection"
 audience = "blue-team"
@@ -10,70 +7,311 @@ status = "partial"
 capabilities = []
 applications = ["purple-team-exercise", "security-research-teaching"]
 
-title = { en = "Run the attack and the catch as one exercise", cs = "Spustit útok i jeho zachycení jako jedno cvičení" }
-about = { en = "A purple-team exercise is honest only when the offensive move and the telemetry that catches it run back to back, on the same hosts, in one reproducible pass — and only when you keep the baseline that shows what the detection does to ordinary work.", cs = "Purple-team cvičení je poctivé, jen když se útočný krok a telemetrie, která ho zachytí, spustí hned za sebou, na týchž strojích, v jednom reprodukovatelném průchodu — a jen když udržíte baseline, který ukáže, co detekce dělá s běžnou prací." }
-
-[situation]
-en = '''
-A purple-team exercise drifts apart when the red move and the blue catch are run on different days, on different hosts, by different people reading different notes. The failure you guard against is a detection that is demonstrated against a script written to trip it and never against the honest work it will sit beside in production. You want the offensive pattern and the telemetry that catches it in one pass, and you want a baseline run of ordinary activity so you can see the false positives before they reach an analyst.
-'''
-cs = '''
-Purple-team cvičení se rozpadne, když se červený krok a modré zachycení spustí v různé dny, na různých strojích, různými lidmi čtoucími různé poznámky. Selhání, proti kterému se bráníte, je detekce předvedená proti skriptu napsanému tak, aby ji spustil, a nikdy proti poctivé práci, vedle které bude v produkci sedět. Chcete útočný vzor a telemetrii, která ho zachytí, v jednom průchodu a chcete baseline běh běžné aktivity, abyste viděli plané poplachy dřív, než dojdou k analytikovi.
-'''
-
-[outcome]
-en = '''
-You run the whole exercise as one script against the synthetic lab: a [Rhai pipeline](topic:rhai-pipelines) performs agent-style discovery and composition under [bounded automation](topic:bounded-automation), and the [detection step](topic:purple-team-detection) reads the signals it left. The flip is the lesson: the pipeline run lights up the parent-process signal because a server process started the tools, while a human typing [`just`](topic:command-line) in a terminal does not [@just]. Beside both you run a baseline of ordinary activity, so the exercise reports not only "the attack was caught" but "and here is what the rule did to honest work".
-'''
-cs = '''
-Celé cvičení spustíte jako jeden skript proti syntetické laboratoři: [pipeline v Rhai](topic:rhai-pipelines) provede discovery a kompozici ve stylu agenta pod [ohraničenou automatizací](topic:bounded-automation) a [detekční krok](topic:purple-team-detection) přečte signály, které zanechal. Ten obrat je poučením: běh pipeline rozsvítí signál rodičovského procesu, protože nástroje spustil proces serveru, kdežto člověk píšící [`just`](topic:command-line) v terminálu ne [@just]. Vedle obojího spustíte baseline běžné aktivity, takže cvičení neohlásí jen „útok byl zachycen", ale i „a tohle pravidlo udělalo s poctivou prací".
-'''
-
-[boundary]
-en = '''
-weapon does the offensive run and emits the telemetry; it is the red tooling and the source of the signals, run against a lab it owns. It does **not** contain, remediate or acquire evidence — the flip ends at "the move was visible", not at "the move was stopped". The detection half is the demo's step and a method, not a shipped SIEM pack, and it reads the [audit log](topic:audit-log), which is not fail-closed: a refused attempt leaves no line (finding F5). The parent-process signal matches honest build tools too, so the baseline is not optional garnish — it is how you learn the rule's cost before it costs an analyst. Authorized synthetic lab only.
-'''
-cs = '''
-weapon provede útočný běh a vydá telemetrii; je červeným nástrojem a zdrojem signálů, spuštěný proti laboratoři, kterou vlastní. **Nezadržuje**, nenápravuje ani nezískává důkazy — obrat končí u „krok byl vidět", ne u „krok byl zastaven". Detekční polovina je krok dema a metoda, ne dodaný SIEM balík, a čte [auditní log](topic:audit-log), který není fail-closed: odmítnutý pokus nezanechá řádek (nález F5). Signál rodičovského procesu vyhoví i poctivým sestavovacím nástrojům, takže baseline není volitelná ozdoba — je to způsob, jak poznáte cenu pravidla dřív, než bude stát analytika. Pouze autorizovaná syntetická laboratoř.
-'''
+title = { en = "A paired purple-team experiment on the parent process", cs = "Párový pokus purple teamu s rodičovským procesem" }
+about = { en = "One recipe started in fifteen ways shows what a parent-process rule really separates, and how much ordinary work must be measured before it is trusted.", cs = "Jeden recept spuštěný patnácti způsoby ukazuje, co pravidlo o rodičovském procesu opravdu rozlišuje a kolik běžné práce změřit, než mu uvěříme." }
+keywords = { en = "purple team, parent process, controlled experiment, false positives, zero numerators", cs = "purple team, rodičovský proces, řízený pokus, plané poplachy, nulový počet případů" }
 
 [abstract]
 en = '''
-The credibility of a purple-team exercise comes from running both halves against the same reality. This page describes the back-to-back pass the demo ships: an offensive pipeline run, the detection that reads what it left, and a baseline of ordinary work in the same lab. The single sharpest result is the flip — a pipeline execution trips the parent-process detection that a hand-typed `just` invocation does not, because the discriminator is the caller, not the command. The exercise is written to be honest about its own cost: it does not claim the move was stopped, only that it was visible, and it reports the false positives the baseline turned up rather than hiding them.
+A purple-team demonstration usually shows an attack and the alert it raises. That proves the rule can fire. It does not show what the rule responds to. This paper describes a paired design: the same recipe is started in several ways, only the way of starting changes, and the ordinary ways are kept beside the suspicious ones. We ran fifteen conditions, twenty starts each, on one machine. A rule that lists suspicious parent names, taken from the Linux probe in this repository, reported all five conditions that went through weapon and also five of the ten that did not. Requiring the absence of a terminal removed three of those five false matches and two of the five true ones. The parent identifies the program that made the call. It says nothing about intent. We state how many ordinary starts must pass without an alert before a low false alarm rate may be claimed, and why the probe may miss calls made through weapon's servers on Linux.
 '''
 cs = '''
-Důvěryhodnost purple-team cvičení pochází z toho, že se obě poloviny spustí proti téže realitě. Tato stránka popisuje průchod hned za sebou, který dema dodává: útočný běh pipeline, detekci, která přečte, co zanechal, a baseline běžné práce v téže laboratoři. Nejostřejším výsledkem je obrat — vykonání pipeline spustí detekci rodičovského procesu, kterou ručně napsané volání `just` nespustí, protože rozlišovačem je volající, ne příkaz. Cvičení je napsané tak, aby bylo poctivé ke své vlastní ceně: netvrdí, že krok byl zastaven, jen že byl vidět, a hlásí plané poplachy, které baseline vynesl, místo aby je schovalo.
+Ukázka purple teamu obvykle předvede útok a poplach, který vyvolal. Tím dokáže, že se pravidlo umí ozvat. Neukáže, na co reaguje. Text popisuje párové uspořádání: tentýž recept se spustí několika způsoby, mění se jen způsob spuštění a vedle podezřelých zůstávají i běžné. Na jednom stroji jsme vyzkoušeli patnáct podmínek, každou dvacetkrát. Pravidlo se seznamem podezřelých jmen rodiče, převzaté ze sondy pro Linux v tomto repozitáři, ohlásilo všech pět podmínek, které šly přes weapon, a také pět z deseti, které přes něj nešly. Požadavek, aby chyběl terminál, odstranil tři z těchto pěti planých shod a dvě z pěti pravých. Rodič určuje program, který volání provedl. O úmyslu neříká nic. Uvádíme, kolik běžných spuštění musí projít bez poplachu, než se smí tvrdit, že planých je málo, a proč může sonda na Linuxu přehlédnout volání přes servery weaponu.
+'''
+
+[question]
+en = '''
+When the same command is started by a person, by ordinary automation and by an agent's tool server, does its parent process tell them apart, and what must an exercise keep constant to show that?
+'''
+cs = '''
+Pozná se podle rodičovského procesu, zda tentýž příkaz spustil člověk, běžná automatizace, nebo server, který slouží agentovi? A co musí cvičení udržet beze změny, aby to ukázalo?
+'''
+
+[[contributions]]
+en = "A paired design that varies the caller and holds the command, the files and the host constant ([fig:design])."
+cs = "Párové uspořádání, které mění volajícího a příkaz, soubory i stroj ponechává stejné ([fig:design])."
+[[contributions]]
+en = "Measurements of fifteen ways to start one recipe, with the verdict of three simple rules on each ([tab:results])."
+cs = "Měření patnácti způsobů, jak spustit jeden recept, s verdiktem tří jednoduchých pravidel u každého ([tab:results])."
+[[contributions]]
+en = "The number of quiet ordinary starts that a claim about false alarms requires ([eq:baseline], [tab:baseline])."
+cs = "Počet tichých běžných spuštění, který vyžaduje tvrzení o planých poplaších ([eq:baseline], [tab:baseline])."
+
+[evidence]
+en = '''
+A small experiment run on 27 December 2026 on one computer with macOS 26.5.1 and `just` 1.59.0, with weapon built from the revision named above; the [script that repeats it](src:docs/experiments/parent-process/README.md); the source code of weapon and its probes; and published work. The scripted client stands in for an agent, and no language model took part. The Linux probe itself was not executed.
+'''
+cs = '''
+Malý pokus provedený 27. prosince 2026 na jednom počítači s macOS 26.5.1 a `just` 1.59.0, s weaponem sestaveným z revize uvedené výše, dále [skript, který ho zopakuje](src:docs/experiments/parent-process/README.md), zdrojový kód weaponu a jeho sond a publikované práce. Agenta zastupuje naprogramovaný klient, žádný jazykový model se neúčastnil. Samotnou sondu pro Linux jsme nespouštěli.
+'''
+
+[situation]
+en = '''
+The attacking half of a purple team uses the recipes that a workspace already contains, which ATT&CK files under execution through an interpreter [@t1059]. The defending half has to notice. Since the programs are legitimate, attention moves to who started them, and the [working paper](src:PAPER.md) of this repository calls an unusual parent process the most valuable single signal.
+
+It is easy to stage a convincing demonstration of this. An operator types `just` in a terminal and nothing happens. A server starts the same recipe and an alert appears. The audience sees a contrast and concludes that the rule separates people from agents.
+
+The conclusion does not follow. Two cases differ in many respects at once: the parent, the terminal, the time and the person. The demonstration also leaves out everything that starts recipes in ordinary work, such as hooks, build tools and editor tasks. This paper treats the contrast as a hypothesis and asks what design would test it. The design is small enough to repeat in an afternoon, and its result changed our own reading of the signal.
+'''
+cs = '''
+Útočná polovina purple teamu používá recepty, které už v pracovním prostoru jsou. ATT&CK to řadí k vykonávání přes interpret [@t1059]. Obranná polovina si toho má všimnout. Programy jsou oprávněné, a tak se pozornost přesouvá k tomu, kdo je spustil. [Pracovní článek](src:PAPER.md) v tomto repozitáři označuje neobvyklý rodičovský proces za nejcennější jednotlivý signál.
+
+Přesvědčivou ukázku je snadné sehrát. Člověk napíše v terminálu `just` a nestane se nic. Server spustí tentýž recept a objeví se poplach. Publikum vidí protiklad a usoudí, že pravidlo odlišuje lidi od agentů.
+
+Ten závěr z ukázky neplyne. Oba případy se liší hned v několika věcech: v rodiči, terminálu, čase i osobě. Ukázka také vynechává všechno, co recepty spouští při běžné práci, tedy háčky, sestavovací nástroje a úlohy editoru. Text bere protiklad jako hypotézu a ptá se, jaké uspořádání by ji prověřilo. Pokus je tak malý, že se dá zopakovat za odpoledne, a jeho výsledek změnil i naše vlastní čtení toho signálu.
 '''
 
 [[sections]]
-id = "one-run"
-title = { en = "One run, both sides", cs = "Jeden běh, obě strany" }
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
 [sections.text]
 en = '''
-The exercise is a single pass over a disposable lab, so red and blue see the same hosts in the same state. The [end-to-end script](src:demo/e2e.sh) materializes the lab, runs an agent-style [recon pipeline](src:demo/pipelines/recon.rhai) that counts the capability surface and records it, and then runs the detection over the signals that pass left behind. Running it as one script removes the usual drift: there is no gap in which the environment changed between the attack and the hunt, and anyone can re-run the identical sequence. The automation that drives it is bounded on purpose — a depth and a window cap keep the composition finite [@just] — so the offensive half is a model you can reason about, not an open-ended agent.
+**Automated opponents.** Applebaum et al. built an automated planner that emulates a red team after the initial compromise, so that a network can be tested repeatedly [@red-emulation]. Repetition is what our design needs as well, on a far smaller scale: one action, many callers.
+
+**Laboratories.** Yamin et al. reviewed cyber ranges and security testbeds, their scenarios, functions and tools [@ranges]. Closest to our aim is PurpleLab, which froze its detection rules and then tried them on attacks and benign controls it had held out. Of four held-out attacks one was fully detected, and of four benign controls one raised an incorrect alert [@purplelab]. Rules tuned on a scenario look better on that scenario. We keep benign controls in the experiment from the start.
+
+**The cost of alarms.** Axelsson showed why a small false alarm rate can still bury the real alerts when attacks are rare [@axelsson]. Alahmadi et al. found that practitioners attribute most of their false alarms to benign triggers, that is, to legitimate behaviour that matches the rule [@soc-alarms]. A build tool that starts a shell is exactly such a trigger.
 '''
 cs = '''
-Cvičení je jediný průchod přes jednorázovou laboratoř, takže červení i modří vidí tytéž stroje ve stejném stavu. [End-to-end skript](src:demo/e2e.sh) zhmotní laboratoř, spustí [recon pipeline](src:demo/pipelines/recon.rhai) ve stylu agenta, který spočítá povrch schopností a zaznamená ho, a pak nad signály, které průchod zanechal, spustí detekci. Spuštění jako jeden skript odstraní obvyklý rozjezd: není mezera, v níž by se prostředí mezi útokem a lovem změnilo, a kdokoli může spustit totožnou sekvenci znovu. Automatizace, která to řídí, je záměrně ohraničená — strop hloubky a okna drží kompozici konečnou [@just] — takže útočná polovina je model, o kterém lze uvažovat, ne agent bez konce.
+**Automatizovaní protivníci.** Applebaum a kol. sestavili automatický plánovač, který napodobuje červený tým po prvotním průniku, takže se síť dá zkoušet opakovaně [@red-emulation]. Opakovatelnost potřebuje i naše uspořádání, jen v mnohem menším měřítku: jedna akce, mnoho volajících.
+
+**Laboratoře.** Yamin a kol. zpracovali přehled kybernetických polygonů a bezpečnostních testovacích prostředí, jejich scénářů, funkcí a nástrojů [@ranges]. Našemu cíli je nejblíž PurpleLab. Jeho autor detekční pravidla zmrazil a pak je zkoušel na odložených útocích a neškodných kontrolách. Ze čtyř odložených útoků byl plně zachycen jeden a ze čtyř neškodných kontrol vyvolala jedna chybný poplach [@purplelab]. Pravidla vyladěná na scénáři vypadají na tomtéž scénáři lépe. Neškodné kontroly proto do pokusu zařazujeme od začátku.
+
+**Cena poplachů.** Axelsson ukázal, proč může i malá míra planých poplachů pohřbít ty skutečné, když jsou útoky vzácné [@axelsson]. Alahmadi a kol. zjistili, že lidé z praxe připisují většinu planých poplachů neškodným příčinám, tedy oprávněnému chování, které pravidlu vyhovuje [@soc-alarms]. Sestavovací nástroj, který spustí shell, je přesně takový případ.
 '''
 
 [[sections]]
-id = "the-flip"
-title = { en = "The flip: same program, different parent", cs = "Obrat: týž program, jiný rodič" }
+id = "caller"
+role = "model"
+title = { en = "Caller and intent are different variables", cs = "Volající a úmysl jsou dvě různé proměnné" }
 [sections.text]
 en = '''
-The result worth demonstrating is a contrast, not a single alert. Run the recon work twice: once by typing [`just`](topic:command-line) at a terminal, once through the pipeline driven by a server process. The command, the recipes and the files touched are the same. Only the parent differs, and the [detection probe](src:demo/detect/weapon-lotl.bt) fires on the second and not the first [@t1059]. That contrast is the exercise's teaching moment: it shows that the useful discriminator for an agent abusing your tools is who invoked them, because the agent controls the payload but not the shape of its own invocation. A defender leaves the room knowing which signal to build on and why the obvious one — the program name — would not have helped.
+A start of a recipe has two properties that a defender would like to know: which program made the call, and whether the purpose was legitimate. The operating system records the first. The second is recorded nowhere. [tab:caller] crosses them.
+
+The staged demonstration compares the upper left cell with the lower right one and changes both properties at once. A rule on the parent can separate the rows. It cannot separate the columns, because within a row the parent is the same. An intruder who types in the developer's terminal looks like the developer. A developer who lets an agent run the tests looks like the intruder's agent.
+
+The parent is therefore a signal of agent use. It becomes a signal of attack only where agent use is itself unexpected, for instance on a machine whose owner uses no agents. An exercise has to say which of these two situations it stands for.
+
+The rules examined here match the parent's name and, in one variant, the presence of a controlling terminal. We assume the caller has not been renamed. A renamed server passes any list of suspicious names.
 '''
 cs = '''
-Výsledkem, který stojí za předvedení, je kontrast, ne jediný poplach. Spusťte recon práci dvakrát: jednou napsáním [`just`](topic:command-line) v terminálu, jednou přes pipeline řízenou procesem serveru. Příkaz, recepty i soubory, kterých se to dotkne, jsou stejné. Liší se jen rodič a [detekční sonda](src:demo/detect/weapon-lotl.bt) se spustí na druhém, ne na prvním [@t1059]. Ten kontrast je poučným okamžikem cvičení: ukazuje, že užitečným rozlišovačem pro agenta zneužívajícího vaše nástroje je ten, kdo je zavolal, protože agent ovládá payload, ale ne tvar svého vlastního volání. Obránce odchází s vědomím, na kterém signálu stavět a proč by ten zjevný — jméno programu — nepomohl.
+Spuštění receptu má dvě vlastnosti, které by obránce rád znal: který program volání provedl a zda byl účel oprávněný. První zaznamenává operační systém. Druhou nezaznamenává nic. [tab:caller] je staví proti sobě.
+
+Sehraná ukázka porovnává levé horní pole s pravým dolním a mění obě vlastnosti najednou. Pravidlo o rodiči umí rozlišit řádky. Sloupce rozlišit neumí, protože v jednom řádku je rodič stejný. Útočník, který píše v terminálu vývojáře, vypadá jako vývojář. Vývojář, který nechá agenta spustit testy, vypadá jako útočníkův agent.
+
+Rodič je tedy znakem toho, že někdo používá agenta. Znakem útoku se stává jen tam, kde je používání agentů samo neočekávané, třeba na stroji, jehož majitel žádné nemá. Cvičení musí říct, kterou z těchto dvou situací představuje.
+
+Pravidla, která tu zkoumáme, porovnávají jméno rodiče a v jedné variantě i přítomnost řídicího terminálu. Předpokládáme, že volající nebyl přejmenován. Přejmenovaný server projde každým seznamem podezřelých jmen.
+'''
+[sections.table]
+caption = { en = "What a parent-process rule sees for each combination of caller and intent", cs = "Co vidí pravidlo o rodiči při každé kombinaci volajícího a úmyslu" }
+[sections.table.body]
+en = '''
+| Caller | Legitimate purpose | Hostile purpose |
+|---|---|---|
+| Person at a shell | parent is a shell, no alert | parent is a shell, attack missed |
+| Agent through a server | parent is the server, alert on honest work | parent is the server, attack reported |
+'''
+cs = '''
+| Volající | Oprávněný účel | Nepřátelský účel |
+|---|---|---|
+| Člověk u shellu | rodičem je shell, bez poplachu | rodičem je shell, útok unikl |
+| Agent přes server | rodičem je server, poplach na poctivou práci | rodičem je server, útok ohlášen |
+'''
+
+[[sections]]
+id = "design"
+role = "method"
+title = { en = "Paired design", cs = "Párové uspořádání" }
+[sections.text]
+en = '''
+The recipe under test prints the name of the process that started `just` and the terminal attached to it. It has no other effect, so every start is comparable. [fig:design] shows the arrangement.
+
+1. **Hold constant.** The recipe, the folder, the user, the machine and the version of `just` stay the same in every condition.
+2. **Vary the caller.** Ordinary callers are two shells, `make`, a shell script in the role of a hook, and a `node` program that starts `just` directly or through a shell. Callers through [weapon](topic:command-line) are its command line, a [pipeline](topic:rhai-pipelines), the [MCP server](topic:mcp-server) and the HTTP server.
+3. **Vary the terminal separately.** Where a caller can run both with and without a terminal, it is tested both ways. This keeps the terminal from being mistaken for the caller.
+4. **Name the source of each rule.** The list of names is fixed in advance; it is the one in the [Linux probe](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` and `sh`. The other two rules require the absence of a terminal, alone or together with the list. We added them after seeing what the list reported, so they are exploratory and need a fresh trial.
+5. **Record everything.** Conditions that contradict the expectation stay in the table.
+
+Each condition was started twenty times by a script. Where the table says that a terminal was present, the script had opened a pseudo-terminal; nobody typed by hand. The rules were applied to the recorded names by reading the table; no monitoring product was involved.
+'''
+cs = '''
+Zkoušený recept vypíše jméno procesu, který spustil `just`, a terminál, ke kterému je připojený. Nic jiného nedělá, takže jsou všechna spuštění srovnatelná. Uspořádání ukazuje [fig:design].
+
+1. **Co zůstává.** Recept, složka, uživatel, stroj i verze `just` jsou ve všech podmínkách stejné.
+2. **Mění se volající.** Běžnými volajícími jsou dva shelly, `make`, skript pro shell v roli háčku a program v `node`, který `just` spouští přímo nebo přes shell. Přes [weapon](topic:command-line) volá jeho příkazová řádka, [pipeline](topic:rhai-pipelines), [server MCP](topic:mcp-server) a server HTTP.
+3. **Terminál se mění zvlášť.** Kde volající může běžet s terminálem i bez něj, zkouší se obojí. Terminál se pak nesplete s volajícím.
+4. **U každého pravidla se uvede původ.** Seznam jmen je daný předem, je převzatý ze [sondy pro Linux](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` a `sh`. Další dvě pravidla vyžadují, aby chyběl terminál, buď samostatně, nebo spolu se seznamem. Přidali jsme je, až když bylo vidět, co seznam ohlásil, takže jsou průzkumná a potřebují novou zkoušku.
+5. **Zapíše se všechno.** Podmínky, které odporují očekávání, v tabulce zůstávají.
+
+Každou podmínku spustil dvacetkrát skript. Kde tabulka uvádí terminál, otevřel skript pseudoterminál, rukou nikdo nic nepsal. Pravidla jsme na zaznamenaná jména použili čtením tabulky, žádný dohledový nástroj se neúčastnil.
+'''
+[sections.figure]
+caption = { en = "One recipe, several callers and the same rules applied to all", cs = "Jeden recept, několik volajících a na všechny stejná pravidla" }
+nodes = [
+  { id = "shell", kind = "peer", label = { en = "Interactive shell", cs = "Interaktivní shell" } },
+  { id = "auto", kind = "peer", label = { en = "Ordinary automation", cs = "Běžná automatizace" } },
+  { id = "cli", kind = "surface", label = { en = "weapon command line", cs = "Příkazová řádka weaponu" } },
+  { id = "servers", kind = "offense", label = { en = "weapon servers", cs = "Servery weaponu" } },
+  { id = "recipe", kind = "core", label = { en = "Same recipe", cs = "Tentýž recept" } },
+  { id = "parent", kind = "core", label = { en = "Parent and terminal", cs = "Rodič a terminál" } },
+  { id = "rules", kind = "defense", label = { en = "Three rules", cs = "Tři pravidla" } },
+  { id = "table", kind = "surface", label = { en = "All verdicts", cs = "Všechny verdikty" } },
+]
+edges = [
+  ["shell", "recipe", "peer"],
+  ["auto", "recipe", "peer"],
+  ["cli", "recipe", "surface"],
+  ["servers", "recipe", "offense"],
+  ["recipe", "parent", "default"],
+  ["parent", "rules", "defense"],
+  ["rules", "table", "default"],
+]
+
+[[sections]]
+id = "results"
+role = "evaluation"
+title = { en = "Results", cs = "Výsledky" }
+[sections.text]
+en = '''
+[tab:results] lists the fifteen conditions. Within each, all twenty starts gave the same parent and the same state of the terminal. The outcome is decided by the mechanism, so the repetitions show stability and give no rate.
+
+The expected contrast is there: shells pass, weapon's servers are reported. The controls qualify it. The list of names also reported the hook and both forms of the `node` program, five of ten ordinary conditions. The absence of a terminal reported four of ten. Both together reported two of ten, namely the hook and the `node` program when they run in the background, which is how an editor or a scheduler would run them.
+
+The combined rule pays for this. It misses two weapon conditions that ran in a terminal, as they would if a person typed the command. If the exercise is about agents, those two misses are correct. This shows that the list of names detects weapon and the combined rule detects unattended use. They answer different questions.
+
+One more observation concerns the probe. It compares the name of the thread that starts the program, and on Linux threads of one process may carry different names [@comm]. weapon's servers start recipes on [worker threads](src:crates/weapon/src/app.rs), which the runtime library names `tokio-rt-worker` by default. From the source we expect the probe to miss those calls. We have not tested this on Linux.
+'''
+cs = '''
+[tab:results] uvádí všech patnáct podmínek. V každé z nich dalo všech dvacet spuštění stejného rodiče i stejný stav terminálu. O výsledku rozhoduje mechanismus, takže opakování ukazují stálost a žádnou míru z nich odvodit nelze.
+
+Očekávaný protiklad se potvrdil: shelly projdou, servery weaponu se ohlásí. Kontroly ho ale zužují. Seznam jmen ohlásil i háček a obě podoby programu v `node`, tedy pět z deseti běžných podmínek. Chybějící terminál jich ohlásil čtyři z deseti. Obojí dohromady dvě z deseti, a to háček a program v `node`, když běží na pozadí. Právě tak by je spouštěl editor nebo plánovač.
+
+Spojené pravidlo za to platí. Unikly mu dvě podmínky, v nichž weapon běžel v terminálu, tedy tak, jako by příkaz napsal člověk. Jde-li ve cvičení o agenty, jsou obě tato přehlédnutí správná. Je z toho vidět, že seznam jmen odhaluje weapon, kdežto spojené pravidlo odhaluje provoz bez obsluhy. Odpovídají na různé otázky.
+
+Další pozorování se týká sondy. Ta porovnává jméno vlákna, které program spouští, a na Linuxu mohou mít vlákna jednoho procesu různá jména [@comm]. Servery weaponu spouštějí recepty na [pracovních vláknech](src:crates/weapon/src/app.rs), kterým běhová knihovna dává ve výchozím stavu jméno `tokio-rt-worker`. Podle zdrojového kódu čekáme, že sonda tato volání přehlédne. Na Linuxu jsme to nezkoušeli.
+'''
+[sections.table]
+caption = { en = "Fifteen conditions, twenty identical starts each, and the verdict of three rules", cs = "Patnáct podmínek, v každé dvacet shodných spuštění, a verdikt tří pravidel" }
+[sections.table.body]
+en = '''
+| Condition | Parent process | Terminal | Listed name | No terminal | Both |
+|---|---|---|---|---|---|
+| Shell `zsh` | `zsh` | yes | quiet | quiet | quiet |
+| Shell `bash` | `bash` | yes | quiet | quiet | quiet |
+| Shell in the background | `zsh` | no | quiet | alert | quiet |
+| Tool `make` | `make` | yes | quiet | quiet | quiet |
+| The same `make` in the background | `make` | no | quiet | alert | quiet |
+| Hook script | `sh` | yes | alert | quiet | quiet |
+| Hook script in the background | `sh` | no | alert | alert | alert |
+| Program in `node` | `node` | yes | alert | quiet | quiet |
+| Program in `node` through a shell | `sh` | yes | alert | quiet | quiet |
+| Program in `node` in the background | `node` | no | alert | alert | alert |
+| weapon, one call typed | weapon itself | yes | alert | quiet | quiet |
+| weapon, pipeline typed | weapon itself | yes | alert | quiet | quiet |
+| weapon, pipeline in the background | weapon itself | no | alert | alert | alert |
+| weapon, MCP server | weapon itself | no | alert | alert | alert |
+| weapon, HTTP server | weapon itself | no | alert | alert | alert |
+'''
+cs = '''
+| Podmínka | Rodič | Terminál | Jméno v seznamu | Bez terminálu | Obojí |
+|---|---|---|---|---|---|
+| V shellu `zsh` | `zsh` | ano | ticho | ticho | ticho |
+| V shellu `bash` | `bash` | ano | ticho | ticho | ticho |
+| Shell na pozadí | `zsh` | ne | ticho | poplach | ticho |
+| Nástroj `make` | `make` | ano | ticho | ticho | ticho |
+| Tentýž `make` na pozadí | `make` | ne | ticho | poplach | ticho |
+| Skript háčku | `sh` | ano | poplach | ticho | ticho |
+| Skript háčku na pozadí | `sh` | ne | poplach | poplach | poplach |
+| Program v `node` | `node` | ano | poplach | ticho | ticho |
+| Program v `node` přes shell | `sh` | ano | poplach | ticho | ticho |
+| Program v `node` na pozadí | `node` | ne | poplach | poplach | poplach |
+| weapon, jedno napsané volání | sám weapon | ano | poplach | ticho | ticho |
+| weapon, napsaná pipeline | sám weapon | ano | poplach | ticho | ticho |
+| weapon, pipeline na pozadí | sám weapon | ne | poplach | poplach | poplach |
+| weapon, server MCP | sám weapon | ne | poplach | poplach | poplach |
+| weapon, server HTTP | sám weapon | ne | poplach | poplach | poplach |
 '''
 
 [[sections]]
 id = "baseline"
-title = { en = "Keep the baseline honest", cs = "Udržte baseline poctivý" }
+role = "evaluation"
+title = { en = "How much quiet is enough", cs = "Kolik ticha stačí" }
+formula = "f ≤ 1 − ⁿ√0.05 ≈ 3 / n"
 [sections.text]
 en = '''
-A flip that only fires on the attack proves nothing until you know what it does to the day's honest work. Run a baseline pass of ordinary developer activity — build tools spawning shells and node processes — and count how often the parent-process rule reports it. That rate is not noise to discard; it is the number that decides whether the alert is usable at all, because a rule that catches the attack and also flags routine builds drowns the analyst [@axelsson]. Record the baseline beside the catch in the exercise report, and pair it with the rarer signals from the [audit log](topic:audit-log) that bring the false-alarm rate down. The honest deliverable is a rule with both its hit on the attack and its cost on normal traffic written next to each other.
+The conditions show which kinds of work trigger a rule. How often that happens depends on how often each kind occurs, and only a baseline of real work can tell. Suppose a rule stays quiet through *n* ordinary starts. The upper limit of its false alarm rate *f*, at 95 % confidence, is then given by [eq:baseline]. For larger *n* it is close to 3/n, a rule known from the medical literature on events that have not yet been observed [@zero-numerator].
+
+[tab:baseline] turns the formula around. Twenty quiet starts, a number that feels generous in a live demonstration, exclude only rates above 14 %. A claim of at most 0.1 % needs almost three thousand. The formula assumes independent starts. A build that starts forty tools is one event more than it is forty, so counting builds is the safer choice.
+
+If the rule does fire during the baseline, the rate is estimated from the count and each firing is assigned a cause.
 '''
 cs = '''
-Obrat, který se spustí jen na útoku, nic nedokazuje, dokud nevíte, co dělá s poctivou prací dne. Spusťte baseline průchod běžné vývojářské aktivity — sestavovací nástroje spouštějící shelly a node procesy — a spočítejte, jak často ji pravidlo rodičovského procesu ohlásí. Ta míra není šum k zahození; je to číslo, které rozhoduje, zda je poplach vůbec použitelný, protože pravidlo, které zachytí útok a zároveň označí rutinní sestavení, analytika utopí [@axelsson]. Zaznamenejte baseline vedle zachycení v reportu cvičení a spárujte ho se vzácnějšími signály z [auditního logu](topic:audit-log), které míru planých poplachů srazí. Poctivým výstupem je pravidlo s jeho zásahem na útoku i jeho cenou na běžném provozu napsanými vedle sebe.
+Podmínky ukazují, které druhy práce pravidlo spustí. Jak často se to stane, závisí na tom, jak často se který druh vyskytuje, a to řekne jen měření skutečné práce. Dejme tomu, že pravidlo mlčí po *n* běžných spuštění. Horní mez jeho míry planých poplachů *f* při 95% spolehlivosti pak udává [eq:baseline]. Pro větší *n* se blíží 3/n, což je pravidlo známé z lékařské literatury o jevech, které se zatím nevyskytly [@zero-numerator].
+
+[tab:baseline] vzorec obrací. Dvacet tichých spuštění, na živou ukázku štědrý počet, vylučuje jen míry nad 14 %. Tvrzení o nejvýš 0,1 % jich potřebuje téměř tři tisíce. Vzorec předpokládá nezávislá spuštění. Sestavení, které spustí čtyřicet nástrojů, je spíš jedna událost než čtyřicet, takže je bezpečnější počítat sestavení.
+
+Pokud se pravidlo při měření ozve, míra se odhadne z počtu a každému poplachu se přiřadí příčina.
+'''
+[sections.table]
+caption = { en = "Ordinary starts without a single alert that a claim requires, at 95 % confidence", cs = "Počet běžných spuštění bez jediného poplachu, který tvrzení vyžaduje, při 95% spolehlivosti" }
+[sections.table.body]
+en = '''
+| Claimed false alarm rate | Quiet starts needed | Approximation 3/f |
+|---|---:|---:|
+| at most 2 % | 149 | 150 |
+| at most 1 % | 299 | 300 |
+| at most 0.1 % | 2,995 | 3,000 |
+'''
+cs = '''
+| Tvrzená míra planých poplachů | Kolik tichých spuštění | Přibližně 3/f |
+|---|---:|---:|
+| nejvýš 2 % | 149 | 150 |
+| nejvýš 1 % | 299 | 300 |
+| nejvýš 0,1 % | 2 995 | 3 000 |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the exercise may conclude.** The paired runs support a causal statement: with the command held constant, a change of caller changes the parent, and the rule follows. They do not support a statement about attackers, because intent was never varied. A report should use the first wording.
+
+**Teaching value.** The controls carry the lesson. A class that sees only the first and the last row of [tab:results] learns that the rule works. A class that sees the hook and the `node` program learns to ask what else has the same parent.
+
+**Threats to validity.** One machine, one operating system and one version of each tool were used. The ten ordinary conditions were chosen by us and are not weighted by frequency, so five of ten is no false alarm rate. The scripted client makes one call; an agent built on a language model may start tools through its own shell, and its parent would then be different. The names were read by the recipe itself with `ps`, while a sensor in the kernel sees the moment before the program starts and may record another name, as the observation about threads shows.
+'''
+cs = '''
+**Co smí cvičení uzavřít.** Párové běhy dovolují příčinný výrok: při stejném příkazu změna volajícího změní rodiče a pravidlo ji sleduje. Výrok o útočnících nedovolují, protože úmysl se nikdy neměnil. Zpráva má použít první znění.
+
+**Co si odnesou studenti.** Poučení je v kontrolách. Kdo uvidí jen první a poslední řádek [tab:results], naučí se, že pravidlo funguje. Kdo uvidí i háček a program v `node`, naučí se ptát, co dalšího má stejného rodiče.
+
+**Co ohrožuje platnost.** Použili jsme jeden stroj, jeden operační systém a jednu verzi každého nástroje. Deset běžných podmínek jsme vybrali sami a nejsou vážené podle četnosti, takže pět z deseti není míra planých poplachů. Naprogramovaný klient provede jedno volání. Agent s jazykovým modelem může nástroje spouštět přes vlastní shell a měl by pak jiného rodiče. Jména četl samotný recept příkazem `ps`, kdežto senzor v jádře vidí okamžik před spuštěním programu a může zaznamenat jiné jméno, jak ukazuje pozorování o vláknech.
+'''
+
+[boundary]
+en = '''
+The status of this case is *partial*. weapon makes the calls and writes them to its [audit log](topic:audit-log). It does not observe processes, compare callers or raise alerts. The [demonstration script](src:demo/e2e.sh) in the repository covers the calls and the log; the paired experiment and the detection step described here are not part of it yet.
+
+The exercise ends with an observation. It does not stop an action, contain a machine or collect evidence. Refused calls leave no line in the log (finding F5 of the working paper), so the log cannot serve as a complete list of what the attacking half tried. The recipe under test only prints text. A run with recipes that change anything belongs in a lab, with the consent of its owner.
+'''
+cs = '''
+Stav tohoto případu je *zčásti*. weapon volání provádí a zapisuje je do [auditního logu](topic:audit-log). Procesy nesleduje, volající neporovnává a poplachy nevydává. [Ukázkový skript](src:demo/e2e.sh) v repozitáři pokrývá volání a log. Párový pokus ani krok detekce, které tu popisujeme, jeho součástí zatím nejsou.
+
+Cvičení končí pozorováním. Nezastaví akci, neizoluje stroj a nesbírá důkazy. Odmítnutá volání po sobě v logu nenechají řádek (nález F5 pracovního článku), takže log nemůže sloužit jako úplný seznam toho, co útočná polovina zkusila. Zkoušený recept jen vypisuje text. Běh s recepty, které něco mění, patří do laboratoře a potřebuje souhlas jejího majitele.
+'''
+
+[outcome]
+en = '''
+The parent process separates callers. In fifteen conditions a list of four names found every call through weapon and also half of the ordinary conditions, and adding the terminal traded some of one for some of the other. A staged contrast between a typed command and a server would have hidden this. Keeping the command constant, varying one thing at a time and leaving the benign controls in the table is what made it visible.
+
+The next steps are to run the same conditions on Linux with the probe itself, correct its treatment of thread names, and replace the ten chosen conditions by a week of measured work.
+'''
+cs = '''
+Rodičovský proces rozlišuje volající. V patnácti podmínkách našel seznam čtyř jmen každé volání přes weapon a k tomu polovinu běžných podmínek. Přidaný terminál vyměnil část jednoho za část druhého. Sehraný protiklad napsaného příkazu a serveru by to zakryl. Ukázalo se to proto, že příkaz zůstal stejný, měnila se vždy jen jedna věc a neškodné kontroly zůstaly v tabulce.
+
+Dál je třeba spustit tytéž podmínky na Linuxu přímo se sondou, opravit její zacházení se jmény vláken a místo deseti vybraných podmínek změřit týden skutečné práce.
 '''

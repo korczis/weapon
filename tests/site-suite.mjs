@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
-const SECTIONS = ['top', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
+const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
@@ -64,6 +64,12 @@ async function count(rows, wanted) {
 
 const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** An open menu covers what lies under it: axe does not see a ground that is missing. */
+async function solid(menu, what) {
+  const ground = await menu.evaluate((box) => getComputedStyle(box).backgroundColor);
+  assert.match(ground, /^(rgb|oklch|lab|oklab)\([^/]*$/, `${what}: the page shows through, ${ground}`);
+}
 
 async function accessible(page, what) {
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
@@ -183,6 +189,7 @@ async function landing(browser, l, env) {
   await view.visit(l.prefix);
   await page.locator('#mega-button').click();
   await shown(page.locator('#mega-menu a').first());
+  await solid(page.locator('#mega-menu'), 'mega menu');
   await page.keyboard.press('Escape');
   await page.keyboard.press('k');
   await page.keyboard.press('Control+k');
@@ -377,10 +384,162 @@ async function api(browser, l, env) {
   const fits = await phone.page.$$eval('main ul li[id]', (all) =>
     all.every((li) => li.getBoundingClientRect().width <= 390));
   assert.ok(fits, 'an API row overflows the phone viewport');
+  const widths = (at) => at.$$eval('main .method', (all) => [...new Set(all.map((m) => Math.round(m.getBoundingClientRect().width)))]);
+  for (const at of [page, phone.page]) {
+    const found = await widths(at);
+    assert.ok(found.length === 1 && found[0] < 100, `api: method badges are ${found} px wide`);
+  }
   if (env.shots) await phone.page.screenshot({ path: join(env.shots, `api-${l.lang}-phone.png`), fullPage: true });
   await phone.close(`${l.lang} api phone`);
   await view.close(`${l.lang} api`);
   return ops.length;
+}
+
+/** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
+    figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
+async function papers(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const list = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href));
+  for (const url of list) {
+    await view.visit(url.slice(env.base.length));
+    const facts = await page.evaluate(() => {
+      const paper = document.querySelector('.paper');
+      const parts = [...paper.querySelectorAll('h2')].map((h) => /^(\d+)\. /.exec(h.textContent)?.[1]).filter(Boolean).map(Number);
+      return {
+        gap: parts.findIndex((n, i) => n !== i + 1),
+        parts: parts.length,
+        lost: [...paper.querySelectorAll('a[href^="#"]')].filter((a) => !document.getElementById(a.hash.slice(1))).map((a) => a.hash),
+        marks: /\[@|\[(fig|tab|eq):|\]\((topic|src):/.test(paper.innerText),
+        refs: paper.querySelectorAll('#references li').length,
+        tables: paper.querySelectorAll('.paper-table table').length,
+        figures: paper.querySelectorAll('.figure').length,
+        scholarly: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'].some((g) => g['@type'] === 'ScholarlyArticle'),
+      };
+    });
+    assert.ok(facts.gap === -1 && facts.parts >= 8 && !facts.lost.length && !facts.marks && facts.refs >= 8
+      && facts.tables >= 2 && facts.figures >= 1 && facts.scholarly, `${url}: ${JSON.stringify(facts)}`);
+    await accessible(page, url);
+  }
+  // The figure fills the screen and gives it back on Escape.
+  await page.locator('[data-maximize]').first().click();
+  await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'true');
+  await page.waitForFunction(() => document.querySelector('.figure [x-ref="box"]').getBoundingClientRect().height > innerHeight / 2);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.figure [data-maximize]').getAttribute('aria-pressed') === 'false');
+  // Print the last one from the dark theme.
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = { dark: document.documentElement.classList.contains('dark'),
+        figures: document.querySelectorAll('.figure').length,
+        drawn: [...document.querySelectorAll('.figure .drawn')].filter((i) => i.naturalWidth > 100 && i.alt).length };
+    };
+  });
+  for (let i = 0; i < 2; i += 1) {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed);
+    const printed = await page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+    assert.ok(!printed.dark && printed.drawn === printed.figures, JSON.stringify(printed));
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+  }
+  await page.emulateMedia({ media: 'print' });
+  // The offer of the other language, shown to a reader of that language, stays off the paper.
+  await page.evaluate(() => { document.querySelector('[data-offer]').style.display = ''; });
+  assert.ok(await page.locator('.figure .drawn').first().isVisible(), 'the print lacks its figure');
+  assert.ok(!(await page.locator('[data-print]').isVisible()) && !(await page.locator('nav').first().isVisible()) && !(await page.locator('[data-offer]').isVisible()), 'the print shows controls');
+  await page.emulateMedia({ media: 'screen' });
+  if (env.shots) await page.screenshot({ path: join(env.shots, `paper-${l.lang}-desktop.png`), fullPage: true });
+  await view.close(`${l.lang} papers`);
+  return list.length;
+}
+
+/** The contact of a service: its link writes to the address it shows, with the page as subject. */
+async function contact(page, subject) {
+  const link = page.locator('#contact a[href^="mailto:"]');
+  const to = new URL(await link.getAttribute('href'));
+  assert.equal(to.pathname, (await link.innerText()).trim(), 'the link writes elsewhere than it shows');
+  assert.equal(to.searchParams.get('subject'), subject, 'the subject is not the page');
+  assert.ok((await link.boundingBox()).height >= 44, 'the contact is a small target');
+  return to.pathname;
+}
+
+/** The dropdowns of the navbar: each opens by mouse and by keyboard, fits the screen, names every
+    page of its family and leads there; a service's page is whole and leads back from its method. */
+async function menus(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1024, height: 768 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  assert.ok(await overflow(page) <= 0, 'the navbar is wider than a small desktop');
+  const ids = await page.$$eval('nav [data-menu]', (all) => all.map((m) => m.dataset.menu));
+  assert.ok(ids.includes('services'), `menus: ${ids}`);
+  for (const id of ids) {
+    await view.visit(l.prefix);
+    const button = page.locator(`#${id}-button`);
+    const menu = page.locator(`#${id}-menu`);
+    await gone(menu);
+    await button.click();
+    await shown(menu);
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 1024 && box.y + box.height <= 768, `${id}: ${JSON.stringify(box)}`);
+    await solid(menu, id);
+    await accessible(page, `${l.lang} menu ${id}`);
+    if (env.shots) await page.screenshot({ path: join(env.shots, `menu-${id}-${l.lang}-desktop.png`) });
+    await button.click();
+    await gone(menu);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await shown(menu);
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate((at) => document.getElementById(at).contains(document.activeElement), `${id}-menu`), `${id}: Tab leaves the menu`);
+    const items = await menu.locator('li a').evaluateAll((all) => all.map((a) => a.href));
+    await menu.locator('a').last().click();
+    await page.waitForURL(`${env.base}${l.prefix}${id}/`);
+    await page.waitForFunction(() => window.Alpine?.version);
+    const cards = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href));
+    assert.deepEqual(items, cards, `${id}: the menu and the list differ`);
+  }
+  await view.visit(`${l.prefix}services/`);
+  assert.equal(await page.locator('#terms dt').count(), 4);
+  const mailbox = await contact(page, await page.locator('h1').innerText());
+  await accessible(page, `${l.lang} services`);
+  if (env.shots) await page.screenshot({ path: join(env.shots, `services-${l.lang}-desktop.png`), fullPage: true });
+  for (const url of await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href))) {
+    await view.visit(url.slice(env.base.length));
+    for (const part of ['context', 'supplies', 'deliverable', 'basis', 'does-not-fit']) {
+      assert.ok((await page.locator(`#${part} .prose`).innerText()).length > 40, `${url}#${part}`);
+    }
+    assert.equal(await contact(page, await page.locator('h1').innerText()), mailbox, `${url}: another address`);
+    assert.ok(!/\[@|\]\((topic|src):/.test(await page.locator('main').innerText()), `${url}: a raw mark`);
+    await accessible(page, url);
+    if (env.shots) await page.screenshot({ path: join(env.shots, `service-${url.split('/').at(-2)}-${l.lang}-desktop.png`), fullPage: true });
+    // The method's page names the service back.
+    await view.visit((await page.locator('aside nav[aria-labelledby=applied] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
+    assert.ok((await page.$$eval('aside nav[aria-labelledby=offered] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
+  }
+  await view.close(`${l.lang} menus`);
+
+  // On a phone the dropdown opens inside the collapsed menu and stays on the screen.
+  const phone = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  await phone.visit(l.prefix);
+  await phone.page.locator('[data-collapse-toggle]').click();
+  await phone.page.locator('#services-button').click();
+  const menu = phone.page.locator('#services-menu');
+  await shown(menu);
+  const box = await menu.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
+  assert.ok(await overflow(phone.page) <= 0, 'the open menu scrolls the page sideways');
+  if (env.shots) await phone.page.screenshot({ path: join(env.shots, `menu-services-${l.lang}-phone.png`) });
+  await menu.locator('li a').first().click();
+  await phone.page.waitForURL(/\/services\/[a-z-]+\/$/);
+  await phone.page.waitForFunction(() => window.Alpine?.version);
+  await contact(phone.page, await phone.page.locator('h1').innerText());
+  assert.ok(await overflow(phone.page) <= 0, 'the service scrolls sideways');
+  if (env.shots) {
+    await phone.page.locator('#contact').scrollIntoViewIfNeeded();
+    await phone.page.screenshot({ path: join(env.shots, `contact-${l.lang}-phone.png`) });
+  }
+  await phone.close(`${l.lang} menus phone`);
 }
 
 /** Every lab does what it says. The list of topics says where each one is. */
@@ -562,9 +721,9 @@ const LABS = {
     await shows(page, 'off');
   },
   async recipes(page) {
+    await says(page, '[data-count]', '4');
+    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\nfour := "1"\n');
     await says(page, '[data-count]', '3');
-    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\n');
-    await says(page, '[data-count]', '2');
     await page.locator('#lab-text').fill('');
     await says(page, '[data-count]', '0');
   },
@@ -669,6 +828,7 @@ async function table(browser, l, env) {
   assert.deepEqual(names, [...names].sort((a, b) => b.localeCompare(a, l.lang)));
   await page.locator('th button').last().click();
   await page.locator('#kind-button').click();
+  await solid(page.locator('#kind-menu'), 'kind menu');
   await page.locator('#kind-menu input[value=script]').check();
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill(l.query);
@@ -763,7 +923,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, api, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

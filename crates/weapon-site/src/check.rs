@@ -198,8 +198,10 @@ fn links<'a>(
             continue;
         }
         let Some(target) = href.strip_prefix(ROOT) else {
-            if !href.starts_with("https://") {
-                out.push(format!("{path}: {href} is neither https nor under {ROOT}"));
+            if !href.starts_with("https://") && !mailbox(href) {
+                out.push(format!(
+                    "{path}: {href} is neither https, a mailbox nor under {ROOT}"
+                ));
             }
             continue;
         };
@@ -228,6 +230,18 @@ fn links<'a>(
             ));
         }
     }
+}
+
+/// A `mailto:` link that names one whole address.
+fn mailbox(href: &str) -> bool {
+    let to = href.strip_prefix("mailto:").unwrap_or_default();
+    let to = to.split('?').next().unwrap_or_default();
+    to.split_once('@').is_some_and(|(who, host)| {
+        !who.is_empty()
+            && !host.contains('@')
+            && host.split('.').count() > 1
+            && host.split('.').all(|part| !part.is_empty())
+    })
 }
 
 /// The language of a page and its path without the prefix.
@@ -324,5 +338,26 @@ fn say(page: &mut Page, text: &str) {
     let word = |w: &str| w.chars().filter(|c| c.is_alphabetic()).count() > 1;
     if text.split_whitespace().any(word) {
         page.said.insert(text.trim().into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_mailbox_is_one_whole_address() {
+        for good in ["mailto:a@b.org", "mailto:a@b.org?subject=Due%20diligence"] {
+            assert!(super::mailbox(good), "{good}");
+        }
+        for bad in [
+            "a@b.org",
+            "mailto:",
+            "mailto:a",
+            "mailto:@b.org",
+            "mailto:a@b",
+            "mailto:a@b.",
+            "mailto:a@b@c.org",
+        ] {
+            assert!(!super::mailbox(bad), "{bad}");
+        }
     }
 }

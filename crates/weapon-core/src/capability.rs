@@ -26,6 +26,33 @@ pub enum CapabilityKind {
     Exec,
 }
 
+impl CapabilityKind {
+    /// The words a caller may filter by, with the kind each stands for.
+    pub const WORDS: [(&'static str, Self); 11] = [
+        ("just_recipe", Self::JustRecipe),
+        ("just", Self::JustRecipe),
+        ("cargo_bin", Self::CargoBin),
+        ("cargo", Self::CargoBin),
+        ("script", Self::Script),
+        ("mcp_server", Self::McpServer),
+        ("mcp", Self::McpServer),
+        ("rhai_pipeline", Self::RhaiPipeline),
+        ("rhai", Self::RhaiPipeline),
+        ("plugin", Self::Plugin),
+        ("exec", Self::Exec),
+    ];
+
+    /// The kind a word stands for. An unknown word is an error and never "every kind".
+    pub fn parse(word: &str) -> Result<Self, String> {
+        let asked = word.to_lowercase();
+        let known = Self::WORDS.iter().find(|(name, _)| *name == asked);
+        known.map(|(_, kind)| *kind).ok_or_else(|| {
+            let names: Vec<_> = Self::WORDS.iter().map(|(name, _)| *name).collect();
+            format!("unknown kind `{word}`; known: {}", names.join(", "))
+        })
+    }
+}
+
 /// How dangerous invoking a capability is, surfaced to callers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -41,6 +68,9 @@ pub struct Invocation {
     pub program: String,
     pub args: Vec<String>,
     pub cwd: PathBuf,
+    /// The most extra arguments a call may add; `None` means any number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_extra: Option<usize>,
 }
 
 /// A single thing weapon can see and (optionally) run.
@@ -100,6 +130,10 @@ pub fn slug(parts: &[&str]) -> String {
 ///
 /// This is the only place in the crate that spawns a process.
 pub fn execute(inv: &Invocation, extra: &[String]) -> std::io::Result<InvokeResult> {
+    if let Some(most) = inv.max_extra.filter(|most| extra.len() > *most) {
+        let why = format!("takes at most {most} argument(s), got {}", extra.len());
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, why));
+    }
     let started = Instant::now();
     let output = Command::new(&inv.program)
         .args(&inv.args)
@@ -152,10 +186,26 @@ mod tests {
             program: "/bin/echo".into(),
             args: vec!["hello".into()],
             cwd: std::env::temp_dir(),
+            max_extra: Some(1),
         };
         let r = execute(&inv, &["world".into()]).unwrap();
         assert!(r.success());
         assert_eq!(r.stdout.trim(), "hello world");
+        let refused = execute(&inv, &["a".into(), "b".into()]).unwrap_err();
+        assert_eq!(refused.to_string(), "takes at most 1 argument(s), got 2");
+    }
+
+    #[test]
+    fn a_kind_is_known_or_refused() {
+        assert_eq!(
+            CapabilityKind::parse("Just"),
+            Ok(CapabilityKind::JustRecipe)
+        );
+        for (word, kind) in CapabilityKind::WORDS {
+            assert_eq!(CapabilityKind::parse(word), Ok(kind));
+        }
+        let why = CapabilityKind::parse("scripts").unwrap_err();
+        assert!(why.starts_with("unknown kind `scripts`; known: just_recipe,"));
     }
 
     #[test]

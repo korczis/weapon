@@ -119,3 +119,28 @@ main { counter-reset: part; }
     pointer-events: none;
   }
 }
+
+/* A paper: tables that read as tables, and a print that is a document, not a screenshot. */
+.paper-table table { margin-block: 0; min-width: 32rem; font-size: 0.9375rem; }
+.paper-table :is(th, td) { vertical-align: top; }
+.paper-table th code { overflow-wrap: normal; }
+.paper-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.paper-table thead { border-top: 2px solid var(--color-heading); }
+.paper-table tbody { border-bottom: 2px solid var(--color-heading); }
+.paper .drawn { display: none; }
+@media print {
+  @page { size: A4; margin: 20mm 18mm; }
+  html { font-size: 11px; }
+  body { background: none; }
+  body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details, [x-ref="box"], [x-ref="box"] ~ p) { display: none !important; }
+  .paper { max-width: none; }
+  .paper .drawn { display: block; max-width: 100%; max-height: 180mm; margin-inline: auto; }
+  .paper :is(figure, .formula, tr, li) { break-inside: avoid; }
+  .paper :is(h1, h2, h3, figcaption) { break-after: avoid; }
+  /* An accent on a capital rises above the line; without room it lands on the page before. */
+  .paper h2 { padding-top: 0.3em; }
+  .paper .panel { border-color: var(--color-neutral-quaternary); }
+  .paper-table { overflow: visible; }
+  .paper-table table { min-width: 0; }
+  .paper a { color: inherit; }
+}

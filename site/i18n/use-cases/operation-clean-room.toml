@@ -1,6 +1,5 @@
-# Operations case — CLEAN ROOM. Converted from the cell's field drafts.
-# Grammar matches the other use cases: every text is {en, cs}; boundary states plainly
-# what weapon does and does not do here.
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
 
 category = "white"
 audience = "assurance"
@@ -8,48 +7,322 @@ status = "partial"
 capabilities = []
 applications = ["purple-team-exercise"]
 
-title = { en = "Continuous purple-team of a build pipeline", cs = "Nepřetržitý purple-team build pipeline" }
-about = { en = "Their own build pipeline was their biggest unmonitored attack surface. We made it the best-watched thing they owned.", cs = "Jejich vlastní build pipeline byla jejich největší nehlídaná plocha útoku. Udělali jsme z ní to nejlíp sledované, co měli." }
+title = { en = "Continuous purple-team testing of a build pipeline", cs = "Průběžné purple-team testování sestavovací pipeline" }
+about = { en = "How to keep detection on a build pipeline tested between exercises: an inventory that is compared, paths that are replayed, and a test interval that is calculated.", cs = "Jak udržet detekci nad sestavovací pipeline ověřenou i mezi cvičeními: porovnávaný soupis, opakované cesty a vypočtený interval testů." }
+keywords = { en = "purple team, build pipeline, software supply chain, adversary emulation, test interval", cs = "purple team, sestavovací pipeline, dodavatelský řetězec softwaru, emulace protivníka, interval testů" }
+
+[abstract]
+en = '''
+A build pipeline holds the credentials that turn source code into a signed release, and it changes with almost every commit. An adversary emulation exercise examines it on one day. This paper describes a protocol that repeats the examination in small steps. An inventory of what can be run is taken read-only and compared with the previous one, changes are placed on a graph of paths towards the signing key, and a fixed set of harmless emulated steps is replayed to see which of them still raise an alert. We model the decay of a tested detection as a latent failure and derive how much of the interval between tests is covered. On constructed parameters a yearly exercise leaves detection working for 36 % of the time and a four-week cycle for 91 %. A run on a synthetic workspace found an added and a removed capability and missed a recipe whose parameter has a default value. The rule was corrected, and a repeated run finds all three.
+'''
+cs = '''
+Sestavovací pipeline drží přihlašovací údaje, které ze zdrojového kódu dělají podepsané vydání, a mění se téměř s každým commitem. Cvičení s emulací protivníka ji prověří v jediný den. Text popisuje postup, který prověrku opakuje po malých krocích. Soupis toho, co lze spustit, se pořídí pouhým čtením a porovná s předchozím, změny se zanesou do grafu cest k podpisovému klíči a pevná sada neškodných emulovaných kroků se zopakuje, aby bylo vidět, které z nich ještě vyvolají upozornění. Zastarávání ověřené detekce modelujeme jako skrytou poruchu a odvozujeme, jaká část doby mezi testy je pokrytá. Při sestavených parametrech funguje detekce s ročním cvičením 36 % času, se čtyřtýdenním cyklem 91 %. Běh nad syntetickým pracovním prostorem našel přidanou i odebranou schopnost a přehlédl recept, jehož parametr má výchozí hodnotu. Pravidlo jsme opravili a opakovaný běh najde všechny tři.
+'''
+
+[question]
+en = '''
+How often, and on which paths, must the detection around a build pipeline be tested so that its owner may claim that it works today, and not only that it worked on the day of the last exercise?
+'''
+cs = '''
+Jak často a na kterých cestách se musí detekce kolem sestavovací pipeline testovat, aby její majitel směl tvrdit, že funguje dnes, a ne jen že fungovala v den posledního cvičení?
+'''
+
+[[contributions]]
+en = "A model of the pipeline as a graph of capabilities leading to the signing key, with the evidence each stage can give a defender ([tab:model])."
+cs = "Model pipeline jako grafu schopností vedoucích k podpisovému klíči, s uvedením důkazů, které každý stupeň obránci nabízí ([tab:model])."
+[[contributions]]
+en = "A formula that turns the rate of change and the test interval into the share of time for which a detection is really in working order ([eq:decay])."
+cs = "Vzorec, který z rychlosti změn a intervalu testů spočítá podíl času, po který je detekce skutečně funkční ([eq:decay])."
+[[contributions]]
+en = "A measured run of the inventory step on a synthetic workspace, including the change it first failed to see ([tab:inventory])."
+cs = "Změřený běh soupisu nad syntetickým pracovním prostorem včetně změny, kterou soupis nejdřív neviděl ([tab:inventory])."
+
+[evidence]
+en = '''
+Published studies of supply chains and adversary emulation, the source code of weapon at the revision named above, two runs of its discovery on a generated synthetic workspace, before and after a correction, and one constructed numerical example. The paper reports no client engagement and no measurement of a production pipeline.
+'''
+cs = '''
+Text stojí na publikovaných studiích dodavatelských řetězců a emulace protivníka, na zdrojovém kódu weaponu v revizi uvedené výše, na dvou bězích jeho soupisu nad vygenerovaným syntetickým pracovním prostorem, před opravou a po ní a na jednom sestaveném číselném příkladu. Nepopisuje žádnou zakázku ani měření produkční pipeline.
+'''
 
 [situation]
 en = '''
-The client shipped daily from workspaces that each quietly accumulated internal tooling, tokens and reachable services. No single operator could see the whole surface, and adversary emulation had historically been a point-in-time exercise that aged out within a sprint.
+Whoever controls the build controls the product. The source may be reviewed and the release may be signed, yet the signature only says that the pipeline produced the file. If an intruder can change what happens between the review and the signature, the signature vouches for the intruder's work as well. ATT&CK lists this as supply chain compromise [@t1195].
+
+The pipeline is also the part of an organisation that changes fastest. New recipes, tokens and runners arrive with ordinary work, and nobody announces them to the security team. A large study of one hosted platform found that 99.8 % of the analysed workflows held more privileges than they needed [@gha]. A defender should therefore assume that the map drawn at the last exercise is out of date.
+
+A purple-team exercise puts attackers and defenders at one table: a step is emulated, and both sides look at whether it was noticed. The result is precise and perishable. It is true for the configuration that was tested. This paper treats continuity as the technical problem. It asks what has to be repeated, what may be automated safely, and how to calculate the interval instead of adopting the calendar of an audit.
 '''
 cs = '''
-Klient nasazoval denně z prostředí, která si potichu hromadila interní nástroje, tokeny a dostupné služby. Žádný jednotlivec neviděl celou plochu a emulace protivníka bývala jednorázové cvičení, které zastaralo během jednoho sprintu.
+Kdo ovládá sestavení, ovládá produkt. Zdrojový kód může projít revizí a vydání může být podepsané, podpis však říká jen to, že soubor vyrobila pipeline. Dokáže-li vetřelec změnit, co se děje mezi revizí a podpisem, ručí podpis i za jeho práci. ATT&CK tuto techniku vede jako kompromitaci dodavatelského řetězce [@t1195].
+
+Pipeline je zároveň část firmy, která se mění nejrychleji. Nové recepty, tokeny a stroje přibývají při běžné práci a bezpečnostnímu týmu je nikdo nehlásí. Rozsáhlá studie jedné hostované platformy zjistila, že 99,8 % zkoumaných workflow mělo větší oprávnění, než potřebovalo [@gha]. Obránce má proto předpokládat, že mapa z posledního cvičení už neplatí.
+
+Purple-team cvičení posadí útočníky a obránce k jednomu stolu: krok se emuluje a obě strany sledují, zda si ho někdo všiml. Výsledek je přesný a rychle se kazí. Platí pro konfiguraci, která se testovala. Za technický problém proto tento text považuje průběžnost. Ptá se, co je třeba opakovat, co lze bezpečně automatizovat a jak interval spočítat, místo aby se převzal z kalendáře auditu.
 '''
 
-[outcome]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-Attack surface was tracked as a derived metric and fell cycle over cycle. The instrumented control plane became the client's own standing self-assessment, run between engagements without the cell present.
+**Attacks on the supply chain.** Ladisa et al. built an attack tree of 107 vectors against open-source supply chains, linked them to 94 real incidents and mapped them to 33 safeguards [@sok-supply]. The tree is a good source of steps to emulate. Koishybayev et al. examined 447,238 workflows and named four properties a CI system should hold: admittance control, execution control, code control and access to secrets [@gha].
+
+**Protection of the pipeline.** The in-toto framework records cryptographically which party performed which step, so that a consumer can check that the prescribed steps took place [@intoto]. NIST gives strategies for building such measures into CI/CD pipelines [@sp204d]. These works constrain the pipeline. We ask a complementary question: would anyone notice an attempt to go around the constraint?
+
+**Automated emulation.** Applebaum et al. name cost, repeatability and expertise as the obstacles to regular red-team testing and propose an automated planner for the phase after compromise [@red-emulation]. We keep the aim of repeatability and give up autonomy: the steps are fixed, and a person chooses them.
+
+**Paths and surfaces.** Attack graphs represent how one gained position enables the next. Ammann et al. showed that a compact form is sufficient when an attacker never loses what was already gained [@attack-graph]. Manadhata and Wing formalised the attack surface as something that can be measured and compared between versions [@surface-metric]. We take the graph from the former and the habit of comparing versions from the latter.
+
+**Latent failures.** A detection rule that has stopped working is silent, exactly like a rule with nothing to report. Safety engineering knows the problem from protective devices that act only on demand, and studies how the interval and the coverage of proof tests affect the probability of failure [@prooftest].
 '''
 cs = '''
-Plocha útoku se sledovala jako odvozená metrika a klesala cyklus po cyklu. Z instrumentované řídicí roviny se stalo klientovo vlastní stálé sebehodnocení, spouštěné mezi zakázkami i bez přítomnosti jednotky.
+**Útoky na dodavatelský řetězec.** Ladisa a kol. sestavili strom útoků se 107 vektory proti řetězcům otevřeného softwaru, propojili je s 94 skutečnými incidenty a přiřadili k nim 33 opatření [@sok-supply]. Strom je dobrým zdrojem kroků k emulaci. Koishybayev a kol. prozkoumali 447 238 workflow a pojmenovali čtyři vlastnosti, které má systém CI zaručovat: řízení vstupu, řízení spouštění, řízení kódu a přístup k tajemstvím [@gha].
+
+**Ochrana pipeline.** Rámec in-toto kryptograficky zaznamenává, kdo provedl který krok, takže odběratel může ověřit, že předepsané kroky proběhly [@intoto]. NIST popisuje, jak taková opatření začlenit do CI/CD pipeline [@sp204d]. Tyto práce pipeline omezují. My si klademe doplňující otázku: všiml by si někdo pokusu omezení obejít?
+
+**Automatizovaná emulace.** Applebaum a kol. označují za překážky pravidelného red-team testování cenu, opakovatelnost a odbornost a navrhují automatický plánovač pro fázi po průniku [@red-emulation]. Cíl opakovatelnosti přebíráme, samostatnosti se vzdáváme: kroky jsou pevné a vybírá je člověk.
+
+**Cesty a plochy.** Grafy útoku zachycují, jak jedna získaná pozice umožní další. Ammann a kol. ukázali, že stačí úsporná podoba, pokud útočník o jednou získané nikdy nepřijde [@attack-graph]. Manadhata a Wing formalizovali plochu útoku jako něco, co lze měřit a porovnávat mezi verzemi [@surface-metric]. Od prvních přebíráme graf, od druhých zvyk porovnávat verze.
+
+**Skryté poruchy.** Detekční pravidlo, které přestalo fungovat, mlčí stejně jako pravidlo, které nemá co hlásit. Bezpečnost průmyslových zařízení tento problém zná u ochranných prvků, které zasahují jen na vyžádání, a zkoumá, jak interval a úplnost kontrolních zkoušek ovlivňují pravděpodobnost selhání [@prooftest].
+'''
+
+[[sections]]
+id = "model"
+role = "model"
+title = { en = "Pipeline, adversary and evidence", cs = "Pipeline, protivník a důkazy" }
+[sections.text]
+en = '''
+The adversary already runs code with the rights of one developer. How they got there is out of scope. The goal is the signing key, or the ability to have something signed. This is the setting of the [workspace attack surface](topic:workspace-attack-surface): the tools used are the organisation's own, so there is no foreign program to recognise.
+
+A node of the graph is a *capability*: something that can be run, together with the credentials it runs with. An edge says that running one capability gives the means to run another. The graph is monotone in the sense of [@attack-graph], because an intruder who has read a token keeps it. Each stage of [tab:model] can be judged separately: what the intruder gains there, and which record would show it.
+
+The right-hand column is the subject of the test. A stage without a record cannot have a detection, and no exercise is needed to find that out. A stage with a record has a detection only if a rule reads the record and a person receives the result.
+'''
+cs = '''
+Protivník už spouští kód s právy jednoho vývojáře. Jak se k tomu dostal, sem nepatří. Cílem je podpisový klíč nebo možnost nechat si něco podepsat. Odpovídá to situaci popsané jako [plocha útoku pracovního prostoru](topic:workspace-attack-surface): používají se vlastní nástroje firmy, takže neexistuje cizí program, který by šlo poznat.
+
+Uzlem grafu je *schopnost*, tedy něco, co lze spustit, spolu s přihlašovacími údaji, s nimiž to běží. Hrana říká, že spuštění jedné schopnosti dává prostředky ke spuštění další. Graf je monotónní ve smyslu [@attack-graph], protože vetřelec, který si přečetl token, už ho má. Každý stupeň z [tab:model] lze posoudit zvlášť: co na něm vetřelec získá a který záznam by to ukázal.
+
+Předmětem testu je pravý sloupec. Stupeň bez záznamu nemůže mít detekci a k tomuto zjištění není potřeba cvičení. Stupeň se záznamem má detekci jen tehdy, když záznam čte nějaké pravidlo a výsledek dostane člověk.
+'''
+[sections.table]
+caption = { en = "Stages on the way to a signed release, and the record a defender can use", cs = "Stupně na cestě k podepsanému vydání a záznam, který může obránce využít" }
+[sections.table.body]
+en = '''
+| Stage | What the intruder gains | Record that can show it |
+|---|---|---|
+| Workspace | names of recipes, places of tokens | reads of files with secrets |
+| Repository | a change that enters the build | review history, protected branches |
+| Runner | code execution during the build | process starts and their parents |
+| Secret store | short or long-lived credentials | access log of the store |
+| Signing | a valid signature on foreign content | log of signatures against releases |
+'''
+cs = '''
+| Stupeň | Co vetřelec získá | Záznam, který to může ukázat |
+|---|---|---|
+| Pracovní prostor | jména receptů, umístění tokenů | čtení souborů s tajemstvími |
+| Repozitář | změnu, která se dostane do sestavení | historie revizí, chráněné větve |
+| Sestavovací stroj | spuštění kódu během sestavení | starty procesů a jejich rodiče |
+| Úložiště tajemství | krátkodobé i dlouhodobé údaje | přístupový log úložiště |
+| Podpis | platný podpis na cizím obsahu | log podpisů porovnaný s vydáními |
+'''
+
+[[sections]]
+id = "cycle"
+role = "method"
+title = { en = "One cycle", cs = "Jeden cyklus" }
+[sections.text]
+en = '''
+[fig:cycle] shows one cycle. It is short on purpose, because the argument of the next section depends on repeating it.
+
+1. **Rules of engagement.** The owner signs which repositories, machines and accounts are in scope, which steps are allowed, who may stop the test and who is told beforehand [@nist-testing]. Production signing is excluded. A test key takes its place.
+2. **Inventory.** [Discovery](topic:read-only-discovery) reads the workspace and lists recipes, scripts and programs without running them. The list is stored with its date.
+3. **Difference.** The new list is compared with the stored one. An added capability is placed on the graph by a person, who asks one question: does a path to signing now exist that did not exist before?
+4. **Replay.** A fixed script carries out the allowed steps in a fixed order. Each step is harmless: it reads a decoy, starts a recipe that only prints a line, or asks for a scan inside the agreed range. The [pipeline](topic:rhai-pipelines) keeps the order and the [audit log](topic:audit-log) keeps the time of each call that was started.
+5. **Comparison.** The defenders export their alerts for the same window without having seen the log. Each step is then marked as reported, recorded only, or absent.
+6. **Repair.** A missing alert becomes a task with an owner. The step stays in the script, so that the repair is tested in the next cycle.
+
+Where the replay needs packets, weapon asks for a permit first. The permit is granted only for targets, ports, rate and time that lie [within the engagement file](src:crates/weapon-core/src/engagement.rs), and the containment part of that decision is [proven on a model](src:lean/Weapon/Egress.lean). A script that starts a scanner on its own does not pass this gate, so such scripts do not belong in the replay.
+'''
+cs = '''
+Jeden cyklus ukazuje [fig:cycle]. Je záměrně krátký, protože úvaha v další kapitole stojí na jeho opakování.
+
+1. **Pravidla zapojení.** Majitel podepíše, které repozitáře, stroje a účty jsou v rozsahu, které kroky jsou povolené, kdo smí test zastavit a kdo se o něm dozví předem [@nist-testing]. Produkční podepisování je vyloučené a nahrazuje ho testovací klíč.
+2. **Soupis.** [Discovery ve weaponu](topic:read-only-discovery) přečte pracovní prostor a vypíše recepty, skripty a programy, aniž by je spustila. Seznam se uloží s datem.
+3. **Rozdíl.** Nový seznam se porovná s uloženým. Přidanou schopnost zanese do grafu člověk a položí si jedinou otázku: vznikla cesta k podpisu, která předtím neexistovala?
+4. **Opakování kroků.** Pevný skript provede povolené kroky v pevném pořadí. Každý z nich je neškodný: přečte návnadu, spustí recept, který jen vypíše řádek, nebo požádá o sken v dohodnutém rozsahu. Pořadí drží [pipeline](topic:rhai-pipelines) a čas každého spuštěného volání [auditní log](topic:audit-log).
+5. **Porovnání.** Obránci vyexportují svá upozornění za totéž období, aniž by log viděli. Každý krok se pak označí jako nahlášený, pouze zaznamenaný, nebo chybějící.
+6. **Náprava.** Z chybějícího upozornění se stane úkol se jménem odpovědného. Krok ve skriptu zůstává, takže nápravu ověří příští cyklus.
+
+Potřebuje-li krok pakety, weapon si nejdřív vyžádá povolení. Vydá ho jen pro cíle, porty, rychlost a čas, které leží [v mezích souboru zakázky](src:crates/weapon-core/src/engagement.rs), a část rozhodnutí, která se týká rozsahu, je [dokázaná na modelu](src:lean/Weapon/Egress.lean). Skript, který si skener spustí sám, touto kontrolou neprojde, a do opakovaných kroků proto nepatří.
+'''
+[sections.figure]
+caption = { en = "One cycle of the test, from the signed rules to the repaired rule", cs = "Jeden cyklus testu od podepsaných pravidel po opravenou detekci" }
+nodes = [
+  { id = "rules", kind = "defense", label = { en = "Signed rules", cs = "Podepsaná pravidla" } },
+  { id = "inventory", kind = "core", label = { en = "Inventory", cs = "Soupis" } },
+  { id = "diff", kind = "core", label = { en = "Difference", cs = "Rozdíl" } },
+  { id = "graph", kind = "surface", label = { en = "Paths to signing", cs = "Cesty k podpisu" } },
+  { id = "replay", kind = "offense", label = { en = "Replayed steps", cs = "Opakované kroky" } },
+  { id = "alerts", kind = "defense", label = { en = "Exported alerts", cs = "Exportovaná upozornění" } },
+  { id = "compare", kind = "core", label = { en = "Comparison", cs = "Porovnání" } },
+  { id = "repair", kind = "defense", label = { en = "Repaired rule", cs = "Opravené pravidlo" } },
+]
+edges = [
+  ["rules", "inventory", "defense"],
+  ["rules", "replay", "defense"],
+  ["inventory", "diff", "default"],
+  ["diff", "graph", "surface"],
+  ["graph", "replay", "offense"],
+  ["replay", "compare", "default"],
+  ["alerts", "compare", "defense"],
+  ["compare", "repair", "defense"],
+]
+
+[[sections]]
+id = "decay"
+role = "method"
+title = { en = "How long a test remains true", cs = "Jak dlouho test platí" }
+formula = "A(τ) = (1 − exp(−λτ)) / (λτ)"
+[sections.text]
+en = '''
+Suppose a detection was tested and repaired today. Later a log format changes, a runner is replaced or a rule is edited, and the detection stops working without a sign. Let such changes arrive at random with a constant rate *λ*. The probability that the detection still works after a time *t* is then exp(−*λ*·*t*). With a test every *τ* weeks, and an immediate repair of whatever the test finds, the average share of time in working order is *A* in [eq:decay].
+
+The formula is the standard one for a protective device whose failure stays hidden until the next proof test. It carries over because the two situations share the decisive property: nobody learns of the failure from normal operation.
+
+The rate *λ* does not have to be guessed for long. Each cycle reports how many of the previously working detections have failed. After several cycles the ratio of failures to detection-weeks estimates *λ* for this pipeline, and the interval can be set from a target for *A*.
+'''
+cs = '''
+Předpokládejme, že detekci dnes někdo otestoval a opravil. Později se změní formát logu, vymění se stroj nebo někdo upraví pravidlo a detekce bez jediného příznaku přestane fungovat. Nechť takové změny přicházejí náhodně se stálou intenzitou *λ*. Pravděpodobnost, že detekce po čase *t* ještě funguje, je pak exp(−*λ*·*t*). Testuje-li se každých *τ* týdnů a vše, co test najde, se hned opraví, je průměrný podíl funkčního času *A* podle [eq:decay].
+
+Vzorec je běžný pro ochranné zařízení, jehož porucha zůstává skrytá až do příští kontrolní zkoušky. Přenést ho lze proto, že obě situace mají společnou rozhodující vlastnost: z běžného provozu se o poruše nikdo nedozví.
+
+Intenzitu *λ* není třeba dlouho odhadovat od stolu. Každý cyklus ohlásí, kolik dříve funkčních detekcí selhalo. Po několika cyklech dá poměr selhání k počtu detekcí krát týdnů odhad *λ* pro danou pipeline a interval lze nastavit podle cílové hodnoty *A*.
+'''
+
+[[sections]]
+id = "interval"
+role = "evaluation"
+title = { en = "Constructed example: choosing the interval", cs = "Sestavený příklad: volba intervalu" }
+[sections.text]
+en = '''
+[tab:interval] evaluates [eq:decay] for a constructed rate of one silent failure per detection in 20 weeks, that is *λ* = 0.05 per week. With a yearly exercise the detection works for 36 % of the time on average, and just before the next exercise it still works with a probability of 7 %. A quarterly test gives 74 %. A four-week cycle gives 91 %, and moving on to a weekly one adds seven points more.
+
+The gain therefore flattens. In this example the step from a year to a quarter is worth 38 points and the step from four weeks to one is worth 7. An owner with a limited budget should first shorten a long interval and only then a short one.
+
+The result depends on *λ*. If failures are twice as frequent, the four-week cycle falls to 82 %. The rate was chosen to show the mechanism; it is not an estimate for any real pipeline.
+'''
+cs = '''
+[tab:interval] vyčísluje [eq:decay] pro sestavenou intenzitu jedné tiché poruchy na detekci za 20 týdnů, tedy *λ* = 0,05 za týden. Při ročním cvičení detekce funguje v průměru 36 % času a těsně před dalším cvičením ještě funguje s pravděpodobností 7 %. Čtvrtletní test dává 74 %. Čtyřtýdenní cyklus dává 91 % a přechod na týdenní přidá dalších sedm bodů.
+
+Přínos tedy postupně slábne. Přechod z roku na čtvrtletí má v tomto příkladu cenu 38 bodů, přechod ze čtyř týdnů na jeden 7 bodů. Majitel s omezeným rozpočtem má nejdřív zkrátit dlouhý interval a teprve potom krátký.
+
+Výsledek závisí na *λ*. Jsou-li poruchy dvakrát častější, klesne čtyřtýdenní cyklus na 82 %. Intenzita je zvolená tak, aby byl vidět mechanismus, a není odhadem pro žádnou skutečnou pipeline.
+'''
+[sections.table]
+caption = { en = "Share of time in working order for a constructed failure rate of 0.05 per week", cs = "Podíl funkčního času při sestavené intenzitě poruch 0,05 za týden" }
+[sections.table.body]
+en = '''
+| Test interval | Average share of time working | Still working just before the test |
+|---|---:|---:|
+| 52 weeks | 0.36 | 0.07 |
+| 13 weeks | 0.74 | 0.52 |
+| 4 weeks | 0.91 | 0.82 |
+| 1 week | 0.98 | 0.95 |
+'''
+cs = '''
+| Interval testu | Průměrný podíl funkčního času | Funkční těsně před testem |
+|---|---:|---:|
+| 52 týdnů | 0,36 | 0,07 |
+| 13 týdnů | 0,74 | 0,52 |
+| 4 týdny | 0,91 | 0,82 |
+| 1 týden | 0,98 | 0,95 |
+'''
+
+[[sections]]
+id = "inventory"
+role = "evaluation"
+title = { en = "Measured run: what the comparison sees", cs = "Změřený běh: co porovnání vidí" }
+[sections.text]
+en = '''
+The repository contains a [generator of a synthetic workspace](src:demo/gen-lab.sh). Its recipes only print what a real one would do. We ran `weapon discover` on it twice and compared the sorted identifiers; the lists were identical, with six capabilities. We then made three changes by hand and ran it again. [tab:inventory] gives the outcome.
+
+At revision a7d9c1f two of the three changes were reported. The third was not: a recipe whose parameter has a default value did not match the pattern that discovery used. For this protocol the miss was serious, because it was silent and because such recipes are common. The [rule now reads default values](src:crates/weapon-core/src/discovery.rs), and the repeated run reports all three. One corrected rule does not show that no other is wrong. The comparison of inventories should still be accompanied by a comparison of the build files themselves, which any version control system provides.
+
+The repository's own [test of the demonstration](src:demo/tests/e2e.test.sh) covers the remaining automated part on the same kind of workspace. It checks that the six capabilities are found, that a script invokes them in sequence and that the audit log contains the invocations. All of its 11 assertions passed in our run.
+'''
+cs = '''
+Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh). Jeho recepty jen vypíšou, co by udělal skutečný. Spustili jsme nad ním dvakrát `weapon discover` a porovnali seřazené identifikátory. Seznamy byly shodné a měly šest schopností. Pak jsme ručně provedli tři změny a běh zopakovali. Výsledek uvádí [tab:inventory].
+
+V revizi a7d9c1f se ukázaly dvě ze tří změn. Třetí ne: recept, jehož parametr má výchozí hodnotu, neodpovídal vzoru, podle kterého discovery hledalo. Pro tento postup to bylo závažné, protože přehlédnutí bylo tiché a takové recepty jsou běžné. [Pravidlo teď výchozí hodnoty čte](src:crates/weapon-core/src/discovery.rs) a opakovaný běh ohlásí všechny tři. Jedno opravené pravidlo ale nedokládá, že žádné jiné není chybné. Porovnání soupisů má proto dál doprovázet porovnání samotných sestavovacích souborů, které nabízí každý verzovací systém.
+
+Zbývající automatizovanou část pokrývá na stejném druhu pracovního prostoru [vlastní test ukázky](src:demo/tests/e2e.test.sh) v repozitáři. Ověřuje, že se šest schopností najde, že je skript postupně spustí a že auditní log tato spuštění obsahuje. V našem běhu prošlo všech 11 kontrol.
+'''
+[sections.table]
+caption = { en = "Three changes to a synthetic workspace and what the repeated inventory reported", cs = "Tři změny syntetického pracovního prostoru a co ohlásil opakovaný soupis" }
+[sections.table.body]
+en = '''
+| Change | Expected in the difference | Reported, a7d9c1f | Reported, corrected |
+|---|---|---|---|
+| A recipe without parameters added | one new identifier | yes | yes |
+| A script removed | one missing identifier | yes | yes |
+| A recipe with a default parameter value added | one new identifier | no | yes |
+'''
+cs = '''
+| Změna | Co se v rozdílu čeká | Ohlášeno, a7d9c1f | Ohlášeno po opravě |
+|---|---|---|---|
+| Přidán recept bez parametrů | jeden nový identifikátor | ano | ano |
+| Odebrán skript | jeden chybějící identifikátor | ano | ano |
+| Přidán recept s výchozí hodnotou parametru | jeden nový identifikátor | ne | ano |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the number may be used for.** The share *A* describes detections that were tested. It says nothing about a path that nobody drew. A report should therefore give two figures side by side: the share of stages in [tab:model] that have a tested detection, and *A* for those that do. Merging them into one score would hide the more important gap.
+
+**A known test is an easier test.** When the same steps are replayed for months, a rule can come to recognise the test and not the behaviour. Two measures reduce the effect. The defenders are not told the day, and in each cycle one step is replaced by another of the same stage, chosen from a published taxonomy [@sok-supply].
+
+**False alarms count as well.** A rule tuned until it catches every replayed step may flood its readers. Since real attacks are rare, even a small false alarm rate leaves most alerts wrong [@axelsson]. Each cycle should record the number of alerts outside the test window next to the number of steps caught.
+
+**Threats to validity.** The exponential model assumes a constant rate and independent failures. A migration of the logging system breaks many detections at once, so after such a change the cycle should run immediately, whatever the interval says. The model also assumes immediate repair. If a repair takes a quarter of the interval, the time lost must be subtracted from *A*. The measured run used one small workspace and three changes that we chose ourselves. It demonstrates one way to miss a change and does not estimate how often this happens.
+'''
+cs = '''
+**K čemu lze číslo použít.** Podíl *A* popisuje detekce, které se testovaly. O cestě, kterou nikdo nezakreslil, neříká nic. Zpráva má proto uvádět vedle sebe dva údaje: podíl stupňů z [tab:model], které mají otestovanou detekci, a hodnotu *A* pro ně. Spojit je do jednoho skóre by zakrylo tu důležitější mezeru.
+
+**Známý test je snazší test.** Opakují-li se tytéž kroky celé měsíce, může se pravidlo naučit poznávat test místo chování. Pomáhají dvě opatření. Obránci neznají den a v každém cyklu se jeden krok nahradí jiným ze stejného stupně, vybraným z publikované taxonomie [@sok-supply].
+
+**Počítají se i plané poplachy.** Pravidlo vyladěné tak, že zachytí každý opakovaný krok, může své čtenáře zahltit. Skutečné útoky jsou vzácné, takže i při malém podílu planých poplachů je většina upozornění mylná [@axelsson]. Každý cyklus má proto vedle počtu zachycených kroků zapsat i počet upozornění mimo dobu testu.
+
+**Co ohrožuje platnost.** Exponenciální model předpokládá stálou intenzitu a nezávislé poruchy. Přechod na jiný systém logování jich však rozbije mnoho najednou, takže po takové změně má cyklus proběhnout hned, ať interval říká cokoli. Model také předpokládá okamžitou opravu. Trvá-li oprava čtvrtinu intervalu, je třeba ztracený čas od *A* odečíst. Změřený běh použil jeden malý pracovní prostor a tři změny, které jsme si zvolili sami. Dokládá jeden způsob, jak změnu přehlédnout, a neodhaduje, jak často k tomu dochází.
 '''
 
 [boundary]
 en = '''
-A written rules-of-engagement agreement named every in-scope asset and the permitted techniques. Scope was enforced in software, not merely on paper: the chokepoint is fail-closed, and every emulated action is logged with its authorization reference. Nothing touched a system the client did not own.
+The protocol is for a pipeline whose owner has signed the rules of engagement. It excludes production signing keys, customer data, services run by a third party without that party's consent, and any step that changes a release. If a cycle finds traces of a real intruder, the exercise stops, the records are preserved and the incident response plan takes over.
+
+The status of this case is *partial*. weapon provides the inventory, the replay script, the scope check for scans and the log of started calls. It does not compare inventories, draw the graph, collect alerts or calculate the interval; an analyst and other tools do. Four limits matter here. The `danger` label of a capability is not enforced, so the replay list must be reviewed by a person. Discovery loads native plugins if the operator configures a folder of them, so none may be configured for the reading to be free of side effects. A refused attempt to run a command [leaves no line in the log](src:tests/lab-vectors.json). And the log names the surface a call came through, not the person.
 '''
 cs = '''
-Písemná dohoda o pravidlech zapojení pojmenovala každé aktivum v rozsahu i povolené techniky. Rozsah byl vynucen softwarem, ne jen na papíře: brána je fail-closed a každá emulovaná akce je zalogována s odkazem na své oprávnění. Nic se nedotklo systému, který klient nevlastnil.
+Postup je určen pro pipeline, jejíž majitel podepsal pravidla zapojení. Vylučuje produkční podpisové klíče, data zákazníků, služby třetích stran bez jejich souhlasu a každý krok, který by změnil vydání. Najde-li cyklus stopy skutečného vetřelce, cvičení končí, záznamy se zajistí a nastupuje plán reakce na incident.
+
+Stav tohoto případu je *zčásti*. weapon zajišťuje soupis, skript opakovaných kroků, kontrolu rozsahu skenů a záznam spuštěných volání. Soupisy neporovnává, nekreslí graf, nesbírá upozornění ani nepočítá interval, to dělá analytik s jinými nástroji. Podstatná jsou čtyři omezení. Označení `danger` se u schopností nevynucuje, takže seznam opakovaných kroků musí projít člověk. Discovery načítá nativní pluginy, pokud provozovatel nastaví jejich složku, takže bez vedlejších účinků čte jen tehdy, když žádná nastavená není. Odmítnutý pokus o spuštění příkazu [nezanechá v logu žádný řádek](src:tests/lab-vectors.json). A log uvádí rozhraní, kterým volání přišlo, nikoli osobu.
 '''
 
-[abstract]
+[outcome]
 en = '''
-A fintech engineering organization retained the cell for continuous purple-team coverage of its developer workspaces under a standing rules-of-engagement agreement. weapon was deployed inside the authorized estate to enumerate the workspace's own capabilities — build recipes, internal MCP servers, service binaries, scripts — and re-expose them over a single instrumented control plane (MCP, OpenAPI/Swagger, CLI). Scoped adversary emulation was then run exclusively against author-owned assets, with every outbound action forced through a policy-gated egress chokepoint. The engagement reduced measured attack surface across successive cycles rather than producing a one-off report.
-'''
-cs = '''
-Fintechová inženýrská organizace si jednotku najala na nepřetržité purple-team pokrytí svých vývojářských prostředí na základě stálé dohody o pravidlech zapojení. weapon byl nasazen uvnitř autorizovaného prostředí, aby vyjmenoval jeho vlastní schopnosti — build recepty, interní MCP servery, binárky služeb, skripty — a znovu je vystavil přes jedinou instrumentovanou řídicí rovinu (MCP, OpenAPI/Swagger, CLI). Cílená emulace protivníka pak běžela výhradně proti vlastním aktivům, přičemž každá odchozí akce byla protlačena přes politikou řízenou egress bránu. Zakázka snižovala měřenou plochu útoku napříč cykly, místo aby skončila jednorázovou zprávou.
-'''
+Continuity can be specified. The inventory says what changed, the graph says whether the change matters, the replay says whether anyone would notice, and [eq:decay] says how soon to ask again. With the constructed rate, shortening the interval from a year to four weeks raises the share of time with a working detection from 36 % to 91 %.
 
-[[sections]]
-id = "method"
-title = { en = "Method", cs = "Metoda" }
-[sections.text]
-en = '''
-weapon discovered and catalogued every capability the workspace exposed and projected it as one map. Emulation playbooks — recon, credential reachability, lateral movement — were executed only against assets the client owned and had placed in scope. The egress chokepoint rejected any action whose destination fell outside the signed scope, so emulation could be aggressive without ever leaving the fence.
+The measured run also shows why the instrument itself has to be tested: one of three deliberate changes escaped the inventory until its rule was corrected. The next steps are to repeat the run on workspaces of realistic size, and to publish observed failure rates, so that the interval rests on data.
 '''
 cs = '''
-weapon objevil a zkatalogizoval každou schopnost, kterou prostředí vystavovalo, a promítl ji do jediné mapy. Emulační playbooky — průzkum, dosažitelnost přihlašovacích údajů, laterální pohyb — běžely jen proti aktivům, která klient vlastnil a zahrnul do rozsahu. Egress brána odmítla každou akci mířící mimo podepsaný rozsah, takže emulace mohla být agresivní, aniž by kdy opustila plot.
+Průběžnost lze zadat přesně. Soupis říká, co se změnilo, graf, zda na změně záleží, opakované kroky, zda by si toho někdo všiml, a [eq:decay], kdy se zeptat znovu. Při sestavené intenzitě zvedne zkrácení intervalu z roku na čtyři týdny podíl času s funkční detekcí z 36 % na 91 %.
+
+Změřený běh zároveň ukazuje, proč se musí testovat i samotný nástroj: jedna ze tří záměrných změn soupisu unikala, dokud se neopravilo jeho pravidlo. Dalšími kroky jsou opakování běhu na pracovních prostorech skutečné velikosti a zveřejnění pozorovaných intenzit poruch, aby se interval opíral o data.
 '''

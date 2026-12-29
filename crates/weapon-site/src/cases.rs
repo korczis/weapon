@@ -1,6 +1,6 @@
-//! Use cases and applications: the tasks people do with weapon and the engagements that compose
-//! them. One file per entity under `i18n/use-cases/` and `i18n/applications/`, in the same mark
-//! grammar as the topics — a work is cited `[@key]`, a topic named `](topic:id)`, a source file
+//! Use cases, applications and services: the tasks people do with weapon, the engagements that
+//! compose them, and the work the practice offers a client. One file per entity under
+//! `i18n/use-cases/`, `i18n/applications/` and `i18n/services/`, in the same mark grammar as the topics — a work is cited `[@key]`, a topic named `](topic:id)`, a source file
 //! `](src:path)`. Every count, cross-link, back-link and reference is derived here, once per
 //! language. The front matter carries the identity, the state and the bidirectional cross-refs;
 //! the body carries the prose, and `boundary`/`does_not_fit` are required, because a catalogue
@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Map, Value};
 
 use crate::model::{self, Words};
+use crate::paper;
 use crate::project::{s, REPO};
 use crate::topics::{cites, marks, Mark};
 
@@ -45,42 +46,60 @@ const APPLICATION_KEYS: [&str; 9] = [
     "status",
     "use_cases",
 ];
-/// The prose blocks a reader reads; the ones an entity does not have are skipped.
-const BLOCKS: [&str; 7] = [
+/// Required keys of a service: what the client brings, what they get, and on what lawful basis.
+const SERVICE_KEYS: [&str; 11] = [
+    "title",
+    "about",
     "abstract",
+    "context",
+    "supplies",
+    "deliverable",
+    "basis",
+    "does_not_fit",
+    "sections",
+    "status",
+    "applications",
+];
+/// The prose blocks a reader reads before the sections; the ones an entity lacks are skipped.
+const OPENING: [&str; 10] = [
+    "abstract",
+    "question",
+    "evidence",
     "situation",
     "context",
     "fits",
     "does_not_fit",
-    "outcome",
-    "boundary",
+    "supplies",
+    "deliverable",
+    "basis",
 ];
-/// The blocks the renderer turns marks into links inside, besides each section's text.
-const RENDERED: [&str; 7] = [
-    "abstract",
-    "situation",
-    "outcome",
-    "boundary",
-    "context",
-    "fits",
-    "does_not_fit",
-];
+/// The prose blocks after the sections.
+const CLOSING: [&str; 2] = ["boundary", "outcome"];
 
-/// Every use case and application by its id, and the works they may cite.
+/// Every use case, application and service by its id, and the works they may cite.
 #[derive(Debug)]
 pub struct Cases {
     use_cases: BTreeMap<String, Words>,
     applications: BTreeMap<String, Words>,
+    services: BTreeMap<String, Words>,
     works: Map<String, Value>,
 }
 
-/// Read the works, the use cases and the applications, or answer everything that is wrong with
+/// The rendered entities of one language, each family in a stable order by id.
+pub struct Told {
+    pub use_cases: Vec<Value>,
+    pub applications: Vec<Value>,
+    pub services: Vec<Value>,
+}
+
+/// Read the works, the use cases, the applications and the services, or answer everything that is wrong with
 /// them. `topics` is the set of topic ids a `](topic:id)` link may name.
 pub fn load(
     works: &str,
     topics: &BTreeSet<String>,
     use_cases: &[(String, String)],
     applications: &[(String, String)],
+    services: &[(String, String)],
 ) -> Result<Cases, String> {
     let works = model::load(works)?.by_lang[0]
         .as_object()
@@ -89,9 +108,11 @@ pub fn load(
     let mut faults = Vec::new();
     let use_cases = read(use_cases, &mut faults);
     let applications = read(applications, &mut faults);
+    let services = read(services, &mut faults);
     let cases = Cases {
         use_cases,
         applications,
+        services,
         works,
     };
     if faults.is_empty() {
@@ -101,7 +122,7 @@ pub fn load(
         Ok(cases)
     } else {
         Err(format!(
-            "i18n/use-cases + i18n/applications:\n  {}",
+            "i18n/use-cases + i18n/applications + i18n/services:\n  {}",
             faults.join("\n  ")
         ))
     }
@@ -122,18 +143,15 @@ fn read(list: &[(String, String)], faults: &mut Vec<String>) -> BTreeMap<String,
 
 /// The abstract and every prose block of one entity, as one text, for counting words and marks.
 fn prose(entity: &Value) -> String {
-    let mut out = String::new();
-    for key in BLOCKS {
-        if !entity[key].is_null() {
-            out.push('\n');
-            out.push_str(s(entity, key));
-        }
-    }
-    for section in entity["sections"].as_array().into_iter().flatten() {
-        out.push('\n');
-        out.push_str(s(section, "text"));
-    }
-    out
+    let mut out: Vec<String> = Vec::new();
+    let block = |key: &&str| s(entity, key).to_string();
+    out.extend(OPENING.iter().map(block));
+    let stated = entity["contributions"].as_array().into_iter().flatten();
+    out.extend(stated.filter_map(Value::as_str).map(String::from));
+    let sections = entity["sections"].as_array().into_iter().flatten();
+    out.extend(sections.map(paper::section));
+    out.extend(CLOSING.iter().map(block));
+    out.join("\n")
 }
 
 /// The band a case belongs to: `white` (authorized work), `grey` (at the victim's side) or
@@ -189,12 +207,15 @@ impl Cases {
         for (id, words) in &self.applications {
             self.one(id, words, &APPLICATION_KEYS, topics, &mut out);
         }
+        for (id, words) in &self.services {
+            self.one(id, words, &SERVICE_KEYS, topics, &mut out);
+        }
         self.linked(
             "use case",
             &self.use_cases,
             "applications",
             &self.applications,
-            "use_cases",
+            Some("use_cases"),
             &mut out,
         );
         self.linked(
@@ -202,7 +223,16 @@ impl Cases {
             &self.applications,
             "use_cases",
             &self.use_cases,
+            Some("applications"),
+            &mut out,
+        );
+        // An application does not name its services: that side is derived in `told`.
+        self.linked(
+            "service",
+            &self.services,
             "applications",
+            &self.applications,
+            None,
             &mut out,
         );
         out
@@ -241,14 +271,15 @@ impl Cases {
         }
     }
 
-    /// Every id `from` names in `key` must exist in `to` and name `from` back in `back`.
+    /// Every id `from` names in `key` must exist in `to` and, where `back` is given, name
+    /// `from` back in it.
     fn linked(
         &self,
         what: &str,
         from: &BTreeMap<String, Words>,
         key: &str,
         to: &BTreeMap<String, Words>,
-        back: &str,
+        back: Option<&str>,
         out: &mut Vec<String>,
     ) {
         for (id, words) in from {
@@ -259,6 +290,7 @@ impl Cases {
                         "{what} {id}: names {key} `{other}`, which does not exist"
                     )),
                     Some(peer) => {
+                        let Some(back) = back else { continue };
                         let mut back_to = peer.by_lang[0][back]
                             .as_array()
                             .into_iter()
@@ -275,16 +307,35 @@ impl Cases {
         }
     }
 
-    /// The use cases and the applications of one language, rendered: marks turned into links and
-    /// numbered references, cross-links resolved to their peer's page, in a stable order by id.
+    /// Every work a use case, an application or a service cites.
+    pub fn cited(&self) -> Vec<String> {
+        let all = self.use_cases.values().chain(self.applications.values());
+        let all = all.chain(self.services.values());
+        all.flat_map(|w| cites(&prose(&w.by_lang[0]))).collect()
+    }
+
+    /// Everything that keeps a use case from being a paper, in either language.
+    pub fn papers(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (id, words) in &self.use_cases {
+            for (i, (lang, _)) in crate::LANGS.iter().enumerate() {
+                out.extend(paper::faults(id, lang, &words.by_lang[i]));
+            }
+        }
+        out
+    }
+
+    /// Every family of one language, rendered: marks turned into links and numbered references,
+    /// cross-links resolved to their peer's page. An application learns here which services
+    /// draw on it, so that side of the link is never typed.
     pub fn told(
         &self,
         lang: usize,
         topics: &[String],
         commit: &str,
         url: impl Fn(&str) -> String,
-    ) -> (Vec<Value>, Vec<Value>) {
-        let uc = self.render(
+    ) -> Told {
+        let use_cases = self.render(
             lang,
             "use-cases",
             &self.use_cases,
@@ -295,7 +346,7 @@ impl Cases {
             commit,
             &url,
         );
-        let app = self.render(
+        let mut applications = self.render(
             lang,
             "applications",
             &self.applications,
@@ -306,7 +357,34 @@ impl Cases {
             commit,
             &url,
         );
-        (uc, app)
+        let services = self.render(
+            lang,
+            "services",
+            &self.services,
+            "applications",
+            "applications",
+            &self.applications,
+            topics,
+            commit,
+            &url,
+        );
+        for app in &mut applications {
+            let names = |s: &&Value| {
+                let links = s["links"].as_array().into_iter().flatten();
+                links.into_iter().any(|l| l["id"] == app["id"])
+            };
+            let offered: Vec<Value> = services
+                .iter()
+                .filter(names)
+                .map(|s| json!({ "title": s["title"], "url": s["url"] }))
+                .collect();
+            app["services"] = json!(offered);
+        }
+        Told {
+            use_cases,
+            applications,
+            services,
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -332,8 +410,10 @@ impl Cases {
                         cited.push(c);
                     }
                 }
+                let floats = paper::floats(&entity, lang);
                 let finish = |text: &str| -> Value {
-                    let mut text = text.replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                    let mut text = paper::referred(text, &floats)
+                        .replace("](src:", &format!("]({REPO}/blob/{commit}/"));
                     for topic in topics {
                         let at = url(&format!("topics/{topic}/"));
                         text = text.replace(&format!("](topic:{topic})"), &format!("]({at})"));
@@ -345,14 +425,30 @@ impl Cases {
                     }
                     json!(text)
                 };
-                for block in RENDERED {
+                for block in OPENING.into_iter().chain(CLOSING) {
                     if !entity[block].is_null() {
                         entity[block] = finish(s(&entity, block));
                     }
                 }
                 for section in entity["sections"].as_array_mut().into_iter().flatten() {
                     section["text"] = finish(s(section, "text"));
+                    for (float, key) in [
+                        ("figure", "caption"),
+                        ("table", "caption"),
+                        ("table", "body"),
+                    ] {
+                        if section[float][key].is_string() {
+                            section[float][key] = finish(s(&section[float], key));
+                        }
+                    }
                 }
+                let stated = entity
+                    .get_mut("contributions")
+                    .and_then(Value::as_array_mut);
+                for stated in stated.into_iter().flatten() {
+                    *stated = finish(stated.as_str().unwrap_or_default());
+                }
+                paper::numbered(&mut entity, &floats);
                 let words = text.split_whitespace().count();
                 let links: Vec<Value> = entity[key]
                     .as_array()
@@ -425,6 +521,23 @@ mod tests {
         )
     }
 
+    fn service(apps: &str) -> String {
+        format!(
+            "status = \"partial\"\napplications = [{apps}]\n\
+             title = {{ en = \"Vetting\", cs = \"Prověrka\" }}\n\
+             about = {{ en = \"About en\", cs = \"O cs\" }}\n\
+             [context]\nen = \"A question.\"\ncs = \"Otázka.\"\n\
+             [supplies]\nen = \"A name.\"\ncs = \"Jméno.\"\n\
+             [deliverable]\nen = \"A file [@saltzer].\"\ncs = \"Spis [@saltzer].\"\n\
+             [basis]\nen = \"A mandate.\"\ncs = \"Mandát.\"\n\
+             [does_not_fit]\nen = \"Not a person.\"\ncs = \"Ne osobu.\"\n\
+             [abstract]\nen = \"Short.\"\ncs = \"Krátce.\"\n\
+             [[sections]]\nid = \"s\"\ntitle = {{ en = \"First\", cs = \"První\" }}\n\
+             [sections.text]\nen = \"See [recon](topic:scoped-recon).\"\n\
+             cs = \"Viz [recon](topic:scoped-recon).\""
+        )
+    }
+
     fn topics() -> BTreeSet<String> {
         BTreeSet::from(["scoped-recon".to_string()])
     }
@@ -432,14 +545,19 @@ mod tests {
     fn whole() -> Cases {
         let ucs = [("prove".to_string(), use_case("\"pentest\"", ""))];
         let apps = [("pentest".to_string(), application("\"prove\""))];
-        load(WORKS, &topics(), &ucs, &apps).unwrap()
+        let services = [
+            ("vet".to_string(), service("\"pentest\"")),
+            ("watch".to_string(), service("")),
+        ];
+        load(WORKS, &topics(), &ucs, &apps, &services).unwrap()
     }
 
     #[test]
     fn a_whole_pair_resolves_links_numbers_and_cross_refs() {
         let cases = whole();
-        let (uc, app) = cases.told(0, &["scoped-recon".into()], "abc", |p| format!("/w/{p}"));
-        let one = &uc[0];
+        let told = cases.told(0, &["scoped-recon".into()], "abc", |p| format!("/w/{p}"));
+        let app = &told.applications;
+        let one = &told.use_cases[0];
         assert_eq!(one["url"], "/w/use-cases/prove/");
         assert_eq!(one["kind"], "use-cases");
         // The two cites become [1] and [2] in first-mention order (situation, then outcome).
@@ -453,6 +571,22 @@ mod tests {
         assert_eq!(one["links"][0]["title"], "Pentest");
         assert_eq!(app[0]["links"][0]["url"], "/w/use-cases/prove/");
         assert_eq!(app[0]["minutes"], 1);
+        // A service is rendered the same way, and only the one that names it is on its page.
+        let vet = &told.services[0];
+        assert_eq!(vet["url"], "/w/services/vet/");
+        assert_eq!(vet["deliverable"], "A file [\\[1\\]](#ref-1).");
+        assert_eq!(vet["links"][0]["url"], "/w/applications/pentest/");
+        let offered = json!([{ "title": "Vetting", "url": "/w/services/vet/" }]);
+        assert_eq!(app[0]["services"], offered);
+    }
+
+    #[test]
+    fn a_service_without_its_basis_or_with_an_unknown_application_is_refused() {
+        let bad =
+            service("\"ghost\"").replace("[basis]\nen = \"A mandate.\"\ncs = \"Mandát.\"\n", "");
+        let said = load(WORKS, &topics(), &[], &[], &[("vet".into(), bad)]).unwrap_err();
+        assert!(said.contains("vet: no basis"), "{said}");
+        assert!(said.contains("service vet: names applications `ghost`, which does not exist"));
     }
 
     #[test]
@@ -463,7 +597,7 @@ mod tests {
             "[boundary]\nen = \"It does recon only.\"\ncs = \"Jen recon.\"\n",
             "",
         );
-        let said = load(WORKS, &topics(), &[("prove".into(), bad)], &[]).unwrap_err();
+        let said = load(WORKS, &topics(), &[("prove".into(), bad)], &[], &[]).unwrap_err();
         assert!(said.contains("prove: no boundary"));
         assert!(said.contains("status `nope`"));
         assert!(said.contains("names applications `ghost`, which does not exist"));
@@ -472,7 +606,7 @@ mod tests {
     #[test]
     fn broken_references_are_refused() {
         // The works file itself must parse before anything is checked against it.
-        let said = load("broken =", &topics(), &[], &[]).unwrap_err();
+        let said = load("broken =", &topics(), &[], &[], &[]).unwrap_err();
         assert!(said.contains("i18n"));
     }
 
@@ -480,7 +614,7 @@ mod tests {
     fn a_case_that_is_not_whole_is_refused() {
         // A file that model::load itself rejects is named, not swallowed.
         let bad = "title = { en = \"Only one language\" }".to_string();
-        let said = load(WORKS, &topics(), &[("half".into(), bad)], &[]).unwrap_err();
+        let said = load(WORKS, &topics(), &[("half".into(), bad)], &[], &[]).unwrap_err();
         assert!(said.contains("half:"));
     }
 
@@ -489,14 +623,14 @@ mod tests {
         // The application does not name the use case back.
         let ucs = [("prove".to_string(), use_case("\"pentest\"", ""))];
         let apps = [("pentest".to_string(), application(""))];
-        let said = load(WORKS, &topics(), &ucs, &apps).unwrap_err();
+        let said = load(WORKS, &topics(), &ucs, &apps, &[]).unwrap_err();
         assert!(said.contains("`pentest` does not name it back in use_cases"));
         // An unknown topic and an unknown work.
         let uc = use_case("\"pentest\"", "")
             .replace("topic:scoped-recon", "topic:ghost")
             .replace("[@t1046]", "[@ghostwork]");
         let apps = [("pentest".to_string(), application("\"prove\""))];
-        let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
+        let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps, &[]).unwrap_err();
         assert!(said.contains("ghost is no known work or topic"));
         assert!(said.contains("ghostwork is no known work or topic"));
     }
@@ -505,7 +639,7 @@ mod tests {
     fn the_languages_must_cite_the_same_marks() {
         let uc = use_case("\"pentest\"", "").replace("cs = \"Sken [@t1046].\"", "cs = \"Sken.\"");
         let apps = [("pentest".to_string(), application("\"prove\""))];
-        let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps).unwrap_err();
+        let said = load(WORKS, &topics(), &[("prove".into(), uc)], &apps, &[]).unwrap_err();
         assert!(said.contains("cite or link different things"));
     }
 

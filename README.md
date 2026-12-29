@@ -25,8 +25,10 @@ For your **own** systems, or ones you are contracted to test.
 - **Talk:** [`TALK.md`](TALK.md)
 - **Demo:** [`demo/`](demo/): a run against a synthetic lab without credentials, `just demo`
 
-- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. The exception is a native
-  plugin: a library in the plugin folder is loaded when discovery runs, and so runs its code.
+- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. A native plugin runs code when
+  it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
+- **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
+  recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
@@ -102,7 +104,7 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 | --- | --- | --- |
 | CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/rhai_check/rhai_functions/exec` |
-| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger` |
+| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger`; `weapon openapi` prints the same document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
 
 ## Rhai editor
@@ -131,11 +133,20 @@ server needs its sentence in both. Every tile of the landing leads to a topic (`
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
-The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are the
-other two entity families: the job a reader brings weapon to do, and the engagement those jobs
-compose into. Each is one file per entity, rendered by `crates/weapon-site/src/cases.rs` the same
-way topics are — a page with the situation, the outcome and, required, the boundary it will not
-cross (for an application, where it does *not* fit). Every cross-link between a case and an
+The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
+further entity families: the job a reader brings weapon to do, and the engagement those jobs
+compose into. The **services** (`site/i18n/services/`) are what the practice offers a client: what
+the client brings and receives, the lawful basis and where the service ends. The navbar's
+dropdowns come from `[[menus]]` in `site/i18n/site.toml`: an entry names a family of pages, and its
+label and items are derived. Each entity is one file, rendered by
+`crates/weapon-site/src/cases.rs` the same way topics are.
+
+A use case is a **paper**: a question, contributions, related work, a model, a method, an
+evaluation, limits and verified references, with figures, tables and equations the build numbers,
+and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a
+part (rule `project.use-case-is-a-paper`). The measurements the papers report are scripts in
+`docs/experiments/`; `just experiments` runs them again and compares them with the published
+numbers. An application says where weapon fits and where it does *not*. Every cross-link between a case and an
 application is checked both ways, the voice is held to `docs/register.md` (name the failure, prove
 the control, state the limit), and the home page routes white, grey and black readings to them.
 
