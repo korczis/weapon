@@ -27,7 +27,7 @@ egress chokepoint in Lean 4, and then perform a responsible-disclosure audit of 
 claims*, finding five classes of latent abuse. We map the pattern to MITRE
 ATT&CK at the technique level, give behavioral detections that do not depend on
 file signatures, and demonstrate — end to end, against a disposable synthetic lab
-we own — both the offensive pattern and the telemetry that catches it. The
+we own — both the offensive pattern and the audit trail it leaves. The
 contribution is not a new exploit; it is an argument, with a working artifact,
 that "safe by default" stated in prose decays, and that the economics of
 post-exploitation change when an agent, not an operator, is at the console.
@@ -62,15 +62,16 @@ of an intrusion, and how do we detect and constrain it?**
 1. **A capability-broker model** of the developer workspace as attack surface,
    with a concrete, auditable implementation (§3).
 2. **A formal, minimal security model** — three modes and one execution
-   invariant, plus a type-level egress chokepoint that confines every
-   packet-emitting capability to the operator's signed scope — proven in Lean 4
-   and mirrored by tested Rust (§4).
+   invariant, plus a type-level egress chokepoint that confines every scan through
+   a joined scanner to the engagement file the operator wrote. Recipes and scripts
+   that weapon starts are not compared with it. Both decisions are proven on a
+   model in Lean 4 and mirrored by tested Rust (§4).
 3. **A self-directed responsible-disclosure audit** uncovering five classes of
    abuse-by-design, each an instance of the general failure "safety asserted in
    defaults and prose rather than enforced in code" (§6).
 4. **Signature-independent detections** and hardening, mapped to ATT&CK (§7).
 5. **A reproducible, scoped end-to-end demonstration** against a synthetic lab,
-   with the offensive pattern and its telemetry both shown, and the disclosure
+   with the offensive pattern and its audit trail both shown, and the disclosure
    fixes applied live (§8).
 
 ### 1.2 Scope and ethics statement
@@ -152,7 +153,7 @@ and an append-only audit log.
                             ▼
                    audit log (JSONL, append-only)
                             ╎
-                            ╌╌▶ federated MCP endpoints (informational in v0.1)
+                            ╌╌▶ federated MCP endpoints (listed; called through `call` and `scan`)
 ```
 
 ### 3.2 Discovery
@@ -161,14 +162,15 @@ Discovery walks the workspace to a configurable depth (default 4), skipping VCS
 and build directories. It recognizes three capability sources by file:
 
 - **`justfile`** — each non-assignment, non-reserved recipe becomes a
-  `JustRecipe` with invocation `just <name>` in the recipe's directory.
-- **`Cargo.toml`** — each binary target becomes a `CargoBin`.
+  `JustRecipe` with invocation `just --one <name>` in the recipe's directory.
+- **`Cargo.toml`** — each `[[bin]]` entry, or the package itself when it has none and
+  `src/main.rs` exists, becomes a `CargoBin`. Files in `src/bin/` are not found.
 - **scripts** (`*.sh`, `*.bash`, `*.mjs`, `*.js`) under `scripts/`, `bin/` or
   `tools/` become `Script`s.
 
-Two further sources are opt-in via configuration: **Rhai** pipelines in the
-scripts directory (`RhaiPipeline`), and **native plugins** (`.so`/`.dll`/`.dylib`)
-loaded through a stable C ABI (`Plugin`). Federated MCP endpoints are advertised
+Two further sources: **Rhai** pipelines in the scripts directory (`RhaiPipeline`, by default
+`.weapon/scripts`) and, only when the operator names a folder, **native plugins**
+(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`Plugin`). Federated MCP endpoints are advertised
 as informational `McpServer` capabilities.
 
 A design claim — "discovery parses files, it never executes anything" — holds for
@@ -182,7 +184,7 @@ Every capability carries a stable slug `id`, a `kind`, human-readable `name` and
 `description`, its `source` path, an optional owning `module`, free-form `tags`, a
 `danger` level (`Low`/`Medium`/`High`), and an optional `Invocation`
 (`program`, `args`, `cwd`). A capability with no invocation is descriptive only
-and cannot be run. All execution funnels through a single function,
+and cannot be run. A Rhai pipeline has none either; the two servers run it through the engine. All execution funnels through a single function,
 `capability::execute`, which is the only place in the core that spawns a process
 for a discovered capability; raw shell goes through `execute_raw`.
 
@@ -190,17 +192,17 @@ for a discovered capability; raw shell goes through `execute_raw`.
 
 The CLI, the MCP stdio server (newline-delimited JSON-RPC 2.0) and the HTTP server
 apply the same gates of the core. The two servers also share one `AppState`; the command
-line calls the core directly. The number of MCP tools is measured by
+line calls the core directly, and it does not ask the operator for the exec token's value. The number of MCP tools is measured by
 `docs/experiments/agent-reach`. The HTTP surface ships a hand-built OpenAPI 3.0 document and a
-dependency-free Swagger UI, chosen so the binary builds offline from the public
-crates.io registry with no build-time asset fetch.
+Swagger UI page. The build fetches no asset, but the page loads Swagger UI from a public CDN, so it
+needs the network when it is opened.
 
 ### 3.5 Composition (Rhai) and extension (plugins)
 
-The Rhai engine exposes `count()`, `invoke(id)`, `invoke(id, args)`, `sh(cmd)`
-(execution-gated) and `log(msg)`. Pipelines are first-class: a `.rhai` file in the
-scripts directory is itself a discoverable, invocable capability over every
-surface. Native plugins extend the registry without recompiling `weapon`: a
+The Rhai engine exposes `list()`, `count()`, `invoke(id[, args])`, `sh(cmd)`
+(execution-gated), `operate(name, input)`, `log(msg)` and `print(value)`. A `.rhai` file in the
+scripts directory is discovered as a capability. HTTP and MCP invoke it by id; on the command line
+it runs with `weapon rhai <file>`. Native plugins extend the registry without recompiling `weapon`: a
 shared library exports `weapon_plugin_abi_version()` and
 `weapon_plugin_manifest()` (a JSON manifest of capabilities). This is the
 extensibility axis the audience cares about — new capabilities, and new discovery
@@ -228,7 +230,8 @@ execAllowed(c) ≜ c.modes.exec ∧ (c.execToken ≠ "")
 ```
 
 i.e. arbitrary execution requires the flag *and* a non-empty, out-of-band token
-(never stored in a tracked file; supplied via `WEAPON_EXEC_TOKEN`).
+(set in `WEAPON_EXEC_TOKEN`, or as `exec_token` in the configuration, which then must not be
+committed).
 
 We state the invariant in Lean 4 (`lean/Weapon/Basic.lean`) and prove:
 
@@ -269,7 +272,7 @@ permits(t, r, now) ≜ now < t.expiresAt ∧ r.nonce = t.nonce ∧ r.ranges ≠ 
                      (∀ range ∈ r.ranges, ∃ g ∈ t.ranges, range ⊆ g)
 ```
 
-i.e. a scan is permitted only within the operator's signed scope, under its
+i.e. a scan is permitted only within the scope of the operator's engagement file, under its
 packet-rate and deadline budget, unexpired, and bound to this request by a nonce.
 Lean 4 proves:
 
@@ -283,7 +286,7 @@ Lean 4 proves:
 
 As with the exec gate, Lean binds the *predicate*; that the I/O layer actually
 consults it is carried here not by prose but by the type-level chokepoint — the
-permit cannot be constructed off the checked path — and its static and runtime
+permit cannot be constructed off the checked path — and its
 negative tests in the crate. This is the §6 lesson applied in the constructive
 direction: a control expressed on the actual path, tested against each way it must
 refuse, so it cannot decay into an assertion the next contributor forgets to honor.
@@ -294,7 +297,7 @@ refuse, so it cannot decay into an assertion the next contributor forgets to hon
 
 **Adversary.** Has achieved unprivileged code execution as the developer (e.g.
 via a malicious dependency, a poisoned dotfile, or a lost unlocked laptop). No
-root. May bring a single static `weapon` binary or find one present.
+root. May bring a single `weapon` binary or find one present.
 
 **Assets.** Credentials and reachability encoded in the workspace: cloud CLI
 sessions, CI tokens, `kubectl` contexts, DB admin scripts, SSH keys and config,
@@ -315,7 +318,8 @@ commercial EDR products. We assume the foothold and study the post-access phase.
 3. *Pivot map:* recipes expose deploy/DB/cloud/SSH paths — org topology from one
    laptop.
 4. *Autonomous drive:* an MCP agent runs the phase unattended.
-5. *Impact* (if `exec` on, or via the §6 `sh()` bypass): exfiltration, production
+5. *Impact:* through recipes that already deploy, dump or connect, which needs no `exec`; any
+   command at all if `exec` is on: exfiltration, production
    access, build sabotage — cascading from one host.
 
 The novel risk is the *combination*: ready-made recon, a unified self-describing
@@ -365,7 +369,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | At audit, HTTP mounted `CorsLayer::permissive()`, and `/invoke` and `/rhai` required no auth; **fixed**: a foreign origin is refused, and every request other than GET or HEAD needs a local token | Any origin in the developer's browser, and any local process, could drive a running `weapon serve`; loopback is not a trust boundary |
-| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by the doors lab (`tests/lab-vectors.json`, `doors`), tested not Lean-proven |
+| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
 | F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, and only a folder the operator names outside the tree | An attacker-planted plugin would have run native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | At audit, the field existed and nothing consulted it; **fixed**: `Registry::permitted` refuses a `High` capability on every surface unless `modes.elevated` is on. Recipes and scripts are still all `Medium` | A capability declared dangerous ran like any other. What remains: a destructive recipe is indistinguishable from a safe one |
 | F5 | "Everything is audited" | At audit, rejected exec attempts were not logged and a failed write was non-fatal; **fixed**: a request turned down leaves a `refused` line, and `invoke` and `exec` stop when their line cannot be written | Failed probes left no trace. What remains: a successful `list` or `discover` still leaves none |
@@ -378,7 +382,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**The required fixes. As of 29 December 2026 all five are in the tree this paper ships with. They are tested, not Lean-proven, and each keeps the limit stated beside it.**
+**The required fixes. As of 29 December 2026 all five are in the tree this paper ships with. They are tested. Only the origin rule of F1 is also proven on a model; the rest is not, and each keeps the limit stated beside it.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -402,7 +406,8 @@ contributor adds a surface.
 - F5: log rejections (done: `Audit::refuse` in `crates/weapon-core/src/audit.rs` records what
   was asked, by which surface and why it was refused, never the token shown); make audit-write
   failure fail-closed for `invoke` and `exec` (done: `Audit::write`). A refusal stands when its
-  line cannot be written, with a warning. *Limits:* successful reads, the text of a script,
+  line cannot be written, with a warning. *Limits:* a flood at the HTTP door past 60 a minute per reason is
+  counted, not listed; successful reads, the text of a script,
   malformed requests and the outcomes of calls are not recorded. Of 15 MCP requests, 9 leave a
   line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
@@ -422,14 +427,19 @@ contributor adds a surface.
 | Defense Evasion | LOTL (T1218-adjacent) | execution via trusted dev tools |
 | Exfiltration | T1041 Exfiltration over C2 | results over the same surface |
 
+The table names techniques; it is not coverage. weapon lists no processes, so T1057 is named only. In
+a recorded run of the demo two techniques were performed, T1083 and T1059
+(`site/i18n/use-cases/map-activity-to-attack.toml`).
+
 ### 7.2 Signature-independent detections
 
 1. **Parent-process anomaly.** Alert when `just`/`cargo`/workspace scripts are
    spawned with a parent that is a *network listener* or an *MCP/stdio broker*
-   rather than a shell, IDE or terminal. This is the single highest-value signal:
-   it separates agent-driven invocation from human invocation.
-2. **Audit as telemetry.** Ship the JSONL; alert on any `exec`, on any run of `refused`, on bursts
-   of `invoke` (a `discover` that succeeds writes no line, so it cannot be alerted on here), and on invocations outside the developer's working hours.
+   rather than a shell, IDE or terminal. It shows which program made the call,
+   not who wanted it. In our measurement the names in `demo/detect/weapon-lotl.bt` matched all 5
+   conditions through weapon and 5 of 10 ordinary ones (`docs/experiments/parent-process`).
+2. **Audit as telemetry.** Ship the JSONL; alert on any `exec` or `rhai.sh`, on any run of
+   `refused`, on bursts of `invoke` or `rhai.invoke` (a `discover` that succeeds writes no line, so it cannot be alerted on here), and on invocations outside the developer's working hours.
 3. **Credential canaries.** Seed a recipe with an inert deploy token that pages a
    webhook on use; it fires only when something *runs* the recipe.
 4. **Unexpected local listener.** A dev host answering MCP/HTTP on a loopback
@@ -445,32 +455,34 @@ security control (fail-closed, shipped, monitored) rather than a debugging log.
 
 ### 7.4 Controls as architecture, not promises
 
-The §5.2 loss-of-control scenario is prevented by five controls that must be
+The §5.2 loss-of-control scenario is prevented by six controls that must be
 *structural* — enforced by the system on every path, defaulting to refusal — not
-asserted in a README or the author's intent. Each maps to a concrete mechanism in
-this artifact, and each is a direct answer to a phase of §5.2:
+asserted in a README or the author's intent. Five map to a mechanism in this
+artifact, the sixth is not built, and each is a direct answer to a phase of §5.2:
 
 | Control | Mechanism | Prevents (§5.2) |
 | --- | --- | --- |
-| **Enforced authorization** | a local token on every HTTP request that is more than a read, and the exec token checked by value on every path including Rhai `sh()` (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
-| **Isolation** | explicit scope/root; no network bind beyond loopback+token; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
-| **Audit trail** | append-only JSONL of every invoke, exec *and rejection*, fail-closed on write error for what runs (F5); shipping and monitoring it is the operator's part | Phase IV |
+| **Enforced authorization** | a local token on every HTTP request that is more than a read, and the exec token checked by value on every HTTP, MCP and `/live` path including Rhai `sh()`, while the operator's own command line only needs one to be set (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
+| **Isolation** | explicit scope/root; the server binds loopback unless the operator names another address, and reads need no token there either; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
+| **Audit trail** | append-only JSONL of every invoke, exec and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); shipping and monitoring it is the operator's part | Phase IV |
 | **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode, default-deny (F4); a confirmation of each call is not built | Phases III–IV |
-| **Scope-bound egress** | packet-emitting tools reach the wire only through a scope gate that takes an unforgeable, Lean-proven `EgressPermit`, checked on the *resolved* targets; the generic call path refuses them outright (ADR 0001 §4) | Phases I, III |
-| **Immediate stop** | a kill switch: one flag/signal that disables orchestrate and exec at once, and a revocable token, so an operator can halt the system faster than it acts | Phase V / the "genuinely dark point" |
+| **Scope-bound egress** | a scan through a joined server needs a `Permit`, which only the engagement check can build; its decision is proven on a model in Lean, and the scanner's own plan is compared with it. The generic call path refuses tools that may reach the network. A local recipe or script is outside this control (ADR 0001 §4) | Phases I, III |
+| **Immediate stop** | **not built**: one flag or signal that would disable orchestrate and exec at once, and a revocable token | Phase V / the "genuinely dark point" |
 
 The thesis restated: autonomy must never outrun these controls. A safeguard that
 lives in prose decays (§6); the same safeguard compiled onto the execution path,
 tested against the violation, and observable when exercised, holds. That is the
 difference between a promise and an architecture.
 
-*Implementation status (honest, per §8.6).* Two controls are Lean-proven on a model: the exec
-gate, and the scope-bound egress chokepoint (ADR 0001 §4), which is also a type-level control
-with static and runtime tests that nothing emits around it. The remediations of F1–F5 are
-implemented and tested, not proven: the local token on every HTTP request that is more than a
+*Implementation status (honest, per §8.6).* Four controls are proven on a model in
+Lean: the exec gate, the scan scope with the comparison of the scanner's plan, the bounds on
+reactions, and the rule that refuses foreign web pages (`lean/Weapon/Live.lean`). The scan scope
+(ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
+server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
+tested, not proven: the local token on every HTTP request that is more than a
 read (F1), the exec-token comparison on the remote Rhai `sh()` path (F2), discovery that loads
 no plugin of the scanned tree (F3), refusal of `High` capabilities outside elevated mode (F4)
-and a record of every refusal (F5). Three parts of the table do not exist yet: a confirmation
+and a record of refusals, counted instead of listed past 60 a minute at the HTTP door (F5). Three parts of the table do not exist yet: a confirmation
 of each risky call, a `danger` level that reflects what a recipe does, and a single runtime
 kill switch. They are listed as requirements the system must meet, not as features it has.
 
@@ -488,7 +500,7 @@ hosts, or data exist in the lab. The generator is idempotent and self-cleaning.
 ### 8.2 Recon
 
 `weapon --root <lab> discover` enumerates the synthetic capabilities; we show the
-catalog and the per-kind summary, and note how a `deploy-prod`-style recipe
+catalog and the table of `weapon list`, and note how a `deploy-prod`-style recipe
 advertises a pivot.
 
 ### 8.3 Composition
@@ -503,36 +515,37 @@ against the lab, all audited.
 Against the pre-fix code, with `exec` enabled, `POST /rhai` running `sh(...)` with
 **no** or a **wrong** token executed commands anyway — F2, demonstrated on the
 synthetic lab — while the audit log *failed to record the rejected attempts* (F5).
-The exec-token value check has since landed: the doors lab drives
-`sh()` through the same HTTP surface with a right and a wrong token and shows the
-wrong token refused, so this bypass no longer reproduces on the shipped tree. The
+The exec-token check has since landed. The doors test calls the same function with the right token and
+with none, a test on `/live` sends a wrong one, and `docs/experiments/invocation-log` sends a wrong
+one over MCP. Each is refused, so this bypass no longer reproduces on the shipped tree. The
 refused attempt now leaves a `refused` line (F5), and a request without the server's
 local token does not reach the script at all (F1).
 
 ### 8.5 Blue flip and live remediation
 
-We tail the audit log and run the parent-process detection (§7.2) against the
-pipeline execution, showing the agent-driven invocation lighting up where a human
-`just` invocation does not. We then switch from the pre-fix build to the shipped tree
+The demo shows the audit log. The detection files in `demo/detect/` are starting points and have not
+been run against it; the parent-process rule was measured separately on macOS (§7.2). We then switch from the pre-fix build to the shipped tree
 and re-run §8.4: the request without the local token is answered with 401, the one with a
 wrong exec token is refused, and each rejected attempt is in the audit log. The fixes for
 F1–F5 are part of the shipped tree; their limits are in §6.
 
 ### 8.6 Reproducibility and quality bar
 
-Everything in this paper is reproducible via `just`:
+The tests, proofs, demo and measurements are reproducible via `just`; the pre-fix bypass of §8.4
+needs a build of 6ee5b8b.
 `just verify` runs formatting + clippy (`-D warnings`), the full test suite, a
 line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
 `main.rs` and the `dlopen` FFI boundary), the Lean 4 proof build, a lockfile gate
-(crates.io-only), and the site/meta checks. Criterion benchmarks
-(`just bench`) cover discovery, slug generation and filtering. The demo adds
+(public registries only), the site with its browser test, the demo test and the experiments. It needs
+macOS, because one experiment does. Criterion benchmarks
+(`just bench`) cover discovery, slugs, filtering, the script engine, the engagement check and the
+library. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
-behavior, 11 of them). The published engine embeds no workspace data and names no
-third party.
+behavior, 11 of them). The published engine embeds no workspace data.
 
 *Honest status at the time of writing.* The core library and both surfaces
 build and pass their tests, clippy is clean, `cargo fmt` is enforced, and the
-demo suite is green. The line-coverage gate is enforced at 100% in CI, with two
+demo suite is green (run locally, not in CI). The line-coverage gate is enforced at 100% in CI, with two
 documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
 bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. F2's
 `sh()` token path has been closed on the shipped tree — the remote Rhai surface
@@ -583,16 +596,14 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 ## 11. Limitations and future work
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
-invoke a neighbour's tools live over JSON-RPC, and `weapon react` follows masscan's jobs
+invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
+engagement and read it, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
-bounds are proven in `lean/Weapon/Guard.lean`). What v0.1 does not yet do is re-expose
-those tools as first-class *invocable* capabilities on weapon's own MCP/HTTP surface:
-there a federated endpoint appears only as an informational capability, so weapon's own
-`invoke` does not transparently proxy to it. The plugin
+bounds are proven in `lean/Weapon/Guard.lean`). The same calls are served over HTTP and MCP. What v0.1
+does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin
 loader is the one unavoidable native-code path, and it opens only a folder the operator
-names outside the scanned tree (F3); the ELK-based capability-graph visualization on the project
-site is still on Cytoscape's built-in layout. Future work: a proxying federation
-layer (and its own authz model), a capability-provenance/`danger` classifier,
+names outside the scanned tree (F3). Future work: a proxying federation
+layer, a capability-provenance/`danger` classifier,
 and a formal treatment that binds *reachability of `execute_raw`* rather than only
 the `execAllowed` predicate.
 
@@ -605,8 +616,8 @@ that the developer workspace is a first-class attack surface whose own recipes a
 a lateral-movement map, and that the agentic-tooling pattern turns post-access
 into an automated, quiet, scaling pipeline. The defense is not a new signature but
 a shift to invocation-centric telemetry and to safety that is enforced on the
-path, tested against violation, and observable when exercised. We show the attack
-and its detection end to end against a lab we own, and we fix the tool's own
+path, tested against violation, and observable when exercised. We show the pattern
+and its audit trail end to end against a lab we own, and we fix the tool's own
 latent abuses as part of the record.
 
 ---
@@ -616,7 +627,7 @@ latent abuses as part of the record.
 ```sh
 git clone https://github.com/korczis/weapon && cd weapon
 just verify          # lint + tests + coverage (target 100%) + Lean + lockfile + site
-just bench           # Criterion: discovery, slug, filtering
+just bench           # Criterion benchmarks
 just demo            # end-to-end against a generated synthetic lab
 just demo-test       # assertions on the demo's behavior
 ```
@@ -625,9 +636,10 @@ just demo-test       # assertions on the demo's behavior
 
 | Component | Path |
 | --- | --- |
-| Core: discovery, registry, capability, audit, Rhai, plugins, config | `crates/weapon-core/src/` |
+| Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
+| Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |
 | Demo lab, pipelines, detections | `demo/` |

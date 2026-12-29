@@ -8,7 +8,7 @@
 **Your pentest tools, run as one.** `weapon` is a penetration testing tool in Rust. It drives
 scanners such as masscan, a software radio and your own scripts from one command line, and opens
 all of it to programs over HTTP and to agents over MCP. A scan starts only inside the
-addresses, ports, rate and time the client agreed to, and every call is logged.
+addresses, ports, rate and time the client agreed to, and what weapon runs is logged.
 
 For your **own** systems, or ones you are contracted to test.
 
@@ -32,7 +32,8 @@ For your **own** systems, or ones you are contracted to test.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refused request is written to an append-only audit log;
-  a read that succeeds is not. The exec gate is proven in Lean4.
+  a read that succeeds is not, and a flood of callers without a token is only counted after 60 a
+  minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
@@ -42,19 +43,19 @@ For your **own** systems, or ones you are contracted to test.
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
   client agreed to, and until when; no request can bring its own. weapon compares the scanner's
-  plan with it before the start and the job with the plan after it, cancels on a difference, and
-  starts nothing it cannot log. A script of yours that runs a scanner
-  by itself is outside this path. What a federated tool does is read from its server's contract, and
-  the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
-  model (`lean/Weapon/Egress.lean`).
+  plan with it before the start and the job with the plan after it, asks the scanner to cancel on a
+  difference, and starts nothing it cannot log. A script of yours that runs a scanner
+  by itself is outside this path. What a federated tool does is read from its server's contract. The
+  ordinary path runs a tool that only reads, runs one that changes its own server when it stands in
+  `allow`, and refuses every other. The decision is proven on a model (`lean/Weapon/Egress.lean`).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
-- **Tested on the real programs.** `just neighbours` starts masscan's server and waveglass's and
-  runs both paths end to end. Nothing is transmitted.
-- **Cross-layer correlation, scored against chance (ADR 0001 §3).** weapon can
-  join a physical (RF) [`Observation`](crates/weapon-core/src/observation.rs) to
-  a network one on device identity through a time window, but a lone vendor +
+- **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
+  waveglass, majordomus and algoglyph. Nothing is transmitted.
+- **Cross-layer correlation, with a capped score (ADR 0001 §3).** The core library has a function,
+  which no command or server calls yet, that can join a physical (RF)
+  [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +
   time-window coincidence is *capped* at a low confidence
   ([`VENDOR_TIME_CAP`](crates/weapon-core/src/correlation.rs)) — weak evidence
   stays weak — and the join is **refused** outright (not merely scored low) on a
@@ -62,55 +63,40 @@ For your **own** systems, or ones you are contracted to test.
   clock error wider than the window. Time proximity can only lower the score,
   never raise it; a join emits nothing. The cap and the time-monotonicity are
   proven in Lean4 (`lean/Weapon/Correlation.lean`). weapon never decodes IQ: a
-  physical Observation is *ingested* from a decoded frame, never produced here.
+  physical Observation would come from a decoded frame, and nothing feeds one in yet.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
   of the tool against its own safety claims (CORS and the local token, the `sh()` token path, plugin
   loading, `danger`, the log of refusals), the fixes and their limits.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph WS["your scripts, recipes and submodules"]
-    J[just recipes]
-    C[cargo binaries]
-    S[scripts]
-  end
-  J & C & S --> D[discovery<br/>read-only]
-  D --> R[(capability registry)]
-  R --> RH[Rhai pipelines]
-  R --> MCP[[MCP stdio]]
-  R --> HTTP[[OpenAPI / Swagger]]
-  R -. advertise .-> FED{{federated MCP:<br/>majordomus · algoglyph · …}}
-  RH --> A[/audit log/]
-```
-
-One core (`weapon-core`), two front-ends and a Rhai layer (`weapon`). Adding a
-new front-end or a new discovery source does not touch the others. How the parts join, and
-what stands between a request and its effect: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+One core (`weapon-core`) and one binary (`weapon`) with a command line, HTTP, MCP and Rhai. How the
+parts join, and what stands between a request and its effect:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
 
 ```sh
-# from a public checkout: install crates from the public registry
-cargo install --path crates/weapon --registry https://github.com/rust-lang/crates.io-index
+# from a checkout
+cargo install --locked --path crates/weapon
 
 weapon --root ~/dev discover          # list capabilities as JSON
 weapon --root ~/dev serve             # HTTP + Swagger UI at /swagger
 weapon --root ~/dev mcp               # MCP over stdio
 ```
 
-Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes,
-federation and the audit log. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
+Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
+log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
+itself, and a path that does not exist is ignored without an error. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
 `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`, `WEAPON_EXEC` and `WEAPON_ELEVATED`
 override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
-`WEAPON_ELEVATED` permits capabilities marked `high`.
+`WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
 
 `weapon serve` writes a new local token at each start to `local-token` beside the audit log,
 readable by your user alone, and prints that path. `WEAPON_LOCAL_TOKEN` sets the token instead, and
-then it is neither written nor printed. With the default configuration, from the folder the server
-was started in:
+then it is neither written nor printed. With `weapon --root . serve` started in a checkout of this
+repository, and from that folder (`weapon --root . list` shows the ids):
 
 ```sh
 curl http://127.0.0.1:8787/capabilities      # a read needs no token
@@ -121,17 +107,21 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 
 ## Surfaces
 
+<!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/rhai_check/rhai_functions/exec` |
-| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger`; `weapon openapi` prints the same document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `react`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_events`, `weapon_library` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
+<!-- /derived -->
 
 ## Rhai editor
 
 `weapon serve` carries an editor for its Rhai scripts at `/editor` (`?lang=cs` for Czech). Open the
 address the server prints after `editor:`; it brings the local token, which `run` and `save` need.
+The address is printed only in a terminal. Otherwise open `/editor#local=<token>` with the token from
+the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
 run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
 is at the top of `crates/weapon/src/live.rs`. The server accepts its own page only. Name others in
@@ -143,6 +133,20 @@ weapon rhai examples/pipelines/count.rhai           # run a script
 weapon rhai --check examples/pipelines/count.rhai   # only say whether it parses
 ```
 
+A script gets these functions and no others:
+
+<!-- derived:functions -->
+| Function | Does |
+| --- | --- |
+| `list() -> array` | The ids of all capabilities; introspect mode only |
+| `count() -> int` | The number of capabilities; introspect mode only |
+| `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
+| `sh(command) -> string` | Run a shell command; exec mode only |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, events or library |
+| `log(message)` | Write a line to the audit log |
+| `print(value)` | Show a value in the output |
+<!-- /derived -->
+
 The examples in `examples/pipelines/` are the editor's own. `node scripts/editor-build.mjs` derives
 the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 
@@ -151,7 +155,8 @@ the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 <https://korczis.github.io/weapon/> in English and <https://korczis.github.io/weapon/cs/> in Czech.
 Zola renders it from `site/`, with Flowbite Pro components and Alpine.js. Every text is a pair of
 languages in `site/i18n/`; the build refuses one without the other, and a new recipe, script or
-server needs its sentence in both. Every tile of the landing leads to a topic (`site/i18n/topics/`):
+server needs its sentence in both. The tiles about your own tools, the ways to call them and the gate
+each lead to a topic (`site/i18n/topics/`):
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
@@ -180,16 +185,17 @@ just site-e2e   # both languages in a real browser
 The look is one file, `styles/theme.css`: colours for light and dark, IBM Plex, corners, focus and
 the parts pages are made of. `weapon-site look site` runs with every build and refuses a class, a
 style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
-landing opens with the live register of this repository; `?cap=<id>` in the address opens an entry.
+landing carries the live register of this repository; `?cap=<id>` in the address opens an entry.
 
 ## Federation and submodules (DRY)
 
-`weapon` does not re-implement its neighbours. Each one stays its own process, reached over
-MCP, and its source is pinned as a git submodule under `external/`:
+`weapon` does not re-implement its neighbours. Each one stays its own project. weapon
+reaches it as a server over MCP, or loads its WebAssembly library. Its source is pinned as a git
+submodule under `external/`:
 
 | Submodule | What it brings |
 | --- | --- |
-| [`external/algoglyph`](https://github.com/korczis/algoglyph) | algorithm kernels as MCP tools |
+| [`external/algoglyph`](https://github.com/korczis/algoglyph) | algorithm kernels, loaded as a WebAssembly library |
 | [`external/masscan`](https://github.com/korczis/masscan) | port scans as jobs, over MCP and an HTTP API, inside an operator's scope |
 | [`external/waveglass`](https://github.com/korczis/waveglass) | receive-only software-defined radio, over MCP |
 | [`external/majordomus`](https://github.com/korczis/prismatic-majordomus) | supervisory control layer (several GB of history) |
@@ -207,7 +213,8 @@ git submodule update --init external/algoglyph external/masscan external/wavegla
 ```
 
 A fetched submodule is also scanned by discovery, so its recipes and scripts become
-capabilities that `weapon invoke` can run.
+capabilities that `weapon invoke` can run, except those of a server whose folder stands in `sources`:
+they are listed and not run.
 
 ## Quality bar (enforced from day one)
 
@@ -215,21 +222,26 @@ capabilities that `weapon invoke` can run.
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
-- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
+- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement and the library).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
   refused every other way. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
-  at a low confidence and that a wider temporal gap never raises it.
+  at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
+  how often reactions fire, and `Live.lean` proves that a foreign web page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
-  refuses any `Cargo.lock` source outside crates.io.
+  refuses any source outside crates.io and the public npm registry.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
   pipelines and the audit trail (part of `just verify`).
 
-Run everything with `just verify`.
+- **Documents follow the code** — `just docs-check` compares the documents with the program: links,
+  paths, commands, options, variables and examples. `just docs` writes the lists the program can
+  print. `just hooks` runs the gate before every commit and push of your clone, and CI always runs it.
+
+`just verify` runs all of this except `just bench` and `just neighbours`, which CI runs as well.
 
 ## Layout
 
@@ -237,10 +249,17 @@ Run everything with `just verify`.
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
-site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)
+crates/weapon-site/   derives the website's data and checks the built site
+site/                 the website: Zola, Flowbite, Alpine, Cytoscape.js with ELK
+styles/               the website's one look
+tests/                the website's browser tests
+docs/                 architecture, joining another tool, reactions, decisions, experiments
+examples/             Rhai pipelines and reactions
+federation/           ready configuration for a neighbour
 external/             pinned submodules: algoglyph, masscan, waveglass, majordomus
 demo/                 end-to-end demo: a synthetic lab, Rhai pipelines, detections
-scripts/              coverage and lockfile gates
+.githooks/            what runs before a commit and a push
+scripts/              gates, the site build, the neighbours, experiments and the production check
 PAPER.md              academic working paper
 TALK.md               CEH / DEFCON-style talk outline
 ```

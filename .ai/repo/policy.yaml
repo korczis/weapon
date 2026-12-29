@@ -201,6 +201,14 @@ enforcement:
     path: majordomus
     args: [doctor]
     wired_by: git-hook:pre-commit
+  - name: documents-on-commit
+    path: scripts/docs.sh
+    args: [--check]
+    wired_by: git-hook:pre-commit
+  - name: documents-on-push
+    path: scripts/docs.sh
+    args: [--check]
+    wired_by: git-hook:pre-push
   - name: finish-on-push
     path: majordomus
     args: [finish, --check]

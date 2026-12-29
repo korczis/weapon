@@ -47,14 +47,14 @@ Malý pokus provedený 27. prosince 2026 na jednom počítači s macOS 26.5.1 a 
 
 [situation]
 en = '''
-The attacking half of a purple team uses the recipes that a workspace already contains, which ATT&CK files under execution through an interpreter [@t1059]. The defending half has to notice. Since the programs are legitimate, attention moves to who started them, and the [working paper](src:PAPER.md) of this repository calls an unusual parent process the most valuable single signal.
+The attacking half of a purple team uses the recipes that a workspace already contains, which ATT&CK files under execution through an interpreter [@t1059]. The defending half has to notice. Since the programs are legitimate, attention moves to who started them, and the [working paper](src:PAPER.md) of this repository called an unusual parent process the most valuable single signal until this measurement.
 
 It is easy to stage a convincing demonstration of this. An operator types `just` in a terminal and nothing happens. A server starts the same recipe and an alert appears. The audience sees a contrast and concludes that the rule separates people from agents.
 
 The conclusion does not follow. Two cases differ in many respects at once: the parent, the terminal, the time and the person. The demonstration also leaves out everything that starts recipes in ordinary work, such as hooks, build tools and editor tasks. This paper treats the contrast as a hypothesis and asks what design would test it. The design is small enough to repeat in an afternoon, and its result changed our own reading of the signal.
 '''
 cs = '''
-Útočná polovina purple teamu používá recepty, které už v pracovním prostoru jsou. ATT&CK to řadí k vykonávání přes interpret [@t1059]. Obranná polovina si toho má všimnout. Programy jsou oprávněné, a tak se pozornost přesouvá k tomu, kdo je spustil. [Pracovní článek](src:PAPER.md) v tomto repozitáři označuje neobvyklý rodičovský proces za nejcennější jednotlivý signál.
+Útočná polovina purple teamu používá recepty, které už v pracovním prostoru jsou. ATT&CK to řadí k vykonávání přes interpret [@t1059]. Obranná polovina si toho má všimnout. Programy jsou oprávněné, a tak se pozornost přesouvá k tomu, kdo je spustil. [Pracovní článek](src:PAPER.md) v tomto repozitáři označoval neobvyklý rodičovský proces za nejcennější jednotlivý signál, dokud jsme to nezměřili.
 
 Přesvědčivou ukázku je snadné sehrát. Člověk napíše v terminálu `just` a nestane se nic. Server spustí tentýž recept a objeví se poplach. Publikum vidí protiklad a usoudí, že pravidlo odlišuje lidi od agentů.
 

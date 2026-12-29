@@ -20,9 +20,11 @@ node docs/experiments/agent-reach/run.mjs target/debug/weapon
 | invoke an unknown name | error | 1 |
 | invoke `staging` with the argument `prod` | refused | 1 |
 
-The server advertises 14 tools. At revision a7d9c1f the first two probes returned all 6
-capabilities and the last ran both recipes; the paper reports both states.
-Until 29 December 2026 a refusal was not logged, and the four refusals that now add 1 line added 0.
+The server advertises 14 tools. At revision a7d9c1f the first two rows returned all 6
+capabilities and the `staging` row ran both recipes; the paper reports both states.
+Until 29 December 2026 a refusal was not logged: the refused list, raw command, shell in a
+script and scan added no line. The `staging` row had its line already: it is the `invoke` line,
+written before the argument is refused.
 A filter on an unknown kind is a malformed request and still adds none.
 
 The script takes a debug or release build (`cargo build -p weapon`) and needs Node 22, bash and
