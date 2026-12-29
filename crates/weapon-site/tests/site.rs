@@ -29,6 +29,7 @@ title = { en = "Services", cs = "Služby" }
 description = { en = "What we do", cs = "Co děláme" }
 all = { en = "All services", cs = "Všechny služby" }
 one = { en = "Service", cs = "Služba" }
+contact.email = { same = "desk@example.org" }
 [[surfaces.tabs]]
 topic = "one"
 title = { en = "Tile", cs = "Dlaždice" }
@@ -335,7 +336,7 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
     assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
-    assert_eq!(same, ["peer"]);
+    assert_eq!(same, ["desk@example.org", "peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     assert_eq!(search.as_array().unwrap().len(), 11);
     assert_eq!(search[1]["kind"], "Služba");
@@ -376,6 +377,7 @@ fn a_menu_of_the_navbar_is_its_family_of_pages() {
     assert_eq!(menus[2]["items"].as_array().unwrap().len(), 2);
     // A service says so to a search engine; an application stays a paper.
     assert!(files["content/services/vet.md"].contains(r#""@type":"Service""#));
+    assert!(files["content/services/vet.md"].contains(r#""email":"desk@example.org""#));
     assert!(files["content/applications/engage.md"].contains("TechArticle"));
     assert!(files["static/llms.txt"]
         .contains("[Vetting](https://korczis.github.io/weapon/services/vet/)"));
@@ -525,7 +527,7 @@ fn each_fault_is_refused() {
             cs,
             "https://example.org",
             "http://example.org",
-            "neither https nor",
+            "neither https, a mailbox nor",
         ),
         (
             cs,

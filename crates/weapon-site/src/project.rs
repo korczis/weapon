@@ -481,7 +481,8 @@ impl Lang<'_> {
             let author = json!({ "@type": "Person", "name": "Tomas Korcak" });
             let what = if kind == "services" {
                 json!({ "@type": "Service", "name": e["title"], "description": e["about"],
-                        "url": at, "provider": author })
+                        "url": at, "provider": { "@type": "Person", "name": "Tomas Korcak",
+                            "email": self.words["services"]["contact"]["email"] } })
             } else {
                 let article = if kind == "use-cases" {
                     "ScholarlyArticle"

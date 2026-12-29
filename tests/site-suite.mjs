@@ -406,6 +406,16 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** The contact of a service: its link writes to the address it shows, with the page as subject. */
+async function contact(page, subject) {
+  const link = page.locator('#contact a[href^="mailto:"]');
+  const to = new URL(await link.getAttribute('href'));
+  assert.equal(to.pathname, (await link.innerText()).trim(), 'the link writes elsewhere than it shows');
+  assert.equal(to.searchParams.get('subject'), subject, 'the subject is not the page');
+  assert.ok((await link.boundingBox()).height >= 44, 'the contact is a small target');
+  return to.pathname;
+}
+
 /** The dropdowns of the navbar: each opens by mouse and by keyboard, fits the screen, names every
     page of its family and leads there; a service's page is whole and leads back from its method. */
 async function menus(browser, l, env) {
@@ -443,6 +453,7 @@ async function menus(browser, l, env) {
   }
   await view.visit(`${l.prefix}services/`);
   assert.equal(await page.locator('#terms dt').count(), 4);
+  const mailbox = await contact(page, await page.locator('h1').innerText());
   await accessible(page, `${l.lang} services`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `services-${l.lang}-desktop.png`), fullPage: true });
   for (const url of await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href))) {
@@ -450,6 +461,7 @@ async function menus(browser, l, env) {
     for (const part of ['context', 'supplies', 'deliverable', 'basis', 'does-not-fit']) {
       assert.ok((await page.locator(`#${part} .prose`).innerText()).length > 40, `${url}#${part}`);
     }
+    assert.equal(await contact(page, await page.locator('h1').innerText()), mailbox, `${url}: another address`);
     assert.ok(!/\[@|\]\((topic|src):/.test(await page.locator('main').innerText()), `${url}: a raw mark`);
     await accessible(page, url);
     if (env.shots) await page.screenshot({ path: join(env.shots, `service-${url.split('/').at(-2)}-${l.lang}-desktop.png`), fullPage: true });
@@ -473,6 +485,12 @@ async function menus(browser, l, env) {
   await menu.locator('li a').first().click();
   await phone.page.waitForURL(/\/services\/[a-z-]+\/$/);
   await phone.page.waitForFunction(() => window.Alpine?.version);
+  await contact(phone.page, await phone.page.locator('h1').innerText());
+  assert.ok(await overflow(phone.page) <= 0, 'the service scrolls sideways');
+  if (env.shots) {
+    await phone.page.locator('#contact').scrollIntoViewIfNeeded();
+    await phone.page.screenshot({ path: join(env.shots, `contact-${l.lang}-phone.png`) });
+  }
   await phone.close(`${l.lang} menus phone`);
 }
 
