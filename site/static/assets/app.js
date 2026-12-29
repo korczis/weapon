@@ -206,13 +206,41 @@
     dir: '',
     full: false,
     drawing: null,
+    drawn: false,
+    hinted: false,
     init() {
       this.data = JSON.parse(this.$root.querySelector('[data-graph]').textContent);
       whenSeen(this.$refs.box, () => this.draw());
       figures.push(this);
+      // A box that is being dragged wider changes many times: only where it stops counts.
+      new ResizeObserver(() => {
+        clearTimeout(this.wait);
+        this.wait = setTimeout(() => this.resized(), 150);
+      }).observe(this.$refs.box);
+    },
+    // Another width needs another layout, another height only another fit. A drawing sets the height
+    // of its box itself, so what counts is whether the last one was made for the width there is now:
+    // one still to come is waited for, and then there is nothing left to do.
+    async resized() {
+      for (let last; last !== this.drawing;) {
+        last = this.drawing;
+        await Promise.allSettled([last]);
+      }
+      const width = this.$refs.box.clientWidth;
+      if (!this.width || !width) return; // not reached yet, or hidden by a print
+      if (width === this.width) window.weaponGraph.refit(this.$refs.box);
+      else this.draw();
+    },
+    act(name) { window.weaponGraph.act(this.$refs.box, name); },
+    // A plain wheel scrolls the page past the graph; a note says what zooms it.
+    hint(event) {
+      this.hinted = this.drawn && !event.ctrlKey && !event.metaKey;
+      clearTimeout(this.quiet);
+      this.quiet = setTimeout(() => { this.hinted = false; }, 1500);
     },
     async picture() {
       await this.draw();
+      if (!this.drawn) return;
       const image = this.$root.querySelector('.drawn') || new Image();
       image.className = 'drawn';
       image.alt = this.$refs.box.getAttribute('aria-label');
@@ -224,11 +252,14 @@
     // One that failed is waited for too, and does not stop the next.
     draw() {
       const libraries = ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script);
-      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...libraries]).then(() =>
-        window.weaponGraph.render(window.ELK, window.cytoscape, this.$refs.box, this.data, {
+      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...libraries]).then(async () => {
+        this.width = this.$refs.box.clientWidth;
+        await window.weaponGraph.render(window.ELK, window.cytoscape, this.$refs.box, this.data, {
           dir: this.dir,
           full: this.full,
-        }));
+        });
+        this.drawn = !!this.$refs.box._cy;
+      });
       return this.drawing;
     },
     flip() {

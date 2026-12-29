@@ -84,6 +84,17 @@ this way.
 Measured on the way: in `offline` mode masscan admits a range outside its own scope, since nothing is
 sent, so `admitted` is never read as scope.
 
+## State on 2026-12-29
+
+This replaces the list above, which claimed too much.
+
+- **Built:** 2, and the scan path of 6.
+- **Built in part:** 1 (the table stands in `weapon.toml`; no folder is searched and no `.rhai` record
+  is read), 3 (an effect can be set without a pin), 4 (`contract` is optional, and a server without it
+  is used), 5 (the grant covers `scan` only and holds no seed), 7, and 8 (one time limit, no retry).
+- **Not built:** looking a job up after a lost answer (the error names the run's key), the proxy that
+  breaks connections, and benchmarks of the handshake, a call and the pin check.
+
 ## Proof and tests
 
 - Lean: a permit exists only for an action inside a live engagement; a planned range outside it is
@@ -123,3 +134,11 @@ projects, two Claude sessions holding the masscan and the Majordomus/algoglyph c
 ## Out of scope
 
 Transmitting by radio, starting a scan from a correlation without a person, MCP over stdio.
+
+## What the public pages may claim (owner, 2026-12-29)
+
+The scope binds the operation `scan` only; a script run through `weapon invoke` is not compared with
+it. The home page said more: "Every action runs inside an explicit, signed scope. No scope, no
+action." Asked whether to change it, the owner chose "Upravit podle kódu" (change it to match the
+code). A public page therefore says that the scanner starts only inside the agreed scope, and does
+not say it of every action.

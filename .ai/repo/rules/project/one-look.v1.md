@@ -29,8 +29,7 @@ replaced.
 # Failure behaviour
 
 `weapon-site look site`, run by `scripts/site-build.sh`, exits 1 and names each page and class: a
-palette colour, white or black, a shadow, another corner, a focus style, a `style` attribute, a colour
-written in a style sheet or script outside the theme, a token pair under 4.5 (text) or 3 (shapes).
+palette colour, white or black, a shadow, another corner, a focus style, a `style` attribute, a `#hex` colour written in a style sheet or script outside the theme, a token pair under 4.5 (text) or 3 (shapes).
 
 The gate cannot judge whether a page is good. A reviewer looks at it at 390 and 1280 px, in both
 themes, before the push.

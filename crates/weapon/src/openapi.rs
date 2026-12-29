@@ -1,4 +1,4 @@
-//! Hand-built OpenAPI 3.0 document plus a dependency-free Swagger UI page.
+//! Hand-built OpenAPI 3.0 document plus a Swagger UI page.
 //!
 //! Building the spec as JSON avoids a build-time asset download, so the crate
 //! compiles offline and from a public registry without surprises.

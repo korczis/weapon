@@ -43,7 +43,7 @@ say "phase 4 — audit trail"
 if [[ -s "$LAB/.weapon/audit.jsonl" ]]; then
     cat "$LAB/.weapon/audit.jsonl"
 else
-    echo "(no audit log written — see demo/README.md 'F5')"
+    echo "(no audit log written — nothing ran, or the log is elsewhere)"
 fi
 
 say "done — lab at $LAB (safe to delete: rm -rf $LAB)"

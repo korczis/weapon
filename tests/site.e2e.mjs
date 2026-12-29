@@ -1,6 +1,6 @@
 // The browser suite on the build in site/public, served under its production address by the
 // browser itself, so the tested bytes are the deployed ones. Refuses any request to another
-// host and any line of app.js, labs.js or editor.js that no test ran. The editor also
+// host and any line of app.js, graph.js, labs.js or editor.js that no test ran. The editor also
 // talks to a real `weapon serve` (target/debug).
 
 import { spawn } from 'node:child_process';
@@ -81,9 +81,9 @@ const only = process.argv.slice(2);
 const coverage = [];
 try {
   await suite(browser, { base: BASE, prepare, coverage, shots: SHOTS, only, live: server.url, local: LOCAL });
-  const lines = only.length ? [] : ['app.js', 'labs.js', 'editor.js'].flatMap((name) => missed(coverage, name));
+  const lines = only.length ? [] : ['app.js', 'graph.js', 'labs.js', 'editor.js'].flatMap((name) => missed(coverage, name));
   if (lines.length) throw new Error(`${lines.length} line(s) no test ran:\n  ${lines.join('\n  ')}`);
-  console.log(only.length ? 'site e2e: the chosen parts pass' : 'site e2e: OK, both languages, every line of app.js, labs.js and editor.js ran');
+  console.log(only.length ? 'site e2e: the chosen parts pass' : 'site e2e: OK, both languages, every line of app.js, graph.js, labs.js and editor.js ran');
 } catch (e) {
   console.error(`site e2e: ${e.message}`);
   process.exitCode = 1;
