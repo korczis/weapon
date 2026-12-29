@@ -134,7 +134,7 @@ main { counter-reset: part; }
   @page { size: A4; margin: 20mm 18mm; }
   html { font-size: 11px; }
   body { background: none; }
-  body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details, [x-ref="box"], [x-ref="box"] ~ p) { display: none !important; }
+  body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details, p, [x-ref="box"]) { display: none !important; }
   .paper { max-width: none; }
   .paper .drawn { display: block; max-width: 100%; max-height: 180mm; margin-inline: auto; }
   .paper :is(figure, .formula, tr, li) { break-inside: avoid; }

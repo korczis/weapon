@@ -39,7 +39,11 @@ flip = { en = "Flip layout", cs = "Otočit rozložení" }
 maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
 restore = { en = "Back to the page", cs = "Zpět na stránku" }
 loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
-graph_help = { en = "Hover or tap a node to light its links, tap again to open it. Zoom with a pinch or Ctrl/⌘ and the wheel.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby, dalším klepnutím ho otevřete. Přibližuje se dvěma prsty nebo kolečkem s Ctrl/⌘." }
+graph_help = { en = "Hover or tap a node to light its links, tap again to open it. Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby, dalším klepnutím ho otevřete. Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
+wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
+zoom_in = { en = "Zoom in", cs = "Přiblížit" }
+zoom_out = { en = "Zoom out", cs = "Oddálit" }
+fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
 graph_text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
 built = { en = "Built from commit", cs = "Sestaveno z commitu" }
