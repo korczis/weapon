@@ -4,5 +4,5 @@
 {% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
 <h1 class="display text-4xl md:text-5xl">{{ d.applications.title }}</h1>
 <p class="mt-3 max-w-3xl text-lg">{{ d.applications.description }}</p>
-<ul class="mt-8 grid gap-4 sm:grid-cols-2">{% for e in x.items %}{{<CaseCard e={e} eyebrow={d.applications.one} stats={d.status} min={d.topics.minutes} covers={d.applications.covers} />}}{% endfor %}</ul>
+<ul class="mt-8 grid gap-4 sm:grid-cols-2">{% for e in x.items %}{{<CaseCard e={e} eyebrow={d.applications.one} state="" stats={d.status} min={d.topics.minutes} covers={d.applications.covers} />}}{% endfor %}</ul>
 {% endblock main %}

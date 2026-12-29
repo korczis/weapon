@@ -21,7 +21,7 @@
       <div id="site-menu" class="hidden max-h-[calc(100dvh-4rem)] w-full overflow-y-auto lg:order-1 lg:flex lg:max-h-none lg:w-auto lg:flex-1 lg:overflow-visible">
         <ul class="flex flex-col gap-1 border-t border-default py-3 lg:flex-row lg:items-center lg:border-0 lg:py-0">
           <li>
-            <button id="mega-button" type="button" data-dropdown-toggle="mega-menu" data-dropdown-placement="bottom-start" class="{{ item }} justify-between">{{ d.ui.explore }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button>
+            <button id="mega-button" type="button" aria-controls="mega-menu" aria-expanded="false" data-dropdown-toggle="mega-menu" data-dropdown-placement="bottom-start" class="{{ item }} justify-between">{{ d.ui.explore }}<svg class="ms-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 10 5 5 5-5"/></svg></button>
             <div id="mega-menu" class="z-50 hidden w-[calc(100vw-2rem)] max-w-3xl panel-medium">
               <div class="grid max-h-[70dvh] overflow-y-auto p-3 md:grid-cols-3" aria-labelledby="mega-button">
                 <ul class="md:col-span-2 md:grid md:grid-cols-2 md:content-start">

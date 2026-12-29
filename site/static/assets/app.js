@@ -252,6 +252,29 @@
     },
   });
 
+  // What Flowbite's dropdown leaves out: it says whether it is open, Escape closes it and gives
+  // the focus back, and it closes when the focus moves on, so it never covers what has it.
+  function keyboard(button) {
+    const menu = document.getElementById(button.dataset.dropdownToggle);
+    const open = () => !menu.classList.contains('hidden');
+    const close = () => window.FlowbiteInstances.getInstance('Dropdown', menu.id).hide();
+    new MutationObserver(() => button.setAttribute('aria-expanded', open()))
+      .observe(menu, { attributeFilter: ['class'] });
+    for (const part of [button, menu]) {
+      part.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !open()) return;
+        close();
+        button.focus();
+      });
+      part.addEventListener('focusout', ({ relatedTarget: next }) => {
+        if (next && open() && next !== button && !menu.contains(next)) close();
+      });
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-dropdown-toggle]').forEach(keyboard);
+  });
+
   document.addEventListener('alpine:init', () => {
     Object.entries({ theme, language, copier, search, gate, registry, table, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));

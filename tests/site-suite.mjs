@@ -26,22 +26,23 @@ async function open(browser, options, env) {
   page.on('pageerror', (e) => errors.push(e.message));
   const keep = async () => env.coverage?.push(...await page.coverage.stopJSCoverage());
   const start = () => env.coverage && page.coverage.startJSCoverage({ reportAnonymousScripts: false });
+  /** A document's counts are lost when it goes, so they are kept before anything that loads another. */
+  const leave = async () => { await keep(); await start(); };
   await start();
   return {
     context,
     page,
     keep,
+    leave,
     async visit(path) {
-      await keep();
-      await start();
+      await leave();
       const answer = await page.goto(env.base + path, { waitUntil: 'load' });
       assert.ok(answer === null || answer.ok(), `${path}: HTTP ${answer?.status()}`);
       await page.waitForFunction(() => window.Alpine?.version && window.FlowbiteInstances);
     },
     /** The editor's page of a local server: no Alpine there. */
     async visitOwn(url) {
-      await keep();
-      await start();
+      await leave();
       await page.goto(url, { waitUntil: 'load' });
     },
     async close(what) {
@@ -69,6 +70,25 @@ const overflow = (page) => page.evaluate(() =>
 async function solid(menu, what) {
   const ground = await menu.evaluate((box) => getComputedStyle(box).backgroundColor);
   assert.match(ground, /^(rgb|oklch|lab|oklab)\([^/]*$/, `${what}: the page shows through, ${ground}`);
+}
+
+/** Every drawn sigil stands out from its box, 3:1 as WCAG asks of a graphic: axe reads no SVG. */
+async function sigils(page, what) {
+  const faint = await page.$$eval('.case-art', (all) => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const light = (colors) => {
+      pen.clearRect(0, 0, 1, 1);
+      for (const c of colors) { pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); }
+      const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return all.map((box) => {
+      const under = [box.closest('.case'), box].map((e) => getComputedStyle(e).backgroundColor);
+      const [a, b] = [light(under), light([...under, getComputedStyle(box.querySelector('svg')).fill])].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    }).filter((ratio) => ratio < 3);
+  });
+  assert.deepEqual(faint, [], `${what}: a sigil fades into its card`);
 }
 
 async function accessible(page, what) {
@@ -194,15 +214,18 @@ async function landing(browser, l, env) {
   await page.keyboard.press('k');
   await page.keyboard.press('Control+k');
   const input = page.locator('#search-input');
-  await input.blur();
-  await input.focus();
   await input.fill('zzzz');
   await page.locator('#search-modal p[role=status]').waitFor();
   await input.press('ArrowDown');
   await input.press('Enter');
   await input.fill(l.query);
   await shown(page.locator('#search-results [role=option]').first());
+  // A hit proves the index is loaded: from here on, coming back to the field loads nothing.
+  await input.blur();
+  await input.focus();
   await accessible(page, `${l.lang} search`);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter((one) => one.name.includes('/data/search.')).length), 1, 'the search index is loaded once');
   // A section of this page: the document stays, and with it the coverage.
   await input.fill(l.gate);
   await input.press('ArrowDown');
@@ -211,16 +234,27 @@ async function landing(browser, l, env) {
   await page.waitForURL(/#gate$/);
   await gone(page.locator('#search-modal'));
 
-  // A graph flips, fills the screen and gives it back.
+  // A graph flips, fills the screen and gives it back. The frame changes before the graph is drawn
+  // again, so each step awaits the drawing: its direction, or the height only a small one is given.
+  await drawn(page);
   const figure = page.locator('figure', { has: page.locator('#tools-graph') });
-  await figure.locator('[data-flip]').click();
-  await figure.locator('[data-flip]').click();
+  for (const axis of ['y', 'x']) {
+    await figure.locator('[data-flip]').click();
+    await page.waitForFunction((to) => document.getElementById('tools-graph')._cy.edges()
+      .every((e) => e.target().position(to) > e.source().position(to)), axis);
+  }
   const width = () => page.evaluate(() => document.getElementById('tools-graph').clientWidth);
   const before = await width();
   await figure.locator('[data-maximize]').click();
-  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth > was, before);
+  await page.waitForFunction((was) => {
+    const box = document.getElementById('tools-graph');
+    return box.clientWidth > was && !box.style.height;
+  }, before);
   await page.keyboard.press('Escape');
-  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth === was, before);
+  await page.waitForFunction((was) => {
+    const box = document.getElementById('tools-graph');
+    return box.clientWidth === was && box.style.height;
+  }, before);
   await page.keyboard.press('Escape');
   await view.close(`${l.lang} landing`);
 }
@@ -483,16 +517,30 @@ async function menus(browser, l, env) {
     const box = await menu.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 1024 && box.y + box.height <= 768, `${id}: ${JSON.stringify(box)}`);
     await solid(menu, id);
+    assert.equal(await button.getAttribute('aria-expanded'), 'true', `${id}: open, and does not say so`);
     await accessible(page, `${l.lang} menu ${id}`);
     if (env.shots) await page.screenshot({ path: join(env.shots, `menu-${id}-${l.lang}-desktop.png`) });
     await button.click();
     await gone(menu);
+    assert.equal(await button.getAttribute('aria-expanded'), 'false', `${id}: closed, and does not say so`);
     await button.focus();
     await page.keyboard.press('Enter');
     await shown(menu);
     await page.keyboard.press('Tab');
     assert.ok(await page.evaluate((at) => document.getElementById(at).contains(document.activeElement), `${id}-menu`), `${id}: Tab leaves the menu`);
+    await page.keyboard.press('Escape');
+    await gone(menu);
+    assert.equal(await page.evaluate(() => document.activeElement.id), `${id}-button`, `${id}: Escape loses the focus`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await shown(menu);
+    await menu.locator('a').last().focus();
+    await page.keyboard.press('Tab');
+    await gone(menu);
+    await button.click();
+    await shown(menu);
     const items = await menu.locator('li a').evaluateAll((all) => all.map((a) => a.href));
+    await view.leave();
     await menu.locator('a').last().click();
     await page.waitForURL(`${env.base}${l.prefix}${id}/`);
     await page.waitForFunction(() => window.Alpine?.version);
@@ -503,6 +551,14 @@ async function menus(browser, l, env) {
   assert.equal(await page.locator('#terms dt').count(), 4);
   const mailbox = await contact(page, await page.locator('h1').innerText());
   await accessible(page, `${l.lang} services`);
+  for (const list of ['services', 'use-cases', 'applications']) {
+    await view.visit(`${l.prefix}${list}/`);
+    await sigils(page, `${l.lang} ${list}`);
+    await page.locator('[data-theme-toggle]').click();
+    await sigils(page, `${l.lang} ${list} in the other theme`);
+    await page.locator('[data-theme-toggle]').click();
+  }
+  await view.visit(`${l.prefix}services/`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `services-${l.lang}-desktop.png`), fullPage: true });
   for (const url of await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href))) {
     await view.visit(url.slice(env.base.length));
