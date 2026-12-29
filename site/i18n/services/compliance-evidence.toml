@@ -42,10 +42,10 @@ Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nespln
 
 [basis]
 en = '''
-A legal obligation or a documented legitimate interest, named before work starts. Data on offences may be processed only within [Article 10 of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj). Where employees are concerned, labour law decides what an employer may look at, and we ask for that assessment first.
+A legal obligation or a documented legitimate interest, named before work starts. A public authority cannot rely on legitimate interest when it carries out its tasks. Data on criminal convictions and offences may be processed only under official control or where EU or national law authorises it and sets safeguards for the people concerned ([Article 10 of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). Where employees are concerned, labour law decides what an employer may look at, and we ask for that assessment first.
 '''
 cs = '''
-Právní povinnost nebo doložený oprávněný zájem, pojmenované před začátkem práce. Údaje o trestných činech lze zpracovávat jen v mezích [článku 10 GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj). U zaměstnanců určuje pracovní právo, na co se zaměstnavatel smí dívat, a toto posouzení chceme vidět jako první.
+Právní povinnost nebo doložený oprávněný zájem, pojmenované před začátkem práce. Orgán veřejné moci se při plnění svých úkolů o oprávněný zájem opřít nemůže. Údaje o rozsudcích v trestních věcech a trestných činech lze zpracovávat jen pod dozorem orgánu veřejné moci, nebo když to dovoluje právo EU či členského státu, které zároveň stanoví záruky pro dotčené osoby ([článek 10 GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). U zaměstnanců určuje pracovní právo, na co se zaměstnavatel smí dívat, a toto posouzení chceme vidět jako první.
 '''
 
 [does_not_fit]
@@ -61,10 +61,10 @@ id = "record"
 title = { en = "How the record is kept", cs = "Jak se vede záznam" }
 [sections.text]
 en = '''
-Each call that weapon makes is written to its [audit log](topic:audit-log). The log shows what ran and when. It is not yet tamper-evident, so evidence meant for a court needs a second safeguard, such as a notary's record. We say so before you rely on it.
+Each call that weapon makes is written to its [audit log](topic:audit-log). The log shows what ran and when. It is not yet tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
 '''
 cs = '''
-Každé volání, které weapon provede, se zapíše do [auditního logu](topic:audit-log). Log ukazuje, co a kdy běželo. Zatím neprokáže, že ho nikdo nezměnil, takže důkaz určený soudu potřebuje další pojistku, třeba notářský zápis. Řekneme to dřív, než se na něj spolehnete.
+Každé volání, které weapon provede, se zapíše do [auditního logu](topic:audit-log). Log ukazuje, co a kdy běželo. Zatím neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
 '''
 [[sections]]
 id = "timing"
