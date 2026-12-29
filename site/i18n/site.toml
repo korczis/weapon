@@ -554,7 +554,7 @@ terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho prac
 # The one place the address is written: every page, link and JSON-LD record reads it from here.
 [services.contact]
 title = { en = "Write to us", cs = "Napište nám" }
-text = { en = "Say who you are, what you need to find out and why. Leave confidential material out of the first message: email is not a safe place for it.", cs = "Napište, kdo jste, co potřebujete zjistit a proč. Důvěrné podklady do první zprávy nedávejte: email pro ně není bezpečné místo." }
+text = { en = "Name the service and how we can safely reply. Leave out names, case details and attachments: we agree on a safe way to send them first. Email can identify you, so if that puts you at risk, do not use it.", cs = "Uveďte službu a to, jak vám můžeme bezpečně odpovědět. Jména, podrobnosti případu ani přílohy neposílejte: nejdřív se domluvíme, jak je předat bezpečně. Email vás může prozradit, takže pokud by vás to ohrozilo, nepoužívejte ho." }
 email = { same = "korczis@gmail.com" }
 [[services.terms]]
 title = { en = "The mandate comes first", cs = "Nejdřív mandát" }

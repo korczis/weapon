@@ -42,10 +42,10 @@ Zpráva s každým zjištěním, jeho adresou, datem a tím, kdo ho vidí. Ke ka
 
 [basis]
 en = '''
-Your own data is read with your consent, which you can withdraw. Other people appear in it too: they write to you and comment on you. Their data is kept out of the report unless the finding cannot be understood without it. A company cannot consent for its employees.
+Your own data is read with your consent, which you can withdraw. Other people appear in it too: they write to you and comment on you. Your consent does not cover them: their data needs a lawful basis of its own, even where it is public. Without one we leave the source out. Their data is kept out of the report unless the finding cannot be understood without it. A company cannot consent for its employees.
 '''
 cs = '''
-Vaše vlastní údaje čteme s vaším souhlasem, který můžete odvolat. Jsou v nich ale i další lidé: píšou vám a komentují vás. Jejich údaje do zprávy nedáváme, pokud se zjištění dá pochopit bez nich. Firma nemůže dát souhlas za své zaměstnance.
+Vaše vlastní údaje čteme s vaším souhlasem, který můžete odvolat. Jsou v nich ale i další lidé: píšou vám a komentují vás. Váš souhlas se na ně nevztahuje: jejich údaje potřebují vlastní právní základ, i když jsou veřejné. Bez něj zdroj vynecháme. Jejich údaje do zprávy nedáváme, pokud se zjištění dá pochopit bez nich. Firma nemůže dát souhlas za své zaměstnance.
 '''
 
 [does_not_fit]
@@ -71,8 +71,8 @@ id = "timing"
 title = { en = "Before anyone looks and after they have", cs = "Než se někdo podívá a poté" }
 [sections.text]
 en = '''
-Early, the review is housekeeping: close the accounts, correct the errors, know the weak points. Once a story is out or a threat has arrived, it establishes what is actually exposed and where it came from, so that you answer that and nothing more.
+Early, the review is housekeeping: close the accounts, correct the errors, know the weak points. Once a story is out or a threat has arrived, it establishes what is actually public, where we found it and the earliest date we could verify. The original source may stay unknown.
 '''
 cs = '''
-Včas je prověrka úklidem: zavřít účty, opravit chyby, znát slabá místa. Když už článek vyšel nebo přišla výhrůžka, určí, co je opravdu venku a odkud to uniklo, abyste odpovídali na to a na nic víc.
+Včas je prověrka úklidem: zavřít účty, opravit chyby, znát slabá místa. Když už článek vyšel nebo přišla výhrůžka, určí, co je opravdu veřejné, kde jsme to našli a od kterého data to lze doložit. Původní zdroj může zůstat neznámý.
 '''

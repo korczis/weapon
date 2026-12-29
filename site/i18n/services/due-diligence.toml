@@ -46,10 +46,10 @@ Písemný spis a graf osob a firem kolem prověřovaného subjektu. Zjištění 
 
 [basis]
 en = '''
-Registers are public, but the people in them are still protected. We work on a documented legitimate interest under [Article 6(1)(f) of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), weighed before collection starts, and collect what the decision needs.
+Registers are public, but the people in them are still protected. We work on a documented legitimate interest under [Article 6(1)(f) of the GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), weighed before collection starts, and collect what the decision needs. Unless an exception applies, the people concerned must be told under Article 14: within a month at the latest, and no later than their data first reach someone else, you included. Who tells them, you or we, is settled in the mandate.
 '''
 cs = '''
-Rejstříky jsou veřejné, lidé v nich jsou ale pořád chránění. Pracujeme na základě doloženého oprávněného zájmu podle [čl. 6 odst. 1 písm. f) GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), který posoudíme před začátkem sběru, a sbíráme jen to, co rozhodnutí potřebuje.
+Rejstříky jsou veřejné, lidé v nich jsou ale pořád chránění. Pracujeme na základě doloženého oprávněného zájmu podle [čl. 6 odst. 1 písm. f) GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), který posoudíme před začátkem sběru, a sbíráme jen to, co rozhodnutí potřebuje. Pokud neplatí výjimka, musí se to dotčené osoby podle článku 14 dozvědět: nejpozději do měsíce, a pokud se jejich údaje dostanou k někomu dalšímu dřív, třeba k vám, tak nejpozději tehdy. Kdo jim to oznámí, jestli vy, nebo my, určí mandát.
 '''
 
 [does_not_fit]
@@ -75,8 +75,8 @@ id = "timing"
 title = { en = "Before the deal and after it", cs = "Před obchodem a po něm" }
 [sections.text]
 en = '''
-Ordered before you sign, the file changes the price, the warranties or the decision. Ordered after, it tells you what was on record at the time, which is what a dispute will turn on.
+Ordered before you sign, the file can still change the price, the warranties or the decision. Ordered after, it separates what the surviving records show for that date from what stays uncertain.
 '''
 cs = '''
-Před podpisem spis změní cenu, záruky nebo samotné rozhodnutí. Po podpisu řekne, co bylo tehdy dohledatelné, a o to se spor opře.
+Před podpisem může spis ještě změnit cenu, záruky nebo samotné rozhodnutí. Po podpisu oddělí, co dochované záznamy k tomu dni dokládají, od toho, co zůstává nejisté.
 '''

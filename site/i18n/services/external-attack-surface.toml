@@ -34,18 +34,18 @@ cs = '''
 
 [deliverable]
 en = '''
-An inventory of what answers, how it was found and how sure we are that it is yours. Then a list of what to close, in the order an attacker would try it.
+An inventory of what answers, how it was found and how sure we are that it is yours. Then a list of what to close, ordered by how widely each service is exposed and what its misuse could lead to.
 '''
 cs = '''
-Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to vaše. K tomu seznam, co zavřít, v pořadí, v jakém by to zkoušel útočník.
+Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to vaše. K tomu seznam, co zavřít, seřazený podle toho, odkud je služba dostupná a k čemu by mohlo vést její zneužití.
 '''
 
 [basis]
 en = '''
-Your written authorization, for named addresses, a rate and a time. weapon holds the [scan to that scope](topic:scoped-recon) and refuses a target outside it. Reading public records needs no such permission; sending a packet does.
+Your written authorization, for named addresses, a rate and a time. weapon holds the [scan to that scope](topic:scoped-recon) and refuses a target outside it. A newly found address is scanned only after you add it to the signed scope. Reading public records needs no authorization from you, though data protection law still applies.
 '''
 cs = '''
-Vaše písemné pověření pro vyjmenované adresy, rychlost a čas. weapon drží [sken v tomto rozsahu](topic:scoped-recon) a cíl mimo něj odmítne. Ke čtení veřejných záznamů takové povolení potřeba není, k odeslání paketu ano.
+Vaše písemné pověření pro vyjmenované adresy, rychlost a čas. weapon drží [sken v tomto rozsahu](topic:scoped-recon) a cíl mimo něj odmítne. Nově nalezenou adresu skenujeme, až když ji doplníte do podepsaného rozsahu. Ke čtení veřejných záznamů vaše pověření není potřeba, ochrana osobních údajů ale platí i tam.
 '''
 
 [does_not_fit]
@@ -71,8 +71,8 @@ id = "timing"
 title = { en = "Before an attack and after it", cs = "Před útokem a po něm" }
 [sections.text]
 en = '''
-Before, it is the shortest list of things to switch off. After, it answers whether the way in was the only one. It does not contain the breach or recover data: that is a responder's work, and it comes first.
+Before, it is the shortest list of things to switch off. After, it shows what is still reachable at the time of the scan; it cannot prove or exclude a past way in. It does not contain the breach or recover data: that is a responder's work, and it comes first.
 '''
 cs = '''
-Předem je to nejkratší seznam věcí k vypnutí. Poté odpoví, jestli ta cesta dovnitř byla jediná. Průnik nezastaví a data neobnoví: to je práce týmu reakce na incidenty a ta má přednost.
+Předem je to nejkratší seznam věcí k vypnutí. Poté ukáže, co je v době skenu pořád dostupné; dřívější cestu dovnitř nedokáže ani nevyloučí. Průnik nezastaví a data neobnoví: to je práce týmu reakce na incidenty a ta má přednost.
 '''
