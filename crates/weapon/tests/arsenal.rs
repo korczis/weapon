@@ -586,3 +586,11 @@ fn a_slow_reader_gets_all_of_a_run_that_was_stopped_at_its_limit() {
     assert_eq!(lines.len(), 20_002);
     assert_eq!(ends(&mut weapon).code(), Some(1));
 }
+
+#[test]
+fn a_program_that_closes_its_output_is_waited_for() {
+    let desk = Desk::new("closed", "exec > /dev/null 2>&1; sleep 2; exit 4");
+    let (events, code) = desk.told(60);
+    assert_eq!((events.len(), code), (2, Some(4)));
+    assert!(desk.seconds() >= 1.9);
+}
