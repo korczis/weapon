@@ -40,3 +40,14 @@ kind = "/type"
 data = "/data"
 page = 500
 wait_ms = 5000
+
+[events.jobs]
+tool = "masscan_jobs_list"
+limit = "limit"
+after = "after"
+jobs = "/jobs"
+next = "/next"
+id = "/id"
+state = "/state"
+open = ["queued", "running"]
+page = 500

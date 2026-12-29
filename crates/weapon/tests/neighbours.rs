@@ -14,10 +14,11 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde_json::{json, Value};
-use weapon_core::config::{RemoteMcp, ScanTools};
+use weapon_core::config::{Config, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
+use weapon_core::reactor::Event;
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
@@ -114,6 +115,46 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     assert_eq!(end["state"], "succeeded", "{end}");
     assert_eq!(end["progress"]["sent"], 36, "12 addresses, 3 ports: {end}");
     assert_eq!(server.audit().matches("remote.emit").count(), 1);
+}
+
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn a_watch_follows_a_scan_that_starts_later_and_not_the_one_before() {
+    let (_server, mut hub) = masscan();
+    let scan = |hub: &mut Hub| {
+        let asked = action("192.0.2.0/28");
+        let permit = engagement().permit(asked, Utc::now()).unwrap();
+        let job = hub.scan("masscan", permit).unwrap();
+        job["id"].as_str().unwrap().to_string()
+    };
+    let table = tools().events.unwrap();
+    let before = scan(&mut hub);
+    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
+    jobs::follow("masscan", &before, read, |_| ()).unwrap();
+
+    let cfg = Config {
+        federation: vec![RemoteMcp {
+            name: "masscan".into(),
+            scan: Some(tools()),
+            ..RemoteMcp::default()
+        }],
+        ..Config::default()
+    };
+    let mut watch = jobs::Watch::new(&cfg, "masscan").unwrap();
+    assert!(watch.step(&mut hub).unwrap().events.is_empty());
+    let later = scan(&mut hub);
+    let end = Instant::now() + Duration::from_secs(60);
+    let mut events = Vec::new();
+    while !events
+        .iter()
+        .any(|e: &Event| e.data["state"] == "succeeded")
+    {
+        assert!(Instant::now() < end, "{events:?}");
+        let step = watch.step(&mut hub).unwrap();
+        events.extend(step.events);
+        std::thread::sleep(step.pause.min(Duration::from_millis(100)));
+    }
+    assert!(events.iter().all(|e| e.data["job"] == *later), "{events:?}");
 }
 
 #[test]

@@ -83,6 +83,9 @@ pub struct Call {
     pub args: Value,
     /// False when it was only recorded, because the reactor is not live.
     pub made: bool,
+    /// What a call that could change something answered. It is not part of the record.
+    #[serde(skip)]
+    pub answer: Option<Value>,
 }
 
 /// What one handler did with one event.
@@ -321,6 +324,7 @@ fn register_call(
             tool,
             args,
             made,
+            answer: None,
         };
         state.borrow_mut().calls.push(record.clone());
         if !made {
@@ -329,6 +333,11 @@ fn register_call(
         let answer = caller
             .borrow_mut()
             .call(&record.remote, &record.tool, &record.args)?;
+        if danger != Danger::Low {
+            if let Some(call) = state.borrow_mut().calls.last_mut() {
+                call.answer = Some(answer.clone());
+            }
+        }
         rhai::serde::to_dynamic(answer)
     };
     engine.register_fn("tool", call);
@@ -397,6 +406,10 @@ mod tests {
             (1, "local.planned")
         );
         assert_eq!(firings[1].error, None);
+        // Only the answer of a call that could change something is kept, and it is not printed.
+        assert_eq!(firings[0].calls[0].answer, None);
+        assert_eq!(firings[1].calls[0].answer.as_ref().unwrap()["probes"], 2);
+        assert!(json!(firings[1])["calls"][0].get("answer").is_none());
         assert_eq!(
             fake.borrow().0,
             [

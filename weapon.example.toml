@@ -109,6 +109,17 @@ data = "/data"
 page = 500
 wait_ms = 5000
 
+[federation.scan.events.jobs]
+tool = "masscan_jobs_list"
+limit = "limit"
+after = "after"
+jobs = "/jobs"
+next = "/next"
+id = "/id"
+state = "/state"
+open = ["queued", "running"]
+page = 500
+
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.
 [[federation]]

@@ -113,6 +113,28 @@ pub struct JobEvents {
     pub page: u64,
     /// How long the server may wait for the first of them.
     pub wait_ms: u64,
+    /// How the jobs themselves are found, for `weapon react` without `--job`.
+    #[serde(default)]
+    pub jobs: Option<JobList>,
+}
+
+/// The tool that lists the jobs of a scanner, newest first: its arguments, and JSON pointers.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobList {
+    pub tool: String,
+    /// The arguments: the most jobs of one page, and where the page before ended.
+    pub limit: String,
+    pub after: String,
+    /// Pointers into the answer: the jobs, and what `after` takes for the next page.
+    pub jobs: String,
+    pub next: String,
+    /// Pointers into one job.
+    pub id: String,
+    pub state: String,
+    /// The states of a job that is not over.
+    pub open: Vec<String>,
+    pub page: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -273,11 +295,15 @@ impl Config {
         }
     }
 
+    /// How this server is asked for a scan, when it is a scanner.
+    pub fn scanner(&self, remote: &str) -> Option<&ScanTools> {
+        let entry = self.federation.iter().find(|r| r.name == remote);
+        entry.and_then(|r| r.scan.as_ref())
+    }
+
     /// How the events of this scanner's jobs are read.
     pub fn job_events(&self, remote: &str) -> Result<&JobEvents, String> {
-        let entry = self.federation.iter().find(|r| r.name == remote);
-        let scan = entry.and_then(|r| r.scan.as_ref());
-        let events = scan.and_then(|s| s.events.as_ref());
+        let events = self.scanner(remote).and_then(|s| s.events.as_ref());
         events.ok_or_else(|| format!("the configuration does not say how {remote} tells events"))
     }
 
