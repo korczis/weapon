@@ -10,6 +10,7 @@ mod openapi;
 mod token;
 
 use std::cell::RefCell;
+use std::io::Write;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -17,12 +18,15 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
+use tokio::signal::unix::SignalKind;
+use weapon_arsenal::Asked;
 use weapon_core::audit::Audit;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Limits, Reactor};
 use weapon_core::remote::Hub;
 use weapon_core::{Config, Registry};
+use weapon_flow::BoxEvent;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -113,10 +117,74 @@ enum Command {
         #[arg(long)]
         live: bool,
     },
+    /// The programs weapon runs on this machine by itself, such as nmap.
+    Arsenal {
+        #[command(subcommand)]
+        what: Arsenal,
+    },
     /// Serve the HTTP OpenAPI/Swagger surface.
     Serve,
     /// Serve the MCP stdio surface.
     Mcp,
+}
+
+#[derive(Subcommand, Debug)]
+enum Arsenal {
+    /// The programs, as a Markdown table.
+    Tools,
+    /// Run one and print what happens, one JSON object a line. An active one runs only inside
+    /// the engagement of the configuration, in elevated mode, and needs all three limits.
+    Run {
+        tool: String,
+        /// IPv4 addresses; for a passive program also a host name.
+        target: String,
+        /// TCP ports, such as 80,443,8000-8099.
+        #[arg(long, requires_all = ["rate", "seconds"])]
+        ports: Option<String>,
+        /// Packets per second.
+        #[arg(long, requires = "ports")]
+        rate: Option<u64>,
+        /// The run is stopped after this long.
+        #[arg(long, requires = "ports")]
+        seconds: Option<u64>,
+        /// Addresses to leave out.
+        #[arg(long, requires = "ports")]
+        exclude: Vec<String>,
+        /// Only judge the run and print its command line.
+        #[arg(long)]
+        plan: bool,
+    },
+}
+
+/// Judge one run of the arsenal, then follow it. Its program ends when weapon is told to.
+async fn arsenal(cfg: &Config, asked: &Asked, only_plan: bool) -> anyhow::Result<()> {
+    let audit = Audit::new(&cfg.audit_log);
+    let cleared = weapon_arsenal::clear(cfg, audit, "cli", asked, chrono::Utc::now())
+        .map_err(anyhow::Error::msg)?;
+    if only_plan {
+        println!("{}", serde_json::to_string_pretty(cleared.plan())?);
+        return Ok(());
+    }
+    let mut told = tokio::signal::unix::signal(SignalKind::terminate())?;
+    let mut live = weapon_flow::stream(cleared);
+    let mut exit = 1;
+    loop {
+        let event = tokio::select! {
+            event = live.events.recv() => event,
+            _ = told.recv() => break,
+            _ = tokio::signal::ctrl_c() => break,
+        };
+        let Some(event) = event else { break };
+        if let BoxEvent::Exited { code } = event {
+            exit = code.unwrap_or(1);
+        }
+        // A reader that is gone, such as `head`, must not end weapon before the program.
+        if writeln!(std::io::stdout(), "{}", json!(event)).is_err() {
+            break;
+        }
+    }
+    live.stop().await;
+    std::process::exit(exit)
 }
 
 /// Run an operation of weapon and print its answer.
@@ -266,6 +334,32 @@ async fn main() -> anyhow::Result<()> {
             };
             tokio::task::block_in_place(|| react(&cfg, &script, remote, &job, live))?;
         }
+        Command::Arsenal { what } => match what {
+            Arsenal::Tools => print!("{}", weapon_arsenal::catalog::table()),
+            Arsenal::Run {
+                tool,
+                target,
+                ports,
+                rate,
+                seconds,
+                exclude,
+                plan,
+            } => {
+                let limits = ports.zip(rate).zip(seconds);
+                let limits = limits.map(|((ports, rate), seconds)| weapon_arsenal::Limits {
+                    ports,
+                    rate,
+                    seconds,
+                    exclude,
+                });
+                let asked = Asked {
+                    tool,
+                    target,
+                    limits,
+                };
+                arsenal(&cfg, &asked, plan).await?;
+            }
+        },
         Command::Serve => {
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
             http::serve_on(cfg, listener, std::future::pending::<()>()).await?;

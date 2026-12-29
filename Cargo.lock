@@ -1872,6 +1872,19 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ureq",
+ "weapon-arsenal",
+ "weapon-core",
+ "weapon-flow",
+]
+
+[[package]]
+name = "weapon-arsenal"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "criterion",
+ "serde",
+ "serde_json",
  "weapon-core",
 ]
 
@@ -1894,6 +1907,18 @@ dependencies = [
  "ureq",
  "walkdir",
  "wasmi",
+]
+
+[[package]]
+name = "weapon-flow"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tokio",
+ "weapon-arsenal",
+ "weapon-core",
 ]
 
 [[package]]
