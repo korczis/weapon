@@ -155,6 +155,10 @@ server needs its sentence in both. Every tile of the landing leads to a topic (`
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
+Every graph is one component (`site/static/assets/graph.js`): buttons, a pinch or Ctrl/⌘ and the
+wheel zoom it; with the focus on it, `+`, `-`, `0` and the arrow keys do the same and move it. A
+plain wheel and one finger always scroll the page, and the drawing follows the size of its box.
+
 The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
 further entity families: the job a reader brings weapon to do, and the engagement those jobs
 compose into. The **services** (`site/i18n/services/`) are what the practice offers a client: what
