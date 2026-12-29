@@ -595,8 +595,22 @@ async function live(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 1000 }, locale: l.lang, colorScheme: l.lang === 'cs' ? 'dark' : 'light' }, env);
   const { page } = view;
   const act = (name) => page.locator(`[data-act=${name}]`);
+  // Without the server's token nothing runs and nothing is saved, and the reader is told why.
   await view.visitOwn(`${env.live}editor?lang=${l.lang}`);
   await shows(page, 'on');
+  for (const name of ['run', 'save']) {
+    await act(name).click();
+    await printed(page, 'error', 'local token');
+    await shows(page, 'on');
+  }
+  // The address `weapon serve` prints carries it; the tab keeps it and the address does not.
+  await view.visitOwn('about:blank');
+  await view.visitOwn(`${env.live}editor?lang=${l.lang}#local=${env.local}`);
+  await shows(page, 'on');
+  assert.equal(new URL(page.url()).hash, '');
+  await view.visitOwn(page.url());
+  await shows(page, 'on');
+  assert.equal(await page.locator('[data-local]').inputValue(), env.local);
   assert.equal(await page.getAttribute('html', 'lang'), l.lang);
   await tokens(page);
   await accessible(page, `${l.lang} /editor`);
@@ -684,6 +698,7 @@ async function live(browser, l, env) {
   await view.visit(`${l.prefix}topics/rhai-editor/`);
   await page.locator('#lab').scrollIntoViewIfNeeded();
   await page.locator('[data-address]').fill(`${env.live.replace('http', 'ws')}live`);
+  await page.locator('[data-local]').fill(env.local);
   await act('connect').click();
   await shows(page, 'on');
   await act('run').click();
@@ -782,7 +797,7 @@ const LABS = {
     await says(page, '[data-cascade]', (168421).toLocaleString(await page.getAttribute('html', 'lang')).replace(/\s/g, ''));
   },
   async audit(page) {
-    for (const [name, lines] of [['invoke', 1], ['script', 2], ['exec_bad', 2], ['exec_ok', 3]]) {
+    for (const [name, lines] of [['invoke', 1], ['script', 2], ['exec_bad', 3], ['list', 3], ['exec_ok', 4]]) {
       await page.locator(`[data-act=${name}]`).click();
       await page.waitForFunction((n) => document.querySelector('[data-lines]').textContent.split('\n').filter(Boolean).length === n, lines);
     }

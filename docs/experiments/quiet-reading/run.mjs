@@ -73,7 +73,7 @@ const freePort = () => new Promise((done) => {
 
 async function serve() {
   const port = await freePort();
-  const child = spawn(weapon, ['--config', configure('serve', `bind = "127.0.0.1:${port}"\n`), 'serve'], { cwd: temp, env, stdio: 'ignore' });
+  const child = spawn(weapon, ['--config', configure('serve', `bind = "127.0.0.1:${port}"\nlocal_token = "local"\n`), 'serve'], { cwd: temp, env, stdio: 'ignore' });
   const ended = new Promise((done) => { child.once('exit', done); });
   try {
     const url = `http://127.0.0.1:${port}`;
@@ -85,7 +85,7 @@ async function serve() {
     const body = await answer.json();
     const records = (Array.isArray(body) ? body : body.capabilities).length;
     const exec = await fetch(`${url}/exec`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'true' }),
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer local' }, body: JSON.stringify({ command: 'true' }),
     });
     const refused = exec.status === 403 && /disabled/.test(await exec.text());
     const sockets = execFileSync('lsof', ['-nP', '-a', '-p', String(child.pid), '-iTCP', '-sTCP:LISTEN', '-Fn'], { encoding: 'utf8' })

@@ -1,7 +1,7 @@
 //! The in-memory capability registry and the invocation entry point.
 
-use crate::capability::{execute, Capability, CapabilityKind, InvokeResult};
-use crate::config::Config;
+use crate::capability::{execute, Capability, CapabilityKind, Danger, InvokeResult};
+use crate::config::{Config, Modes};
 use crate::discovery;
 
 /// A filter for listing capabilities.
@@ -29,11 +29,14 @@ impl Filter {
 #[derive(Debug, Default, Clone)]
 pub struct Registry {
     caps: Vec<Capability>,
+    /// The variables no capability gets, `Config::secrets`.
+    hidden: Vec<String>,
 }
 
 impl Registry {
     pub fn new(caps: Vec<Capability>) -> Self {
-        Self { caps }
+        let hidden = Config::default().secrets();
+        Self { caps, hidden }
     }
 
     /// Build a registry by discovering against `cfg` and appending federated
@@ -42,7 +45,8 @@ impl Registry {
         let mut caps = discovery::discover(cfg);
         crate::federation::close_sources(&cfg.federation, &mut caps);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
-        Self { caps }
+        let hidden = cfg.secrets();
+        Self { caps, hidden }
     }
 
     pub fn all(&self) -> &[Capability] {
@@ -102,22 +106,39 @@ impl Registry {
             .collect()
     }
 
+    /// Why this capability may not be invoked, if it may not: one marked `high` needs
+    /// `modes.elevated`. An unknown id is no refusal; invoking it fails.
+    pub fn permitted(&self, modes: &Modes, id: &str) -> Result<(), String> {
+        match self.get(id) {
+            Some(cap) if cap.danger == Danger::High && !modes.elevated => Err(format!(
+                "capability `{id}` is marked high danger and needs elevated mode (modes.elevated)"
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// Invoke a capability by id with extra arguments. Blocking.
-    pub fn invoke(&self, id: &str, extra: &[String]) -> anyhow::Result<InvokeResult> {
+    pub fn invoke(
+        &self,
+        modes: &Modes,
+        id: &str,
+        extra: &[String],
+    ) -> anyhow::Result<InvokeResult> {
+        self.permitted(modes, id).map_err(anyhow::Error::msg)?;
         let cap = self
             .get(id)
             .ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
         let inv = cap.invocation.as_ref().ok_or_else(|| {
             anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
         })?;
-        execute(inv, extra).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
+        execute(inv, extra, &self.hidden).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capability::{Danger, Invocation};
+    use crate::capability::Invocation;
     use std::path::PathBuf;
 
     fn cap(id: &str, kind: CapabilityKind, tag: &str) -> Capability {
@@ -189,16 +210,27 @@ mod tests {
             cwd: std::env::temp_dir(),
             max_extra: None,
         });
-        let r = Registry::new(vec![c]);
-        let out = r.invoke("echo", &[]).unwrap();
+        let modes = Modes::default();
+        let r = Registry::new(vec![c.clone()]);
+        let out = r.invoke(&modes, "echo", &[]).unwrap();
         assert_eq!(out.stdout.trim(), "weaponized");
+        // The same capability marked high runs only in elevated mode.
+        c.danger = Danger::High;
+        let r = Registry::new(vec![c]);
+        let why = r.invoke(&modes, "echo", &[]).unwrap_err().to_string();
+        assert!(why.contains("elevated mode"), "{why}");
+        let elevated = Modes {
+            elevated: true,
+            ..modes
+        };
+        assert!(r.invoke(&elevated, "echo", &[]).unwrap().success());
     }
 
     #[test]
     fn invoke_descriptive_only_fails() {
         let r = registry();
-        assert!(r.invoke("a-just", &[]).is_err());
-        assert!(r.invoke("does-not-exist", &[]).is_err());
+        assert!(r.invoke(&Modes::default(), "a-just", &[]).is_err());
+        assert!(r.invoke(&Modes::default(), "does-not-exist", &[]).is_err());
     }
 
     #[test]

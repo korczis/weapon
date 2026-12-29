@@ -82,7 +82,11 @@ fn every_tool_of_masscan_that_reaches_the_network_is_closed() {
             tool.name
         );
     }
-    assert_eq!(server.audit(), "", "nothing was sent");
+    let log = server.audit();
+    assert!(
+        !log.is_empty() && log.lines().all(|l| l.contains("\"refused\"")),
+        "{log}"
+    );
 }
 
 #[test]
@@ -383,7 +387,7 @@ impl Weapon {
             .local_addr()
             .unwrap();
         let config = json!({
-            "root": dir.join("root"), "bind": free.to_string(),
+            "root": dir.join("root"), "bind": free.to_string(), "local_token": "local",
             "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
             "library": [{ "name": "survey", "path": survey, "entry": "wg_call",
                 "alloc": "wg_alloc", "free": "wg_free",
@@ -428,7 +432,8 @@ impl Weapon {
     }
 
     fn http(&self, name: &str, input: &Value) -> Result<Value, String> {
-        match ureq::post(&format!("{}/{name}", self.url)).send_json(input) {
+        let asked = ureq::post(&format!("{}/{name}", self.url));
+        match asked.set("authorization", "Bearer local").send_json(input) {
             Ok(answer) => answer.into_json().map_err(|e| e.to_string()),
             Err(ureq::Error::Status(_, answer)) => {
                 let told: Value = answer.into_json().unwrap();

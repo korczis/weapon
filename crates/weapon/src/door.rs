@@ -1,18 +1,23 @@
-//! Who may talk to the HTTP server: one rule in front of every route.
+//! Who may talk to the HTTP server: two rules in front of every route.
 //!
 //! The server listens on loopback, and a page open in the operator's browser reaches loopback
 //! too. The page's origin is therefore judged before any route runs: only the server's own page
 //! is let in, and on `/live` also the origins in `live_origins`. A client that is no browser
-//! sends no `Origin` and is let in. `lean/Weapon/Live.lean` proves the rule on a model of it.
+//! sends no `Origin` and passes this rule. `lean/Weapon/Live.lean` proves it on a model.
+//!
+//! Then every request that is more than a read shows the server's local token (`token.rs`), so
+//! another program or user of this machine cannot drive the server. `/live` opens with a GET;
+//! it asks for the token before it runs or saves a script. Every refusal is logged.
 
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
 
 use crate::app::AppState;
+use crate::token;
 
 /// Does `host`, with or without a port, name this machine and nothing else?
 fn loopback(host: &str) -> bool {
@@ -45,10 +50,57 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
         "/live" => &state.cfg.live_origins,
         _ => &[],
     };
-    match refusal(asked.headers(), &state.cfg.bind, listed) {
-        Some(why) => (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response(),
-        None => next.run(asked).await,
+    let name = request(asked.method(), asked.uri().path());
+    if let Some(why) = refusal(asked.headers(), &state.cfg.bind, listed) {
+        state.turn_away(&name, "http", why);
+        return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
+    let reads = [Method::GET, Method::HEAD].contains(asked.method());
+    if !reads && !token::same(bearer(asked.headers()), &state.cfg.local_token) {
+        state.turn_away(&name, "http", token::NEEDED);
+        let how = [(header::WWW_AUTHENTICATE, "Bearer")];
+        let answer = Json(json!({ "error": token::NEEDED }));
+        return (StatusCode::UNAUTHORIZED, how, answer).into_response();
+    }
+    next.run(asked).await
+}
+
+/// How many strangers' requests a minute are logged one by one.
+const LOGGED: u32 = 60;
+
+/// Counts the requests turned down at the door. A page the operator happens to open may send
+/// them without end, and a full disk would stop weapon, so past [`LOGGED`] a minute they are
+/// only counted; the first one logged in a later minute says how many.
+#[derive(Default)]
+pub(crate) struct Knocks {
+    minute: u64,
+    seen: u32,
+}
+
+impl Knocks {
+    /// Whether to log a request of this minute, and how many were left out before it.
+    pub(crate) fn note(&mut self, minute: u64) -> Option<u32> {
+        let left_out = match self.minute == minute {
+            true => 0,
+            false => std::mem::take(&mut self.seen).saturating_sub(LOGGED),
+        };
+        self.minute = minute;
+        self.seen = self.seen.saturating_add(1);
+        (self.seen <= LOGGED).then_some(left_out)
+    }
+}
+
+/// How the log names a request. A stranger chose the path, so it is cut.
+fn request(method: &Method, path: &str) -> String {
+    let path: String = path.chars().take(200).collect();
+    format!("{method} {path}")
+}
+
+/// The token a request shows, or nothing.
+fn bearer(headers: &HeaderMap) -> &str {
+    let shown = headers.get(header::AUTHORIZATION);
+    let shown = shown.and_then(|v| v.to_str().ok()).unwrap_or_default();
+    shown.strip_prefix("Bearer ").unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -73,6 +125,15 @@ mod tests {
         ] {
             assert_eq!(welcome(origin, host, &listed), wanted, "{origin:?} {host}");
         }
+    }
+
+    #[test]
+    fn a_flood_at_the_door_is_counted_and_not_written_out() {
+        let mut knocks = Knocks::default();
+        let logged = (0..100).filter(|_| knocks.note(7).is_some()).count();
+        assert_eq!(logged, 60);
+        assert_eq!(knocks.note(8), Some(40), "the next minute tells the rest");
+        assert_eq!(knocks.note(8), Some(0));
     }
 
     #[test]

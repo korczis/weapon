@@ -3,7 +3,7 @@
 //! Only plain `name.rhai` files directly in the configured folder. A name cannot leave it.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::config::Config;
 
@@ -12,6 +12,20 @@ const ENDING: &str = ".rhai";
 /// The folder of the scripts; `join` keeps an absolute `rhai_dir` as it is.
 fn dir(cfg: &Config) -> PathBuf {
     cfg.root.join(&cfg.rhai_dir)
+}
+
+/// The folder, unless a link leads it out of the examined tree. An absolute `rhai_dir` is the
+/// operator's own word and may be anywhere.
+pub fn folder(cfg: &Config) -> io::Result<PathBuf> {
+    let dir = dir(cfg);
+    let (Ok(real), Ok(root)) = (dir.canonicalize(), cfg.root.canonicalize()) else {
+        return Ok(dir);
+    };
+    if cfg.rhai_dir.is_absolute() || real.starts_with(root) {
+        return Ok(dir);
+    }
+    let why = "the scripts folder is a link out of the tree; name it in `rhai_dir`";
+    Err(io::Error::new(io::ErrorKind::InvalidInput, why))
 }
 
 /// A name of letters, digits, `-` and `_`, at most 64, that ends in `.rhai`.
@@ -23,16 +37,29 @@ pub fn valid(name: &str) -> bool {
 
 fn path(cfg: &Config, name: &str) -> io::Result<PathBuf> {
     if valid(name) {
-        return Ok(dir(cfg).join(name));
+        return Ok(folder(cfg)?.join(name));
     }
     let why = "a script is named with letters, digits, - and _, and ends in .rhai";
     Err(io::Error::new(io::ErrorKind::InvalidInput, why))
 }
 
+/// Is this a file of its own? A link in the folder may name any file of the machine, the
+/// server's token among them, so a link is neither read nor written through.
+pub fn own_file(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|m| m.is_file())
+}
+
+fn linked() -> io::Error {
+    let why = "not a plain file in the scripts folder";
+    io::Error::new(io::ErrorKind::InvalidInput, why)
+}
+
 /// The names of all scripts, sorted. A folder that is not there holds none.
 pub fn names(cfg: &Config) -> Vec<String> {
-    let files = std::fs::read_dir(dir(cfg)).into_iter().flatten().flatten();
+    let files = folder(cfg).and_then(std::fs::read_dir);
+    let files = files.into_iter().flatten().flatten();
     let mut names: Vec<String> = files
+        .filter(|f| own_file(&f.path()))
         .filter_map(|f| f.file_name().into_string().ok())
         .filter(|name| valid(name))
         .collect();
@@ -41,13 +68,20 @@ pub fn names(cfg: &Config) -> Vec<String> {
 }
 
 pub fn open(cfg: &Config, name: &str) -> io::Result<String> {
-    std::fs::read_to_string(path(cfg, name)?)
+    let path = path(cfg, name)?;
+    if !own_file(&path) {
+        return Err(linked());
+    }
+    std::fs::read_to_string(path)
 }
 
 /// Write a script, making the folder when it is the first one.
 pub fn save(cfg: &Config, name: &str, script: &str) -> io::Result<()> {
     let path = path(cfg, name)?;
     std::fs::create_dir_all(dir(cfg))?;
+    if path.symlink_metadata().is_ok() && !own_file(&path) {
+        return Err(linked());
+    }
     std::fs::write(path, script)
 }
 
@@ -81,6 +115,29 @@ mod tests {
         ] {
             assert!(open(&cfg, name).is_err(), "{name}");
             assert!(save(&cfg, name, "").is_err(), "{name}");
+        }
+        // A link in the folder leads to no other file.
+        #[cfg(unix)]
+        {
+            let kept = root.join("kept");
+            std::fs::write(&kept, "secret").unwrap();
+            std::os::unix::fs::symlink(&kept, dir(&cfg).join("l.rhai")).unwrap();
+            assert_eq!(names(&cfg), ["a-1_x.rhai", "b.rhai"]);
+            assert!(open(&cfg, "l.rhai").is_err());
+            assert!(save(&cfg, "l.rhai", "x").is_err());
+            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "secret");
+            // Neither does the folder itself, unless the operator names it.
+            let mut out = Config {
+                root: root.join("tree"),
+                ..Config::default()
+            };
+            std::fs::create_dir_all(out.root.join(".weapon")).unwrap();
+            std::os::unix::fs::symlink(dir(&cfg), dir(&out)).unwrap();
+            assert_eq!(names(&out), Vec::<String>::new());
+            assert!(open(&out, "b.rhai").is_err());
+            assert!(save(&out, "c.rhai", "x").is_err());
+            out.rhai_dir = dir(&cfg);
+            assert_eq!(open(&out, "b.rhai").unwrap(), "2");
         }
         std::fs::remove_dir_all(root).unwrap();
     }

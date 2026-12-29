@@ -298,12 +298,12 @@ cs = '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon discovers the capabilities, runs the pipeline, refuses a scan outside the engagement and writes the log. It does not compute the manifest, does not compare hashes before a run and does not store the results of the calls in the log. The author and the receiver do that with ordinary tools. weapon also does not judge whether a capability is safe: the danger marking is not enforced when a capability is invoked (finding F4), so step 4 cannot be delegated to it.
+The status of this case is *partial*. weapon discovers the capabilities, runs the pipeline, refuses a scan outside the engagement and writes the log. It does not compute the manifest, does not compare hashes before a run and does not store the results of the calls in the log. The author and the receiver do that with ordinary tools. weapon also does not judge whether a capability is safe: the danger marking closes only native plugins until elevated mode is on, and every recipe and script is marked medium, whatever it does (the rest of finding F4), so step 4 cannot be delegated to it.
 
 The procedure is for authorized work. A manifest carries no permission: the receiver needs a valid engagement of their own, and a pipeline received from a colleague is no reason to touch a target. A pipeline started by name over HTTP or MCP has no access to the shell function, because it runs without the exec token. On the command line that depends on the configuration of the operator who starts it.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon objeví schopnosti, spustí pipeline, odmítne sken mimo zakázku a zapíše log. Průvodní list nepočítá, otisky před během neporovnává a výsledky volání do logu neukládá. To dělají autor a příjemce běžnými nástroji. weapon také neposuzuje, zda je schopnost bezpečná: označení nebezpečnosti se při volání nevynucuje (nález F4), takže čtvrtý krok na něj přenést nelze.
+Stav tohoto případu je *zčásti*. weapon objeví schopnosti, spustí pipeline, odmítne sken mimo zakázku a zapíše log. Průvodní list nepočítá, otisky před během neporovnává a výsledky volání do logu neukládá. To dělají autor a příjemce běžnými nástroji. weapon také neposuzuje, zda je schopnost bezpečná: označení nebezpečnosti zavírá bez režimu elevated jen nativní pluginy a všechny recepty a skripty nesou medium, ať dělají cokoli (zbytek nálezu F4), takže čtvrtý krok na něj přenést nelze.
 
 Postup je určen pro povolenou práci. Průvodní list žádné svolení nenese. Příjemce potřebuje vlastní platnou zakázku a pipeline od kolegy není důvodem sahat na cíl. Pipeline spuštěná jménem přes HTTP nebo MCP nemá k funkci shellu přístup, protože běží bez tokenu exec. Na příkazové řádce to závisí na konfiguraci operátora, který ji spouští.
 '''

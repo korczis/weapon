@@ -4,10 +4,10 @@ title = { en = "Rhai pipelines: composing capabilities", cs = "Pipeline v Rhai: 
 about = { en = "The small language in which weapon composes capabilities, the functions a script receives, and the difference between a pipeline and a bounded reaction.", cs = "Malý jazyk, ve kterém weapon skládá schopnosti, funkce, které skript dostane, a rozdíl mezi pipeline a reakcí s mezemi." }
 [abstract]
 en = '''
-Some tasks need several capabilities and a decision between them. weapon embeds Rhai, a scripting language that can do nothing by itself and receives each power as a function from its host. The page lists those functions, compares the two engines weapon builds from the same language, and explains with a lab why a script can reach a shell that its author has no token for.
+Some tasks need several capabilities and a decision between them. weapon embeds Rhai, a scripting language that can do nothing by itself and receives each power as a function from its host. The page lists those functions, compares the two engines weapon builds from the same language, and explains with a lab why a script could once reach a shell that its author had no token for.
 '''
 cs = '''
-Některé úlohy potřebují několik schopností a rozhodnutí mezi nimi. weapon má zabudovaný Rhai, skriptovací jazyk, který sám o sobě nic neumí a každou pravomoc dostává od hostitele jako funkci. Stránka tyto funkce vyjmenovává, porovnává dva enginy, které weapon z téhož jazyka staví, a v laboratoři vysvětluje, proč se skript dostane k shellu, ke kterému jeho autor nemá token.
+Některé úlohy potřebují několik schopností a rozhodnutí mezi nimi. weapon má zabudovaný Rhai, skriptovací jazyk, který sám o sobě nic neumí a každou pravomoc dostává od hostitele jako funkci. Stránka tyto funkce vyjmenovává, porovnává dva enginy, které weapon z téhož jazyka staví, a v laboratoři vysvětluje, proč se skript dřív dostal k shellu, ke kterému jeho autor neměl token.
 '''
 [[sections]]
 id = "api"
@@ -84,10 +84,10 @@ title = { en = "Two doors to one shell", cs = "Dvoje dveře k jednomu shellu" }
 en = '''
 The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name gets no shell. In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already.
 
-Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script gets a configuration that already knows whether this caller may use the shell, and tests ask for the refusal through both doors.
+Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script gets a configuration that already knows whether this caller may use the shell, and tests ask for the refusal through both doors. Each refusal is [logged](topic:audit-log).
 '''
 cs = '''
 Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem shell nedostane. Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má.
 
-Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript dostane konfiguraci, která už ví, zda tento volající smí shell použít, a testy zkoušejí odmítnutí oběma dveřmi.
+Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript dostane konfiguraci, která už ví, zda tento volající smí shell použít, a testy zkoušejí odmítnutí oběma dveřmi. Každé odmítnutí se [zapíše do logu](topic:audit-log).
 '''

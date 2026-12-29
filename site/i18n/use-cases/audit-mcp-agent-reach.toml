@@ -13,10 +13,10 @@ keywords = { en = "LLM agents, Model Context Protocol, access control, incident 
 
 [abstract]
 en = '''
-When an LLM agent has worked on a host, an examiner must say what it could have done before anyone can say what it did. An agent that acts only through declared tools makes the first question tractable, because the tools can be listed. The list alone is still a poor answer. This paper separates four sets that incident reports tend to merge: what a server advertises, what its configuration lets through, what was carried out, and what was recorded. It gives a procedure that derives the second set from the tool list, the capability registry and the configuration, and checks it with probes on a copy. Applied to weapon and a synthetic workspace, the procedure finds 14 advertised tools and six capabilities. Seven probes showed an ignored filter, a mode flag that closed nothing, an argument that ran a second recipe, and calls that leave no record. The first three were corrected and the probes repeated; the last remains. The results describe one tool at two revisions.
+When an LLM agent has worked on a host, an examiner must say what it could have done before anyone can say what it did. An agent that acts only through declared tools makes the first question tractable, because the tools can be listed. The list alone is still a poor answer. This paper separates four sets that incident reports tend to merge: what a server advertises, what its configuration lets through, what was carried out, and what was recorded. It gives a procedure that derives the second set from the tool list, the capability registry and the configuration, and checks it with probes on a copy. Applied to weapon and a synthetic workspace, the procedure finds 14 advertised tools and six capabilities. Seven probes showed an ignored filter, a mode flag that closed nothing, an argument that ran a second recipe, and refusals that left no record. All four were corrected and the probes repeated. Successful reading still leaves no record. The results describe one tool, before and after the corrections.
 '''
 cs = '''
-Pracoval-li na stroji agent LLM, musí vyšetřovatel nejdřív říct, co udělat mohl, a teprve potom, co udělal. Jedná-li agent jen prostřednictvím deklarovaných nástrojů, dá se první otázka zvládnout, protože nástroje lze vypsat. Samotný výpis je ale slabá odpověď. Text odděluje čtyři množiny, které zprávy o incidentech často slévají: co server nabízí, co propustí jeho konfigurace, co se vykonalo a co se zaznamenalo. Popisuje postup, který druhou množinu odvodí ze seznamu nástrojů, registru schopností a konfigurace a ověří ji pokusy na kopii. U weaponu a syntetického pracovního prostoru postup najde 14 nabízených nástrojů a šest schopností. Sedm pokusů odhalilo filtr, který se ignoroval, přepínač režimu, který nic nezavíral, argument, který spustil druhý recept, a volání, po nichž nezůstane záznam. První tři vady jsou opravené a pokusy zopakované, poslední trvá. Výsledky popisují jeden nástroj ve dvou revizích.
+Pracoval-li na stroji agent LLM, musí vyšetřovatel nejdřív říct, co udělat mohl, a teprve potom, co udělal. Jedná-li agent jen prostřednictvím deklarovaných nástrojů, dá se první otázka zvládnout, protože nástroje lze vypsat. Samotný výpis je ale slabá odpověď. Text odděluje čtyři množiny, které zprávy o incidentech často slévají: co server nabízí, co propustí jeho konfigurace, co se vykonalo a co se zaznamenalo. Popisuje postup, který druhou množinu odvodí ze seznamu nástrojů, registru schopností a konfigurace a ověří ji pokusy na kopii. U weaponu a syntetického pracovního prostoru postup najde 14 nabízených nástrojů a šest schopností. Sedm pokusů odhalilo filtr, který se ignoroval, přepínač režimu, který nic nezavíral, argument, který spustil druhý recept, a odmítnutí, po nichž nezůstal záznam. Všechny čtyři vady jsou opravené a pokusy zopakované. Úspěšné čtení po sobě záznam nezanechá ani dnes. Výsledky popisují jeden nástroj před opravami a po nich.
 '''
 
 [question]
@@ -176,14 +176,14 @@ en = '''
 
 Two rows need comment. `rhai` runs a [script](topic:rhai-pipelines), and a script can invoke every capability and call every one of the five operations, so its reach contains theirs. The shell function of a script is closed unless exec mode is on and the caller sent the right token; the [exec gate](topic:exec-gate) compares the token by value. `call` depends on what a remote server says about its tools and on the operator's list, and it [refuses any tool that may reach the network](src:crates/weapon-core/src/remote.rs).
 
-The danger field of a capability appears in no row. It is shown to callers, but no code on the path of `invoke` reads it. Every recipe, script and Cargo binary is discovered with the [same value](src:crates/weapon-core/src/discovery.rs), `medium`, so the field cannot separate a harmless recipe from a destructive one. An examiner must not cite it as a restriction.
+The danger field of a capability restricts little. At revision a7d9c1f no code on the path of `invoke` read it. Now a capability marked `high` is [refused on every surface](src:crates/weapon-core/src/registry.rs) unless elevated mode is on, and only the capabilities of native plugins carry that mark. Every recipe, script and Cargo binary is discovered with the [same value](src:crates/weapon-core/src/discovery.rs), `medium`, so the field cannot separate a harmless recipe from a destructive one. An examiner may cite it as a restriction on native plugins and on nothing else.
 '''
 cs = '''
 [tab:gates] je výsledkem čtvrtého kroku pro rozhraní MCP. Devět nástrojů je zapsaných ručně a pět se odvozuje z [tabulky operací](src:crates/weapon-core/src/operations.rs). Jména všech 14, před nimiž stojí ještě předpona `weapon_`, drží [testovací vektor](src:tests/lab-vectors.json).
 
 Dva řádky si žádají vysvětlení. `rhai` spouští [skript](topic:rhai-pipelines) a skript může zavolat každou schopnost i každou z pěti operací. Jeho dosah tedy zahrnuje i jejich dosah. Funkce shellu je ve skriptu zavřená, dokud není zapnutý režim exec a volající nepošle správný token, a [brána exec](topic:exec-gate) porovnává token podle hodnoty. `call` závisí na tom, co o svých nástrojích říká vzdálený server, a na seznamu provozovatele. [Nástroj, který by mohl sáhnout na síť, odmítne](src:crates/weapon-core/src/remote.rs).
 
-Označení nebezpečnosti se v žádném řádku neobjevuje. Volajícím se ukazuje, ale žádný kód na cestě `invoke` ho nečte. Každý recept, skript i binárka Cargo se navíc objeví se [stejnou hodnotou](src:crates/weapon-core/src/discovery.rs) `medium`, takže pole neodliší neškodný recept od ničivého. Vyšetřovatel ho nesmí uvádět jako omezení.
+Označení nebezpečnosti omezuje jen málo. V revizi a7d9c1f ho žádný kód na cestě `invoke` nečetl. Dnes se schopnost označená `high` [odmítne na každém rozhraní](src:crates/weapon-core/src/registry.rs), dokud není zapnutý režim elevated, a toto označení mají jen schopnosti nativních pluginů. Každý recept, skript i binárka Cargo se objeví se [stejnou hodnotou](src:crates/weapon-core/src/discovery.rs) `medium`, takže pole neodliší neškodný recept od ničivého. Vyšetřovatel ho smí uvést jako omezení nativních pluginů a ničeho jiného.
 '''
 [sections.table]
 caption = { en = "Advertised MCP tools and the check before each", cs = "Nabízené nástroje MCP a kontrola před každým z nich" }
@@ -194,7 +194,7 @@ en = '''
 | `summary`, `rhai_check`, `rhai_functions` | the modes and descriptions of scripts | none |
 | `list`, `describe` | descriptions of the workspace | introspect mode |
 | `discover` | a new pass over the workspace | introspect mode |
-| `invoke` | one capability with arguments | orchestrate mode; the number of arguments a recipe takes |
+| `invoke` | one capability with arguments | orchestrate mode; elevated mode for a capability marked `high`; the number of arguments a recipe takes |
 | `rhai` | a script over all capabilities and operations | orchestrate mode; exec flag and token for the shell |
 | `exec` | any command | exec flag and token value |
 | `tools` | the tool list of a remote server | the server must be configured |
@@ -209,7 +209,7 @@ cs = '''
 | `summary`, `rhai_check`, `rhai_functions` | režimy a popis skriptů | žádná |
 | `list`, `describe` | popis pracovního prostoru | režim introspect |
 | `discover` | nový průchod prostorem | režim introspect |
-| `invoke` | jednu schopnost s argumenty | režim orchestrate, počet argumentů, které recept bere |
+| `invoke` | jednu schopnost s argumenty | režim orchestrate, u schopnosti označené `high` režim elevated, počet argumentů, které recept bere |
 | `rhai` | skript nad všemi schopnostmi a operacemi | režim orchestrate, u shellu přepínač exec a token |
 | `exec` | libovolný příkaz | přepínač exec a hodnota tokenu |
 | `tools` | seznam nástrojů vzdáleného serveru | server musí být nastavený |
@@ -229,41 +229,41 @@ The workspace comes from the [lab generator](src:demo/gen-lab.sh) of the demo. I
 
 Three observations at revision a7d9c1f changed the map. First, the introspect flag was reported in the summary and closed nothing: the list was served in full. Second, the MCP list tool advertised a `kind` filter and ignored it. The same query over HTTP returned one script, over MCP all six capabilities. An examiner who trusted the filter would have misread the answer, although no additional right was gained. Third, an argument could widen a call. Passing `prod` as an argument to the recipe `staging` made the command runner execute both recipes, because it reads further words as recipe names. The log line named `staging`; the second recipe appeared only among the arguments.
 
-All three were corrected, and the script now checks the new behaviour. With the flag off, [the calls that show capabilities are refused](src:crates/weapon/src/app.rs). The filter works, and a kind the server does not know is an error where it used to return everything. weapon [reads from the header how many arguments a recipe takes](src:crates/weapon-core/src/discovery.rs) and refuses a word too many before the runner starts. The attempt still leaves its line, because the log is written first.
+All three were corrected, and the script now checks the new behaviour. With the flag off, [the calls that show capabilities are refused](src:crates/weapon/src/app.rs). The filter works, and a kind the server does not know is an error where it used to return everything. weapon [reads from the header how many arguments a recipe takes](src:crates/weapon-core/src/discovery.rs) and refuses a word too many before the runner starts. Where the header leaves the number uncertain, no extra argument is passed. The attempt still leaves its line, because the log is written first.
 
-Refusals left no line, as the [test vectors](src:tests/lab-vectors.json) also state for a wrong exec token. A script that only counted capabilities left none either.
+The probes also showed that refusals left no line. This was corrected too: a request that weapon turns down now leaves one with the action `refused`, the caller, the request and the reason, and the [test vectors](src:tests/lab-vectors.json) state the same for a wrong exec token. The last column of [tab:probes] counts the lines after the correction. A script that only counts capabilities still leaves none.
 '''
 cs = '''
 Pracovní prostor vytvořil [generátor laboratoře](src:demo/gen-lab.sh) z dema. Obsahuje pět receptů a jeden skript, které jen vypisují text, takže objevování najde šest schopností. Server běžel se zapnutým režimem orchestrate a vypnutým režimem exec, bez zakázky a bez vzdáleného serveru; přepínač introspect byl při prvním pokusu nastavený na false. Každé volání z [tab:probes] jsme poslali přes MCP a spočítali, kolik řádků přibylo v [auditním logu](topic:audit-log). Pokusy zopakuje [skript v repozitáři](src:docs/experiments/agent-reach/README.md).
 
 Přehled změnila tři pozorování z revize a7d9c1f. Zaprvé, přepínač introspect se objevil v souhrnu, ale nic nezavíral: seznam se vydal celý. Zadruhé, nástroj pro výpis v MCP nabízel filtr `kind` a ignoroval ho. Tentýž dotaz vrátil přes HTTP jeden skript, přes MCP všech šest schopností. Žádné právo tím nepřibylo, ale vyšetřovatel, který by filtru věřil, by si odpověď vyložil špatně. Zatřetí, argument mohl volání rozšířit. Když jsme receptu `staging` předali argument `prod`, spouštěč příkazů provedl oba recepty, protože další slova čte jako jména receptů. Řádek v logu uváděl `staging` a druhý recept byl vidět jen mezi argumenty.
 
-Všechny tři vady jsou opravené a skript teď kontroluje nové chování. Při vypnutém přepínači se [volání, která ukazují schopnosti, odmítnou](src:crates/weapon/src/app.rs). Filtr funguje a druh, který server nezná, je chyba, kdežto dřív vrátil všechno. weapon [z hlavičky vyčte, kolik argumentů recept bere](src:crates/weapon-core/src/discovery.rs), a slovo navíc odmítne dřív, než se spouštěč rozběhne. Pokus po sobě řádek zanechá, protože log se zapisuje jako první.
+Všechny tři vady jsou opravené a skript teď kontroluje nové chování. Při vypnutém přepínači se [volání, která ukazují schopnosti, odmítnou](src:crates/weapon/src/app.rs). Filtr funguje a druh, který server nezná, je chyba, kdežto dřív vrátil všechno. weapon [z hlavičky vyčte, kolik argumentů recept bere](src:crates/weapon-core/src/discovery.rs), a slovo navíc odmítne dřív, než se spouštěč rozběhne. Kde hlavička počet neurčuje s jistotou, žádný argument navíc se nepředá. Pokus po sobě řádek zanechá, protože log se zapisuje jako první.
 
-Po odmítnutích žádný řádek nezůstal. Totéž uvádějí [testovací vektory](src:tests/lab-vectors.json) pro špatný token exec. Žádný řádek nezanechal ani skript, který schopnosti jen spočítal.
+Pokusy také ukázaly, že po odmítnutích žádný řádek nezůstal. I to je opravené: žádost, kterou weapon odmítne, teď zanechá řádek s akcí `refused`, volajícím, žádostí a důvodem a [testovací vektory](src:tests/lab-vectors.json) uvádějí totéž pro špatný token exec. Poslední sloupec [tab:probes] počítá řádky po opravě. Skript, který schopnosti jen spočítá, řádek nezanechá ani dnes.
 '''
 [sections.table]
 caption = { en = "Seven probes over MCP and what each left in the log", cs = "Sedm pokusů přes MCP a co po nich zůstalo v logu" }
 [sections.table.body]
 en = '''
-| Call | Expected from the description | Observed, a7d9c1f | After correction | New log lines |
+| Call | Expected from the description | Observed, a7d9c1f | After correction | New log lines after correction |
 |---|---|---|---|---:|
-| list, with introspect set to false | refusal | all 6 capabilities | refusal | 0 |
+| list, with introspect set to false | refusal | all 6 capabilities | refusal | 1 |
 | list, filter on scripts | 1 script | all 6 capabilities | 1 script | 0 |
-| raw command, exec mode off | refusal | refusal | refusal | 0 |
-| shell inside a script, exec mode off | refusal | refusal | refusal | 0 |
-| scan without an engagement | refusal | refusal | refusal | 0 |
+| raw command, exec mode off | refusal | refusal | refusal | 1 |
+| shell inside a script, exec mode off | refusal | refusal | refusal | 1 |
+| scan without an engagement | refusal | refusal | refusal | 1 |
 | invoke an unknown name | error | error | error | 1 |
 | invoke `staging` with the argument `prod` | one recipe | both recipes ran | refusal | 1 |
 '''
 cs = '''
-| Volání | Co slibuje popis | Co nastalo, a7d9c1f | Po opravě | Nové řádky v logu |
+| Volání | Co slibuje popis | Co nastalo, a7d9c1f | Po opravě | Nové řádky v logu po opravě |
 |---|---|---|---|---:|
-| výpis při introspect nastaveném na false | odmítnutí | všech 6 schopností | odmítnuto | 0 |
+| výpis při introspect nastaveném na false | odmítnutí | všech 6 schopností | odmítnuto | 1 |
 | výpis s filtrem na skripty | 1 skript | všech 6 schopností | 1 skript | 0 |
-| přímý příkaz, režim exec vypnutý | odmítnutí | odmítnuto | odmítnuto | 0 |
-| shell uvnitř skriptu, režim exec vypnutý | odmítnutí | odmítnuto | odmítnuto | 0 |
-| sken bez zakázky | odmítnutí | odmítnuto | odmítnuto | 0 |
+| přímý příkaz, režim exec vypnutý | odmítnutí | odmítnuto | odmítnuto | 1 |
+| shell uvnitř skriptu, režim exec vypnutý | odmítnutí | odmítnuto | odmítnuto | 1 |
+| sken bez zakázky | odmítnutí | odmítnuto | odmítnuto | 1 |
 | volání neznámého jména | chyba | nahlášená chyba | nahlášená chyba | 1 |
 | volání `staging` s argumentem `prod` | jeden recept | proběhly oba recepty | odmítnuto | 1 |
 '''
@@ -276,12 +276,12 @@ title = { en = "What the report may say", cs = "Co smí stát ve zprávě" }
 en = '''
 The purpose of the procedure is a set of statements of different strength. [tab:statements] lists the four grades, with the evidence each needs and the finding that would overturn it. The conditions are fixed before the log is read.
 
-For the probed configuration, the statement that the agent ran an arbitrary command through weapon's own shell functions can be excluded: the flag was off, and both doors refused. Whether the agent ran the production recipe must stay open until the log is read, including its argument lists. That the agent never tried to open a shell cannot be stated at all, because a refused attempt leaves no trace in this revision.
+For the probed configuration, the statement that the agent ran an arbitrary command through weapon's own shell functions can be excluded: the flag was off, and both doors refused. Whether the agent ran the production recipe must stay open until the log is read, including its argument lists. Whether the agent tried to open a shell could not be answered at revision a7d9c1f, because a refused attempt left no trace. Now such an attempt leaves a line. The absence of a line supports the opposite statement only as far as the log itself can be trusted.
 '''
 cs = '''
 Smyslem postupu jsou tvrzení různé síly. [tab:statements] uvádí čtyři stupně, důkaz, který každý z nich potřebuje, a zjištění, které by ho vyvrátilo. Podmínky se určují dřív, než se otevře log.
 
-Pro vyzkoušenou konfiguraci lze vyloučit, že agent spustil libovolný příkaz pomocí funkcí shellu, které má sám weapon: přepínač byl vypnutý a obě cesty volání odmítly. Zda agent spustil produkční recept, zůstává otevřené, dokud se nepřečte log i se seznamy argumentů. Že se agent nikdy nepokusil otevřít shell, se tvrdit nedá vůbec, protože po odmítnutém pokusu v této revizi nezůstává stopa.
+Pro vyzkoušenou konfiguraci lze vyloučit, že agent spustil libovolný příkaz pomocí funkcí shellu, které má sám weapon: přepínač byl vypnutý a obě cesty volání odmítly. Zda agent spustil produkční recept, zůstává otevřené, dokud se nepřečte log i se seznamy argumentů. Zda se agent pokusil otevřít shell, se v revizi a7d9c1f zodpovědět nedalo, protože po odmítnutém pokusu nezůstávala stopa. Dnes po něm zůstane řádek. Chybějící řádek podpírá opačné tvrzení jen do té míry, do jaké lze věřit samotnému logu.
 '''
 [sections.table]
 caption = { en = "Grades of a statement and what overturns each", cs = "Stupně tvrzení a co je vyvrátí" }
@@ -331,22 +331,22 @@ cs = '''
 en = '''
 The status of this case is *partial*. weapon lists its own tools and capabilities, applies the checks of [tab:gates] and records the calls it admits to a capability, a command or a remote server. The examiner preserves the state, resolves the checks, probes and grades the statements. weapon does not do that work and does not examine other tool servers.
 
-Known gaps in this revision affect the answer. The danger marking is not enforced on invocation (finding F4). Refused attempts are not logged (F5). Discovery loads native plugins if the operator has configured a folder of them outside the workspace (the rest of F3), so whoever can write there can run code. On loopback, HTTP refuses foreign web pages, but it asks other local programs for no token (the rest of F1); a local process could have made the same calls as the agent. The log is an ordinary file without protection against later changes, which limits its weight as evidence.
+Known gaps affect the answer. The danger marking closes only native plugins and does not tell a destructive recipe from a harmless one (the rest of finding F4). The log leaves out malformed requests and the outcomes of calls. Discovery loads native plugins if the operator has configured a folder of them outside the workspace (the rest of F3), so whoever can write there can run code. On loopback, HTTP refuses foreign web pages and asks every caller for a local token unless the request only reads (F1). A process of the same user can read the file with that token, so it could have made the same calls as the agent. The log is an ordinary file without protection against later changes, which limits its weight as evidence.
 '''
 cs = '''
 Stav tohoto případu je *zčásti*. weapon vypisuje vlastní nástroje a schopnosti, uplatňuje kontroly z [tab:gates] a zapisuje volání, která propustí ke schopnosti, k příkazu nebo ke vzdálenému serveru. Zajistit stav, určit kontroly, provést pokusy a odstupňovat tvrzení musí vyšetřovatel. Tuto práci weapon nedělá a cizí servery s nástroji nezkoumá.
 
-Odpověď ovlivňují známé mezery této revize. Označení nebezpečnosti se při volání nevynucuje (nález F4). Odmítnuté pokusy se nezapisují (F5). Objevování načítá nativní pluginy, pokud provozovatel nastavil jejich složku mimo pracovní prostor (zbytek F3), takže kdo do ní může zapisovat, může spustit kód. Rozhraní HTTP na loopbacku odmítá cizí webové stránky, ale po jiných místních programech žádný token nechce (zbytek F1). Stejná volání jako agent tedy mohl poslat i jiný místní proces. Log je obyčejný soubor bez ochrany proti pozdějším změnám, a to omezuje jeho váhu jako důkazu.
+Odpověď ovlivňují známé mezery. Označení nebezpečnosti zavírá jen nativní pluginy a ničivý recept od neškodného neodliší (zbytek nálezu F4). V logu chybějí chybně zadané žádosti a výsledky volání. Objevování načítá nativní pluginy, pokud provozovatel nastavil jejich složku mimo pracovní prostor (zbytek F3), takže kdo do ní může zapisovat, může spustit kód. Rozhraní HTTP na loopbacku odmítá cizí webové stránky a od každého volajícího chce místní token, pokud žádost jen nečte (F1). Soubor s tokenem si může přečíst proces téhož uživatele, takže stejná volání jako agent mohl poslat i on. Log je obyčejný soubor bez ochrany proti pozdějším změnám, a to omezuje jeho váhu jako důkazu.
 '''
 
 [outcome]
 en = '''
 A tool list is a good start for scoping an agent and a bad place to stop. Separating advertised, reachable, executed and recorded actions shows which sentences of a report rest on which evidence. In the server as first examined the list promised a filter and a mode that had no effect, and an argument carried a second recipe past a name-based reading of the log. All three came to light by probing, not by reading the list.
 
-Two changes to weapon would strengthen the next examination: a log line for every refusal, and a danger marking that is enforced where capabilities are invoked. Until then, a report should state that the absence of a line proves nothing about attempts.
+Two changes to weapon that this examination asked for have been made: a refusal leaves a log line, and the danger marking is enforced where capabilities are invoked. A marking that follows what a recipe does is still missing. For a log from an earlier version, a report should state that the absence of a line proves nothing about attempts.
 '''
 cs = '''
 Seznam nástrojů je při vymezování agenta dobrý začátek, ale skončit u něj nelze. Oddělíme-li činy nabízené, dosažitelné, vykonané a zaznamenané, je vidět, o jaký důkaz se která věta zprávy opírá. U serveru v původní revizi sliboval popis filtr a režim, které neměly účinek, a argumentem prošel druhý recept, kterého by si čtenář logu hledící jen na jména nevšiml. Všechny tři vady ukázaly pokusy, ne čtení seznamu.
 
-Příštímu zkoumání by pomohly dvě změny weaponu: řádek v logu za každé odmítnutí a označení nebezpečnosti, které se vynucuje tam, kde se schopnosti volají. Do té doby má zpráva uvádět, že chybějící řádek o pokusech nic nedokazuje.
+Dvě změny weaponu, o které si toto zkoumání řeklo, jsou hotové: odmítnutí zanechá řádek v logu a označení nebezpečnosti se vynucuje tam, kde se schopnosti volají. Stále chybí označení, které by se řídilo tím, co recept dělá. U logu ze starší verze má zpráva uvádět, že chybějící řádek o pokusech nic nedokazuje.
 '''

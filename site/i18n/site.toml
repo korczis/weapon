@@ -249,7 +249,7 @@ cli = { same = "CLI" }
 mcp = { same = "MCP" }
 http = { same = "HTTP" }
 open = { en = "Open its record", cs = "Otevřít záznam" }
-risk = { en = "Risk is what the call may do here: a script or recipe can change files, so it starts at medium. It says nothing about a flaw in the script.", cs = "Riziko říká, co volání smí provést: skript nebo recept může měnit soubory, proto začíná na střední úrovni. O chybě ve skriptu nevypovídá." }
+risk = { en = "Risk is what the call may do here: a script or recipe can change files, so it starts at medium. It says nothing about a flaw in the script. A tool marked high, such as one from a native plugin, is refused until you turn on elevated mode.", cs = "Riziko říká, co volání smí provést: skript nebo recept může měnit soubory, proto začíná na střední úrovni. O chybě ve skriptu nevypovídá. Nástroj s vysokým rizikem, třeba z nativního pluginu, se odmítne, dokud nezapnete režim elevated." }
 [[registry.ways]]
 topic = "rhai-pipelines"
 title = { en = "Join steps in Rhai", cs = "Spojte kroky v Rhai" }
@@ -265,7 +265,7 @@ text = { en = "A script gets each event of a scan and decides what follows, with
 [[registry.ways]]
 topic = "native-plugins"
 title = { en = "Load a native plugin", cs = "Načtěte nativní plugin" }
-text = { en = "A library in a folder you name adds tools through a stable C interface.", cs = "Knihovna ve složce, kterou určíte, přidá nástroje přes stabilní rozhraní v C." }
+text = { en = "A library in a folder you name adds tools through a stable C interface. They run only in elevated mode.", cs = "Knihovna ve složce, kterou určíte, přidá nástroje přes stabilní rozhraní v C. Spustí se jen v režimu elevated." }
 
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
@@ -287,8 +287,8 @@ code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
-text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá." }
-code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
+text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages. Anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá. Kromě čtení všechno vyžaduje token, který si server při startu vytvoří." }
+code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
@@ -381,9 +381,9 @@ sent = { en = "Token the caller sends", cs = "Token, který posílá volající"
 token_hint = { en = "Any text. Empty means no token is set.", cs = "Libovolný text. Prázdné pole znamená, že token není nastaven." }
 answer = { en = "The server answers", cs = "Server odpoví" }
 ok = { en = "200: the command runs and is logged", cs = "200: příkaz proběhne a zapíše se do logu" }
-off = { en = "403: exec mode is off, and no token can turn it on", cs = "403: režim exec je vypnutý a žádný token ho nezapne" }
-unset = { en = "403: exec mode is on, but no token protects it", cs = "403: režim exec je zapnutý, ale nechrání ho žádný token" }
-wrong = { en = "403: the caller’s token does not match", cs = "403: token volajícího nesouhlasí" }
+off = { en = "403: exec mode is off, and no token can turn it on; the refusal is logged", cs = "403: režim exec je vypnutý a žádný token ho nezapne, odmítnutí se zapíše do logu" }
+unset = { en = "403: exec mode is on, but no token protects it; the refusal is logged", cs = "403: režim exec je zapnutý, ale nechrání ho žádný token, odmítnutí se zapíše do logu" }
+wrong = { en = "403: the caller’s token does not match; the refusal is logged", cs = "403: token volajícího nesouhlasí, odmítnutí se zapíše do logu" }
 proof = { en = "Lean proves the first two conditions for every possible input: [the theorem](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Unit tests check the same facts and the token comparison on the Rust code.", cs = "První dvě podmínky dokazuje Lean pro každý možný vstup: [věta](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Tytéž skutečnosti a porovnání tokenu ověřují testy na kódu v Rustu." }
 [[gate.steps]]
 title = { en = "Exec mode is on", cs = "Režim exec je zapnutý" }
@@ -664,6 +664,7 @@ back = { en = "Back to the page", cs = "Zpět na stránku" }
 editing = { en = "Rhai script", cs = "Skript v Rhai" }
 output = { en = "Output", cs = "Výstup" }
 address = { en = "Address of the server", cs = "Adresa serveru" }
+local = { en = "Local token of the server", cs = "Místní token serveru" }
 token = { en = "Exec token, only for sh()", cs = "Token exec, jen pro sh()" }
 connect = { en = "Connect", cs = "Připojit" }
 disconnect = { en = "Disconnect", cs = "Odpojit" }

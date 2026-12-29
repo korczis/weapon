@@ -16,6 +16,10 @@ pub fn document(version: &str) -> Value {
             "description": "Penetration testing tool: runs your scripts, recipes and Rhai pipelines over HTTP and logs every call.",
             "license": { "name": "MIT" }
         },
+        "components": { "securitySchemes": { "local": {
+            "type": "http", "scheme": "bearer",
+            "description": "The server's local token. `weapon serve` makes one at each start and says where it is."
+        } } },
         "paths": {
             "/healthz": {
                 "get": { "summary": "Liveness probe", "responses": { "200": { "description": "ok" } } }
@@ -126,6 +130,12 @@ pub fn document(version: &str) -> Value {
             "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
             "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
         } });
+    }
+    // What the door asks of every route: `door.rs` refuses all but a read without the token.
+    let paths = document["paths"].as_object_mut().into_iter().flatten();
+    for post in paths.filter_map(|(_, path)| path.get_mut("post")) {
+        post["security"] = json!([{ "local": [] }]);
+        post["responses"]["401"] = json!({ "description": "the local token is missing or wrong" });
     }
     document
 }

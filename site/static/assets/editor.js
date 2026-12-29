@@ -131,7 +131,7 @@
   const field = (label, control) => make('label', { className: 'block text-sm font-medium text-heading' },
     make('span', { className: 'mb-1 block' }, label), control);
 
-  function mount(root, { words, examples, url }) {
+  function mount(root, { words, examples, url, key }) {
     const cm = window.weaponCodeMirror;
     const button = (name, look) => make('button', { type: 'button', className: look, data: { act: name } }, words[name]);
     const run = button('run', BRAND);
@@ -142,6 +142,7 @@
     const pick = make('select', { className: FIELD, data: { pick: '' } });
     const name = make('input', { className: FIELD, value: 'scratch.rhai', spellcheck: false, autocomplete: 'off', data: { name: '' } });
     const address = make('input', { className: FIELD, value: url || 'ws://127.0.0.1:8787/live', spellcheck: false, data: { address: '' } });
+    const local = make('input', { className: FIELD, type: 'password', autocomplete: 'off', value: key, data: { local: '' } });
     const token = make('input', { className: FIELD, type: 'password', autocomplete: 'off', data: { token: '' } });
     const state = make('p', { className: 'text-sm', data: { state: 'off' } });
     state.setAttribute('role', 'status');
@@ -156,7 +157,7 @@
       code,
       state,
       make('div', {}, make('h3', { className: 'mb-1 text-sm font-medium text-heading' }, words.output), out),
-      make('div', { className: bar }, field(words.address, address), field(words.token, token), connect),
+      make('div', { className: bar }, field(words.address, address), field(words.local, local), field(words.token, token), connect),
       make('p', { className: 'text-sm' }, words.keys),
     );
 
@@ -223,14 +224,14 @@
     function start() {
       if (run.disabled) return;
       out.replaceChildren();
-      running = live.send({ type: 'run', script: text(), token: token.value });
+      running = live.send({ type: 'run', script: text(), local: local.value, token: token.value });
       show('running', words.running);
       view.focus(); // a disabled button would keep the focus and hear no key
     }
 
     async function store() {
       if (save.disabled) return;
-      const said = await live.ask({ type: 'save', name: name.value, script: text() });
+      const said = await live.ask({ type: 'save', local: local.value, name: name.value, script: text() });
       if (said.type !== 'saved') {
         line('error', said.message || words.closed);
         return;
@@ -353,17 +354,29 @@
     document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: fail }));
   });
 
+  /** The server's token, from the address `weapon serve` printed. This tab keeps it over a reload,
+      and the address loses it, so that it is not copied with a link. */
+  function given() {
+    const [, fresh] = /^#local=(\w+)$/.exec(location.hash) || [];
+    if (fresh) {
+      sessionStorage.setItem('weapon-local', fresh);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    return sessionStorage.getItem('weapon-local') || '';
+  }
+
   function begin() {
     const root = document.querySelector('[data-rhai-editor]');
     const own = root.dataset.own !== undefined;
     if (own) document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
     const { words, examples } = JSON.parse(document.querySelector('[data-editor-data]').textContent);
     const url = !own ? '' : `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
+    const key = own ? given() : '';
     const near = new IntersectionObserver(async (seen) => {
       if (seen.some((s) => s.isIntersecting)) {
         near.disconnect();
         await load(root.dataset.codemirror);
-        mount(root, { words, examples, url });
+        mount(root, { words, examples, url, key });
       }
     }, { rootMargin: '400px' });
     near.observe(root);

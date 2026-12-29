@@ -12,6 +12,7 @@ import { launch, suite } from './site-suite.mjs';
 
 const BASE = 'https://korczis.github.io/weapon/';
 const PUBLIC = join(import.meta.dirname, '../site/public');
+const LOCAL = 'e2elocal';
 const SHOTS = process.env.SHOTS || '';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -23,7 +24,7 @@ async function serve() {
   writeFileSync(join(root, 'scripts/say.sh'), 'echo "said $1"\n');
   const target = process.env.CARGO_TARGET_DIR || join(import.meta.dirname, '../target');
   const child = spawn(join(target, 'debug/weapon'), ['--root', root, 'serve'], { cwd: root,
-    env: { ...process.env, WEAPON_BIND: '127.0.0.1:0', WEAPON_LIVE_ORIGINS: new URL(BASE).origin }, stdio: ['ignore', 'pipe', 'inherit'] });
+    env: { ...process.env, WEAPON_BIND: '127.0.0.1:0', WEAPON_LOCAL_TOKEN: LOCAL, WEAPON_LIVE_ORIGINS: new URL(BASE).origin }, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {
     child.on('error', fail);
     child.on('exit', () => fail(new Error('weapon serve ended')));
@@ -79,7 +80,7 @@ const browser = await launch(chromium);
 const only = process.argv.slice(2);
 const coverage = [];
 try {
-  await suite(browser, { base: BASE, prepare, coverage, shots: SHOTS, only, live: server.url });
+  await suite(browser, { base: BASE, prepare, coverage, shots: SHOTS, only, live: server.url, local: LOCAL });
   const lines = only.length ? [] : ['app.js', 'labs.js', 'editor.js'].flatMap((name) => missed(coverage, name));
   if (lines.length) throw new Error(`${lines.length} line(s) no test ran:\n  ${lines.join('\n  ')}`);
   console.log(only.length ? 'site e2e: the chosen parts pass' : 'site e2e: OK, both languages, every line of app.js, labs.js and editor.js ran');

@@ -6,15 +6,15 @@
 //! |---|---|
 //! | (on opening) | `hello` |
 //! | `check` {script} | `diagnostics` {items} |
-//! | `run` {script, token?} | `print`, `log`, `call`, `done`, then `result` or `error` |
+//! | `run` {local, script, token?} | `print`, `log`, `call`, `done`, then `result` or `error` |
 //! | `stop` | the running script's `error` |
 //! | `files` | `files` {names} |
 //! | `open` {name} | `file` {name, script} |
-//! | `save` {name, script} | `saved` {name, names, capabilities} |
+//! | `save` {local, name, script} | `saved` {name, names, capabilities} |
 //!
 //! A web page may open a socket to any address, and the same-origin policy does not stop it. So
 //! the server itself refuses an origin that is neither its own loopback page nor configured
-//! (`door.rs`).
+//! (`door.rs`). `run` and `save` also carry the server's local token in `local`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -108,6 +108,12 @@ impl Session {
         reg.all().iter().map(|c| c.id.clone()).collect()
     }
 
+    /// The names of the scripts, none when introspect mode is off.
+    fn files(&self) -> Vec<String> {
+        let open = self.state.cfg.may_look();
+        open.map_or_else(|_| Vec::new(), |()| scripts::names(&self.state.cfg))
+    }
+
     async fn hello(&self) -> Value {
         let modes = &self.state.cfg.modes;
         json!({
@@ -115,7 +121,7 @@ impl Session {
             "version": env!("CARGO_PKG_VERSION"),
             "functions": FUNCTIONS,
             "capabilities": self.ids().await,
-            "files": scripts::names(&self.state.cfg),
+            "files": self.files(),
             "orchestrate": modes.orchestrate,
             "exec": self.state.cfg.exec_allowed(),
         })
@@ -144,7 +150,11 @@ impl Session {
     async fn act(&mut self, asked: &Value, id: &Value) -> Result<Value, String> {
         let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
         let cfg = self.state.cfg.clone();
-        match asked["type"].as_str().unwrap_or_default() {
+        let kind = asked["type"].as_str().unwrap_or_default();
+        if ["run", "save"].contains(&kind) {
+            self.state.knows(&text("local"), kind, "live")?;
+        }
+        match kind {
             "check" => {
                 let items: Vec<_> = check(&text("script")).into_iter().collect();
                 Ok(json!({ "type": "diagnostics", "items": items }))
@@ -158,8 +168,12 @@ impl Session {
                 self.stop();
                 Ok(Value::Null)
             }
-            "files" => Ok(json!({ "type": "files", "names": scripts::names(&cfg) })),
+            "files" => {
+                self.state.may_look("files", "live")?;
+                Ok(json!({ "type": "files", "names": self.files() }))
+            }
             "open" => {
+                self.state.may_look("open", "live")?;
                 let name = text("name");
                 let script = scripts::open(&cfg, &name).map_err(|e| e.to_string())?;
                 Ok(json!({ "type": "file", "name": name, "script": script }))
@@ -167,7 +181,7 @@ impl Session {
             "save" => {
                 let name = text("name");
                 self.state.save_script(&name, &text("script")).await?;
-                let names = scripts::names(&cfg);
+                let names = self.files();
                 let ids = self.ids().await;
                 Ok(json!({ "type": "saved", "name": name, "names": names, "capabilities": ids }))
             }
@@ -221,6 +235,7 @@ mod tests {
         let mut cfg = Config {
             root: root.clone(),
             audit_log: root.join("audit.jsonl"),
+            local_token: "local".into(),
             ..Config::default()
         };
         change(&mut cfg);
@@ -239,7 +254,11 @@ mod tests {
         connect_async(request).await.ok().map(|(client, _)| client)
     }
 
-    async fn send(client: &mut Client, frame: Value) {
+    /// Send a frame with the server's token, unless it brings its own.
+    async fn send(client: &mut Client, mut frame: Value) {
+        if frame.is_object() && frame["local"].is_null() {
+            frame["local"] = json!("local");
+        }
         client.send(Frame::text(frame.to_string())).await.unwrap();
     }
 
@@ -325,10 +344,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_script_is_run_or_saved_only_with_the_local_token() {
+        let (host, root) = server("local", |_| {}).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        for kind in ["run", "save"] {
+            let asked =
+                json!({ "type": kind, "id": 1, "name": "a.rhai", "script": "1", "local": "x" });
+            let said = ask(&mut c, asked).await;
+            assert_eq!(said["message"], crate::token::NEEDED);
+        }
+        let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap();
+        assert_eq!(log.matches("\"refused\"").count(), 2, "{log}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
     async fn the_editor_gets_no_names_when_introspect_is_off() {
         let (host, root) = server("blind", |cfg| cfg.modes.introspect = false).await;
         let mut c = join(&host, None).await.unwrap();
-        assert_eq!(next(&mut c).await["capabilities"], json!([]));
+        std::fs::create_dir_all(root.join(".weapon/scripts")).unwrap();
+        std::fs::write(root.join(".weapon/scripts/plan.rhai"), "1").unwrap();
+        let hello = next(&mut c).await;
+        assert_eq!(
+            (&hello["capabilities"], &hello["files"]),
+            (&json!([]), &json!([]))
+        );
+        let files = ask(&mut c, json!({ "type": "files", "id": 1 })).await;
+        assert_eq!(files["message"], "introspect mode is disabled");
+        let said = ask(
+            &mut c,
+            json!({ "type": "open", "id": 2, "name": "plan.rhai" }),
+        )
+        .await;
+        assert_eq!(said["message"], "introspect mode is disabled");
         std::fs::remove_dir_all(root).unwrap();
     }
 

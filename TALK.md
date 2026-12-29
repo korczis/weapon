@@ -97,6 +97,9 @@ informational), `Exec` (raw shell).
 | `orchestrate` | on | run discovered capabilities + Rhai pipelines |
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
+A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
+today those of native plugins.
+
 The exec gate (`execAllowed = modes.exec && token != ""`) is the one invariant
 proven in Lean4 and unit-tested in `config.rs`.
 
@@ -148,17 +151,22 @@ agent) into one quiet, fast, scaling chain that looks like normal development.
 The strongest part of the talk — a live audit of the tool's own README promises
 against its code. Present as **responsible disclosure against my own project.**
 
-| Promise | Reality in the tree | Consequence |
+All five are fixed since; the table shows the tree at the time of the audit.
+
+| Promise | Reality at the audit | Consequence |
 | --- | --- | --- |
-| "Loopback bind is safe" | HTTP uses `CorsLayer::permissive()` and `/invoke` + `/rhai` need no auth | A web page in the dev's browser can drive a running `weapon serve` |
-| "exec is behind a token" (fixed since) | Rhai `sh()` only checked the token was *set*, not that the caller knew it | `/rhai` with `sh("...")` bypasses the exec token |
-| "Discovery is read-only" (fixed since) | Discovery `dlopen`ed plugins from a folder of the scanned tree | Native plugin code ran during "read-only" discovery |
-| "`danger` level warns callers" | Field exists; nothing enforces it; everything is `Medium` | A destructive recipe looks like any other |
-| "Everything is audited" | Rejected exec attempts aren't logged; write failures are non-fatal | Probing leaves no trace |
+| "Loopback bind is safe" | HTTP used `CorsLayer::permissive()` and `/invoke` + `/rhai` needed no auth | A web page in the dev's browser could drive a running `weapon serve` |
+| "exec is behind a token" | Rhai `sh()` only checked the token was *set*, not that the caller knew it | `/rhai` with `sh("...")` bypassed the exec token |
+| "Discovery is read-only" | Discovery `dlopen`ed plugins from a folder of the scanned tree | Native plugin code ran during "read-only" discovery |
+| "`danger` level warns callers" | Field existed; nothing enforced it; every recipe was `Medium` | A destructive recipe looked like any other |
+| "Everything is audited" | Rejected exec attempts weren't logged; write failures were non-fatal | Probing left no trace |
+
+Say the limits aloud: recipes are still all `Medium`, whatever they do; a successful read leaves no
+line; a process of the same user can read the local token; the fixes are tested, not Lean-proven.
 
 Lesson for the audience: a security model expressed as *defaults and prose*
 decays; it has to be *enforced and tested*, or the next contributor re-opens the
-door. (We fix these on stage — see §8.)
+door. (We show the attack fail on the fixed tree — see §8.)
 
 ---
 
@@ -167,21 +175,21 @@ door. (We fix these on stage — see §8.)
 **Detect**
 - Baseline the dev tool-chain; alert on `just`/`cargo`/script execution whose
   **parent is a network listener or an MCP/stdio broker**, not a shell/IDE.
-- Treat the audit JSONL as telemetry: ship it, alert on `exec`, on bursts of
-  `discover`, on invokes outside working hours.
+- Treat the audit JSONL as telemetry: ship it, alert on `exec`, on runs of
+  `refused`, on invokes outside working hours. A `discover` that succeeds writes no line.
 - Credential-access canaries: a fake deploy token in a recipe that pages on use.
 - Egress: an unexpected local listener answering MCP/HTTP on a dev box.
 
 **Mitigate (the "safe by default" that actually holds)**
-- `exec` off + token out-of-band (done); **enforce the token on every mutating
-  surface, including inside `sh()`** (§8).
+- `exec` off + token out-of-band; **the token enforced by value on every path, including inside
+  `sh()`** (done).
 - Drop permissive CORS; same-origin only; bind loopback and require a local
-  auth token even there.
+  auth token even there for anything but a read (done).
 - Discovery runs nothing of the scanned tree: a plugin is loaded only from a folder the
   operator names outside it (done).
-- Log *rejections*, make audit-write failure fail-closed for `exec`.
-- Enforce `danger`: high-danger capabilities require a second confirmation /
-  elevated mode.
+- Log *rejections*, make audit-write failure fail-closed for `invoke` and `exec` (done).
+- Enforce `danger`: high-danger capabilities require elevated mode (done). A confirmation of each
+  call and a level that reflects what a recipe does are not built.
 
 ---
 
@@ -195,11 +203,11 @@ Two VMs you own, one static binary. Everything scoped, nothing external.
    (§6, row 2).
 4. **Blue flip.** Tail the audit log + a Sysmon/eBPF rule catching the LOTL
    parent-process anomaly.
-5. **Responsible disclosure, live.** Apply the §6 fixes (CORS off, token on
-   `/invoke` + `/rhai`, token checked in `sh()`, rejections audited), re-run step
-   3, show it now fails. Tests go green on stage.
+5. **Responsible disclosure, live.** Switch to the fixed build (foreign origins refused, local token on
+   `/invoke` + `/rhai`, exec token checked in `sh()`), re-run step 3, show it now fails and that
+   each rejected attempt is in the log. Run the tests on stage.
 
-Deliverable alongside the slides: the PR that closes the §6 findings, as the
+Deliverable alongside the slides: the change that closes the §6 findings, as the
 "what good looks like" artifact.
 
 ---

@@ -21,6 +21,8 @@ pub struct Modes {
     pub orchestrate: bool,
     /// Arbitrary command execution. Off by default; requires a token.
     pub exec: bool,
+    /// Capabilities marked `high` may be invoked. Off by default.
+    pub elevated: bool,
 }
 
 impl Default for Modes {
@@ -29,6 +31,7 @@ impl Default for Modes {
             introspect: true,
             orchestrate: true,
             exec: false,
+            elevated: false,
         }
     }
 }
@@ -188,6 +191,10 @@ pub struct Config {
     /// Token required to use exec mode over HTTP (empty means exec stays off).
     #[serde(default)]
     pub exec_token: String,
+    /// What a caller of the HTTP server shows for anything but a read. Empty: `weapon serve`
+    /// makes a new one at each start and writes it beside the audit log.
+    #[serde(default)]
+    pub local_token: String,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -210,6 +217,7 @@ impl Default for Config {
             plugins_dir: PathBuf::new(),
             max_depth: 4,
             exec_token: String::new(),
+            local_token: String::new(),
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -249,6 +257,12 @@ impl Config {
         if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
             self.exec_token = v;
         }
+        if env_flag("WEAPON_ELEVATED") {
+            self.modes.elevated = true;
+        }
+        if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
+            self.local_token = v;
+        }
         if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
             self.live_origins = v.split_whitespace().map(String::from).collect();
         }
@@ -280,6 +294,21 @@ impl Config {
     pub fn may_look(&self) -> Result<(), String> {
         let open = self.modes.introspect.then_some(());
         open.ok_or_else(|| "introspect mode is disabled".into())
+    }
+
+    /// Refuses a caller that wants to run something while `modes.orchestrate` is off.
+    pub fn may_run(&self) -> Result<(), String> {
+        let open = self.modes.orchestrate.then_some(());
+        open.ok_or_else(|| "orchestrate mode is disabled".into())
+    }
+
+    /// The variables that hold weapon's own secrets. No program it starts gets them.
+    pub fn secrets(&self) -> Vec<String> {
+        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
+        let remote = self.federation.iter().map(|r| r.token_env.clone());
+        own.into_iter()
+            .chain(remote.filter(|name| !name.is_empty()))
+            .collect()
     }
 
     /// True when exec mode is both enabled and protected by a non-empty token.
@@ -357,6 +386,8 @@ mod tests {
         std::env::set_var("WEAPON_MODULES_DIR", "mods");
         std::env::set_var("WEAPON_EXEC", "yes");
         std::env::set_var("WEAPON_EXEC_TOKEN", "tok");
+        std::env::set_var("WEAPON_ELEVATED", "1");
+        std::env::set_var("WEAPON_LOCAL_TOKEN", "door");
         std::env::set_var("WEAPON_MAX_DEPTH", "7");
         std::env::set_var("WEAPON_LIVE_ORIGINS", "https://a.example https://b.example");
         let mut cfg = Config::default();
@@ -367,6 +398,8 @@ mod tests {
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
         assert_eq!(cfg.exec_token, "tok");
+        assert!(cfg.modes.elevated);
+        assert_eq!(cfg.local_token, "door");
         assert_eq!(cfg.max_depth, 7);
         assert!(cfg.exec_allowed());
         for k in [
@@ -375,6 +408,8 @@ mod tests {
             "WEAPON_MODULES_DIR",
             "WEAPON_EXEC",
             "WEAPON_EXEC_TOKEN",
+            "WEAPON_ELEVATED",
+            "WEAPON_LOCAL_TOKEN",
             "WEAPON_MAX_DEPTH",
             "WEAPON_LIVE_ORIGINS",
         ] {

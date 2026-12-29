@@ -4,7 +4,10 @@
     { "in": "set shell := [\"bash\"]\nbuild:\n\tcargo build\ntest: build\n@quiet arg:\nserve root=\".\":\n# note: x\nmod tools:\nNo_Caps:\n", "out": ["build", "no-caps", "quiet", "serve", "test"] },
     { "in": "", "out": [] },
     { "in": "a:\na:\nx := \"1\"\nb-c d e: a\n", "out": ["a", "b-c"] },
-    {"in": "port a=\"8:=0\" b = (HOST + (\":\" + p)):\nat $when=`date +%H:%M` *rest: port\nhalf a=\"open:\nodd ):\nlate: # it's := fine\nesc a=\"\\\":\":\n", "out": ["at", "esc", "late", "port"]}
+    {"in": "port a=\"8:=0\" b = (HOST + (\":\" + p)):\nat $when=`date +%H:%M` *rest: port\nodd ):\nlate: # it's := fine\nesc a=\"\\\":\":\n", "out": ["at", "esc", "late", "port"]},
+    {"in": "a:\nhalf a=\"open:\nb:\n", "out": ["a"]},
+    {"in": "help := '''\nno such: thing\n'''\na p \\\n  q=(\n 'x'\n):\n  echo it's\n\n  c d:\n# don't\nb:\n", "out": ["a", "b"]},
+    {"in": "[private,\n arg ('p', long)]\na p=env ('X'):\nb:\n", "out": ["a", "b"]}
   ],
   "permission": [
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "high", "effect": "emit", "permitted": false } },
@@ -62,7 +65,7 @@
     { "in": "unknown", "out": ["invoke"] },
     { "in": "script", "out": ["rhai.invoke"] },
     { "in": "exec_ok", "out": ["exec"] },
-    { "in": "exec_bad", "out": [] },
+    { "in": "exec_bad", "out": ["refused"] },
     { "in": "list", "out": [] }
   ],
   "detect": ["weapon", "node", "python3", "sh"],

@@ -43,7 +43,7 @@ try {
   const config = join(dir, 'weapon.toml');
   writeFileSync(config, [
     `root = ${JSON.stringify(join(dir, 'ws'))}`, `audit_log = ${JSON.stringify(log)}`,
-    `bind = "${address}"`, '',
+    `bind = "${address}"`, 'local_token = "local"', '',
   ].join('\n'));
   server = spawn(weapon, ['--config', config, 'serve'], { stdio: 'ignore' });
   const up = () => fetch(`http://${address}/healthz`).then((r) => r.ok, () => false);
@@ -54,7 +54,7 @@ try {
   const call = async () => {
     const answer = await fetch(`http://${address}/invoke`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer local' },
       body: JSON.stringify({ id: 'local-ws-just-ok' }),
     });
     await answer.text();

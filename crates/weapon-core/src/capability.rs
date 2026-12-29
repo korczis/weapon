@@ -128,18 +128,28 @@ pub fn slug(parts: &[&str]) -> String {
 
 /// Run an [`Invocation`] with optional extra arguments. Blocking.
 ///
-/// This is the only place in the crate that spawns a process.
-pub fn execute(inv: &Invocation, extra: &[String]) -> std::io::Result<InvokeResult> {
+/// This is the only place in the crate that spawns a process. It gets the environment of weapon
+/// without the variables named in `hidden`.
+pub fn execute(
+    inv: &Invocation,
+    extra: &[String],
+    hidden: &[String],
+) -> std::io::Result<InvokeResult> {
     if let Some(most) = inv.max_extra.filter(|most| extra.len() > *most) {
         let why = format!("takes at most {most} argument(s), got {}", extra.len());
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, why));
     }
+    let mut command = Command::new(&inv.program);
+    command.args(&inv.args).args(extra).current_dir(&inv.cwd);
+    run(command, hidden)
+}
+
+fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult> {
+    for name in hidden {
+        command.env_remove(name);
+    }
     let started = Instant::now();
-    let output = Command::new(&inv.program)
-        .args(&inv.args)
-        .args(extra)
-        .current_dir(&inv.cwd)
-        .output()?;
+    let output = command.output()?;
     Ok(InvokeResult {
         exit: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -148,25 +158,20 @@ pub fn execute(inv: &Invocation, extra: &[String]) -> std::io::Result<InvokeResu
     })
 }
 
-/// Run a raw command line through the system shell. Exec mode only; callers
-/// must enforce the gate before calling this.
-pub fn execute_raw(command: &str, cwd: &std::path::Path) -> std::io::Result<InvokeResult> {
-    let started = Instant::now();
+/// Run a raw command line through the system shell, without the variables named in `hidden`.
+/// Exec mode only; callers must enforce the gate before calling this.
+pub fn execute_raw(
+    line: &str,
+    cwd: &std::path::Path,
+    hidden: &[String],
+) -> std::io::Result<InvokeResult> {
     #[cfg(windows)]
     let (shell, flag) = ("cmd", "/C");
     #[cfg(not(windows))]
     let (shell, flag) = ("/bin/sh", "-c");
-    let output = Command::new(shell)
-        .arg(flag)
-        .arg(command)
-        .current_dir(cwd)
-        .output()?;
-    Ok(InvokeResult {
-        exit: output.status.code(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        duration_ms: started.elapsed().as_millis(),
-    })
+    let mut command = Command::new(shell);
+    command.arg(flag).arg(line).current_dir(cwd);
+    run(command, hidden)
 }
 
 #[cfg(test)]
@@ -188,10 +193,10 @@ mod tests {
             cwd: std::env::temp_dir(),
             max_extra: Some(1),
         };
-        let r = execute(&inv, &["world".into()]).unwrap();
+        let r = execute(&inv, &["world".into()], &[]).unwrap();
         assert!(r.success());
         assert_eq!(r.stdout.trim(), "hello world");
-        let refused = execute(&inv, &["a".into(), "b".into()]).unwrap_err();
+        let refused = execute(&inv, &["a".into(), "b".into()], &[]).unwrap_err();
         assert_eq!(refused.to_string(), "takes at most 1 argument(s), got 2");
     }
 
@@ -209,8 +214,19 @@ mod tests {
     }
 
     #[test]
+    fn a_program_does_not_get_a_hidden_variable() {
+        let told = |hidden: &[String]| {
+            let line = "printf %s \"${CARGO_PKG_NAME-none}\"";
+            let run = execute_raw(line, &std::env::temp_dir(), hidden);
+            run.unwrap().stdout
+        };
+        assert_eq!(told(&[]), "weapon-core");
+        assert_eq!(told(&["CARGO_PKG_NAME".into()]), "none");
+    }
+
+    #[test]
     fn execute_raw_runs_shell() {
-        let r = execute_raw("printf 'x%sz' y", &std::env::temp_dir()).unwrap();
+        let r = execute_raw("printf 'x%sz' y", &std::env::temp_dir(), &[]).unwrap();
         assert!(r.success());
         assert_eq!(r.stdout, "xyz");
     }

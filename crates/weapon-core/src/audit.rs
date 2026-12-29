@@ -1,4 +1,4 @@
-//! Append-only JSONL audit log. Every invocation and raw exec is recorded.
+//! Append-only JSONL audit log. Every invocation, raw exec and refusal is recorded.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -21,6 +21,21 @@ impl Audit {
         if let Err(e) = self.write(action, caller, detail) {
             tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
         }
+    }
+
+    /// Record a request that weapon turned down, and give back the reason for the caller. It is
+    /// refused whether or not the line can be written.
+    pub fn refuse(
+        &self,
+        asked: &str,
+        caller: &str,
+        detail: serde_json::Value,
+        why: impl Into<String>,
+    ) -> String {
+        let why = why.into();
+        let detail = json!({ "asked": asked, "why": why, "request": detail });
+        self.record("refused", caller, detail);
+        why
     }
 
     /// Record an event that must not happen unrecorded: the caller stops on an error.
@@ -77,6 +92,25 @@ mod tests {
         assert_eq!(first["action"], "invoke");
         assert_eq!(first["detail"]["id"], "x");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_refusal_says_what_was_asked_and_why() {
+        let path = std::env::temp_dir().join(format!("weapon-audit-no-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let why = Audit::new(&path).refuse("exec", "test", json!({ "command": "ls" }), "closed");
+        assert_eq!(why, "closed");
+        let line: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(line["action"], "refused");
+        let detail = json!({ "asked": "exec", "why": "closed", "request": { "command": "ls" } });
+        assert_eq!(line["detail"], detail);
+        std::fs::remove_file(&path).unwrap();
+        // Without a log the answer is the same.
+        assert_eq!(
+            Audit::new("src").refuse("exec", "test", json!({}), "closed"),
+            "closed"
+        );
     }
 
     #[test]

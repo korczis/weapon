@@ -1,8 +1,10 @@
 //! Shared application state and operations used by both the HTTP and MCP
 //! surfaces, so the two front-ends stay DRY over one core.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use serde_json::{json, Value};
 use tokio::sync::RwLock;
@@ -14,11 +16,17 @@ use weapon_core::registry::Filter;
 use weapon_core::rhai_engine::{self, Event, Fault};
 use weapon_core::{scripts, Config, Registry};
 
+use crate::door::Knocks;
+use crate::token;
+
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<Config>,
     reg: Arc<RwLock<Arc<Registry>>>,
     audit: Audit,
+    /// One count for each reason, so that a flood of one kind hides no other.
+    knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
+    began: Instant,
 }
 
 impl AppState {
@@ -29,6 +37,25 @@ impl AppState {
             cfg: Arc::new(cfg),
             reg: Arc::new(RwLock::new(reg)),
             audit,
+            knocks: Arc::default(),
+            began: Instant::now(),
+        }
+    }
+
+    /// Turn down a caller that has shown no token, and give back why. A flood of them is only
+    /// counted.
+    pub fn turn_away(&self, asked: &str, caller: &str, why: &str) -> String {
+        self.turn_away_in(self.began.elapsed().as_secs() / 60, asked, caller, why)
+    }
+
+    fn turn_away_in(&self, minute: u64, asked: &str, caller: &str, why: &str) -> String {
+        let noted = self.knocks.lock().map_or(Some(0), |mut all| {
+            all.entry(why.into()).or_default().note(minute)
+        });
+        match noted {
+            Some(0) => self.refuse(asked, caller, json!({}), why),
+            Some(n) => self.refuse(asked, caller, json!({ "not_logged_before": n }), why),
+            None => why.into(),
         }
     }
 
@@ -36,9 +63,37 @@ impl AppState {
         self.reg.read().await.clone()
     }
 
+    /// Record a request that is turned down, and give back why.
+    pub fn refuse(&self, asked: &str, caller: &str, detail: Value, why: &str) -> String {
+        self.audit.refuse(asked, caller, detail, why)
+    }
+
+    /// Refuse a caller of the server that does not show its local token. A server without one
+    /// lets nobody in.
+    pub fn knows(&self, shown: &str, asked: &str, caller: &str) -> Result<(), String> {
+        if token::same(shown, &self.cfg.local_token) {
+            return Ok(());
+        }
+        Err(self.turn_away(asked, caller, token::NEEDED))
+    }
+
+    pub fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
+        let looked = self.cfg.may_look();
+        looked.map_err(|why| match caller {
+            // Reads of the server ask for no token, so anybody may send them.
+            "http" | "live" if asked != "discover" => self.turn_away(asked, caller, &why),
+            _ => self.refuse(asked, caller, json!({}), &why),
+        })
+    }
+
+    fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
+        let ran = self.cfg.may_run();
+        ran.map_err(|why| self.refuse(asked, caller, detail, &why))
+    }
+
     /// Re-run discovery for a caller, who learns the new count.
-    pub async fn discover(&self) -> Result<Value, String> {
-        self.cfg.may_look()?;
+    pub async fn discover(&self, caller: &str) -> Result<Value, String> {
+        self.may_look("discover", caller)?;
         Ok(json!({ "capabilities": self.rediscover().await }))
     }
 
@@ -62,6 +117,7 @@ impl AppState {
                 "introspect": self.cfg.modes.introspect,
                 "orchestrate": self.cfg.modes.orchestrate,
                 "exec": self.cfg.exec_allowed(),
+                "elevated": self.cfg.modes.elevated,
             },
         });
         if self.cfg.may_look().is_err() {
@@ -84,15 +140,16 @@ impl AppState {
     pub async fn list_json<'a>(
         &self,
         word: impl Fn(&str) -> Option<&'a str>,
+        caller: &str,
     ) -> Result<Value, String> {
-        self.cfg.may_look()?;
+        self.may_look("list", caller)?;
         let filter = Filter::read(word)?;
         let reg = self.registry().await;
         Ok(json!(reg.list(&filter)))
     }
 
-    pub async fn describe_json(&self, id: &str) -> Result<Option<Value>, String> {
-        self.cfg.may_look()?;
+    pub async fn describe_json(&self, id: &str, caller: &str) -> Result<Option<Value>, String> {
+        self.may_look("describe", caller)?;
         let reg = self.registry().await;
         Ok(reg.get(id).map(|c| json!(c)))
     }
@@ -103,13 +160,14 @@ impl AppState {
         args: Vec<String>,
         caller: &str,
     ) -> Result<Value, String> {
-        if !self.cfg.modes.orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
-        self.audit
-            .write("invoke", caller, json!({ "id": id, "args": args }))
-            .map_err(message)?;
+        let detail = json!({ "id": id, "args": args });
+        self.may_orchestrate("invoke", caller, detail.clone())?;
         let reg = self.registry().await;
+        reg.permitted(&self.cfg.modes, &id)
+            .map_err(|why| self.refuse("invoke", caller, detail.clone(), &why))?;
+        self.audit
+            .write("invoke", caller, detail)
+            .map_err(message)?;
 
         // A Rhai pipeline capability runs its script through the engine rather
         // than spawning a process.
@@ -121,8 +179,8 @@ impl AppState {
             }
         }
 
-        let id2 = id.clone();
-        let result = tokio::task::spawn_blocking(move || reg.invoke(&id2, &args))
+        let cfg = self.cfg.clone();
+        let result = tokio::task::spawn_blocking(move || reg.invoke(&cfg.modes, &id, &args))
             .await
             .map_err(message)?
             .map_err(message)?;
@@ -139,9 +197,7 @@ impl AppState {
 
     /// Run a script to its end. Its `sh()` works only for a caller that knows the exec token.
     pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<String, String> {
-        if !self.cfg.modes.orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
+        self.may_orchestrate("rhai", caller, json!({}))?;
         let reg = self.registry().await;
         let cfg = self.cfg_for(token);
         let audit = self.audit.clone();
@@ -180,9 +236,7 @@ impl AppState {
         stop: Arc<AtomicBool>,
         tell: impl Fn(Event) + Send + 'static,
     ) -> Result<JoinHandle<Result<String, Fault>>, String> {
-        if !self.cfg.modes.orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
+        self.may_orchestrate("rhai", caller, json!({}))?;
         let cfg = self.cfg_for(token);
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
@@ -192,28 +246,27 @@ impl AppState {
 
     /// Save a script of the workspace; it is a capability from then on.
     pub async fn save_script(&self, name: &str, script: &str) -> Result<(), String> {
-        if !self.cfg.modes.orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
-        scripts::save(&self.cfg, name, script).map_err(message)?;
+        self.may_orchestrate("rhai.save", "live", json!({ "name": name }))?;
         self.audit
-            .record("rhai.save", "live", json!({ "name": name }));
+            .write("rhai.save", "live", json!({ "name": name }))
+            .map_err(message)?;
+        scripts::save(&self.cfg, name, script).map_err(message)?;
         self.rediscover().await;
         Ok(())
     }
 
     pub async fn exec(&self, command: String, token: &str, caller: &str) -> Result<Value, String> {
+        let detail = json!({ "command": command });
         if !self.cfg.exec_allowed() {
-            return Err("exec mode is disabled (set modes.exec and an exec token)".into());
+            let why = "exec mode is disabled (set modes.exec and an exec token)";
+            return Err(self.refuse("exec", caller, detail, why));
         }
         if token.is_empty() || token != self.cfg.exec_token {
-            return Err("invalid or missing exec token".into());
+            return Err(self.refuse("exec", caller, detail, "invalid or missing exec token"));
         }
-        self.audit
-            .write("exec", caller, json!({ "command": command }))
-            .map_err(message)?;
-        let root = self.cfg.root.clone();
-        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root))
+        self.audit.write("exec", caller, detail).map_err(message)?;
+        let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
+        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root, &hidden))
             .await
             .map_err(message)?
             .map_err(message)?;
@@ -247,6 +300,7 @@ pub(crate) mod tests {
             "sha256": weapon_core::library::hash(bytes) });
         AppState::new(Config {
             audit_log: root.join("audit.jsonl"),
+            local_token: "local".into(),
             root,
             libraries: vec![serde_json::from_value(entry).unwrap()],
             ..Config::default()
@@ -287,9 +341,9 @@ pub(crate) mod tests {
             ..Modes::default()
         };
         let s = state_with(modes, "");
-        assert!(s.discover().await.is_err());
-        assert!(s.list_json(|_| None).await.is_err());
-        assert!(s.describe_json("x").await.is_err());
+        assert!(s.discover("t").await.is_err());
+        assert!(s.list_json(|_| None, "t").await.is_err());
+        assert!(s.describe_json("x", "t").await.is_err());
         let told = s.summary().await;
         assert_eq!(told["modes"]["introspect"], false);
         let mut keys: Vec<_> = told.as_object().unwrap().keys().collect();
@@ -304,6 +358,7 @@ pub(crate) mod tests {
                 introspect: true,
                 orchestrate: false,
                 exec: false,
+                elevated: false,
             },
             "",
         );
@@ -319,6 +374,7 @@ pub(crate) mod tests {
                 introspect: true,
                 orchestrate: true,
                 exec: false,
+                elevated: false,
             },
             "",
         );
@@ -329,6 +385,7 @@ pub(crate) mod tests {
                 introspect: true,
                 orchestrate: true,
                 exec: true,
+                elevated: false,
             },
             "secret",
         );
@@ -350,7 +407,7 @@ pub(crate) mod tests {
         assert!(n >= 1);
         let out = s.rhai("count()".into(), "", "t").await.unwrap();
         assert!(out.parse::<i64>().unwrap() >= 1);
-        assert!(s.describe_json("does-not-exist").await == Ok(None));
+        assert!(s.describe_json("does-not-exist", "t").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
         assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
     }
@@ -368,6 +425,57 @@ pub(crate) mod tests {
         let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
+    }
+
+    #[test]
+    fn a_flood_of_strangers_leaves_a_line_with_its_count() {
+        let mut cfg = Config::default();
+        let name = format!("weapon-flood-{}.jsonl", std::process::id());
+        cfg.audit_log = std::env::temp_dir().join(name);
+        cfg.root = std::env::temp_dir().join("weapon-flood-none");
+        let _ = std::fs::remove_file(&cfg.audit_log);
+        let s = AppState::new(cfg);
+        for minute in [1; 70].into_iter().chain([2]) {
+            assert_eq!(s.turn_away_in(minute, "run", "live", "no"), "no");
+        }
+        let log = || std::fs::read_to_string(&s.cfg.audit_log).unwrap();
+        let lines = || log().lines().count();
+        assert_eq!(lines(), 61);
+        assert!(log().contains(r#""not_logged_before":10"#));
+        // The flood hides no refusal of another kind, and an agent's are never only counted.
+        let mut blind = (*s.cfg).clone();
+        blind.modes.introspect = false;
+        let blind = AppState::new(blind);
+        for _ in 0..70 {
+            assert!(blind.may_look("list", "http").is_err());
+        }
+        assert_eq!(lines(), 61 + 60);
+        assert!(blind.may_look("discover", "http").is_err());
+        assert!(blind.knows("guess", "run", "live").is_err());
+        for _ in 0..70 {
+            assert!(blind.may_look("list", "mcp").is_err());
+        }
+        assert_eq!(lines(), 61 + 60 + 2 + 70);
+        std::fs::remove_file(&s.cfg.audit_log).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_capability_marked_high_waits_for_elevated_mode() {
+        let cap = json!([{ "id": "h", "kind": "plugin", "name": "h", "description": "", "source": "",
+            "tags": [], "danger": "high",
+            "invocation": { "program": "/bin/echo", "args": ["ran"], "cwd": "/" } }]);
+        for elevated in [false, true] {
+            let modes = Modes {
+                elevated,
+                ..Modes::default()
+            };
+            let s = state_with(modes, "");
+            let caps = serde_json::from_value(cap.clone()).unwrap();
+            *s.reg.write().await = Arc::new(Registry::new(caps));
+            let told = s.invoke("h".into(), vec![], "t").await;
+            assert_eq!(told.is_ok(), elevated, "{told:?}");
+            assert_eq!(s.summary().await["modes"]["elevated"], elevated);
+        }
     }
 
     #[tokio::test]
@@ -416,7 +524,7 @@ pub(crate) mod tests {
                 "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
                 "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
                 "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
-                _ => drop(s.list_json(|_| None).await),
+                _ => drop(s.list_json(|_| None, "http").await),
             }
             let lines = std::fs::read_to_string(&log).unwrap_or_default();
             let actions: Vec<Value> = lines

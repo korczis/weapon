@@ -143,13 +143,19 @@ impl Remote {
         };
         remote.handshake()?;
         remote.load_tools()?;
-        if !cfg.contract.is_empty() && !cfg.contract.eq_ignore_ascii_case(&remote.contract) {
-            return Err(format!(
-                "{}: its tools are {}, the configuration names another contract",
-                cfg.name, remote.contract
-            ));
-        }
         Ok(remote)
+    }
+
+    /// Refuses a server whose tools are not those the configuration names.
+    fn pinned(&self) -> Result<(), String> {
+        let (named, seen) = (&self.cfg.contract, &self.contract);
+        if named.is_empty() || named.eq_ignore_ascii_case(seen) {
+            return Ok(());
+        }
+        Err(format!(
+            "{}: its tools are {seen}, the configuration names another contract",
+            self.cfg.name
+        ))
     }
 
     fn handshake(&mut self) -> Result<(), String> {
@@ -389,6 +395,7 @@ impl Hub {
             let endpoint = self.endpoints.iter().find(|e| e.name == name);
             let endpoint = endpoint.ok_or_else(|| format!("no federated server `{name}`"))?;
             let remote = Remote::connect(endpoint)?;
+            self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);
         }
         Ok(self.open.get_mut(name).expect("inserted above"))
@@ -409,14 +416,15 @@ impl Hub {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         if server.tool(&tools.plan)?.effect != Effect::Read {
-            return Err(format!("`{}` does more than plan", tools.plan));
+            let why = format!("`{}` does more than plan", tools.plan);
+            return Err(self.refuse(remote, &tools.plan, why));
         }
         let args = server.scan_arguments(&tools, &tools.plan, permit)?;
         let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
         self.log("remote.call", detail)?;
         let answer = self.remote(remote)?.send(&tools.plan, &args)?;
         let plan = planned(&answer, &tools.answer)?;
-        permit.covers(&plan)?;
+        self.judged(remote, &tools.plan, permit.covers(&plan))?;
         match answer.pointer(&tools.answer.refusal) {
             Some(Value::Null) => Ok(plan),
             Some(Value::String(why)) => Err(format!("{remote} would refuse: {why}")),
@@ -432,10 +440,12 @@ impl Hub {
         let tools = server.scanner()?;
         // A permit is for the targets. The operator still lists the tool.
         if !server.cfg.allow.contains(&tools.start) {
-            return Err(server.unlisted(&tools.start));
+            let why = server.unlisted(&tools.start);
+            return Err(self.refuse(remote, &tools.start, why));
         }
         if server.tool(&tools.cancel)?.effect == Effect::Emit {
-            return Err(format!("`{}` does more than cancel", tools.cancel));
+            let why = format!("`{}` does more than cancel", tools.cancel);
+            return Err(self.refuse(remote, &tools.cancel, why));
         }
         let args = server.scan_arguments(&tools, &tools.start, &permit)?;
         for (field, name) in [
@@ -447,7 +457,7 @@ impl Hub {
             }
         }
         let plan = self.plan(remote, &permit)?;
-        permit.in_time(Utc::now())?;
+        self.judged(remote, &tools.start, permit.in_time(Utc::now()))?;
         let detail = json!({
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
             "engagement": permit.reference(),
@@ -490,9 +500,20 @@ impl Hub {
             .map_err(|e| format!("nothing was sent, the audit log cannot be written: {e}"))
     }
 
+    /// Record that a tool is not asked, and give back why.
+    fn refuse(&self, remote: &str, tool: &str, why: impl Into<String>) -> String {
+        let detail = json!({ "remote": remote, "tool": tool });
+        self.audit.refuse("remote.call", &self.caller, detail, why)
+    }
+
+    /// A judgement as it is; one that forbids the tool is recorded.
+    fn judged<T>(&self, remote: &str, tool: &str, said: Result<T, String>) -> Result<T, String> {
+        said.map_err(|why| self.refuse(remote, tool, why))
+    }
+
     fn open_for_calls(&mut self, remote: &str) -> Result<&mut Remote, String> {
         if !self.orchestrate {
-            return Err("orchestrate mode is disabled".into());
+            return Err(self.refuse(remote, "", "orchestrate mode is disabled"));
         }
         self.remote(remote)
     }
@@ -500,7 +521,8 @@ impl Hub {
 
 impl Caller for Hub {
     fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String> {
-        self.open_for_calls(remote)?.permitted(tool)
+        let judged = self.open_for_calls(remote)?.permitted(tool);
+        self.judged(remote, tool, judged)
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
@@ -1013,7 +1035,16 @@ pub(crate) mod tests {
             let (out, _, audit) = scan(tools, vec![], set);
             let why = out.unwrap_err();
             assert!(why.contains(wanted), "{why} / {wanted}");
-            assert!(audit.is_empty());
+            // What the configuration forbids is logged; a server that lacks something is not.
+            let forbidden = [
+                "disabled",
+                "not in `allow`",
+                "more than plan",
+                "more than cancel",
+            ]
+            .contains(&wanted);
+            assert_eq!(audit.matches("\"refused\"").count(), usize::from(forbidden));
+            assert_eq!(audit.lines().count(), usize::from(forbidden), "{audit}");
         }
         let deaf = |h: &mut Hub| h.audit = Audit::new("src");
         let (out, seen, _) = scan(usual(&ALL), vec![], deaf);

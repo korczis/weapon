@@ -111,15 +111,17 @@ fn majordomus_reads_run_and_every_change_is_closed_without_allow() {
         );
     }
 
-    // The audit holds the one read and no write.
+    // The audit holds the one read; a write is there only as refused.
     let audit = server.audit();
     assert_eq!(
         audit.matches("majordomus_health").count(),
         1,
         "the read is recorded once: {audit}"
     );
+    let refused = |l: &str| l.contains("\"refused\"");
+    let sent = |l: &str| l.contains("worktree_create") && !refused(l);
     assert!(
-        !audit.contains("worktree_create"),
+        !audit.lines().any(sent),
         "no write reached the server: {audit}"
     );
 }

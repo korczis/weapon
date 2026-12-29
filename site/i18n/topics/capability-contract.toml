@@ -43,22 +43,26 @@ id = "surfaces"
 title = { en = "Same registry, different promises", cs = "Tentýž registr, jiné sliby" }
 [sections.text]
 en = '''
-[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore refuse an invocation when orchestration is switched off, and both write it to the [audit log](topic:audit-log) first. The [command line](topic:command-line) builds its own registry and calls it directly. It does neither.
+[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore refuse an invocation when orchestration is switched off. The [command line](topic:command-line) builds its own registry and calls it directly. It does not ask about orchestration. All three write the call to the [audit log](topic:audit-log) first, and all three refuse a capability marked `high`, because that check sits in the registry itself.
 
-The difference has a reason, because a person at a shell could start the same recipe without weapon. It still matters to whoever reads the log: a contract covers the shape of a call, and a guarantee covers only the paths that pass the place where it is enforced.
+The difference has a reason, because a person at a shell could start the same recipe without weapon. It still matters to whoever relies on the switch: a contract covers the shape of a call, and a guarantee covers only the paths that pass the place where it is enforced.
 '''
 cs = '''
-[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto volání odmítnou, když je řízení schopností vypnuté, a obě je nejdřív zapíší do [auditního logu](topic:audit-log). [Příkazová řádka](topic:command-line) si sestaví vlastní registr a volá ho přímo. Nedělá ani jedno.
+[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto volání odmítnou, když je řízení schopností vypnuté. [Příkazová řádka](topic:command-line) si sestaví vlastní registr a volá ho přímo. Na řízení schopností se neptá. Všechna tři rozhraní volání nejdřív zapíší do [auditního logu](topic:audit-log) a všechna odmítnou schopnost se stupněm `high`, protože tato kontrola je přímo v registru.
 
-Rozdíl má důvod, protože člověk u shellu by stejný recept spustil i bez weapon. Pro čtenáře logu je přesto podstatný: kontrakt pokrývá tvar volání, záruka jen ty cesty, které procházejí místem, kde se vynucuje.
+Rozdíl má důvod, protože člověk u shellu by stejný recept spustil i bez weapon. Pro toho, kdo na přepínač spoléhá, je přesto podstatný: kontrakt pokrývá tvar volání, záruka jen ty cesty, které procházejí místem, kde se vynucuje.
 '''
 [[sections]]
 id = "danger"
-title = { en = "A label is not a control", cs = "Označení není kontrola" }
+title = { en = "One level that is a control", cs = "Jeden stupeň, který je kontrolou" }
 [sections.text]
 en = '''
-Each record carries a level of danger. Recipes, binaries and scripts found by [discovery](topic:read-only-discovery) are all `medium`, because their text says nothing reliable about their effect. Capabilities from plugins are `high`. The invocation path does not consult the level, so it informs a reader and stops nobody. The paper lists this among its findings about the tool itself.
+Each record carries a level of danger. Recipes, binaries and scripts found by [discovery](topic:read-only-discovery) are all `medium`, because their text says nothing reliable about their effect. Capabilities from [plugins](topic:native-plugins) are `high`. weapon refuses to invoke one marked `high` unless the operator turned on `modes.elevated`, and the refusal is logged. Until December 2026 nothing consulted the level; the paper listed that as finding F4.
+
+The control is as good as the label. A recipe that deletes a database is `medium` like one that prints a line, so elevated mode does not tell them apart. It is also one switch for the whole configuration, not a question before each call. A tool of a [federated server](topic:mcp-federation) is judged separately, by its declared effect and the allow list.
 '''
 cs = '''
-Každý záznam nese stupeň nebezpečnosti. Recepty, binárky a skripty, které našlo [zjišťování](topic:read-only-discovery), mají všechny `medium`, protože z jejich textu se účinek spolehlivě nepozná. Schopnosti z pluginů mají `high`. Cesta volání na stupeň nehledí, takže čtenáře informuje, ale nikoho nezastaví. Článek to uvádí mezi nálezy o nástroji samotném.
+Každý záznam nese stupeň nebezpečnosti. Recepty, binárky a skripty, které našlo [zjišťování](topic:read-only-discovery), mají všechny `medium`, protože z jejich textu se účinek spolehlivě nepozná. Schopnosti z [pluginů](topic:native-plugins) mají `high`. Schopnost se stupněm `high` weapon odmítne zavolat, dokud správce nezapne `modes.elevated`, a odmítnutí zapíše do logu. Do prosince 2026 na stupeň nic nehledělo a článek to uváděl jako nález F4.
+
+Kontrola je jen tak dobrá jako označení. Recept, který smaže databázi, má `medium` stejně jako ten, který vypíše řádek, takže je režim `elevated` nerozliší. Je to také jeden přepínač pro celou konfiguraci, ne otázka před každým voláním. Nástroj [propojeného serveru](topic:mcp-federation) se posuzuje zvlášť, podle deklarovaného účinku a seznamu povolených.
 '''

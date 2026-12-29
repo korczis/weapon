@@ -33,7 +33,7 @@ const REQUESTS = [
 ];
 
 /** Published: lines per request, requests refused with a writable log and with an unwritable one. */
-const LINES = [0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+const LINES = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0];
 const REFUSED = [5, 9, 11, 12, 13, 14];
 const REFUSED_DEAF = [3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14];
 const CHAIN = [[3, 'match'], [3, 'differ'], [3, 'match'], ['nowhere', 'differ'], ['nowhere', 'differ']];

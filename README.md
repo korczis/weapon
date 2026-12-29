@@ -31,8 +31,13 @@ For your **own** systems, or ones you are contracted to test.
   recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation and exec is written to an append-only audit log. The exec
-  gate is proven in Lean4.
+  Every invocation, every exec and every refused request is written to an append-only audit log;
+  a read that succeeds is not. The exec gate is proven in Lean4.
+- **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
+  but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
+  token, and a program that runs as you can read the file it is in.
+- **High danger is refused by default.** A capability marked `high`, today those of native plugins,
+  runs only with `modes.elevated`. Recipes and scripts are all marked `medium`, whatever they do.
 - **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
@@ -59,8 +64,8 @@ For your **own** systems, or ones you are contracted to test.
   proven in Lean4 (`lean/Weapon/Correlation.lean`). weapon never decodes IQ: a
   physical Observation is *ingested* from a decoded frame, never produced here.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
-  of the tool against its own safety claims (CORS, the `sh()` token path, plugin
-  loading) and the fixes.
+  of the tool against its own safety claims (CORS and the local token, the `sh()` token path, plugin
+  loading, `danger`, the log of refusals), the fixes and their limits.
 
 ## Architecture
 
@@ -95,8 +100,23 @@ weapon --root ~/dev mcp               # MCP over stdio
 ```
 
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes,
-federation and the audit log. Every value has a `WEAPON_*` environment override.
-`exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a file).
+federation and the audit log. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
+`WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`, `WEAPON_EXEC` and `WEAPON_ELEVATED`
+override it from the environment. Recipes need just 1.36 or newer.
+`exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
+`WEAPON_ELEVATED` permits capabilities marked `high`.
+
+`weapon serve` writes a new local token at each start to `local-token` beside the audit log,
+readable by your user alone, and prints that path. `WEAPON_LOCAL_TOKEN` sets the token instead, and
+then it is neither written nor printed. With the default configuration, from the folder the server
+was started in:
+
+```sh
+curl http://127.0.0.1:8787/capabilities      # a read needs no token
+curl -H "authorization: Bearer $(cat .weapon/local-token)" \
+  -H 'content-type: application/json' http://127.0.0.1:8787/invoke \
+  -d '{"id":"local-root-just-test"}'
+```
 
 ## Surfaces
 
@@ -109,8 +129,9 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 
 ## Rhai editor
 
-`weapon serve` carries an editor for its Rhai scripts at <http://127.0.0.1:8787/editor>
-(`?lang=cs` for Czech): highlighting, completion of the capabilities found, faults as you type,
+`weapon serve` carries an editor for its Rhai scripts at `/editor` (`?lang=cs` for Czech). Open the
+address the server prints after `editor:`; it brings the local token, which `run` and `save` need.
+The editor has highlighting, completion of the capabilities found, faults as you type,
 run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
 is at the top of `crates/weapon/src/live.rs`. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
@@ -192,9 +213,7 @@ capabilities that `weapon invoke` can run.
 - **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
-  boundary; everything they call is tested. *Current measured coverage is 92.35%*
-  (the tree did not compile its tests before); closing the gap to the enforced
-  100% is tracked work.
+  boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and

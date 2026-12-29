@@ -1,0 +1,47 @@
+---
+id: project.refusals-are-logged-and-doors-closed
+version: 1
+kind: rule
+title: Refusals are logged and the doors stay closed
+description: Every request weapon turns down leaves a line in the audit log, every HTTP request that is more than a read shows the local token, and every invocation asks the registry whether it is permitted.
+statement: Never add a route, an operation or a call path that runs or changes something without the local token, that turns a request down without Audit::refuse, or that invokes a capability without the check of its danger in the registry.
+status: active
+class: blocking
+depends_on: []
+tags: [security, audit, http]
+---
+
+# Rationale
+
+The audit of weapon against its own claims (`PAPER.md` §6) found three promises that no code kept:
+any local program could drive the HTTP server (F1), the `danger` level stopped nobody (F4), and a
+refused command left no trace (F5). They were closed in December 2026. Each reopens with one new
+route or one early return that goes around the check.
+
+# Required behaviour
+
+- A new route that is not a GET passes `guard` in `crates/weapon/src/door.rs`, which refuses a
+  foreign origin and asks for the local token. No route is mounted outside that layer.
+- A new GET that can run or change something, as `/live` can, asks `AppState::knows` before it does.
+- Every place that turns a request down goes through `Audit::refuse`. The line says what was asked,
+  by whom and why, and never holds a token that was shown. The request is refused also when the
+  line cannot be written. A malformed request and an unknown name are errors, not refusals.
+- Every invocation path goes through `Registry::invoke`, which refuses a capability marked `high`
+  outside elevated mode. A path that writes its line first asks `Registry::permitted` before it, so
+  that the refusal is logged as one. A saved script runs in the engine and not in
+  `Registry::invoke`; it asks `Registry::permitted` as well.
+- A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
+
+# Failure behaviour
+
+`cargo test` fails when a request without the token is answered, when a refusal leaves no line or
+when a capability marked `high` runs outside elevated mode. The experiments `invocation-log` and
+`agent-reach` exit 1 when the number of lines a request leaves changes. No check finds a new path
+by itself: the author adds its refusal to the tests, and the reviewer asks for it.
+
+# Verification
+
+```sh
+cargo test -p weapon-core -p weapon
+just experiments
+```

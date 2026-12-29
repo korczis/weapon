@@ -51,7 +51,7 @@ try {
   file('direct.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('just', ['-f', 'ws/justfile', 'probe']);\n");
   file('shell.mjs', "import { execSync } from 'node:child_process';\nexecSync('just -f ws/justfile probe; true');\n");
   file('probe.rhai', 'invoke("local-ws-just-probe")');
-  file('weapon.toml', `root = "ws"\naudit_log = "audit.jsonl"\nbind = "${address}"\n`);
+  file('weapon.toml', `root = "ws"\naudit_log = "audit.jsonl"\nbind = "${address}"\nlocal_token = "local"\n`);
   const own = [weapon, '--config', 'weapon.toml'];
   const typed = 'just -f ws/justfile probe; true';
 
@@ -69,7 +69,7 @@ try {
     await new Promise((go) => setTimeout(go, 50));
   }
   const http = () => fetch(`http://${address}/invoke`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"id":"local-ws-just-probe"}',
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer local' }, body: '{"id":"local-ws-just-probe"}',
   }).then((r) => r.text());
 
   const conditions = [

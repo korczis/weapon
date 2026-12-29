@@ -25,9 +25,10 @@ those three moves. A claim that is none of them is cut.
    test or source, or marked plainly as not yet done ("in progress", "tracked", "tested, not
    proven"). An honest "not yet" is more credible than a confident "yes". This is the
    paper's own method (§6, §7.4); it is the house style everywhere.
-4. **State the limit beside the claim.** A refused `exec` is not logged yet. On the remote `/rhai`
-   and live-editor surface the `sh()` token is now compared by value, tested in the doors lab but
-   not Lean-proven. Federation calls a neighbour's tools live; it does not yet re-expose them as
+4. **State the limit beside the claim.** A refused `exec` is logged; a `list` that succeeds is not.
+   A request that is more than a read needs the local token; a process of the same user can read it.
+   On the remote `/rhai` and live-editor surface the `sh()` token is compared by value, tested in the
+   doors lab but not Lean-proven. Federation calls a neighbour's tools live; it does not yet re-expose them as
    weapon's own invocable capabilities. Say so in the same breath as the capability, not in a footnote.
 5. **Short declaratives, verb first.** "Discovery parses. It never executes." One idea per
    sentence. The period does the work an exclamation mark pretends to.
@@ -73,8 +74,9 @@ not a service.
 - Re-exposing a neighbour's tools as weapon's own first-class invocable capabilities. weapon calls
   a neighbour's tools live (`weapon call`, `weapon react`); it does not yet proxy them through its
   own `invoke` surface.
-- Enforced authorization everywhere, `danger` triage, a fail-closed tamper-evident audit, a kill
-  switch — these are the open self-audit findings (F1, F4, F5), named as such.
+- Authorization of reads, `danger` triage of recipes (they are all `medium`), a confirmation of each
+  risky call, a tamper-evident audit, a kill switch — none of these exists. The self-audit findings
+  F1–F5 are closed by tests, not by proof; claim each only with its limit from `PAPER.md` §6.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.
 

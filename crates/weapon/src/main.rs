@@ -7,6 +7,7 @@ mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod token;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -170,6 +171,20 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = load_config(&cli)?;
+    if let Command::Discover | Command::List { .. } = &cli.command {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
+        cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
+    }
+
+    let runs = match &cli.command {
+        Command::Invoke { id, args } => Some(("invoke", json!({ "id": id, "args": args }))),
+        Command::Rhai { file, check: false } => Some(("rhai", json!({ "file": file }))),
+        _ => None,
+    };
+    if let Some((asked, detail)) = runs {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", detail, why);
+        cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
+    }
 
     match cli.command {
         Command::Discover => {
@@ -192,9 +207,15 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Invoke { id, args } => {
             let reg = Registry::discover(&cfg);
-            let detail = json!({ "id": id, "args": args });
-            Audit::new(&cfg.audit_log).write("invoke", "cli", detail)?;
-            let result = reg.invoke(&id, &args)?;
+            let (audit, detail) = (
+                Audit::new(&cfg.audit_log),
+                json!({ "id": id, "args": args }),
+            );
+            if let Err(why) = reg.permitted(&cfg.modes, &id) {
+                anyhow::bail!(audit.refuse("invoke", "cli", detail, why));
+            }
+            audit.write("invoke", "cli", detail)?;
+            let result = reg.invoke(&cfg.modes, &id, &args)?;
             println!("{}", serde_json::to_string_pretty(&result)?);
             if !result.success() {
                 std::process::exit(result.exit.unwrap_or(1));
