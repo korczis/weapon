@@ -30,6 +30,9 @@ shared by every checkout. The sections, and what each one is for:
 | `workflows/` | multi-step processes a worker follows: the task lifecycle, taking work from the plan, continuity |
 | `knowledge/` | declarations of where repository knowledge lives; curated notes, never copies of the repository |
 | `adrs/` | accepted, durable architecture decisions |
+| `sessions/` | one record per closed episode of work |
+| `mesh/` | which machines may cooperate on this repository: public keys only |
+| `use-cases/`, `applications/`, `why/`, `features/`, `deployments/` | sections of the layer with a contract and no record here yet |
 | `project/` | the plan: milestones as outcome specifications, issues as execution contracts |
 | `providers/` | optional: a provider adapter this repository overrides; absent means the tool's default |
 | `templates/` | optional: record templates this repository customised |

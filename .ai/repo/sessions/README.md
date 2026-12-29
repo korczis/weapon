@@ -38,7 +38,7 @@ writer is a configuration error reported by name.
 
 ## What a record may not contain
 
-No conversation. `project.never-store-transcripts` holds here as everywhere: a record states
+No conversation. A record states
 what is true about the repository, not what was said to arrive at it. The schema has no
 field for a transcript, a prompt or a turn, and an unknown key is refused rather than
 carried. The prompts a person wrote have their own store, and it is checkout-local by
@@ -46,7 +46,7 @@ design.
 
 No fact about a machine. A shared record names the repository by its remote and the working
 copy by `worktree_id`, a hash that identifies it without disclosing where it lives. The
-absolute path stays in the ledger, which is local. ADR 0014 records that decision.
+absolute path stays in the ledger, which is local. Majordomus ADR 0014 records that decision.
 
 ## The contract
 
@@ -70,8 +70,8 @@ next `session close` on any other branch of the clone moves each staged record h
 and under its own name, once: a record whose `session_id` this directory already holds is
 retired from the outbox, not written twice. A file in the outbox that is not a `session/v1`
 record is named on standard error and left where it is. Until a branch carries them,
-`context` and `doctor` name how many records wait. ADR 0091, amendment of 2026-10-15, and
-`docs/KNOWLEDGE.md` have the whole of it.
+`context` and `doctor` name how many records wait. The Majordomus
+documentation has the whole of it (its ADR 0091).
 
 ## What is derived from this directory
 
@@ -95,14 +95,9 @@ and a local one: `session start` freezes the context the builder resolved into
 outcome and the path of the record it wrote here. The two share a `session_id` and answer
 opposite questions.
 
-That file is the **opening snapshot** and nothing more. It used to carry a `## Notes`
-heading for the worker to hand-edit, and across the 23 episodes this repository's own
-checkout had opened by 2026-09-11, 23 carried the template and 0 carried a note: a heading
-with no producer is a database nobody writes to, and a lifecycle that depends on a model
-remembering to edit Markdown is not a lifecycle. The heading is gone. What replaced it is
-not a fourth noun for a "note" — `decision`, `question` and `checkpoint` already exist,
-already emit ledger events, and `mj_ledger_append` already stamps each line with the open
-episode's id (`project.no-new-nouns`). What they lacked was a reader.
+That file is the **opening snapshot** and nothing more. What a
+worker notes during the episode goes into `decision`, `question` and `checkpoint`, whose ledger lines
+carry the episode's id.
 
 `majordomus session context` is that reader. It no longer prints a path; it **composes the
 episode's working context on every read** — its identity, git now against git at the open,
@@ -127,8 +122,8 @@ sitting.
 
 ## Retention
 
-None. A record is history, it is small, and it is tracked: git keeps it, and every surface
-can query it. The checkout-local half — the open session, the working contexts, the ledger —
+`session.retention_max_files` in the policy. Over it, `majordomus session archive` moves the oldest
+records aside and deletes none: a record is history, and git keeps it. The checkout-local half — the open session, the working contexts, the ledger —
 keeps its own caps in the policy where it has them, because those grow without bound and
 nothing reads them after the fact. The working contexts have no cap, for the reason the
 prompt archive has none: nothing else can reconstruct one.

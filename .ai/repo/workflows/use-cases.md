@@ -1,8 +1,11 @@
 # Use cases
 
+This is about Majordomus use cases, and this repository has none yet. The use cases of weapon are
+papers in `site/i18n/use-cases/`, under the rule `project.use-case-is-a-paper`.
+
 A use case is an executable object of this repository, not documentation about it:
 one file under `.ai/repo/use-cases/`, the commands, rules, claims, responsibilities and
-applications it names, and a scenario the tool runs against itself. `docs/USE_CASES.md`
+applications it names, and a scenario the tool runs against itself. [`../use-cases/README.md`](../use-cases/README.md)
 is the contract; this is what a worker does with it.
 
 ## When you change a capability
@@ -16,10 +19,8 @@ is the contract; this is what a worker does with it.
    narrative (`# Situation`, `# Outcome`), tighten the assertions, set `status: active`.
 3. `majordomus usecase validate`, then `majordomus usecase run <id>`. A step that does
    not behave as the scenario says is a failure with the step named, never a page.
-4. `scripts/generate-site-data` and commit the regenerated data with the change: the
-   generator executes every scenario and embeds the evidence, and CI refuses stale data.
-5. `majordomus finish` refuses completion while a required capability has no active use
-   case running it (policy `use_cases.coverage`, finish key `use_cases_covered`).
+4. `majordomus finish` refuses completion while a *required* capability has no active use case running
+   it (policy `use_cases.coverage`). All coverage is advisory here, so it refuses nothing today.
 
 ## What never goes into a use case
 
@@ -30,5 +31,4 @@ and from the evidence of its run; the schema refuses a key it does not declare.
 ## Reading one
 
 `majordomus usecase list`, `majordomus usecase show <id>`; over MCP,
-`majordomus://use-case/<id>`; on the site, `/use-cases/<id>/` with the executed output
-of the generation that built the page.
+`majordomus://use-case/<id>`.

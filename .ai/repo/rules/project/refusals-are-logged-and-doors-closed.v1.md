@@ -3,7 +3,7 @@ id: project.refusals-are-logged-and-doors-closed
 version: 1
 kind: rule
 title: Refusals are logged and the doors stay closed
-description: Every request weapon turns down leaves a line in the audit log, every HTTP request that is more than a read shows the local token, and every invocation asks the registry whether it is permitted.
+description: A request weapon turns down leaves a line in the audit log, or is counted there in a flood, every HTTP request that is more than a read shows the local token, and every invocation asks the registry whether it is permitted.
 statement: Never add a route, an operation or a call path that runs or changes something without the local token, that turns a request down without Audit::refuse, or that invokes a capability without the check of its danger in the registry.
 status: active
 class: blocking
@@ -23,7 +23,8 @@ route or one early return that goes around the check.
 - A new route that is not a GET passes `guard` in `crates/weapon/src/door.rs`, which refuses a
   foreign origin and asks for the local token. No route is mounted outside that layer.
 - A new GET that can run or change something, as `/live` can, asks `AppState::knows` before it does.
-- Every place that turns a request down goes through `Audit::refuse`. The line says what was asked,
+- Every place that turns a request down goes through `Audit::refuse`; the HTTP door counts what comes
+  past 60 a minute for one reason instead of listing it. The line says what was asked,
   by whom and why, and never holds a token that was shown. The request is refused also when the
   line cannot be written. A malformed request and an unknown name are errors, not refusals.
 - Every invocation path goes through `Registry::invoke`, which refuses a capability marked `high`
