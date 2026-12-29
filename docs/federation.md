@@ -33,7 +33,8 @@ What a tool does decides who may call it.
 | `change` | `openWorldHint` is false | when the tool stands in `allow` |
 | `emit` | anything else, silence included | only as a scan, see below |
 
-`effects` speaks for a server that is silent. Against a server that is not, it can only raise.
+`effects` speaks for a server that is silent. Against a server that is not, it can only raise. The
+tool named as `start` of a scanner is always `emit`, whatever its server or `effects` says.
 
 ## A scanner
 
@@ -44,12 +45,14 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 - `sources` (in `[[federation]]` itself): folders with the scanner's own programs. weapon lists what
   it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
-  other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
-  the other parts, one the tool does not take is left out, and the plan has to match without it. An
-  offline scan is refused when the tool does not take `offline`.
+  other parts of a scan. The tool that starts scans has to take the targets,
+  the ports, the rate, a duration and a key, the exclusions when there are any, and `offline` for an
+  offline scan; otherwise nothing starts. `label` is optional: it takes the key once more, for a
+  scanner that shows it in its list of jobs.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
-- `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
-  open. `weapon react` needs it to follow every job; without it, `--job` names one.
+- `[federation.scan.events.jobs]`: which tool lists the jobs, which states mean that one is
+  open, and where a job tells its `label`. `weapon react` needs it to follow every job; without it,
+  `--job` names one. `weapon scan` needs it to find a job whose answer was lost.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
@@ -66,10 +69,11 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
    `offline` the plan has to say that it transmits nothing.
 3. The intent is written to the audit log. If that fails, nothing starts.
-4. The scan starts, once. A start whose answer is lost is not sent again: the error names the
-   run's key.
-5. The job is compared with the plan. When a job differs, weapon asks the scanner to cancel it
-   and reports whether that worked.
+4. The scan starts, once. A start whose answer is lost is not sent again. weapon looks for the job by
+   its label, three times within a few seconds. When it finds none, the error says that the scan may
+   still start and names the run's key, which masscan shows as the job's label.
+5. The job, answered or found, is compared with the plan. When a job differs, weapon asks the scanner
+   to cancel it and reports whether the scanner accepted that. It does not wait for the job to end.
 
 `"offline": true` in the action does everything except transmit.
 

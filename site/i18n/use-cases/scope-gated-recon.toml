@@ -164,7 +164,7 @@ The permit speaks about what was asked. [fig:protocol] adds what was understood.
 4. The intent, with the plan and the reference of the letter, is written to the [audit log](topic:audit-log). If the line cannot be written, nothing is started.
 5. The scanner is asked to start. Its answer contains the plan of the job it created, and that has to equal the plan of step 2. Otherwise weapon asks for the job to be cancelled.
 
-A start whose answer is lost is not repeated. The error names the key of the run, so that a person can look the job up.
+A start whose answer is lost is not repeated. weapon looks for the job in the scanner's list by the label it gave it, three times within a few seconds, and compares it with the plan as in step 5. If no job is found, the error says that the scan may still start and names the label.
 
 The path is closed from the side as well. Under the [Model Context Protocol](topic:mcp-federation) a tool can declare whether it only reads and whether it reaches beyond its server; the specification lets a client assume the worst of a tool that declares nothing [@mcp-tools]. weapon refuses every tool that may reach the network on its ordinary call path, including those that stay silent, and tells the caller to use the scan path.
 '''
@@ -177,7 +177,7 @@ Povolení mluví o tom, co se žádalo. [fig:protocol] doplňuje, co bylo pochop
 4. Záměr se spolu s plánem a odkazem na dopis zapíše do [auditního logu](topic:audit-log). Nejde-li řádek zapsat, nic se nespustí.
 5. Skener dostane pokyn ke spuštění. V odpovědi je plán úlohy, kterou vytvořil, a ten se musí rovnat plánu z kroku 2. Jinak weapon požádá o její zrušení.
 
-Spuštění, na něž se ztratila odpověď, se neopakuje. Chyba uvede klíč běhu, aby úlohu mohl dohledat člověk.
+Spuštění, na něž se ztratila odpověď, se neopakuje. weapon úlohu hledá v seznamu skeneru podle označení, které jí dal, třikrát během několika sekund, a porovná ji s plánem jako v kroku 5. Když ji nenajde, chyba řekne, že sken ještě může začít, a označení uvede.
 
 Cesta je uzavřená i ze strany. V [Model Context Protocolu](topic:mcp-federation) může nástroj ohlásit, zda jen čte a zda sahá mimo svůj server; o nástroji, který neohlásí nic, smí klient podle specifikace předpokládat to nejhorší [@mcp-tools]. Na běžné cestě volání weapon odmítne každý nástroj, který může sáhnout do sítě, včetně těch, které mlčí, a odkáže volajícího na cestu pro skeny.
 '''
@@ -214,14 +214,14 @@ The repository keeps a [record of five runs](src:site/runs.json) and a [test tha
 
 [tab:runs] shows the outcomes. The first run asked for 16 addresses and two ports. The plan came back as two ranges with 12 addresses, because the exclusion had been applied, and the job reported 24 probes, which is 12 × 2. The next three were refused before the scanner was asked. In the last one only a plan was requested: the engagement allowed the network and the scanner did not. Two independent limits were in force, and the narrower one decided.
 
-The unit tests cover the comparison with invented answers. [Eight faulty plans](src:crates/weapon-core/src/remote.rs), among them one wider than requested, one without a refusal field and an empty one, all led to a refusal after the planning call and before any start. A job whose plan differed from the one approved was cancelled.
+The unit tests cover the comparison with invented answers. [Eight faulty plans](src:crates/weapon-core/src/remote.rs), among them one wider than requested, one without a refusal field and an empty one, all led to a refusal after the planning call and before any start. A job whose plan differed from the one approved was cancelled. With the real scanner, a [proxy that loses the answer to the start](src:crates/weapon/tests/common/mod.rs) led to one job, found and compared, and one that loses the request led to an error and no job; the start was sent once in both.
 '''
 cs = '''
 Repozitář uchovává [záznam pěti běhů](src:site/runs.json) a [test, který je opakuje](src:crates/weapon/tests/neighbours.rs) proti serveru masscan sestavenému z pevně dané verze zdrojů. Zakázka povoluje 192.0.2.0/24 a 198.51.100.0/24, což jsou sítě vyhrazené pro dokumentaci [@docnets], vylučuje 192.0.2.4/30 a dovoluje porty 80, 443 a UDP 53 při 100 paketech za sekundu. Provozovatel skeneru sám povoluje jen první síť. Dokončené běhy používají režim, v němž skener udělá všechno kromě vysílání.
 
 Výsledky ukazuje [tab:runs]. První běh žádal o 16 adres a dva porty. Plán se vrátil jako dva rozsahy s 12 adresami, protože se uplatnila výjimka, a úloha ohlásila 24 sond, tedy 12 × 2. Další tři žádosti byly odmítnuty dřív, než se kdo skeneru zeptal. V posledním případě se žádalo jen o plán: zakázka síť povolovala, a skener ne. Platila dvě nezávislá omezení a rozhodlo to užší.
 
-Porovnání s vymyšlenými odpověďmi pokrývají jednotkové testy. [Osm vadných plánů](src:crates/weapon-core/src/remote.rs), mezi nimi plán širší než žádost, plán bez pole pro odmítnutí a plán prázdný, skončilo odmítnutím po dotazu na plán a před jakýmkoli spuštěním. Úloha, jejíž plán se lišil od schváleného, byla zrušena.
+Porovnání s vymyšlenými odpověďmi pokrývají jednotkové testy. [Osm vadných plánů](src:crates/weapon-core/src/remote.rs), mezi nimi plán širší než žádost, plán bez pole pro odmítnutí a plán prázdný, skončilo odmítnutím po dotazu na plán a před jakýmkoli spuštěním. Úloha, jejíž plán se lišil od schváleného, byla zrušena. U skutečného skeneru vedla [proxy, která ztratí odpověď na spuštění](src:crates/weapon/tests/common/mod.rs), k jedné úloze, nalezené a porovnané, a proxy, která ztratí žádost, k chybě a k žádné úloze. Spuštění odešlo v obou případech jednou.
 '''
 [sections.table]
 caption = { en = "Recorded runs: what was asked, who decided and why", cs = "Zaznamenané běhy: co se žádalo, kdo rozhodl a proč" }
@@ -254,16 +254,16 @@ formula = "L ≤ r · min(d, t₁ + t₂)"
 en = '''
 The second comparison happens after the start. If the job differs from its plan, some packets may already have left. Let *r* be the rate of the job, *d* its longest duration, t₁ the time from its start to the arrival of the answer and t₂ the time until the cancellation takes effect. The number of packets *L* is then bounded by [eq:residual], provided the scanner keeps to its rate and duration.
 
-[tab:residual] evaluates the bound for constructed delays at 100 packets per second. With a responsive scanner the exposure is tens of packets. If both calls run to weapon's default limit of 60 seconds, the duration *d* becomes the effective control for short jobs, and a job allowed to run for ten minutes could send 12,000 packets. If the answer to the start is lost, there is nothing to compare and no cancellation is sent. The bound is then r · d.
+[tab:residual] evaluates the bound for constructed delays at 100 packets per second. With a responsive scanner the exposure is tens of packets. If both calls run to weapon's default limit of 60 seconds, the duration *d* becomes the effective control for short jobs, and a job allowed to run for ten minutes could send 12,000 packets. If the answer to the start is lost, t₁ also contains the search for the job. If the job is not found either, there is nothing to compare and no cancellation is sent. The bound is then r · d.
 
-Two practical rules follow. The duration of a run should be set close to what the scan needs, since it caps the exposure when an answer is slow or lost. And a run whose start ended in an error must be looked up in the scanner by its key before anything else is done.
+Two practical rules follow. The duration of a run should be set close to what the scan needs, since it caps the exposure when an answer is slow or lost. And when weapon reports that it did not find the job of a lost start, a person must look for its label in the scanner before anything else is done.
 '''
 cs = '''
 Druhé porovnání přichází až po spuštění. Liší-li se úloha od plánu, mohly už nějaké pakety odejít. Nechť *r* je rychlost úlohy, *d* její nejdelší trvání, t₁ doba od jejího startu do příchodu odpovědi a t₂ doba, než se projeví zrušení. Počet paketů *L* je pak shora omezen [eq:residual], pokud skener dodrží svou rychlost a trvání.
 
-[tab:residual] vyčísluje tuto mez pro sestavená zpoždění při 100 paketech za sekundu. Odpovídá-li skener rychle, jde o desítky paketů. Trvají-li obě volání až do výchozího limitu weaponu 60 sekund, je u krátkých úloh skutečnou pojistkou trvání *d* a úloha, která smí běžet deset minut, by mohla odeslat 12 000 paketů. Ztratí-li se odpověď na spuštění, není co porovnávat a žádost o zrušení se neposílá. Mez je pak r · d.
+[tab:residual] vyčísluje tuto mez pro sestavená zpoždění při 100 paketech za sekundu. Odpovídá-li skener rychle, jde o desítky paketů. Trvají-li obě volání až do výchozího limitu weaponu 60 sekund, je u krátkých úloh skutečnou pojistkou trvání *d* a úloha, která smí běžet deset minut, by mohla odeslat 12 000 paketů. Ztratí-li se odpověď na spuštění, patří do t₁ i hledání úlohy. Nenajde-li se ani úloha, není co porovnávat a žádost o zrušení se neposílá. Mez je pak r · d.
 
-Plynou z toho dvě praktická pravidla. Trvání běhu má být blízko tomu, co sken potřebuje, protože omezuje expozici, když se odpověď zpozdí nebo ztratí. A běh, jehož spuštění skončilo chybou, je třeba nejdřív dohledat ve skeneru podle klíče.
+Plynou z toho dvě praktická pravidla. Trvání běhu má být blízko tomu, co sken potřebuje, protože omezuje expozici, když se odpověď zpozdí nebo ztratí. A když weapon ohlásí, že úlohu po ztracené odpovědi nenašel, musí její označení ve skeneru nejdřív dohledat člověk.
 '''
 [sections.table]
 caption = { en = "Upper bound on packets sent by a wrong job, constructed delays, 100 packets per second", cs = "Horní mez počtu paketů chybné úlohy, sestavená zpoždění, 100 paketů za sekundu" }
@@ -274,7 +274,7 @@ en = '''
 | Responsive scanner | 0.4 s | 40 | 40 |
 | Slow scanner | 10 s | 1,000 | 1,000 |
 | Both calls at the time limit | 120 s | 2,000 | 12,000 |
-| Answer to the start is lost | no cancellation | 2,000 | 60,000 |
+| Answer lost and job not found | no cancellation | 2,000 | 60,000 |
 '''
 cs = '''
 | Případ | t₁ + t₂ | Mez pro d = 20 s | Mez pro d = 600 s |
@@ -282,7 +282,7 @@ cs = '''
 | Skener odpovídá rychle | 0,4 s | 40 | 40 |
 | Skener je pomalý | 10 s | 1 000 | 1 000 |
 | Obě volání na časovém limitu | 120 s | 2 000 | 12 000 |
-| Odpověď na spuštění se ztratí | bez zrušení | 2 000 | 60 000 |
+| Odpověď se ztratí a úloha se nenajde | bez zrušení | 2 000 | 60 000 |
 '''
 
 [[sections]]
@@ -293,7 +293,7 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **Measured against Anderson.** The gate is small and tested, which meets the third requirement of [@anderson]. The second, that it is always invoked, holds for calls to a federated scanner and not for the host as a whole. A recipe in the workspace that runs a scanner directly is an ordinary capability, and weapon will invoke it without asking the engagement. Folders with the scanner's own programs can be named in the configuration, and [what is found there is listed and not run](src:crates/weapon-core/src/federation.rs), but the operator has to name them. The [exec gate](topic:exec-gate) governs arbitrary commands and also knows nothing about scope.
 
-**Trust in declarations.** The effect of a tool is what its server says. A server that marks a scanning tool as read-only would be believed. The operator can raise the effect of a tool, and can pin the hash of the whole tool list so that a changed declaration stops the connection. Both are manual.
+**Trust in declarations.** The effect of a tool is what its server says. The tool configured to start scans is the exception: it runs only through the gate, whatever is said of it. A server that marks another scanning tool as read-only would be believed. The operator can raise the effect of a tool, and can pin the hash of the whole tool list so that a changed declaration stops the connection. Both are manual.
 
 **Errors in the letter.** The gate enforces the file, and the file can be wrong. An address with a prefix is read as its whole network: `192.0.2.77/24` grants all 256 addresses, whatever the author had in mind. Showing the resolved ranges of the engagement to the operator before the first run would catch this. weapon shows the plan of a scan, not the resolved grant.
 
@@ -302,7 +302,7 @@ en = '''
 cs = '''
 **Poměřeno s Andersonem.** Brána je malá a otestovaná, čímž plní třetí požadavek z [@anderson]. Druhý, tedy že se použije pokaždé, platí pro volání připojeného skeneru, a ne pro celý stroj. Recept v pracovním adresáři, který skener spouští přímo, je běžná schopnost a weapon ho vyvolá, aniž by se zakázky zeptal. Složky s programy skeneru lze uvést v konfiguraci a [co se v nich najde, to se vypíše, ale nespustí](src:crates/weapon-core/src/federation.rs), uvést je však musí operátor. Libovolné příkazy hlídá [brána exec](topic:exec-gate) a ta o rozsahu také nic neví.
 
-**Důvěra v to, co nástroj ohlásí.** Účinek nástroje je takový, jaký uvede jeho server. Kdyby server označil skenovací nástroj za pouhé čtení, weapon by mu uvěřil. Operátor může účinek nástroje zpřísnit a může zafixovat otisk celého seznamu nástrojů, takže změněné prohlášení spojení zastaví. Obojí se dělá ručně.
+**Důvěra v to, co nástroj ohlásí.** Účinek nástroje je takový, jaký uvede jeho server. Výjimkou je nástroj, který je v konfiguraci určený ke spouštění skenů: ten běží jen přes bránu, ať se o něm tvrdí cokoli. Kdyby server označil jiný skenovací nástroj za pouhé čtení, weapon by mu uvěřil. Operátor může účinek nástroje zpřísnit a může zafixovat otisk celého seznamu nástrojů, takže změněné prohlášení spojení zastaví. Obojí se dělá ručně.
 
 **Chyby v dopise.** Brána vynucuje soubor a v souboru může být chyba. Adresa s prefixem se čte jako celá síť: `192.0.2.77/24` povoluje všech 256 adres, ať autor zamýšlel cokoli. Pomohlo by před prvním během ukázat operátorovi výsledné rozsahy zakázky. weapon umí ukázat plán skenu, výsledné rozsahy zakázky ne.
 
