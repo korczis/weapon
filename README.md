@@ -36,8 +36,9 @@ For your **own** systems, or ones you are contracted to test.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
-- **High danger is refused by default.** A capability marked `high`, today those of native plugins,
-  runs only with `modes.elevated`. Recipes and scripts are all marked `medium`, whatever they do.
+- **High danger is refused by default.** A capability marked `high`, today those of native plugins
+  and the active programs of the arsenal, runs only with `modes.elevated`. Recipes and scripts are
+  all marked `medium`, whatever they do.
 - **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
@@ -47,6 +48,11 @@ For your **own** systems, or ones you are contracted to test.
   by itself is outside this path. What a federated tool does is read from its server's contract, and
   the ordinary path refuses every tool that is not marked read-only or closed to the outside. The decision is proven on a
   model (`lean/Weapon/Egress.lean`).
+- **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
+  --rate 100 --seconds 60` runs nmap or naabu inside the same engagement and only in elevated mode, hands it the
+  permitted addresses, ports and rate, and kills it when its time is over. The program itself has to hold
+  the rate. Passive ones, such as whois and dig, need no engagement. Command line only:
+  [`docs/arsenal.md`](docs/arsenal.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
@@ -122,7 +128,7 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `serve`, `mcp` |
+| CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `arsenal`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/rhai_check/rhai_functions/exec` |
 | HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger`; `weapon openapi` prints the same document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
@@ -214,7 +220,7 @@ capabilities that `weapon invoke` can run.
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
-- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering).
+- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, the arsenal).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
@@ -234,6 +240,8 @@ Run everything with `just verify`.
 
 ```
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
+crates/weapon-arsenal/ the programs of this machine as data, and the gate before them
+crates/weapon-flow/   runs one of them and streams what it does
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 site/                 GitHub Pages site (Flowbite-style, Alpine, Cytoscape, ECharts, p5, Mermaid)

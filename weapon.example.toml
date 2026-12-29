@@ -31,7 +31,7 @@ engagement = ""
 introspect = true    # list, describe and discover again; off, callers see only the modes
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
-elevated = false     # invoke capabilities marked high danger, such as those of native plugins
+elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
 
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
