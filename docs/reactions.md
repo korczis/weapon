@@ -17,12 +17,21 @@ Only `http://` endpoints are supported; reach another host through a tunnel.
 ## Reacting to a scan
 
 ```sh
-weapon react examples/reactions/look-closer.rhai --job <id>          # rehearse
-weapon react examples/reactions/look-closer.rhai --job <id> --live   # act
+weapon react examples/reactions/look-closer.rhai               # rehearse, on every job
+weapon react examples/reactions/look-closer.rhai --job <id>    # one job, to its end
+weapon react my-handlers.rhai --live                           # make the changing calls too
 ```
+
+Without `--job`, weapon follows every job that is open or starts later, until it is interrupted.
+Jobs that were over before are left alone. An open one is followed from its first event, so a
+watch that is started again repeats the events of the jobs still open. `once` remembers over all
+jobs: add `"job"` to its fields to run once per job. The configuration says how the jobs are
+listed, in `[federation.scan.events.jobs]` (see `weapon.example.toml`).
 
 Each firing is printed as a line of JSON and written to the audit log. Without `--live`,
 read-only tools are called, and a call that could change something is only recorded.
+With `--live` it is made, if the tool stands in `allow`. A tool that may reach the network is
+refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
 | Function | Does |
 |---|---|
@@ -39,6 +48,16 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
 
 - Events cause events at most 4 deep, and a handler fires at most 60 times a minute.
   `lean/Weapon/Guard.lean` proves both bounds on a model of `guard.rs`.
+- When a reaction starts a job on the watched scanner and the answer names it, the job's events
+  count as one deeper, so jobs that cause jobs end too. weapon knows only what its own run
+  started: a job whose start was not answered, or one from before a restart, counts as depth 0.
+- A watch looks at the list about every 5 seconds (`wait_ms`). Each look and each read of a job is
+  a line in the audit log: about 17,000 a day with no job open.
+- A scanner that does not answer is asked again after 10 seconds, then less often, up to once a
+  minute. After 10 failed looks in a row, at least 7 minutes, or a failed first look, weapon ends with
+  the error. A job that cannot be read three times in a row is left, and the others go on. masscan
+  numbers the events of a job anew when it restarts, so the end of a job that the restart
+  interrupted is not told.
 - One firing makes at most 20 calls and emits at most 20 events, within 120 seconds of script
   time. A remote call that is under way ends by the endpoint's `timeout_seconds`.
 - A handler has no shell, file or network access, no `import` and no `eval`.

@@ -583,7 +583,7 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 ## 11. Limitations and future work
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
-invoke a neighbour's tools live over JSON-RPC, and `weapon react` follows a masscan job
+invoke a neighbour's tools live over JSON-RPC, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). What v0.1 does not yet do is re-expose
 those tools as first-class *invocable* capabilities on weapon's own MCP/HTTP surface:

@@ -1,7 +1,7 @@
 // An open port is asked for its banner, once per address and port, at most five a minute.
 //
-// `masscan_scan_start` can send packets, so it runs only with `--live` and when the
-// operator lists it under `allow` for this server. masscan judges the scope again.
+// `masscan_scan_start` can send packets, so weapon refuses it in a handler, also with `--live`.
+// The firing then names the way that is open, `weapon scan`, and the last line does not run.
 on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
     let found = event.data;
     let scan = #{ range: [found.ip], ports: `${found.port}`, rate: 100 };

@@ -1,0 +1,79 @@
+# How weapon fits together
+
+This page says how the parts join. The commands and the configuration stand in the
+[README](../README.md), the reasons in the [decision records](adr/), and the limits of every safety
+claim in [`PAPER.md`](../PAPER.md) §6. What does not exist yet is only in the last section.
+
+```mermaid
+flowchart TB
+  subgraph IN["what weapon can use"]
+    L["your recipes, scripts<br/>and plugins"]
+    F["joined servers over MCP<br/>masscan, waveglass, majordomus, algoglyph"]
+    W["libraries inside weapon<br/>wasm modules"]
+  end
+  L --> R["capability registry"]
+  F --> O["operations"]
+  W --> O
+  R & O --> G["modes, engagement, limits"]
+  G --> S["command line, HTTP, MCP, Rhai"]
+  G --> A[/"audit log"/]
+```
+
+## Two registries
+
+**Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
+scripts and Rhai modules; a native plugin loads only from a folder the operator names outside the tree
+([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
+[`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
+
+**Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
+reach the joined servers and the libraries: `tools`, `call`, `scan`, `events` and `library`. Each has a
+name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+an example, and the function that runs it. An operation answers once; the events of a scan are read
+page by page with `events`.
+
+| Surface | From the operations | Written by hand |
+| --- | --- | --- |
+| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities |
+| MCP | one `weapon_*` tool for each operation, with its hints | the tools over capabilities, `rhai` and `exec` |
+| Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log` |
+| Command line | the commands call the operations | the arguments of each command |
+
+## What each neighbour does
+
+Each is a program of its own, with its own licence and its own rules. [Joining
+one](federation.md) is configuration.
+
+- **masscan** finds open ports. Its scans run as jobs, and [reactions](reactions.md) can follow them.
+- **waveglass** receives radio. weapon calls it as a server, or loads its survey library into itself.
+- **algoglyph** computes: graphs, statistics, signal processing.
+- **majordomus** keeps rules, gates and records, for weapon's own repository too.
+
+[`correlation.rs`](../crates/weapon-core/src/correlation.rs) can join a radio observation with a
+network one, with low confidence by design. It is a library function: no surface calls it yet.
+
+## What stands between a request and its effect
+
+1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
+   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)).
+2. **The modes.** `orchestrate`, `exec` and `elevated` say what may run at all.
+3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
+   never one that may reach the network.
+4. **The engagement.** `scan` runs only inside the operator's engagement: targets, ports, rate, time.
+5. **The audit log.** The intent is written first; if it cannot be written, nothing starts.
+
+The engagement covers `scan` and nothing else. **A recipe or a script of yours that touches a network is
+not checked against it.** weapon starts it like any other program, so what it reaches is your
+responsibility.
+
+Lean proves models of five of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
+(`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
+(`Live`) and the cap on a correlation's score (`Correlation`). The proofs are about the models; tests
+tie them to the code.
+
+## Not built
+
+- Typed boxes joined by wires in a visual editor.
+- Defaults, units and conflicts of parameters in the operations' schemas.
+- A command line derived from the operations.
+- Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
