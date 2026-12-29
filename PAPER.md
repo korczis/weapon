@@ -127,7 +127,7 @@ tooling tends to encode safety as decaying prose.
 three front-ends over a single capability registry, with a Rhai composition layer
 and an append-only audit log.
 
-```
+```text
         workspace (root) + pinned submodules (external/)
      ┌──────────────┬───────────────┬──────────────┐
      │ justfiles    │ Cargo.toml     │ scripts/bin/ │
