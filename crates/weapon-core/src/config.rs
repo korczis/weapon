@@ -251,11 +251,12 @@ impl Config {
     /// overrides. A missing file is not an error.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
         let mut cfg = match path {
-            Some(p) if p.exists() => {
-                let text = std::fs::read_to_string(p)?;
-                toml::from_str(&text)?
+            Some(p) => {
+                let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
+                let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
+                toml::from_str(&text).map_err(|e| named(&e))?
             }
-            _ => Config::default(),
+            None => Config::default(),
         };
         cfg.apply_env();
         cfg.root = expand_tilde(&cfg.root);
@@ -464,12 +465,17 @@ mod tests {
     }
 
     #[test]
-    fn load_missing_file_falls_back_to_default() {
+    fn a_named_file_that_cannot_be_read_is_an_error() {
         let _g = ENV_LOCK.lock().unwrap();
-        let cfg = Config::load(Some(Path::new("/nonexistent/weapon.toml"))).unwrap();
-        assert!(cfg.modes.introspect);
-        let cfg2 = Config::load(None).unwrap();
-        assert!(cfg2.modes.orchestrate);
+        let missing = Path::new("/nonexistent/weapon.toml");
+        let why = Config::load(Some(missing)).unwrap_err().to_string();
+        assert!(why.starts_with("/nonexistent/weapon.toml: "), "{why}");
+        let bad = std::env::temp_dir().join(format!("weapon-bad-{}.toml", std::process::id()));
+        std::fs::write(&bad, "root = 1").unwrap();
+        let why = Config::load(Some(&bad)).unwrap_err().to_string();
+        std::fs::remove_file(&bad).unwrap();
+        assert!(why.starts_with(&bad.display().to_string()), "{why}");
+        assert!(Config::load(None).unwrap().modes.orchestrate);
     }
 
     #[test]
