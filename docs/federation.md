@@ -43,6 +43,8 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
   the other parts, one the tool does not take is left out, and the plan has to match without it.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
+- `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
+  open. `weapon react` needs it to follow every job; without it, `--job` names one.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 

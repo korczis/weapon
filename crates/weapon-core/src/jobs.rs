@@ -1,14 +1,17 @@
-//! What a scanner's job tells while it runs, page by page.
+//! What a scanner's jobs tell while they run, page by page.
 //!
 //! The scanner stays a separate process under its own licence and keeps judging scope and rate
 //! itself. Which tool tells the events and where they stand in its answer is configuration
 //! ([`JobEvents`]), so this module knows no scanner by name.
 
+use std::collections::{BTreeMap, VecDeque};
+use std::time::Duration;
+
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::config::JobEvents;
-use crate::reactor::Event;
+use crate::config::{Config, JobEvents, JobList};
+use crate::reactor::{Event, Firing};
 use crate::remote::Caller;
 
 /// Events of a job after a cursor.
@@ -74,10 +77,214 @@ pub fn follow(
     }
 }
 
+/// The most pages of the job list that are read at one look, so a repeated cursor ends.
+const MAX_PAGES: usize = 20;
+/// Looks in a row that may fail before the watch ends.
+const MOST_FAILURES: u32 = 10;
+/// Reads in a row that may fail before one job is left alone.
+const MOST_READS: u32 = 3;
+const LONGEST_PAUSE: Duration = Duration::from_secs(60);
+
+/// What the watch remembers of a job, for as long as the scanner lists it.
+#[derive(Debug, Default)]
+struct Job {
+    cursor: u64,
+    /// Deeper than zero when a reaction started this job.
+    depth: u32,
+    failures: u32,
+    /// Nothing more is read of it.
+    over: bool,
+}
+
+/// What one step brought, and how long to wait before the next one.
+#[derive(Debug, Default)]
+pub struct Step {
+    pub events: Vec<Event>,
+    pub pause: Duration,
+}
+
+/// Follows every job of a scanner that is open when the watch begins or starts later. Jobs that
+/// were over by then are left alone.
+///
+/// A step makes one look at the list or reads one page of one job, so that memory holds at most
+/// a page. What is remembered of a job is forgotten when the scanner stops listing it.
+#[derive(Debug)]
+pub struct Watch {
+    remote: String,
+    at: JobEvents,
+    list: JobList,
+    /// Pointer to the job's id in the answer of a tool that started one.
+    started: String,
+    jobs: BTreeMap<String, Job>,
+    /// The jobs still to be read before the next look at the list.
+    round: VecDeque<String>,
+    begun: bool,
+    news: bool,
+    failures: u32,
+}
+
+impl Watch {
+    pub fn new(cfg: &Config, remote: &str) -> Result<Self, String> {
+        let mut at = cfg.job_events(remote)?.clone();
+        let list = at.jobs.take().ok_or_else(|| {
+            format!("the configuration does not say how {remote} lists its jobs; name one with --job, or add [federation.scan.events.jobs]")
+        })?;
+        let started = cfg.scanner(remote).map(|s| s.job.clone());
+        Ok(Self {
+            remote: remote.into(),
+            at,
+            list,
+            started: started.unwrap_or_default(),
+            jobs: BTreeMap::new(),
+            round: VecDeque::new(),
+            begun: false,
+            news: false,
+            failures: 0,
+        })
+    }
+
+    /// Look at the list, or read a page of the next job. An error ends the watch: the first look
+    /// failed, or too many did in a row. A single job that cannot be read never ends it.
+    pub fn step(&mut self, caller: &mut dyn Caller) -> Result<Step, String> {
+        if let Some(id) = self.round.pop_front() {
+            let events = self.read(caller, &id);
+            self.news |= !events.is_empty();
+            let pause = Duration::ZERO;
+            return Ok(Step { events, pause });
+        }
+        let quiet = Duration::from_millis(self.at.wait_ms.max(1000)).min(LONGEST_PAUSE);
+        let pause = match self.look(caller) {
+            Ok(()) => {
+                self.failures = 0;
+                let news = std::mem::take(&mut self.news);
+                if news && !self.round.is_empty() {
+                    Duration::ZERO
+                } else {
+                    quiet
+                }
+            }
+            Err(error) => {
+                self.failures += 1;
+                if !self.begun || self.failures >= MOST_FAILURES {
+                    return Err(error);
+                }
+                tracing::warn!(remote = %self.remote, %error, "the jobs were not listed");
+                (quiet * 2u32.pow(self.failures)).min(LONGEST_PAUSE)
+            }
+        };
+        let events = Vec::new();
+        Ok(Step { events, pause })
+    }
+
+    /// Every job of the scanner, and whether it is open.
+    fn listed(&self, caller: &mut dyn Caller) -> Result<BTreeMap<String, bool>, String> {
+        let (list, remote) = (&self.list, &self.remote);
+        let mut args = json!({ &list.limit: list.page });
+        let mut all = BTreeMap::new();
+        for _ in 0..MAX_PAGES {
+            let answer = caller.call(remote, &list.tool, &args)?;
+            let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
+            for job in jobs.ok_or_else(|| format!("{remote} listed no jobs"))? {
+                let text = |place: &str| job.pointer(place).and_then(Value::as_str);
+                let id =
+                    text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
+                let open = text(&list.state).is_some_and(|s| list.open.iter().any(|o| o == s));
+                all.insert(id.to_string(), open);
+            }
+            match answer.pointer(&list.next).and_then(Value::as_str) {
+                Some(next) => args[&list.after] = next.into(),
+                None => return Ok(all),
+            }
+        }
+        Err(format!("{remote} lists too many jobs; name one with --job"))
+    }
+
+    fn look(&mut self, caller: &mut dyn Caller) -> Result<(), String> {
+        let listed = self.listed(caller)?;
+        self.jobs.retain(|id, job| {
+            let there = listed.contains_key(id);
+            if !there && !job.over {
+                tracing::warn!(job = %id, "the job is gone, its last events may be missing");
+            }
+            there
+        });
+        for (id, open) in listed {
+            self.jobs.entry(id).or_insert_with(|| {
+                // One that came and went since the last look is read, though it is over.
+                let over = !self.begun && !open;
+                self.news |= !over;
+                Job {
+                    over,
+                    ..Job::default()
+                }
+            });
+        }
+        self.begun = true;
+        let open = self.jobs.iter().filter(|(_, job)| !job.over);
+        self.round = open.map(|(id, _)| id.clone()).collect();
+        Ok(())
+    }
+
+    fn read(&mut self, caller: &mut dyn Caller, id: &str) -> Vec<Event> {
+        let job = self.jobs.entry(id.into()).or_default();
+        let at = JobEvents {
+            wait_ms: 0,
+            ..self.at.clone()
+        };
+        let page = page(caller, &self.remote, &at, id, job.cursor);
+        let page = page.and_then(|page| {
+            if page.cursor < job.cursor {
+                // Reading again from there would run the handlers again.
+                job.failures = MOST_READS;
+                return Err("the cursor moved backwards".into());
+            }
+            Ok(page)
+        });
+        match page {
+            Ok(page) => {
+                (job.cursor, job.failures, job.over) = (page.cursor, 0, page.finished);
+                let depth = job.depth;
+                let deep = |event| Event { depth, ..event };
+                page.events.into_iter().map(deep).collect()
+            }
+            Err(error) => {
+                job.failures += 1;
+                job.over = job.failures >= MOST_READS;
+                tracing::warn!(job = %id, %error, left = job.over, "the job was not read");
+                Vec::new()
+            }
+        }
+    }
+
+    /// Learn which jobs the reactions to an event started. Their events are one deeper than that
+    /// event, so a chain of jobs ends at the depth bound. A job that is known already keeps its
+    /// place: the answer of a call that cancels a job names it too.
+    pub fn caused(&mut self, firings: &[Firing]) {
+        for firing in firings {
+            let calls = firing.calls.iter().filter(|c| c.remote == self.remote);
+            let answers = calls.filter_map(|c| c.answer.as_ref());
+            for id in answers.filter_map(|a| a.pointer(&self.started)?.as_str()) {
+                self.jobs.entry(id.into()).or_insert_with(|| {
+                    self.news = true;
+                    Job {
+                        depth: firing.event.depth + 1,
+                        ..Job::default()
+                    }
+                });
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audit::Audit;
     use crate::capability::Danger;
+    use crate::guard::Verdict;
+    use crate::reactor::{Limits, Reactor};
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
     struct Pages(Vec<Value>, Vec<Value>);
 
@@ -130,5 +337,274 @@ mod tests {
         assert!(all(vec![json!({})]).0.unwrap_err().contains("no cursor"));
         let back = vec![json!({ "cursor": 5 }), json!({ "cursor": 4 })];
         assert!(all(back).0.unwrap_err().contains("backwards"));
+    }
+
+    /// Answers each call with the next reply, and an error once there are none.
+    struct Replies(VecDeque<Result<Value, String>>, Vec<Value>);
+
+    impl Replies {
+        fn new(replies: Vec<Result<Value, String>>) -> Self {
+            Self(replies.into(), Vec::new())
+        }
+    }
+
+    impl Caller for Replies {
+        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
+            Ok(Danger::Low)
+        }
+        fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+            self.check(remote, tool)?;
+            self.1.push(args.clone());
+            self.0.pop_front().unwrap_or(Err("unreachable".into()))
+        }
+    }
+
+    fn watch() -> Watch {
+        let cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+        Watch::new(&cfg, "masscan").unwrap()
+    }
+
+    fn jobs(list: &[(&str, &str)]) -> Result<Value, String> {
+        let job = |(id, state): &(&str, &str)| json!({ "id": id, "state": state });
+        Ok(json!({ "jobs": list.iter().map(job).collect::<Vec<_>>(), "next": null }))
+    }
+
+    fn told(cursor: u64, finished: bool) -> Result<Value, String> {
+        let events = json!([{ "type": "record", "data": { "port": 80 } }]);
+        Ok(json!({ "cursor": cursor, "finished": finished, "events": events }))
+    }
+
+    fn quiet(cursor: u64) -> Result<Value, String> {
+        Ok(json!({ "cursor": cursor, "finished": false, "events": [] }))
+    }
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    /// The jobs whose events a step brought, and its pause.
+    fn step(watch: &mut Watch, replies: &mut Replies) -> (Vec<String>, Duration) {
+        let step = watch.step(replies).unwrap();
+        let job = |e: &Event| e.data["job"].as_str().unwrap().to_string();
+        (step.events.iter().map(job).collect(), step.pause)
+    }
+
+    #[test]
+    fn a_watch_takes_open_and_new_jobs_and_leaves_old_ones() {
+        let mut watch = watch();
+        let mut replies = Replies::new(vec![
+            jobs(&[("new", "running"), ("old", "succeeded")]),
+            told(1, false),
+            jobs(&[
+                ("new", "running"),
+                ("old", "succeeded"),
+                ("quick", "failed"),
+            ]),
+            told(2, true),
+            told(1, true),
+            jobs(&[("old", "succeeded"), ("quick", "failed")]),
+            jobs(&[]),
+        ]);
+        let none = Vec::<String>::new();
+        assert_eq!(
+            step(&mut watch, &mut replies),
+            (none.clone(), Duration::ZERO)
+        );
+        assert_eq!(
+            step(&mut watch, &mut replies),
+            (vec!["new".into()], Duration::ZERO)
+        );
+        assert_eq!(
+            step(&mut watch, &mut replies),
+            (none.clone(), Duration::ZERO)
+        );
+        assert_eq!(step(&mut watch, &mut replies).0, ["new"]);
+        // It came and went between two looks and is read all the same.
+        assert_eq!(step(&mut watch, &mut replies).0, ["quick"]);
+        // Nothing is open: the next look waits, and what is no longer listed is forgotten.
+        assert_eq!(step(&mut watch, &mut replies), (none.clone(), WAIT));
+        assert_eq!(watch.jobs.len(), 2);
+        assert_eq!(step(&mut watch, &mut replies), (none, WAIT));
+        assert!(watch.jobs.is_empty());
+        assert_eq!(replies.1[3]["after"], 1);
+        // One job does not hold up the others.
+        assert_eq!(replies.1[3]["wait-ms"], 0);
+    }
+
+    #[test]
+    fn a_job_without_news_is_asked_after_a_pause_and_may_vanish() {
+        let mut watch = watch();
+        let open = [("j", "queued")];
+        let mut replies = Replies::new(vec![
+            jobs(&open),
+            quiet(0),
+            jobs(&open),
+            quiet(0),
+            jobs(&[]),
+        ]);
+        let pauses: Vec<_> = (0..5).map(|_| step(&mut watch, &mut replies).1).collect();
+        let now = Duration::ZERO;
+        assert_eq!(pauses, [now, now, WAIT, now, WAIT]);
+        assert!(watch.jobs.is_empty());
+    }
+
+    #[test]
+    fn a_job_that_cannot_be_read_is_left_and_the_others_go_on() {
+        let mut watch = watch();
+        let open = [("bad", "running"), ("good", "running")];
+        let mut replies = Vec::new();
+        for n in 1..=3 {
+            replies.extend([jobs(&open), Err("broken".into()), told(n, false)]);
+        }
+        // From here only `good` is asked. Its cursor then moves backwards: it is left at once,
+        // because reading it from the start would run the handlers again.
+        replies.extend([jobs(&open), told(1, false), jobs(&open)]);
+        let mut replies = Replies::new(replies);
+        let seen: Vec<_> = (0..12)
+            .flat_map(|_| step(&mut watch, &mut replies).0)
+            .collect();
+        assert_eq!(seen, ["good"; 3]);
+        assert!(replies.0.is_empty() && watch.round.is_empty());
+        assert!(watch.jobs.values().all(|job| job.over));
+    }
+
+    #[test]
+    fn an_outage_is_waited_out_and_one_without_end_ends_the_watch() {
+        let mut watch = watch();
+        let open = [("j", "running")];
+        let mut replies = Replies::new(vec![
+            jobs(&open),
+            told(4, false),
+            Err("restarting".into()),
+            jobs(&open),
+            told(5, false),
+        ]);
+        let pauses: Vec<_> = (0..5).map(|_| step(&mut watch, &mut replies).1).collect();
+        assert_eq!(pauses[2], WAIT * 2);
+        assert_eq!(replies.1[4]["after"], 4, "nothing is read twice after it");
+        let pauses: Vec<_> = (1..10).map(|_| step(&mut watch, &mut replies).1).collect();
+        assert_eq!(pauses[0], WAIT * 2);
+        assert_eq!(pauses[8], LONGEST_PAUSE);
+        assert_eq!(watch.step(&mut replies).unwrap_err(), "unreachable");
+        // A wait of the configuration is bounded too.
+        let mut slow = self::watch();
+        slow.at.wait_ms = u64::MAX;
+        let mut replies = Replies::new(vec![jobs(&[])]);
+        let pauses = [0, 1].map(|_| step(&mut slow, &mut replies).1);
+        assert_eq!(pauses, [LONGEST_PAUSE; 2]);
+    }
+
+    #[test]
+    fn a_first_look_that_fails_ends_the_watch() {
+        let endless = Ok(json!({ "jobs": [], "next": "again" }));
+        for (replies, wanted) in [
+            (vec![Err("refused".into())], "refused"),
+            (vec![Ok(json!({}))], "listed no jobs"),
+            (vec![Ok(json!({ "jobs": [{}] }))], "without id"),
+            (vec![endless; MAX_PAGES], "too many jobs"),
+        ] {
+            let why = watch().step(&mut Replies::new(replies)).unwrap_err();
+            assert!(why.contains(wanted), "{why}");
+        }
+    }
+
+    #[test]
+    fn every_page_of_the_list_is_read() {
+        let mut watch = watch();
+        let first = json!({ "jobs": [{ "id": "b", "state": "failed" }], "next": "b" });
+        let mut replies = Replies::new(vec![Ok(first), jobs(&[("a", "running")])]);
+        step(&mut watch, &mut replies);
+        assert_eq!(
+            replies.1,
+            [
+                json!({ "limit": 500 }),
+                json!({ "limit": 500, "after": "b" })
+            ]
+        );
+        assert_eq!(watch.round, ["a"]);
+    }
+
+    #[test]
+    fn a_scanner_whose_list_is_not_configured_needs_a_job() {
+        let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+        let scan = cfg.federation.iter_mut().find_map(|r| r.scan.as_mut());
+        scan.unwrap().events.as_mut().unwrap().jobs = None;
+        assert!(Watch::new(&cfg, "masscan").unwrap_err().contains("--job"));
+        assert!(Watch::new(&cfg, "waveglass").is_err());
+    }
+
+    /// A scanner that starts a job for each `start` and names the job in every answer.
+    struct Scanner {
+        jobs: Vec<String>,
+        calls: usize,
+    }
+
+    impl Caller for Scanner {
+        fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
+            let reads = tool.starts_with("masscan_jobs_");
+            Ok(if reads { Danger::Low } else { Danger::Medium })
+        }
+        fn call(&mut self, _: &str, tool: &str, args: &Value) -> Result<Value, String> {
+            self.calls += 1;
+            match tool {
+                "masscan_jobs_list" => {
+                    let all: Vec<_> = self.jobs.iter().map(|id| (&**id, "running")).collect();
+                    jobs(&all)
+                }
+                "masscan_jobs_events" => told(1, true),
+                "start" => {
+                    self.jobs.push(format!("j{}", self.jobs.len()));
+                    Ok(json!({ "id": self.jobs.last() }))
+                }
+                _ => Ok(json!({ "id": args["job"] })),
+            }
+        }
+    }
+
+    /// Runs a script over a scanner with one job until all is quiet; its firings, and the jobs.
+    fn react(script: &str, live: bool) -> (Vec<Firing>, usize) {
+        let scanner = Rc::new(RefCell::new(Scanner {
+            jobs: vec!["j0".into()],
+            calls: 0,
+        }));
+        let log = std::env::temp_dir().join(format!("weapon-watch-{}", std::process::id()));
+        let audit = Audit::new(log);
+        let limits = Limits::default();
+        let mut reactor = Reactor::load(script, scanner.clone(), limits, live, audit).unwrap();
+        let (mut watch, mut all) = (watch(), Vec::new());
+        loop {
+            let step = watch.step(&mut *scanner.borrow_mut()).unwrap();
+            for event in step.events {
+                let firings = reactor.dispatch(event, 0);
+                watch.caused(&firings);
+                all.extend(firings);
+            }
+            if step.pause > Duration::ZERO {
+                let jobs = scanner.borrow().jobs.len();
+                return (all, jobs);
+            }
+            assert!(scanner.borrow().calls < 100, "the reaction feeds itself");
+        }
+    }
+
+    #[test]
+    fn a_reaction_that_starts_jobs_ends_at_the_depth_bound() {
+        let script = r#"on("masscan.record", |e| { tool("masscan", "start", #{}); });"#;
+        let (firings, jobs) = react(script, true);
+        let depths: Vec<_> = firings.iter().map(|f| f.event.depth).collect();
+        assert_eq!(depths, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(firings[5].verdict, Verdict::TooDeep);
+        assert_eq!(jobs, 6);
+        // Without --live nothing is started.
+        let (firings, jobs) = react(script, false);
+        assert_eq!((firings.len(), jobs), (1, 1));
+    }
+
+    #[test]
+    fn a_reaction_that_changes_a_known_job_does_not_read_it_again() {
+        let script =
+            r#"on("masscan.*", |e| { tool("masscan", "cancel", #{ job: e.data.job }); });"#;
+        assert_eq!(react(script, true).0.len(), 1);
+        // What another server started is no job of this scanner.
+        let script = r#"on("masscan.*", |e| { tool("other", "cancel", #{ job: "x" }); });"#;
+        assert_eq!(react(script, true).0.len(), 1);
     }
 }

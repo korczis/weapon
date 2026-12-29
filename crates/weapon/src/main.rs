@@ -105,11 +105,13 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         after: u64,
     },
-    /// Follow a scan and run Rhai handlers on its events.
+    /// Follow the scans of a scanner, or one of them, and run Rhai handlers on their events.
     React {
         script: PathBuf,
+        /// Follow this job to its end. Without it, every job that is open or starts later, until
+        /// interrupted.
         #[arg(long)]
-        job: String,
+        job: Option<String>,
         /// The scanner; left out, it is the only one of the configuration.
         #[arg(long)]
         remote: Option<String>,
@@ -196,13 +198,34 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
     Ok(())
 }
 
-/// Print each firing as a line of JSON while the job runs.
-fn react(cfg: &Config, script: &str, remote: &str, job: &str, live: bool) -> anyhow::Result<()> {
+/// Print each firing as a line of JSON while the job runs, or while any job does.
+fn react(
+    cfg: &Config,
+    script: &str,
+    remote: &str,
+    job: Option<&str>,
+    live: bool,
+) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
     let started = Instant::now();
+    let Some(job) = job else {
+        let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
+        loop {
+            let step = watch.step(&mut *hub.borrow_mut());
+            let step = step.map_err(anyhow::Error::msg)?;
+            for event in step.events {
+                let firings = reactor.dispatch(event, started.elapsed().as_millis() as u64);
+                watch.caused(&firings);
+                for firing in firings {
+                    println!("{}", json!(firing));
+                }
+            }
+            std::thread::sleep(step.pause);
+        }
+    };
     let read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
     jobs::follow(remote, job, read, |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
@@ -332,7 +355,7 @@ async fn main() -> anyhow::Result<()> {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
             };
-            tokio::task::block_in_place(|| react(&cfg, &script, remote, &job, live))?;
+            tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
         }
         Command::Arsenal { what } => match what {
             Arsenal::Tools => print!("{}", weapon_arsenal::catalog::table()),

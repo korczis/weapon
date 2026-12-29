@@ -92,7 +92,8 @@ flowchart LR
 ```
 
 One core (`weapon-core`), two front-ends and a Rhai layer (`weapon`). Adding a
-new front-end or a new discovery source does not touch the others.
+new front-end or a new discovery source does not touch the others. How the parts join, and
+what stands between a request and its effect: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
 
