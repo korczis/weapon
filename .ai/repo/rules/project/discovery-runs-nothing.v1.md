@@ -7,6 +7,7 @@ description: No file of the examined tree is executed or loaded by discovery; a 
 statement: Never execute, load or open as code anything from the root or the modules folder during discovery; load a native plugin only from an absolute plugins_dir that the operator configured and that lies outside both, with links followed; and never pass a recipe more arguments than its header takes.
 status: active
 class: blocking
+depends_on: []
 tags: [discovery, plugins, security]
 ---
 
