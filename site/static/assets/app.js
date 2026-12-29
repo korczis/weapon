@@ -262,8 +262,9 @@
       });
       return this.drawing;
     },
+    // From the direction on the screen: until the first flip the drawing chooses its own.
     flip() {
-      this.dir = this.dir === 'DOWN' ? 'RIGHT' : 'DOWN';
+      this.dir = (this.dir || this.$refs.box._dir) === 'DOWN' ? 'RIGHT' : 'DOWN';
       this.draw();
     },
     maximize() {
