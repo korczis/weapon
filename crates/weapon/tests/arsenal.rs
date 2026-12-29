@@ -18,6 +18,7 @@ impl Desk {
         let dir = std::env::temp_dir().join(format!("weapon-run-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("bin")).unwrap();
+        std::fs::create_dir(dir.join("tmp")).unwrap();
         let at = dir.display();
         let write = |file: &str, text: String| std::fs::write(dir.join(file), text).unwrap();
         write(
@@ -53,6 +54,8 @@ impl Desk {
         command.args(["arsenal", "run", "nmap", "192.0.2.0/28", "--ports", "80"]);
         command.args(["--rate", "10", "--seconds", &seconds.to_string()]);
         command.env("PATH", format!("{}/bin:/usr/bin:/bin", self.0.display()));
+        // The home of the program, which a guard that is killed leaves behind, goes with the desk.
+        command.env("TMPDIR", self.0.join("tmp"));
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
         command
     }
@@ -112,7 +115,7 @@ fn until(what: &str, done: impl Fn() -> bool) {
     let started = Instant::now();
     while !done() {
         assert!(
-            started.elapsed() < Duration::from_secs(8),
+            started.elapsed() < Duration::from_secs(30),
             "waited for {what}"
         );
         std::thread::sleep(Duration::from_millis(20));
@@ -122,7 +125,7 @@ fn until(what: &str, done: impl Fn() -> bool) {
 /// Wait for weapon, but not for ever.
 fn ends(weapon: &mut Child) -> std::process::ExitStatus {
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(20) {
+    while started.elapsed() < Duration::from_secs(40) {
         if let Some(status) = weapon.try_wait().unwrap() {
             return status;
         }
@@ -137,8 +140,11 @@ fn signal(name: &str, pid: &str) -> bool {
     kill.unwrap().status.success()
 }
 
+/// Dead, or waiting for a parent to notice: in a container that can take for ever.
 fn dies(pid: &str) {
-    until("the program to die", || !signal("-0", pid));
+    let state = || Command::new("ps").args(["-o", "stat=", "-p", pid]).output();
+    let gone = |state: Vec<u8>| state.is_empty() || state.trim_ascii().starts_with(b"Z");
+    until("the program to die", || gone(state().unwrap().stdout));
 }
 
 /// A program with a child, both of which would go on for a minute.
@@ -160,18 +166,26 @@ fn whatever_ends_weapon_ends_the_program() {
     }
 }
 
+/// The limit leaves a slow machine the time to start the script.
+fn the_limit_holds_after(name: &str) {
+    let desk = Desk::new(&format!("still{name}"), LONG);
+    let mut weapon = desk.start(10);
+    let pid = desk.number("pid");
+    assert!(signal(name, &weapon.id().to_string()));
+    dies(&pid);
+    assert!(desk.end().to_string().contains("time is over"));
+    assert!(signal("-CONT", &weapon.id().to_string()));
+    assert_eq!(ends(&mut weapon).code(), Some(1));
+}
+
 #[test]
-fn the_limit_holds_while_weapon_stands_still() {
-    for name in ["-TSTP", "-STOP"] {
-        let desk = Desk::new(&format!("still{name}"), LONG);
-        let mut weapon = desk.start(3);
-        let pid = desk.number("pid");
-        assert!(signal(name, &weapon.id().to_string()));
-        dies(&pid);
-        assert!(desk.end().to_string().contains("time is over"));
-        assert!(signal("-CONT", &weapon.id().to_string()));
-        assert_eq!(ends(&mut weapon).code(), Some(1));
-    }
+fn the_limit_holds_while_weapon_is_suspended() {
+    the_limit_holds_after("-TSTP");
+}
+
+#[test]
+fn the_limit_holds_while_weapon_is_stopped() {
+    the_limit_holds_after("-STOP");
 }
 
 #[test]
@@ -190,7 +204,11 @@ fn a_stalled_reader_costs_no_time_and_little_memory() {
     }
     dies(&pid);
     assert!(desk.end().to_string().contains("time is over"));
-    std::io::copy(&mut weapon.stdout.take().unwrap(), &mut std::io::sink()).unwrap();
+    // The reader comes back long after the end, and still gets all of it.
+    std::thread::sleep(Duration::from_secs(2));
+    let out = BufReader::new(weapon.stdout.take().unwrap());
+    let last = out.lines().last().unwrap().unwrap();
+    assert!(last.contains("time is over"), "{last}");
     assert_eq!(ends(&mut weapon).code(), Some(1));
 }
 
@@ -306,12 +324,10 @@ fn a_run_is_told_and_logged_whole() {
 fn a_flood_of_elements_does_not_hold_the_clock() {
     let script = "while :; do printf '<port </port>%.0s' $(/usr/bin/seq 1 80000); done";
     let desk = Desk::new("flood", script);
-    let (events, _) = desk.told(2);
+    desk.told(2);
     let took = desk.seconds();
     assert!((2.0..4.0).contains(&took), "{took}");
-    assert!(events.last().unwrap()["why"]
-        .to_string()
-        .contains("time is over"));
+    assert!(desk.end().to_string().contains("time is over"));
 }
 
 /// The process that `weapon` started to guard the program.
@@ -333,11 +349,11 @@ fn a_guard_that_is_killed_or_told_to_stop_leaves_nothing() {
     assert_eq!(ends(&mut weapon).code(), Some(1));
     dies(&pid);
     dies(&child);
-    assert_eq!(desk.end()["killed"], true);
+    assert!(desk.end().to_string().contains("no program is left"));
 
     // It does not stand still when it is asked to, so its clock goes on.
     let desk = Desk::new("guard-stop", LONG);
-    let mut weapon = desk.start(3);
+    let mut weapon = desk.start(10);
     let pid = desk.number("pid");
     assert!(signal("-TSTP", &guard(&weapon)));
     assert_eq!(ends(&mut weapon).code(), Some(1));
@@ -361,9 +377,9 @@ fn a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures() {
     let desk = Desk::new("cannot", "");
     std::fs::write(desk.0.join("bin/nmap"), "#!/nowhere/sh\n").unwrap();
     let (events, code) = desk.told(30);
-    assert_eq!((events.len(), code), (1, Some(1)));
-    assert!(events[0]["why"].to_string().contains("bin/nmap: "));
-    assert_eq!(desk.end()["event"], "failed");
+    assert!(events[1]["text"].to_string().contains("bin/nmap"));
+    assert!(code != Some(0) && events.last().unwrap()["code"] == code.unwrap());
+    assert_eq!(desk.end()["code"], code.unwrap());
 
     let desk = Desk::new("unlogged", "echo ran > $D/ran");
     std::fs::create_dir(desk.0.join("audit.jsonl")).unwrap();
@@ -411,4 +427,146 @@ fn without_a_place_for_its_home_nothing_starts() {
         .unwrap()
         .contains("not started"));
     assert!(!desk.0.join("ran").exists());
+}
+
+/// Short lines grow when they are told, so the program ends long before its last line is read.
+const SHORT_LINES: &str = "/usr/bin/yes | /usr/bin/head -n 20000";
+
+#[test]
+fn a_guard_that_is_killed_while_nobody_reads_leaves_nothing() {
+    let script = format!("{SHORT_LINES}; echo $$ > $D/pid; exec sleep 60");
+    let desk = Desk::new("unread", &script);
+    let mut weapon = desk.start(30);
+    let pid = desk.number("pid");
+    assert!(signal("-KILL", &guard(&weapon)));
+    dies(&pid);
+    assert!(desk.end()["why"].to_string().contains("guard"));
+    assert!(signal("-TERM", &weapon.id().to_string()));
+    assert_eq!(ends(&mut weapon).code(), Some(1));
+}
+
+#[test]
+fn a_run_has_one_end() {
+    let desk = Desk::new("one-end", SHORT_LINES);
+    let mut weapon = desk.start(60);
+    assert_eq!(desk.end()["code"], 0);
+    assert!(signal("-KILL", &guard(&weapon)));
+    let out = BufReader::new(weapon.stdout.take().unwrap());
+    let last = out.lines().last().unwrap().unwrap();
+    let last: Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(last, serde_json::json!({ "event": "exited", "code": 0 }));
+    assert_eq!(ends(&mut weapon).code(), Some(0));
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    assert_eq!(log.matches("arsenal.end").count(), 1, "{log}");
+}
+
+#[test]
+fn a_guard_that_stands_still_does_not_hold_up_a_signal() {
+    let desk = Desk::new("guard-still", LONG);
+    let mut weapon = desk.start(60);
+    let (pid, child) = (desk.number("pid"), desk.number("child"));
+    assert!(signal("-STOP", &guard(&weapon)));
+    assert!(signal("-INT", &weapon.id().to_string()));
+    assert_eq!(ends(&mut weapon).code(), Some(1));
+    dies(&pid);
+    dies(&child);
+    desk.end();
+}
+
+#[test]
+fn a_guard_killed_at_any_moment_leaves_nothing() {
+    for pause in 0..12 {
+        let desk = Desk::new(&format!("early-{pause}"), LONG);
+        let mut weapon = desk.start(30);
+        let log = desk.0.join("audit.jsonl");
+        until("the start in the log", || log.exists());
+        std::thread::sleep(Duration::from_millis(pause));
+        assert!(signal("-KILL", &guard(&weapon)));
+        assert_eq!(ends(&mut weapon).code(), Some(1));
+        desk.end();
+        // Whatever was started has written its number by now, or never will.
+        std::thread::sleep(Duration::from_millis(300));
+        let pid = std::fs::read_to_string(desk.0.join("pid")).unwrap_or_default();
+        if !pid.is_empty() {
+            dies(pid.trim());
+        }
+    }
+}
+
+#[test]
+fn a_program_waits_until_the_first_process_knows_its_group() {
+    let desk = Desk::new("gate", "echo $$ > $D/pid; exec sleep 60");
+    let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+    let command = desk.command(30);
+    let arguments: Vec<_> = command.get_args().map(|a| a.to_owned()).collect();
+    let mut direct = Command::new(env!("CARGO_BIN_EXE_weapon"));
+    direct.arg("--guarded").args(arguments);
+    let given = command.get_envs().filter_map(|(n, v)| Some((n, v?)));
+    direct.envs(given).stdout(Stdio::null());
+    let mut guard = direct
+        .stdin(std::os::fd::OwnedFd::from(theirs))
+        .spawn()
+        .unwrap();
+    drop((command, direct));
+    let mut told = String::new();
+    BufReader::new(ours).read_line(&mut told).unwrap();
+    let group = told.trim().strip_prefix("group ").unwrap().to_string();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(!desk.0.join("pid").exists());
+    assert!(signal("-KILL", &guard.id().to_string()));
+    ends(&mut guard);
+    dies(&group);
+    assert!(!desk.0.join("pid").exists());
+}
+
+#[test]
+fn a_terminal_that_stops_writers_in_the_background_gets_the_refusal() {
+    let desk = Desk::new("tostop", "echo ran > $D/ran");
+    let (at, weapon) = (desk.0.display(), env!("CARGO_BIN_EXE_weapon"));
+    let script = format!(
+        "stty tostop\nPATH={at}/bin:/usr/bin:/bin TMPDIR={at}/tmp {weapon} --config \
+         {at}/weapon.toml arsenal run nmap 198.51.100.1 --ports 80 --rate 10 --seconds 5\n\
+         echo \"exit $?\"\n"
+    );
+    std::fs::write(desk.0.join("in.sh"), script).unwrap();
+    let mut terminal = Command::new("script");
+    let run = format!("sh {at}/in.sh");
+    match cfg!(target_os = "linux") {
+        true => terminal.args(["-q", "-c", &run, "/dev/null"]),
+        false => terminal.args(["-q", "/dev/null", "sh", &format!("{at}/in.sh")]),
+    };
+    terminal.stdin(Stdio::null()).stdout(Stdio::piped());
+    let mut terminal = terminal.spawn().unwrap();
+    let mut out = terminal.stdout.take().unwrap();
+    ends(&mut terminal);
+    let mut told = String::new();
+    std::io::Read::read_to_string(&mut out, &mut told).unwrap();
+    assert!(
+        told.contains("outside") || told.contains("engagement"),
+        "{told}"
+    );
+    assert!(told.contains("exit 1"), "{told}");
+}
+
+#[test]
+fn a_relative_folder_for_temporary_files_is_understood() {
+    let desk = Desk::new(
+        "reltmp",
+        "echo \"$HOME\" > $D/home; echo \"$TMPDIR\" > $D/told",
+    );
+    let mut command = desk.command(30);
+    assert!(command
+        .env("TMPDIR", "tmp")
+        .current_dir(&desk.0)
+        .status()
+        .unwrap()
+        .success());
+    let tmp = desk.0.join("tmp").canonicalize().unwrap();
+    for file in ["home", "told"] {
+        let told = desk.number(file);
+        let told = Path::new(&told);
+        assert!(told.is_absolute(), "{told:?}");
+    }
+    assert_eq!(Path::new(&desk.number("told")).canonicalize().unwrap(), tmp);
+    assert_eq!(std::fs::read_dir(tmp).unwrap().count(), 0);
 }

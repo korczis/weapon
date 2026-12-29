@@ -27,7 +27,9 @@ programs whose ports and rate nobody bounded.
 - An active program takes addresses and no names, until an engagement can name hosts.
 - A program gets the environment of `surroundings.rs` and an empty home. Adding a variable to it needs a
   reason why no program reads options, targets or secrets from it.
-- The guard kills the group of the program at its limit, after its end and when the pipe to it closes.
+- The guard kills the group of the program at its limit, after its end and when the wire from the
+  first process closes; the first process does it when the guard is killed or does not answer. The program
+  starts only after both know its group.
   Nothing that reads, parses or writes runs in the thread that decides this.
 - That a new active program holds its limits, and that no file or variable adds to them, is tried on the
   loopback address before it is added, and `docs/arsenal.md` says with which version.

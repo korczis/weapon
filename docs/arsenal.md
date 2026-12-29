@@ -29,8 +29,10 @@ The table is derived from `TOOLS` in
 [`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), and a test refuses this page when it differs.
 
 - **Passive** programs ask registries, web archives or a name server, and those learn what was
-  asked. A name server on this machine that resolves by itself does ask the name servers of the
-  target.
+  asked. The target may be asked too, in two cases: a name server on this machine that resolves by itself
+  asks the name servers of the target, and `whois` follows a registry's referral to the server that has
+  the record, which the holder of the addresses can run. The second follows from how whois works; it was
+  not tried.
 - **Active** programs send packets to the target.
 
 ## What a run needs
@@ -64,7 +66,8 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 A program reads more than its command line: `NMAP_ARGS` in the environment adds targets and options to
 nmap, and a configuration file can do the same. So it starts with
 
-- `PATH` without its relative entries, `LANG`, `LC_*` and `TMPDIR`, and no other variable of yours;
+- `PATH` without its relative entries, `LANG`, `LC_*` and `TMPDIR`, and no other variable of yours (`/bin/sh`,
+  which holds the program back until it may start, adds `PWD`, `SHLVL` and `_`);
 - an empty folder as its home, its configuration folder and its working directory, which is removed
   after the run.
 
@@ -74,7 +77,8 @@ gau ask only the sources that need no key. A proxy set in the environment is not
 weapon takes the first program of that name in an absolute folder of `PATH`. It refuses one that runs
 as another user (setuid or setgid), since it could not stop it. It does not check what the program is.
 nmap finds the home of the account without `HOME` and may read its tables of names in `~/.nmap`; they
-name ports in the output.
+name ports in the output. A file that was open in the shell without close-on-exec stays open for the program
+too, as for any other command.
 
 ## Who stops it
 
@@ -83,19 +87,26 @@ again as the guard, which judges the run, owns the process group of the program 
 
 - when the time is over, also while nobody reads the output,
 - when the program ends, since its children may go on,
-- when the first process ends or gets HUP, INT, QUIT, USR1, USR2, PIPE or TERM. It holds a pipe to the
-  guard, which closes with it, so this covers SIGKILL too.
+- when the first process ends or gets HUP, INT, QUIT, USR1, USR2, PIPE or TERM. A socket between the two
+  closes with it, so this covers SIGKILL too.
 
 A first process that is suspended, with Ctrl-Z or SIGSTOP, changes nothing for the guard: the limit
-holds. When the guard alone is killed, the first process kills the program, and the empty home folder stays
-in the temporary folder.
+holds. The first process stands in for the guard: when that is killed, or does not answer within three
+seconds of a signal, the first process kills it and the program. The program starts only after the first
+process knows its group, so this holds from the first moment. The empty home folder of a killed guard
+stays in the temporary folder.
+
+The end is told last and is in the log before that. A slow reader still gets it, and all output of the
+program before it, up to what the program could write. Only after a signal weapon gives the reader one
+second and then leaves; what was not read by then is lost, and the log has the end.
 
 **What gets away:**
 
 - A process that starts a session of its own (`setsid`) leaves the group. Nothing stops it. Whether
   one of the programs above does it was not examined.
 - When both processes of weapon are killed with SIGKILL at the same moment, as by `killall -KILL weapon`,
-  the program goes on. A guard that is stopped with SIGSTOP does not count the time.
+  the program goes on.
+- A guard that is stopped with SIGSTOP does not count the time. Ctrl-C still ends the run.
 - A program that weapon failed to kill is named in the end of the run.
 
 The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not

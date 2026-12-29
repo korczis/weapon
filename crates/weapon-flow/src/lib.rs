@@ -3,10 +3,14 @@
 //! Two processes of weapon take part, so that the end of one does not leave a scanner alone:
 //!
 //! - [`follow`] is the one a person started. It starts weapon again with the same arguments as
-//!   the guard, passes the guard's output on, and tells it to stop when a signal comes.
-//! - [`guard`] judged the run itself, so starting it by hand opens no other way in. It owns the
+//!   the guard, passes the guard's output on, and tells it to stop when a signal comes. When the
+//!   guard is killed or does not answer, it kills the program.
+//! - [`guard`] judges the run itself, so starting it by hand opens no other way in. It owns the
 //!   process group of the program, and kills it when the program ends, when its time is over and
-//!   when the pipe from the first process closes, whatever closed it.
+//!   when the wire from the first process closes, whatever closed it.
+//!
+//! The wire is a socket of its own between the two. The program waits until the first process has
+//! confirmed on it that it knows the group, so there is no moment with nobody to kill it.
 //!
 //! In both, reading and writing have threads of their own. A full pipe or a slow parser holds up
 //! the output and never the end.
@@ -20,6 +24,7 @@ use std::process::Child;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 
+use rustix::io::Errno;
 use rustix::process::{waitid, Pid, WaitId, WaitIdOptions};
 use serde::Serialize;
 use tokio::signal::unix::{signal, SignalKind};
@@ -70,22 +75,35 @@ enum Word {
     Ended,
     /// All output is passed on.
     Told,
-    /// The process group of the program.
-    Group(Pid),
+    /// From the first process: it knows the group, so the program may start.
+    Go,
+    /// From the guard: the process group of the program.
+    Group(Option<Pid>),
+    /// From the guard: the group is killed. Its number may soon belong to somebody else.
+    Killed,
+    /// From the guard: the end of the run, which is in the log.
+    End(serde_json::Value),
+    /// The guard says no more.
+    HungUp,
 }
 
-/// Print one event. JSON escapes the control characters up to U+001F only, and a terminal
-/// obeys some of the others too.
+/// Print one event.
 fn tell(event: &BoxEvent) -> io::Result<()> {
+    pass_on(line(&serde_json::to_string(event)?).as_bytes())
+}
+
+/// A line of JSON. JSON escapes the control characters up to U+001F only, and a terminal obeys
+/// some of the others too.
+fn line(json: &str) -> String {
     let mut line = String::new();
-    for c in serde_json::to_string(event)?.chars() {
+    for c in json.chars() {
         match c {
             '\u{7f}'..='\u{9f}' => line.push_str(&format!("\\u{:04x}", c as u32)),
             _ => line.push(c),
         }
     }
     line.push('\n');
-    pass_on(line.as_bytes())
+    line
 }
 
 fn pass_on(line: &[u8]) -> io::Result<()> {
@@ -93,6 +111,17 @@ fn pass_on(line: &[u8]) -> io::Result<()> {
     out.write_all(line)?;
     out.flush()
 }
+
+/// Why a program may still run after its group was killed. A group that had nobody left to kill is
+/// no trouble: macOS says "not permitted" for it as long as its first process is not reaped, so it
+/// is asked `again`.
+fn trouble(killed: Result<(), Errno>, group: Pid, again: Asked) -> Option<String> {
+    let why = killed.err()?;
+    (again(group) != Err(Errno::SRCH))
+        .then(|| format!("it may still run, killing it failed: {why}"))
+}
+
+type Asked = fn(Pid) -> Result<(), Errno>;
 
 /// Do something in a thread. Unlike `std::thread::spawn` it is no panic when there is none.
 fn apart(work: impl FnOnce() + Send + 'static) -> io::Result<()> {
@@ -132,18 +161,28 @@ fn hear_end(child: &Child, to: Sender<Word>) -> io::Result<()> {
     })
 }
 
-/// Wait until all output is passed on. A reader may take its time, but not once the run was
-/// told to stop.
-fn settle(inbox: &Receiver<Word>, mut stopped: bool) {
-    loop {
-        let word = match stopped {
-            true => inbox.recv_timeout(LAST_WORDS).ok(),
-            false => inbox.recv().ok(),
+/// What is left of the output once a run is over.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Rest {
+    /// Nothing.
+    Done,
+    /// Something, and somebody asked for the end.
+    Hurry,
+    /// Something, and the reader may take its time.
+    Slow,
+}
+
+/// Wait until all output is passed on.
+fn settle(inbox: &Receiver<Word>, mut rest: Rest) {
+    while rest != Rest::Done {
+        let word = match rest {
+            Rest::Hurry => inbox.recv_timeout(LAST_WORDS).ok(),
+            _ => inbox.recv().ok(),
         };
-        match word {
-            Some(Word::Stop(_)) if !stopped => stopped = true,
-            Some(Word::Ended | Word::Group(_)) => {}
-            _ => return,
-        }
+        rest = match word {
+            Some(Word::Told) | None => Rest::Done,
+            Some(Word::Stop(_)) => Rest::Hurry,
+            _ => rest,
+        };
     }
 }

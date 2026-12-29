@@ -21,6 +21,8 @@ pub fn passed(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<(Stri
     let kept = all.filter(|(name, _)| known(name));
     kept.map(|(name, value)| match &*name {
         "PATH" => (name, absolute(&value)),
+        // The program does not work in the folder weapon was started in.
+        "TMPDIR" => (name, whole(value)),
         _ => (name, value),
     })
     .collect()
@@ -32,10 +34,16 @@ fn absolute(path: &str) -> String {
     entries.join(":")
 }
 
-/// The program `PATH` finds under this name.
+fn whole(path: String) -> String {
+    let whole = std::path::absolute(&path);
+    whole.map_or(path, |whole| whole.display().to_string())
+}
+
+/// The program `PATH` finds under this name, in an absolute folder only.
 pub fn find(program: &str, env: &[(String, String)]) -> Result<String, String> {
     let path = env.iter().find(|(name, _)| name == "PATH");
     let entries = path.map_or("", |(_, value)| value).split(':');
+    let entries = entries.filter(|e| e.starts_with('/'));
     for file in entries.map(|e| Path::new(e).join(program)) {
         let Ok(about) = std::fs::metadata(&file) else {
             continue;
@@ -98,7 +106,14 @@ mod tests {
                 Err(why) => assert!(!wanted.is_empty() && why.contains(wanted), "{why}"),
             }
         }
-        assert!(find("tool", &[]).is_err());
+        // An empty entry is the folder this test runs in, and there this name is a program.
+        let here = "../../scripts/coverage.sh";
+        assert!(Path::new(here).is_file());
+        for path in ["", ".", "src:"] {
+            let env = [("PATH".to_string(), path.to_string())];
+            assert!(find(here, &env).is_err(), "{path}");
+        }
+        assert!(find(here, &[]).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

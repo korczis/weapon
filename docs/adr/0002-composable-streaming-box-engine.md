@@ -49,10 +49,11 @@ the next, with Rhai handlers on the events and a visual editor.
    scope was added, so `lean/Weapon/Egress.lean` stays the model of it.
 3. **The run has a process of its own.** weapon starts itself again as the guard, which owns the
    program and its limit. A run inside the first process ended without its program when a signal
-   killed weapon, and lasted without a limit when one suspended it. The guard hears of the end of the
-   first process from a pipe. In it, reading, parsing and writing have threads apart from the one that
-   counts the time, so a stalled reader or a long line does not lengthen a scan. The programs get no
-   configuration of the user ([`docs/arsenal.md`](../arsenal.md)).
+   killed weapon, and lasted without a limit when one suspended it. Each of the
+   two hears from a socket when the other ends, and the program waits behind a gate until both know its
+   process group. Reading, parsing and writing have threads apart from the one that counts the time, so a
+   stalled reader or a long line does not lengthen a scan. The programs get no configuration of the user
+   ([`docs/arsenal.md`](../arsenal.md)).
 4. **Weapon cuts the target.** Excluded addresses are taken out and the rest is told in networks, so
    no program has to understand exclusions or ranges.
 
@@ -61,7 +62,8 @@ the next, with Rhai handlers on the events and a visual editor.
 - The draft had its own engagement file with domains, given on the command line. There is one
   engagement, and the configuration names it.
 - The draft had a seam for spawning and exempted the real one from coverage. The tests start
-  the built weapon with a shell script as its nmap, so nothing is exempt.
+  the built weapon with a shell script as its nmap, so the crates have
+  no exemption. The few lines that join them to the command line stand in `main.rs`, which is exempt.
 - httpx, nuclei, katana, nikto and naabu were in the catalog. An engagement cannot bound them
   ([`docs/arsenal.md`](../arsenal.md)).
 

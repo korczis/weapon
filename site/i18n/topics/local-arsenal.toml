@@ -13,12 +13,12 @@ id = "kinds"
 title = { en = "Two kinds of program", cs = "Dva druhy programů" }
 [sections.text]
 en = '''
-**Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target gets no packet from them, with one exception: a name server on your own machine that resolves by itself asks the target’s name servers. Passive does not mean unseen, because whoever is asked learns the question.
+**Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target’s name servers. And `whois` follows a registry’s referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen, because whoever is asked learns the question.
 
 **Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration. Finding which services answer is a technique that attackers use as well [@t1046], so it needs permission.
 '''
 cs = '''
-**Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl od nich nedostane žádný paket, s jednou výjimkou: jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
+**Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
 
 **Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání. Zjišťování, které služby odpovídají, používají i útočníci [@t1046], a proto k němu patří povolení.
 '''

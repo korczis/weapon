@@ -28,7 +28,7 @@ wasmi = { version = "2.0.6", default-features = false, features = ["std", "stabl
 sha2 = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "net", "signal", "sync", "time", "process"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "net", "signal", "sync", "time"] }
 axum = { version = "0.7", features = ["ws"] }
 clap = { version = "4", features = ["derive", "env"] }
 
