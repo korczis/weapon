@@ -47,7 +47,13 @@ pub fn prepare(cfg: &mut Config) -> anyhow::Result<Option<PathBuf>> {
 /// through: a link would lead the token elsewhere.
 fn keep(path: &Path, token: &str) -> std::io::Result<()> {
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
-    std::fs::create_dir_all(folder.unwrap_or(Path::new(".")))?;
+    let folder = folder.unwrap_or(Path::new("."));
+    // A relative folder lies in the examined tree, which may have put a link there.
+    if folder.is_relative() && folder.ancestors().any(Path::is_symlink) {
+        let why = "the folder of the audit log is a link; name another in `audit_log`";
+        return Err(std::io::Error::other(why));
+    }
+    std::fs::create_dir_all(folder)?;
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
         _ => {}
@@ -59,9 +65,39 @@ fn keep(path: &Path, token: &str) -> std::io::Result<()> {
     how.open(path)?.write_all(token.as_bytes())
 }
 
+/// What `serve` says about the token it made. The address with the token goes to a terminal
+/// only: an output kept in a file would keep the token too.
+pub fn told(addr: &str, path: &Path, token: &str, terminal: bool) -> String {
+    let file = format!("local token: {}", path.display());
+    if !terminal {
+        return file;
+    }
+    // The part after `#` stays in the browser: it is sent to no server and to no log.
+    format!("{file}\neditor: http://{addr}/editor#local={token}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_token_itself_is_shown_on_a_terminal_only() {
+        let told = |terminal| told("h:1", Path::new("p/local-token"), "s3", terminal);
+        assert_eq!(told(false), "local token: p/local-token");
+        assert!(told(true).ends_with("\neditor: http://h:1/editor#local=s3"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_in_the_tree_gets_no_token() {
+        let to = std::env::temp_dir();
+        let link = std::path::PathBuf::from(format!("linked-{}", std::process::id()));
+        std::os::unix::fs::symlink(&to, &link).unwrap();
+        let kept = keep(&link.join("local-token"), "t");
+        std::fs::remove_file(&link).unwrap();
+        assert!(kept.unwrap_err().to_string().contains("is a link"));
+        assert!(!to.join("local-token").exists());
+    }
 
     #[test]
     fn only_the_whole_token_is_the_same() {

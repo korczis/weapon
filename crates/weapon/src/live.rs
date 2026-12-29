@@ -168,7 +168,10 @@ impl Session {
                 self.stop();
                 Ok(Value::Null)
             }
-            "files" => Ok(json!({ "type": "files", "names": self.files() })),
+            "files" => {
+                self.state.may_look("files", "live")?;
+                Ok(json!({ "type": "files", "names": self.files() }))
+            }
             "open" => {
                 self.state.may_look("open", "live")?;
                 let name = text("name");
@@ -367,10 +370,8 @@ mod tests {
             (&hello["capabilities"], &hello["files"]),
             (&json!([]), &json!([]))
         );
-        assert_eq!(
-            ask(&mut c, json!({ "type": "files", "id": 1 })).await["names"],
-            json!([])
-        );
+        let files = ask(&mut c, json!({ "type": "files", "id": 1 })).await;
+        assert_eq!(files["message"], "introspect mode is disabled");
         let said = ask(
             &mut c,
             json!({ "type": "open", "id": 2, "name": "plan.rhai" }),

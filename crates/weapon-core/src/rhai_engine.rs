@@ -252,7 +252,7 @@ pub fn run(
     });
 
     let exec_allowed = cfg.exec_allowed();
-    let root = cfg.root.clone();
+    let (root, hidden) = (cfg.root.clone(), cfg.secrets());
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
         h.goes_on()?;
@@ -262,7 +262,7 @@ pub fn run(
             return Err(h.refuse("rhai.sh", detail, why));
         }
         h.call("rhai.sh", detail, "sh", &[command.into()], || {
-            Ok(execute_raw(command, &root)?)
+            Ok(execute_raw(command, &root, &hidden)?)
         })
     });
 

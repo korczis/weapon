@@ -42,8 +42,9 @@ line.
 - `crates/weapon/src/door.rs` answers 401 to every request other than GET and HEAD without
   `Authorization: Bearer <token>`. On `/live` the frames `run` and `save` carry the field `local`.
   `crates/weapon/src/token.rs` makes the token and writes it with mode 0600 beside the audit log;
-  `WEAPON_LOCAL_TOKEN` sets it instead. The start prints the path of that file and an address of the
-  editor that holds the token after `#`, which a browser does not send to a server.
+  `WEAPON_LOCAL_TOKEN` sets it instead. The start prints the path of that file and, on a terminal
+  only, an address of the editor that holds the token after `#`, which a browser does not send to
+  a server. A program that weapon starts does not get the tokens in its environment.
 - `Registry::permitted` refuses a `high` capability on every surface without `modes.elevated`.
 - Limits: a read needs no token, a process of the same user can read the file, and recipes and
   scripts are all `medium`, whatever they do.

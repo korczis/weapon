@@ -176,6 +176,11 @@ async fn main() -> anyhow::Result<()> {
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
+    if let Command::Invoke { .. } | Command::Rhai { check: false, .. } = &cli.command {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse("run", "cli", json!({}), why);
+        cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
+    }
+
     match cli.command {
         Command::Discover => {
             let reg = Registry::discover(&cfg);

@@ -40,12 +40,18 @@ impl AppState {
         }
     }
 
-    /// Log a request turned down at the door, unless a flood of them is only counted.
-    pub fn turn_away(&self, asked: &str, why: &str) {
-        let minute = self.began.elapsed().as_secs() / 60;
+    /// Turn down a caller that has shown no token, and give back why. A flood of them is only
+    /// counted.
+    pub fn turn_away(&self, asked: &str, caller: &str, why: &str) -> String {
+        self.turn_away_in(self.began.elapsed().as_secs() / 60, asked, caller, why)
+    }
+
+    fn turn_away_in(&self, minute: u64, asked: &str, caller: &str, why: &str) -> String {
         let noted = self.knocks.lock().map_or(Some(0), |mut k| k.note(minute));
-        if let Some(left_out) = noted {
-            self.refuse(asked, "http", json!({ "not_logged_before": left_out }), why);
+        match noted {
+            Some(0) => self.refuse(asked, caller, json!({}), why),
+            Some(n) => self.refuse(asked, caller, json!({ "not_logged_before": n }), why),
+            None => why.into(),
         }
     }
 
@@ -64,19 +70,17 @@ impl AppState {
         if token::same(shown, &self.cfg.local_token) {
             return Ok(());
         }
-        Err(self.refuse(asked, caller, json!({}), token::NEEDED))
+        Err(self.turn_away(asked, caller, token::NEEDED))
     }
 
     pub fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
         let looked = self.cfg.may_look();
-        looked.map_err(|why| self.refuse(asked, caller, json!({}), &why))
+        looked.map_err(|why| self.turn_away(asked, caller, &why))
     }
 
     fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
-        if self.cfg.modes.orchestrate {
-            return Ok(());
-        }
-        Err(self.refuse(asked, caller, detail, "orchestrate mode is disabled"))
+        let ran = self.cfg.may_run();
+        ran.map_err(|why| self.refuse(asked, caller, detail, &why))
     }
 
     /// Re-run discovery for a caller, who learns the new count.
@@ -253,8 +257,8 @@ impl AppState {
             return Err(self.refuse("exec", caller, detail, "invalid or missing exec token"));
         }
         self.audit.write("exec", caller, detail).map_err(message)?;
-        let root = self.cfg.root.clone();
-        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root))
+        let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
+        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root, &hidden))
             .await
             .map_err(message)?
             .map_err(message)?;
@@ -413,6 +417,27 @@ pub(crate) mod tests {
         let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
+    }
+
+    #[test]
+    fn a_flood_of_strangers_leaves_a_line_with_its_count() {
+        let mut cfg = Config::default();
+        let name = format!("weapon-flood-{}.jsonl", std::process::id());
+        cfg.audit_log = std::env::temp_dir().join(name);
+        cfg.root = std::env::temp_dir().join("weapon-flood-none");
+        let _ = std::fs::remove_file(&cfg.audit_log);
+        let s = AppState::new(cfg);
+        for minute in [1; 70].into_iter().chain([2]) {
+            assert_eq!(s.turn_away_in(minute, "run", "live", "no"), "no");
+        }
+        let log = std::fs::read_to_string(&s.cfg.audit_log).unwrap();
+        std::fs::remove_file(&s.cfg.audit_log).unwrap();
+        assert_eq!(log.lines().count(), 61);
+        assert!(log
+            .lines()
+            .last()
+            .unwrap()
+            .contains(r#""not_logged_before":10"#));
     }
 
     #[tokio::test]

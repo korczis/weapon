@@ -296,6 +296,21 @@ impl Config {
         open.ok_or_else(|| "introspect mode is disabled".into())
     }
 
+    /// Refuses a caller that wants to run something while `modes.orchestrate` is off.
+    pub fn may_run(&self) -> Result<(), String> {
+        let open = self.modes.orchestrate.then_some(());
+        open.ok_or_else(|| "orchestrate mode is disabled".into())
+    }
+
+    /// The variables that hold weapon's own secrets. No program it starts gets them.
+    pub fn secrets(&self) -> Vec<String> {
+        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
+        let remote = self.federation.iter().map(|r| r.token_env.clone());
+        own.into_iter()
+            .chain(remote.filter(|name| !name.is_empty()))
+            .collect()
+    }
+
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
         self.modes.exec && !self.exec_token.is_empty()

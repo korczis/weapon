@@ -143,13 +143,19 @@ impl Remote {
         };
         remote.handshake()?;
         remote.load_tools()?;
-        if !cfg.contract.is_empty() && !cfg.contract.eq_ignore_ascii_case(&remote.contract) {
-            return Err(format!(
-                "{}: its tools are {}, the configuration names another contract",
-                cfg.name, remote.contract
-            ));
-        }
         Ok(remote)
+    }
+
+    /// Refuses a server whose tools are not those the configuration names.
+    fn pinned(&self) -> Result<(), String> {
+        let (named, seen) = (&self.cfg.contract, &self.contract);
+        if named.is_empty() || named.eq_ignore_ascii_case(seen) {
+            return Ok(());
+        }
+        Err(format!(
+            "{}: its tools are {seen}, the configuration names another contract",
+            self.cfg.name
+        ))
     }
 
     fn handshake(&mut self) -> Result<(), String> {
@@ -389,6 +395,7 @@ impl Hub {
             let endpoint = self.endpoints.iter().find(|e| e.name == name);
             let endpoint = endpoint.ok_or_else(|| format!("no federated server `{name}`"))?;
             let remote = Remote::connect(endpoint)?;
+            self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);
         }
         Ok(self.open.get_mut(name).expect("inserted above"))
@@ -409,7 +416,8 @@ impl Hub {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         if server.tool(&tools.plan)?.effect != Effect::Read {
-            return Err(format!("`{}` does more than plan", tools.plan));
+            let why = format!("`{}` does more than plan", tools.plan);
+            return Err(self.refuse(remote, &tools.plan, why));
         }
         let args = server.scan_arguments(&tools, &tools.plan, permit)?;
         let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
@@ -436,7 +444,8 @@ impl Hub {
             return Err(self.refuse(remote, &tools.start, why));
         }
         if server.tool(&tools.cancel)?.effect == Effect::Emit {
-            return Err(format!("`{}` does more than cancel", tools.cancel));
+            let why = format!("`{}` does more than cancel", tools.cancel);
+            return Err(self.refuse(remote, &tools.cancel, why));
         }
         let args = server.scan_arguments(&tools, &tools.start, &permit)?;
         for (field, name) in [
@@ -1026,8 +1035,14 @@ pub(crate) mod tests {
             let (out, _, audit) = scan(tools, vec![], set);
             let why = out.unwrap_err();
             assert!(why.contains(wanted), "{why} / {wanted}");
-            // What the configuration forbids is logged; a server that is no scanner is not.
-            let forbidden = ["disabled", "not in `allow`"].contains(&wanted);
+            // What the configuration forbids is logged; a server that lacks something is not.
+            let forbidden = [
+                "disabled",
+                "not in `allow`",
+                "more than plan",
+                "more than cancel",
+            ]
+            .contains(&wanted);
             assert_eq!(audit.matches("\"refused\"").count(), usize::from(forbidden));
             assert_eq!(audit.lines().count(), usize::from(forbidden), "{audit}");
         }

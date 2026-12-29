@@ -100,7 +100,9 @@ weapon --root ~/dev mcp               # MCP over stdio
 ```
 
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes,
-federation and the audit log. Every value has a `WEAPON_*` environment override.
+federation and the audit log. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
+`WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`, `WEAPON_EXEC` and `WEAPON_ELEVATED`
+override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
 `WEAPON_ELEVATED` permits capabilities marked `high`.
 

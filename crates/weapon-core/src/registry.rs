@@ -29,11 +29,14 @@ impl Filter {
 #[derive(Debug, Default, Clone)]
 pub struct Registry {
     caps: Vec<Capability>,
+    /// The variables no capability gets, `Config::secrets`.
+    hidden: Vec<String>,
 }
 
 impl Registry {
     pub fn new(caps: Vec<Capability>) -> Self {
-        Self { caps }
+        let hidden = Config::default().secrets();
+        Self { caps, hidden }
     }
 
     /// Build a registry by discovering against `cfg` and appending federated
@@ -42,7 +45,8 @@ impl Registry {
         let mut caps = discovery::discover(cfg);
         crate::federation::close_sources(&cfg.federation, &mut caps);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
-        Self { caps }
+        let hidden = cfg.secrets();
+        Self { caps, hidden }
     }
 
     pub fn all(&self) -> &[Capability] {
@@ -127,7 +131,7 @@ impl Registry {
         let inv = cap.invocation.as_ref().ok_or_else(|| {
             anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
         })?;
-        execute(inv, extra).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
+        execute(inv, extra, &self.hidden).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
     }
 }
 

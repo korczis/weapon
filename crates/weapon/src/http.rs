@@ -1,6 +1,7 @@
 //! HTTP surface: REST endpoints plus an OpenAPI document and Swagger UI.
 
 use std::collections::HashMap;
+use std::io::IsTerminal;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -31,10 +32,9 @@ pub(crate) async fn serve_on(
     tracing::info!(capabilities = n, %addr, "weapon HTTP listening; Swagger at http://{addr}/swagger");
     println!("weapon serving on http://{addr}  (Swagger UI: http://{addr}/swagger)");
     if let Some(path) = kept {
-        // The part after `#` stays in the browser: it is sent to no server and to no log.
-        let token = &state.cfg.local_token;
-        println!("local token: {}", path.display());
-        println!("editor: http://{addr}/editor#local={token}");
+        let (at, terminal) = (addr.to_string(), std::io::stdout().is_terminal());
+        let said = token::told(&at, &path, &state.cfg.local_token, terminal);
+        println!("{said}");
     }
     axum::serve(listener, router(state))
         .with_graceful_shutdown(shutdown)

@@ -30,6 +30,21 @@ const SKIP_DIRS: &[&str] = &[
     "osint-stack",
 ];
 
+/// The attributes after which the number of arguments is not certain.
+const UNCERTAIN: [&str; 11] = [
+    "arg",
+    "argx",
+    "android",
+    "dragonfly",
+    "freebsd",
+    "linux",
+    "macos",
+    "netbsd",
+    "openbsd",
+    "unix",
+    "windows",
+];
+
 fn header_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     // A just recipe header after `fold`: optional `@`, a name, parameters, then `:` not
@@ -70,13 +85,18 @@ fn fold(text: &str) -> Line<'_> {
                 }
                 at = (at + mark).min(text.len());
             }
-            '(' => depth += 1,
+            '(' => {
+                // `env ('X')` is one word, and so is `arg ('p')`.
+                folded.truncate(folded.trim_end().len());
+                depth += 1;
+            }
             ')' if depth > 0 => depth -= 1,
             '#' => {
                 at = text[at..].find('\n').map_or(text.len(), |end| at + end);
                 continue;
             }
-            '\n' if depth == 0 => break,
+            // The attributes of a recipe may stand on more lines.
+            '\n' if depth == 0 && (!folded.starts_with('[') || folded.contains(']')) => break,
             '\\' if from.starts_with("\\\n") => {
                 at += 1;
                 folded.push(' ');
@@ -101,8 +121,9 @@ fn fold(text: &str) -> Line<'_> {
 
 /// The recipes of a justfile, each with the most arguments weapon passes to it (`None`: any
 /// number). `just` runs a word too many as a recipe of that name, so where the number is not
-/// certain it is none: after an `[arg(…)]`, which moves a parameter out of the row, and in a
-/// file with a string that holds code. Of two recipes with one name, the smaller number counts.
+/// certain it is none: after an `[arg(…)]`, which moves a parameter out of the row, after the
+/// name of a system, elsewhere another recipe of that name may run, and in a file with a string
+/// that holds code. `just --one` refuses a second recipe as well. Of two recipes with one name, the smaller number counts.
 fn recipes(mut text: &str) -> Vec<(String, Option<usize>)> {
     let mut found: Vec<(String, Option<usize>)> = Vec::new();
     let (mut body, mut moved, mut plain) = (false, false, true);
@@ -116,7 +137,8 @@ fn recipes(mut text: &str) -> Vec<(String, Option<usize>)> {
         text = line.rest;
         plain &= line.plain;
         body = line.folded.replace(":=", "").contains(':');
-        moved |= line.folded.starts_with('[') && line.folded.contains("argx");
+        let mut words = line.folded.split(|c: char| !c.is_ascii_alphanumeric());
+        moved |= line.folded.starts_with('[') && words.any(|w| UNCERTAIN.contains(&w));
         if let Some((name, most)) = recipe(&line.folded) {
             let most = if moved { Some(0) } else { most };
             found.push((name, most));
@@ -193,7 +215,8 @@ fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("rhai") {
+        let rhai = path.extension().and_then(|e| e.to_str()) == Some("rhai");
+        if !rhai || !crate::scripts::own_file(&path) {
             continue;
         }
         let stem = path
@@ -295,7 +318,7 @@ fn discover_just(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
             danger: Danger::Medium,
             invocation: Some(Invocation {
                 program: "just".into(),
-                args: vec![name],
+                args: vec!["--one".into(), name],
                 cwd: dir.clone(),
                 // `just` runs a word too many as a recipe of that name.
                 max_extra,
@@ -390,7 +413,8 @@ fn discover_script(path: &Path, module: Option<&str>, out: &mut Vec<Capability>)
         danger: Danger::Medium,
         invocation: Some(Invocation {
             program: program.into(),
-            args: vec![path.to_string_lossy().into_owned()],
+            // It starts in its own folder, also when the root is a relative path.
+            args: vec![format!("./{fname}")],
             cwd: path.parent().unwrap_or(Path::new(".")).to_path_buf(),
             max_extra: None,
         }),
@@ -472,6 +496,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_script_of_a_relative_root_is_found_when_it_runs() {
+        let mut caps = Vec::new();
+        discover_script(Path::new("scripts/a.sh"), None, &mut caps);
+        let inv = caps[0].invocation.as_ref().unwrap();
+        assert_eq!((&*inv.args[0], &*inv.cwd), ("./a.sh", Path::new("scripts")));
+    }
+
     /// Each file here once let a word too many through, and `just` ran it as a second recipe.
     #[test]
     fn an_uncertain_header_takes_no_argument() {
@@ -485,6 +517,12 @@ mod tests {
                 "[private, arg(\n  'p', long)]\n# why\na p='d':\nb:\n",
                 Some(0),
             ),
+            ("[arg ('p', long)]\na p='d':\nb:\n", Some(0)),
+            ("[private,\n arg('p', long)]\na p='d':\nb:\n", Some(0)),
+            // The recipe of another system: here a module, an alias or an import may answer.
+            ("[private, linux]\na x:\nb:\n", Some(0)),
+            ("[group('linux')]\na x:\nb:\n", Some(1)),
+            ("a p=env ('HOME'):\nb:\n", Some(1)),
             // A text over more lines, and the quotes inside one.
             (
                 "help := \'\'\'\na one two: usage\n\'\'\'\na:\nb:\n",

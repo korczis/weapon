@@ -21,12 +21,14 @@
         at += mark.length - 1;
         while (at < text.length && !text.startsWith(mark, at)) at += c === '"' && text[at] === '\\' ? 2 : 1;
         at += mark.length;
-      } else if (c === '(') depth++;
-      else if (c === ')' && depth) depth--;
+      } else if (c === '(') {
+        folded = folded.trimEnd();
+        depth++;
+      } else if (c === ')' && depth) depth--;
       else if (c === '#') {
         while (at < text.length && text[at] !== '\n') at++;
         continue;
-      } else if (c === '\n' && !depth) break;
+      } else if (c === '\n' && !depth && !/^\[[^\]]*$/.test(folded)) break;
       else if (c === '\\' && text[at] === '\n') {
         at++;
         folded += ' ';

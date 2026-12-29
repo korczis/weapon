@@ -52,12 +52,12 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
     };
     let name = request(asked.method(), asked.uri().path());
     if let Some(why) = refusal(asked.headers(), &state.cfg.bind, listed) {
-        state.turn_away(&name, why);
+        state.turn_away(&name, "http", why);
         return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
     let reads = [Method::GET, Method::HEAD].contains(asked.method());
     if !reads && !token::same(bearer(asked.headers()), &state.cfg.local_token) {
-        state.turn_away(&name, token::NEEDED);
+        state.turn_away(&name, "http", token::NEEDED);
         let how = [(header::WWW_AUTHENTICATE, "Bearer")];
         let answer = Json(json!({ "error": token::NEEDED }));
         return (StatusCode::UNAUTHORIZED, how, answer).into_response();

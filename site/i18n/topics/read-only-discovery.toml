@@ -57,7 +57,7 @@ A line is a recipe header when it matches the expression above, shown here with 
 
 An assignment stays out because its colon is followed by an equals sign. The header also says how many arguments the recipe takes. weapon refuses a word too many, because `just` would [run it as a second recipe](/weapon/use-cases/audit-mcp-agent-reach/).
 
-Where the text leaves that number uncertain, weapon passes fewer arguments rather than one too many. It passes none to a recipe marked `[arg(…)]`, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. The price is that some calls `just` would accept are refused.
+Where the text leaves that number uncertain, weapon passes fewer arguments rather than one too many. It passes none to a recipe marked `[arg(…)]` or with a system such as `[linux]`, because on another system the name may belong to an imported recipe or a module, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer. The price is that some calls `just` would accept are refused.
 
 Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](/weapon/use-cases/inventory-host-reachability/) showed how much was lost.
 '''
@@ -66,7 +66,7 @@ cs = '''
 
 Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, kolik argumentů recept bere. Slovo navíc weapon odmítne, protože `just` by ho [spustil jako druhý recept](/weapon/cs/use-cases/audit-mcp-agent-reach/).
 
-Kde text tento počet neurčuje jistě, předá weapon argumentů raději méně než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani žádný recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
+Kde text tento počet neurčuje jistě, předá weapon argumentů raději méně než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` nebo se jménem systému, třeba `[linux]`, protože na jiném systému může totéž jméno patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
 
 Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](/weapon/cs/use-cases/inventory-host-reachability/).
 '''
