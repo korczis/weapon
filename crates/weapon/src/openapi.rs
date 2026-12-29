@@ -147,17 +147,21 @@ pub fn checked(script: &str) -> Value {
     json!({ "ok": diagnostics.is_empty(), "diagnostics": diagnostics })
 }
 
+/// The page runs on the origin of this server, so what it loads from outside is one version, held to
+/// its hash: a browser refuses a file that differs.
 pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>weapon — Swagger UI</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+    integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+    integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
   <script>
     window.ui = SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui" });
   </script>
@@ -167,6 +171,18 @@ pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_swagger_loads_from_outside_is_held_to_its_hash() {
+        let outside: Vec<&str> = SWAGGER_HTML.split("https://").skip(1).collect();
+        assert_eq!(outside.len(), 2);
+        for file in outside {
+            let tag = file.split('>').next().unwrap();
+            assert!(tag.contains("integrity=\"sha384-") && tag.contains("crossorigin"));
+            let version = tag.split('@').nth(1).unwrap().split('/').next().unwrap();
+            assert_eq!(version.split('.').count(), 3);
+        }
+    }
 
     #[test]
     fn every_route_is_documented() {
