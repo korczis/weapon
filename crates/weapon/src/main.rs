@@ -176,8 +176,13 @@ async fn main() -> anyhow::Result<()> {
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
-    if let Command::Invoke { .. } | Command::Rhai { check: false, .. } = &cli.command {
-        let why = |why: String| Audit::new(&cfg.audit_log).refuse("run", "cli", json!({}), why);
+    let runs = match &cli.command {
+        Command::Invoke { id, args } => Some(("invoke", json!({ "id": id, "args": args }))),
+        Command::Rhai { file, check: false } => Some(("rhai", json!({ "file": file }))),
+        _ => None,
+    };
+    if let Some((asked, detail)) = runs {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", detail, why);
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
     }
 

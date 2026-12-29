@@ -1,6 +1,7 @@
 //! Shared application state and operations used by both the HTTP and MCP
 //! surfaces, so the two front-ends stay DRY over one core.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -23,7 +24,8 @@ pub struct AppState {
     pub cfg: Arc<Config>,
     reg: Arc<RwLock<Arc<Registry>>>,
     audit: Audit,
-    knocks: Arc<Mutex<Knocks>>,
+    /// One count for each reason, so that a flood of one kind hides no other.
+    knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     began: Instant,
 }
 
@@ -47,7 +49,9 @@ impl AppState {
     }
 
     fn turn_away_in(&self, minute: u64, asked: &str, caller: &str, why: &str) -> String {
-        let noted = self.knocks.lock().map_or(Some(0), |mut k| k.note(minute));
+        let noted = self.knocks.lock().map_or(Some(0), |mut all| {
+            all.entry(why.into()).or_default().note(minute)
+        });
         match noted {
             Some(0) => self.refuse(asked, caller, json!({}), why),
             Some(n) => self.refuse(asked, caller, json!({ "not_logged_before": n }), why),
@@ -75,7 +79,11 @@ impl AppState {
 
     pub fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
         let looked = self.cfg.may_look();
-        looked.map_err(|why| self.turn_away(asked, caller, &why))
+        looked.map_err(|why| match caller {
+            // Reads of the server ask for no token, so anybody may send them.
+            "http" | "live" if asked != "discover" => self.turn_away(asked, caller, &why),
+            _ => self.refuse(asked, caller, json!({}), &why),
+        })
     }
 
     fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
@@ -430,14 +438,25 @@ pub(crate) mod tests {
         for minute in [1; 70].into_iter().chain([2]) {
             assert_eq!(s.turn_away_in(minute, "run", "live", "no"), "no");
         }
-        let log = std::fs::read_to_string(&s.cfg.audit_log).unwrap();
+        let log = || std::fs::read_to_string(&s.cfg.audit_log).unwrap();
+        let lines = || log().lines().count();
+        assert_eq!(lines(), 61);
+        assert!(log().contains(r#""not_logged_before":10"#));
+        // The flood hides no refusal of another kind, and an agent's are never only counted.
+        let mut blind = (*s.cfg).clone();
+        blind.modes.introspect = false;
+        let blind = AppState::new(blind);
+        for _ in 0..70 {
+            assert!(blind.may_look("list", "http").is_err());
+        }
+        assert_eq!(lines(), 61 + 60);
+        assert!(blind.may_look("discover", "http").is_err());
+        assert!(blind.knows("guess", "run", "live").is_err());
+        for _ in 0..70 {
+            assert!(blind.may_look("list", "mcp").is_err());
+        }
+        assert_eq!(lines(), 61 + 60 + 2 + 70);
         std::fs::remove_file(&s.cfg.audit_log).unwrap();
-        assert_eq!(log.lines().count(), 61);
-        assert!(log
-            .lines()
-            .last()
-            .unwrap()
-            .contains(r#""not_logged_before":10"#));
     }
 
     #[tokio::test]

@@ -14,6 +14,20 @@ fn dir(cfg: &Config) -> PathBuf {
     cfg.root.join(&cfg.rhai_dir)
 }
 
+/// The folder, unless a link leads it out of the examined tree. An absolute `rhai_dir` is the
+/// operator's own word and may be anywhere.
+pub fn folder(cfg: &Config) -> io::Result<PathBuf> {
+    let dir = dir(cfg);
+    let (Ok(real), Ok(root)) = (dir.canonicalize(), cfg.root.canonicalize()) else {
+        return Ok(dir);
+    };
+    if cfg.rhai_dir.is_absolute() || real.starts_with(root) {
+        return Ok(dir);
+    }
+    let why = "the scripts folder is a link out of the tree; name it in `rhai_dir`";
+    Err(io::Error::new(io::ErrorKind::InvalidInput, why))
+}
+
 /// A name of letters, digits, `-` and `_`, at most 64, that ends in `.rhai`.
 pub fn valid(name: &str) -> bool {
     let stem = name.strip_suffix(ENDING).unwrap_or_default();
@@ -23,7 +37,7 @@ pub fn valid(name: &str) -> bool {
 
 fn path(cfg: &Config, name: &str) -> io::Result<PathBuf> {
     if valid(name) {
-        return Ok(dir(cfg).join(name));
+        return Ok(folder(cfg)?.join(name));
     }
     let why = "a script is named with letters, digits, - and _, and ends in .rhai";
     Err(io::Error::new(io::ErrorKind::InvalidInput, why))
@@ -42,7 +56,8 @@ fn linked() -> io::Error {
 
 /// The names of all scripts, sorted. A folder that is not there holds none.
 pub fn names(cfg: &Config) -> Vec<String> {
-    let files = std::fs::read_dir(dir(cfg)).into_iter().flatten().flatten();
+    let files = folder(cfg).and_then(std::fs::read_dir);
+    let files = files.into_iter().flatten().flatten();
     let mut names: Vec<String> = files
         .filter(|f| own_file(&f.path()))
         .filter_map(|f| f.file_name().into_string().ok())
@@ -111,6 +126,18 @@ mod tests {
             assert!(open(&cfg, "l.rhai").is_err());
             assert!(save(&cfg, "l.rhai", "x").is_err());
             assert_eq!(std::fs::read_to_string(&kept).unwrap(), "secret");
+            // Neither does the folder itself, unless the operator names it.
+            let mut out = Config {
+                root: root.join("tree"),
+                ..Config::default()
+            };
+            std::fs::create_dir_all(out.root.join(".weapon")).unwrap();
+            std::os::unix::fs::symlink(dir(&cfg), dir(&out)).unwrap();
+            assert_eq!(names(&out), Vec::<String>::new());
+            assert!(open(&out, "b.rhai").is_err());
+            assert!(save(&out, "c.rhai", "x").is_err());
+            out.rhai_dir = dir(&cfg);
+            assert_eq!(open(&out, "b.rhai").unwrap(), "2");
         }
         std::fs::remove_dir_all(root).unwrap();
     }

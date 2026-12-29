@@ -30,10 +30,8 @@ const SKIP_DIRS: &[&str] = &[
     "osint-stack",
 ];
 
-/// The attributes after which the number of arguments is not certain.
-const UNCERTAIN: [&str; 11] = [
-    "arg",
-    "argx",
+/// The attributes that name a system. A recipe with one runs only there.
+const SYSTEMS: [&str; 9] = [
     "android",
     "dragonfly",
     "freebsd",
@@ -44,6 +42,11 @@ const UNCERTAIN: [&str; 11] = [
     "unix",
     "windows",
 ];
+
+/// Whether `just` runs a recipe for this system here.
+fn here(system: &str) -> bool {
+    system == std::env::consts::OS || (cfg!(unix) && system == "unix")
+}
 
 fn header_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -121,40 +124,53 @@ fn fold(text: &str) -> Line<'_> {
 
 /// The recipes of a justfile, each with the most arguments weapon passes to it (`None`: any
 /// number). `just` runs a word too many as a recipe of that name, so where the number is not
-/// certain it is none: after an `[arg(…)]`, which moves a parameter out of the row, after the
-/// name of a system, elsewhere another recipe of that name may run, and in a file with a string
-/// that holds code. `just --one` refuses a second recipe as well. Of two recipes with one name, the smaller number counts.
+/// certain it is none: after an `[arg(…)]`, which moves a parameter out of the row, for a recipe
+/// of other systems only, whose name an import or a module may hold here, and in a file with a
+/// string that holds code or a command that goes on inside `{{ }}`. Of two recipes with one name
+/// the smaller number counts. `just --one` refuses a second recipe as well.
 fn recipes(mut text: &str) -> Vec<(String, Option<usize>)> {
-    let mut found: Vec<(String, Option<usize>)> = Vec::new();
+    let mut found: Vec<(String, Option<usize>, bool)> = Vec::new();
     let (mut body, mut moved, mut plain) = (false, false, true);
+    let mut systems: Vec<bool> = Vec::new();
     while !text.is_empty() {
         // The commands of a recipe are the shell's, with quotes of their own.
         if body && text.starts_with([' ', '\t', '\r', '\n']) {
-            text = text.split_once('\n').map_or("", |(_, rest)| rest);
+            let (line, rest) = text.split_once('\n').unwrap_or((text, ""));
+            plain &= line.rfind("{{") <= line.rfind("}}");
+            text = rest;
             continue;
         }
         let line = fold(text);
         text = line.rest;
         plain &= line.plain;
         body = line.folded.replace(":=", "").contains(':');
-        let mut words = line.folded.split(|c: char| !c.is_ascii_alphanumeric());
-        moved |= line.folded.starts_with('[') && words.any(|w| UNCERTAIN.contains(&w));
+        if line.folded.starts_with('[') {
+            let words = line.folded.split(|c: char| !c.is_ascii_alphanumeric());
+            for word in words {
+                moved |= ["arg", "argx"].contains(&word);
+                systems.extend(SYSTEMS.contains(&word).then(|| here(word)));
+            }
+        }
         if let Some((name, most)) = recipe(&line.folded) {
-            let most = if moved { Some(0) } else { most };
-            found.push((name, most));
+            let runs = systems.is_empty() || systems.contains(&true);
+            found.push((name, if moved { Some(0) } else { most }, runs));
             moved = false;
+            systems.clear();
         }
     }
     let least = |name: &str| {
-        let same = found.iter().filter(|(other, _)| other == name);
-        let least = same.filter_map(|(_, most)| *most).min();
-        if plain {
-            least
+        let same = || {
+            found
+                .iter()
+                .filter(|(other, _, runs)| other == name && *runs)
+        };
+        if plain && same().next().is_some() {
+            same().filter_map(|(_, most, _)| *most).min()
         } else {
             Some(0)
         }
     };
-    let all = found.iter().map(|(name, _)| (name.clone(), least(name)));
+    let all = found.iter().map(|(name, ..)| (name.clone(), least(name)));
     all.collect()
 }
 
@@ -195,7 +211,9 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
     }
 
     // Rhai scripts in the scripts directory become first-class capabilities.
-    discover_rhai(&cfg.root.join(&cfg.rhai_dir), &mut caps);
+    if let Ok(dir) = crate::scripts::folder(cfg) {
+        discover_rhai(&dir, &mut caps);
+    }
 
     // Native plugins run code when they are loaded, so only the operator's own folder counts.
     match crate::plugin::trusted(cfg) {
@@ -509,8 +527,12 @@ mod tests {
     fn an_uncertain_header_takes_no_argument() {
         let two = |a: Option<usize>, b| vec![("a".to_string(), a), ("b".to_string(), b)];
         for (text, wanted) in [
-            // One name for two systems, and one that is given again.
-            ("[linux]\na x:\n\n[macos]\na:\nb:\n", Some(0)),
+            // One name for two systems, of which this is one.
+            (
+                "[windows]\na:\n\n[unix]\na x:\nb:\n",
+                Some(usize::from(cfg!(unix))),
+            ),
+            ("a:\na x:\nb:\n", Some(0)),
             // An option is no word of the row.
             ("[arg('p', long)]\na p='d':\nb:\n", Some(0)),
             (
@@ -520,7 +542,14 @@ mod tests {
             ("[arg ('p', long)]\na p='d':\nb:\n", Some(0)),
             ("[private,\n arg('p', long)]\na p='d':\nb:\n", Some(0)),
             // The recipe of another system: here a module, an alias or an import may answer.
-            ("[private, linux]\na x:\nb:\n", Some(0)),
+            ("[private, dragonfly]\na x:\nb:\n", Some(0)),
+            (
+                "[dragonfly, unix]\na x:\nb:\n",
+                Some(usize::from(cfg!(unix))),
+            ),
+            // A text inside `{{ }}` goes on: its second line is no recipe.
+            ("a p:\n  echo {{ 'x\nb q: c\n' }}\n", Some(0)),
+            ("a p:\n  echo {{ p }} }} {{p}}\nb:\n", Some(1)),
             ("[group('linux')]\na x:\nb:\n", Some(1)),
             ("a p=env ('HOME'):\nb:\n", Some(1)),
             // A text over more lines, and the quotes inside one.
