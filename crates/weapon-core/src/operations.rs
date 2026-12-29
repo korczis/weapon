@@ -1,6 +1,6 @@
-//! What weapon does with its neighbours, once: the command line, HTTP, MCP and Rhai are derived
-//! from [`OPERATIONS`]. A new entry is reachable from all four and described in all four, and
-//! every one of them passes the same gates, because there is one way in: [`Desk::run`].
+//! What weapon does with its neighbours, once: HTTP, MCP and Rhai are derived from [`OPERATIONS`], and
+//! the commands, written by hand, call the same entries. All four pass the same gates, because there
+//! is one way in: [`Desk::run`].
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};

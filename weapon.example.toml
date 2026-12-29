@@ -1,5 +1,6 @@
 # weapon configuration — copy to weapon.toml and adjust.
-# Every value can be overridden by a WEAPON_* environment variable.
+# weapon reads it when you name it: --config weapon.toml, or WEAPON_CONFIG. Some values can be
+# overridden by an environment variable; each says which.
 
 # The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"

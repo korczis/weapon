@@ -1,18 +1,13 @@
 # Federated tools and reactions
 
 weapon calls the tools of neighbouring MCP servers and runs Rhai handlers on their events.
-Each neighbour stays a separate process with its own licence, scope and policy.
+The commands below need your configuration: `export WEAPON_CONFIG="$PWD/weapon.toml"`.
 
 ## Calling a tool
 
-```sh
-weapon tools masscan
-weapon call masscan masscan_scan_plan '{"range": ["192.0.2.0/30"], "ports": "80"}'
-```
-
-A tool runs when its server marks it read-only, or when the endpoint lists it in `allow`
-(see `weapon.example.toml`). A tool without annotations counts as one that may destroy.
-Only `http://` endpoints are supported; reach another host through a tunnel.
+`weapon tools` and `weapon call` are described in [Joining another tool](federation.md). A handler
+follows the same rule: a tool that reads runs, one that changes its server has to stand in `allow`,
+and one that may reach the network is refused, listed or not.
 
 ## Reacting to a scan
 
@@ -28,9 +23,11 @@ watch that is started again repeats the events of the jobs still open. `once` re
 jobs: add `"job"` to its fields to run once per job. The configuration says how the jobs are
 listed, in `[federation.scan.events.jobs]` (see `weapon.example.toml`).
 
-Each firing is printed as a line of JSON and written to the audit log. Without `--live`,
-read-only tools are called, and a call that could change something is only recorded.
-With `--live` it is made, if the tool stands in `allow`. A tool that may reach the network is
+With more than one scanner configured, `--remote <name>` says which one to follow.
+
+Each firing is printed as a line of JSON and written to the audit log. Without `--live`, a tool that
+its server marks read-only is called, and every other call is only recorded, also when `effects` says
+`read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
 | Function | Does |
@@ -59,6 +56,6 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
   numbers the events of a job anew when it restarts, so the end of a job that the restart
   interrupted is not told.
 - One firing makes at most 20 calls and emits at most 20 events, within 120 seconds of script
-  time. A remote call that is under way ends by the endpoint's `timeout_seconds`.
+  time and 1,000,000 script steps. A remote call that is under way ends by the endpoint's `timeout_seconds`.
 - A handler has no shell, file or network access, no `import` and no `eval`.
 - Banners and names come from scanned hosts. Treat `event.data` as untrusted text.

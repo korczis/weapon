@@ -17,6 +17,12 @@ provenance:
 
 # ADR 0001: cross-layer RF↔network recon — weapon federates and correlates, waveglass decodes, algoglyph computes
 
+> **Note, 2026-12-29.** ADR 0003 replaces the transport (HTTP, not stdio) and the list of emitting
+> tools. The scope is an operator's file, and weapon does not verify a signature on it. Not built: RF
+> bands, the full Observation, ingest from waveglass's schemas, deduplication of frames and the
+> correlation gate. Correlation is a library function that no surface calls, and a clock error can
+> refuse a join but never widens its window.
+
 - Inputs: the owner's brainstorm of 2026-12-25 ("port Flipper Zero decoders, hook up masscan,
   a bit of genetic algorithms, nmap") and the owner's scoping decision the same day: Flipper /
   sub-GHz / RFID / NFC / IR decoders belong in `waveglass`, not `weapon`. A three-lens synthesis

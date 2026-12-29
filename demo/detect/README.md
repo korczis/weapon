@@ -7,13 +7,16 @@ the tool's own audit trail.
 
 Files:
 
-- `weapon-lotl.bt` — a `bpftrace` probe (Linux) flagging `just`/`cargo`/workspace
-  scripts whose parent is a network listener or MCP/stdio broker rather than a
-  shell/terminal/IDE. This is the highest-value signal.
+- `weapon-lotl.bt` — a `bpftrace` probe (Linux) that prints every exec called by a
+  process named `weapon`, `node`, `python3` or `sh`. It does not look at what is
+  started, so expect false alarms: in
+  [our measurement](../../docs/experiments/parent-process/README.md) these names
+  matched all 5 starts through weapon and also 5 of the 10 others.
 - `auditd.rules` — Linux `auditd` rules: watch execution of the dev tool-chain
   and reads of credential/canary paths.
 - `sysmon-weapon.xml` — a Windows Sysmon config fragment for the same
-  parent-process anomaly and for a loopback listener appearing on a dev host.
+  parent rule and for network connections of `weapon.exe`. It does not see a port
+  being opened.
 - `audit-alert.rhai` — a weapon Rhai pipeline that logs the size of the capability
   surface as a baseline. It does not read the audit log yet; alerting on `exec` and
   `rhai.sh` lines there is the next step (`discover` writes no line).

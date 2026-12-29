@@ -4,9 +4,13 @@ weapon drives other programs. Each stays its own process or its own module, with
 and its own rules. Joining one is configuration; weapon is not built again. ADR
 [0003](adr/0003-one-federation-path.md) has the reasons.
 
+The commands below need your configuration: `export WEAPON_CONFIG="$PWD/weapon.toml"`.
+
 ## A server with tools
 
-A `[[federation]]` entry in `weapon.toml` names an MCP server over HTTP.
+A `[[federation]]` entry in `weapon.toml` names an MCP server over HTTP. Only `http://` is
+supported; reach another host through a tunnel. `token_env` names the variable that holds the server's
+token, never the token itself, and `timeout_seconds` (60) ends a call that does not answer.
 
 ```toml
 [[federation]]
@@ -25,7 +29,7 @@ What a tool does decides who may call it.
 
 | Effect | Read from the server's annotations | Runs |
 | --- | --- | --- |
-| `read` | `readOnlyHint` is true | always |
+| `read` | `readOnlyHint` is true | whenever `orchestrate` is on |
 | `change` | `openWorldHint` is false | when the tool stands in `allow` |
 | `emit` | anything else, silence included | only as a scan, see below |
 
@@ -41,7 +45,8 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
   other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
-  the other parts, one the tool does not take is left out, and the plan has to match without it.
+  the other parts, one the tool does not take is left out, and the plan has to match without it. An
+  offline scan is refused when the tool does not take `offline`.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
   open. `weapon react` needs it to follow every job; without it, `--job` names one.
@@ -63,8 +68,10 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
    `offline` the plan has to say that it transmits nothing.
 3. The intent is written to the audit log. If that fails, nothing starts.
-4. The scan starts, once. A start whose answer is lost is not sent again.
-5. The job is compared with the plan. A job that differs is cancelled.
+4. The scan starts, once. A start whose answer is lost is not sent again: the error names the
+   run's key.
+5. The job is compared with the plan. When a job differs, weapon asks the scanner to cancel it
+   and reports whether that worked.
 
 `"offline": true` in the action does everything except transmit.
 
@@ -113,6 +120,8 @@ name = "survey"
 path = "survey.wasm"
 sha256 = "..."            # shasum -a 256 survey.wasm
 entry = "wg_call"
+alloc = "wg_alloc"
+free = "wg_free"
 begin = { op = "begin", bands = [] }
 ```
 
@@ -122,9 +131,13 @@ weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
 
 The module must import nothing, so it reaches no file, no network and no clock. Only the file with
 this hash is loaded. One question may cost `fuel` instructions and the module may hold
-`memory_mib` of memory. The interface is the one of waveglass's `native/json`: `wg_alloc`,
+`memory_mib` of memory; the defaults are 2,000,000,000 and 256. The interface is the one of waveglass's `native/json`: `wg_alloc`,
 `wg_free` and an entry that takes the place and length of a JSON text and answers the place of a
 length (u32, little endian) followed by JSON.
+
+A library may instead name `input`, `run` and `output`, as algoglyph's lab does: `input(length)` gives
+the place for the question, `run(length)` answers the length of the answer, and `output()` its place.
+Give one set, complete. `weapon.example.toml` has both.
 
 waveglass's `survey` is built so:
 
@@ -133,21 +146,22 @@ cargo rustc --release --manifest-path external/waveglass/native/survey/Cargo.tom
     --lib --crate-type cdylib --target wasm32-unknown-unknown
 ```
 
-The library also names its two functions for memory: `alloc = "wg_alloc"`, `free = "wg_free"`.
-
 ## From a program, an agent or a script
 
-The operations are defined once, in `crates/weapon-core/src/operations.rs`. The four ways in are
-derived from that list, take the same input and pass the same checks.
+The operations are defined once, in `crates/weapon-core/src/operations.rs`. HTTP, MCP and
+Rhai are derived from that list. The commands are written by hand and call the same operations. All
+four pass the same checks.
 
+<!-- derived:operations -->
 | Operation | Command line | HTTP | MCP | Rhai |
 | --- | --- | --- | --- | --- |
-| Tools of a server | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
-| Call one | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
-| Plan or run a scan | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
-| What a scan found | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
-| Compare two scans | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
-| Ask a library | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
+| The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
+| Call a tool of a joined server; one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
+| Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
+| One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
+| What opened and closed between two scans, and which hosts of the later answered alike | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
+| Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
+<!-- /derived -->
 
 ```bash
 curl -H "authorization: Bearer $(cat .weapon/local-token)" \
@@ -168,8 +182,8 @@ other descriptions or other annotations is refused until you look at it again an
 
 ## The proof that it works
 
-`just neighbours` starts the real masscan server and the real waveglass server and runs every path
-above against them, the library included. CI does it on each change, from the pinned submodules.
+`just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
+waveglass and algoglyph, and runs the paths above against them. CI does it on each change, from the pinned submodules.
 Nothing is transmitted. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
 compared on every run. One of the tests runs the built `weapon` itself and
 asks each operation through all four ways in: the answers agree, each scan is logged with its

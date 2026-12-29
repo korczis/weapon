@@ -7,6 +7,9 @@
  * goes left to right where that reads at full size and top to bottom otherwise, fits its box, and
  * the box takes its height. The page never scrolls sideways.
  *
+ * A plain wheel and one finger scroll the page. Ctrl or Cmd and the wheel, two fingers, the buttons
+ * and the keys zoom; a mouse drag, two fingers and the arrow keys pan.
+ *
  * Vanilla, self-hosted, loaded on use. The caller loads ELK and Cytoscape.
  */
 (function () {
@@ -22,6 +25,10 @@
   var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
   var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
   var READABLE = 0.85; // under this scale the other direction is tried
+  var PAD = 12;
+  var STEP = 1.25; // of one press of a button or a key
+  var PAN = 60;
+  var KEYS = { '+': 'in', '=': 'in', '-': 'out', 0: 'fit', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
   function reduceMotion() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -71,7 +78,7 @@
       return {
         classes: bends.length ? 'bent' : '',
         data: {
-          id: l.id, source: e.source, target: e.target, kind: e.kind || 'default',
+          id: l.id, source: e.source, target: e.target, kind: e.kind,
           weights: bent.weights, distances: bent.distances,
           from: (way.startPoint.x - a.x) + 'px ' + (way.startPoint.y - a.y) + 'px',
           to: (way.endPoint.x - b.x) + 'px ' + (way.endPoint.y - b.y) + 'px',
@@ -133,57 +140,99 @@
     proj.nodes.forEach(function (n) { byId[n.id] = n; });
     proj.nodes.forEach(function (n) {
       var outs = proj.edges.filter(function (e) { return e.source === n.id; })
-        .map(function (e) { return (byId[e.target] || {}).label || e.target; });
+        .map(function (e) { return byId[e.target].label; });
       out.push(outs.length ? n.label + ' → ' + outs.join(', ') : n.label);
     });
     return out.join('\n');
   }
 
+  // The whole drawing, never above its own size in the page. Where it came to rest is remembered.
+  function fit(el) {
+    var cy = el._cy;
+    cy.fit(undefined, PAD);
+    if (cy.zoom() > 1 && !el._full) { cy.zoom(1); cy.center(); }
+    el._home = { zoom: cy.zoom(), x: cy.pan('x'), y: cy.pan('y') };
+  }
+  function zoom(el, factor, at) {
+    var cy = el._cy; // it keeps the level between its own minZoom and maxZoom
+    cy.zoom({ level: cy.zoom() * factor, renderedPosition: at || { x: cy.width() / 2, y: cy.height() / 2 } });
+  }
+  var ACTS = {
+    in: function (el) { zoom(el, STEP); },
+    out: function (el) { zoom(el, 1 / STEP); },
+    fit: fit,
+    left: function (el) { el._cy.panBy({ x: PAN, y: 0 }); },
+    right: function (el) { el._cy.panBy({ x: -PAN, y: 0 }); },
+    up: function (el) { el._cy.panBy({ x: 0, y: PAN }); },
+    down: function (el) { el._cy.panBy({ x: 0, y: -PAN }); },
+  };
+  // What a button or a key asks for. Before the drawing there is nothing to move.
+  function act(el, name) { if (el._cy) ACTS[name](el); }
+  // The box has another height: fit again, unless the reader has moved the drawing.
+  function refit(el) {
+    var cy = el._cy, home = el._home;
+    if (cy && cy.zoom() === home.zoom && cy.pan('x') === home.x && cy.pan('y') === home.y) { cy.resize(); fit(el); }
+  }
+
+  // The gestures of a box, wired once: a later drawing in it is found through `el._cy`.
+  function wire(el) {
+    el._wired = true;
+    el.addEventListener('wheel', function (ev) {
+      if (!el._cy || !(ev.ctrlKey || ev.metaKey)) return;
+      ev.preventDefault();
+      zoom(el, ev.deltaY < 0 ? 1.1 : 0.9, { x: ev.offsetX, y: ev.offsetY });
+    }, { passive: false });
+    el.addEventListener('keydown', function (ev) {
+      var name = KEYS[ev.key];
+      if (!name || ev.ctrlKey || ev.metaKey || ev.altKey) return; // the browser's own
+      ev.preventDefault();
+      act(el, name);
+    });
+    // Cytoscape takes the focus away on a press; a click gives it to the graph, as to any control.
+    el.addEventListener('click', function () { el.focus({ preventScroll: true }); });
+    // One finger is the page's. Cytoscape listens on the window and holds the page still when the
+    // finger starts on a node, so it does not hear that finger move, and it is told that the touch
+    // is off, or it would take the end of a swipe for a tap. In the full screen nothing scrolls,
+    // and one finger pans. Its zooming is on only while a finger is down: its wheel holds the page.
+    ['touchstart', 'touchend', 'touchcancel'].forEach(function (type) {
+      el.addEventListener(type, function (ev) { if (el._cy) el._cy.userZoomingEnabled(ev.touches.length > 0); }, { passive: true });
+    });
+    var from = null;
+    el.addEventListener('touchstart', function (ev) { from = ev.touches[0]; }, { passive: true });
+    el.addEventListener('touchmove', function (ev) {
+      var now = ev.touches[0];
+      if (ev.touches.length > 1 || el._full) return;
+      ev.stopPropagation();
+      if (Math.hypot(now.clientX - from.clientX, now.clientY - from.clientY) > 8) el.dispatchEvent(new TouchEvent('touchcancel', { bubbles: true }));
+    }, { passive: true });
+  }
+
   // Render `proj` into `el`. opts: { dir, full }; without `dir` the more readable one is taken.
   function render(ELK, cytoscape, el, proj, opts) {
-    opts = opts || {};
-    if (!ELK || !cytoscape || !el || !proj || !proj.nodes || !proj.nodes.length) return;
     var width = el.clientWidth;
     var size = width < 640 ? COMPACT : WIDE;
     var touch = coarsePointer();
-    var FLOOR = 0.3;
-    var pad = 12;
+    if (!el._wired) wire(el);
 
     return layout(ELK, proj, opts.dir || 'RIGHT', size).then(function (laid) {
       if (opts.dir || width / laid.width >= READABLE) return laid;
-      return layout(ELK, proj, 'DOWN', size).then(function (down) { return down.width < laid.width ? down : laid; });
+      return layout(ELK, proj, 'DOWN', size).then(function (down) { return [laid, down].sort(function (a, b) { return a.width - b.width; })[0]; });
     }).then(function (laid) {
       el.textContent = '';
       el.removeAttribute('data-graph-fallback');
-      var scale = Math.min(1, (width - 2 * pad) / laid.width);
-      el.style.height = opts.full ? '' : Math.ceil(laid.height * scale) + 2 * pad + 'px';
+      var scale = Math.min(1, (width - 2 * PAD) / laid.width);
+      el.style.height = opts.full ? '' : Math.ceil(laid.height * scale) + 2 * PAD + 'px';
 
       var cy = cytoscape({
         container: el,
         elements: elements(proj, laid, size),
-        layout: { name: 'preset', fit: true, padding: pad },
+        layout: { name: 'preset', fit: true, padding: PAD },
         style: styles(),
-        minZoom: FLOOR,
+        minZoom: 0.3,
         maxZoom: 2.5,
-        wheelSensitivity: 0.2,
         autoungrabify: true,
+        userZoomingEnabled: false,
       });
-
-      if (touch) {
-        // Touch: pinch-zooms (native), and one finger scrolls the page past the
-        // card rather than panning the graph.
-        cy.userZoomingEnabled(true);
-        cy.panningEnabled(false);
-      } else {
-        // Fine pointer: a plain wheel scrolls the page; Ctrl/Cmd + wheel zooms.
-        cy.userZoomingEnabled(false);
-        el.addEventListener('wheel', function (ev) {
-          if (!(ev.ctrlKey || ev.metaKey)) return;
-          ev.preventDefault();
-          var z = cy.zoom() * (ev.deltaY < 0 ? 1.1 : 0.9);
-          cy.zoom({ level: Math.max(FLOOR, Math.min(2.5, z)), renderedPosition: { x: ev.offsetX, y: ev.offsetY } });
-        }, { passive: false });
-      }
 
       // Light a node's neighbourhood; dim the rest.
       var active = null;
@@ -210,15 +259,16 @@
       });
       cy.nodes('[href]').forEach(function (n) { n.style('cursor', 'pointer'); });
 
-      cy.fit(undefined, pad);
-      if (cy.zoom() > 1 && !opts.full) { cy.zoom(1); cy.center(); }
       el._cy = cy;
+      el._full = !!opts.full;
+      fit(el);
     }).catch(function () {
-      // ELK failed: leave the text version in place.
+      // ELK failed: leave the text version in place, and no older drawing to act on.
+      el._cy = null;
       el.textContent = textVersion(proj);
       el.setAttribute('data-graph-fallback', 'text');
     });
   }
 
-  window.weaponGraph = { render: render, textVersion: textVersion };
+  window.weaponGraph = { render: render, textVersion: textVersion, act: act, refit: refit };
 })();

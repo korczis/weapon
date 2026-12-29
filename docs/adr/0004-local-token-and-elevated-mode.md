@@ -40,7 +40,7 @@ line.
 ## Consequences
 
 - `crates/weapon/src/door.rs` answers 401 to every request other than GET and HEAD without
-  `Authorization: Bearer <token>`. On `/live` the frames `run` and `save` carry the field `local`.
+  `Authorization: Bearer <token>`; a foreign host or origin is refused before that with 403. On `/live` the frames `run` and `save` carry the field `local`.
   `crates/weapon/src/token.rs` makes the token and writes it with mode 0600 beside the audit log;
   `WEAPON_LOCAL_TOKEN` sets it instead. The start prints the path of that file and, on a terminal
   only, an address of the editor that holds the token after `#`, which a browser does not send to

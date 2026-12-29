@@ -259,6 +259,289 @@ async function landing(browser, l, env) {
   await view.close(`${l.lang} landing`);
 }
 
+/** Where the graph of the landing stands. */
+const at = (page) => page.evaluate(() => {
+  const cy = document.getElementById('tools-graph')._cy;
+  return { zoom: cy.zoom(), ...cy.pan(), scroll: scrollY };
+});
+/** Waits until the graph stands otherwise than `was`, and tells where. */
+async function moved(page, was) {
+  await page.waitForFunction((old) => {
+    const cy = document.getElementById('tools-graph')._cy;
+    return cy.zoom() !== old.zoom || cy.pan().x !== old.x || cy.pan().y !== old.y;
+  }, was);
+  return at(page);
+}
+/** Where a node is on the screen: one with a page of its own, or the free corner of the box. */
+const spot = (page, name) => page.evaluate((what) => {
+  const box = document.getElementById('tools-graph');
+  const rect = box.getBoundingClientRect();
+  if (what === 'corner') return { x: rect.left + 4, y: rect.top + 4 };
+  const node = box._cy.nodes().filter((n) => n.data('href')).first();
+  const { x, y } = node.renderedPosition();
+  return { x: rect.left + x, y: rect.top + y };
+}, name);
+const shot = async (env, target, name) => { if (env.shots) await target.screenshot({ path: join(env.shots, `${name}.png`) }); };
+
+/** Every graph is moved by buttons, by keys while it has the focus, and by the wheel with Ctrl; the
+    page keeps its plain wheel, its keys and its Tab; and the drawing follows the size of its box. */
+async function graphs(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  const box = page.locator('#tools-graph');
+  const figure = page.locator('figure', { has: box });
+  const button = (name) => figure.locator(`[data-act=${name}]`);
+  assert.ok(await button('in').isDisabled(), 'a button works on a graph that is not there');
+  await page.evaluate(() => window.Alpine.$data(document.getElementById('tools-graph')).resized()); // nothing drawn, nothing done
+  await drawn(page);
+  await page.waitForFunction(() => !document.querySelector('[data-act=in]').disabled);
+  const home = await at(page);
+
+  for (const name of ['out', 'in', 'fit']) {
+    const { width, height } = await button(name).boundingBox();
+    assert.ok(width >= 44 && height >= 44, `${name}: a target of ${width} x ${height}`);
+    assert.ok((await button(name).getAttribute('aria-label')).length > 5, `${name}: no name`);
+  }
+  await button('in').click();
+  const near = await moved(page, home);
+  assert.ok(near.zoom > home.zoom, 'the button does not zoom in');
+  await button('out').click();
+  const far = await moved(page, near);
+  assert.ok(Math.abs(far.zoom - home.zoom) < 1e-6, 'zooming out does not undo zooming in');
+  await button('in').click();
+  await button('fit').click();
+  assert.deepEqual(await at(page), { ...home, scroll: near.scroll }, 'fit does not bring the whole graph back');
+
+  // The keys work while the graph has the focus, which is seen, and never hold Tab or the browser's own.
+  await figure.locator('[data-maximize]').focus();
+  await page.keyboard.press('+');
+  assert.equal((await at(page)).zoom, home.zoom, 'a key moves a graph without the focus');
+  await page.keyboard.press('Tab');
+  const focused = await box.evaluate((el) => ({ has: document.activeElement === el, ring: getComputedStyle(el).outlineStyle }));
+  assert.deepEqual(focused, { has: true, ring: 'solid' });
+  await shot(env, figure, `graph-${l.lang}-focus`);
+  let last = await at(page);
+  for (const [key, right] of [
+    ['+', (a, b) => b.zoom > a.zoom], ['-', (a, b) => b.zoom < a.zoom], ['=', (a, b) => b.zoom > a.zoom],
+    ['ArrowRight', (a, b) => b.x < a.x && b.y === a.y], ['ArrowLeft', (a, b) => b.x > a.x && b.y === a.y],
+    ['ArrowDown', (a, b) => b.y < a.y && b.x === a.x], ['ArrowUp', (a, b) => b.y > a.y && b.x === a.x],
+    ['0', (a, b) => b.zoom === home.zoom && b.x === home.x && b.y === home.y],
+  ]) {
+    await page.keyboard.press(key);
+    const now = await moved(page, last);
+    assert.ok(right(last, now) && now.scroll === last.scroll, `${key}: ${JSON.stringify([last, now])}`);
+    last = now;
+  }
+  const kept = await box.evaluate((el) => [{ key: '+', ctrlKey: true }, { key: '-', metaKey: true }, { key: 'ArrowLeft', altKey: true }, { key: 'a' }]
+    .map((init) => el.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))));
+  assert.deepEqual(kept, [true, true, true, true], 'the graph takes a key of the browser');
+  await page.keyboard.press('Tab');
+  assert.ok(await figure.locator('summary').evaluate((el) => document.activeElement === el), 'Tab is held in the graph');
+
+  // A plain wheel is the page's and says how to zoom; with Ctrl it is the graph's.
+  const corner = await spot(page, 'corner');
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.wheel(0, 40);
+  await shown(figure.locator('[data-hint]'));
+  await shot(env, figure, `graph-${l.lang}-hint`);
+  await page.waitForFunction((y) => scrollY > y, last.scroll);
+  assert.equal((await at(page)).zoom, home.zoom, 'a plain wheel zooms');
+  await gone(figure.locator('[data-hint]'));
+  await box.scrollIntoViewIfNeeded();
+  const over = await box.boundingBox();
+  await page.mouse.move(over.x + 40, over.y + 40);
+  last = await at(page);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -40);
+  let now = await moved(page, last);
+  assert.ok(now.zoom > last.zoom && now.scroll === last.scroll && !await figure.locator('[data-hint]').isVisible(), 'Ctrl and the wheel do not zoom');
+  await page.mouse.wheel(0, 40);
+  now = await moved(page, now);
+  await page.keyboard.up('Control');
+
+  // A click gives the graph the focus, a click on a node lights its links, leaving it does not.
+  await page.mouse.click(over.x + 4, over.y + 4);
+  assert.ok(await box.evaluate((el) => document.activeElement === el), 'a click does not focus the graph');
+  await page.keyboard.press('0');
+  await moved(page, now);
+  const dimmed = () => page.evaluate(() => document.getElementById('tools-graph')._cy.elements('.dim').length);
+  const node = await spot(page, 'node');
+  await page.mouse.move(node.x, node.y);
+  assert.ok(await dimmed() > 0, 'a node under the pointer lights nothing');
+  await page.mouse.move(over.x + 4, over.y + 4);
+  assert.equal(await dimmed(), 0);
+  // A node without a page only lights up; one with a page opens it, here a section of this one.
+  await page.evaluate(() => {
+    const first = document.getElementById('tools-graph')._cy.nodes().filter((n) => n.data('href')).first();
+    window.sectioned = (to) => { first.data('href', to); }; // the node itself is far too large to answer with
+    window.sectioned('');
+  });
+  await page.mouse.click(node.x, node.y);
+  assert.ok(await dimmed() > 0 && page.url() === env.base + l.prefix, 'a node without a page opened one');
+  await page.evaluate(() => window.sectioned('#tools'));
+  await page.mouse.click(node.x, node.y);
+  await page.waitForURL(/#tools$/);
+
+  // Another width is another layout, made once; what the reader did in between is not fought over.
+  await page.evaluate(() => {
+    const { render } = window.weaponGraph;
+    window.drawings = [];
+    window.weaponGraph.render = (...all) => {
+      if (all[2].id === 'tools-graph') window.drawings.push(all[2].clientWidth);
+      return render(...all);
+    };
+  });
+  const drawings = () => page.evaluate(() => window.drawings);
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForFunction(() => window.drawings.length);
+  await page.waitForTimeout(700);
+  assert.deepEqual(await drawings(), [await box.evaluate((el) => el.clientWidth)], 'one new width is not one drawing');
+  await drawn(page);
+  await figure.locator('[data-maximize]').click();
+  await page.waitForTimeout(700);
+  assert.equal((await drawings()).length, 2, 'filling the screen is not one drawing');
+  await drawn(page);
+
+  // In the full screen another height only fits again, unless the reader has moved the graph.
+  let whole = await at(page);
+  await page.setViewportSize({ width: 900, height: 700 });
+  whole = await moved(page, whole);
+  await drawn(page);
+  await button('in').click();
+  const chosen = await moved(page, whole);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.waitForTimeout(700);
+  assert.deepEqual(await at(page), chosen, 'another height undid what the reader chose');
+  assert.equal((await drawings()).length, 2, 'another height is another layout');
+  await box.focus();
+  await page.keyboard.press('0');
+  await moved(page, chosen);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('tools-graph').style.height);
+  assert.ok(await overflow(page) <= 0, 'the page scrolls sideways');
+
+  // Without a layout the text stands in, the buttons rest and a print goes on; the next drawing is whole.
+  const failed = await page.evaluate(async () => {
+    const graph = window.Alpine.$data(document.getElementById('tools-graph'));
+    const { ELK } = window;
+    window.ELK = class { layout() { return Promise.reject(new Error('no layout')); } };
+    await graph.picture();
+    const text = document.getElementById('tools-graph').textContent;
+    window.weaponGraph.act(document.getElementById('tools-graph'), 'in');
+    window.ELK = ELK;
+    const was = graph.drawn;
+    await graph.draw();
+    return { text, was, now: graph.drawn };
+  });
+  assert.ok(failed.text.includes(' → ') && !failed.was && failed.now, JSON.stringify(failed));
+
+  // A click on a node opens its page.
+  await drawn(page);
+  const target = await spot(page, 'node');
+  await view.leave();
+  await page.mouse.click(target.x, target.y);
+  await page.waitForURL((url) => url.pathname !== new URL(env.base + l.prefix).pathname);
+  await view.close(`${l.lang} graphs`);
+}
+
+/** The graph under a finger: one scrolls the page wherever it starts, two zoom, and in the full
+    screen, where nothing scrolls, one moves the graph. A swipe that starts on a node opens nothing. */
+async function fingers(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  await drawn(page);
+  await page.waitForFunction(() => !document.querySelector('[data-act=in]').disabled);
+  const box = page.locator('#tools-graph');
+  const figure = page.locator('figure', { has: box });
+  const cdp = await view.context.newCDPSession(page);
+  const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const drag = async (from, to) => {
+    await send('touchStart', from);
+    for (let i = 1; i <= 8; i += 1) {
+      await send('touchMove', from.map(([x, y], n) => [x + ((to[n][0] - x) * i) / 8, y + ((to[n][1] - y) * i) / 8]));
+      await page.waitForTimeout(16);
+    }
+    await send('touchEnd', []);
+  };
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const home = await at(page);
+  const node = await spot(page, 'node');
+  await drag([[node.x, node.y]], [[node.x, node.y - 150]]);
+  await page.waitForFunction((was) => scrollY > was + 50, home.scroll);
+  const after = await at(page);
+  assert.deepEqual([after.zoom, after.x, after.y], [home.zoom, home.x, home.y], 'one finger moved the graph');
+  assert.equal(page.url(), env.base + l.prefix, 'a swipe opened a page');
+  // The page glides on; a touch then stops it, and is not the graph's.
+  await page.evaluate(() => new Promise((done) => {
+    let last = scrollY;
+    let still = 0;
+    const look = () => { still = scrollY === last ? still + 1 : 0; last = scrollY; if (still > 20) done(); else requestAnimationFrame(look); };
+    look();
+  }));
+
+  // Chrome reports a finger only once it has gone some way; Safari reports the first small move, and
+  // gives up the scroll when something holds it.
+  const held = await page.evaluate(() => {
+    const box = document.getElementById('tools-graph');
+    const target = box.querySelector('canvas');
+    const rect = target.getBoundingClientRect();
+    const { x, y } = box._cy.nodes().first().renderedPosition();
+    const send = (type, by) => {
+      const touches = by === null ? [] : [new Touch({ identifier: 1, target, clientX: rect.left + x, clientY: rect.top + y + by })];
+      const event = new TouchEvent(type, { touches, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    send('touchstart', 0);
+    const small = send('touchmove', 3);
+    send('touchcancel', null);
+    return small;
+  });
+  assert.equal(held, false, 'the graph holds the page still under a finger');
+
+  const pinch = async () => {
+    const { x, y, width, height } = await box.boundingBox();
+    const [cx, cy] = [x + width / 2, y + height / 2];
+    await drag([[cx, cy - 20], [cx, cy + 20]], [[cx, cy - 110], [cx, cy + 110]]);
+  };
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const before = await at(page);
+  await pinch();
+  assert.ok((await moved(page, before)).zoom > before.zoom, 'two fingers do not zoom');
+  await figure.locator('[data-act=fit]').tap();
+  await page.waitForFunction((zoom) => document.getElementById('tools-graph')._cy.zoom() === zoom, home.zoom);
+  assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
+  await shot(env, figure, `graph-${l.lang}-phone`);
+
+  await figure.locator('[data-maximize]').tap();
+  await page.waitForFunction(() => document.getElementById('tools-graph')._full);
+  await shot(env, page, `graph-${l.lang}-phone-full`);
+  const full = await at(page);
+  const middle = await box.boundingBox();
+  await drag([[middle.x + 5, middle.y + 5]], [[middle.x + 65, middle.y + 85]]);
+  const panned = await moved(page, full);
+  assert.ok(panned.zoom === full.zoom && panned.x > full.x && panned.y > full.y, 'one finger does not move the graph in the full screen');
+  await figure.locator('[data-maximize]').tap();
+  await page.waitForFunction(() => !document.getElementById('tools-graph')._full);
+
+  // The first tap lights the links of a node, a tap beside it puts them out, the second opens it.
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const tap = async (name) => { const { x, y } = await spot(page, name); await page.touchscreen.tap(x, y); };
+  const lit = (yes) => page.waitForFunction((want) => (document.getElementById('tools-graph')._cy.elements('.dim').length > 0) === want, yes);
+  await tap('node');
+  await lit(true);
+  await tap('corner');
+  await lit(false);
+  await tap('node');
+  await lit(true);
+  await view.leave();
+  await tap('node');
+  await page.waitForURL((url) => url.href !== env.base + l.prefix);
+  await view.close(`${l.lang} fingers`);
+}
+
 /** The models of the labs answer as the Rust code does: the same cases, tests/lab-vectors.json. */
 async function models(page) {
   const wrong = await page.evaluate((all) => {
@@ -1047,7 +1330,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

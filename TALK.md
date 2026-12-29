@@ -80,14 +80,15 @@ hands it over through one call.
                         ▼
                   Rhai pipelines           ── compose capabilities
                         ▼
-                   audit log (JSONL)        ── every invoke + exec
+                   audit log (JSONL)        ── every invoke, exec, refusal
                         ╎
                         ╌╌▶ federated MCP (majordomus, algoglyph, …)
 ```
 
 **Capability kinds:** `JustRecipe`, `CargoBin`, `Script`, `RhaiPipeline`,
-`Plugin` (native `.so`/`.dll`/`.dylib` via a stable C ABI), `McpServer` (federated,
-informational), `Exec` (raw shell).
+`Plugin` (native `.so`/`.dll`/`.dylib` via a stable C ABI), `McpServer` (federated;
+its tools are called through `call` and `scan`). Raw shell is not a capability; it is the separate
+`exec` call.
 
 **Modes (the whole security model in three booleans):**
 
@@ -100,8 +101,9 @@ informational), `Exec` (raw shell).
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
 today those of native plugins.
 
-The exec gate (`execAllowed = modes.exec && token != ""`) is the one invariant
-proven in Lean4 and unit-tested in `config.rs`.
+The exec gate (`execAllowed = modes.exec && token != ""`) is proven on a model in Lean 4 and
+unit-tested in `config.rs`. So are the scan scope, the bounds on reactions and the refusal of foreign
+web pages, each tested beside its code.
 
 ---
 
@@ -113,7 +115,7 @@ engineering** half of the talk.
 | ATT&CK | Technique | How the pattern manifests here |
 | --- | --- | --- |
 | TA0007 Discovery | T1083 File/Dir Discovery | `discover` walks the dev tree |
-| | T1057 Process / T1518 Software Discovery | capability registry = installed-tooling inventory |
+| | T1518 Software Discovery (disputed) | the capability registry lists recipes, not installed software |
 | TA0002 Execution | T1059 Command/Scripting Interpreter | `invoke`, `rhai`, `exec` |
 | TA0008 Lateral Movement | T1021 Remote Services | invoking recipes that `ssh`/`kubectl` to other hosts |
 | TA0011 Command & Control | T1071 App-Layer Protocol | MCP/HTTP as the control channel |
@@ -138,8 +140,8 @@ Used in the talk to motivate the mitigations — kept at scenario level.
    org, seen from one laptop.
 4. **Autonomous drive.** An AI agent on the MCP surface runs the phase that used
    to take an operator hours — overnight, unattended.
-5. **Impact** (only if `exec` is on, or via the `sh()` bypass in §6): secret
-   exfiltration, production access, build sabotage — cascading from one host.
+5. **Impact**: through recipes that already deploy or dump data, without `exec`; any command if
+   `exec` is on: secret exfiltration, production access, build sabotage — cascading from one host.
 
 "Darkest" = the *combination* (ready-made recon + unified channel + autonomous
 agent) into one quiet, fast, scaling chain that looks like normal development.
@@ -162,7 +164,8 @@ All five are fixed since; the table shows the tree at the time of the audit.
 | "Everything is audited" | Rejected exec attempts weren't logged; write failures were non-fatal | Probing left no trace |
 
 Say the limits aloud: recipes are still all `Medium`, whatever they do; a successful read leaves no
-line; a process of the same user can read the local token; the fixes are tested, not Lean-proven.
+line; a process of the same user can read the local token; the fixes are tested; only the
+refusal of foreign pages is also proven on a model.
 
 Lesson for the audience: a security model expressed as *defaults and prose*
 decays; it has to be *enforced and tested*, or the next contributor re-opens the
@@ -174,8 +177,9 @@ door. (We show the attack fail on the fixed tree — see §8.)
 
 **Detect**
 - Baseline the dev tool-chain; alert on `just`/`cargo`/script execution whose
-  **parent is a network listener or an MCP/stdio broker**, not a shell/IDE.
-- Treat the audit JSONL as telemetry: ship it, alert on `exec`, on runs of
+  **parent is a network listener or an MCP/stdio broker**, not a shell/IDE. This also matches hooks and
+  `node` programs: 5 of 10 ordinary conditions in our measurement.
+- Treat the audit JSONL as telemetry: ship it, alert on `exec` and `rhai.sh`, on runs of
   `refused`, on invokes outside working hours. A `discover` that succeeds writes no line.
 - Credential-access canaries: a fake deploy token in a recipe that pages on use.
 - Egress: an unexpected local listener answering MCP/HTTP on a dev box.
@@ -195,14 +199,15 @@ door. (We show the attack fail on the fixed tree — see §8.)
 
 ## 8. Live demo plan (own lab only)
 
-Two VMs you own, one static binary. Everything scoped, nothing external.
+Two VMs you own, one binary. Everything scoped, nothing external.
 
 1. **Recon.** `weapon --root ~/lab discover` → show the capability catalog.
 2. **Pivot map.** Point out the deploy/SSH recipes the catalog surfaced.
-3. **The bypass.** On a build from before the fix, show `/rhai` + `sh()` defeating the exec token
+3. **The bypass.** On a build of 6ee5b8b, the commit before the fix, with `exec` on and a token set, show
+   `/rhai` + `sh()` defeating the exec token
    (§6, row 2).
-4. **Blue flip.** Tail the audit log + a Sysmon/eBPF rule catching the LOTL
-   parent-process anomaly.
+4. **Blue flip.** Tail the audit log. Show the parent-process rule only after it has been tried on the
+   lab VM: it has not been run yet and may miss calls made through the servers.
 5. **Responsible disclosure, live.** Switch to the fixed build (foreign origins refused, local token on
    `/invoke` + `/rhai`, exec token checked in `sh()`), re-run step 3, show it now fails and that
    each rejected attempt is in the log. Run the tests on stage.
@@ -223,12 +228,13 @@ is not a lone genius in a dark room; it is **a capable system acting faster than
 people can supervise it, mistaking probability for proof, with irreversible human
 consequences.**
 
-The payoff slide: five controls that must be *architecture, not a promise* —
+The payoff slide: controls that must be *architecture, not a promise* —
 enforced authorization, isolation, an audit trail, human approval of risky
 operations, and an immediate stop (kill switch) — each mapped to a mechanism and
 to the §6 findings (PAPER §7.4). This is the bridge from "cool offensive demo" to
 "why you should trust the safeguards": they are compiled onto the path, tested
-against the violation, and observable — or they do not count.
+against the violation, and observable — or they do not count. The kill switch and a confirmation of
+each risky call are not built yet.
 
 ## 9. Takeaways
 
@@ -248,9 +254,6 @@ against the violation, and observable — or they do not count.
 
 ## 10. Backlog for the talk repo
 
-- [ ] Fix the §6 findings with tests (the disclosure PR).
-- [ ] `THREAT_MODEL.md` extracted from §4–§5.
-- [ ] Sysmon + eBPF detection rules for the LOTL parent-process pattern.
-- [ ] Lab provisioning script (two disposable VMs, synthetic recipes — no real
-      credentials, no real hosts).
+- [ ] Run the detection rules in `demo/detect/` on Linux and Windows.
+- [ ] Two disposable VMs for the stage; `demo/gen-lab.sh` makes the lab folder.
 - [ ] Slides from this outline.

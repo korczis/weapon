@@ -34,6 +34,18 @@ lean:
 lockfile-public:
     bash scripts/lockfile-public.sh
 
+# Write the lists in the documents that the program can print, then judge the documents.
+docs:
+    bash scripts/docs.sh --write
+
+# Judge the documents against the program: links, paths, commands, options, variables, lists.
+docs-check:
+    bash scripts/docs.sh --check
+
+# Run the gates on every commit and push of this clone.
+hooks:
+    git config core.hooksPath .githooks
+
 # Build the site as CI does: derive, compile, render both languages with Zola, check.
 site:
     bash scripts/site-build.sh

@@ -2,14 +2,14 @@
 
 This page says how the parts join. The commands and the configuration stand in the
 [README](../README.md), the reasons in the [decision records](adr/), and the limits of every safety
-claim in [`PAPER.md`](../PAPER.md) §6. What does not exist yet is only in the last section.
+claim in [`PAPER.md`](../PAPER.md) §6. What does not exist yet is in the last section.
 
 ```mermaid
 flowchart TB
   subgraph IN["what weapon can use"]
     L["your recipes, scripts<br/>and plugins"]
-    F["joined servers over MCP<br/>masscan, waveglass, majordomus, algoglyph"]
-    W["libraries inside weapon<br/>wasm modules"]
+    F["joined servers over MCP<br/>masscan, waveglass, majordomus"]
+    W["libraries inside weapon<br/>waveglass survey, algoglyph lab"]
   end
   L --> R["capability registry"]
   F --> O["operations"]
@@ -34,30 +34,29 @@ page by page with `events`.
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
-| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities |
+| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec and the editor |
 | MCP | one `weapon_*` tool for each operation, with its hints | the tools over capabilities, `rhai` and `exec` |
-| Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log` |
+| Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log`, `print` |
 | Command line | the commands call the operations | the arguments of each command |
 
 ## What each neighbour does
 
-Each is a program of its own, with its own licence and its own rules. [Joining
+Each is a project of its own, with its own licence and its own rules. [Joining
 one](federation.md) is configuration.
 
 - **masscan** finds open ports. Its scans run as jobs, and [reactions](reactions.md) can follow them.
 - **waveglass** receives radio. weapon calls it as a server, or loads its survey library into itself.
-- **algoglyph** computes: graphs, statistics, signal processing. It groups the hosts of a scan when
-  [`compare`](federation.md#comparing-two-scans) asks it.
+- **algoglyph** computes: graphs, statistics, signal processing. weapon loads its lab as a
+  library, and [`compare`](federation.md#comparing-two-scans) has it group the hosts of a scan.
 - **majordomus** keeps rules, gates and records, for weapon's own repository too.
-
-[`correlation.rs`](../crates/weapon-core/src/correlation.rs) can join a radio observation with a
-network one, with low confidence by design. It is a library function: no surface calls it yet.
 
 ## What stands between a request and its effect
 
 1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)).
-2. **The modes.** `orchestrate`, `exec` and `elevated` say what may run at all.
+   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and MCP over
+   stdio have no door: whoever starts them is already your user.
+2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
+   run.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
    never one that may reach the network.
 4. **The engagement.** `scan` runs only inside the operator's engagement: targets, ports, rate, time.
@@ -75,6 +74,9 @@ tie them to the code.
 
 ## Not built
 
+- A surface for joining a radio observation with a network one. The function exists in
+  [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
+  calls it.
 - Typed boxes joined by wires in a visual editor.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.

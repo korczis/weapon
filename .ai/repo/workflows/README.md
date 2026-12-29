@@ -23,3 +23,4 @@ and the workflows show when to apply them.
 | [`task-lifecycle.md`](task-lifecycle.md) | every session: start, orient, checkpoint, check, hand over or finish |
 | [`plan.md`](plan.md) | the repository has a plan under `../project/` and work is taken from it |
 | [`continuity.md`](continuity.md) | resuming after a session ended, or leaving work for one that has not begun |
+| [`use-cases.md`](use-cases.md) | a Majordomus use case is written or changed; not the papers of the site |

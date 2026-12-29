@@ -1,8 +1,7 @@
 # Editorial register
 
-The voice every weapon surface is written in: the site, this paper, the READMEs, the
-use-cases and the applications. It is a gate, not a preference — a line that breaks it is a
-defect, the same as a failing test. It exists because the reader is not a hobbyist. They are an
+The voice every weapon surface is written in: the site, `PAPER.md`, the READMEs, the
+use-cases and the applications. It binds every text, but no program checks it: a reviewer does. A line that breaks it is a defect. It exists because the reader is not a hobbyist. They are an
 operator, a responder, a defender or an assurance reviewer, often arriving from a bad day — a
 breach, ransomware, extortion, a compromised internal system — and they can tell in one sentence
 whether the author has stood where they stand. Gravity is the credibility signal. We earn it by
@@ -30,16 +29,15 @@ those three moves. A claim that is none of them is cut.
    On the remote `/rhai` and live-editor surface the `sh()` token is compared by value, tested in the
    doors lab but not Lean-proven. Federation calls a neighbour's tools live; it does not yet re-expose them as
    weapon's own invocable capabilities. Say so in the same breath as the capability, not in a footnote.
-5. **Short declaratives, verb first.** "Discovery parses. It never executes." One idea per
+5. **Short declaratives, verb first.** "Discovery parses your files. It runs none of them." One idea per
    sentence. The period does the work an exclamation mark pretends to.
 6. **Second person for consequence, third for mechanism.** "What an adversary who can read your
    workspace already has" (them) vs. "the permit's single constructor grants only when the check
    has run" (the system). The tool has no feelings; do not narrate them.
-7. **Numbers are load-bearing and dated.** "five classes of latent abuse", "seven MCP tools".
+7. **Numbers are load-bearing and dated.** "five classes of latent abuse".
    Never "comprehensive". A figure derived from the build is cited; a figure typed by hand is a
    defect. Do not claim a coverage number as reached if the gate has not reached it.
-8. **Ethics is a boundary, not an apology.** "Authorized systems only. `exec` ships off,
-   token-gated, scoped." Flat and final. No hand-wringing paragraph, no disclaimer wall.
+8. **Ethics is a boundary, not an apology.** "Authorized systems only. `exec` ships off and needs a token. A scan starts only inside the engagement." Flat and final. No hand-wringing paragraph, no disclaimer wall.
 9. **Lead with the adversarial reading where it is true.** "Your `justfile` is a pre-authored
    map of lateral movement." Reframe the familiar as the threat. Use it where it is accurate,
    not for effect.
@@ -66,7 +64,8 @@ These would be fabrication or overclaim. weapon is a capability broker and a res
 not a service.
 
 - A breach-response, containment, decryption, forensic-acquisition or SOC service. weapon does
-  **discovery, gated invocation, an audit log, federation (masscan recon) and Rhai composition**.
+  **discovery, gated invocation, scans inside an engagement, reactions to their events, an audit log,
+  calls to joined servers and libraries, and Rhai composition**.
   It does **not** acquire evidence, contain, remediate or decrypt. A use-case that touches a live
   incident must say which step weapon does and which it does not.
 - A shipped detection/SIEM rule pack. The detections and the ATT&CK map are the paper's content
@@ -99,8 +98,6 @@ prismatic are tools they use for it. The claims above still bind what a page say
 
 Before: "A CEH & purple-team toolkit for your dev workspace. Safe by default! 🔒"
 
-After: "Your developer workspace is an attack surface. weapon indexes every capability on it —
-the recipes, binaries and scripts your team wrote — and puts the controls that bound their use on
+After: "Your developer workspace is an attack surface. weapon indexes what it finds on it — recipes, binaries and scripts your team wrote — and puts the controls that bound their use on
 the execution path: the exec gate and the egress chokepoint, proven in Lean 4 and tested against
-their own bypass. 'Safe by default' decays when it lives in prose; here it is in code, and we
-name the four places it is not done yet."
+their own bypass. 'Safe by default' decays when it lives in prose; here it is in code, and we name what is not done yet."

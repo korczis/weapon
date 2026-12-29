@@ -71,7 +71,8 @@ $EDITOR .ai/repo/skills/my-skill/SKILL.md      # the front matter and the three 
 git add .ai/repo/skills/my-skill
 majordomus skills check                        # every reason, or the counts of what passed
 majordomus skills show my-skill
-scripts/generate-site-data                     # the site's skills.json and page (this repository)
+
+
 ```
 
 `majordomus skills list` shows every skill in discovery order; `skills check` (and
@@ -111,10 +112,6 @@ update, never the copy.
 
 ## What is derived, and must not be edited
 
-`share/allow/skill.txt` (from the schema, by `majordomus generate allow`), the MCP
-resources `majordomus://skill/<id>` and the entries `majordomus_list` returns for the
-kind, `site/data/generated/skills.json` and `site/content/skills/` (by
-`scripts/generate-site-data`), and the pages under `/skills/` on the website. Each is
-regenerated from the files here, and the drift checks CI runs (`generate --check`,
-`generate-site-data --check`) fail while one is behind. No list of skills exists anywhere
+The MCP resources `majordomus://skill/<id>` and the entries `majordomus_list` returns for the kind. No
+list of skills exists anywhere
 by hand; the inventory is this directory.

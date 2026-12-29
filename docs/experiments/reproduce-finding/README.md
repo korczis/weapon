@@ -18,7 +18,7 @@ node docs/experiments/reproduce-finding/run.mjs target/debug/weapon
 | Result of the production recipe | 3 | 1 |
 
 The raw count of the last row depends on timing and is printed without being compared: the published
-series had 3 groups, later ones 2 and 6. In a pair of catalogs 18 of 126 lines differ;
+series had 3 groups, and later runs gave between 2 and 14. In a pair of catalogs 18 of 126 lines differ;
 the first series had 19 of 121, before weapon called a script by its name in its own folder and
 `just` with `--one`.
 
