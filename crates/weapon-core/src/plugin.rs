@@ -26,14 +26,15 @@ pub const ABI_VERSION: u32 = 1;
 /// Shared-library extensions weapon will try to load as plugins.
 pub const PLUGIN_EXTENSIONS: &[&str] = &["so", "dll", "dylib"];
 
-/// The folder whose plugins may be loaded, if any.
+/// The libraries that may be loaded, none unless the operator names a folder.
 ///
 /// Opening a library runs its code, before weapon can ask it anything. A library from the tree
 /// under examination could belong to whoever wrote that tree, so only a folder outside it
-/// counts, named by an absolute path. Links are followed before the two are compared.
-pub fn trusted_dir(cfg: &Config) -> Result<Option<PathBuf>, String> {
+/// counts, named by an absolute path. Links are followed before the two are compared, those of
+/// the folder, of each library in it and of each module that is read.
+pub fn trusted(cfg: &Config) -> Result<Vec<PathBuf>, String> {
     if cfg.plugins_dir.as_os_str().is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let asked = expand_tilde(&cfg.plugins_dir);
     let shown = asked.display();
@@ -46,16 +47,35 @@ pub fn trusted_dir(cfg: &Config) -> Result<Option<PathBuf>, String> {
     };
     let dir = full(&asked)?;
     let modules = cfg.root.join(&cfg.modules_dir);
-    for tree in [&cfg.root, &modules] {
-        // A tree that is not there holds no library.
-        if full(tree).is_ok_and(|tree| dir.starts_with(tree)) {
-            let tree = tree.display();
-            return Err(format!(
-                "plugins_dir {shown} lies inside {tree}, which is read"
-            ));
+    let linked = std::fs::read_dir(&modules).into_iter().flatten().flatten();
+    // A tree that is not there holds no library.
+    let trees: Vec<PathBuf> = [cfg.root.clone(), modules]
+        .into_iter()
+        .chain(linked.map(|module| module.path()))
+        .filter_map(|tree| full(&tree).ok())
+        .collect();
+    let outside = |path: &Path| match trees.iter().find(|tree| path.starts_with(tree)) {
+        Some(tree) => {
+            let (path, tree) = (path.display(), tree.display());
+            Err(format!("{path} lies inside {tree}, which is read"))
+        }
+        None => Ok(()),
+    };
+    outside(&dir).map_err(|why| format!("plugins_dir {shown}: {why}"))?;
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(&dir)
+        .map_err(|e| format!("{shown}: {e}"))?
+        .flatten()
+    {
+        let path = entry.path();
+        if is_plugin_file(&path) {
+            let file = full(&path)?;
+            outside(&file)?;
+            files.push(file);
         }
     }
-    Ok(Some(dir))
+    files.sort();
+    Ok(files)
 }
 
 /// A plugin's declared capability.
@@ -164,13 +184,16 @@ mod tests {
             modules_dir: base.join("modules"),
             ..Config::default()
         };
-        assert_eq!(trusted_dir(&cfg), Ok(None));
+        assert_eq!(trusted(&cfg), Ok(vec![]));
         let mut asked = |dir: PathBuf| {
             cfg.plugins_dir = dir;
-            trusted_dir(&cfg)
+            trusted(&cfg)
         };
         for own in ["own", "tree-own"] {
-            assert_eq!(asked(base.join(own)), Ok(Some(base.join(own))));
+            std::fs::write(base.join(own).join("notes.txt"), "").unwrap();
+            let library = base.join(own).join("a.so");
+            std::fs::write(&library, "").unwrap();
+            assert_eq!(asked(base.join(own)), Ok(vec![library]));
         }
         for inside in [
             "tree",
@@ -184,11 +207,23 @@ mod tests {
         let why = asked(".weapon/plugins".into()).unwrap_err();
         assert!(why.contains("not an absolute path"), "{why}");
         assert!(asked(base.join("absent")).is_err());
+        assert!(asked(base.join("own/a.so")).is_err(), "a file is no folder");
         #[cfg(unix)]
         {
             let link = base.join("link");
             std::os::unix::fs::symlink(base.join("tree/.weapon"), &link).unwrap();
             assert!(asked(link).unwrap_err().contains("lies inside"));
+            // A library that is a link into the tree, and a module that is a link out of it.
+            std::fs::create_dir(base.join("led")).unwrap();
+            let library = base.join("tree/b.so");
+            std::fs::write(&library, "").unwrap();
+            std::os::unix::fs::symlink(library, base.join("led/b.so")).unwrap();
+            assert!(asked(base.join("led")).unwrap_err().contains("lies inside"));
+            std::fs::create_dir_all(base.join("elsewhere/plugins")).unwrap();
+            assert!(asked(base.join("elsewhere/plugins")).is_ok());
+            std::os::unix::fs::symlink(base.join("elsewhere"), base.join("modules/m")).unwrap();
+            let why = asked(base.join("elsewhere/plugins")).unwrap_err();
+            assert!(why.contains("lies inside"), "{why}");
         }
         std::fs::remove_dir_all(&base).unwrap();
     }

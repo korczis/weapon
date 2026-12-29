@@ -13,22 +13,29 @@ use weapon_core::operations::OPERATIONS;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{door, editor, live, openapi};
+use crate::{door, editor, live, openapi, token};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
 /// The thin "bind `cfg.bind` and run forever" wrapper lives in `main.rs` (the
 /// single coverage-exempt file); everything testable lives here.
 pub(crate) async fn serve_on(
-    cfg: Config,
+    mut cfg: Config,
     listener: tokio::net::TcpListener,
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> anyhow::Result<()> {
+    let kept = token::prepare(&mut cfg)?;
     let state = AppState::new(cfg);
     let n = state.registry().await.len();
     let addr = listener.local_addr()?;
     tracing::info!(capabilities = n, %addr, "weapon HTTP listening; Swagger at http://{addr}/swagger");
     println!("weapon serving on http://{addr}  (Swagger UI: http://{addr}/swagger)");
+    if let Some(path) = kept {
+        // The part after `#` stays in the browser: it is sent to no server and to no log.
+        let token = &state.cfg.local_token;
+        println!("local token: {}", path.display());
+        println!("editor: http://{addr}/editor#local={token}");
+    }
     axum::serve(listener, router(state))
         .with_graceful_shutdown(shutdown)
         .await?;
@@ -106,7 +113,7 @@ fn refused(state: &AppState, why: String) -> (StatusCode, Json<Value>) {
 }
 
 async fn discover(State(state): State<AppState>) -> impl IntoResponse {
-    match state.discover().await {
+    match state.discover("http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
     }
@@ -117,14 +124,14 @@ async fn list_caps(
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
     let asked = |key: &str| params.get(key).map(String::as_str);
-    match state.list_json(asked).await {
+    match state.list_json(asked, "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
     }
 }
 
 async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
-    match state.describe_json(&id).await {
+    match state.describe_json(&id, "http").await {
         Ok(Some(v)) => (StatusCode::OK, Json(v)),
         Ok(None) => (
             StatusCode::NOT_FOUND,
@@ -240,6 +247,8 @@ mod tests {
         std::fs::create_dir_all(dir.join("scripts")).unwrap();
         std::fs::write(dir.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
         AppState::new(Config {
+            audit_log: dir.join("audit.jsonl"),
+            local_token: "local".into(),
             root: dir,
             ..Config::default()
         })
@@ -267,7 +276,8 @@ mod tests {
         let mut req = Request::builder()
             .method("POST")
             .uri(uri)
-            .header("content-type", "application/json");
+            .header("content-type", "application/json")
+            .header("authorization", "Bearer local");
         if let Some(t) = token {
             req = req.header("x-weapon-token", t);
         }
@@ -283,6 +293,56 @@ mod tests {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    #[tokio::test]
+    async fn anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged() {
+        let state = test_state();
+        let long = format!("/{}", "x".repeat(300));
+        for (method, uri, shown, wanted) in [
+            ("GET", "/healthz", None, StatusCode::OK),
+            ("HEAD", "/healthz", None, StatusCode::OK),
+            ("POST", "/discover", Some("Bearer local"), StatusCode::OK),
+            ("POST", "/discover", None, StatusCode::UNAUTHORIZED),
+            (
+                "POST",
+                "/invoke",
+                Some("Bearer wrong"),
+                StatusCode::UNAUTHORIZED,
+            ),
+            ("POST", "/rhai", Some("local"), StatusCode::UNAUTHORIZED),
+            ("DELETE", &long, None, StatusCode::UNAUTHORIZED),
+        ] {
+            let mut asked = Request::builder().method(method).uri(uri);
+            if let Some(shown) = shown {
+                asked = asked.header("authorization", shown);
+            }
+            let asked = asked.body(Body::empty()).unwrap();
+            let answer = router(state.clone()).oneshot(asked).await.unwrap();
+            assert_eq!(answer.status(), wanted, "{method} {uri}");
+        }
+        let foreign = Request::builder()
+            .uri("/summary")
+            .header("origin", "https://b.example");
+        let foreign = foreign.body(Body::empty()).unwrap();
+        let answer = router(state.clone()).oneshot(foreign).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        let lines = log
+            .lines()
+            .map(|l| serde_json::from_str::<Value>(l).unwrap());
+        let asked: Vec<_> = lines.map(|l| l["detail"]["asked"].clone()).collect();
+        let cut = format!("DELETE /{}", "x".repeat(199));
+        let all = [
+            "POST /discover",
+            "POST /invoke",
+            "POST /rhai",
+            &cut,
+            "GET /summary",
+        ];
+        assert_eq!(json!(asked), json!(all));
+        assert!(!log.contains("wrong"), "a shown token is not logged: {log}");
     }
 
     #[tokio::test]
@@ -460,6 +520,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
             root: dir,
             ..Config::default()
         };
@@ -492,6 +553,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            local_token: "local".into(),
             root: dir,
             federation: vec![weapon_core::RemoteMcp {
                 name: "majordomus".into(),

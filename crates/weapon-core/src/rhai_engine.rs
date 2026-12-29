@@ -14,7 +14,7 @@ use serde_json::json;
 
 use crate::audit::Audit;
 use crate::capability::{execute_raw, InvokeResult};
-use crate::config::Config;
+use crate::config::{Config, Modes};
 use crate::operations::Desk;
 use crate::registry::Registry;
 
@@ -181,13 +181,20 @@ impl Host {
         Ok(json!(r).to_string())
     }
 
-    fn invoke(&self, orchestrate: bool, id: &str, args: &[String]) -> Answer {
-        if !orchestrate {
-            return Err("orchestrate mode is disabled".into());
-        }
+    /// The error of a call that is not made; the log keeps it.
+    fn refuse(&self, asked: &str, detail: serde_json::Value, why: String) -> Box<EvalAltResult> {
+        self.audit.refuse(asked, &self.caller, detail, why).into()
+    }
+
+    fn invoke(&self, modes: &Modes, id: &str, args: &[String]) -> Answer {
+        self.goes_on()?;
         let detail = json!({ "id": id, "args": args });
+        let open = modes.orchestrate.then_some(());
+        open.ok_or_else(|| "orchestrate mode is disabled".to_string())
+            .and_then(|()| self.reg.permitted(modes, id))
+            .map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
         self.call("rhai.invoke", detail, id, args, || {
-            self.reg.invoke(id, args)
+            self.reg.invoke(modes, id, args)
         })
     }
 }
@@ -220,36 +227,40 @@ pub fn run(
     let may_look = look.clone();
     let h = host.clone();
     engine.register_fn("list", move || -> Result<Array, Box<EvalAltResult>> {
-        may_look.clone()?;
+        let look = may_look.clone();
+        look.map_err(|why| h.refuse("rhai.list", json!({}), why))?;
         Ok(h.reg.all().iter().map(|c| c.id.clone().into()).collect())
     });
 
     let h = host.clone();
     engine.register_fn("count", move || -> Result<i64, Box<EvalAltResult>> {
-        look.clone()?;
+        let look = look.clone();
+        look.map_err(|why| h.refuse("rhai.count", json!({}), why))?;
         Ok(h.reg.len() as i64)
     });
 
-    let orchestrate = cfg.modes.orchestrate;
-    let h = host.clone();
+    let modes = Rc::new(cfg.modes.clone());
+    let (h, m) = (host.clone(), modes.clone());
     engine.register_fn("invoke", move |id: &str| -> Answer {
-        h.invoke(orchestrate, id, &[])
+        h.invoke(&m, id, &[])
     });
 
     let h = host.clone();
     engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
         let args: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
-        h.invoke(orchestrate, id, &args)
+        h.invoke(&modes, id, &args)
     });
 
     let exec_allowed = cfg.exec_allowed();
     let root = cfg.root.clone();
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
-        if !exec_allowed {
-            return Err("exec mode is disabled (set modes.exec and an exec token)".into());
-        }
+        h.goes_on()?;
         let detail = json!({ "command": command });
+        if !exec_allowed {
+            let why = "exec mode is disabled (set modes.exec and an exec token)".into();
+            return Err(h.refuse("rhai.sh", detail, why));
+        }
         h.call("rhai.sh", detail, "sh", &[command.into()], || {
             Ok(execute_raw(command, &root)?)
         })
@@ -362,6 +373,34 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_call_of_a_script_is_logged_and_told_why() {
+        let path = std::env::temp_dir().join(format!("weapon-rhai-no-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut high = echo_registry().all()[0].clone();
+        high.danger = Danger::High;
+        let reg = Arc::new(Registry::new(vec![high]));
+        let mut cfg = Config::default();
+        cfg.modes.introspect = false;
+        for (orchestrate, script, wanted) in [
+            (true, r#"invoke("echo")"#, "elevated mode"),
+            (false, r#"invoke("echo")"#, "orchestrate mode"),
+            (true, r#"sh("true")"#, "exec mode"),
+            (true, "list()", "introspect mode"),
+            (true, "count()", "introspect mode"),
+        ] {
+            cfg.modes.orchestrate = orchestrate;
+            let end = run_script(&cfg, reg.clone(), Audit::new(&path), script, "test");
+            let why = end.unwrap_err().to_string();
+            assert!(why.contains(wanted), "{why}");
+            let log = std::fs::read_to_string(&path).unwrap();
+            let last = log.lines().last().unwrap();
+            assert!(last.contains("\"refused\"") && last.contains(wanted));
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 5);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
     fn sh_blocked_without_exec() {
         let cfg = Config::default(); // exec off
         let err = run_script(&cfg, echo_registry(), audit(), r#"sh("echo x")"#, "test");
@@ -464,7 +503,7 @@ mod tests {
             tell: Box::new(|_| {}),
         };
         (host.tell)(Event::Print { text: "".into() });
-        assert!(host.invoke(true, "echo", &[]).is_err());
+        assert!(host.invoke(&Modes::default(), "echo", &[]).is_err());
     }
 
     #[test]

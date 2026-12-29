@@ -45,7 +45,7 @@ title = { en = "Signals that combine", cs = "Signály, které se doplňují" }
 en = '''
 A rare false alarm is easier to reach with several signals than with one better rule:
 
-- weapon's own [audit log](topic:audit-log): an `exec` or a `rhai.sh` line is rare in normal work;
+- weapon's own [audit log](topic:audit-log): an `exec` or a `rhai.sh` line is rare in normal work, and several `refused` lines in a row show somebody trying doors;
 - an unusual time, or a burst of calls no person could type;
 - a local server that this machine has never run before;
 - a decoy: a recipe or a credential without a legitimate use. Its false alarm rate is close to zero, because nobody has a reason to touch it.
@@ -53,7 +53,7 @@ A rare false alarm is easier to reach with several signals than with one better 
 cs = '''
 Vzácného planého poplachu se snáz dosáhne několika signály než jedním lepším pravidlem:
 
-- vlastní [auditní log](topic:audit-log) weapon: řádek `exec` nebo `rhai.sh` je při běžné práci vzácný;
+- vlastní [auditní log](topic:audit-log) weapon: řádek `exec` nebo `rhai.sh` je při běžné práci vzácný a několik řádků `refused` za sebou ukazuje, že někdo zkouší dveře;
 - neobvyklá hodina nebo dávka volání, kterou by člověk nenapsal;
 - místní server, který na tomto stroji nikdy předtím neběžel;
 - návnada: recept nebo přihlašovací údaj bez oprávněného použití. Plané poplachy jsou u ní téměř nulové, protože na ni nikdo nemá důvod sahat.

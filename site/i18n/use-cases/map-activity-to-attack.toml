@@ -286,12 +286,12 @@ cs = '''
 en = '''
 The status of this case is *partial*. weapon performs actions and logs its calls. It does not assign techniques, rate agreement or evaluate detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository carry no ATT&CK labels that a program could read.
 
-The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log leaves out refused calls (finding F5 of the working paper), so an attempt that weapon stopped cannot be counted from it. Exercises belong on systems whose owner has agreed to them.
+The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log now holds refused calls (finding F5 of the working paper, since closed), so an attempt that weapon stopped can be counted from it; the line gives the request and the reason, and assigning it to a technique remains a judgement. Exercises belong on systems whose owner has agreed to them.
 '''
 cs = '''
 Stav tohoto případu je *zčásti*. weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a detekční pravidla nevyhodnocuje, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři nenesou žádná označení ATT&CK, která by uměl přečíst program.
 
-Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu chybějí odmítnutá volání (nález F5 pracovního článku), takže pokus, který weapon zastavil, z něj spočítat nelze. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
+Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pokus, který weapon zastavil, z něj spočítat lze. Řádek uvádí žádost a důvod, přiřadit ho k technice musí dál člověk. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
 '''
 
 [outcome]

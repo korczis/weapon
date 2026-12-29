@@ -18,7 +18,9 @@ It needs Node 22, `lsof` and a **C compiler** available as `cc`, which builds `p
 listens on the loopback address for a moment. Everything is in a temporary folder and is removed.
 
 **Published result.** `discover` and `serve` change no content, size, modification time or change
-time, and 7 access times of 38 entries. `serve` opens one socket and refuses `exec`. The planted
+time, and 7 access times of 38 entries. `serve` opens one socket and refuses `exec`. The script
+gives the server its local token; without one, `serve` writes the file `local-token` beside the audit
+log. The planted
 library does not run, and a configuration that names its folder is refused. Copied to a folder
 outside the tree that the configuration names, it runs, although its version is wrong. At revision
 a7d9c1f the planted library ran by default.

@@ -19,10 +19,12 @@ weapon is run on trees somebody else could write to. Until revision a7d9c1f a li
 
 # Required behaviour
 
-- `plugins_dir` is empty by default. `trusted_dir` in `crates/weapon-core/src/plugin.rs` is the
-  only way to a folder that `plugin_ffi.rs` loads.
-- A new source of capabilities is parsed. One that has to run code goes through `trusted_dir`.
-- `max_extra` of a recipe comes from its header, and `execute` refuses a word too many.
+- `plugins_dir` is empty by default. `trusted` in `crates/weapon-core/src/plugin.rs` is the
+  only way to a library that `plugin_ffi.rs` loads; it follows the links of the folder, of each
+  library and of each module.
+- A new source of capabilities is parsed. One that has to run code goes through `trusted`.
+- `max_extra` of a recipe comes from its header, and `execute` refuses a word too many. Where the
+  header leaves the number uncertain, it is none.
 
 # Failure behaviour
 

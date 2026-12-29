@@ -210,14 +210,14 @@ title = { en = "What the lab run left behind", cs = "Co zanechal laboratorní b�
 en = '''
 We ran the demonstration script at this revision and read the [audit log](topic:audit-log) it produced. [tab:record] gives the result. The log holds seven lines, all from the pipelines, of which four are invocations. Those four span 25 ms from first to last, a pace that no person types.
 
-The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and does not record reading, and the repository's own test vectors [state the same](src:tests/lab-vectors.json): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
+The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and refusals and does not record successful reading, and the repository's own test vectors [state the same](src:tests/lab-vectors.json): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
 
 The single trace of the reconnaissance itself is a line that the recon script wrote voluntarily through `log`. An intruder would leave that call out.
 '''
 cs = '''
 V této revizi jsme spustili ukázkový skript a přečetli [auditní log](topic:audit-log), který vznikl. Výsledek je v [tab:record]. Log má sedm řádků, všechny z pipeline, a čtyři z nich jsou volání. Od prvního k poslednímu uplynulo 25 ms, a tak rychle nikdo nepíše.
 
-Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání, čtení ne, a [říkají to i zkušební vektory](src:tests/lab-vectors.json) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
+Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání a odmítnutí, úspěšné čtení ne, a [říkají to i zkušební vektory](src:tests/lab-vectors.json) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
 
 Jedinou stopou samotného průzkumu je řádek, který průzkumný skript zapsal dobrovolně funkcí `log`. Útočník by toto volání vynechal.
 '''
@@ -290,14 +290,14 @@ role = "discussion"
 title = { en = "Discussion", cs = "Diskuse" }
 [sections.text]
 en = '''
-**The gap is the more useful result.** Finding that discovery leaves no line costs one run and one look at a file. The same fact found during an investigation costs the investigation. Refused calls are missing from the log as well, which is a second gap of the same kind.
+**The gap is the more useful result.** Finding that discovery leaves no line costs one run and one look at a file. The same fact found during an investigation costs the investigation. Refused calls used to be missing from the log as well, a second gap of the same kind, which has since been closed.
 
 **Dependence can be reduced by choosing the conditions.** Parent and pace share a cause, the build system. Parent and decoy do not. A pair of conditions with different honest causes is worth more than a pair with better individual rates, and grouping the baseline by cause [@julisch] shows which pairs those are.
 
 **Threats to validity.** The value of *p* is unknown in practice. We treat it as a planning assumption and suggest repeating the calculation for a value ten times smaller, which makes the budget about ten times stricter. The unit of counting also matters: a rule evaluated per session has a different *p* and *f* from one evaluated per start. The 40 % overlap was chosen to show the mechanism and is no estimate. Finally, the lab run is one run of a script written by the authors of the tool, so it shows what weapon records and does not show how an intruder behaves.
 '''
 cs = '''
-**Užitečnější výsledek je ta mezera.** Zjistit, že průzkum schopností nezanechá řádek, stojí jeden běh a jeden pohled do souboru. Zjistit totéž při vyšetřování stojí celé vyšetřování. V logu chybějí i odmítnutá volání, což je druhá mezera téhož druhu.
+**Užitečnější výsledek je ta mezera.** Zjistit, že průzkum schopností nezanechá řádek, stojí jeden běh a jeden pohled do souboru. Zjistit totéž při vyšetřování stojí celé vyšetřování. V logu dřív chyběla i odmítnutá volání. Tato druhá mezera téhož druhu je dnes uzavřená.
 
 **Závislost lze zmenšit volbou podmínek.** Rodič a tempo mají společnou příčinu, sestavovací systém. Rodič a návnada ji nemají. Dvojice podmínek s různými poctivými příčinami má větší cenu než dvojice s lepšími jednotlivými mírami. Které to jsou, ukáže roztřídění běžného provozu podle příčin [@julisch].
 
@@ -308,12 +308,12 @@ cs = '''
 en = '''
 The status of this case is *partial*. weapon performs the run, bounds it and writes the log. It does not collect process telemetry, measure a baseline or evaluate rules; host sensors and an analyst do. The repository contains [example probes](src:demo/detect/README.md) for Linux and Windows, which are starting points to adapt. They are not a maintained rule pack. One of them, the [pipeline for alerts on the log](src:demo/detect/audit-alert.rhai), counts capabilities and writes a message; reading the log is left to whoever extends it.
 
-The log omits refused calls (finding F5 of the working paper), so a rule built on it cannot see repeated failed attempts. It is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
+The log now holds refused calls (finding F5 of the working paper, since closed), so a rule built on it could see repeated refused attempts; we have not derived or tested one. The log is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
 '''
 cs = '''
 Stav tohoto případu je *zčásti*. weapon provede běh, drží ho v mezích a píše log. Nesbírá telemetrii procesů, neměří běžný provoz a nevyhodnocuje pravidla, to dělají senzory stroje a analytik. Repozitář obsahuje [ukázkové sondy](src:demo/detect/README.md) pro Linux a Windows, které jsou výchozím bodem k úpravám. Udržovaný balík pravidel to není. Jedna z nich, [pipeline pro poplachy nad logem](src:demo/detect/audit-alert.rhai), jen spočítá schopnosti a zapíše zprávu. Samotné čtení logu nechává na tom, kdo ji rozšíří.
 
-V logu chybějí odmítnutá volání (nález F5 pracovního článku), takže pravidlo nad ním opakované neúspěšné pokusy neuvidí. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
+V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pravidlo nad ním by opakované odmítnuté pokusy vidět mohlo. Takové pravidlo jsme neodvodili ani nezkoušeli. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
 '''
 
 [outcome]

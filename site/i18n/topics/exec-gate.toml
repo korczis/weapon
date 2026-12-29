@@ -1,5 +1,5 @@
 lab = "gate"
-sources = ["crates/weapon-core/src/config.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean"]
+sources = ["crates/weapon-core/src/config.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean"]
 title = { en = "The exec gate: closed until opened twice", cs = "Brána exec: zavřená, dokud se neotevře dvakrát" }
 about = { en = "Arbitrary commands need a flag and a secret. What Lean proves about that rule, what the running code adds, and the path that goes around the token.", cs = "Libovolné příkazy vyžadují přepínač a tajemství. Co o tom pravidle dokazuje Lean, co přidává běžící kód a která cesta token obchází." }
 [abstract]
@@ -19,6 +19,8 @@ en = '''
 - **Exec** lets a caller run any command in a shell. It is off.
 
 The line between the last two is the difference between a list written by the owners of the workspace and the whole language of the shell [@t1059]. It is a difference of degree, not a wall: a recipe can itself do anything, and one that passes its arguments to a shell opens the same power under another name.
+
+A fourth switch, `elevated`, concerns single capabilities. One marked `high`, today those of [native plugins](topic:native-plugins), is refused on every surface until the switch is on. It is off.
 '''
 cs = '''
 - **Introspekce** dovoluje číst [registr](topic:capability-contract) a sestavit ho znovu. Je zapnutá. Po vypnutí vidí volající jen režimy a schopnost může zavolat jen ten, kdo už zná její jméno.
@@ -26,6 +28,8 @@ cs = '''
 - **Exec** dovoluje spustit v shellu libovolný příkaz. Je vypnutý.
 
 Hranice mezi posledními dvěma dělí seznam, který napsali vlastníci workspace, od celého jazyka shellu [@t1059]. Je to rozdíl v míře, ne zeď: recept sám může dělat cokoli a ten, který své argumenty předá shellu, otevírá tutéž pravomoc pod jiným jménem.
+
+Čtvrtý přepínač, `elevated`, se týká jednotlivých schopností. Ta, která má stupeň `high`, dnes tedy schopnosti z [nativních pluginů](topic:native-plugins), se na všech rozhraních odmítá, dokud ho nezapnete. Ve výchozím stavu je vypnutý.
 '''
 [[sections]]
 id = "theorem"
@@ -49,12 +53,16 @@ title = { en = "What the code adds", cs = "Co přidává kód" }
 en = '''
 The theorem speaks of the server's configuration. That the **caller** knows the token is a separate comparison in the code, and the lab above models it as its third input. The comparison is an ordinary one, which stops at the first difference, so its duration depends in principle on how much of the guess is right [@cwe208]. On a loopback socket the effect is hard to measure, and a long random token makes it irrelevant in practice.
 
-A refused attempt is answered with 403 over HTTP and leaves no line in the [audit log](topic:audit-log).
+A refused attempt is answered with 403 over HTTP and leaves a `refused` line in the [audit log](topic:audit-log), with the command and the reason and without the token that was tried. Nothing slows down repeated guesses; the log only makes them visible.
+
+Over HTTP this token is the second one. The request first shows the [local token](topic:http-openapi) of the server and gets 401 without it.
 '''
 cs = '''
 Věta mluví o konfiguraci serveru. Že token zná i **volající**, je samostatné porovnání v kódu a laboratoř výše ho modeluje jako třetí vstup. Porovnání je obyčejné a končí u prvního rozdílu, takže jeho trvání v zásadě závisí na tom, jak velká část odhadu je správně [@cwe208]. Na loopbacku se to těžko měří a dlouhý náhodný token z toho dělá zanedbatelný problém.
 
-Odmítnutý pokus dostane přes HTTP odpověď 403 a v [auditním logu](topic:audit-log) nezanechá řádek.
+Odmítnutý pokus dostane přes HTTP odpověď 403 a v [auditním logu](topic:audit-log) zanechá řádek `refused` s příkazem a důvodem, ale bez tokenu, který někdo zkusil. Opakované hádání nic nezpomaluje, log ho jen zviditelní.
+
+Přes HTTP je tento token až druhý. Požadavek nejdřív předloží [místní token](topic:http-openapi) serveru a bez něj dostane 401.
 '''
 [[sections]]
 id = "bypass"

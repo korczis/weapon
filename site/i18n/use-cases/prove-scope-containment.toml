@@ -116,7 +116,7 @@ en = '''
 | C₃ Every scan of the scanner passes the rule | tested | private type, refusal tests | only the federated path |
 | C₄ The scanner understood the same scope | tested | comparison of its plan | the plan is the scanner's word |
 | C₅ The scanner sent what it planned | assumed | none in weapon | needs a capture |
-| C₆ The scan and its plan were noted | recorded | log line before the start | refusals leave no line |
+| C₆ The scan and its plan were noted | recorded | log line before the start | how the scan ended is not written |
 | C₇ The record was not changed later | assumed | none in weapon | a plain file |
 '''
 cs = '''
@@ -127,7 +127,7 @@ cs = '''
 | C₃ Pravidlem projde každý sken skeneru | otestováno | soukromý typ, testy odmítnutí | jen cesta přes připojený server |
 | C₄ Skener pochopil tentýž rozsah | otestováno | porovnání jeho plánu | plán je slovo skeneru |
 | C₅ Skener poslal, co naplánoval | předpokládáno | ve weaponu žádný | je třeba záznam provozu |
-| C₆ Sken a jeho plán se zapsaly | zapsáno | řádek záznamu před spuštěním | odmítnutí řádek nemá |
+| C₆ Sken a jeho plán se zapsaly | zapsáno | řádek záznamu před spuštěním | jak sken skončil, se nezapisuje |
 | C₇ Záznam později nikdo nezměnil | předpokládáno | ve weaponu žádný | prostý soubor |
 '''
 
@@ -293,12 +293,12 @@ title = { en = "What the log can answer", cs = "Na co odpoví záznam" }
 en = '''
 The log is a file of JSON lines. We read from the [source](src:crates/weapon-core/src/remote.rs) and its tests which events reach it; [tab:record] is the result. The important property is the order in the second row. The line is written before the start, and [if it cannot be written, nothing is sent](src:crates/weapon-core/src/audit.rs). A started scan without a line would therefore contradict the code, which is what makes the reconciliation in step 5 informative.
 
-The gaps are in the other rows. A request refused by the engagement leaves nothing, so the log cannot show that somebody tried. A refused plan leaves the planning call and not the reason. The line about a cancelled job is written on a best-effort basis. And the file has no chaining, signature or outside witness. Anyone who can write to it can remove a line, and the remaining lines will look complete. That is the property which [@schneier] and [@tamper-evident] provide and a plain file does not.
+The other rows are weaker. A request refused by the engagement used to leave nothing, and a refused plan left the planning call and not the reason. Both now leave a line with the action `refused` and the reason, so the log shows that somebody tried. If that line cannot be written, the request stays refused and weapon gives only a warning. When the scanner itself says that it would refuse, only the planning call remains. The line about a cancelled job is written on a best-effort basis. And the file has no chaining, signature or outside witness. Anyone who can write to it can remove a line, and the remaining lines will look complete. That is the property which [@schneier] and [@tamper-evident] provide and a plain file does not.
 '''
 cs = '''
 Záznam je soubor s řádky JSON. Které události se do něj dostanou, jsme vyčetli ze [zdrojového kódu](src:crates/weapon-core/src/remote.rs) a jeho testů; výsledkem je [tab:record]. Důležité je pořadí ve druhém řádku tabulky. Řádek se zapisuje před spuštěním a [nejde-li zapsat, nic se neodešle](src:crates/weapon-core/src/audit.rs). Spuštěný sken bez řádku by tedy odporoval kódu, a právě proto má odsouhlasení v kroku 5 vypovídací hodnotu.
 
-Mezery jsou v ostatních řádcích. Žádost, kterou odmítne zakázka, nezanechá nic, takže záznam neukáže, že to někdo zkoušel. Po odmítnutém plánu zůstane dotaz na plán, ale ne důvod. Řádek o zrušené úloze se zapíše, jen pokud se to podaří. A soubor nemá řetězení, podpis ani vnějšího svědka. Kdo do něj může zapisovat, může řádek odstranit a zbytek bude vypadat úplně. Tuto vlastnost zajišťují [@schneier] a [@tamper-evident], prostý soubor ne.
+Ostatní řádky tabulky jsou slabší. Žádost, kterou odmítla zakázka, dřív nezanechala nic a po odmítnutém plánu zůstal dotaz na plán, ale ne důvod. Dnes po obou zůstane řádek s akcí `refused` a důvodem, takže záznam ukáže, že to někdo zkoušel. Když tento řádek nejde zapsat, žádost zůstane odmítnutá a weapon jen vypíše varování. Ohlásí-li odmítnutí sám skener, zůstane jen dotaz na plán. Řádek o zrušené úloze se zapíše, jen pokud se to podaří. A soubor nemá řetězení, podpis ani vnějšího svědka. Kdo do něj může zapisovat, může řádek odstranit a zbytek bude vypadat úplně. Tuto vlastnost zajišťují [@schneier] a [@tamper-evident], prostý soubor ne.
 '''
 [sections.table]
 caption = { en = "Events on the scan path and their trace in the log", cs = "Události na skenovací cestě a jejich stopa v záznamu" }
@@ -309,9 +309,9 @@ en = '''
 | Plan requested from the scanner | arguments | the plan is not requested |
 | Permitted scan about to start | arguments, plan, reference of the letter | the scan does not start |
 | Job cancelled because it differs | job, reason, result | a warning only |
-| Request refused by the engagement | none | does not apply |
-| Plan refused after comparison | only the planning call | the plan is not requested |
-| Scanning tool called directly | none | does not apply |
+| Request refused by the engagement | request, reason | the request stays refused, with a warning |
+| Plan refused after comparison | the planning call, then the refusal with its reason | the scan stays refused, with a warning |
+| Scanning tool called directly | tool, reason of the refusal | the call stays refused, with a warning |
 '''
 cs = '''
 | Událost | Řádek v záznamu | Když řádek nejde zapsat |
@@ -319,9 +319,9 @@ cs = '''
 | Dotaz na plán skeneru | argumenty | o plán se nežádá |
 | Povolený sken těsně před spuštěním | argumenty, plán, odkaz na dopis | sken se nespustí |
 | Úloha zrušená kvůli odchylce | úloha, důvod, výsledek | jen varování |
-| Žádost odmítnutá zakázkou | žádný | netýká se |
-| Plán odmítnutý po porovnání | jen dotaz na plán | o plán se nežádá |
-| Přímé volání skenovacího nástroje | žádný | netýká se |
+| Žádost odmítnutá zakázkou | žádost, důvod | žádost zůstane odmítnutá, s varováním |
+| Plán odmítnutý po porovnání | dotaz na plán a po něm odmítnutí s důvodem | sken zůstane odmítnutý, s varováním |
+| Přímé volání skenovacího nástroje | nástroj, důvod odmítnutí | volání zůstane odmítnuté, s varováním |
 '''
 
 [[sections]]
@@ -346,12 +346,12 @@ cs = '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon provides the theorems, the tests, the permit and the log line before each start. It does not capture traffic, does not record refused attempts, and does not make the log resistant to change. Whoever needs evidence for a dispute has to add an independent capture and an outside copy of the log.
+The status of this case is *partial*. weapon provides the theorems, the tests, the permit and the log line before each start. It does not capture traffic, does not record how a scan ended, and does not make the log resistant to change. Whoever needs evidence for a dispute has to add an independent capture and an outside copy of the log.
 
 The argument covers scans started through a federated scanner. It does not cover a scanner run from a shell, from a recipe or by hand on the same host, and a reviewer should ask about those separately. Nothing here is a legal opinion on admissibility.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon dodává věty, testy, povolení a řádek záznamu před každým spuštěním. Nezachytává provoz, neukládá odmítnuté pokusy a záznam nechrání proti změně. Kdo potřebuje důkazy pro spor, musí přidat nezávislý záznam provozu a vnější kopii auditního logu.
+Stav tohoto případu je *zčásti*. weapon dodává věty, testy, povolení a řádek záznamu před každým spuštěním. Nezachytává provoz, nezapisuje, jak sken skončil, a záznam nechrání proti změně. Kdo potřebuje důkazy pro spor, musí přidat nezávislý záznam provozu a vnější kopii auditního logu.
 
 Argument se týká skenů spuštěných přes připojený skener. Netýká se skeneru spuštěného na témž stroji ze shellu, z receptu nebo ručně a na to se má posuzovatel ptát zvlášť. Text není právním stanoviskem k přípustnosti důkazů.
 '''

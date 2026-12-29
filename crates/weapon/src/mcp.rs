@@ -160,18 +160,22 @@ fn operation(tool: &str) -> Option<&'static str> {
 pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
     match name {
         "weapon_summary" => (pretty(&state.summary().await), false),
-        "weapon_discover" => match state.discover().await {
+        "weapon_discover" => match state.discover("mcp").await {
             Ok(v) => (v.to_string(), false),
             Err(e) => (e, true),
         },
+        "weapon_list" if wrong_word(args).is_some() => {
+            let word = wrong_word(args).unwrap_or_default();
+            (format!("`{word}` is not a text"), true)
+        }
         "weapon_list" => {
             let asked = |key: &str| args.get(key).and_then(Value::as_str);
-            match state.list_json(asked).await {
+            match state.list_json(asked, "mcp").await {
                 Ok(v) => (pretty(&v), false),
                 Err(e) => (e, true),
             }
         }
-        "weapon_describe" => match state.describe_json(&str_arg(args, "id")).await {
+        "weapon_describe" => match state.describe_json(&str_arg(args, "id"), "mcp").await {
             Ok(Some(v)) => (pretty(&v), false),
             Ok(None) => ("unknown capability".into(), true),
             Err(e) => (e, true),
@@ -219,6 +223,15 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             None => (format!("unknown tool: {other}"), true),
         },
     }
+}
+
+/// A filter that is no text. Left out, it would give the whole list for a filtered one.
+fn wrong_word(args: &Value) -> Option<&'static str> {
+    let wrong = |key: &&str| {
+        args.get(key)
+            .is_some_and(|v| !v.is_string() && !v.is_null())
+    };
+    ["kind", "tag", "query"].into_iter().find(wrong)
 }
 
 fn pretty(v: &Value) -> String {
@@ -307,6 +320,10 @@ mod tests {
         assert_eq!(told[0]["name"], "say.sh");
         let (text, failed) = call_tool(&s, "weapon_list", &json!({ "kind": "scripts" })).await;
         assert!(failed && text.contains("unknown kind"), "{text}");
+        let (text, failed) = call_tool(&s, "weapon_list", &json!({ "kind": ["script"] })).await;
+        assert!(failed && text.contains("`kind` is not a text"), "{text}");
+        let (_, failed) = call_tool(&s, "weapon_list", &json!({ "tag": null })).await;
+        assert!(!failed);
     }
 
     #[tokio::test]

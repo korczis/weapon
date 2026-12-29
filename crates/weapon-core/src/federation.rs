@@ -74,7 +74,9 @@ mod tests {
             found.all().iter().find(at).unwrap()
         };
         assert!(of("scanner").tags.contains(&"federated".into()));
-        let why = found.invoke(&of("scanner").id, &[]).unwrap_err();
+        let why = found
+            .invoke(&cfg.modes, &of("scanner").id, &[])
+            .unwrap_err();
         assert!(why.to_string().contains("cannot be invoked"));
         assert!(of("scanner-notes").invocation.is_some());
     }

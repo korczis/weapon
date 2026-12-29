@@ -213,8 +213,10 @@ impl Desk<'_> {
 
     /// Judge the action by the engagement, then ask the scanner.
     fn scan(&self, asked: Scan) -> Result<Value, String> {
-        let engagement = Engagement::load(&self.cfg.engagement)?;
-        let permit = engagement.permit(asked.action, chrono::Utc::now())?;
+        let detail = json!({ "remote": asked.remote, "action": asked.action });
+        let permit = Engagement::load(&self.cfg.engagement)
+            .and_then(|e| e.permit(asked.action, chrono::Utc::now()))
+            .map_err(|why| self.audit.refuse("scan", self.caller, detail, why))?;
         if asked.plan {
             let plan = self.hub().plan(&asked.remote, &permit)?;
             return Ok(json!(plan));
@@ -236,7 +238,11 @@ impl Desk<'_> {
 
     fn library(&self, asked: Ask) -> Result<Value, String> {
         if !self.cfg.modes.orchestrate {
-            return Err("orchestrate mode is disabled".into());
+            let (detail, why) = (
+                json!({ "library": asked.name }),
+                "orchestrate mode is disabled",
+            );
+            return Err(self.audit.refuse("library.call", self.caller, detail, why));
         }
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);

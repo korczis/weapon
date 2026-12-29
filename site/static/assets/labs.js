@@ -8,33 +8,54 @@
 
   const slug = (parts) => parts.join('-').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '');
 
-  // discovery.rs, fold: every string, command and parenthesis becomes the letter x, so that a
-  // default is one word. A quote left open swallows the rest of the line.
-  function fold(line) {
-    let out = '';
+  // discovery.rs, fold: one logical line and what follows it. Every string, command and
+  // parenthesis becomes the letter x, so that a default is one word, and carries the line on.
+  function fold(text) {
+    let folded = '';
     let depth = 0;
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
+    let at = 0;
+    while (at < text.length) {
+      const c = text[at++];
       if ('\'"`'.includes(c)) {
-        for (i++; i < line.length && line[i] !== c; i++) if (c === '"' && line[i] === '\\') i++;
+        const mark = text.startsWith(c.repeat(3), at - 1) ? c.repeat(3) : c;
+        at += mark.length - 1;
+        while (at < text.length && !text.startsWith(mark, at)) at += c === '"' && text[at] === '\\' ? 2 : 1;
+        at += mark.length;
       } else if (c === '(') depth++;
       else if (c === ')' && depth) depth--;
-      else {
-        if (!depth) out += c;
+      else if (c === '#') {
+        while (at < text.length && text[at] !== '\n') at++;
+        continue;
+      } else if (c === '\n' && !depth) break;
+      else if (c === '\\' && text[at] === '\n') {
+        at++;
+        folded += ' ';
+        continue;
+      } else {
+        if (!depth) folded += c;
         continue;
       }
-      if (!depth) out += 'x';
+      if (!depth) folded += 'x';
     }
-    return out;
+    return [folded, text.slice(at)];
   }
 
-  // discovery.rs, discover_just: the names of a justfile's recipes, as capability ids.
+  // discovery.rs, discover_just: the names of a justfile's recipes, as capability ids. The
+  // indented lines after a header are the shell's and are not read.
   const RESERVED = ['set', 'export', 'alias', 'import', 'mod'];
   const HEADER = /^@?([A-Za-z0-9_][\w-]*)(?:\s+[*+]?\$?[A-Za-z_][\w-]*(?:\s*=\s*[\w-]+)?)*\s*:(?:$|[^=])/;
   function recipes(text) {
     const seen = new Map();
-    for (const line of text.split(/\r?\n/)) {
-      const found = HEADER.exec(fold(line));
+    let body = false;
+    let line;
+    while (text) {
+      if (body && /^\s/.test(text)) {
+        text = text.replace(/^.*\n?/, '');
+        continue;
+      }
+      [line, text] = fold(text);
+      body = line.replaceAll(':=', '').includes(':');
+      const found = HEADER.exec(line);
       if (!found || RESERVED.includes(found[1])) continue;
       const id = slug(['local', 'repo', 'just', found[1]]);
       if (!seen.has(id)) seen.set(id, { id, name: found[1] });
@@ -151,7 +172,7 @@
     unknown: [['invoke', { id: 'no-such-id', args: [] }]],
     script: [['rhai.invoke', { id: 'local-root-just-test', args: [] }]],
     exec_ok: [['exec', { command: 'uname' }]],
-    exec_bad: [],
+    exec_bad: [['refused', { asked: 'exec', request: { command: 'uname' }, why: 'invalid or missing exec token' }]],
     list: [],
   };
   const audit = (action) => RECORDS[action];

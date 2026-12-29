@@ -1,12 +1,12 @@
-sources = ["crates/weapon/src/http.rs", "crates/weapon/src/openapi.rs", "crates/weapon/src/app.rs"]
+sources = ["crates/weapon/src/http.rs", "crates/weapon/src/openapi.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon/src/app.rs"]
 title = { en = "HTTP and OpenAPI: an API that describes itself", cs = "HTTP a OpenAPI: API, které popisuje samo sebe" }
 about = { en = "The routes of weapon's HTTP server, what its status codes do and do not say, and why listening on loopback does not keep a web page out.", cs = "Cesty HTTP serveru weapon, co jeho stavové kódy říkají a co ne a proč poslouchání na loopbacku nezastaví webovou stránku." }
 [abstract]
 en = '''
-The HTTP surface serves programs that speak neither a shell nor MCP. It publishes an OpenAPI document of itself and a page to try it on. The most instructive thing about it is a weakness: the server listens on the local machine only, and that is a smaller protection than it seems, because the reader's browser is on the local machine too.
+The HTTP surface serves programs that speak neither a shell nor MCP. It publishes an OpenAPI document of itself and a page to try it on. The most instructive thing about it is a weakness: the server listens on the local machine only, and that is a smaller protection than it seems, because the reader's browser and every other program are on the local machine too. Two checks therefore stand in front of the routes.
 '''
 cs = '''
-Rozhraní HTTP slouží programům, které nemluví ani shellem, ani protokolem MCP. Zveřejňuje o sobě dokument OpenAPI a stránku, na které se dá vyzkoušet. Nejpoučnější je na něm slabina: server poslouchá jen na místním stroji a to chrání méně, než se zdá, protože na místním stroji běží i prohlížeč.
+Rozhraní HTTP slouží programům, které nemluví ani shellem, ani protokolem MCP. Zveřejňuje o sobě dokument OpenAPI a stránku, na které se dá vyzkoušet. Nejpoučnější je na něm slabina: server poslouchá jen na místním stroji a to chrání méně, než se zdá, protože na místním stroji běží i prohlížeč a všechny ostatní programy. Před adresami proto stojí dvě kontroly.
 '''
 [[sections]]
 id = "routes"
@@ -19,6 +19,8 @@ en = '''
 - `POST /exec` runs any command, with the token in the `x-weapon-token` header, behind the [exec gate](topic:exec-gate).
 - `GET /openapi.json` is an OpenAPI 3.0.3 document [@openapi] and `GET /swagger` its interactive page.
 
+Every request except `GET` and `HEAD` also carries the local token of the server, as `Authorization: Bearer <token>`. The document declares it, so the Swagger page can take it.
+
 The Swagger page loads its script from a public content network. The API works offline; the page does not.
 '''
 cs = '''
@@ -27,6 +29,8 @@ cs = '''
 - `GET /live` je WebSocket [editoru Rhai](topic:rhai-editor) a `GET /editor` jeho stránka.
 - `POST /exec` spustí libovolný příkaz s tokenem v hlavičce `x-weapon-token` a stojí za [bránou exec](topic:exec-gate).
 - `GET /openapi.json` je dokument OpenAPI 3.0.3 [@openapi] a `GET /swagger` jeho interaktivní stránka.
+
+Každý požadavek kromě `GET` a `HEAD` nese také místní token serveru v podobě `Authorization: Bearer <token>`. Dokument ho popisuje, takže ho přijme i stránka Swagger.
 
 Stránka Swagger si skript načítá z veřejné sítě pro doručování obsahu. API funguje bez připojení, tato stránka ne.
 '''
@@ -37,38 +41,42 @@ title = { en = "What a status code says", cs = "Co říká stavový kód" }
 en = '''
 The status describes the call, not the program that was called. A recipe that fails still answers 200, and its failure is in the `exit` field of the body. A client that looks at the status alone will take a broken build for a success.
 
-An unknown identifier under `/capabilities/` gives 404, a missing or refused invocation 400, and a refused command 403.
+An unknown identifier under `/capabilities/` gives 404, a missing or refused invocation 400, and a refused command 403. A request without the local token gets 401, and a web page of a foreign origin 403.
 '''
 cs = '''
 Stav popisuje volání, ne program, který se volal. Recept, který selže, odpoví také 200 a jeho neúspěch je v poli `exit` v těle odpovědi. Klient, který se dívá jen na stav, bude nepovedený překlad pokládat za úspěch.
 
-Neznámý identifikátor pod `/capabilities/` dá 404, chybějící nebo odmítnuté volání 400 a odmítnutý příkaz 403.
+Neznámý identifikátor pod `/capabilities/` dá 404, chybějící nebo odmítnuté volání 400 a odmítnutý příkaz 403. Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
 '''
 [[sections]]
 id = "browser"
-title = { en = "Loopback and the browser", cs = "Loopback a prohlížeč" }
+title = { en = "Loopback, the browser and the token", cs = "Loopback, prohlížeč a token" }
 [sections.text]
 en = '''
 By default the server binds to `127.0.0.1:8787`, so another machine cannot connect. A web page can: its script runs in a browser on this machine, and the browser will send a request to a loopback address. The same-origin policy keeps the page from reading the answer unless the server relaxes it by CORS headers [@fetch]. It does not always keep the request from arriving.
 
-weapon sends no such header, and [one check](src:crates/weapon/src/door.rs) stands in front of every route. It answers 403 to a page of any other origin before the route runs. On loopback it also refuses a request that calls the server by a foreign name, which is how a page whose name was pointed at this machine gives itself away. A client that sends no `Origin` is no browser and is let in.
+weapon sends no such header, and [a check of the origin](src:crates/weapon/src/door.rs) stands in front of every route. It answers 403 to a page of any other origin before the route runs. On loopback it also refuses a request that calls the server by a foreign name, which is how a page whose name was pointed at this machine gives itself away. A client that sends no `Origin` is no browser and is let in.
 
-The check separates web pages from the server, not programs from each other: whatever already runs on this machine can call `/invoke` and `/rhai` without a token. The paper names both halves as finding F1; the first is closed, the second is open.
+The second check separates programs from each other. `weapon serve` makes [a new token](src:crates/weapon/src/token.rs) at each start, writes it to the file `local-token` beside the [audit log](topic:audit-log), readable by your user alone, and prints the path. `WEAPON_LOCAL_TOKEN` sets a token of your own instead, which is written nowhere. A request that is more than a read and does not show it gets 401, and both kinds of refusal are logged.
+
+The paper named the two gaps as finding F1. Both are closed, by tests and not by a proof in Lean. Two limits remain. Reading needs no token, so any program on this machine can list your capabilities. And a program that runs as you can read the file.
 '''
 cs = '''
 Ve výchozím stavu server poslouchá na `127.0.0.1:8787`, takže se jiný stroj nepřipojí. Webová stránka ano: její skript běží v prohlížeči na tomto stroji a prohlížeč požadavek na adresu loopbacku odešle. Pravidlo stejného původu stránce nedovolí odpověď přečíst, pokud ho server neuvolní hlavičkami CORS [@fetch]. Doručení požadavku ale vždy nezabrání.
 
-weapon takovou hlavičku neposílá a před všemi adresami stojí [jedna kontrola](src:crates/weapon/src/door.rs). Stránce jiného původu odpoví 403 dřív, než se cokoli spustí. Na loopbacku odmítne i požadavek, který server oslovuje cizím jménem, protože tím se prozradí stránka, jejíž jméno někdo nasměroval na tento stroj. Klient, který neposílá `Origin`, není prohlížeč a projde.
+weapon takovou hlavičku neposílá a před všemi adresami stojí [kontrola původu](src:crates/weapon/src/door.rs). Stránce jiného původu odpoví 403 dřív, než se cokoli spustí. Na loopbacku odmítne i požadavek, který server oslovuje cizím jménem, protože tím se prozradí stránka, jejíž jméno někdo nasměroval na tento stroj. Klient, který neposílá `Origin`, není prohlížeč a projde.
 
-Kontrola odděluje webové stránky od serveru, ne programy mezi sebou: cokoli už na tomto stroji běží, může volat `/invoke` i `/rhai` bez tokenu. Článek obě poloviny vede jako nález F1; první je zavřená, druhá otevřená.
+Druhá kontrola odděluje programy mezi sebou. `weapon serve` vytvoří při každém startu [nový token](src:crates/weapon/src/token.rs), zapíše ho do souboru `local-token` vedle [auditního logu](topic:audit-log), který smí číst jen váš uživatel, a vypíše cestu k němu. Vlastní token nastavíte v `WEAPON_LOCAL_TOKEN` a ten se nikam nezapisuje. Požadavek, který dělá víc než čtení a token nepředloží, dostane 401. Obojí odmítnutí se zapíše do logu.
+
+Článek obě mezery vedl jako nález F1. Obě jsou zavřené a drží je testy, ne důkaz v Leanu. Dvě meze zůstávají. Čtení token nepotřebuje, takže vaše schopnosti si může vypsat kterýkoli program na tomto stroji. A program, který běží pod vaším uživatelem, si soubor přečte.
 '''
 [[sections]]
 id = "practice"
 title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
 [sections.text]
 en = '''
-Start the server for the time you need it and stop it afterwards. If you only read, set `orchestrate = false`: `/invoke` and `/rhai` then refuse. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption and, apart from `/exec`, no authentication.
+Start the server for the time you need it and stop it afterwards. If you only read, set `orchestrate = false`: `/invoke` and `/rhai` then refuse. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
 '''
 cs = '''
-Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud jen čtete, nastavte `orchestrate = false`, `/invoke` a `/rhai` pak odmítnou. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: chybí šifrování a s výjimkou `/exec` i ověření volajícího.
+Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud jen čtete, nastavte `orchestrate = false`, `/invoke` a `/rhai` pak odmítnou. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
 '''

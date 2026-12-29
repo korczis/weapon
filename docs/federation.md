@@ -110,13 +110,14 @@ derived from that list, take the same input and pass the same checks.
 | Ask a library | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 
 ```bash
-curl -H 'content-type: application/json' http://127.0.0.1:8787/scan -d '{"remote":"masscan",
+curl -H "authorization: Bearer $(cat .weapon/local-token)" \
+  -H 'content-type: application/json' http://127.0.0.1:8787/scan -d '{"remote":"masscan",
   "plan":true,"action":{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}}'
 ```
 
 An agent or a program can therefore start a scan, but only inside the engagement that you wrote. No
-request can carry or widen one. Whoever reaches the HTTP server has that right, so keep it on
-loopback. To take it away from everybody, leave `engagement` empty or the starting tool out of
+request can carry or widen one. Whoever has the local token of the HTTP server has that right,
+and a process of your user can read it. Keep the server on loopback. To take it away from everybody, leave `engagement` empty or the starting tool out of
 `allow`.
 
 ## Holding a server to its tools

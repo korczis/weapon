@@ -8,12 +8,12 @@
 
 use std::ffi::CStr;
 use std::os::raw::c_char;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use libloading::{Library, Symbol};
 
 use crate::capability::Capability;
-use crate::plugin::{self, is_plugin_file};
+use crate::plugin;
 
 type AbiFn = unsafe extern "C" fn() -> u32;
 type ManifestFn = unsafe extern "C" fn() -> *const c_char;
@@ -42,21 +42,13 @@ pub unsafe fn load_plugin(path: &Path) -> anyhow::Result<Vec<Capability>> {
     plugin::parse_manifest(&json, path)
 }
 
-/// Load every plugin in `dir`. A plugin that fails to load is logged and
+/// Load these plugins, which [`plugin::trusted`] named. One that fails to load is logged and
 /// skipped, never fatal.
-pub fn load_dir(dir: &Path) -> Vec<Capability> {
+pub fn load(files: &[PathBuf]) -> Vec<Capability> {
     let mut out = Vec::new();
-    let entries = match std::fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(_) => return out,
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !is_plugin_file(&path) {
-            continue;
-        }
+    for path in files {
         // SAFETY: the operator placed this library in the configured plugins dir.
-        match unsafe { load_plugin(&path) } {
+        match unsafe { load_plugin(path) } {
             Ok(caps) => out.extend(caps),
             Err(e) => tracing::warn!(plugin = %path.display(), error = %e, "plugin load failed"),
         }

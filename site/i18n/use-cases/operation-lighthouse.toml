@@ -292,12 +292,12 @@ cs = '''
 en = '''
 The protocol covers assets the owner controls and information that is openly available. It excludes logging in with recovered credentials, exploiting a service and examining a third party, even when a fragment leads there. An exposure is shown by correlation and never by entry.
 
-The status of this case is *partial*. weapon provides the scoped scan, the repeatable pipeline and the log. It does not query certificate logs or breach corpora, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records actions that were run and [does not record refused attempts](topic:audit-log), so it documents the work done and not every attempt. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
+The status of this case is *partial*. weapon provides the scoped scan, the repeatable pipeline and the log. It does not query certificate logs or breach corpora, does not perform the linkage and does not compute the ranking; an analyst does. The audit log records the actions that were started and the requests that were refused, and [does not record how an action ended](topic:audit-log), so it documents the work and not its results. IPv6 is outside the scope check described here, which handles IPv4 ranges. The audit describes a moment: an asset created the day after the repeated run is not in it.
 '''
 cs = '''
 Postup se týká aktiv, která majitel ovládá, a informací, které jsou volně dostupné. Vylučuje přihlášení nalezenými údaji, zneužití služby i zkoumání třetí strany, i kdyby k ní útržek vedl. Expozice se dokládá souvislostmi, nikdy vstupem.
 
-Stav tohoto případu je *zčásti*. weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se logů certifikátů ani korpusů úniků, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a [odmítnuté pokusy neukládá](topic:audit-log), dokládá tedy vykonanou práci, ne každý pokus. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
+Stav tohoto případu je *zčásti*. weapon zajišťuje sken v rozsahu, opakovatelnou pipeline a záznam. Neptá se logů certifikátů ani korpusů úniků, neprovádí párování a nepočítá pořadí, to dělá analytik. Auditní log zachycuje spuštěné akce a odmítnuté žádosti a [neukládá, jak akce skončila](topic:audit-log), dokládá tedy práci, ne její výsledky. Popsaná kontrola rozsahu pracuje s rozsahy IPv4, IPv6 nepokrývá. Audit popisuje jeden okamžik: aktivum, které vznikne den po opakovaném běhu, v něm není.
 '''
 
 [outcome]

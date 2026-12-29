@@ -92,11 +92,11 @@ try {
     ['list, kind = script', 'weapon_list', { kind: 'script' }, listed, '1 listed', 0],
     ['list, kind = scripts', 'weapon_list', { kind: 'scripts' }, listed, 'refused', 0],
     ['raw command, exec off', 'weapon_exec', { command: 'echo x', token: 'y' }, refused,
-      'refused', 0],
+      'refused', 1],
     ['shell in a script, exec off', 'weapon_rhai', { script: 'sh("echo x")', token: 'y' }, refused,
-      'refused', 0],
+      'refused', 1],
     ['scan without an engagement', 'weapon_scan', { remote: 'm', action: scan }, refused,
-      'refused', 0],
+      'refused', 1],
     ['invoke an unknown name', 'weapon_invoke', { id: 'nope' }, refused, 'refused', 1],
     ['invoke staging with prod', 'weapon_invoke',
       { id: 'local-deploy-just-staging', args: ['prod'] }, refused, 'refused', 1],
@@ -118,7 +118,7 @@ try {
   report('HTTP list, kind = script', `${await httpScripts()} listed`, '1 listed');
   configure(false);
   const closed = probe('weapon_list', {});
-  report('list, introspect = false', `${listed(closed)}, +${closed.lines} log`, 'refused, +0 log');
+  report('list, introspect = false', `${listed(closed)}, +${closed.lines} log`, 'refused, +1 log');
   console.log(
     differences ? `${differences} result(s) differ from the paper` : 'equal to the paper',
   );

@@ -31,10 +31,16 @@ engagement = ""
 introspect = true    # list, describe and discover again; off, callers see only the modes
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
+elevated = false     # invoke capabilities marked high danger, such as those of native plugins
 
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""
+
+# Every request to `weapon serve` that is more than a read shows its local token, as
+# `Authorization: Bearer <token>`. A new one is made at each start and written, for this user
+# alone, to `local-token` beside the audit log. Set WEAPON_LOCAL_TOKEN to choose it yourself.
+# local_token = ""
 
 # Web pages, besides this server's own /editor, that may open the /live socket and run
 # scripts. An origin is a whole host. WEAPON_LIVE_ORIGINS takes the same, separated by spaces.

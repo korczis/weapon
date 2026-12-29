@@ -11,17 +11,19 @@ node docs/experiments/agent-reach/run.mjs target/debug/weapon
 
 | Probe | Result | New log lines |
 |---|---|---:|
-| list, introspect set to false | refused | 0 |
+| list, introspect set to false | refused | 1 |
 | list, filter on scripts | 1 script, as over HTTP | 0 |
 | list, filter on an unknown kind | refused | 0 |
-| raw command, exec mode off | refused | 0 |
-| shell inside a script, exec mode off | refused | 0 |
-| scan without an engagement | refused | 0 |
+| raw command, exec mode off | refused | 1 |
+| shell inside a script, exec mode off | refused | 1 |
+| scan without an engagement | refused | 1 |
 | invoke an unknown name | error | 1 |
 | invoke `staging` with the argument `prod` | refused | 1 |
 
 The server advertises 14 tools. At revision a7d9c1f the first two probes returned all 6
 capabilities and the last ran both recipes; the paper reports both states.
+Until 29 December 2026 a refusal was not logged, and the four refusals that now add 1 line added 0.
+A filter on an unknown kind is a malformed request and still adds none.
 
 The script takes a debug or release build (`cargo build -p weapon`) and needs Node 22, bash and
 [just](https://just.systems). It works in a temporary directory, deletes it at the end, and exits

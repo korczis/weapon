@@ -295,12 +295,12 @@ cs = '''
 en = '''
 The status of this case is *research*. weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper the comparison was done with ordinary text tools, and a reviewer has to do the same.
 
-The protocol covers a workspace that is enumerated offline. It does not reproduce a network scan: the answers of a network depend on its state at the time, and the demo sends nothing. It does not claim that two builds of weapon are identical bit for bit, which we did not test. The log holds the calls that were admitted and [no refused attempts](topic:audit-log), so a difference in refusals would stay unnoticed. All secrets in the lab are inert strings, and the protocol must not be pointed at a workspace whose recipes do real work, because step 4 runs them.
+The protocol covers a workspace that is enumerated offline. It does not reproduce a network scan: the answers of a network depend on its state at the time, and the demo sends nothing. It does not claim that two builds of weapon are identical bit for bit, which we did not test. The log holds the calls that were admitted and [the requests that were refused](topic:audit-log), but no malformed ones, so a difference among those would stay unnoticed. All secrets in the lab are inert strings, and the protocol must not be pointed at a workspace whose recipes do real work, because step 4 runs them.
 '''
 cs = '''
 Stav tohoto případu je *výzkum*. weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text jsme porovnávali běžnými textovými nástroji a posuzovatel musí udělat totéž.
 
-Postup se týká pracovního prostoru, který se vypisuje bez připojení. Síťový sken nereprodukuje: odpovědi sítě závisejí na jejím okamžitém stavu a ukázka nic neposílá. Netvrdíme, že dvě sestavení weaponu jsou shodná do posledního bitu, to jsme nezkoušeli. Log obsahuje volání, která prošla, a [žádné odmítnuté pokusy](topic:audit-log), rozdíl v odmítnutích by tedy zůstal bez povšimnutí. Všechna tajemství v laboratoři jsou neškodné řetězce. Postup se nesmí namířit na pracovní prostor, jehož recepty dělají skutečnou práci, protože čtvrtý krok je spouští.
+Postup se týká pracovního prostoru, který se vypisuje bez připojení. Síťový sken nereprodukuje: odpovědi sítě závisejí na jejím okamžitém stavu a ukázka nic neposílá. Netvrdíme, že dvě sestavení weaponu jsou shodná do posledního bitu, to jsme nezkoušeli. Log obsahuje volání, která prošla, i [odmítnuté žádosti](topic:audit-log), chybně zadané ale ne, rozdíl mezi nimi by tedy zůstal bez povšimnutí. Všechna tajemství v laboratoři jsou neškodné řetězce. Postup se nesmí namířit na pracovní prostor, jehož recepty dělají skutečnou práci, protože čtvrtý krok je spouští.
 '''
 
 [outcome]

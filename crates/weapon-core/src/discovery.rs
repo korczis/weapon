@@ -3,7 +3,7 @@
 //! Discovery parses files and executes nothing of the tree it reads. `justfile` recipes,
 //! Cargo binary targets, standalone scripts and vendored submodules all become
 //! [`Capability`] records. The one source that runs code, native plugins, is off unless the
-//! operator names a folder outside the tree ([`crate::plugin::trusted_dir`]).
+//! operator names a folder outside the tree ([`crate::plugin::trusted`]).
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -41,40 +41,104 @@ fn header_re() -> &'static Regex {
     })
 }
 
-/// The line with every string, command and parenthesis put as the letter `x`, so that a
-/// parameter's default is one word, whatever colons and equals signs it holds.
-fn fold(line: &str) -> String {
-    let mut out = String::new();
-    let mut depth = 0;
-    let mut chars = line.chars();
-    while let Some(c) = chars.next() {
+/// One logical line of a justfile, and what follows it.
+struct Line<'a> {
+    /// The line with every string, command and parenthesis put as the letter `x`, so that a
+    /// parameter's default is one word, whatever colons and equals signs it holds.
+    folded: String,
+    rest: &'a str,
+    /// Whether the line was understood: a string with code inside is not taken apart.
+    plain: bool,
+}
+
+/// Read one line. A string, a parenthesis and a `\\` at the end carry it on to the next.
+fn fold(text: &str) -> Line<'_> {
+    let (mut folded, mut plain, mut depth, mut at) = (String::new(), true, 0, 0);
+    while let Some(c) = text[at..].chars().next() {
+        let from = &text[at..];
+        at += c.len_utf8();
         match c {
             '\'' | '"' | '`' => {
-                while let Some(inner) = chars.next().filter(|inner| *inner != c) {
-                    if c == '"' && inner == '\\' {
-                        chars.next();
-                    }
+                plain &= !text[..at - 1].ends_with('f');
+                let triple = c.to_string().repeat(3);
+                let mark = if from.starts_with(&triple) { 3 } else { 1 };
+                at += mark - 1;
+                while !text[at..].is_empty() && !text[at..].starts_with(&triple[..mark]) {
+                    let escaped = c == '"' && text[at..].starts_with('\\');
+                    let step = text[at..].chars().take(1 + usize::from(escaped));
+                    at += step.map(char::len_utf8).sum::<usize>();
                 }
+                at = (at + mark).min(text.len());
             }
             '(' => depth += 1,
             ')' if depth > 0 => depth -= 1,
-            _ if depth > 0 => {}
+            '#' => {
+                at = text[at..].find('\n').map_or(text.len(), |end| at + end);
+                continue;
+            }
+            '\n' if depth == 0 => break,
+            '\\' if from.starts_with("\\\n") => {
+                at += 1;
+                folded.push(' ');
+                continue;
+            }
             _ => {
-                out.push(c);
+                folded.extend((depth == 0).then_some(c));
                 continue;
             }
         }
         if depth == 0 {
-            out.push('x');
+            folded.push('x');
         }
     }
-    out
+    let rest = &text[at..];
+    Line {
+        folded,
+        rest,
+        plain,
+    }
 }
 
-/// The name of the recipe a line starts, and the most arguments it takes (`None`: any number).
+/// The recipes of a justfile, each with the most arguments weapon passes to it (`None`: any
+/// number). `just` runs a word too many as a recipe of that name, so where the number is not
+/// certain it is none: after an `[arg(…)]`, which moves a parameter out of the row, and in a
+/// file with a string that holds code. Of two recipes with one name, the smaller number counts.
+fn recipes(mut text: &str) -> Vec<(String, Option<usize>)> {
+    let mut found: Vec<(String, Option<usize>)> = Vec::new();
+    let (mut body, mut moved, mut plain) = (false, false, true);
+    while !text.is_empty() {
+        // The commands of a recipe are the shell's, with quotes of their own.
+        if body && text.starts_with([' ', '\t', '\r', '\n']) {
+            text = text.split_once('\n').map_or("", |(_, rest)| rest);
+            continue;
+        }
+        let line = fold(text);
+        text = line.rest;
+        plain &= line.plain;
+        body = line.folded.replace(":=", "").contains(':');
+        moved |= line.folded.starts_with('[') && line.folded.contains("argx");
+        if let Some((name, most)) = recipe(&line.folded) {
+            let most = if moved { Some(0) } else { most };
+            found.push((name, most));
+            moved = false;
+        }
+    }
+    let least = |name: &str| {
+        let same = found.iter().filter(|(other, _)| other == name);
+        let least = same.filter_map(|(_, most)| *most).min();
+        if plain {
+            least
+        } else {
+            Some(0)
+        }
+    };
+    let all = found.iter().map(|(name, _)| (name.clone(), least(name)));
+    all.collect()
+}
+
+/// The name of the recipe a folded line starts, and the most arguments it takes (`None`: any number).
 fn recipe(line: &str) -> Option<(String, Option<usize>)> {
-    let line = fold(line);
-    let found = header_re().captures(&line)?;
+    let found = header_re().captures(line)?;
     let (name, parameters) = (&found[1], &found[2]);
     if RESERVED.contains(&name) {
         return None;
@@ -112,9 +176,8 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
     discover_rhai(&cfg.root.join(&cfg.rhai_dir), &mut caps);
 
     // Native plugins run code when they are loaded, so only the operator's own folder counts.
-    match crate::plugin::trusted_dir(cfg) {
-        Ok(Some(dir)) => caps.extend(crate::plugin_ffi::load_dir(&dir)),
-        Ok(None) => {}
+    match crate::plugin::trusted(cfg) {
+        Ok(files) => caps.extend(crate::plugin_ffi::load(&files)),
         Err(why) => tracing::warn!("no plugin was loaded: {why}"),
     }
 
@@ -220,10 +283,7 @@ fn discover_just(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
     };
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let label = rel_label(path);
-    for line in text.lines() {
-        let Some((name, max_extra)) = recipe(line) else {
-            continue;
-        };
+    for (name, max_extra) in recipes(&text) {
         out.push(Capability {
             id: slug(&[module.unwrap_or("local"), &label, "just", &name]),
             kind: CapabilityKind::JustRecipe,
@@ -408,8 +468,44 @@ mod tests {
             ("odd ):", None),
         ] {
             let wanted = wanted.map(|(name, most)| (name.to_string(), most));
-            assert_eq!(recipe(line), wanted, "{line}");
+            assert_eq!(recipes(line).pop(), wanted, "{line}");
         }
+    }
+
+    /// Each file here once let a word too many through, and `just` ran it as a second recipe.
+    #[test]
+    fn an_uncertain_header_takes_no_argument() {
+        let two = |a: Option<usize>, b| vec![("a".to_string(), a), ("b".to_string(), b)];
+        for (text, wanted) in [
+            // One name for two systems, and one that is given again.
+            ("[linux]\na x:\n\n[macos]\na:\nb:\n", Some(0)),
+            // An option is no word of the row.
+            ("[arg('p', long)]\na p='d':\nb:\n", Some(0)),
+            (
+                "[private, arg(\n  'p', long)]\n# why\na p='d':\nb:\n",
+                Some(0),
+            ),
+            // A text over more lines, and the quotes inside one.
+            (
+                "help := \'\'\'\na one two: usage\n\'\'\'\na:\nb:\n",
+                Some(0),
+            ),
+            ("help := 'x\na one two: usage\n'\na:\nb:\n", Some(0)),
+            ("a p=\"\"\"say \"hi there\" \"\"\":\nb:\n", Some(1)),
+            ("a p=\'\'\'it's b c: \'\'\':\nb:\n", Some(1)),
+            ("a p=f'{{ 'a b' }}':\nb:\n", Some(0)),
+            // A header over more lines.
+            ("a p \\\n  q:\n  echo \"it's\n\n  c d:\nb:\n", Some(2)),
+            ("a p=(\n  'x'\n):\nb:\n", Some(1)),
+            // The shell's own quotes end nothing.
+            ("a *p:\n\techo it's \\\n\t'\nb:\n", None),
+        ] {
+            let mut found = recipes(text);
+            found.dedup();
+            assert_eq!(found, two(wanted, Some(0)), "{text}");
+        }
+        assert_eq!(recipes("a:\n  echo 'open"), [("a".to_string(), Some(0))]);
+        assert_eq!(recipes("x := \"open\\"), []);
     }
 
     #[test]

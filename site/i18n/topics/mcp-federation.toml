@@ -78,7 +78,7 @@ The client treats the other side as a possible fault:
 - the token comes from an environment variable, and the configuration holds only that variable's name;
 - each call has a time limit, 60 seconds unless the entry says otherwise.
 
-Every permitted call is written to the [audit log](topic:audit-log) before it is sent. If the log cannot be written, the call is not sent.
+Every permitted call is written to the [audit log](topic:audit-log) before it is sent. If the log cannot be written, the call is not sent. A tool that is not permitted leaves a `refused` line; a server name that the configuration does not hold leaves none.
 '''
 cs = '''
 Klient počítá s tím, že druhá strana může selhat:
@@ -88,5 +88,5 @@ Klient počítá s tím, že druhá strana může selhat:
 - token bere z proměnné prostředí a v konfiguraci je jen název té proměnné;
 - každé volání má časový limit, 60 sekund, pokud záznam neurčí jinak.
 
-Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log). Když zapsat nejde, volání se neodešle.
+Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log). Když zapsat nejde, volání se neodešle. Nástroj, který povolený není, zanechá řádek `refused`, jméno serveru, které v konfiguraci není, žádný.
 '''

@@ -313,12 +313,12 @@ cs = '''
 en = '''
 The status of this case is *partial*. weapon judges the request, compares the plan, records the intent and starts the scan. The scanner sends the packets and weapon does not observe them, so agreement between a plan and the traffic is assumed. The masscan server applies its own scope in addition.
 
-The scope check handles IPv4 only and refuses other addresses. It does not verify a signature on the engagement file; whoever can write the file can widen the scope. Expiry is judged at the start, together with the longest duration, and a job that waits in the scanner's queue could begin later than weapon expected. A refused request leaves no line in the [audit log](topic:audit-log). The method presumes written authorization by the owner of the network.
+The scope check handles IPv4 only and refuses other addresses. It does not verify a signature on the engagement file; whoever can write the file can widen the scope. Expiry is judged at the start, together with the longest duration, and a job that waits in the scanner's queue could begin later than weapon expected. A request that weapon refuses leaves a line with the reason in the [audit log](topic:audit-log); if the line cannot be written, the request stays refused and weapon only warns. The method presumes written authorization by the owner of the network.
 '''
 cs = '''
 Stav tohoto případu je *zčásti*. weapon posoudí žádost, porovná plán, zapíše záměr a sken spustí. Pakety posílá skener a weapon je nepozoruje, takže shoda plánu s provozem je předpoklad. Server masscan uplatňuje navíc svůj vlastní rozsah.
 
-Kontrola rozsahu umí jen IPv4 a jiné adresy odmítá. Neověřuje podpis souboru se zakázkou; kdo do něj může zapsat, může rozsah rozšířit. Konec platnosti se posuzuje při spuštění spolu s nejdelším trváním a úloha, která čeká ve frontě skeneru, může začít později, než weapon počítal. Odmítnutá žádost nezanechá v [auditním logu](topic:audit-log) žádný řádek. Metoda předpokládá písemné svolení vlastníka sítě.
+Kontrola rozsahu umí jen IPv4 a jiné adresy odmítá. Neověřuje podpis souboru se zakázkou; kdo do něj může zapsat, může rozsah rozšířit. Konec platnosti se posuzuje při spuštění spolu s nejdelším trváním a úloha, která čeká ve frontě skeneru, může začít později, než weapon počítal. Žádost, kterou weapon odmítne, zanechá v [auditním logu](topic:audit-log) řádek s důvodem. Když řádek nejde zapsat, žádost zůstane odmítnutá a weapon jen vypíše varování. Metoda předpokládá písemné svolení vlastníka sítě.
 '''
 
 [outcome]
