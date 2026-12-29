@@ -134,3 +134,11 @@ projects, two Claude sessions holding the masscan and the Majordomus/algoglyph c
 ## Out of scope
 
 Transmitting by radio, starting a scan from a correlation without a person, MCP over stdio.
+
+## What the public pages may claim (owner, 2026-12-29)
+
+The scope binds the operation `scan` only; a script run through `weapon invoke` is not compared with
+it. The home page said more: "Every action runs inside an explicit, signed scope. No scope, no
+action." Asked whether to change it, the owner chose "Upravit podle kódu" (change it to match the
+code). A public page therefore says that the scanner starts only inside the agreed scope, and does
+not say it of every action.
