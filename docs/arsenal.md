@@ -87,7 +87,8 @@ again as the guard, which judges the run, owns the process group of the program 
   guard, which closes with it, so this covers SIGKILL too.
 
 A first process that is suspended, with Ctrl-Z or SIGSTOP, changes nothing for the guard: the limit
-holds. When the guard alone is killed, the first process kills the program.
+holds. When the guard alone is killed, the first process kills the program, and the empty home folder stays
+in the temporary folder.
 
 **What gets away:**
 
