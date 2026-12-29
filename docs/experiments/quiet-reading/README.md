@@ -4,8 +4,8 @@ Evidence for the paper [Reading a live host before touching it](../../../site/i1
 
 **What it measures.** On the tree of [host-inventory](../host-inventory/README.md), `run.mjs` compares
 content, size and three times of every entry before and after `weapon discover` and `weapon serve`.
-It then puts a library into the plugin folder of the tree, runs `discover` again and looks whether
-the library ran. `planted.c` is harmless: its initialiser writes one marker file and the library
+It then puts a library into `.weapon/plugins` of the tree, runs `discover` again and looks whether
+the library ran, also when the configuration names that folder or one outside the tree. `planted.c` is harmless: its initialiser writes one marker file and the library
 reports a wrong interface version.
 
 **Command**, from the root of the repository, after `cargo build`:
@@ -19,7 +19,9 @@ listens on the loopback address for a moment. Everything is in a temporary folde
 
 **Published result.** `discover` and `serve` change no content, size, modification time or change
 time, and 7 access times of 38 entries. `serve` opens one socket and refuses `exec`. The planted
-library is refused and runs all the same; with `plugins_dir` outside the tree it does not run.
+library does not run, and a configuration that names its folder is refused. Copied to a folder
+outside the tree that the configuration names, it runs, although its version is wrong. At revision
+a7d9c1f the planted library ran by default.
 `discover` works in a sandbox without network, file writes and new processes; `serve` does not start
 without network. The script exits 0 only if it obtains these numbers.
 

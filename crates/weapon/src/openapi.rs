@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 
 pub fn document(version: &str) -> Value {
+    let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
     let mut document = json!({
         "openapi": "3.0.3",
         "info": {
@@ -21,32 +22,32 @@ pub fn document(version: &str) -> Value {
             },
             "/summary": {
                 "get": {
-                    "summary": "Summary: counts per capability kind and active modes",
+                    "summary": "Active modes and, in introspect mode, counts per capability kind",
                     "responses": { "200": { "description": "summary", "content": { "application/json": {} } } }
                 }
             },
             "/discover": {
                 "post": {
-                    "summary": "Re-run discovery and return the new capability count",
-                    "responses": { "200": { "description": "discovered" } }
+                    "summary": "Re-run discovery and return the new capability count (introspect mode)",
+                    "responses": { "200": { "description": "discovered" }, "403": { "description": "introspect mode is off" } }
                 }
             },
             "/capabilities": {
                 "get": {
-                    "summary": "List capabilities",
+                    "summary": "List capabilities (introspect mode)",
                     "parameters": [
                         { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "substring over id/name/description" },
-                        { "name": "kind", "in": "query", "schema": { "type": "string" } },
+                        { "name": "kind", "in": "query", "schema": { "type": "string", "enum": kinds } },
                         { "name": "tag", "in": "query", "schema": { "type": "string" } }
                     ],
-                    "responses": { "200": { "description": "array of capabilities" } }
+                    "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind" }, "403": { "description": "introspect mode is off" } }
                 }
             },
             "/capabilities/{id}": {
                 "get": {
-                    "summary": "Describe one capability",
+                    "summary": "Describe one capability (introspect mode)",
                     "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
-                    "responses": { "200": { "description": "capability" }, "404": { "description": "unknown id" } }
+                    "responses": { "200": { "description": "capability" }, "403": { "description": "introspect mode is off" }, "404": { "description": "unknown id" } }
                 }
             },
             "/invoke": {

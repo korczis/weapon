@@ -655,9 +655,9 @@ const LABS = {
     await shows(page, 'off');
   },
   async recipes(page) {
+    await says(page, '[data-count]', '4');
+    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\nfour := "1"\n');
     await says(page, '[data-count]', '3');
-    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\n');
-    await says(page, '[data-count]', '2');
     await page.locator('#lab-text').fill('');
     await says(page, '[data-count]', '0');
   },

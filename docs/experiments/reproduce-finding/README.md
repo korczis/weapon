@@ -18,7 +18,7 @@ node docs/experiments/reproduce-finding/run.mjs target/debug/weapon
 | Result of the production recipe | 3 | 1 |
 
 The raw count of the last row depends on timing and is printed without being compared: the published
-series had 3 groups, later ones 2 and 6. In a pair of catalogs 19 of 116 lines differ.
+series had 3 groups, later ones 2 and 6. In a pair of catalogs 19 of 121 lines differ.
 
 | Change | Catalog | Audit log | Lab files |
 |---|---|---|---|

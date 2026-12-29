@@ -11,7 +11,7 @@ if (!process.argv[2]) {
   process.exit(2);
 }
 const weapon = resolve(process.argv[2]);
-const PUBLISHED = 'present=24 weapon=13 false=0 depth6=14 second=10 both=6 union=17 estimate=21.0 error=3.3';
+const PUBLISHED = 'present=24 weapon=15 false=0 depth6=16 second=10 both=8 union=17 estimate=18.6 error=1.7';
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), 'host-inventory-')));
 try {
@@ -19,7 +19,7 @@ try {
   build(root);
   const discover = (settings) => {
     const config = join(temp, 'weapon.toml');
-    writeFileSync(config, `root = ${JSON.stringify(root)}\nplugins_dir = ${JSON.stringify(join(temp, 'none'))}\n${settings}`);
+    writeFileSync(config, `root = ${JSON.stringify(root)}\n${settings}`);
     const output = execFileSync(weapon, ['--config', config, 'discover'], { cwd: temp, encoding: 'utf8' });
     return new Set(JSON.parse(output).map((c) => `${relative(root, c.source)}#${c.name}`));
   };

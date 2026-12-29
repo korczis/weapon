@@ -36,6 +36,12 @@ impl AppState {
         self.reg.read().await.clone()
     }
 
+    /// Re-run discovery for a caller, who learns the new count.
+    pub async fn discover(&self) -> Result<Value, String> {
+        self.cfg.may_look()?;
+        Ok(json!({ "capabilities": self.rediscover().await }))
+    }
+
     /// Re-run discovery and swap the registry. Returns the new count.
     pub async fn rediscover(&self) -> usize {
         let cfg = self.cfg.clone();
@@ -47,37 +53,48 @@ impl AppState {
         n
     }
 
+    /// The version and the modes; what there is to see only when introspect mode is on.
     pub async fn summary(&self) -> Value {
+        let mut told = json!({
+            "name": "weapon",
+            "version": env!("CARGO_PKG_VERSION"),
+            "modes": {
+                "introspect": self.cfg.modes.introspect,
+                "orchestrate": self.cfg.modes.orchestrate,
+                "exec": self.cfg.exec_allowed(),
+            },
+        });
+        if self.cfg.may_look().is_err() {
+            return told;
+        }
         let reg = self.registry().await;
         let kinds: Vec<Value> = reg
             .kind_counts()
             .into_iter()
             .map(|(k, n)| json!({ "kind": format!("{k:?}"), "count": n }))
             .collect();
-        json!({
-            "name": "weapon",
-            "version": env!("CARGO_PKG_VERSION"),
-            "root": self.cfg.root,
-            "capabilities": reg.len(),
-            "kinds": kinds,
-            "modes": {
-                "introspect": self.cfg.modes.introspect,
-                "orchestrate": self.cfg.modes.orchestrate,
-                "exec": self.cfg.exec_allowed(),
-            },
-            "federation": self.cfg.federation,
-        })
+        told["root"] = json!(self.cfg.root);
+        told["capabilities"] = json!(reg.len());
+        told["kinds"] = json!(kinds);
+        told["federation"] = json!(self.cfg.federation);
+        told
     }
 
-    pub async fn list_json(&self, filter: Filter) -> Value {
+    /// The capabilities a caller asks for in words: `kind`, `tag` and `query`.
+    pub async fn list_json<'a>(
+        &self,
+        word: impl Fn(&str) -> Option<&'a str>,
+    ) -> Result<Value, String> {
+        self.cfg.may_look()?;
+        let filter = Filter::read(word)?;
         let reg = self.registry().await;
-        let items = reg.list(&filter);
-        serde_json::to_value(items).unwrap_or(Value::Null)
+        Ok(json!(reg.list(&filter)))
     }
 
-    pub async fn describe_json(&self, id: &str) -> Option<Value> {
+    pub async fn describe_json(&self, id: &str) -> Result<Option<Value>, String> {
+        self.cfg.may_look()?;
         let reg = self.registry().await;
-        reg.get(id).and_then(|c| serde_json::to_value(c).ok())
+        Ok(reg.get(id).map(|c| json!(c)))
     }
 
     pub async fn invoke(
@@ -264,6 +281,23 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn introspect_disabled_shows_only_the_modes() {
+        let modes = Modes {
+            introspect: false,
+            ..Modes::default()
+        };
+        let s = state_with(modes, "");
+        assert!(s.discover().await.is_err());
+        assert!(s.list_json(|_| None).await.is_err());
+        assert!(s.describe_json("x").await.is_err());
+        let told = s.summary().await;
+        assert_eq!(told["modes"]["introspect"], false);
+        let mut keys: Vec<_> = told.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["modes", "name", "version"]);
+    }
+
+    #[tokio::test]
     async fn orchestrate_disabled_blocks_invoke_and_rhai() {
         let s = state_with(
             Modes {
@@ -316,7 +350,7 @@ pub(crate) mod tests {
         assert!(n >= 1);
         let out = s.rhai("count()".into(), "", "t").await.unwrap();
         assert!(out.parse::<i64>().unwrap() >= 1);
-        assert!(s.describe_json("does-not-exist").await.is_none());
+        assert!(s.describe_json("does-not-exist").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
         assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
     }
@@ -382,7 +416,7 @@ pub(crate) mod tests {
                 "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
                 "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
                 "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
-                _ => drop(s.list_json(Filter::default()).await),
+                _ => drop(s.list_json(|_| None).await),
             }
             let lines = std::fs::read_to_string(&log).unwrap_or_default();
             let actions: Vec<Value> = lines

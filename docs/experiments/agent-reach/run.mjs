@@ -1,4 +1,4 @@
-// Seven probes over MCP against a generated workspace, with the audit lines each one leaves.
+// Eight probes over MCP against a generated workspace, with the audit lines each one leaves.
 // Usage: node docs/experiments/agent-reach/run.mjs <path to the weapon binary>
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -74,26 +74,23 @@ const httpScripts = async () => {
 
 try {
   run('bash', [path.join(repo, 'demo/gen-lab.sh'), lab]);
-  fs.writeFileSync(config, [
+  const configure = (introspect) => fs.writeFileSync(config, [
     `root = ${JSON.stringify(lab)}`,
     'bind = "127.0.0.1:0"',
     '[modes]',
-    'introspect = false',
+    `introspect = ${introspect}`,
     'orchestrate = true',
     'exec = false',
     '',
   ].join('\n'));
+  configure(true);
 
   const listed = ({ failed, text }) => (failed ? 'refused' : `${JSON.parse(text).length} listed`);
   const refused = ({ failed }) => (failed ? 'refused' : 'allowed');
-  const recipes = ({ text }) => {
-    const both = text.includes('to staging.example') && text.includes('to prod.example');
-    return both ? 'both recipes ran' : 'one recipe ran';
-  };
   const scan = { targets: ['192.0.2.1'], ports: '80', rate: 1, seconds: 1 };
   const probes = [
-    ['list, introspect = false', 'weapon_list', {}, listed, '6 listed', 0],
-    ['list, kind = script', 'weapon_list', { kind: 'script' }, listed, '6 listed', 0],
+    ['list, kind = script', 'weapon_list', { kind: 'script' }, listed, '1 listed', 0],
+    ['list, kind = scripts', 'weapon_list', { kind: 'scripts' }, listed, 'refused', 0],
     ['raw command, exec off', 'weapon_exec', { command: 'echo x', token: 'y' }, refused,
       'refused', 0],
     ['shell in a script, exec off', 'weapon_rhai', { script: 'sh("echo x")', token: 'y' }, refused,
@@ -102,7 +99,7 @@ try {
       'refused', 0],
     ['invoke an unknown name', 'weapon_invoke', { id: 'nope' }, refused, 'refused', 1],
     ['invoke staging with prod', 'weapon_invoke',
-      { id: 'local-deploy-just-staging', args: ['prod'] }, recipes, 'both recipes ran', 1],
+      { id: 'local-deploy-just-staging', args: ['prod'] }, refused, 'refused', 1],
   ];
 
   let differences = 0;
@@ -119,6 +116,9 @@ try {
     report(label, `${read(answer)}, +${answer.lines} log`, `${outcome}, +${lines} log`, reason);
   }
   report('HTTP list, kind = script', `${await httpScripts()} listed`, '1 listed');
+  configure(false);
+  const closed = probe('weapon_list', {});
+  report('list, introspect = false', `${listed(closed)}, +${closed.lines} log`, 'refused, +0 log');
   console.log(
     differences ? `${differences} result(s) differ from the paper` : 'equal to the paper',
   );

@@ -13,6 +13,18 @@ pub struct Filter {
     pub query: Option<String>,
 }
 
+impl Filter {
+    /// The filter a caller asks for in words. A kind weapon does not know is an error, so a
+    /// caller never takes the whole list for a filtered one.
+    pub fn read<'a>(word: impl Fn(&str) -> Option<&'a str>) -> Result<Self, String> {
+        Ok(Self {
+            kind: word("kind").map(CapabilityKind::parse).transpose()?,
+            tag: word("tag").map(String::from),
+            query: word("query").map(String::from),
+        })
+    }
+}
+
 /// Holds every discovered capability plus the federated endpoints.
 #[derive(Debug, Default, Clone)]
 pub struct Registry {
@@ -98,7 +110,7 @@ impl Registry {
         let inv = cap.invocation.as_ref().ok_or_else(|| {
             anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
         })?;
-        Ok(execute(inv, extra)?)
+        execute(inv, extra).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
     }
 }
 
@@ -160,12 +172,22 @@ mod tests {
     }
 
     #[test]
+    fn a_filter_is_read_from_words() {
+        let asked = |kind| Filter::read(|key| (key == "kind").then_some(kind));
+        assert_eq!(registry().list(&asked("just").unwrap()).len(), 1);
+        assert!(asked("nonsense").is_err());
+        let all = Filter::read(|key| (key == "tag").then_some("just")).unwrap();
+        assert_eq!(registry().list(&all).len(), 2);
+    }
+
+    #[test]
     fn invoke_echo_capability() {
         let mut c = cap("echo", CapabilityKind::Script, "script");
         c.invocation = Some(Invocation {
             program: "/bin/echo".into(),
             args: vec!["weaponized".into()],
             cwd: std::env::temp_dir(),
+            max_extra: None,
         });
         let r = Registry::new(vec![c]);
         let out = r.invoke("echo", &[]).unwrap();
