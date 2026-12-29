@@ -25,8 +25,10 @@ For your **own** systems, or ones you are contracted to test.
 - **Talk:** [`TALK.md`](TALK.md)
 - **Demo:** [`demo/`](demo/): a run against a synthetic lab without credentials, `just demo`
 
-- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. The exception is a native
-  plugin: a library in the plugin folder is loaded when discovery runs, and so runs its code.
+- **Discovery only reads** the `justfile`, `Cargo.toml` and scripts. A native plugin runs code when
+  it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
+- **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
+  recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation and exec is written to an append-only audit log. The exec
@@ -102,7 +104,7 @@ federation and the audit log. Every value has a `WEAPON_*` environment override.
 | --- | --- | --- |
 | CLI | `weapon <cmd>` | `discover`, `list`, `invoke`, `rhai`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary/discover/list/describe/invoke/rhai/rhai_check/rhai_functions/exec` |
-| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger` |
+| HTTP + Swagger | `weapon serve` | `/summary`, `/capabilities`, `/invoke`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/exec`, `/openapi.json`, `/swagger`; `weapon openapi` prints the same document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
 
 ## Rhai editor

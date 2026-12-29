@@ -2,10 +2,10 @@
 // Footprint of weapon on a tree of files, and a library planted in that tree. See README.md.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../host-inventory/tree.mjs';
 
@@ -17,11 +17,12 @@ const weapon = resolve(process.argv[2]);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAC = process.platform === 'darwin';
 const PUBLISHED = [
-  'discover: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=13',
-  'serve: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=13 sockets=1 exec=refused',
-  'planted library: entries=40 content=0 size=0 mtime=0 ctime=0 atime=8 refused=yes ran=yes',
-  'plugins redirected: records=13 ran=no',
-  'sandbox: discover records=13, serve starts=no',
+  'discover: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=15',
+  'serve: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=15 sockets=1 exec=refused',
+  'planted library: entries=40 content=0 size=0 mtime=0 ctime=0 atime=7 ran=no',
+  'planted folder named in the configuration: refused=yes ran=no',
+  "library in the operator's own folder: wrong version=yes ran=yes",
+  'sandbox: discover records=15, serve starts=no',
 ];
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), 'quiet-reading-')));
@@ -30,6 +31,7 @@ const marker = join(temp, 'marker');
 const env = { ...process.env, MARKER: marker };
 
 const entries = () => ['.', ...readdirSync(root, { recursive: true })].sort();
+const ran = () => (existsSync(marker) ? 'yes' : 'no');
 const hash = (path) => (statSync(path).isFile() ? createHash('sha256').update(readFileSync(path)).digest('hex') : '');
 const hashes = () => new Map(entries().map((entry) => [entry, hash(join(root, entry))]));
 const stats = () => new Map(entries().map((entry) => [entry, statSync(join(root, entry), { bigint: true })]));
@@ -109,12 +111,19 @@ try {
   const library = join(plugins, `planted.${MAC ? 'dylib' : 'so'}`);
   execFileSync('cc', [MAC ? '-dynamiclib' : '-shared', '-fPIC', '-o', library, join(HERE, 'planted.c')]);
   report(`planted library: ${await footprint(() => {
-    const { warnings } = discover(plain);
-    return `refused=${/reports ABI 99/.test(warnings) ? 'yes' : 'no'} ran=${existsSync(marker) ? 'yes' : 'no'}`;
+    discover(plain);
+    return `ran=${ran()}`;
   })}`);
-  rmSync(marker, { force: true });
-  const elsewhere = configure('elsewhere', `plugins_dir = ${JSON.stringify(join(temp, 'none'))}\n`);
-  report(`plugins redirected: records=${discover(elsewhere).records} ran=${existsSync(marker) ? 'yes' : 'no'}`);
+  // The same folder again, now because the configuration names it.
+  const named = (folder) => configure('named', `plugins_dir = ${JSON.stringify(folder)}\n`);
+  const inside = /lies inside/.test(discover(named(plugins)).warnings) ? 'yes' : 'no';
+  report(`planted folder named in the configuration: refused=${inside} ran=${ran()}`);
+  // The library does run once the operator puts it into a folder of their own.
+  const own = join(temp, 'own');
+  mkdirSync(own);
+  copyFileSync(library, join(own, basename(library)));
+  const version = /reports ABI 99/.test(discover(named(own)).warnings) ? 'yes' : 'no';
+  report(`library in the operator's own folder: wrong version=${version} ran=${ran()}`);
   rmSync(plugins, { recursive: true });
 
   if (MAC) {

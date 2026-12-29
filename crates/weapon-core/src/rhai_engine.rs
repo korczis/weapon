@@ -31,12 +31,12 @@ pub const FUNCTIONS: [Function; 7] = [
     Function {
         name: "list",
         signature: "list() -> array",
-        about: "The ids of all capabilities",
+        about: "The ids of all capabilities; introspect mode only",
     },
     Function {
         name: "count",
         signature: "count() -> int",
-        about: "The number of capabilities",
+        about: "The number of capabilities; introspect mode only",
     },
     Function {
         name: "invoke",
@@ -216,13 +216,19 @@ pub fn run(
     let h = host.clone();
     engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
 
+    let look = cfg.may_look();
+    let may_look = look.clone();
     let h = host.clone();
-    engine.register_fn("list", move || -> Array {
-        h.reg.all().iter().map(|c| c.id.clone().into()).collect()
+    engine.register_fn("list", move || -> Result<Array, Box<EvalAltResult>> {
+        may_look.clone()?;
+        Ok(h.reg.all().iter().map(|c| c.id.clone().into()).collect())
     });
 
     let h = host.clone();
-    engine.register_fn("count", move || -> i64 { h.reg.len() as i64 });
+    engine.register_fn("count", move || -> Result<i64, Box<EvalAltResult>> {
+        look.clone()?;
+        Ok(h.reg.len() as i64)
+    });
 
     let orchestrate = cfg.modes.orchestrate;
     let h = host.clone();
@@ -300,12 +306,26 @@ mod tests {
                 program: "/bin/echo".into(),
                 args: vec!["hi".into()],
                 cwd: std::env::temp_dir(),
+                max_extra: None,
             }),
         }]))
     }
 
     fn audit() -> Audit {
         Audit::new(std::env::temp_dir().join(format!("weapon-rhai-{}.jsonl", std::process::id())))
+    }
+
+    #[test]
+    fn a_script_sees_no_capabilities_when_introspect_is_off() {
+        let mut cfg = Config::default();
+        cfg.modes.introspect = false;
+        for script in ["count()", "list()"] {
+            let end = run_script(&cfg, echo_registry(), audit(), script, "test");
+            let why = end.unwrap_err().to_string();
+            assert!(why.contains("introspect mode is disabled"), "{why}");
+        }
+        let known = r#"invoke("echo")"#;
+        assert!(run_script(&cfg, echo_registry(), audit(), known, "test").is_ok());
     }
 
     #[test]

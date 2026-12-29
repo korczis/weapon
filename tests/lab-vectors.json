@@ -1,9 +1,10 @@
 {
   "about": "Cases both sides of a lab must answer alike: the Rust functions (crates/*/tests and unit tests) and the models of site/static/assets/labs.js (tests/site.e2e.mjs).",
   "recipes": [
-    { "in": "set shell := [\"bash\"]\nbuild:\n\tcargo build\ntest: build\n@quiet arg:\nserve root=\".\":\n# note: x\nmod tools:\nNo_Caps:\n", "out": ["build", "no-caps", "quiet", "test"] },
+    { "in": "set shell := [\"bash\"]\nbuild:\n\tcargo build\ntest: build\n@quiet arg:\nserve root=\".\":\n# note: x\nmod tools:\nNo_Caps:\n", "out": ["build", "no-caps", "quiet", "serve", "test"] },
     { "in": "", "out": [] },
-    { "in": "a:\na:\nx := \"1\"\nb-c d e: a\n", "out": ["a", "b-c"] }
+    { "in": "a:\na:\nx := \"1\"\nb-c d e: a\n", "out": ["a", "b-c"] },
+    {"in": "port a=\"8:=0\" b = (HOST + (\":\" + p)):\nat $when=`date +%H:%M` *rest: port\nhalf a=\"open:\nodd ):\nlate: # it's := fine\nesc a=\"\\\":\":\n", "out": ["at", "esc", "late", "port"]}
   ],
   "permission": [
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "high", "effect": "emit", "permitted": false } },

@@ -1,8 +1,9 @@
 //! Read-only discovery of capabilities under a workspace tree.
 //!
-//! Discovery never executes anything: it parses files only. `justfile` recipes,
+//! Discovery parses files and executes nothing of the tree it reads. `justfile` recipes,
 //! Cargo binary targets, standalone scripts and vendored submodules all become
-//! [`Capability`] records.
+//! [`Capability`] records. The one source that runs code, native plugins, is off unless the
+//! operator names a folder outside the tree ([`crate::plugin::trusted_dir`]).
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -29,13 +30,60 @@ const SKIP_DIRS: &[&str] = &[
     "osint-stack",
 ];
 
-fn recipe_re() -> &'static Regex {
+fn header_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    // A just recipe header: optional `@`, a name, optional parameters, then `:`
-    // not followed by `=` (which would be an assignment).
+    // A just recipe header after `fold`: optional `@`, a name, parameters, then `:` not
+    // followed by `=` (which would be an assignment).
     RE.get_or_init(|| {
-        Regex::new(r"^@?([A-Za-z0-9_][A-Za-z0-9_-]*)\s*([^:=\n]*):(?:$|[^=])").unwrap()
+        let parameter = r"\s+[*+]?\$?[A-Za-z_][\w-]*(?:\s*=\s*[\w-]+)?";
+        let header = format!(r"^@?([A-Za-z0-9_][\w-]*)((?:{parameter})*)\s*:(?:$|[^=])");
+        Regex::new(&header).unwrap()
     })
+}
+
+/// The line with every string, command and parenthesis put as the letter `x`, so that a
+/// parameter's default is one word, whatever colons and equals signs it holds.
+fn fold(line: &str) -> String {
+    let mut out = String::new();
+    let mut depth = 0;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' | '"' | '`' => {
+                while let Some(inner) = chars.next().filter(|inner| *inner != c) {
+                    if c == '"' && inner == '\\' {
+                        chars.next();
+                    }
+                }
+            }
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            _ if depth > 0 => {}
+            _ => {
+                out.push(c);
+                continue;
+            }
+        }
+        if depth == 0 {
+            out.push('x');
+        }
+    }
+    out
+}
+
+/// The name of the recipe a line starts, and the most arguments it takes (`None`: any number).
+fn recipe(line: &str) -> Option<(String, Option<usize>)> {
+    let line = fold(line);
+    let found = header_re().captures(&line)?;
+    let (name, parameters) = (&found[1], &found[2]);
+    if RESERVED.contains(&name) {
+        return None;
+    }
+    let variadic = parameters.contains(['*', '+']);
+    // A default is glued to its parameter first, so that each word is one parameter.
+    let glued: Vec<_> = parameters.split('=').map(str::trim).collect();
+    let most = (!variadic).then(|| glued.join("=").split_whitespace().count());
+    Some((name.to_string(), most))
 }
 
 /// Scan the configured root and modules directory for capabilities.
@@ -63,10 +111,12 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
     // Rhai scripts in the scripts directory become first-class capabilities.
     discover_rhai(&cfg.root.join(&cfg.rhai_dir), &mut caps);
 
-    // Native plugins (.so/.dll/.dylib) contribute capabilities via the C ABI.
-    caps.extend(crate::plugin_ffi::load_dir(
-        &cfg.root.join(&cfg.plugins_dir),
-    ));
+    // Native plugins run code when they are loaded, so only the operator's own folder counts.
+    match crate::plugin::trusted_dir(cfg) {
+        Ok(Some(dir)) => caps.extend(crate::plugin_ffi::load_dir(&dir)),
+        Ok(None) => {}
+        Err(why) => tracing::warn!("no plugin was loaded: {why}"),
+    }
 
     dedupe(&mut caps);
     caps
@@ -171,30 +221,26 @@ fn discover_just(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let label = rel_label(path);
     for line in text.lines() {
-        if line.starts_with(char::is_whitespace) || line.contains(":=") {
+        let Some((name, max_extra)) = recipe(line) else {
             continue;
-        }
-        if let Some(caps) = recipe_re().captures(line) {
-            let name = caps.get(1).map(|m| m.as_str()).unwrap_or_default();
-            if name.is_empty() || RESERVED.contains(&name) {
-                continue;
-            }
-            out.push(Capability {
-                id: slug(&[module.unwrap_or("local"), &label, "just", name]),
-                kind: CapabilityKind::JustRecipe,
-                name: name.to_string(),
-                description: format!("just recipe `{name}` in {}", dir.display()),
-                source: path.to_path_buf(),
-                module: module.map(str::to_string),
-                tags: vec!["just".into(), label.clone()],
-                danger: Danger::Medium,
-                invocation: Some(Invocation {
-                    program: "just".into(),
-                    args: vec![name.to_string()],
-                    cwd: dir.clone(),
-                }),
-            });
-        }
+        };
+        out.push(Capability {
+            id: slug(&[module.unwrap_or("local"), &label, "just", &name]),
+            kind: CapabilityKind::JustRecipe,
+            name: name.clone(),
+            description: format!("just recipe `{name}` in {}", dir.display()),
+            source: path.to_path_buf(),
+            module: module.map(str::to_string),
+            tags: vec!["just".into(), label.clone()],
+            danger: Danger::Medium,
+            invocation: Some(Invocation {
+                program: "just".into(),
+                args: vec![name],
+                cwd: dir.clone(),
+                // `just` runs a word too many as a recipe of that name.
+                max_extra,
+            }),
+        });
     }
 }
 
@@ -254,6 +300,7 @@ fn discover_cargo(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) 
                     "--".into(),
                 ],
                 cwd: dir.clone(),
+                max_extra: None,
             }),
         });
     }
@@ -285,6 +332,7 @@ fn discover_script(path: &Path, module: Option<&str>, out: &mut Vec<Capability>)
             program: program.into(),
             args: vec![path.to_string_lossy().into_owned()],
             cwd: path.parent().unwrap_or(Path::new(".")).to_path_buf(),
+            max_extra: None,
         }),
     });
 }
@@ -331,6 +379,40 @@ mod tests {
     }
 
     #[test]
+    fn a_header_says_how_many_arguments_its_recipe_takes() {
+        for (line, wanted) in [
+            ("build:", Some(("build", Some(0)))),
+            ("@quiet a b: build", Some(("quiet", Some(2)))),
+            ("deploy target=\"stage\":", Some(("deploy", Some(1)))),
+            (
+                "serve root='a:=b' port = \"8\\\"0:\" :",
+                Some(("serve", Some(2))),
+            ),
+            (
+                "at $when=`date +%H:%M` where=(HOST + (\":\" + p)):",
+                Some(("at", Some(2))),
+            ),
+            (
+                "f a=env(\"X:\", 'y') b=x'~/z' c=host d='''a:b''':",
+                Some(("f", Some(4))),
+            ),
+            ("wide a  =  \"1\"  b:", Some(("wide", Some(2)))),
+            ("any first *rest:", Some(("any", None))),
+            ("some +files=\"a b\":", Some(("some", None))),
+            ("late: build # it's := fine", Some(("late", Some(0)))),
+            ("name := \"x:\"", None),
+            ("set shell := [\"bash\"]", None),
+            ("import:", None),
+            ("    echo a:", None),
+            ("half a=\"open:", None),
+            ("odd ):", None),
+        ] {
+            let wanted = wanted.map(|(name, most)| (name.to_string(), most));
+            assert_eq!(recipe(line), wanted, "{line}");
+        }
+    }
+
+    #[test]
     fn finds_cargo_bin_from_main() {
         let dir = scratch();
         let crate_dir = dir.join("mytool");
@@ -369,6 +451,27 @@ mod tests {
         };
         let caps = discover(&cfg);
         assert!(caps.iter().any(|c| c.name == "serve"));
+    }
+
+    /// A library of the examined tree is never opened; one that is no library only fails to load.
+    #[test]
+    fn a_plugin_loads_only_from_the_operators_folder() {
+        let dir = scratch().with_extension("plugins");
+        let _ = fs::remove_dir_all(&dir);
+        for folder in ["tree/.weapon/plugins", "own"] {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+            fs::write(dir.join(folder).join("a.so"), "no library").unwrap();
+        }
+        let folders = ["tree/.weapon/plugins", "own"].map(|folder| dir.join(folder));
+        for plugins_dir in folders.into_iter().chain([PathBuf::new()]) {
+            let cfg = Config {
+                root: dir.join("tree"),
+                plugins_dir,
+                ..Config::default()
+            };
+            assert!(discover(&cfg).is_empty());
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

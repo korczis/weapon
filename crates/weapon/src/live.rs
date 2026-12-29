@@ -99,7 +99,11 @@ impl Drop for Session {
 }
 
 impl Session {
+    /// The ids of the capabilities, none when introspect mode is off.
     async fn ids(&self) -> Vec<String> {
+        if self.state.cfg.may_look().is_err() {
+            return Vec::new();
+        }
         let reg = self.state.registry().await;
         reg.all().iter().map(|c| c.id.clone()).collect()
     }
@@ -317,6 +321,14 @@ mod tests {
         let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap();
         assert!(log.contains("rhai.save"), "{log}");
         assert!(log.contains("\"caller\":\"live\""), "{log}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_editor_gets_no_names_when_introspect_is_off() {
+        let (host, root) = server("blind", |cfg| cfg.modes.introspect = false).await;
+        let mut c = join(&host, None).await.unwrap();
+        assert_eq!(next(&mut c).await["capabilities"], json!([]));
         std::fs::remove_dir_all(root).unwrap();
     }
 

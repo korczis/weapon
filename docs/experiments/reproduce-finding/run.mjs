@@ -91,7 +91,7 @@ try {
 
   const [first, second] = labs.map((lab) => lab.raw.catalog.trimEnd().split('\n'));
   const changed = first.filter((line, index) => line !== second[index]).length;
-  report('lines in a catalog pair', `${changed} of ${first.length} differ`, '19 of 116 differ');
+  report('lines in a catalog pair', `${changed} of ${first.length} differ`, '19 of 121 differ');
 
   console.log('Seeded changes against an unchanged lab: catalog, log, files');
   const base = labs[0].normalized;

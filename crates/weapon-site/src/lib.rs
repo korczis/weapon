@@ -24,22 +24,33 @@ pub const ORIGIN: &str = "https://korczis.github.io";
 /// The path of the site under its origin.
 pub const ROOT: &str = "/weapon/";
 
-const USAGE: &str = "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at>
+const USAGE: &str =
+    "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json>
        weapon-site check <site dir>
        weapon-site look <site dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
 pub fn run(args: &[&str]) -> Result<String, String> {
     match args {
-        ["data", caps, site, commit, built_at] => data(caps, Path::new(site), commit, built_at),
+        ["data", caps, site, commit, built_at, openapi] => {
+            data(caps, Path::new(site), commit, built_at, openapi)
+        }
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
         _ => Err(USAGE.into()),
     }
 }
 
-fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String, String> {
+fn data(
+    caps: &str,
+    site: &Path,
+    commit: &str,
+    built_at: &str,
+    openapi: &str,
+) -> Result<String, String> {
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
+    let openapi: serde_json::Value =
+        serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
     let mut words = model::load(&read(&site.join("i18n/site.toml"))?)?;
     let proofs = theorems(&site.join("../lean/Weapon"))?;
     for lang in &mut words.by_lang {
@@ -62,7 +73,9 @@ fn data(caps: &str, site: &Path, commit: &str, built_at: &str) -> Result<String,
     if !faults.is_empty() {
         return Err(format!("i18n:\n  {}", faults.join("\n  ")));
     }
-    let files = project::files(&caps, &words, &about, &topics, &cases, commit, built_at)?;
+    let files = project::files(
+        &caps, &words, &about, &topics, &cases, &openapi, commit, built_at,
+    )?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {

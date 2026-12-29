@@ -6,13 +6,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SHA="${GITHUB_SHA:-$(git rev-parse HEAD)}"
 CAPS="target/capabilities.json"
+OPENAPI="target/openapi.json"
 ASSETS="site/static/assets"
 
 bash scripts/site-deps.sh
 
 mkdir -p target "$ASSETS/vendor"
 cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$CAPS"
-cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)"
+cargo run -q -p weapon -- --config site/weapon.site.toml --root . openapi > "$OPENAPI"
+cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI"
 
 node scripts/editor-build.mjs ${CI:+--check}
 rm -rf "$ASSETS/files"

@@ -93,7 +93,7 @@ informational), `Exec` (raw shell).
 
 | Mode | Default | Meaning |
 | --- | --- | --- |
-| `introspect` | on | discover + describe — read-only |
+| `introspect` | on | discover, list, describe; read-only, refused when off |
 | `orchestrate` | on | run discovered capabilities + Rhai pipelines |
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
@@ -152,7 +152,7 @@ against its code. Present as **responsible disclosure against my own project.**
 | --- | --- | --- |
 | "Loopback bind is safe" | HTTP uses `CorsLayer::permissive()` and `/invoke` + `/rhai` need no auth | A web page in the dev's browser can drive a running `weapon serve` |
 | "exec is behind a token" (fixed since) | Rhai `sh()` only checked the token was *set*, not that the caller knew it | `/rhai` with `sh("...")` bypasses the exec token |
-| "Discovery is read-only" | Discovery `dlopen`s plugins from the plugins dir | Native plugin code runs during "read-only" discovery |
+| "Discovery is read-only" (fixed since) | Discovery `dlopen`ed plugins from a folder of the scanned tree | Native plugin code ran during "read-only" discovery |
 | "`danger` level warns callers" | Field exists; nothing enforces it; everything is `Medium` | A destructive recipe looks like any other |
 | "Everything is audited" | Rejected exec attempts aren't logged; write failures are non-fatal | Probing leaves no trace |
 
@@ -177,8 +177,8 @@ door. (We fix these on stage — see §8.)
   surface, including inside `sh()`** (§8).
 - Drop permissive CORS; same-origin only; bind loopback and require a local
   auth token even there.
-- Make discovery truly read-only: no `dlopen` during scan; load plugins only on
-  an explicit opt-in command.
+- Discovery runs nothing of the scanned tree: a plugin is loaded only from a folder the
+  operator names outside it (done).
 - Log *rejections*, make audit-write failure fail-closed for `exec`.
 - Enforce `danger`: high-danger capabilities require a second confirmation /
   elevated mode.

@@ -19,14 +19,16 @@ audit_log = ".weapon/audit.jsonl"
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
 rhai_dir = ".weapon/scripts"
 
-# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI.
-plugins_dir = ".weapon/plugins"
+# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is loaded unless this names
+# a folder, because loading a plugin runs its code. The path is absolute (`~` is expanded) and
+# lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
+# plugins_dir = "~/.config/weapon/plugins"
 
 # What the client agreed to (engagement.example.toml). Empty: nothing is ever sent.
 engagement = ""
 
 [modes]
-introspect = true    # discover + describe (always safe)
+introspect = true    # list, describe and discover again; off, callers see only the modes
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
 

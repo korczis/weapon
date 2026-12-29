@@ -347,6 +347,54 @@ async function cases(browser, l, env) {
   return shown;
 }
 
+/** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
+    the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
+async function api(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}api/`);
+  const ops = await page.$$eval('main ul li[id]', (all) =>
+    all.map((li) => ({
+      anchor: li.id,
+      method: li.querySelector('.method')?.textContent?.trim() || '',
+      path: li.querySelector('.font-mono')?.textContent?.trim() || '',
+    })));
+  assert.ok(ops.length >= 1, 'api: no operation rows');
+  for (const op of ops) {
+    assert.ok(op.anchor.length > 0, 'api: an operation has no anchor');
+    assert.ok(op.method.length > 0, `api: ${op.anchor} has no method`);
+    assert.ok(op.path.startsWith('/'), `api: ${op.anchor} path is "${op.path}"`);
+  }
+  // The navbar links to the API page.
+  const linked = await page.$$eval('header nav a', (as) =>
+    as.some((a) => (a.getAttribute('href') || '').replace(/#.*/, '').endsWith('api/')));
+  assert.ok(linked, 'the navbar does not link to the API');
+  // The raw OpenAPI document is served at the site root and is a valid spec. Fetch it from the
+  // page so the suite's route interception serves the built file (page.request would bypass it).
+  const spec = await page.evaluate(async (u) => {
+    const r = await fetch(u);
+    return r.ok ? await r.json() : null;
+  }, `${env.base}openapi.json`);
+  assert.ok(spec && spec.paths && Object.keys(spec.paths).length > 0, 'openapi.json not served or has no paths');
+  await accessible(page, `${l.lang} api`);
+  if (env.shots) await page.screenshot({ path: join(env.shots, `api-${l.lang}-desktop.png`), fullPage: true });
+  // The rows read on a phone too.
+  const phone = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  await phone.visit(`${l.prefix}api/`);
+  const fits = await phone.page.$$eval('main ul li[id]', (all) =>
+    all.every((li) => li.getBoundingClientRect().width <= 390));
+  assert.ok(fits, 'an API row overflows the phone viewport');
+  const widths = (at) => at.$$eval('main .method', (all) => [...new Set(all.map((m) => Math.round(m.getBoundingClientRect().width)))]);
+  for (const at of [page, phone.page]) {
+    const found = await widths(at);
+    assert.ok(found.length === 1 && found[0] < 100, `api: method badges are ${found} px wide`);
+  }
+  if (env.shots) await phone.page.screenshot({ path: join(env.shots, `api-${l.lang}-phone.png`), fullPage: true });
+  await phone.close(`${l.lang} api phone`);
+  await view.close(`${l.lang} api`);
+  return ops.length;
+}
+
 /** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
     figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
 async function papers(browser, l, env) {
@@ -673,9 +721,9 @@ const LABS = {
     await shows(page, 'off');
   },
   async recipes(page) {
+    await says(page, '[data-count]', '4');
+    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\nfour := "1"\n');
     await says(page, '[data-count]', '3');
-    await page.locator('#lab-text').fill('one:\ntwo x:\nthree y="1":\n');
-    await says(page, '[data-count]', '2');
     await page.locator('#lab-text').fill('');
     await says(page, '[data-count]', '0');
   },
@@ -875,7 +923,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, papers, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) parts.splice(0, parts.length, ...parts.filter(([name]) => env.only.includes(name)));
   const failed = [];

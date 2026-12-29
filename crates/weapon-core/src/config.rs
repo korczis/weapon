@@ -180,7 +180,8 @@ pub struct Config {
     pub audit_log: PathBuf,
     /// Directory of Rhai pipeline scripts (relative paths resolve under `root`).
     pub rhai_dir: PathBuf,
-    /// Directory of native plugins (.so/.dll/.dylib), relative to `root`.
+    /// Directory of native plugins (.so/.dll/.dylib). Empty, the default, loads none. Loading
+    /// runs their code, so a folder inside the tree that is read is refused.
     pub plugins_dir: PathBuf,
     /// Maximum directory depth for discovery.
     pub max_depth: usize,
@@ -206,7 +207,7 @@ impl Default for Config {
             modes: Modes::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             rhai_dir: PathBuf::from(".weapon/scripts"),
-            plugins_dir: PathBuf::from(".weapon/plugins"),
+            plugins_dir: PathBuf::new(),
             max_depth: 4,
             exec_token: String::new(),
             live_origins: Vec::new(),
@@ -275,6 +276,12 @@ impl Config {
         }
     }
 
+    /// Refuses a caller that wants to see what there is while `modes.introspect` is off.
+    pub fn may_look(&self) -> Result<(), String> {
+        let open = self.modes.introspect.then_some(());
+        open.ok_or_else(|| "introspect mode is disabled".into())
+    }
+
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
         self.modes.exec && !self.exec_token.is_empty()
@@ -318,6 +325,7 @@ mod tests {
         assert!(cfg.modes.introspect);
         assert!(cfg.modes.orchestrate);
         assert!(!cfg.modes.exec, "exec must be off by default");
+        assert_eq!(cfg.plugins_dir, PathBuf::new());
         assert!(!cfg.exec_allowed(), "exec without a token is not allowed");
         let loopback = cfg.bind.starts_with("127.0.0.1");
         assert!(loopback, "default bind must be loopback");

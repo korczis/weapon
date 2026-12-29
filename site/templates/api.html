@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{# The HTTP API: every OpenAPI operation, derived from /openapi.json, each row carrying a stable
+   anchor (`id`) so a topic or a capability links to the exact endpoint. The list and its order
+   come from the spec, never typed here. #}
+{% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<h1 class="display text-4xl md:text-5xl">{{ d.api.title }}</h1>
+<p class="mt-3 max-w-3xl text-lg">{{ d.api.description }}</p>
+<p class="mt-4"><a class="inline-flex min-h-11 items-center gap-2 font-medium text-fg-brand underline" href="{{ d.root }}openapi.json"><span class="mark" translate="no">GET</span>{{ d.api.raw }}</a></p>
+<ul class="mt-8 border-t border-default">{% for op in x.ops %}<li id="{{ op.anchor }}" class="flex flex-col gap-1 border-b border-default py-4 sm:flex-row sm:items-baseline sm:gap-4">
+  <span class="method w-16 shrink-0 rounded-base py-0.5 text-center text-sm font-semibold" data-method="{{ op.method }}" translate="no">{{ op.method }}</span>
+  <a href="#{{ op.anchor }}" class="font-mono text-heading hover:text-fg-brand" translate="no">{{ op.path }}</a>
+  <span class="sm:ms-auto sm:text-end" translate="no">{{ op.summary }}</span>
+</li>{% endfor %}</ul>
+{% endblock main %}

@@ -16,8 +16,11 @@ node docs/experiments/host-inventory/run.mjs target/debug/weapon
 It needs Node 22 and [just](https://just.systems) on the path. The tree is built in a temporary
 folder and removed.
 
-**Published result.** weapon reports 13 of 24 and nothing false, 14 with a depth of six. The second
-list has 10, of which 6 are in both; the union has 17. The estimate is 21 with a standard error of
-3.3. The script exits 0 only if it obtains these numbers.
+**Published result.** weapon reports 15 of 24 and nothing false, 16 with a depth of six. The second
+list has 10, of which 8 are in both; the union has 17. The estimate is 18.6 with a standard error of
+1.7. The script exits 0 only if it obtains these numbers.
+
+At revision a7d9c1f, before recipes with a default value were recognised, the same script gave 13,
+14, 6 in both, 17, and an estimate of 21 with an error of 3.3. The paper reports both runs.
 
 **Platform.** macOS 26.5.1 on arm64, Node 22.20, just 1.59; under a second.

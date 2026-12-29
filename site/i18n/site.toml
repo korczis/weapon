@@ -265,7 +265,7 @@ text = { en = "A script gets each event of a scan and decides what follows, with
 [[registry.ways]]
 topic = "native-plugins"
 title = { en = "Load a native plugin", cs = "Načtěte nativní plugin" }
-text = { en = "A library in one folder adds tools through a stable C interface.", cs = "Knihovna v určené složce přidá nástroje přes stabilní rozhraní v C." }
+text = { en = "A library in a folder you name adds tools through a stable C interface.", cs = "Knihovna ve složce, kterou určíte, přidá nástroje přes stabilní rozhraní v C." }
 
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
@@ -402,6 +402,12 @@ title = { en = "The gate explained", cs = "Podrobný výklad brány" }
 all = { en = "All capabilities", cs = "Všechny schopnosti" }
 chart = { en = "Capabilities by kind", cs = "Schopnosti podle druhu" }
 
+[api]
+one = { same = "API" }
+title = { en = "The HTTP API", cs = "HTTP API" }
+description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
+raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
+
 [list]
 # Capabilities that had a page once.
 gone = ["mcp-algoglyph"]
@@ -450,7 +456,7 @@ q = { en = "Does it ship exploits?", cs = "Obsahuje exploity?" }
 a = { en = "No. It runs the tools you already have and carries no exploitation payloads of its own.", cs = "Ne. Spouští nástroje, které už máte, a vlastní útočný kód neobsahuje." }
 [[faq.items]]
 q = { en = "Can discovery change my files?", cs = "Může zjišťování změnit moje soubory?" }
-a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. The exception is a native plugin: a library in the plugin folder is loaded, and so runs its code.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Výjimkou je nativní plugin: knihovna ve složce pluginů se načte, a tím spustí svůj kód." }
+a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. A native plugin does run code when it loads, so weapon takes one only from a folder you name outside the workspace.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Nativní plugin při načtení kód spustí, proto ho weapon vezme jen ze složky mimo workspace, kterou sami uvedete." }
 [[faq.items]]
 q = { en = "Where do I read about the risks?", cs = "Kde se dočtu o rizicích?" }
 a = { en = "The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weapon/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
@@ -472,6 +478,8 @@ links = [
 [[footer]]
 title = { en = "For programs", cs = "Pro programy" }
 links = [
+  { href = "api/", label = { en = "API reference", cs = "Přehled API" } },
+  { href = "/openapi.json", label = { same = "openapi.json" } },
   { href = "/llms.txt", label = { same = "llms.txt" } },
   { href = "/data/capabilities.json", label = { same = "capabilities.json" } },
   { href = "/sitemap.xml", label = { same = "sitemap.xml" } },
@@ -680,7 +688,7 @@ title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vy�
 input = { en = "A justfile", cs = "Soubor justfile" }
 found = { en = "Capabilities found", cs = "Nalezené schopnosti" }
 none = { en = "No recipe matches the pattern.", cs = "Vzoru neodpovídá žádný recept." }
-hint = { en = "Add a recipe whose parameter has a default value, such as `serve root=\".\":`, and watch it stay out of the list.", cs = "Přidejte recept, jehož parametr má výchozí hodnotu, třeba `serve root=\".\":`, a uvidíte, že v seznamu chybí." }
+hint = { en = "Add an assignment such as `port := \"80\"` and watch it stay out, then a recipe with a default value such as `serve port=\"80\":`.", cs = "Přidejte přiřazení, třeba `port := \"80\"`, které v seznamu nebude, a pak recept s výchozí hodnotou, třeba `serve port=\"80\":`." }
 
 [labs.calls]
 title = { en = "One capability, three calls", cs = "Jedna schopnost, tři volání" }
