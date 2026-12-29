@@ -543,6 +543,11 @@ offered = { en = "Offered as a service", cs = "Nabízíme jako službu" }
 prev = { en = "Previous service", cs = "Předchozí služba" }
 next = { en = "Next service", cs = "Další služba" }
 terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho pracujeme a pro koho ne" }
+# The one place the address is written: every page, link and JSON-LD record reads it from here.
+[services.contact]
+title = { en = "Write to us", cs = "Napište nám" }
+text = { en = "Say who you are, what you need to find out and why. Leave confidential material out of the first message: email is not a safe place for it.", cs = "Napište, kdo jste, co potřebujete zjistit a proč. Důvěrné podklady do první zprávy nedávejte: email pro ně není bezpečné místo." }
+email = { same = "korczis@gmail.com" }
 [[services.terms]]
 title = { en = "The mandate comes first", cs = "Nejdřív mandát" }
 text = { en = "No work starts without a written purpose, a scope and a lawful basis. If we cannot name one, we decline.", cs = "Bez písemného účelu, rozsahu a právního základu práce nezačne. Když ho neumíme pojmenovat, zakázku odmítneme." }

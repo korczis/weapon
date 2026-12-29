@@ -90,6 +90,8 @@ prismatic are tools they use for it. The claims above still bind what a page say
 - Private sources, a mailbox or a closed profile, are read only with the consent of their holder.
 - A client's words appear only from a real client who agreed to it. A sample quote is an invented
   quote.
+- The contact is one address, written once in `site/i18n/site.toml` (`[services.contact]`); every
+  page and its JSON-LD read it from there. It promises no reply time.
 
 ## A worked rewrite
 
