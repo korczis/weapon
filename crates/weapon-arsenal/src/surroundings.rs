@@ -107,7 +107,7 @@ mod tests {
             }
         }
         // An empty entry is the folder this test runs in, and there this name is a program.
-        let here = "../../scripts/coverage.sh";
+        let here = "../../scripts/docs.sh";
         assert!(Path::new(here).is_file());
         for path in ["", ".", "src:"] {
             let env = [("PATH".to_string(), path.to_string())];

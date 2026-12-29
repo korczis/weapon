@@ -509,9 +509,12 @@ fn a_program_waits_until_the_first_process_knows_its_group() {
         .unwrap();
     drop((command, direct));
     let mut told = String::new();
-    BufReader::new(ours).read_line(&mut told).unwrap();
+    // Kept open, or the guard would stop for that reason.
+    let mut ours = BufReader::new(ours);
+    ours.read_line(&mut told).unwrap();
     let group = told.trim().strip_prefix("group ").unwrap().to_string();
-    std::thread::sleep(Duration::from_millis(500));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(signal("-0", &group), "it does not wait");
     assert!(!desk.0.join("pid").exists());
     assert!(signal("-KILL", &guard.id().to_string()));
     ends(&mut guard);
@@ -569,4 +572,17 @@ fn a_relative_folder_for_temporary_files_is_understood() {
     }
     assert_eq!(Path::new(&desk.number("told")).canonicalize().unwrap(), tmp);
     assert_eq!(std::fs::read_dir(tmp).unwrap().count(), 0);
+}
+
+#[test]
+fn a_slow_reader_gets_all_of_a_run_that_was_stopped_at_its_limit() {
+    let desk = Desk::new("slow", &format!("{SHORT_LINES}; exec sleep 60"));
+    let mut weapon = desk.start(8);
+    assert!(desk.end().to_string().contains("time is over"));
+    std::thread::sleep(Duration::from_secs(3));
+    let out = BufReader::new(weapon.stdout.take().unwrap());
+    let lines: Vec<_> = out.lines().map(Result::unwrap).collect();
+    // The start, what the program wrote, and the end.
+    assert_eq!(lines.len(), 20_002);
+    assert_eq!(ends(&mut weapon).code(), Some(1));
 }
