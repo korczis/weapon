@@ -38,7 +38,8 @@ trunk of masscan, without waiting for its open pull requests.
 - One operation, `compare`, in `OPERATIONS`: what opened and closed between two jobs, and which
   hosts of the later one answered alike.
 - The difference is weapon's own (`crates/weapon-core/src/findings.rs`). `lean/Weapon/Findings.lean`
-  proves on a model that it turns the first scan into the second.
+  proves on a model that it turns the first scan into the second, and that reading a job page by page
+  returns all its records or none, when the server gives them in order.
 - The grouping is a graph: hosts on one side, what they share on the other. algoglyph splits it into
   connected components. weapon uses the answer only when the capability's own check confirms it.
 - algoglyph gets numbers of vertices. No address and no banner leaves weapon's own code.

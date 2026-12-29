@@ -83,7 +83,8 @@ fn text<'a>(from: &'a Value, place: &str) -> &'a str {
 }
 
 /// Read a job and all its records. An answer that leaves something out is an error: read on, it
-/// would look like a scan that found less.
+/// would look like a scan that found less. `lean/Weapon/Findings.lean` proves on a model that a list
+/// it returns is whole when the server gives the records in order.
 pub fn read(
     caller: &mut dyn Caller,
     remote: &str,

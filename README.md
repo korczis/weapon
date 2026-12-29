@@ -232,13 +232,14 @@ they are listed and not run.
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the
-  difference of two scans and the library).
+  reading, difference and grouping of scans, and the library).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
   refused every other way. The difference of two scans
-  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read. The cross-layer correlation scoring
+  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, and from a
+  server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, and `Live.lean` proves that a foreign web page is refused.
