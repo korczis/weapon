@@ -194,8 +194,8 @@ The CLI, the MCP stdio server (newline-delimited JSON-RPC 2.0) and the HTTP serv
 apply the same gates of the core. The two servers also share one `AppState`; the command
 line calls the core directly, and it does not ask the operator for the exec token's value. The number of MCP tools is measured by
 `docs/experiments/agent-reach`. The HTTP surface ships a hand-built OpenAPI 3.0 document and a
-Swagger UI page. The build fetches no asset, but the page loads Swagger UI from a public CDN, so it
-needs the network when it is opened.
+Swagger UI page. The build fetches no asset, but the page loads one version of Swagger UI from a
+public CDN, held to its hash, so it needs the network when it is opened.
 
 ### 3.5 Composition (Rhai) and extension (plugins)
 
