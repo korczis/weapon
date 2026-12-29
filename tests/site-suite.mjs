@@ -26,22 +26,23 @@ async function open(browser, options, env) {
   page.on('pageerror', (e) => errors.push(e.message));
   const keep = async () => env.coverage?.push(...await page.coverage.stopJSCoverage());
   const start = () => env.coverage && page.coverage.startJSCoverage({ reportAnonymousScripts: false });
+  /** A document's counts are lost when it goes, so they are kept before anything that loads another. */
+  const leave = async () => { await keep(); await start(); };
   await start();
   return {
     context,
     page,
     keep,
+    leave,
     async visit(path) {
-      await keep();
-      await start();
+      await leave();
       const answer = await page.goto(env.base + path, { waitUntil: 'load' });
       assert.ok(answer === null || answer.ok(), `${path}: HTTP ${answer?.status()}`);
       await page.waitForFunction(() => window.Alpine?.version && window.FlowbiteInstances);
     },
     /** The editor's page of a local server: no Alpine there. */
     async visitOwn(url) {
-      await keep();
-      await start();
+      await leave();
       await page.goto(url, { waitUntil: 'load' });
     },
     async close(what) {
@@ -213,15 +214,18 @@ async function landing(browser, l, env) {
   await page.keyboard.press('k');
   await page.keyboard.press('Control+k');
   const input = page.locator('#search-input');
-  await input.blur();
-  await input.focus();
   await input.fill('zzzz');
   await page.locator('#search-modal p[role=status]').waitFor();
   await input.press('ArrowDown');
   await input.press('Enter');
   await input.fill(l.query);
   await shown(page.locator('#search-results [role=option]').first());
+  // A hit proves the index is loaded: from here on, coming back to the field loads nothing.
+  await input.blur();
+  await input.focus();
   await accessible(page, `${l.lang} search`);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter((one) => one.name.includes('/data/search.')).length), 1, 'the search index is loaded once');
   // A section of this page: the document stays, and with it the coverage.
   await input.fill(l.gate);
   await input.press('ArrowDown');
@@ -230,16 +234,27 @@ async function landing(browser, l, env) {
   await page.waitForURL(/#gate$/);
   await gone(page.locator('#search-modal'));
 
-  // A graph flips, fills the screen and gives it back.
+  // A graph flips, fills the screen and gives it back. The frame changes before the graph is drawn
+  // again, so each step awaits the drawing: its direction, or the height only a small one is given.
+  await drawn(page);
   const figure = page.locator('figure', { has: page.locator('#tools-graph') });
-  await figure.locator('[data-flip]').click();
-  await figure.locator('[data-flip]').click();
+  for (const axis of ['y', 'x']) {
+    await figure.locator('[data-flip]').click();
+    await page.waitForFunction((to) => document.getElementById('tools-graph')._cy.edges()
+      .every((e) => e.target().position(to) > e.source().position(to)), axis);
+  }
   const width = () => page.evaluate(() => document.getElementById('tools-graph').clientWidth);
   const before = await width();
   await figure.locator('[data-maximize]').click();
-  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth > was, before);
+  await page.waitForFunction((was) => {
+    const box = document.getElementById('tools-graph');
+    return box.clientWidth > was && !box.style.height;
+  }, before);
   await page.keyboard.press('Escape');
-  await page.waitForFunction((was) => document.getElementById('tools-graph').clientWidth === was, before);
+  await page.waitForFunction((was) => {
+    const box = document.getElementById('tools-graph');
+    return box.clientWidth === was && box.style.height;
+  }, before);
   await page.keyboard.press('Escape');
   await view.close(`${l.lang} landing`);
 }
@@ -525,6 +540,7 @@ async function menus(browser, l, env) {
     await button.click();
     await shown(menu);
     const items = await menu.locator('li a').evaluateAll((all) => all.map((a) => a.href));
+    await view.leave();
     await menu.locator('a').last().click();
     await page.waitForURL(`${env.base}${l.prefix}${id}/`);
     await page.waitForFunction(() => window.Alpine?.version);
