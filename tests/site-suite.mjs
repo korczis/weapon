@@ -988,6 +988,41 @@ async function printing(browser, l, env) {
   await view.close(`${l.lang} printing`, /ERR_FAILED|did not load/);
 }
 
+/** What a reader of the other language is offered: a notice, not an error, so nothing in it is red,
+    and every word of it is in the language it offers. */
+async function offer(browser, l, env) {
+  for (const width of [390, 1280]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const what = `${l.lang} offer, ${width} px, ${colorScheme}`;
+      const view = await open(browser, { viewport: { width, height: 844 }, locale: l.other, colorScheme, reducedMotion: 'reduce' }, env);
+      const { page } = view;
+      await view.visit(l.prefix);
+      const hint = page.locator('[data-language-hint]');
+      await shown(hint);
+      const { colours, langs, small } = await hint.evaluate((box) => {
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const grey = (colour) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = colour;
+          pen.fillRect(0, 0, 1, 1);
+          const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          return Math.max(...rgb) - Math.min(...rgb) < 16;
+        };
+        const parts = [box, ...box.querySelectorAll('*')];
+        const looks = parts.flatMap((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.borderTopColor]; });
+        return { colours: looks.filter((c) => !grey(c)), langs: [...new Set(parts.map((el) => el.closest('[lang]').lang))],
+          small: [...box.querySelectorAll('a, button')].filter((el) => el.getBoundingClientRect().height < 44).length };
+      });
+      assert.deepEqual({ colours, langs, small }, { colours: [], langs: [l.other], small: 0 }, what);
+      assert.equal(await hint.getByRole('button').innerText(), { en: 'Dismiss', cs: 'Zavřít' }[l.other], what);
+      assert.ok(await overflow(page) <= 0, what);
+      await accessible(page, what);
+      if (env.shots) await page.screenshot({ path: join(env.shots, `offer-${l.lang}-${width}-${colorScheme}.png`) });
+      await view.close(what);
+    }
+  }
+}
+
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
 async function contact(page, subject) {
   const link = page.locator('#contact a[href^="mailto:"]');
@@ -2039,7 +2074,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 
