@@ -42,7 +42,7 @@ cs = '''
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
-- `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nepřestane odpovídat, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
+- `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nezůstane delší dobu nedostupný, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
 - `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). Pokud jste token nenastavili sami, `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a v terminálu i adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.
 

@@ -258,8 +258,8 @@ gate guards *running a command*; the egress chokepoint guards *putting a packet
 on the wire*. What a federated tool does is
 read from the contract its server publishes; the operator's configuration can fill in what the server
 leaves out or judge a tool more strictly, never less. The
-generic call path refuses every tool that may reach the network. A scan runs only with a `Permit`, taken
-*by value*: through `Hub::scan` for a joined scanner, and through the gate of `weapon-arsenal` for nmap. Its one constructor judges
+generic call path refuses every tool that may reach the network. A scan that weapon itself
+starts runs only with a `Permit`, taken *by value*: through `Hub::scan` for a joined scanner, and through the gate of `weapon-arsenal` for nmap. Its one constructor judges
 the action against the engagement, a file the operator writes and the configuration
 names; no request can carry one, so no caller can authorise itself. weapon then asks
 a joined scanner for its plan and compares the planned addresses, ports and rate with the
@@ -413,11 +413,14 @@ contributor adds a surface.
   each call. A federated tool is governed by its declared effect and the allow list instead.
 - F5: log rejections (done: `Audit::refuse` in `crates/weapon-core/src/audit.rs` records what
   was asked, by which surface and why it was refused, never the token shown); make audit-write
-  failure fail-closed for what is started or called, `invoke` and `exec` among it (done: `Audit::write`). A refusal stands when its
+  failure fail-closed for what is started or called, `invoke` and `exec` among it (done: `Audit::write`;
+  two calls are excepted, so that a wrong scan does not run on: the search for a scan whose start got no clear
+  answer, and the cancellation of a job). A refusal stands when its
   line cannot be written, with a warning. *Limits:* a flood at the HTTP door past 60 a minute per reason is
   counted, not listed; successful reads of weapon's own lists, the text of a script,
-  most malformed requests and the outcomes of calls are not recorded, except how a run of the arsenal ended and
-  a scan whose start went wrong. A read at a joined server leaves a line. Of 15 MCP requests, 9 leave a
+  most malformed requests and the outcomes of calls are not recorded, except how a run of the arsenal or
+  a follow on `/live` ended, a scan whose start went wrong, and the error of a reaction. A call of a tool at a
+  joined server leaves a line even when it only reads; reading the list of its tools leaves none. Of 15 MCP requests, 9 leave a
   line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
 ---
