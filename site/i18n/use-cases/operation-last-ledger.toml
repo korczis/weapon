@@ -1,0 +1,430 @@
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
+
+category = "white"
+audience = "assurance"
+status = "research"
+capabilities = []
+applications = ["osint-due-diligence"]
+services = ["due-diligence"]
+
+title = { en = "An estate with unclear assets and debts", cs = "Dědictví s nejasným majetkem a dluhy" }
+about = { en = "What an heir can establish from public registers under Czech law, what only the notary acting for the court can ask, and why the deadlines come first.", cs = "Co si dědic zjistí z veřejných rejstříků, na co se může zeptat jen notář jako soudní komisař a proč mají lhůty přednost." }
+keywords = { en = "inheritance, probate, reservation of inventory, public registers, court commissioner, record linkage", cs = "dědictví, pozůstalost, výhrada soupisu, veřejné rejstříky, soudní komisař, párování záznamů" }
+
+[abstract]
+en = '''
+An heir in Czechia has to decide about an estate before its contents are known. The decision has a deadline of one month, and some of its consequences cannot be undone. This paper describes how the heir's side can use the time. It sorts assets and debts by who may ask about them, builds a dated timeline of ownership from public records, keeps documented transfers apart from guesses about motive, and turns every gap into a precise question for the notary who acts as court commissioner. A small model compares what creditors can demand from an heir with and without the reservation of an inventory. On a constructed estate the open registers show 83 % of the assets by value and 36 % of the debts. The estate looks solvent until the last creditor speaks. The example illustrates the method; it is not a case. The paper is not legal advice.
+'''
+cs = '''
+Dědic se musí o dědictví rozhodnout dřív, než ví, co v něm je. Na rozhodnutí má měsíc a některé následky už nejdou vzít zpět. Text popisuje, jak může strana dědice tento čas využít. Majetek a dluhy třídí podle toho, kdo se na ně smí ptát, z veřejných záznamů skládá datovanou časovou osu vlastnictví, doložené převody drží stranou od dohadů o pohnutkách a z každé mezery dělá přesnou otázku pro notáře, který vystupuje jako soudní komisař. Malý model porovnává, kolik mohou věřitelé po dědici chtít s výhradou soupisu a bez ní. V sestaveném příkladu ukážou otevřené rejstříky 83 % hodnoty majetku, ale jen 36 % dluhů. Pozůstalost vypadá zdravě, dokud se neozve poslední věřitel. Příklad ukazuje metodu, není to skutečný případ. Text není právní rada.
+'''
+
+[question]
+en = '''
+What can an heir's side establish about an estate from public records before the deadlines run out, which facts can be reached only through the notary acting as court commissioner, and what does a wrong picture cost the heir?
+'''
+cs = '''
+Co může strana dědice zjistit o pozůstalosti z veřejných záznamů, než uplynou lhůty? Ke kterým skutečnostem vede cesta jen přes notáře jako soudního komisaře? A kolik dědice stojí, když je obraz mylný?
+'''
+
+[[contributions]]
+en = "A coverage model that sorts the classes of assets and debts by who may ask about them ([tab:classes], [eq:classes])."
+cs = "Model pokrytí, který třídí druhy majetku a dluhů podle toho, kdo se na ně smí ptát ([tab:classes], [eq:classes])."
+[[contributions]]
+en = "A comparison of what creditors can demand from an heir with and without the reservation of an inventory ([eq:exposure])."
+cs = "Srovnání, kolik mohou věřitelé po dědici chtít s výhradou soupisu a bez ní ([eq:exposure])."
+[[contributions]]
+en = "A protocol whose output is a list of questions for the notary, each tied to a record and to the provision that lets the court ask ([fig:protocol], [tab:questions])."
+cs = "Postup, jehož výstupem je seznam otázek pro notáře. Každá se opírá o záznam a o ustanovení, podle kterého se soud smí ptát ([fig:protocol], [tab:questions])."
+[[contributions]]
+en = "Measures that show when the search itself was poor ([tab:measures])."
+cs = "Míry, podle kterých se pozná, že bylo špatné samo hledání ([tab:measures])."
+
+[evidence]
+en = '''
+The text rests on Czech statutes, on official descriptions of the registers and on literature. The statutes were read in the wording in force on 30 December 2026. The numerical example is constructed and its arithmetic was computed. No estate, family or client is described. The paper explains a method and is not legal advice: the text of the law, the instruction given by the court and the heir's own lawyer take precedence.
+'''
+cs = '''
+Text stojí na českých zákonech, na úředních popisech rejstříků a na literatuře. Zákony jsme četli ve znění účinném 30. prosince 2026. Číselný příklad je sestavený a jeho výpočet jsme provedli. Nepopisujeme žádnou pozůstalost, rodinu ani klienta. Text vysvětluje metodu a není právní radou: přednost má znění zákona, poučení od soudu a vlastní advokát dědice.
+'''
+
+[situation]
+en = '''
+Someone has died and the family does not know what they owned or owed. There may be a flat, a share in a company, an account nobody has seen a statement from. There may also be a loan. The heirs are grieving, and the first official letter already carries a deadline.
+
+Czech law passes the debts to the heirs along with the property [@civil-code]. An heir may refuse the inheritance within one month of being told of that right, or within three months if their only residence is abroad (§ 1487 of the Civil Code). An heir who does not refuse may reserve an inventory. That limit is also one month, counted from the day the court told the heir of this right (§ 1675). The two months can run at the same time, and the three months for an heir abroad apply to refusal only. The choice made here decides whether the heir answers for the debts in full or up to a limit.
+
+The heir is not the investigator of the estate. A notary, authorised by the court, conducts the proceedings as court commissioner [@cz-probate]. The notary can ask institutions that will not answer the heir. The heir's side can still do three useful things: watch the deadlines, read what is public, and ask the notary well.
+'''
+cs = '''
+Někdo zemřel a rodina neví, co vlastnil a co dlužil. Možná je tu byt, podíl ve firmě nebo účet, ke kterému nikdo neviděl výpis. Možná je tu i půjčka. Dědicové truchlí a už první úřední dopis obsahuje lhůtu.
+
+S majetkem přecházejí na dědice i dluhy [@civil-code]. Odmítnout dědictví může dědic do jednoho měsíce ode dne, kdy ho soud o tomto právu vyrozuměl, a do tří měsíců, pokud má jediné bydliště v zahraničí (§ 1487 občanského zákoníku). Kdo dědictví neodmítne, může si vyhradit soupis pozůstalosti. I na to má měsíc, a to ode dne, kdy ho soud vyrozuměl o tomto právu (§ 1675). Obě lhůty mohou běžet současně. Tři měsíce pro dědice v zahraničí platí jen pro odmítnutí. Na této volbě záleží, zda dědic odpovídá za dluhy v plném rozsahu, nebo jen do určité výše.
+
+Dědic pozůstalost sám nevyšetřuje. Řízení vede notář, kterého soud pověřil jako soudního komisaře [@cz-probate]. Ten se může ptát institucí, které dědici neodpoví. Straně dědice zbývají tři užitečné věci: hlídat lhůty, přečíst, co je veřejné, a dobře se notáře ptát.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Law and related work", cs = "Právo a související práce" }
+[sections.text]
+en = '''
+**Who bears the debts.** An heir who did not reserve an inventory pays the debts of the deceased in full, and several such heirs pay jointly and severally (§ 1704). An heir who did reserve it pays up to the price of the inheritance acquired (§ 1706) [@civil-code]. Legal systems differ in what silence means. Załucki describes a Polish reform of liability for inheritance debts [@zalucki]; in Poland an heir who says nothing for six months now accepts with the benefit of an inventory [@pl-civil-code]. A Czech heir who stays silent does not get that limit. An heir from another country may expect it.
+
+**What is public.** Anyone may consult the land register [@cz-land-register]. The commercial register and its collection of deeds are published online [@registers-act], and so is the insolvency register [@insolvency-act]. The central register of enforcement proceedings is a public list, for a fee [@cz-enforcement]. Bank accounts are covered by bank secrecy [@cz-banks].
+
+**Privacy after death.** Recital 27 of the GDPR says that the regulation does not apply to the personal data of deceased persons [@gdpr]. Edwards and Harbinja found little support for privacy after death in common law and more in the personality rights of civil-law countries [@postmortem]. Czech law is an example: persons close to the deceased may seek protection of the deceased's personality (§ 82 of the Civil Code). Siblings, spouses, co-owners and buyers who are alive keep the full protection of the GDPR.
+
+**Errors of reasoning.** Two records with one name need not describe one person. Fellegi and Sunter gave the standard rule for that decision, with a region left to human review [@fellegi]. Nickerson reviewed how people seek and read evidence in favour of what they already believe [@nickerson]. A family dispute is a setting where both errors are likely.
+'''
+cs = '''
+**Kdo nese dluhy.** Dědic, který si soupis nevyhradil, hradí dluhy zůstavitele v plném rozsahu. Je-li takových dědiců víc, hradí je společně a nerozdílně (§ 1704). Kdo si soupis vyhradil, hradí dluhy do výše ceny nabytého dědictví (§ 1706) [@civil-code]. Co znamená mlčení, se stát od státu liší. Załucki popisuje polskou reformu odpovědnosti za dluhy z dědictví [@zalucki]. V Polsku dnes dědic, který se šest měsíců nevyjádří, přijímá dědictví s dobrodiním inventáře [@pl-civil-code]. Český dědic mlčením žádné omezení nezíská. Dědic z ciziny ho přitom může čekat.
+
+**Co je veřejné.** Do katastru nemovitostí smí nahlížet každý [@cz-land-register]. Obchodní rejstřík se sbírkou listin je na internetu [@registers-act], insolvenční rejstřík také [@insolvency-act]. Centrální evidence exekucí je veřejný seznam a za dotaz se platí [@cz-enforcement]. Na účty v bance se vztahuje bankovní tajemství [@cz-banks].
+
+**Soukromí po smrti.** Podle bodu 27 odůvodnění se GDPR nevztahuje na osobní údaje zesnulých [@gdpr]. Edwards a Harbinja zjistily, že v common law má soukromí po smrti jen malou oporu a že víc jí dávají osobnostní práva v kontinentálních právních řádech [@postmortem]. České právo je toho příkladem: ochrany osobnosti zemřelého se mohou domáhat osoby jemu blízké (§ 82 občanského zákoníku). Žijící sourozence, manžele, spoluvlastníky a kupující chrání GDPR dál v plném rozsahu.
+
+**Chyby v úsudku.** Dva záznamy se stejným jménem nemusí patřit jednomu člověku. Standardní pravidlo pro takové rozhodnutí popsali Fellegi a Sunter a část dvojic v něm zůstává na posouzení člověkem [@fellegi]. Nickerson shrnul, jak lidé hledají a čtou důkazy ve prospěch toho, čemu už věří [@nickerson]. V rodinném sporu hrozí obojí.
+'''
+
+[[sections]]
+id = "classes"
+role = "model"
+title = { en = "Classes of assets and who may ask", cs = "Druhy majetku a kdo se smí ptát" }
+formula = "κ = Σ vᵢ · sᵢ / Σ vᵢ ,     sᵢ ∈ {0, 1}"
+[sections.text]
+en = '''
+[tab:classes] divides an estate by the source that can speak about it. The third column is the one most often forgotten: an open record settles less than it seems to. The land register shows a registered right and a lien. It does not show today's price of the flat or the balance of the loan.
+
+Four routes lead to a fact. The first is an **open register** that answers anyone. The second is a register that answers a person who **proves identity or a legal interest**. The land registry gives documents from its collection of deeds, and an overview of a person's ownership across the country, only to someone whose identity it has verified, and it records who received them (§ 52 of the Cadastral Act) [@cz-land-register] [@cz-land-data]. The Chamber of Notaries tells a person with a proven legal interest whether a will or a similar document is registered and which notary holds it, and does so only after the death (§ 35c of the Notarial Code) [@cz-notaries]. The third route is the **court commissioner**. The fourth is the **creditor**, who alone may know that a debt exists.
+
+Coverage κ in [eq:classes] is the share of value that a route has made visible: *v* is the value of an item, *s* is 1 if the item has been seen. We compute it separately for assets and for debts, because the two differ and the difference matters. In a real estate the denominator is unknown until the end. κ is therefore a tool for thinking and for constructed examples, never a number to report to an heir as progress.
+'''
+cs = '''
+[tab:classes] dělí pozůstalost podle zdroje, který o ní může něco říct. Nejčastěji se zapomíná na třetí sloupec: otevřený záznam dokládá méně, než se zdá. Katastr ukáže zapsané právo a zástavu. Dnešní cenu bytu ani zůstatek úvěru neukáže.
+
+Ke skutečnosti vedou čtyři cesty. První je **otevřený rejstřík**, který odpoví každému. Druhou je evidence, která odpoví tomu, kdo **prokáže totožnost nebo právní zájem**. Katastrální úřad vydá listiny ze sbírky listin a celostátní přehled vlastnictví jen osobě, jejíž totožnost ověřil, a vede si záznam, komu je poskytl (§ 52 katastrálního zákona) [@cz-land-register] [@cz-land-data]. Notářská komora sdělí tomu, kdo prokáže právní zájem, zda je evidována závěť nebo podobná listina a který notář ji má uloženou, a to jen po smrti zůstavitele (§ 35c notářského řádu) [@cz-notaries]. Třetí cestou je **soudní komisař**. Čtvrtou je **věřitel**, který o dluhu někdy ví jako jediný.
+
+Pokrytí κ v [eq:classes] je podíl hodnoty, kterou už daná cesta ukázala: *v* je hodnota položky a *s* je 1, pokud jsme položku viděli. Počítáme ho zvlášť pro majetek a zvlášť pro dluhy, protože se liší a na tom rozdílu záleží. U skutečné pozůstalosti jmenovatel do poslední chvíle neznáme. κ proto slouží k přemýšlení a k sestaveným příkladům. Dědici se nikdy nepředkládá jako údaj o tom, jak daleko práce je.
+'''
+[sections.table]
+caption = { en = "Classes of assets and debts, what an open record settles and what is left for the court commissioner", cs = "Druhy majetku a dluhů, co doloží otevřený záznam a co zbývá na soudního komisaře" }
+[sections.table.body]
+en = '''
+| Class | Open record | What it settles | Left for the commissioner |
+|---|---|---|---|
+| Real estate | land register | registered owner, lien, notes | price at the day of death |
+| Company shares | commercial register, collection of deeds | partners of an s.r.o., filed accounts | value of the share; holders of shares in an a.s. with more than one shareholder |
+| Accounts and deposits | none, bank secrecy | nothing | existence, balance at the day of death |
+| Cash, vehicles, household items | none used here | nothing | inventory and description |
+| Marital property | public list of marital property deeds | a contract or decision entered in that list | deeds outside the public list; what belongs to the estate |
+| Enforcement and insolvency | enforcement register, insolvency register | a proceeding visible on the day of the query | current balance |
+| Other loans and guarantees | none, unless secured by a registered lien | the lien, not the balance | answers of creditors |
+| Will, set-off order | none | nothing | content of the document |
+'''
+cs = '''
+| Druh | Otevřený záznam | Co doloží | Co zbývá na komisaře |
+|---|---|---|---|
+| Nemovitosti | katastr nemovitostí | zapsaného vlastníka, zástavu, poznámky | cena ke dni smrti |
+| Podíly ve firmách | obchodní rejstřík, sbírka listin | společníky s. r. o., uložené závěrky | hodnota podílu, akcionáři a. s., je-li jich víc |
+| Účty a vklady | žádný, bankovní tajemství | nic | existence a zůstatek ke dni smrti |
+| Hotovost, vozidla, vybavení domácnosti | zde žádný nepoužíváme | nic | soupis a popis |
+| Společné jmění manželů | veřejný Seznam listin o manželském majetkovém režimu | smlouvu nebo rozhodnutí, které jsou v seznamu | listiny mimo veřejný seznam a co z jmění patří do pozůstalosti |
+| Exekuce a insolvence | centrální evidence exekucí, insolvenční rejstřík | řízení viditelné v den dotazu | aktuální zůstatek |
+| Ostatní půjčky a ručení | žádný, není-li zapsána zástava | zástavu, ne zůstatek | odpovědi věřitelů |
+| Závěť, příkaz k započtení | žádný | nic | obsah listiny |
+'''
+
+[[sections]]
+id = "exposure"
+role = "model"
+title = { en = "What the reservation of an inventory changes", cs = "Co mění výhrada soupisu" }
+formula = "P₀ = D ,     P₁ = min(D, q · A) ,     X = max(0, P − q · A)"
+[sections.text]
+en = '''
+Let *A* be the price of the assets, *D* the debts and *q* the heir's share. In [eq:exposure], P₀ is the most that creditors can demand from an heir who did not reserve an inventory, and P₁ from one who did. *X* is the part of the demand that reaches the heir's own property. Without the reservation the heir owes *D* jointly and severally with others who did not reserve either, so the creditors may turn to one heir for everything (§ 1704). With it, a creditor may ask each heir only up to the amount that corresponds to that heir's share (§ 1707). We read the statutory "price of the inheritance acquired" as the value of the assets before debts. Counsel should confirm that reading for the case at hand.
+
+Under the reservation *X* is zero in this model, whatever *D* turns out to be, as long as the reservation keeps its effect and creditors were called on to report. That is its whole purpose: it removes the unknown debt from the heir's own property. The law attaches conditions that the formula does not show.
+
+- The reservation cannot be made later (§ 1676).
+- It loses its effect if the heir takes over full administration of the estate without the right to, intentionally conceals estate property, or mixes it with their own so that the parts cannot be told apart (§ 1681).
+- An heir who did not ask the court to call on creditors, or who paid one of them without regard to the others, can owe more than the limit if a creditor is not paid in full (§ 1713). The heir who reserved the inventory may ask for the call, but only before the court confirms the inheritance (§ 1711).
+- The inventory costs money, normally paid from the estate. The court orders a person who demands it without a serious reason to pay for it (§ 1686).
+'''
+cs = '''
+*A* je cena majetku, *D* dluhy a *q* podíl dědice. P₀ v [eq:exposure] je nejvyšší částka, kterou mohou věřitelé chtít po dědici bez výhrady soupisu, P₁ po dědici s výhradou. *X* je ta část, která už sahá na vlastní majetek dědice. Bez výhrady dluží dědic *D* společně a nerozdílně s ostatními, kdo si soupis také nevyhradili, takže věřitelé mohou chtít vše po jediném z nich (§ 1704). S výhradou může věřitel po každém z nich chtít jen částku, která odpovídá jeho dědickému podílu (§ 1707). „Cenu nabytého dědictví“ čteme jako hodnotu majetku před odečtením dluhů. V konkrétní věci má tento výklad potvrdit advokát.
+
+S výhradou je *X* v tomto modelu nulové, ať *D* nakonec vyjde jakékoli, pokud účinky výhrady trvají a věřitelé byli vyzváni, aby se ohlásili. Právě k tomu výhrada je: neznámý dluh nedosáhne na vlastní majetek dědice. Zákon k ní ale připojuje podmínky, které vzorec neukazuje.
+
+- Výhradu nelze uplatnit dodatečně (§ 1676).
+- Její účinky zaniknou, když se dědic bez oprávnění ujme plné správy pozůstalosti, úmyslně něco z ní zatají nebo ji smísí se svým majetkem tak, že části nejde rozlišit (§ 1681).
+- Dědic, který nepožádal soud o výzvu věřitelům nebo uspokojil jednoho z nich bez ohledu na ostatní, může dlužit i nad tento limit, pokud některý věřitel nedostane vše (§ 1713). O výzvu může požádat dědic, který si soupis vyhradil, ale jen dokud soud nabytí dědictví nepotvrdí (§ 1711).
+- Soupis něco stojí. Obvykle se platí z pozůstalosti. Kdo ho chce bez vážného důvodu, tomu soud uloží, aby náklady nesl ze svého (§ 1686).
+'''
+
+[[sections]]
+id = "protocol"
+role = "method"
+title = { en = "Protocol: deadlines first", cs = "Postup: nejdřív lhůty" }
+[sections.text]
+en = '''
+The work follows [fig:protocol].
+
+1. **Deadlines.** Write down the day the court's notice was delivered or announced, and the last day for each decision. A spouse, a descendant or an ancestor of the deceased is summoned and asked for an explicit statement about the inventory. Staying away without an excuse, or giving no answer, counts as no reservation, provided the court gave that warning. For them the hearing itself is the deadline. Any other heir, such as a sibling, may only receive the notice in writing. One month of silence then counts as no reservation, with no hearing (§ 1676 of the Civil Code, § 176 of the Act on Special Court Proceedings) [@cz-probate]. If there is an important reason, ask for an extension before the time runs out.
+2. **Hands off.** Do not sell, withdraw, pay or carry away anything before speaking with the notary. An heir whose conduct shows a will to accept can no longer refuse effectively (§ 1489 of the Civil Code). Both choices are made by a statement to the court; the reservation can be made orally before it or in writing (§§ 1487 and 1674). A refusal with a condition or of a part only is invalid. A statement that you refuse, do not refuse or accept cannot be withdrawn (§ 1489).
+3. **Mandate and purpose.** The heir states in writing who works for them, on which estate and why. Data about living people need a lawful ground, such as the legitimate interest in Article 6(1)(f) of the GDPR, and Article 14 governs what those people must be told [@gdpr].
+4. **Open registers.** Query each source once and keep the extract, the date and the search terms. A match needs more than a name: a date of birth, an address or an identification number. A doubtful pair goes to a person, as in [@fellegi].
+5. **Timeline and gaps.** Order the records by date and mark what is missing.
+6. **Questions.** Every gap becomes a question for the notary.
+
+weapon has a small part in this. It ships no connector to any of these registers and does not query them. An analyst can write a [script](topic:rhai-pipelines) that repeats the same steps, and weapon can run it. A script gets a shell [only when exec is allowed](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), and each program or shell command it starts is written to the [audit log](topic:audit-log); a listing of weapon's own registry is not. The log stores arguments as they came, so a birth number must never be passed as one. The public viewer of the land register forbids automated collection [@cz-land-viewer]. A script must not go there. The free web service that the cadastral office offers instead gives no personal data (§ 14a of the decree) [@cz-land-data].
+'''
+cs = '''
+Práce postupuje podle [fig:protocol].
+
+1. **Lhůty.** Zapište si den, kdy vám soud vyrozumění doručil nebo vyhlásil, a poslední den pro každé rozhodnutí. Manžela, potomka nebo předka zůstavitele soud předvolá a chce po něm k soupisu výslovné vyjádření. Kdo bez omluvy nepřijde nebo se nevyjádří, o tom platí, že si soupis nevyhradil, pokud ho o tom soud poučil. Pro ně je lhůtou samo jednání. Jiný dědic, třeba sourozenec, může dostat jen písemné vyrozumění. Když měsíc mlčí, platí, že si soupis nevyhradil, a žádné jednání se kvůli tomu nekoná (§ 1676 občanského zákoníku, § 176 zákona o zvláštních řízeních soudních) [@cz-probate]. Máte-li důležitý důvod, požádejte o prodloužení dřív, než čas uplyne.
+2. **Na nic nesahat.** Než promluvíte s notářem, nic neprodávejte, nevybírejte, neplaťte a neodvážejte. Kdo se chová tak, že je vidět, že dědictví přijímá, už ho účinně neodmítne (§ 1489 občanského zákoníku). Obojí se dělá prohlášením vůči soudu, výhrada soupisu ústně před soudem nebo písemně (§ 1487 a 1674). Odmítnutí s podmínkou nebo jen zčásti je neplatné. Prohlášení, že dědictví odmítáte, neodmítáte nebo přijímáte, nejde vzít zpět (§ 1489).
+3. **Mandát a účel.** Dědic písemně uvede, kdo pro něj pracuje, na které pozůstalosti a proč. Údaje o žijících lidech potřebují právní základ, třeba oprávněný zájem podle čl. 6 odst. 1 písm. f) GDPR. Co se tito lidé musejí dozvědět, upravuje článek 14 [@gdpr].
+4. **Otevřené rejstříky.** Každého zdroje se zeptejte jednou a uložte si výpis, datum a zadání dotazu. Ke shodě nestačí jméno, je potřeba datum narození, adresa nebo identifikační číslo. Nejistou dvojici posoudí člověk, viz [@fellegi].
+5. **Časová osa a mezery.** Seřaďte záznamy podle data a označte, co chybí.
+6. **Otázky.** Z každé mezery je otázka pro notáře.
+
+weapon tu má malou úlohu. Nemá napojení na žádný z těchto rejstříků a na nic se jich neptá. Analytik může napsat [skript](topic:rhai-pipelines), který stejné kroky zopakuje, a weapon ho umí spustit. Shell skript dostane, [jen když je povolený exec](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), a každý program nebo příkaz shellu, který spustí, se zapíše do [auditního logu](topic:audit-log). Výpis vlastního registru weaponu se nezapisuje. Log ukládá argumenty tak, jak přišly, proto se v nich nikdy nesmí objevit rodné číslo. Veřejné Nahlížení do katastru zakazuje automatizované získávání dat [@cz-land-viewer]. Skript tam nemá co dělat. Bezplatná webová služba, kterou katastr nabízí místo toho, osobní údaje neposkytuje (§ 14a vyhlášky) [@cz-land-data].
+'''
+[sections.figure]
+caption = { en = "From the court's notice to the list of questions and the heir's decision", cs = "Od vyrozumění soudu k seznamu otázek a rozhodnutí dědice" }
+nodes = [
+  { id = "notice", kind = "defense", label = { en = "Court notice", cs = "Vyrozumění soudu" } },
+  { id = "deadlines", kind = "defense", label = { en = "Deadlines", cs = "Lhůty" } },
+  { id = "open", kind = "core", label = { en = "Open registers", cs = "Otevřené rejstříky" } },
+  { id = "proof", kind = "core", label = { en = "Identity or interest proven", cs = "Prokázaná totožnost či zájem" } },
+  { id = "timeline", kind = "core", label = { en = "Timeline and gaps", cs = "Časová osa a mezery" } },
+  { id = "questions", kind = "surface", label = { en = "Questions", cs = "Otázky" } },
+  { id = "notary", kind = "defense", label = { en = "Court commissioner", cs = "Soudní komisař" } },
+  { id = "holders", kind = "surface", label = { en = "Banks, creditors, registers", cs = "Banky, věřitelé, evidence" } },
+  { id = "decision", kind = "core", label = { en = "Heir's decision", cs = "Rozhodnutí dědice" } },
+]
+edges = [
+  ["notice", "deadlines", "defense"],
+  ["deadlines", "open", "default"],
+  ["deadlines", "proof", "default"],
+  ["open", "timeline", "default"],
+  ["proof", "timeline", "default"],
+  ["timeline", "questions", "default"],
+  ["questions", "notary", "surface"],
+  ["notary", "holders", "defense"],
+  ["notary", "decision", "default"],
+  ["deadlines", "decision", "defense"],
+]
+
+[[sections]]
+id = "timeline"
+role = "method"
+title = { en = "A transfer is a fact, a motive is a hypothesis", cs = "Převod je fakt, pohnutka je domněnka" }
+[sections.text]
+en = '''
+The timeline has one row per record: what changed, when, on what legal ground, and where the record lies. For real estate the row starts with the entry in the land register and leads to the deed behind it. For a company it starts with the entry in the commercial register and leads to the filed deed or accounts.
+
+Nothing about reasons belongs in that row. A deed may show that a field passed to a relative two years before the death, and whether a price was agreed. It does not show whether the owner was grateful, pressed, badly advised or planning the inheritance. [tab:timeline] keeps the two apart. A hypothesis goes to a separate sheet with at least one innocent explanation beside it and with the record that would refute it. That is a guard against the habit reviewed by [@nickerson].
+
+The separation also has a legal use, because the law asks about dates and gratuity more than about character. What a forced heir received free of charge from the deceased in the last three years before the death counts towards the forced share, customary gifts excepted, and the deceased could order a longer period (§ 1660 of the Civil Code). Help to a descendant with setting up a home, a profession or a business, or with paying an adult descendant's debts, counts regardless of that period, unless the deceased showed a contrary will (§ 1661). Set-off, that is, counting earlier gifts towards an heir's share, works differently for an ordinary share. It takes place only if the deceased ordered it in the form required for a will (§ 1663), or if the court does so because a forced heir would otherwise be disadvantaged without reason (§ 1664). Apart from one exception for ingratitude, set-off does not oblige anyone to return anything (§ 1658).
+'''
+cs = '''
+Na časové ose má každý záznam jeden řádek: co se změnilo, kdy, z jakého právního důvodu a kde záznam leží. U nemovitosti řádek začíná zápisem v katastru a vede k listině, na které zápis stojí. U firmy začíná zápisem v obchodním rejstříku a vede k uložené listině nebo závěrce.
+
+O důvodech v tom řádku nic není. Z listiny může být vidět, že pole přešlo dva roky před smrtí na příbuzného a zda byla sjednaná cena. Není z ní vidět, jestli byl vlastník vděčný, pod tlakem, špatně poučený, nebo si tak rozvrhl dědictví. [tab:timeline] drží obojí odděleně. Domněnka patří na zvláštní list. Vedle ní stojí aspoň jedno nevinné vysvětlení a záznam, který by ji vyvrátil. Chrání to před sklonem, který popisuje [@nickerson].
+
+Oddělení má i právní smysl, protože zákon se ptá spíš na data a bezplatnost než na povahu lidí. Co nepominutelný dědic dostal od zůstavitele bezplatně v posledních třech letech před smrtí, započte se mu na povinný díl, s výjimkou obvyklých darování. Zůstavitel mohl přikázat i delší dobu (§ 1660 občanského zákoníku). Pomoc potomkovi se založením domácnosti, s nástupem do povolání nebo se začátkem podnikání i úhrada dluhů zletilého potomka se započte i mimo tuto dobu, pokud zůstavitel neprojevil opačnou vůli (§ 1661). Započtení na běžný dědický podíl je něco jiného. Provede se, jen když ho zůstavitel přikázal ve formě předepsané pro závěť (§ 1663), nebo když ho provede soud, protože by jinak byl nepominutelný dědic neodůvodněně znevýhodněn (§ 1664). Až na jednu výjimku pro nevděk nikdo kvůli započtení nemusí nic vracet (§ 1658).
+'''
+[sections.table]
+caption = { en = "Three constructed observations, split into record, hypothesis and question", cs = "Tři sestavená pozorování rozdělená na záznam, domněnku a otázku" }
+[sections.table.body]
+en = '''
+| The record shows | It does not show | Hypothesis, kept apart | Question |
+|---|---|---|---|
+| a field passed to a relative by a deed of gift, with a date | why, and whether other gifts exist | the gift was an advance on the inheritance; or thanks for care | was a set-off ordered, and in what form? |
+| a lien for a bank on the flat | the balance at the day of death | the loan is nearly repaid; or it is not | what did the bank state for that day? |
+| a company has filed no accounts for three years | whether it still trades | it is empty; or its filings are late | who holds its books, and how will the share be valued? |
+'''
+cs = '''
+| Záznam ukazuje | Neukazuje | Domněnka, vedená zvlášť | Otázka |
+|---|---|---|---|
+| pole přešlo darovací smlouvou na příbuzného, s datem | proč, a zda byly i jiné dary | dar byl zálohou na dědictví, nebo díkem za péči | bylo přikázáno započtení a v jaké formě? |
+| na bytě vázne zástava banky | zůstatek ke dni smrti | úvěr je skoro splacený, nebo není | co banka k tomu dni uvedla? |
+| firma tři roky neuložila závěrku | zda ještě podniká | je prázdná, nebo jen neplní povinnost včas | kdo má její účetnictví a jak se podíl ocení? |
+'''
+
+[[sections]]
+id = "questions"
+role = "method"
+title = { en = "The output: questions for the notary", cs = "Výstup: otázky pro notáře" }
+[sections.text]
+en = '''
+The notary has the powers of the court in these proceedings (§ 103), and whoever knows a relevant fact must tell the court when asked, unless a witness could refuse (§ 141) [@cz-probate]. A bank reports on matters under bank secrecy when a court asks in writing for the purposes of civil proceedings (§ 38 of the Act on Banks) [@cz-banks]. The heir has no such power, and no method in this paper replaces it. We do not log in to an account, open mail or unlock a device of the deceased, and we do not trick anyone into an answer.
+
+The notary's reach has limits too. The assets are established mainly from the inventory, a list or a joint declaration of the heirs, and debts are clarified from what the heirs state (§§ 172 and 173). If the heirs disagree on the facts, the disputed item is left out of the proceedings and the matter goes to a lawsuit (§ 189). A vague suspicion therefore achieves little. A question that names the item, the record, the date and the provision can be answered or refused with a reason. [tab:questions] gives the pattern.
+
+An heir may attend the inventory, put questions and make comments (§ 1684 of the Civil Code). The people entitled to attend are told of the time and place at least 15 days ahead, unless that would seriously endanger the inventory (§ 178) [@cz-probate]. That is the day for which the list is prepared.
+'''
+cs = '''
+Notář má v tomto řízení oprávnění soudu (§ 103) a kdo zná významnou skutečnost, musí ji soudu na výzvu sdělit, ledaže by výpověď mohl odmítnout jako svědek (§ 141) [@cz-probate]. Banka podá zprávu o věcech, které kryje bankovní tajemství, na písemné vyžádání soudu pro účely občanského soudního řízení (§ 38 zákona o bankách) [@cz-banks]. Dědic takovou pravomoc nemá a žádný postup v tomto textu ji nenahrazuje. Nepřihlašujeme se k účtu zemřelého, neotvíráme jeho poštu, neodemykáme jeho zařízení a nesnažíme se odpověď z nikoho vylákat.
+
+Meze má i notář. Majetek se zjišťuje hlavně ze soupisu, ze seznamu nebo ze společného prohlášení dědiců a dluhy z toho, co dědicové uvedou (§ 172 a 173). Když se dědicové na skutečnostech neshodnou, ke sporné položce se v řízení nepřihlíží a zbývá žaloba (§ 189). Neurčité podezření tedy mnoho nezmůže. Na otázku, která jmenuje položku, záznam, datum a ustanovení, se dá odpovědět, nebo ji s odůvodněním odmítnout. Vzor je v [tab:questions].
+
+Dědic smí být u soupisu, klást dotazy a vznášet připomínky (§ 1684 občanského zákoníku). O době a místě se oprávnění dozvědí nejméně 15 dnů předem, ledaže by to soupis vážně ohrozilo (§ 178) [@cz-probate]. Na tento den se seznam připravuje.
+'''
+[sections.table]
+caption = { en = "Pattern of questions for the court commissioner (CC: Civil Code, SCP: Act on Special Court Proceedings)", cs = "Vzor otázek pro soudního komisaře (OZ: občanský zákoník, ZŘS: zákon o zvláštních řízeních soudních)" }
+[sections.table.body]
+en = '''
+| Subject | Question | Provision |
+|---|---|---|
+| Accounts | Which banks were asked, and does the reply give the balance at the day of death? | § 141 SCP, § 38 Act on Banks |
+| Will and set-off | Is a will, contract, disinheritance or set-off order registered, and what does it say? | §§ 140 and 142 SCP, § 35b Notarial Code |
+| Marital property | Is a contract or court decision registered, and which items are treated as part of the estate? | § 162 SCP, § 35d Notarial Code |
+| Creditors | Who has reported a debt so far, and until when can I ask the court to call on creditors? | §§ 1711 and 1713 CC, § 174 SCP |
+| Disputed items | Which items were left out because the heirs disagree? | §§ 172, 173 and 189 SCP |
+| Valuation | On what basis is each price set, and is an expert opinion justified? | § 181 SCP |
+| Inventory | When and where does it take place, and who may attend? | § 1684 CC, § 178 SCP |
+'''
+cs = '''
+| Téma | Otázka | Ustanovení |
+|---|---|---|
+| Účty | Kterých bank jste se ptali a uvádí odpověď zůstatek ke dni smrti? | § 141 ZŘS, § 38 zákona o bankách |
+| Závěť a započtení | Je evidována závěť, dědická smlouva, vydědění nebo příkaz k započtení a co v listině stojí? | § 140 a 142 ZŘS, § 35b notářského řádu |
+| Společné jmění | Je evidována smlouva nebo rozhodnutí soudu a které položky berete jako součást pozůstalosti? | § 162 ZŘS, § 35d notářského řádu |
+| Věřitelé | Kdo se zatím přihlásil a do kdy mohu navrhnout výzvu věřitelům? | § 1711 a 1713 OZ, § 174 ZŘS |
+| Sporné položky | Ke kterým položkám se nepřihlíží, protože se dědicové neshodli? | § 172, 173 a 189 ZŘS |
+| Ocenění | Z čeho vychází každá cena a je důvod pro znalecký posudek? | § 181 ZŘS |
+| Soupis | Kdy a kde proběhne a kdo u něj smí být? | § 1684 OZ, § 178 ZŘS |
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Worked example", cs = "Vypočtený příklad" }
+[sections.text]
+en = '''
+The estate below is invented. [A script calculates it again and compares the numbers with this text](test:experiments/estate-inventory). Two adult children inherit equal shares and there is no spouse. All amounts are in thousands of CZK. The assets are half of a flat (2,400), all of a small company (500), a field (300), an account (180) and movables (120): 3,500 in total. The debts are a mortgage with 1,150 outstanding, an enforced claim of 260, a consumer loan of 640 and a called guarantee of 1,900: 3,950 in total. The estate is short by 450. Nobody knows that yet.
+
+[tab:example] follows what the heirs see. Open registers show the flat, the company, the enforced claim and the lien. The balance of the mortgage is not public, so the heirs count the secured amount of 1,500 as the worse case. Coverage by [eq:classes] is 2,900 / 3,500 = 83 % for assets and 1,410 / 3,950 = 36 % for debts. The overview of ownership then adds the field. The commissioner's requests add the account, the movables, the loan and the true balance. After three steps the picture shows a surplus of 1,450, and it has improved at every step. The guarantee stands in no register. It appears when creditors are called on to report.
+
+Now apply [eq:exposure] with *q* = 1/2, so that each heir's share of the assets is 1,750. Without the reservation the creditors together may demand the whole 3,950 from one heir, and 2,200 of it would come from that heir's own property. If the other heir can pay their half, the final loss is 1,975 − 1,750 = 225 each. With the reservation the demand stops at 1,750 and the heir's own property is not touched. If both reserved, the creditors together receive 3,500 and 450 remains unpaid.
+
+At step three an undisclosed debt of more than 1,450 is enough to overturn the picture. The numbers were chosen to show this mechanism. They say nothing about how often it happens.
+'''
+cs = '''
+Tato pozůstalost je vymyšlená a [skript ji počítá znovu a čísla porovnává s tímto textem](test:experiments/estate-inventory). Dvě dospělé děti dědí stejným dílem, manžel ani manželka tu není. Všechny částky jsou v tisících Kč. Majetek tvoří polovina bytu (2 400), celá malá firma (500), pole (300), účet (180) a movité věci (120), dohromady 3 500. Dluhy tvoří hypotéka se zůstatkem 1 150, vymáhaná pohledávka 260, spotřebitelský úvěr 640 a uplatněné ručení 1 900, dohromady 3 950. Pozůstalosti chybí 450. To ale zatím nikdo neví.
+
+[tab:example] sleduje, co dědicové vidí. Otevřené rejstříky ukážou byt, firmu, vymáhanou pohledávku a zástavu. Zůstatek hypotéky veřejný není, a tak dědicové počítají s horší možností, se zajištěnou částkou 1 500. Pokrytí podle [eq:classes] je u majetku 2 900 / 3 500 = 83 % a u dluhů 1 410 / 3 950 = 36 %. Přehled vlastnictví pak přidá pole. Dotazy komisaře přidají účet, movité věci, úvěr a skutečný zůstatek hypotéky. Po třech krocích ukazuje obraz přebytek 1 450 a s každým krokem se zlepšil. Ručení není v žádném rejstříku. Objeví se, až když jsou věřitelé vyzváni, aby se ohlásili.
+
+Dosaďme do [eq:exposure] *q* = 1/2, na každého dědice tedy připadá majetek za 1 750. Bez výhrady mohou věřitelé dohromady chtít po jednom dědici celých 3 950, z toho by 2 200 šlo z jeho vlastního majetku. Pokud druhý dědic svou polovinu zaplatí, skončí každý se ztrátou 1 975 − 1 750 = 225. S výhradou se požadavek zastaví na 1 750 a na vlastní majetek dědice nedosáhne. Vyhradili-li si soupis oba, dostanou věřitelé dohromady 3 500 a 450 zůstane nezaplaceno.
+
+Ve třetím kroku stačí k obratu neohlášený dluh vyšší než 1 450. Čísla jsou zvolená tak, aby byl tento mechanismus vidět. Neříkají nic o tom, jak často se to stává.
+'''
+[sections.table]
+caption = { en = "What the heirs of the constructed estate see after each step, in thousands of CZK", cs = "Co vidí dědicové sestavené pozůstalosti po každém kroku, v tisících Kč" }
+[sections.table.body]
+en = '''
+| After this step | Assets seen | κ assets | Debts counted | κ debts | Picture |
+|---|---:|---:|---:|---:|---:|
+| 1. Open registers | 2,900 | 83 % | 1,760 | 36 % | +1,140 |
+| 2. Overview of ownership | 3,200 | 91 % | 1,760 | 36 % | +1,440 |
+| 3. Commissioner's requests | 3,500 | 100 % | 2,050 | 52 % | +1,450 |
+| 4. Call for creditors | 3,500 | 100 % | 3,950 | 100 % | −450 |
+'''
+cs = '''
+| Po kroku | Viditelný majetek | κ majetku | Dluhy v obrazu | κ dluhů | Obraz |
+|---|---:|---:|---:|---:|---:|
+| 1. Otevřené rejstříky | 2 900 | 83 % | 1 760 | 36 % | +1 140 |
+| 2. Přehled vlastnictví | 3 200 | 91 % | 1 760 | 36 % | +1 440 |
+| 3. Dotazy komisaře | 3 500 | 100 % | 2 050 | 52 % | +1 450 |
+| 4. Výzva věřitelům | 3 500 | 100 % | 3 950 | 100 % | −450 |
+'''
+
+[[sections]]
+id = "measures"
+role = "evaluation"
+title = { en = "How the search is judged", cs = "Podle čeho se hledání posuzuje" }
+[sections.text]
+en = '''
+The heir cannot judge the search by its result, because a clean result and a careless search look alike. [tab:measures] therefore fixes the failures in advance. The last row can be checked only later, when the commissioner's list is complete. It should be checked even if nobody asks.
+'''
+cs = '''
+Podle výsledku dědic hledání neposoudí, protože čistý výsledek a odbyté hledání vypadají stejně. [tab:measures] proto předem určuje, co je selhání. Poslední řádek se dá ověřit až později, když je seznam komisaře úplný. Ověřit se má, i když se na to nikdo nezeptá.
+'''
+[sections.table]
+caption = { en = "Measures fixed before the search, with their failure conditions", cs = "Míry určené před hledáním a jejich podmínky selhání" }
+[sections.table.body]
+en = '''
+| Measure | Definition | The search fails when |
+|---|---|---|
+| Time | decisions prepared before their last day | the heir learns of a deadline after it has passed |
+| Traceability | statements with a record and a date / all statements | one statement has neither |
+| Identity | records tied by more than a name / records used | a namesake's record is in the file |
+| Separation | statements of motive in the timeline | there is one |
+| Surprise | items that lay in an open register and only the commissioner found | there is one |
+'''
+cs = '''
+| Míra | Definice | Hledání selhalo, když |
+|---|---|---|
+| Čas | rozhodnutí připravená před posledním dnem lhůty | se dědic o lhůtě dozvěděl, až když uplynula |
+| Dohledatelnost | tvrzení se záznamem a datem / všechna tvrzení | jediné tvrzení nemá ani jedno |
+| Totožnost | záznamy spojené něčím víc než jménem / použité záznamy | je ve spisu záznam jmenovce |
+| Oddělení | tvrzení o pohnutkách na časové ose | je tam aspoň jedno |
+| Překvapení | položky z otevřeného rejstříku, které našel až komisař | je taková aspoň jedna |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**Assets are more visible than debts.** Registers of property exist to be read. Most ordinary debts are known to two parties, and one of them has died. An heir who reads only the open registers is therefore likely to see a better estate than the real one. We state this as an expectation that follows from [tab:classes], not as a measured rate.
+
+**No record is not a zero.** Hanley and Lippman-Hand showed that observing no event does not mean that its risk is zero [@zero-numerator]. The same caution applies here. The insolvency register shows only debtors whose proceedings began after 1 January 2008 and who have not been struck off [@cz-insolvency-app], and the law orders striking off after a set time (§ 425 of the Insolvency Act) [@insolvency-act]. The register of enforcement shows what has been entered and not erased. A report should say "not found in this source on this day".
+
+**Something may surface later.** If a new asset appears after the final decision, the court supplements the list, and the heirs may ask for it to be dealt with (§ 193). An honest gap in the report is useful then, because it says where to look.
+
+**Threats to validity.** The model treats *A* as known and certain, although a price is an opinion and a sale can bring less. It ignores the cost of the inventory, the time a dispute takes and the priority of secured creditors. It assumes that the reservation keeps its effect. If the debts exceed the assets, an heir with the reservation may propose liquidation of the estate (§ 195), which follows rules that we do not model. The choice between accepting, reserving and refusing also has a family side that no formula covers. It belongs to the heir and their lawyer.
+'''
+cs = '''
+**Majetek je vidět líp než dluhy.** Evidence majetku vznikly proto, aby se četly. O většině běžných dluhů vědí dvě strany a jedna z nich zemřela. Kdo čte jen otevřené rejstříky, uvidí proto pozůstalost nejspíš lepší, než jaká je. Tvrdíme to jako očekávání, které plyne z [tab:classes], ne jako změřený údaj.
+
+**Žádný záznam neznamená nulu.** Hanley a Lippman-Hand ukázali, že když jsme jev nepozorovali, neznamená to nulové riziko [@zero-numerator]. Stejná opatrnost patří i sem. V insolvenčním rejstříku najdete jen dlužníky, u kterých řízení začalo po 1. lednu 2008 a kteří z něj nebyli vyškrtnuti [@cz-insolvency-app], a zákon vyškrtnutí po určité době nařizuje (§ 425 insolvenčního zákona) [@insolvency-act]. Evidence exekucí ukazuje, co do ní bylo zapsáno a nebylo vymazáno. Zpráva má proto říkat „v tomto zdroji jsme k tomuto dni nic nenašli“.
+
+**Něco se může objevit později.** Když se po pravomocném rozhodnutí najde další majetek, soud seznam doplní a dědicové mohou požádat, aby ho projednal (§ 193). Přiznaná mezera ve zprávě se tehdy hodí, protože říká, kde hledat.
+
+**Co ohrožuje platnost.** Model bere *A* jako známou a jistou částku, ačkoli cena je odhad a prodej může vynést méně. Nepočítá s náklady na soupis, s délkou sporu ani s předností zajištěných věřitelů. Předpokládá, že účinky výhrady trvají. Když dluhy převyšují majetek, může dědic s výhradou navrhnout likvidaci pozůstalosti (§ 195), a ta má vlastní pravidla, která nemodelujeme. Volba mezi přijetím, výhradou a odmítnutím má i rodinnou stránku, na kterou žádný vzorec nestačí. Patří dědici a jeho advokátovi.
+'''
+
+[boundary]
+en = '''
+The method reads public registers, documents the heir lawfully holds, and answers that come through the notary. It excludes access to accounts, mail and devices without right, any way around bank secrecy, and pretending to be someone else. It does not look into the private life of living relatives, co-owners or buyers: a record about them enters the file only if it concerns an item of the estate.
+
+The status of this case is *research*. weapon has no function made for estates. It can run and log a script that the analyst wrote; it does not query registers, match persons, calculate exposure or watch deadlines. The log shows that a call was made and [not how it ended](topic:audit-log). The paper covers proceedings under Czech law and leaves out estates with a foreign element, trusts and tax. It is not legal advice and does not replace a lawyer. Read the instruction you received from the court first, and take it with you.
+'''
+cs = '''
+Metoda čte veřejné rejstříky, listiny, které má dědic oprávněně v ruce, a odpovědi, které přijdou přes notáře. Vylučuje neoprávněný přístup k účtům, poště a zařízením, jakékoli obcházení bankovního tajemství i vydávání se za někoho jiného. Nezkoumá soukromý život žijících příbuzných, spoluvlastníků ani kupujících: záznam o nich patří do spisu, jen když se týká položky z pozůstalosti.
+
+Stav tohoto případu je *výzkum*. weapon nemá žádnou funkci určenou pro pozůstalosti. Umí spustit a zaznamenat skript, který napsal analytik. Neptá se rejstříků, nepáruje osoby, nepočítá, co dědici hrozí, a nehlídá lhůty. Log ukáže, že volání proběhlo, a [ne jak skončilo](topic:audit-log). Text se týká řízení podle českého práva a vynechává dědictví s cizím prvkem, svěřenské fondy a daně. Není to právní rada a nenahrazuje advokáta. Nejdřív si přečtěte poučení, které jste dostali od soudu, a vezměte ho s sebou.
+'''
+
+[outcome]
+en = '''
+An heir's side can establish a good deal from public records: who is registered as an owner, since when and on what ground, which liens and proceedings are visible, and what a company has filed. It cannot establish the balance of an account, the content of a will or a debt known only to a creditor. Those facts come through the notary, and some only when creditors are called on to report.
+
+The order of work follows from that. Deadlines come first, then the registers, then precise questions. In the constructed example the picture improved three times and then turned from a surplus of 1,450 to a shortfall of 450. The heir who had reserved the inventory did not have to pay from their own property; the one who had not faced a demand 2,200 above their share.
+
+The next step is empirical: to compare, on closed proceedings and with the consent of the heirs, what the open registers showed with what the final list contained, and to publish the coverage of debts as well as of assets.
+'''
+cs = '''
+Z veřejných záznamů zjistí strana dědice hodně: kdo je zapsaný jako vlastník, odkdy a na základě čeho, jaké zástavy a řízení jsou vidět a co firma uložila do sbírky listin. Nezjistí zůstatek na účtu, obsah závěti ani dluh, o kterém ví jen věřitel. K tomu vede cesta přes notáře a někdy až přes výzvu věřitelům.
+
+Z toho plyne pořadí práce. Nejdřív lhůty, potom rejstříky a nakonec přesné otázky. V sestaveném příkladu se obraz třikrát zlepšil a pak se přebytek 1 450 změnil ve schodek 450. Dědic, který si soupis vyhradil, nemusel platit ze svého. Ten, kdo si ho nevyhradil, čelil požadavku o 2 200 vyššímu, než kolik činil jeho podíl.
+
+Další krok je empirický: u skončených řízení a se souhlasem dědiců porovnat, co ukázaly otevřené rejstříky a co bylo nakonec v seznamu, a zveřejnit pokrytí majetku i dluhů.
+'''

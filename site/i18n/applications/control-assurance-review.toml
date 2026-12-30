@@ -3,7 +3,7 @@
 # use_cases lists the use-cases this application composes (bidirectional).
 
 status = "partial"
-use_cases = ["verify-control-enforced", "prove-scope-containment"]
+use_cases = ["verify-control-enforced", "prove-scope-containment", "operation-second-opinion"]
 
 title = { en = "Control-assurance review: enforced versus prose", cs = "Posouzení záruky kontrol: vynucené versus v próze" }
 about = { en = "A security architect or auditor separates a control that executes on the path from one that lives in a config default, a README or an operator's discipline. weapon is built around that distinction and answers it about itself — including the controls it has not enforced yet.", cs = "Bezpečnostní architekt nebo auditor odděluje kontrolu, která běží na cestě, od té, co žije ve výchozím nastavení, v README nebo v disciplíně operátora. weapon je kolem tohoto rozlišení postaven a odpovídá na ně sám o sobě — včetně kontrol, které zatím nevynutil." }

@@ -736,6 +736,14 @@ test('numbers: a number in a text has a claim, a program or a cited work behind 
   // The mark of a translated text is none, but what stands in the text is.
   assert.deepEqual(numbers.loose('a = { cs = "84 dveří", of = "84ef2430" }\n', 'site/i18n/a.toml'), ['84 dveří']);
 
+  // An address in a law is no count, and a calculation holds its numbers in the text it names alone.
+  const law = 'Podle § 1487 občanského zákoníku, §§ 172, 173 a 189 ZŘS, čl. 6 odst. 1 GDPR a § 35b notářského řádu do 15 dnů.';
+  assert.deepEqual(numbers.loose(law, 'docs/a.md'), ['15 dnů']);
+  const results = numbers.calculated([{ text: 'docs/a.md', numbers: ['73.9', '2200'] }, { text: 'docs/a.md', numbers: ['41'] }]);
+  const example = '73.9 % of it, 73,9 % z něj, 2,200 crowns, 2 200 korun, 41 steps, 42 steps.';
+  assert.deepEqual(numbers.loose(example, 'docs/a.md', [], results.get('docs/a.md')), ['42 steps']);
+  assert.equal(results.get('docs/b.md'), undefined);
+
   const LIST = 'scripts/gates/numbers-baseline.json';
   const root = folder({ 'README.md': '3 tools and 4 doors.\n', 'docs/adr/1.md': '9 lives\n', 'docs/claims.toml': '', [LIST]: list(entry('README.md', '3 tools; 4 doors')) });
   git(root, 'init', '-q', '-b', 'main');

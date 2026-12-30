@@ -74,18 +74,6 @@
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
     {
-      "check": "site/i18n/services/compliance-evidence.toml",
-      "finding": "10 GDPR",
-      "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "site/i18n/services/due-diligence.toml",
-      "finding": "6 odst; 1 písm; 14 dozvědět",
-      "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
       "check": "site/i18n/site.toml",
       "finding": "0 shows; 0 ukáže; 80 included; 3 document; 13 seconds; 13 sekund; 10,000 starts; 10 000 spuštění",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",

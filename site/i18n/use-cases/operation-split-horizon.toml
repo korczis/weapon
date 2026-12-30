@@ -3,6 +3,7 @@ audience = "dfir"
 status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment", "osint-due-diligence"]
+services = ["online-presence-review"]
 
 title = { en = "Interrupting repeated online extortion by lawful notice", cs = "Přerušení opakovaného online vydírání zákonnou cestou" }
 about = { en = "How a victim's representative can choose what to report, to whom and on which day, so that an extortion operation loses a function it cannot quickly replace.", cs = "Jak zástupce oběti zvolí, co, komu a který den oznámit, aby vyděračská operace přišla o funkci, kterou rychle nenahradí." }

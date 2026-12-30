@@ -153,6 +153,7 @@ audience = "dfir"
 status = "shipped"
 capabilities = []
 applications = ["engage"]
+services = ["vet"]
 title = { en = "Do the job", cs = "Udělat práci" }
 about = { en = "About the job here.", cs = "O práci tady." }
 [situation]
@@ -743,6 +744,38 @@ fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let wrong = WORDS.replace("id = \"use-cases\"", "id = \"ghosts\"");
     let said = files_of(&caps(), ABOUT, &wrong).unwrap_err();
     assert!(said.contains("`ghosts` is no family of pages"), "{said}");
+}
+
+/// A case names the services it belongs to; the service's side of the link is derived.
+#[test]
+fn a_case_and_its_service_lead_to_each_other() {
+    let files = files(&caps(), ABOUT).unwrap();
+    let front = |page: &str| -> toml::Value {
+        let page = &files[&format!("content/{page}")];
+        toml::from_str(page.trim_matches(['+', '\n'])).unwrap()
+    };
+    let case = front("use-cases/job.cs.md");
+    let service = front("services/vet.cs.md");
+    let one = |page: &toml::Value, key: &str| {
+        let list = page["extra"]["item"][key].as_array().unwrap().clone();
+        assert_eq!(list.len(), 1, "{key}: {list:?}");
+        let word = |k: &str| list[0][k].as_str().unwrap().to_string();
+        (word("title"), word("url"))
+    };
+    let at = |t: &str, u: &str| (t.to_string(), u.to_string());
+    assert_eq!(
+        one(&case, "services"),
+        at("Prověrka", "/weapon/cs/services/vet/")
+    );
+    assert_eq!(
+        one(&service, "cases"),
+        at("Udělat práci", "/weapon/cs/use-cases/job/")
+    );
+    let later = front("use-cases/later.md");
+    assert!(later["extra"]["item"]["services"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 }
 
 #[test]

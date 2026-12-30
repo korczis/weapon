@@ -645,6 +645,7 @@ lead = { en = "The work is serious and the room is small. White, grey, dark: aut
 status_label = { en = "State", cs = "Stav" }
 audience_label = { en = "For", cs = "Pro" }
 in_applications = { en = "Applied in", cs = "Nasazeno v" }
+in_services = { en = "We do this for you", cs = "Uděláme to pro vás" }
 prev = { en = "Previous case", cs = "Předchozí případ" }
 next = { en = "Next case", cs = "Další případ" }
 bands_title = { en = "White, grey, dark", cs = "Bílá, šedá, temná" }
@@ -676,6 +677,7 @@ basis = { en = "The lawful basis", cs = "Právní základ" }
 does_not_fit = { en = "Where it ends", cs = "Kde služba končí" }
 status_label = { en = "Software behind it", cs = "Software v pozadí" }
 applied = { en = "The method in detail", cs = "Metoda podrobně" }
+cases = { en = "Cases of this kind", cs = "Případy tohoto druhu" }
 offered = { en = "Offered as a service", cs = "Nabízíme jako službu" }
 prev = { en = "Previous service", cs = "Předchozí služba" }
 next = { en = "Next service", cs = "Další služba" }

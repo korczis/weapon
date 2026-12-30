@@ -222,7 +222,15 @@ impl Cases {
             Some("applications"),
             &mut out,
         );
-        // An application does not name its services: that side is derived in `told`.
+        // Neither a service nor an application names what leads to it: `told` derives that side.
+        self.linked(
+            "use case",
+            &self.use_cases,
+            "services",
+            &self.services,
+            None,
+            &mut out,
+        );
         self.linked(
             "service",
             &self.services,
@@ -344,7 +352,7 @@ impl Cases {
         commit: &str,
         url: impl Fn(&str) -> String,
     ) -> Told {
-        let use_cases = self.render(
+        let mut use_cases = self.render(
             lang,
             "use-cases",
             &self.use_cases,
@@ -368,7 +376,7 @@ impl Cases {
             commit,
             &url,
         );
-        let services = self.render(
+        let mut services = self.render(
             lang,
             "services",
             &self.services,
@@ -391,6 +399,21 @@ impl Cases {
                 .map(|s| json!({ "title": s["title"], "url": s["url"] }))
                 .collect();
             app["services"] = json!(offered);
+        }
+        let named = |case: &Value, service: &Value| {
+            let ids = case["services"].as_array().into_iter().flatten();
+            ids.into_iter().any(|id| *id == service["id"])
+        };
+        let brief = |e: &Value| json!({ "title": e["title"], "url": e["url"] });
+        for service in &mut services {
+            let of = use_cases.iter().filter(|case| named(case, service));
+            let cases: Vec<Value> = of.map(brief).collect();
+            service["cases"] = json!(cases);
+        }
+        for case in &mut use_cases {
+            let of = services.iter().filter(|service| named(case, service));
+            let offered: Vec<Value> = of.map(brief).collect();
+            case["services"] = json!(offered);
         }
         Told {
             use_cases,

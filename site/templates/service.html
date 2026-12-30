@@ -27,6 +27,7 @@
       <li><a class="{{ toc }}" href="#contact">{{ d.services.contact.title }}</a></li>
     </ul></nav>
     {% if t.links | length > 0 %}<nav class="mt-6" aria-labelledby="applied"><h2 id="applied" class="font-semibold text-heading">{{ d.services.applied }}</h2><ul class="mt-1 border-s border-default ps-4">{% for u in t.links %}<li><a class="{{ toc }}" href="{{ u.url }}">{{ u.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
+    {% if t.cases | length > 0 %}<nav class="mt-6" aria-labelledby="cases"><h2 id="cases" class="font-semibold text-heading">{{ d.services.cases }}</h2><ul class="mt-1 border-s border-default ps-4">{% for u in t.cases %}<li><a class="{{ toc }}" href="{{ u.url }}">{{ u.title }}</a></li>{% endfor %}</ul></nav>{% endif %}
   </aside>
 </div>
 <nav class="mt-14 grid gap-4 border-t border-default pt-6 sm:grid-cols-2" aria-label="{{ d.services.title }}">

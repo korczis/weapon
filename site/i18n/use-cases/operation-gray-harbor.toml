@@ -6,6 +6,7 @@ audience = "dfir"
 status = "partial"
 capabilities = []
 applications = ["authorized-compromise-assessment", "osint-due-diligence"]
+services = ["online-presence-review"]
 
 title = { en = "Attribution after an account takeover", cs = "Atribuce po převzetí účtu" }
 about = { en = "How to secure a hijacked account, keep the evidence and weigh who may be behind it, using only the victim's own data and public sources.", cs = "Jak zabezpečit převzatý účet, uchovat důkazy a zvážit, kdo za tím může stát, jen z vlastních údajů oběti a z veřejných zdrojů." }

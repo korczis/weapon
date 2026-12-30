@@ -6,6 +6,7 @@ audience = "assurance"
 status = "partial"
 capabilities = []
 applications = ["control-assurance-review", "security-research-teaching"]
+services = ["compliance-evidence"]
 
 title = { en = "Verify a control is enforced, not just claimed", cs = "Ověřit, že opatření je vynucené, ne jen tvrzené" }
 about = { en = "How a reviewer matches proofs, tests and code to every path that reaches a protected operation, and writes down the part that nothing covers.", cs = "Jak posuzovatel přiřadí důkazy, testy a kód ke každé cestě k chráněné operaci a zapíše, co nepokrývá nic." }

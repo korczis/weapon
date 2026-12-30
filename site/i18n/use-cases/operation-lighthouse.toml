@@ -6,6 +6,7 @@ audience = "assurance"
 status = "partial"
 capabilities = []
 applications = ["authorized-external-pentest", "osint-due-diligence"]
+services = ["external-attack-surface", "due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }
 about = { en = "How a company can measure what an acquirer's investigators will find about it, and spend a short remediation window on the findings that matter.", cs = "Jak firma změří, co o ní zjistí vyšetřovatelé kupce, a jak krátký čas na nápravu věnuje nálezům, na kterých záleží." }

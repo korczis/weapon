@@ -53,7 +53,8 @@ answer otherwise than the model, and a Rust test that takes the cases may compar
 
 `scripts/gates/numbers.mjs` reads `README.md`, `docs/` without the decision records, and the texts of the
 site in both languages. It refuses a number with a unit or a counted word that no sentence of
-`docs/claims.toml` fills in, no program writes and no citation in its sentence carries.
+`docs/claims.toml` fills in, no program writes, no calculation of `docs/experiments/` holds for that text and
+no citation in its sentence carries. The section or article of a law is an address and is not read.
 `scripts/gates/numbers-baseline.json` lists those from before the gate and only shrinks. It does not find a
 number in words, one in code marks, a year, a date, a version, and a wrong number beside a citation or one
 that repeats a listed number of the same file.

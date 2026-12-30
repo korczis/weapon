@@ -7,6 +7,7 @@ audience = "red-team"
 status = "partial"
 capabilities = []
 applications = ["authorized-external-pentest"]
+services = ["external-attack-surface"]
 
 title = { en = "Port discovery that cannot be started outside its scope", cs = "Skenování portů, které mimo rozsah nelze spustit" }
 about = { en = "How a broker between an operator and a port scanner turns a signed scope into a one-use permit and checks what the scanner understood.", cs = "Jak prostředník mezi operátorem a skenerem portů udělá z podepsaného rozsahu jednorázové povolení a ověří, co skener pochopil." }

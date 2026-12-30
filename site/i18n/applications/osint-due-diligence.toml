@@ -3,7 +3,7 @@
 # use_cases lists the use-cases this application composes (bidirectional).
 
 status = "partial"
-use_cases = ["operation-lighthouse", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop", "threat-synthetic-identity-assembly"]
+use_cases = ["operation-lighthouse", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop", "threat-synthetic-identity-assembly", "operation-paper-trail", "operation-last-ledger"]
 
 title = { en = "OSINT investigation and due diligence", cs = "OSINT vyšetřování a due diligence" }
 about = { en = "Most of an investigation is passive: who is this counterparty, what is this footprint, who is behind a stolen account. weapon drives the scoped active recon and keeps the record the mandate is read against; the systematic open-source collection and entity resolution is prismatic's, our sibling due-diligence engine, and the operator joins both under one contract.", cs = "Většina vyšetřování je pasivní: kdo je ta protistrana, jaká je tahle stopa, kdo stojí za ukradeným účtem. weapon řídí cílený aktivní průzkum a vede záznam, proti kterému se mandát čte; systematický sběr z otevřených zdrojů a slučování entit má na starosti prismatic, náš sesterský due-diligence engine, a operátor obě poloviny spojí pod jedním kontraktem." }
