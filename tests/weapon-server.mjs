@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
+import { held } from './held.mjs';
 import { TABLE } from './scanner-real.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -41,7 +42,7 @@ export function library(dir, answer) {
 
 /** What a program prints for this input. The tests' own servers answer meanwhile. */
 export async function run(program, args, { input = '', ...options } = {}) {
-  const child = spawn(program, args, { ...options, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = held(spawn(program, args, { ...options, stdio: ['pipe', 'pipe', 'ignore'] }));
   // A program may end without reading its input; its answer and its exit code judge it, not the pipe.
   child.stdin.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
   child.stdin.end(input);
@@ -50,7 +51,7 @@ export async function run(program, args, { input = '', ...options } = {}) {
 
 /** A `weapon serve` that listens, and its address. */
 export async function serving(args, options) {
-  const child = spawn(PROGRAM, [...args, 'serve'], { ...options, stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = held(spawn(PROGRAM, [...args, 'serve'], { ...options, stdio: ['ignore', 'pipe', 'inherit'] }));
   const url = await new Promise((done, fail) => {
     child.on('error', fail);
     child.on('exit', () => fail(new Error('weapon serve ended')));

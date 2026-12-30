@@ -138,7 +138,7 @@ title = { en = "Derivation procedure", cs = "Postup odvození" }
 en = '''
 The procedure in [fig:procedure] has six steps.
 
-1. **Record.** Run the reconnaissance once in a lab that contains nothing else, with every sensor on. The repository's [script](src:demo/e2e.sh) does this for weapon: it generates the lab, discovers its capabilities and runs two [pipelines](topic:rhai-pipelines).
+1. **Record.** Run the reconnaissance once in a lab that contains nothing else, with every sensor on. The repository's [script](src:demo/e2e.sh) does this for weapon: it generates the lab, discovers its capabilities and runs two [pipelines](topic:rhai-pipelines). The [test of the demonstration](test:scripts/demo) generates the lab and repeats the discovery and both pipelines.
 2. **List.** Write down what each sensor recorded. An expected event with no record is a result, and it goes on the list as a gap.
 3. **Test control.** Drop every trace whose value the intruder can choose at no cost, following [tab:traces].
 4. **Measure the baseline.** Count how often each remaining trace occurs in ordinary work, over a period that includes a release and a weekend. Group the hits by cause.
@@ -150,7 +150,7 @@ The order matters. A rule tested only against the run it was derived from always
 cs = '''
 Postup na [fig:procedure] má šest kroků.
 
-1. **Zaznamenat.** Průzkum jednou spustíme v laboratoři, kde není nic jiného, a zapneme všechny senzory. Pro weapon to dělá [skript z repozitáře](src:demo/e2e.sh): vytvoří laboratoř, zjistí její schopnosti a spustí dvě [pipeline](topic:rhai-pipelines).
+1. **Zaznamenat.** Průzkum jednou spustíme v laboratoři, kde není nic jiného, a zapneme všechny senzory. Pro weapon to dělá [skript z repozitáře](src:demo/e2e.sh): vytvoří laboratoř, zjistí její schopnosti a spustí dvě [pipeline](topic:rhai-pipelines). [Test ukázky](test:scripts/demo) laboratoř vytvoří znovu a zopakuje zjišťování i obě pipeline.
 2. **Vypsat.** Zapíšeme, co který senzor zaznamenal. Očekávaná událost bez záznamu je také výsledek a do seznamu patří jako mezera.
 3. **Prověřit ovládání.** Podle [tab:traces] vyřadíme každou stopu, jejíž hodnotu si útočník volí zadarmo.
 4. **Změřit běžný provoz.** Spočítáme, jak často se zbylé stopy objevují při obyčejné práci, a to za dobu, do které spadá vydání nové verze i víkend. Zásahy roztřídíme podle příčin.
@@ -208,14 +208,14 @@ title = { en = "What the lab run left behind", cs = "Co zanechal laboratorní b�
 en = '''
 We ran the demonstration script at this revision and read the [audit log](topic:audit-log) it produced. [tab:record] gives the result. The log holds seven lines, all from the pipelines, of which four are invocations. Those four span 25 ms from first to last, a pace that no person types.
 
-The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and refusals and does not record successful reading, and the repository's own test vectors [state the same](src:tests/lab-vectors.json): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
+The gap is in the first two rows. Discovery and listing wrote nothing. weapon records calls and refusals and [does not record successful reading](test:experiments/invocation-log-requests), and the repository's own test vectors [state the same](test:weapon/app::tests::the_audit_and_doors_labs_agree): the case `list` expects an empty log. An alert on bursts of discovery in this log could therefore never fire, and the [working paper](src:PAPER.md) says so beside its list of signals. Such an alert needs host telemetry to supply the event, for instance as reads of many recipe files by one process.
 
 The single trace of the reconnaissance itself is a line that the recon script wrote voluntarily through `log`. An intruder would leave that call out.
 '''
 cs = '''
 V této revizi jsme spustili ukázkový skript a přečetli [auditní log](topic:audit-log), který vznikl. Výsledek je v [tab:record]. Log má sedm řádků, všechny z pipeline, a čtyři z nich jsou volání. Od prvního k poslednímu uplynulo 25 ms, a tak rychle nikdo nepíše.
 
-Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání a odmítnutí, úspěšné čtení ne, a [říkají to i zkušební vektory](src:tests/lab-vectors.json) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
+Mezera je v prvních dvou řádcích tabulky. Zjišťování ani výpis nezapsaly nic. weapon zaznamenává volání a odmítnutí, [úspěšné čtení ne](test:experiments/invocation-log-requests), a [říkají to i zkušební vektory](test:weapon/app::tests::the_audit_and_doors_labs_agree) v repozitáři: případ `list` očekává prázdný log. Poplach na dávky zjišťování nad tímto logem by se tedy nikdy neozval a [pracovní článek](src:PAPER.md) to u svého výčtu signálů uvádí. Takový poplach potřebuje, aby událost dodala telemetrie stroje, třeba jako čtení mnoha souborů s recepty jedním procesem.
 
 Jedinou stopou samotného průzkumu je řádek, který průzkumný skript zapsal dobrovolně funkcí `log`. Útočník by toto volání vynechal.
 '''
@@ -304,14 +304,14 @@ cs = '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon performs the run, bounds it and writes the log. It does not collect process telemetry, measure a baseline or evaluate rules; host sensors and an analyst do. The repository contains [example probes](src:demo/detect/README.md) for Linux and Windows, which are starting points to adapt. They are not a maintained rule pack. One of them, the [pipeline for alerts on the log](src:demo/detect/audit-alert.rhai), counts capabilities and writes a message; reading the log is left to whoever extends it.
+weapon performs the run, bounds it and writes the log. It does not collect process telemetry, measure a baseline or evaluate rules; host sensors and an analyst do. The repository contains [example probes](src:demo/detect/README.md) for Linux and Windows, which are starting points to adapt. They are not a maintained rule pack. One of them, the [pipeline for alerts on the log](src:demo/detect/audit-alert.rhai), counts capabilities and writes a message; reading the log is left to whoever extends it.
 
-The log now holds refused calls (finding F5 of the working paper, since closed), so a rule built on it could see repeated refused attempts; we have not derived or tested one. The log is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
+The log now holds [refused calls](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (finding F5 of the working paper, since closed), so a rule built on it could see repeated refused attempts; we have not derived or tested one. The log is also writable by the account under observation. The lab is synthetic, belongs to the authors and only prints messages. The procedure is meant for systems whose owner has agreed to the run.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon provede běh, drží ho v mezích a píše log. Nesbírá telemetrii procesů, neměří běžný provoz a nevyhodnocuje pravidla, to dělají senzory stroje a analytik. Repozitář obsahuje [ukázkové sondy](src:demo/detect/README.md) pro Linux a Windows, které jsou výchozím bodem k úpravám. Udržovaný balík pravidel to není. Jedna z nich, [pipeline pro poplachy nad logem](src:demo/detect/audit-alert.rhai), jen spočítá schopnosti a zapíše zprávu. Samotné čtení logu nechává na tom, kdo ji rozšíří.
+weapon provede běh, drží ho v mezích a píše log. Nesbírá telemetrii procesů, neměří běžný provoz a nevyhodnocuje pravidla, to dělají senzory stroje a analytik. Repozitář obsahuje [ukázkové sondy](src:demo/detect/README.md) pro Linux a Windows, které jsou výchozím bodem k úpravám. Udržovaný balík pravidel to není. Jedna z nich, [pipeline pro poplachy nad logem](src:demo/detect/audit-alert.rhai), jen spočítá schopnosti a zapíše zprávu. Samotné čtení logu nechává na tom, kdo ji rozšíří.
 
-V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pravidlo nad ním by opakované odmítnuté pokusy vidět mohlo. Takové pravidlo jsme neodvodili ani nezkoušeli. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
+V logu dnes jsou i [odmítnutá volání](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (nález F5 pracovního článku je uzavřený), takže pravidlo nad ním by opakované odmítnuté pokusy vidět mohlo. Takové pravidlo jsme neodvodili ani nezkoušeli. Zapisovat do něj může i sledovaný účet. Laboratoř je syntetická, patří autorům a jen vypisuje zprávy. Postup je určen pro systémy, jejichž majitel s během souhlasil.
 '''
 
 [outcome]

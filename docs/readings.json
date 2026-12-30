@@ -1,0 +1,5 @@
+{
+  "about": "Every reading of the published texts by somebody who did not write them. scripts/gates/read.mjs adds one and judges the list; .ai/repo/rules/project/texts-are-read-before-a-release.v1.md says when.",
+  "readings": [],
+  "texts": {}
+}

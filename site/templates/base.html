@@ -28,7 +28,8 @@
   <meta name="theme-color" content="#0a0d10">
   <link rel="icon" type="image/svg+xml" href="{{ d.root }}assets/icon.svg">
   <script type="application/ld+json">{{ x.jsonld | safe }}</script>
-  <script>(function(){try{var s=localStorage.getItem('color-theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}})()</script>
+  <script src="{{ d.root }}assets/parts.js?v={{ d.short }}"></script>
+  <script type="application/json" data-graph-words>{{ d.ui.graph | json_encode | safe }}</script>
   <link rel="stylesheet" href="{{ d.root }}assets/site.css?v={{ d.short }}">
 </head>
 <body class="bg-neutral-primary-soft text-base text-body antialiased">

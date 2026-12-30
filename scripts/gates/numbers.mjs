@@ -14,27 +14,28 @@
 //
 //   node scripts/gates/numbers.mjs [--list]     prints what no source holds, by file
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { entriesBefore, entriesOf, refusals, SEEDS } from './baseline.mjs';
+import { sources } from './sources.mjs';
 
 const CLAIMS = 'docs/claims.toml';
 const BASELINE = 'scripts/gates/numbers-baseline.json';
-const READ = ['README.md', 'docs/*.md', 'site/i18n/*.toml'];
+const READ = /^README\.md$|^docs\/.*\.md$|^site\/i18n\/.*\.toml$/;
 const LEFT = /^docs\/adr\/|^site\/i18n\/references\.toml$/;
-const NUMBER = /(?<![\p{L}\d.,:/#@^_-])(\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+)([.,]\d+)?(?![\d.]*\d)[\s\u00a0-]?(%|\p{L}+)/gu;
+// Two numbers with a dash or a slash between them count one noun, and marks may stand around either.
+const NUMBER = /(?<![\p{L}\d.,:/#@^_-])((?:\d+(?:[.,]\d+)?[-–/])?(?:\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+))([.,]\d+)?(?![\d.]*\d)[*_"”“]*[\s\u00a0-]?[*_"'`„“”]*(%|\p{L}+)/gu;
 const NO_NOUN = new Set(`and or of to in on at is are was were be by for from with without the a an that than then when where which who it its as if but not only
   after before over under between because so while here there has have had can may must did does do
   a i o u v z s k ve ze se ke na do od po za při pro nad pod před přes bez mezi je jsou byl byla bylo byly aby že když kde kdy jen ale nebo než jak tedy protože
   january february march april may june july august september october november december
   ledna února března dubna května června července srpna září října listopadu prosince`.split(/\s+/));
 
-/** The claims: each file with the sentences that name facts. */
+/** The claims: each file with the sentences that name facts. A `[[list]]` holds names and no number. */
 export function claims(toml) {
   const all = new Map();
   let file;
-  for (const line of toml.split('\n').filter((l) => !l.startsWith('#'))) {
+  const entries = toml.split(/^(?=\[\[)/m).filter((e) => !e.startsWith('[[list]]'));
+  for (const line of entries.join('').split('\n').filter((l) => !l.startsWith('#'))) {
     const strings = [...line.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([s]) => JSON.parse(s));
     if (line.startsWith('file = ')) [file] = strings;
     else if (file) all.set(file, [...(all.get(file) ?? []), ...strings]);
@@ -71,19 +72,23 @@ export function loose(text, file, sentences = [], results = new Set()) {
   const bare = text
     .replace(/<!-- ([a-z][\w-]*)(?::[\w-]+)? -->[\s\S]*?<!-- \/\1 -->/g, '\n\n')
     .replace(/^```[\s\S]*?^```$/gm, '')
-    .replace(/^(?:(?:sources|links|code|id|href|date)\b|\w+ = [\d[]).*$/gm, (line) => (file.endsWith('.toml') ? '' : line))
+    .replace(/^(?:(?:sources|links|code|id|href|date) = |\w+ = [\d[]).*$/gm, (line) => (file.endsWith('.toml') ? '' : line))
     // The mark of the English that a Czech text was made from is no number of the text.
     .replace(/, of = "[0-9a-f]{8}"/g, '')
     .replace(/\\n/g, '\n')
     .replace(PROVISION, '§')
+    .replace(/\\"/g, '"')
+    .replace(/&(?:nbsp|thinsp|ensp|emsp|#160|#8239);/g, '\u00a0')
     .replace(/\[([^\]]*)\]\(test:[^)]*\)/g, '$1')
     // A paragraph becomes one line; a row, an item, a heading and a key keep their own.
     .replace(/\n(?=[^\n|#\-\d\w])|\n(?=[\p{L}\d][^\n=]*$)(?!\d+\. )/gmu, ' ');
-  const read = unclaimed(bare.split('\n').map(plain).join('\n'), sentences).replace(/\]\([^)\s]*\)/g, ']').replace(/`[^`\n]*`/g, '`');
+  const read = unclaimed(bare.split('\n').map(plain).join('\n'), sentences).replace(/\]\([^)\s]*\)/g, ']')
+    // Code is no text, but the first word of a name in code marks can be what a number counts.
+    .replace(/`([^`\n]*)`/g, (_, own) => `\`${/\d/.test(own) ? '' : /\p{L}+/u.exec(own)?.[0] ?? ''}\``);
   const found = new Set();
   for (const sentence of read.split(/(?<=[.!?])\s+(?=\p{Lu})|\n/u).filter((s) => !s.includes('[@'))) {
     for (const [, whole, part = '', word] of sentence.matchAll(NUMBER)) {
-      const year = !part && /^(?:19|20)\d\d$/.test(whole);
+      const year = !part && /^(?:\d+\/)?(?:19|20)\d\d$/.test(whole);
       const value = Number(whole.replace(/[,\u00a0\u202f ]/g, '') + part.replace(',', '.'));
       if (!year && !results.has(value) && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
     }
@@ -95,8 +100,8 @@ export function loose(text, file, sentences = [], results = new Set()) {
 const single = (entries) => entries?.flatMap((e) => e.finding.split('; ').map((finding) => ({ ...e, finding }))) ?? null;
 
 export function main(options, root = resolve(import.meta.dirname, '../..')) {
-  const text = (file) => readFileSync(join(root, file), 'utf8');
-  const files = execFileSync('git', ['ls-files', ...READ], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !LEFT.test(f));
+  const { files: listed, text } = sources(root);
+  const files = listed().filter((f) => READ.test(f) && !LEFT.test(f));
   const held = claims(text(CLAIMS));
   const lists = execFileSync('git', ['ls-files', 'docs/experiments/*/numbers.json'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
   const results = calculated(lists.map((file) => JSON.parse(text(file))));

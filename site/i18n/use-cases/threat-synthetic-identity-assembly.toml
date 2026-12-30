@@ -158,7 +158,7 @@ A shared e-mail address is a safe join because it belongs to one account. A shar
 
 Take a population of 10 million. A name carried by one person in 2,000 is shared by 5,000 people. A date of birth spread over 80 years has a share of about 1 in 29,220. Name and date together match 0.17 people on average, so the pair is a usable key even for a common name. A rare name, carried by one person in 5 million, matches two people without any further attribute.
 
-The same reasoning runs the other way for a defender. weapon contains a join of two observations, one from radio and one from a network, in which a shared vendor and a close time are the only evidence. The [code caps the confidence of such a join](src:crates/weapon-core/src/correlation.rs) at 25 of 100, and a [Lean theorem](src:lean/Weapon/Correlation.lean) proves the cap for the modelled score. It joins devices and not people. We cite it as an example of a rule that keeps weak evidence weak, which a fraud team also needs before it refuses a genuine applicant. The [proofs](topic:proofs-and-measurements) page explains what such a theorem covers.
+The same reasoning runs the other way for a defender. weapon's library contains a function, which no command calls yet, that joins two observations, one from radio and one from a network, by a shared vendor and a close time. The [code caps the confidence of such a join](src:crates/weapon-core/src/correlation.rs) at 12 of 100, or at 25 if the model matches too, and a [Lean theorem](src:lean/Weapon/Correlation.lean) proves the upper cap for the modelled score. The function joins devices and not people. We cite it as an example of a rule that keeps weak evidence weak, which a fraud team also needs before it refuses a genuine applicant. The [proofs](topic:proofs-and-measurements) page explains what such a theorem covers.
 
 Components are computed with a disjoint-set structure [@union]. Six records can be checked by hand.
 '''
@@ -167,7 +167,7 @@ Společná e-mailová adresa je bezpečné spojení, protože patří k jednomu 
 
 Vezměme populaci 10 milionů. Jméno, které nosí jeden člověk z 2 000, sdílí 5 000 lidí. Datum narození rozložené do 80 let má podíl asi 1 ku 29 220. Jméno i datum současně odpovídají v průměru 0,17 člověka, takže dvojice je použitelným klíčem i u běžného jména. Vzácné jméno, které nosí jeden člověk z 5 milionů, odpovídá dvěma lidem i bez dalšího údaje.
 
-Stejná úvaha platí obráceně pro obránce. weapon obsahuje spojení dvou pozorování, jednoho z rádia a druhého ze sítě, u něhož jsou jediným důkazem společný výrobce a blízký čas. [Kód omezuje důvěru v takové spojení](src:crates/weapon-core/src/correlation.rs) na 25 ze 100 a [věta v jazyce Lean](src:lean/Weapon/Correlation.lean) tuto mez pro modelované skóre dokazuje. Spojuje zařízení, ne lidi. Uvádíme ho jako příklad pravidla, podle něhož slabý důkaz zůstane slabý. Totéž potřebuje tým proti podvodům, než odmítne poctivého žadatele. Co taková věta pokrývá, vysvětluje stránka o [důkazech](topic:proofs-and-measurements).
+Stejná úvaha platí obráceně pro obránce. Knihovna weaponu obsahuje funkci, kterou zatím žádný příkaz nevolá. Spojuje dvě pozorování, jedno z rádia a druhé ze sítě, podle společného výrobce a blízkého času. [Kód omezuje důvěru v takové spojení](src:crates/weapon-core/src/correlation.rs) na 12 ze 100, a shoduje-li se i model, na 25. [Věta v jazyce Lean](src:lean/Weapon/Correlation.lean) vyšší z obou mezí pro modelované skóre dokazuje. Funkce spojuje zařízení, ne lidi. Uvádíme ji jako příklad pravidla, podle něhož slabý důkaz zůstane slabý. Totéž potřebuje tým proti podvodům, než odmítne poctivého žadatele. Co taková věta pokrývá, vysvětluje stránka o [důkazech](topic:proofs-and-measurements).
 
 Komponenty se počítají pomocí struktury disjunktních množin [@union]. Šest záznamů se dá zkontrolovat ručně.
 '''
@@ -180,14 +180,14 @@ title = { en = "What the person can break", cs = "Co může přerušit sám člo
 en = '''
 The verifier in this example requires name, date of birth, identification number and address. In the initial graph all six records form one component with eight attributes, and the requirement is met.
 
-[tab:graph] applies changes one at a time. A separate telephone number for each service cuts off only the employer. Separate e-mail addresses split the graph into three components. The clinic and the loyalty programme then give name, date and number, the shop and the operator give the address, and no component has all four. Withholding the address has the same effect.
+[tab:graph] applies changes one at a time. An identifier made separate for each service is no longer counted among the attributes. A separate telephone number for each service cuts off only the employer. Separate e-mail addresses split the graph into three components. The clinic and the loyalty programme then give name, date and number, the shop and the operator give the address, and no component has all four. Withholding the address has the same effect.
 
 The last two rows show how weak this protection is. Suppose a seventh record leaks, containing name, date of birth and address. It joins the separated parts at once, even though no e-mail address is shared. The same happens without a new leak if the name is so rare that it serves as a key by itself. The person's measures raise the adversary's cost by one suitable record. They also come too late for data that have already leaked, and a date of birth or an identification number cannot be changed like a password.
 '''
 cs = '''
 Ověřovatel v tomto příkladu žádá jméno, datum narození, identifikační číslo a adresu. Ve výchozím grafu tvoří všech šest záznamů jednu komponentu s osmi údaji a požadavek je splněn.
 
-[tab:graph] zkouší změny po jedné. Zvláštní telefonní číslo pro každou službu odřízne jen zaměstnavatele. Zvláštní e-mailové adresy rozdělí graf na tři komponenty. Klinika a věrnostní program pak dají jméno, datum a číslo, obchod a operátor adresu a všechny čtyři údaje nemá žádná komponenta. Stejně působí, když člověk adresu neuvede.
+[tab:graph] zkouší změny po jedné. Údaj, který je pro každou službu zvláštní, se mezi údaje už nepočítá. Zvláštní telefonní číslo pro každou službu odřízne jen zaměstnavatele. Zvláštní e-mailové adresy rozdělí graf na tři komponenty. Klinika a věrnostní program pak dají jméno, datum a číslo, obchod a operátor adresu a všechny čtyři údaje nemá žádná komponenta. Stejně působí, když člověk adresu neuvede.
 
 Poslední dva řádky ukazují, jak slabá tato ochrana je. Dejme tomu, že unikne sedmý záznam se jménem, datem narození a adresou. Oddělené části okamžitě spojí, i když e-mailová adresa společná není. Totéž nastane bez nového úniku, je-li jméno tak vzácné, že samo slouží jako klíč. Opatření člověka zvýší protivníkovi náklady o jeden vhodný záznam. Na data, která už unikla, přicházejí pozdě a datum narození ani identifikační číslo se nedají změnit jako heslo.
 '''
@@ -311,12 +311,12 @@ cs = '''
 en = '''
 The paper describes assembly as a property of a graph with invented records. It does not say where data are obtained, how documents are forged or how a particular verifier is passed. Applying the first model to a real person requires that person's mandate, and the result is itself a sensitive record that should be deleted after use.
 
-The status is *research*. weapon does not collect leaked data, resolve people, score a person's exposure or verify identity. Its only join concerns a radio and a network observation of devices. A [neighbouring server](topic:mcp-federation) can offer general graph algorithms, and these are not a fraud detection system. The tables were computed for this paper outside weapon and can be recomputed from the attribute lists in [tab:model].
+The status is *research*. weapon does not collect leaked data, resolve people, score a person's exposure or verify identity. What it joins are devices: hosts of a scan that answered alike and, in a function not yet in use, a radio and a network observation. A [neighbouring library](topic:mcp-federation) offers general graph algorithms, and these are not a fraud detection system. The tables were computed for this paper outside weapon and can be recomputed from the attribute lists in [tab:model].
 '''
 cs = '''
 Text popisuje skládání jako vlastnost grafu s vymyšlenými záznamy. Neuvádí, kde se data získávají, jak se padělají doklady ani jak projít u konkrétního ověřovatele. Použít první model na skutečného člověka vyžaduje jeho pověření a výsledek je sám citlivým záznamem, který se má po použití smazat.
 
-Stav je *výzkum*. weapon nesbírá uniklá data, neslučuje záznamy o lidech, nehodnotí expozici člověka a neověřuje totožnost. Jeho jediné spojení se týká rádiového a síťového pozorování zařízení. [Sousední server](topic:mcp-federation) může nabídnout obecné grafové algoritmy, ty ale nejsou systémem k odhalování podvodů. Tabulky byly pro tento text spočteny mimo weapon a dají se přepočítat ze seznamů údajů v [tab:model].
+Stav je *výzkum*. weapon nesbírá uniklá data, neslučuje záznamy o lidech, nehodnotí expozici člověka a neověřuje totožnost. Spojuje jen zařízení: hostitele ze skenu, kteří odpověděli stejně, a ve funkci, která se zatím nepoužívá, rádiové a síťové pozorování. Obecné grafové algoritmy nabízí [sousední knihovna](topic:mcp-federation), ty ale nejsou systémem k odhalování podvodů. Tabulky byly pro tento text spočteny mimo weapon a dají se přepočítat ze seznamů údajů v [tab:model].
 '''
 
 [outcome]

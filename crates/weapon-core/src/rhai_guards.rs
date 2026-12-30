@@ -1,0 +1,455 @@
+//! Functions of Rhai that weapon puts its own in place of, because no bound reached into them.
+//!
+//! Rhai measures a value when a call has given it back. That is too late for a call that makes a
+//! large one from small ones: `replace` asked for a terabyte in one go, and the memory of the server
+//! was gone before anything was measured. The same holds for a call that asks a function of the
+//! script about each entry and gathers what it says, or lets it change the entry through `this`.
+//! These here know the size first, or measure after each entry.
+//!
+//! `no_function_of_rhai_is_unjudged` in `rhai_engine.rs` holds a list of all the others.
+
+use rhai::{Array, Blob, Dynamic, Engine, EvalAltResult, FnPtr, ImmutableString, Map};
+use rhai::{NativeCallContext as Context, Position};
+
+type Fallible<T> = Result<T, Box<EvalAltResult>>;
+type List<'a> = &'a mut Array;
+
+/// What a value holds, with everything inside it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Held {
+    text: usize,
+    /// Entries of lists, and bytes of blobs.
+    items: usize,
+    fields: usize,
+}
+
+impl Held {
+    fn of(value: &Dynamic) -> Self {
+        let mut all = Self::default();
+        if let Some(text) = value.read_lock::<ImmutableString>() {
+            all.text = text.len();
+        } else if let Some(list) = value.read_lock::<Array>() {
+            all.items = list.len();
+            list.iter().for_each(|v| all.add(Self::of(v)));
+        } else if let Some(map) = value.read_lock::<Map>() {
+            all.fields = map.len();
+            for (name, v) in map.iter() {
+                all.text += name.len();
+                all.add(Self::of(v));
+            }
+        } else if let Some(bytes) = value.read_lock::<Blob>() {
+            all.items = bytes.len();
+        }
+        all
+    }
+
+    fn add(&mut self, more: Self) {
+        self.text = self.text.saturating_add(more.text);
+        self.items = self.items.saturating_add(more.items);
+        self.fields = self.fields.saturating_add(more.fields);
+    }
+
+    fn times(self, n: usize) -> Self {
+        Self {
+            text: self.text.saturating_mul(n),
+            items: self.items.saturating_mul(n),
+            fields: self.fields.saturating_mul(n),
+        }
+    }
+
+    /// What `self` has more than `before`.
+    fn over(self, before: Self) -> Self {
+        Self {
+            text: self.text.saturating_sub(before.text),
+            items: self.items.saturating_sub(before.items),
+            fields: self.fields.saturating_sub(before.fields),
+        }
+    }
+
+    fn within(self, engine: &Engine) -> Fallible<()> {
+        let fits = self.text <= engine.max_string_size()
+            && self.items <= engine.max_array_size()
+            && self.fields <= engine.max_map_size();
+        fits.then_some(()).ok_or_else(too_large)
+    }
+}
+
+fn too_large() -> Box<EvalAltResult> {
+    EvalAltResult::ErrorDataTooLarge("Size of a value".into(), Position::NONE).into()
+}
+
+fn within(text: usize, ctx: &Context) -> Fallible<()> {
+    let text = Held {
+        text,
+        ..Held::default()
+    };
+    text.within(ctx.engine())
+}
+
+fn number(n: usize) -> Dynamic {
+    i64::try_from(n).unwrap_or(i64::MAX).into()
+}
+
+fn says(answer: Dynamic) -> bool {
+    answer.as_bool().unwrap_or(false)
+}
+
+/// Asks a function of the script about one entry after another, and keeps count of what that made.
+struct Asking<'a> {
+    name: &'static str,
+    ctx: &'a Context<'a>,
+    asked: &'a FnPtr,
+    made: Held,
+}
+
+impl<'a> Asking<'a> {
+    fn new(name: &'static str, ctx: &'a Context<'a>, asked: &'a FnPtr) -> Self {
+        let made = Held::default();
+        Self {
+            name,
+            ctx,
+            asked,
+            made,
+        }
+    }
+
+    /// The entry is `this`, or the argument at `place` where the function takes one more.
+    fn ask<const N: usize, const E: usize>(
+        &mut self,
+        entry: &mut Dynamic,
+        args: [Dynamic; N],
+        extras: [Dynamic; E],
+        place: Option<usize>,
+    ) -> Fallible<Dynamic> {
+        let before = Held::of(entry);
+        let (ctx, this) = (self.ctx, Some(&mut *entry));
+        let call = self.asked;
+        let said = call.call_raw_with_extra_args(self.name, ctx, this, args, extras, place)?;
+        self.count(Held::of(entry).over(before))?;
+        Ok(said)
+    }
+
+    fn at(&mut self, entry: &mut Dynamic, index: usize) -> Fallible<Dynamic> {
+        self.ask(entry, [], [number(index)], Some(0))
+    }
+
+    fn field(&mut self, name: &str, value: &mut Dynamic) -> Fallible<Dynamic> {
+        self.ask(value, [name.into()], [], Some(1))
+    }
+
+    fn count(&mut self, more: Held) -> Fallible<()> {
+        self.made.add(more);
+        self.made.within(self.ctx.engine())
+    }
+
+    /// Count a value that is kept as an entry of the answer.
+    fn keep(&mut self, value: Dynamic) -> Fallible<Dynamic> {
+        self.count(Held::of(&value))?;
+        Ok(value)
+    }
+}
+
+/// Where a search starts: a negative place counts from the end.
+fn from(len: usize, start: i64) -> usize {
+    let far = usize::try_from(start.unsigned_abs()).unwrap_or(usize::MAX);
+    match start < 0 {
+        true => len.saturating_sub(far),
+        false => far.min(len),
+    }
+}
+
+/// The first entry about which the function says yes.
+fn first(
+    name: &'static str,
+    ctx: &Context,
+    list: &mut Array,
+    asked: &FnPtr,
+    start: i64,
+) -> Fallible<Option<usize>> {
+    let (mut asking, start) = (Asking::new(name, ctx, asked), from(list.len(), start));
+    for (i, entry) in list.iter_mut().enumerate().skip(start) {
+        if says(asking.at(entry, i)?) {
+            return Ok(Some(i));
+        }
+    }
+    Ok(None)
+}
+
+fn index_of(ctx: &Context, mut list: Array, asked: &FnPtr, start: i64) -> Fallible<i64> {
+    let found = first("index_of", ctx, &mut list, asked, start)?;
+    Ok(found.map_or(-1, |i| i as i64))
+}
+
+fn find(ctx: &Context, mut list: Array, asked: &FnPtr, start: i64) -> Fallible<Dynamic> {
+    let found = first("find", ctx, &mut list, asked, start)?;
+    Ok(found.map_or(Dynamic::UNIT, |i| list.swap_remove(i)))
+}
+
+fn find_map(ctx: &Context, mut list: Array, asked: &FnPtr, start: i64) -> Fallible<Dynamic> {
+    let mut asking = Asking::new("find_map", ctx, asked);
+    let start = from(list.len(), start);
+    for (i, entry) in list.iter_mut().enumerate().skip(start) {
+        let said = asking.at(entry, i)?;
+        if !said.is_unit() {
+            return Ok(said);
+        }
+    }
+    Ok(Dynamic::UNIT)
+}
+
+/// The place of a text in a list. Rhai takes the text for the name of a function first.
+fn index_of_text(ctx: &Context, list: Array, text: &str, start: i64) -> Fallible<i64> {
+    if let Ok(asked) = named(text) {
+        match index_of(ctx, list.clone(), &asked, start) {
+            Err(why) if unknown(&why, text) => {}
+            told => return told,
+        }
+    }
+    let start = from(list.len(), start);
+    let mut entries = list.into_iter().enumerate().skip(start);
+    let found = entries.find(|(_, entry)| {
+        entry
+            .read_lock::<ImmutableString>()
+            .is_some_and(|held| *held == text)
+    });
+    Ok(found.map_or(-1, |(i, _)| i as i64))
+}
+
+fn named(function: &str) -> Fallible<FnPtr> {
+    FnPtr::new(function)
+}
+
+/// Whether there is no function of this name.
+fn unknown(why: &EvalAltResult, name: &str) -> bool {
+    matches!(why.unwrap_inner(), EvalAltResult::ErrorFunctionNotFound(told, _) if told.starts_with(name))
+}
+
+fn all(ctx: &Context, mut list: Array, asked: &FnPtr) -> Fallible<bool> {
+    let mut asking = Asking::new("all", ctx, asked);
+    for (i, entry) in list.iter_mut().enumerate() {
+        if !says(asking.at(entry, i)?) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// What the function makes of one entry and what it made of those before.
+fn reduce(
+    name: &'static str,
+    ctx: &Context,
+    list: Array,
+    back: bool,
+    asked: &FnPtr,
+    initial: Dynamic,
+) -> Fallible<Dynamic> {
+    let (mut asking, mut made) = (Asking::new(name, ctx, asked), initial);
+    let mut entries: Vec<_> = list.into_iter().enumerate().collect();
+    if back {
+        entries.reverse();
+    }
+    for (i, mut entry) in entries {
+        made = asking.ask(&mut entry, [made], [number(i)], Some(1))?;
+    }
+    Ok(made)
+}
+
+/// The entries about which the function says yes, and the others.
+fn part(name: &'static str, ctx: &Context, list: Array, asked: &FnPtr) -> Fallible<(Array, Array)> {
+    let (mut asking, mut yes, mut no) = (Asking::new(name, ctx, asked), Array::new(), Array::new());
+    for (i, mut entry) in list.into_iter().enumerate() {
+        match says(asking.at(&mut entry, i)?) {
+            true => yes.push(entry),
+            false => no.push(entry),
+        }
+    }
+    Ok((yes, no))
+}
+
+fn part_map(name: &'static str, ctx: &Context, map: Map, asked: &FnPtr) -> Fallible<(Map, Map)> {
+    let (mut asking, mut yes, mut no) = (Asking::new(name, ctx, asked), Map::new(), Map::new());
+    for (key, mut value) in map {
+        match says(asking.field(&key, &mut value)?) {
+            true => yes.insert(key, value),
+            false => no.insert(key, value),
+        };
+    }
+    Ok((yes, no))
+}
+
+/// Rhai's own never ends when there is nothing to pad with.
+fn pad(ctx: &Context, text: &mut ImmutableString, len: i64, with: &str) -> Fallible<()> {
+    let wanted = usize::try_from(len).unwrap_or(0);
+    within(wanted, ctx)?;
+    let missing = wanted.saturating_sub(text.chars().count());
+    *text += with.chars().cycle().take(missing).collect::<String>();
+    within(text.len(), ctx)
+}
+
+fn replace(ctx: &Context, text: &mut ImmutableString, old: &str, new: &str) -> Fallible<()> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    let found = text.matches(old).count();
+    let kept = text.len() - found * old.len();
+    within(kept.saturating_add(found.saturating_mul(new.len())), ctx)?;
+    *text = text.replace(old, new).into();
+    Ok(())
+}
+
+/// Put weapon's own in place of the functions that no bound reaches into. One that Rhai lets a
+/// script call on a constant takes a copy of the list, because a function that may change it is
+/// refused there. One that takes entries out works on a copy as well, so a list is whole when the
+/// function of the script fails.
+pub(crate) fn guard(engine: &mut Engine) {
+    text(engine);
+    lists(engine);
+    maps(engine);
+}
+
+fn text(engine: &mut Engine) {
+    type Text<'a> = &'a mut ImmutableString;
+    engine.register_fn("pad", |c: Context, t: Text, n: i64, with: &str| {
+        pad(&c, t, n, with)
+    });
+    engine.register_fn("replace", |c: Context, t: Text, old: &str, new: &str| {
+        replace(&c, t, old, new)
+    });
+    engine.register_fn("replace", |c: Context, t: Text, old: &str, new: char| {
+        replace(&c, t, old, new.encode_utf8(&mut [0; 4]))
+    });
+    engine.register_fn("replace", |c: Context, t: Text, old: char, new: &str| {
+        replace(&c, t, old.encode_utf8(&mut [0; 4]), new)
+    });
+    engine.register_fn("replace", |c: Context, t: Text, old: char, new: char| {
+        let (mut from, mut to) = ([0; 4], [0; 4]);
+        replace(&c, t, old.encode_utf8(&mut from), new.encode_utf8(&mut to))
+    });
+}
+
+/// The functions that take one of the script as a pointer, as in `a.map(|x| x)`, and by its name as
+/// well, as in `a.map("f")`. Rhai calls the second old, and it has it still.
+macro_rules! asking {
+    ($engine:ident, $pointer:ty, $function:expr) => {
+        $engine.register_fn("map", |c: Context, mut l: Array, f: $pointer| {
+            let f = $function(f)?;
+            let mut asking = Asking::new("map", &c, &f);
+            let entries = l.iter_mut().enumerate();
+            let made = entries.map(|(i, entry)| {
+                let made = asking.at(entry, i)?;
+                asking.keep(made)
+            });
+            made.collect::<Fallible<Array>>()
+        });
+        $engine.register_fn("filter", |c: Context, l: Array, f: $pointer| {
+            part("filter", &c, l, &$function(f)?).map(|(yes, _)| yes)
+        });
+        $engine.register_fn("drain", |c: Context, l: List, f: $pointer| {
+            let (yes, no) = part("drain", &c, l.clone(), &$function(f)?)?;
+            *l = no;
+            Fallible::Ok(yes)
+        });
+        $engine.register_fn("retain", |c: Context, l: List, f: $pointer| {
+            let (yes, no) = part("retain", &c, l.clone(), &$function(f)?)?;
+            *l = yes;
+            Fallible::Ok(no)
+        });
+        $engine.register_fn("some", |c: Context, mut l: Array, f: $pointer| {
+            first("some", &c, &mut l, &$function(f)?, 0).map(|found| found.is_some())
+        });
+        $engine.register_fn("all", |c: Context, l: Array, f: $pointer| {
+            all(&c, l, &$function(f)?)
+        });
+        $engine.register_fn("reduce", |c: Context, l: Array, f: $pointer| {
+            reduce("reduce", &c, l, false, &$function(f)?, Dynamic::UNIT)
+        });
+        $engine.register_fn("reduce", |c: Context, l: Array, f: $pointer, v: Dynamic| {
+            reduce("reduce", &c, l, false, &$function(f)?, v)
+        });
+        $engine.register_fn("reduce_rev", |c: Context, l: Array, f: $pointer| {
+            reduce("reduce_rev", &c, l, true, &$function(f)?, Dynamic::UNIT)
+        });
+        $engine.register_fn(
+            "reduce_rev",
+            |c: Context, l: Array, f: $pointer, v: Dynamic| {
+                reduce("reduce_rev", &c, l, true, &$function(f)?, v)
+            },
+        );
+    };
+}
+
+fn lists(engine: &mut Engine) {
+    // The sum that Rhai's own compares with the bound went round past the largest number.
+    engine.register_fn("pad", |c: Context, l: List, n: i64, with: Dynamic| {
+        let wanted = usize::try_from(n).unwrap_or(0);
+        let missing = wanted.saturating_sub(l.len());
+        let mut all = Held::of(&with);
+        all.items = all.items.saturating_add(1);
+        all.times(missing).within(c.engine())?;
+        l.extend(std::iter::repeat_n(with, missing));
+        Fallible::Ok(())
+    });
+    engine.register_fn("zip", |c: Context, l: Array, other: Array, f: FnPtr| {
+        let mut asking = Asking::new("zip", &c, &f);
+        let pairs = l.into_iter().zip(other).enumerate();
+        let made = pairs.map(|(i, (a, b))| {
+            let made = f.call_raw_with_extra_args("zip", &c, None, [a, b], [number(i)], None)?;
+            asking.keep(made)
+        });
+        made.collect::<Fallible<Array>>()
+    });
+    engine.register_fn("for_each", |c: Context, l: List, f: FnPtr| {
+        let mut asking = Asking::new("for_each", &c, &f);
+        let mut entries = l.iter_mut().enumerate();
+        entries.try_for_each(|(i, entry)| asking.ask(entry, [], [number(i)], None).map(drop))
+    });
+    engine.register_fn("index_of", |c: Context, l: Array, f: FnPtr| {
+        index_of(&c, l, &f, 0)
+    });
+    engine.register_fn("index_of", |c: Context, l: Array, f: FnPtr, start: i64| {
+        index_of(&c, l, &f, start)
+    });
+    engine.register_fn("index_of", |c: Context, l: Array, text: &str| {
+        index_of_text(&c, l, text, 0)
+    });
+    engine.register_fn(
+        "index_of",
+        |c: Context, l: Array, text: &str, start: i64| index_of_text(&c, l, text, start),
+    );
+    engine.register_fn("find", |c: Context, l: Array, f: FnPtr| find(&c, l, &f, 0));
+    engine.register_fn("find", |c: Context, l: Array, f: FnPtr, start: i64| {
+        find(&c, l, &f, start)
+    });
+    engine.register_fn("find_map", |c: Context, l: Array, f: FnPtr| {
+        find_map(&c, l, &f, 0)
+    });
+    engine.register_fn("find_map", |c: Context, l: Array, f: FnPtr, start: i64| {
+        find_map(&c, l, &f, start)
+    });
+    asking!(engine, FnPtr, Fallible::Ok);
+    asking!(engine, &str, named);
+}
+
+fn maps(engine: &mut Engine) {
+    engine.register_fn("map", |c: Context, m: Map, f: FnPtr| {
+        let mut asking = Asking::new("map", &c, &f);
+        let made = m.into_iter().map(|(name, mut value)| {
+            let made = asking.field(&name, &mut value)?;
+            Ok((name, asking.keep(made)?))
+        });
+        made.collect::<Fallible<Map>>()
+    });
+    engine.register_fn("filter", |c: Context, m: Map, f: FnPtr| {
+        part_map("filter", &c, m, &f).map(|(yes, _)| yes)
+    });
+    engine.register_fn("drain", |c: Context, m: &mut Map, f: FnPtr| {
+        let (yes, no) = part_map("drain", &c, m.clone(), &f)?;
+        *m = no;
+        Fallible::Ok(yes)
+    });
+    engine.register_fn("retain", |c: Context, m: &mut Map, f: FnPtr| {
+        let (yes, no) = part_map("retain", &c, m.clone(), &f)?;
+        *m = yes;
+        Fallible::Ok(no)
+    });
+}

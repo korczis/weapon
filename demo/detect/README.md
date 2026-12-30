@@ -11,12 +11,13 @@ Files:
   process named `weapon`, `node`, `python3` or `sh`. It does not look at what is
   started, so expect false alarms: in
   [our measurement](../../docs/experiments/parent-process/README.md) these names
-  matched all 5 starts through weapon and also 5 of the 10 others.
+  matched all 5 starts through weapon and also 5 of the 10 others. The measurement compared the names; the
+  probe itself has not been run, and on Linux it may miss what weapon's servers start.
 - `auditd.rules` — Linux `auditd` rules: watch execution of the dev tool-chain
   and reads of credential/canary paths.
 - `sysmon-weapon.xml` — a Windows Sysmon config fragment for the same
   parent rule and for network connections of `weapon.exe`. It does not see a port
-  being opened.
+  being opened. weapon itself needs a Unix system today, so this is a pattern for a similar broker.
 - `audit-alert.rhai` — a weapon Rhai pipeline that logs the size of the capability
   surface as a baseline. It does not read the audit log yet; alerting on `exec` and
   `rhai.sh` lines there is the next step (`discover` writes no line).

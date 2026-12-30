@@ -1,6 +1,7 @@
 # A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
 # contributions, its evidence, five section roles, numbered floats and cited work.
 
+modelled = true
 category = "white"
 audience = "assurance"
 capabilities = []

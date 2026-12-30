@@ -128,7 +128,7 @@ The recipe under test prints the name of the process that started `just` and the
 
 1. **Hold constant.** The recipe, the folder, the user, the machine and the version of `just` stay the same in every condition.
 2. **Vary the caller.** Ordinary callers are two shells, `make`, a shell script in the role of a hook, and a `node` program that starts `just` directly or through a shell. Callers through [weapon](topic:command-line) are its command line, a [pipeline](topic:rhai-pipelines), the [MCP server](topic:mcp-server) and the HTTP server.
-3. **Vary the terminal separately.** Where a caller can run both with and without a terminal, it is tested both ways. This keeps the terminal from being mistaken for the caller.
+3. **Vary the terminal separately.** Where the table has both rows, a caller is tested with and without a terminal. This keeps the terminal from being mistaken for the caller. The two servers were started only in the background. A server started from a terminal would keep that terminal, and we expect the two rules that require its absence to miss its calls.
 4. **Name the source of each rule.** The list of names is fixed in advance; it is the one in the [Linux probe](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` and `sh`. The other two rules require the absence of a terminal, alone or together with the list. We added them after seeing what the list reported, so they are exploratory and need a fresh trial.
 5. **Record everything.** Conditions that contradict the expectation stay in the table.
 
@@ -139,7 +139,7 @@ Zkoušený recept vypíše jméno procesu, který spustil `just`, a terminál, k
 
 1. **Co zůstává.** Recept, složka, uživatel, stroj i verze `just` jsou ve všech podmínkách stejné.
 2. **Mění se volající.** Běžnými volajícími jsou dva shelly, `make`, skript pro shell v roli háčku a program v `node`, který `just` spouští přímo nebo přes shell. Přes [weapon](topic:command-line) volá jeho příkazová řádka, [pipeline](topic:rhai-pipelines), [server MCP](topic:mcp-server) a server HTTP.
-3. **Terminál se mění zvlášť.** Kde volající může běžet s terminálem i bez něj, zkouší se obojí. Terminál se pak nesplete s volajícím.
+3. **Terminál se mění zvlášť.** Kde má tabulka oba řádky, zkouší se volající s terminálem i bez něj. Terminál se pak nesplete s volajícím. Oba servery jsme spouštěli jen na pozadí. Server spuštěný z terminálu by si ho ponechal a čekáme, že obě pravidla, která vyžadují, aby terminál chyběl, by jeho volání přehlédla.
 4. **U každého pravidla se uvede původ.** Seznam jmen je daný předem, je převzatý ze [sondy pro Linux](src:demo/detect/weapon-lotl.bt): `weapon`, `node`, `python3` a `sh`. Další dvě pravidla vyžadují, aby chyběl terminál, buď samostatně, nebo spolu se seznamem. Přidali jsme je, až když bylo vidět, co seznam ohlásil, takže jsou průzkumná a potřebují novou zkoušku.
 5. **Zapíše se všechno.** Podmínky, které odporují očekávání, v tabulce zůstávají.
 
@@ -292,14 +292,14 @@ cs = '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon makes the calls and writes them to its [audit log](topic:audit-log). It does not observe processes, compare callers or raise alerts. The [demonstration script](src:demo/e2e.sh) in the repository covers the calls and the log; the paired experiment and the detection step described here are not part of it yet.
+weapon makes the calls and writes them to its [audit log](topic:audit-log). It does not observe processes, compare callers or raise alerts; the defenders and their sensors do. The [demonstration script](src:demo/e2e.sh) in the repository covers the calls and the log; the paired experiment and the detection step described here are not part of it yet.
 
-The exercise ends with an observation. It does not stop an action, contain a machine or collect evidence. Refused calls now leave a line in the log (finding F5 of the working paper, since closed), but malformed requests and anything started outside weapon do not, so the log cannot serve as a complete list of what the attacking half tried. The recipe under test only prints text. A run with recipes that change anything belongs in a lab, with the consent of its owner.
+The exercise ends with an observation. It does not stop an action, contain a machine or collect evidence. Refused calls now [leave a line in the log](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (finding F5 of the working paper, since closed), but most malformed requests and anything started outside weapon do not, and a flood of requests refused at the HTTP door [is only counted](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out) once there are more than 60 a minute, so the log cannot serve as a complete list of what the attacking half tried. The recipe under test only prints text. A run with recipes that change anything belongs in a lab, with the consent of its owner.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon volání provádí a zapisuje je do [auditního logu](topic:audit-log). Procesy nesleduje, volající neporovnává a poplachy nevydává. [Ukázkový skript](src:demo/e2e.sh) v repozitáři pokrývá volání a log. Párový pokus ani krok detekce, které tu popisujeme, jeho součástí zatím nejsou.
+weapon volání provádí a zapisuje je do [auditního logu](topic:audit-log). Procesy nesleduje, volající neporovnává a poplachy nevydává, to dělají obránci a jejich senzory. [Ukázkový skript](src:demo/e2e.sh) v repozitáři pokrývá volání a log. Párový pokus ani krok detekce, které tu popisujeme, jeho součástí zatím nejsou.
 
-Cvičení končí pozorováním. Nezastaví akci, neizoluje stroj a nesbírá důkazy. Odmítnutá volání dnes po sobě v logu řádek nechají (nález F5 pracovního článku je uzavřený), chybně zadané žádosti a cokoli spuštěného mimo weapon ale ne, takže log nemůže sloužit jako úplný seznam toho, co útočná polovina zkusila. Zkoušený recept jen vypisuje text. Běh s recepty, které něco mění, patří do laboratoře a potřebuje souhlas jejího majitele.
+Cvičení končí pozorováním. Nezastaví akci, neizoluje stroj a nesbírá důkazy. Odmítnutá volání dnes po sobě [v logu řádek nechají](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) (nález F5 pracovního článku je uzavřený), většina chybně zadaných žádostí a cokoli spuštěného mimo weapon ale ne a záplava žádostí odmítnutých u dveří HTTP se nad 60 za minutu [jen počítá](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out), takže log nemůže sloužit jako úplný seznam toho, co útočná polovina zkusila. Zkoušený recept jen vypisuje text. Běh s recepty, které něco mění, patří do laboratoře a potřebuje souhlas jejího majitele.
 '''
 
 [outcome]

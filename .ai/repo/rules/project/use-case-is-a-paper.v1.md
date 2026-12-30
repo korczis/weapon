@@ -26,7 +26,8 @@ of them told engagements in the past tense without a single source.
 - **Evidence is named.** A constructed example is called constructed and its arithmetic is
   computed. A claim about weapon links the source, the test or the theorem that carries it.
 - **A measurement can be repeated.** Its script lives in `docs/experiments/<name>/`, compares its
-  result with the published one and runs in CI (`scripts/experiments.sh`).
+  result with the published one and runs in CI (`scripts/experiments.sh`). Every script there runs but one
+  named `*.shared.mjs`, a module that another experiment takes.
 - **A calculated example holds its numbers.** Its script lists them in `numbers.json`, and
   `scripts/gates/numbers.mjs` accepts them in that paper alone. A number that is neither calculated,
   measured nor cited is refused.
@@ -59,10 +60,11 @@ just experiments
 
 ```json
 {
-  "gates": ["site", "site-browser", "experiments", "coverage"],
+  "gates": ["site", "site-browser", "experiments", "gates-tested", "coverage"],
   "tests": [
     "crates/weapon-site/tests/site.rs",
     "tests/site-suite.mjs",
+    "tests/gates.test.mjs",
     "scripts/experiments.sh"
   ]
 }

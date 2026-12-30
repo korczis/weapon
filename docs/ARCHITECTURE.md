@@ -24,7 +24,7 @@ flowchart TB
 ## Two registries and a list of programs
 
 **Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
-scripts and Rhai modules; a native plugin loads only from a folder the operator names outside the tree
+scripts and Rhai pipelines; a native plugin loads only from a folder the operator names outside the tree
 ([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
@@ -36,8 +36,10 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). It is reached from the command line only, with
-`weapon arsenal`, and tells its events while the program runs ([`arsenal.md`](arsenal.md)).
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). Its passive programs are reached from
+the command line only, with `weapon arsenal`, which tells the events while the program runs
+([`arsenal.md`](arsenal.md)). An active one is also a scanner, `local:nmap`, on every surface, and
+`local:flow` joins scanners in a line ([`flows.md`](flows.md)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
@@ -92,11 +94,15 @@ one](federation.md) is configuration.
 
 ## What stands between a request and its effect
 
-1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and `weapon mcp`,
+1. **The door.** A request that names a foreign web page as its origin is refused, and every HTTP
+   request other than GET or HEAD needs the local token (ADR
+   [0004](adr/0004-local-token-and-elevated-mode.md)). A GET without `Origin` is answered, and only reads. The command line and `weapon mcp`,
    which speaks over stdio, have no door: whoever starts them is already your user.
 2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
-   run. A script that may run ends at the bounds of `[script]`, and when its caller goes away.
+   run. An operation that runs and shows a neighbour or the engagement needs the first two. A script that
+   may run ends at the bounds of `[script]`, and when its caller goes away; a scan whose caller is gone is
+   not started. A recipe, whose arguments `just` puts into a shell, gets plain words only, unless exec mode
+   is on and its token shown.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
    never one that may reach the network.
 4. **The engagement.** `scan` and the active programs of the arsenal run only inside the operator's
@@ -109,12 +115,15 @@ of yours that touches a network is not checked against it.** weapon starts it li
 what it reaches is your responsibility.
 
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
-(`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
-a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
-cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of
-them, and put to their Rust code, so a constant or a comparison that changes on one side fails. A model
-that shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
+(`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
+addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`Flow`), the bounds on
+reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
+an operation needs (`Tools`), the cap on a correlation's score
+(`Correlation`), the difference of two scans (`Findings`) and a follow that goes on after a lost
+connection (`Follow`). The proofs are about the models. The cases of
+[`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
+put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
+shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
 also runs the Rust code against plain sets of addresses. What no case touches is compared by a reader.
 
 ## From a sentence to its test
@@ -148,7 +157,8 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - A surface for joining a radio observation with a network one. The function exists in
   [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
   calls it.
-- Typed boxes joined by wires in a visual editor, and the arsenal on HTTP, MCP and Rhai.
+- Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
+  and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).

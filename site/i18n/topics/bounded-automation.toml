@@ -13,17 +13,17 @@ Automatizace selhává jinak než člověk: ne tím, že přestane, ale tím, ž
 [[sections]]
 id = "depth"
 title = { en = "Depth", cs = "Hloubka" }
-formula = "length(chain) ≤ maxDepth + 1,     firings(one event) ≤ Σ kᵈ  for d = 0 … maxDepth"
+formula = "length(chain) ≤ maxDepth + 1,     firings(one event) ≤ Σ kᵈ  for d = 0 … maxDepth, one handler per event"
 [sections.text]
 en = '''
-An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. Events deeper than the bound, 4 by default, [are refused](test:weapon-core/guard::tests::depth_is_bounded). Every chain of causes therefore [ends after five events](test:proofs/chain_bounded); the theorem is called `chain_bounded`.
+An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. The events of a job that a reaction started count as one deeper as well, as far as weapon knows that it started it. Events deeper than the bound, 4 by default, [are refused](test:weapon-core/guard::tests::depth_is_bounded). Every chain whose links weapon knows therefore [ends after five events](test:proofs/chain_bounded); the theorem is called `chain_bounded`.
 
-A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. The lab calculates the sum: at the permitted 20 events per firing, depth 4 alone would allow 168,421 firings from one event. The depth bound makes the process finite, and something else has to make it small.
+A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. The lab calculates the sum: at the permitted 20 events per firing and one handler for each event, depth 4 alone would allow 168,421 firings from one event. More handlers multiply it. The depth bound makes the process finite, and something else has to make it small.
 '''
 cs = '''
-Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. Události hlubší než mez, ve výchozím stavu 4, [se odmítnou](test:weapon-core/guard::tests::depth_is_bounded). Každý řetězec příčin proto [skončí po pěti událostech](test:proofs/chain_bounded), věta se jmenuje `chain_bounded`.
+Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. O jedna hlouběji se počítají i události úlohy, kterou spustila reakce, pokud weapon ví, že ji spustila. Události hlubší než mez, ve výchozím stavu 4, [se odmítnou](test:weapon-core/guard::tests::depth_is_bounded). Každý řetězec, jehož články weapon zná, proto [skončí po pěti událostech](test:proofs/chain_bounded), věta se jmenuje `chain_bounded`.
 
-Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Laboratoř součet počítá: při povolených 20 událostech na spuštění by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Mez hloubky dělá proces konečným, malým ho musí udělat něco jiného.
+Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Laboratoř součet počítá: při povolených 20 událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Víc obsluh počet znásobí. Mez hloubky dělá proces konečným, malým ho musí udělat něco jiného.
 '''
 [[sections]]
 id = "rate"
@@ -45,12 +45,12 @@ id = "work"
 title = { en = "Work per firing", cs = "Práce na jedno spuštění" }
 [sections.text]
 en = '''
-A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so [an empty loop ends as well](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline); the scripting language is built for such limits [@rhai-safety].
+A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so [an empty loop ends as well, and so does a handler that sleeps](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline); the scripting language is built for such limits [@rhai-safety]. A value that grows without end [ends the handler too](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). The operator sets these bounds under `[script]` in the [configuration](src:weapon.example.toml).
 
 One thing the time limit does not interrupt is a remote call already under way. That ends by the time limit of its own [federation entry](topic:mcp-federation).
 '''
 cs = '''
-I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže [skončí i prázdná smyčka](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline). Skriptovací jazyk je na taková omezení stavěný [@rhai-safety].
+I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže [skončí i prázdná smyčka a obsluha, která spí](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline). Skriptovací jazyk je na taková omezení stavěný [@rhai-safety]. Hodnota, která roste bez konce, [ukončí obsluhu také](test:weapon-core/reactor::tests::a_failing_handler_is_reported_and_the_next_one_runs). Tyto meze nastavuje provozovatel v oddílu `[script]` [konfigurace](src:weapon.example.toml).
 
 Časový limit nepřeruší vzdálené volání, které už probíhá. To ukončí až limit příslušného [záznamu federace](topic:mcp-federation).
 '''

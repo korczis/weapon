@@ -251,6 +251,7 @@ fn two_scans_of_masscan_are_compared_and_algoglyph_groups_the_hosts() {
         cfg: &cfg,
         audit: Audit::new(server.dir.join("compare.jsonl")),
         caller: "test",
+        gone: Default::default(),
     };
     let asked = json!({ "remote": "masscan", "before": ids[0], "after": ids[1] });
     let told = desk.run("compare", asked).unwrap();
@@ -260,8 +261,8 @@ fn two_scans_of_masscan_are_compared_and_algoglyph_groups_the_hosts() {
         told["closed"],
         json!([{ "ip": "192.0.2.2", "port": 80, "proto": "tcp" }])
     );
-    // masscan itself says that neither scan sent anything.
-    assert_eq!(told["caveats"].as_array().unwrap().len(), 2, "{told}");
+    // masscan itself says that neither scan sent anything, and it tells no silent ports.
+    assert_eq!(told["caveats"].as_array().unwrap().len(), 4, "{told}");
     let hosts = told["groups"].as_array().unwrap().iter();
     let hosts: Vec<_> = hosts.map(|g| g["hosts"].clone()).collect();
     assert_eq!(

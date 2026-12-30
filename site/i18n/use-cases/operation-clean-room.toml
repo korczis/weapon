@@ -37,10 +37,10 @@ cs = "Změřený běh soupisu nad syntetickým pracovním prostorem včetně zm�
 
 [evidence]
 en = '''
-Published studies of supply chains and adversary emulation, the source code of weapon at the revision named above, two runs of its discovery on a generated synthetic workspace, before and after a correction, and one constructed numerical example. The paper reports no client engagement and no measurement of a production pipeline.
+Published studies of supply chains and adversary emulation, the source code of weapon at the revision named above, runs of its discovery on a generated synthetic workspace, before and after a correction, and one constructed numerical example. The paper reports no client engagement and no measurement of a production pipeline.
 '''
 cs = '''
-Text stojí na publikovaných studiích dodavatelských řetězců a emulace protivníka, na zdrojovém kódu weaponu v revizi uvedené výše, na dvou bězích jeho soupisu nad vygenerovaným syntetickým pracovním prostorem, před opravou a po ní a na jednom sestaveném číselném příkladu. Nepopisuje žádnou zakázku ani měření produkční pipeline.
+Text stojí na publikovaných studiích dodavatelských řetězců a emulace protivníka, na zdrojovém kódu weaponu v revizi uvedené výše, na bězích jeho soupisu nad vygenerovaným syntetickým pracovním prostorem, před opravou a po ní, a na jednom sestaveném číselném příkladu. Nepopisuje žádnou zakázku ani měření produkční pipeline.
 '''
 
 [situation]
@@ -137,25 +137,25 @@ en = '''
 [fig:cycle] shows one cycle. It is short on purpose, because the argument of the next section depends on repeating it.
 
 1. **Rules of engagement.** The owner signs which repositories, machines and accounts are in scope, which steps are allowed, who may stop the test and who is told beforehand [@nist-testing]. Production signing is excluded. A test key takes its place.
-2. **Inventory.** [Discovery](topic:read-only-discovery) reads the workspace and lists recipes, scripts and programs without running them. The list is stored with its date.
+2. **Inventory.** [Discovery](topic:read-only-discovery) reads the workspace and lists recipes, scripts and programs [without running them](test:experiments/quiet-reading). It does not read the workflow files of a CI system, Makefiles or scripts outside the folders `scripts`, `bin` and `tools`; those have to be compared separately. The list is stored with its date.
 3. **Difference.** The new list is compared with the stored one. An added capability is placed on the graph by a person, who asks one question: does a path to signing now exist that did not exist before?
 4. **Replay.** A fixed script carries out the allowed steps in a fixed order. Each step is harmless: it reads a decoy, starts a recipe that only prints a line, or asks for a scan inside the agreed range. The [pipeline](topic:rhai-pipelines) keeps the order and the [audit log](topic:audit-log) keeps the time of each call that was started.
 5. **Comparison.** The defenders export their alerts for the same window without having seen the log. Each step is then marked as reported, recorded only, or absent.
 6. **Repair.** A missing alert becomes a task with an owner. The step stays in the script, so that the repair is tested in the next cycle.
 
-Where the replay needs packets, weapon asks for a permit first. The permit is granted only for targets, ports, rate and time that lie [within the engagement file](src:crates/weapon-core/src/engagement.rs), and the containment part of that decision is [proven on a model](src:lean/Weapon/Egress.lean). A script that starts a scanner on its own does not pass this gate, so such scripts do not belong in the replay.
+Where the replay needs packets, weapon asks for a permit first. The permit is granted only for targets, ports, rate and time that lie [within the engagement file](test:weapon-core/engagement::tests::every_limit_is_asked), and the containment part of that decision is [proven on a model](test:proofs/out_of_scope_refused). A script that starts a scanner on its own [does not pass this gate](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement), so such scripts do not belong in the replay.
 '''
 cs = '''
 Jeden cyklus ukazuje [fig:cycle]. Je záměrně krátký, protože úvaha v další kapitole stojí na jeho opakování.
 
 1. **Pravidla zapojení.** Majitel podepíše, které repozitáře, stroje a účty jsou v rozsahu, které kroky jsou povolené, kdo smí test zastavit a kdo se o něm dozví předem [@nist-testing]. Produkční podepisování je vyloučené a nahrazuje ho testovací klíč.
-2. **Soupis.** [Discovery ve weaponu](topic:read-only-discovery) přečte pracovní prostor a vypíše recepty, skripty a programy, aniž by je spustila. Seznam se uloží s datem.
+2. **Soupis.** [Discovery ve weaponu](topic:read-only-discovery) přečte pracovní prostor a vypíše recepty, skripty a programy, [aniž by je spustila](test:experiments/quiet-reading). Nečte definice workflow systému CI, soubory Makefile ani skripty mimo složky `scripts`, `bin` a `tools`. Ty je třeba porovnat zvlášť. Seznam se uloží s datem.
 3. **Rozdíl.** Nový seznam se porovná s uloženým. Přidanou schopnost zanese do grafu člověk a položí si jedinou otázku: vznikla cesta k podpisu, která předtím neexistovala?
 4. **Opakování kroků.** Pevný skript provede povolené kroky v pevném pořadí. Každý z nich je neškodný: přečte návnadu, spustí recept, který jen vypíše řádek, nebo požádá o sken v dohodnutém rozsahu. Pořadí drží [pipeline](topic:rhai-pipelines) a čas každého spuštěného volání [auditní log](topic:audit-log).
 5. **Porovnání.** Obránci vyexportují svá upozornění za totéž období, aniž by log viděli. Každý krok se pak označí jako nahlášený, pouze zaznamenaný, nebo chybějící.
 6. **Náprava.** Z chybějícího upozornění se stane úkol se jménem odpovědného. Krok ve skriptu zůstává, takže nápravu ověří příští cyklus.
 
-Potřebuje-li krok pakety, weapon si nejdřív vyžádá povolení. Vydá ho jen pro cíle, porty, rychlost a čas, které leží [v mezích souboru zakázky](src:crates/weapon-core/src/engagement.rs), a část rozhodnutí, která se týká rozsahu, je [dokázaná na modelu](src:lean/Weapon/Egress.lean). Skript, který si skener spustí sám, touto kontrolou neprojde, a do opakovaných kroků proto nepatří.
+Potřebuje-li krok pakety, weapon si nejdřív vyžádá povolení. Vydá ho jen pro cíle, porty, rychlost a čas, které leží [v mezích souboru zakázky](test:weapon-core/engagement::tests::every_limit_is_asked), a část rozhodnutí, která se týká rozsahu, je [dokázaná na modelu](test:proofs/out_of_scope_refused). Skript, který si skener spustí sám, [touto kontrolou neprochází](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement), a do opakovaných kroků proto nepatří.
 '''
 [sections.figure]
 caption = { en = "One cycle of the test, from the signed rules to the repaired rule", cs = "Jeden cyklus testu od podepsaných pravidel po opravenou detekci" }
@@ -248,16 +248,16 @@ title = { en = "Measured run: what the comparison sees", cs = "Změřený běh: 
 en = '''
 The repository contains a [generator of a synthetic workspace](src:demo/gen-lab.sh). Its recipes only print what a real one would do. We ran `weapon discover` on it twice and compared the sorted identifiers; the lists were identical, with six capabilities. We then made three changes by hand and ran it again. [tab:inventory] gives the outcome.
 
-At revision a7d9c1f two of the three changes were reported. The third was not: a recipe whose parameter has a default value did not match the pattern that discovery used. For this protocol the miss was serious, because it was silent and because such recipes are common. The [rule now reads default values](src:crates/weapon-core/src/discovery.rs), and the repeated run reports all three. One corrected rule does not show that no other is wrong. The comparison of inventories should still be accompanied by a comparison of the build files themselves, which any version control system provides.
+At revision a7d9c1f two of the three changes were reported. The third was not: a recipe whose parameter has a default value did not match the pattern that discovery used. For this protocol the miss was serious, because it was silent and because such recipes are common. The [rule now reads default values](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes), and the repeated run reports all three. One corrected rule does not show that no other is wrong. The comparison of inventories should still be accompanied by a comparison of the build files themselves, which any version control system provides.
 
-The repository's own [test of the demonstration](src:demo/tests/e2e.test.sh) covers the remaining automated part on the same kind of workspace. It checks that the six capabilities are found, that a script invokes them in sequence and that the audit log contains the invocations. All of its 11 assertions passed in our run.
+The repository's own [test of the demonstration](test:scripts/demo) covers the remaining automated part on the same kind of workspace. It checks that the six capabilities are found, that a script which invokes four of them runs to its end, and that the audit log contains an invocation and the simulated production step. All of its 11 assertions passed in our run.
 '''
 cs = '''
 Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh). Jeho recepty jen vypíšou, co by udělal skutečný. Spustili jsme nad ním dvakrát `weapon discover` a porovnali seřazené identifikátory. Seznamy byly shodné a měly šest schopností. Pak jsme ručně provedli tři změny a běh zopakovali. Výsledek uvádí [tab:inventory].
 
-V revizi a7d9c1f se ukázaly dvě ze tří změn. Třetí ne: recept, jehož parametr má výchozí hodnotu, neodpovídal vzoru, podle kterého discovery hledalo. Pro tento postup to bylo závažné, protože přehlédnutí bylo tiché a takové recepty jsou běžné. [Pravidlo teď výchozí hodnoty čte](src:crates/weapon-core/src/discovery.rs) a opakovaný běh ohlásí všechny tři. Jedno opravené pravidlo ale nedokládá, že žádné jiné není chybné. Porovnání soupisů má proto dál doprovázet porovnání samotných sestavovacích souborů, které nabízí každý verzovací systém.
+V revizi a7d9c1f se ukázaly dvě ze tří změn. Třetí ne: recept, jehož parametr má výchozí hodnotu, neodpovídal vzoru, podle kterého discovery hledalo. Pro tento postup to bylo závažné, protože přehlédnutí bylo tiché a takové recepty jsou běžné. [Pravidlo teď výchozí hodnoty čte](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes) a opakovaný běh ohlásí všechny tři. Jedno opravené pravidlo ale nedokládá, že žádné jiné není chybné. Porovnání soupisů má proto dál doprovázet porovnání samotných sestavovacích souborů, které nabízí každý verzovací systém.
 
-Zbývající automatizovanou část pokrývá na stejném druhu pracovního prostoru [vlastní test ukázky](src:demo/tests/e2e.test.sh) v repozitáři. Ověřuje, že se šest schopností najde, že je skript postupně spustí a že auditní log tato spuštění obsahuje. V našem běhu prošlo všech 11 kontrol.
+Zbývající automatizovanou část pokrývá na stejném druhu pracovního prostoru [vlastní test ukázky](test:scripts/demo) v repozitáři. Ověřuje, že se šest schopností najde, že skript, který čtyři z nich spouští, doběhne do konce a že auditní log obsahuje spuštění a předstíraný produkční krok. V našem běhu prošlo všech 11 kontrol.
 '''
 [sections.table]
 caption = { en = "Three changes to a synthetic workspace and what the repeated inventory reported", cs = "Tři změny syntetického pracovního prostoru a co ohlásil opakovaný soupis" }
@@ -305,12 +305,12 @@ cs = '''
 en = '''
 The protocol is for a pipeline whose owner has signed the rules of engagement. It excludes production signing keys, customer data, services run by a third party without that party's consent, and any step that changes a release. If a cycle finds traces of a real intruder, the exercise stops, the records are preserved and the incident response plan takes over.
 
-The status of this case is *partial*. weapon provides the inventory, the replay script, the scope check for scans and the log of started calls. It does not compare inventories, draw the graph, collect alerts or calculate the interval; an analyst and other tools do. Four limits matter here. The `danger` label closes only native plugins and nmap in the arsenal until elevated mode is on, and every recipe and script is marked medium, so the replay list must be reviewed by a person. Discovery loads native plugins if the operator configures a folder of them, so none may be configured for the reading to be free of side effects. A refused command [leaves a line in the log](src:tests/lab-vectors.json), but the outcome of a started one does not. And the log names the surface a call came through, not the person.
+weapon provides the inventory, the replay script, the scope check for scans and the log of started calls. It does not compare inventories, draw the graph, collect alerts or calculate the interval; an analyst and other tools do. Four limits matter here. The `danger` label closes only native plugins and nmap in the arsenal until elevated mode is on, and every recipe and script is marked medium, so the replay list must be reviewed by a person. Discovery loads native plugins if the operator configures a folder of them, so none may be configured for the reading to be free of side effects. A refused command [leaves a line in the log](src:tests/lab-vectors.json), but the log does not say how a call ended, except for a run of the arsenal, a flow of scanners, a scan whose start went wrong or that is followed in the console, and a reaction. And the log names the surface a call came through, not the person.
 '''
 cs = '''
 Postup je určen pro pipeline, jejíž majitel podepsal pravidla zapojení. Vylučuje produkční podpisové klíče, data zákazníků, služby třetích stran bez jejich souhlasu a každý krok, který by změnil vydání. Najde-li cyklus stopy skutečného vetřelce, cvičení končí, záznamy se zajistí a nastupuje plán reakce na incident.
 
-Stav tohoto případu je *zčásti*. weapon zajišťuje soupis, skript opakovaných kroků, kontrolu rozsahu skenů a záznam spuštěných volání. Soupisy neporovnává, nekreslí graf, nesbírá upozornění ani nepočítá interval, to dělá analytik s jinými nástroji. Podstatná jsou čtyři omezení. Označení `danger` zavírá bez režimu elevated jen nativní pluginy a nmap v arzenálu a všechny recepty a skripty nesou medium, takže seznam opakovaných kroků musí projít člověk. Discovery načítá nativní pluginy, pokud provozovatel nastaví jejich složku, takže bez vedlejších účinků čte jen tehdy, když žádná nastavená není. Odmítnutý příkaz [v logu řádek zanechá](src:tests/lab-vectors.json), výsledek spuštěného ne. A log uvádí rozhraní, kterým volání přišlo, nikoli osobu.
+weapon zajišťuje soupis, skript opakovaných kroků, kontrolu rozsahu skenů a záznam spuštěných volání. Soupisy neporovnává, nekreslí graf, nesbírá upozornění ani nepočítá interval, to dělá analytik s jinými nástroji. Podstatná jsou čtyři omezení. Označení `danger` zavírá bez režimu elevated jen nativní pluginy a nmap v arzenálu a všechny recepty a skripty nesou medium, takže seznam opakovaných kroků musí projít člověk. Discovery načítá nativní pluginy, pokud provozovatel nastaví jejich složku, takže bez vedlejších účinků čte jen tehdy, když žádná nastavená není. Odmítnutý příkaz [v logu řádek zanechá](src:tests/lab-vectors.json). Jak volání skončilo, ale log neříká. Výjimkou je běh arzenálu, flow, sken, jehož spuštění se nepovedlo nebo který sleduje konzole, a reakce. A log uvádí rozhraní, kterým volání přišlo, nikoli osobu.
 '''
 
 [outcome]

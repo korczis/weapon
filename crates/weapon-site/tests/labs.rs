@@ -3,6 +3,7 @@
 
 use serde_json::{json, Value};
 use std::cell::RefCell;
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use weapon_core::audit::Audit;
@@ -12,6 +13,7 @@ use weapon_core::guard::{Guard, Verdict};
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect};
 use weapon_core::{plugin, Config, Registry};
+use weapon_flow::steps::Line;
 
 const VECTORS: &str = include_str!("../../../tests/lab-vectors.json");
 
@@ -99,6 +101,63 @@ fn scope(asked: &Value) -> &'static str {
 fn a_scope_is_judged_as_the_egress_gate_judges_it() {
     for (asked, wanted) in cases("scope") {
         assert_eq!(scope(&asked), wanted, "{asked}");
+    }
+}
+
+/// What becomes of each line of a history: a host that waits, is known or was not asked for, or the
+/// hosts of a job.
+fn flow(asked: &Value) -> Vec<String> {
+    let text = |key: &str| asked[key].as_str().unwrap().trim();
+    let part = |key: &str| match text(key) {
+        "" => Ok(Vec::new()),
+        range => Ipv4Range::parse(range).map(|r| vec![r]),
+    };
+    let (Ok(targets), Ok(excluded)) = (part("targets"), part("excluded")) else {
+        return Vec::new();
+    };
+    let fresh = || Line::new(targets.clone(), excluded.clone());
+    let mut line = fresh();
+    let told = |line: &mut Line, one: &str| {
+        if one == "idle" {
+            let job = line.next(asked["most"].as_u64().unwrap() as usize);
+            let named = |r: &Ipv4Range| match (Ipv4Addr::from(r.start), Ipv4Addr::from(r.end)) {
+                (first, last) if first == last => first.to_string(),
+                (first, last) => format!("{first}-{last}"),
+            };
+            let job: Vec<String> = job.iter().map(named).collect();
+            return if job.is_empty() {
+                "nothing".into()
+            } else {
+                job.join(", ")
+            };
+        }
+        // As `asked_for` in flow.rs reads the address of a record.
+        match one.parse::<Ipv4Addr>().ok() {
+            None => "invalid",
+            Some(host) if line.found(host) => "waits",
+            Some(host) if fresh().found(host) => "known",
+            Some(_) => "outside",
+        }
+        .into()
+    };
+    let lines = text("found").lines().map(str::trim);
+    let mut all: Vec<String> = lines
+        .filter(|l| !l.is_empty())
+        .map(|l| told(&mut line, l))
+        .collect();
+    // A host that nobody permitted ends the flow, and so does what is no IPv4 address. Nothing after
+    // it counts.
+    let ends = |one: &String| one == "outside" || one == "invalid";
+    if let Some(end) = all.iter().position(ends) {
+        all[end + 1..].fill("ended".into());
+    }
+    all
+}
+
+#[test]
+fn a_history_of_findings_is_handed_on_as_a_flow_does() {
+    for (asked, wanted) in cases("flow") {
+        assert_eq!(json!(flow(&asked)), wanted, "{asked}");
     }
 }
 

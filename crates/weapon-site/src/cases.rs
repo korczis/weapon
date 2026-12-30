@@ -16,7 +16,7 @@ use crate::parts;
 use crate::project::{s, REPO};
 use crate::relations::{self, Family};
 use crate::suites::Evidence;
-use crate::topics::{cites, marks, tests_of, Mark};
+use crate::topics::{cites, files_of, marks, tests_of, Mark};
 
 /// The states an entity may declare, strongest first. The label is localised in the template.
 /// Words a reader takes in per minute.
@@ -127,10 +127,12 @@ pub fn load(
 
 /// What stands behind a page: a program that does it, with its tests.
 const DONE: &str = "shipped";
+/// What no text may call its case, in the order of the languages.
+const HALF: [&str; 2] = ["*partial*", "*zčásti*"];
 
-/// The state of a page is never typed. A service is the work of people. Any other page is about
-/// something modelled that nobody runs, or it is done, and then a test has to back it: there is no
-/// state between, so nothing half done is shown.
+/// The state of a page is never typed. A service is the work of people. Any other page describes a
+/// method or a model that weapon does not carry out, or it says what weapon does, and then a test
+/// has to back it: there is no state between, so nothing half done is shown.
 fn status(family: Family, entity: &Value) -> &'static str {
     match family {
         Family::Service => "people",
@@ -225,6 +227,13 @@ impl Cases {
         if !(modelled.is_null() || *modelled == true) {
             out.push(format!("{id}: `modelled` is `true` or it is not there"));
         }
+        for (told, half) in words.by_lang.iter().zip(HALF) {
+            if prose(told).contains(half) {
+                out.push(format!(
+                    "{id}: the text calls it {half}; finish the work, or say who does it"
+                ));
+            }
+        }
         if status(family, &words.by_lang[0]) == DONE
             && tests_of(&prose(&words.by_lang[0])).is_empty()
         {
@@ -261,12 +270,20 @@ impl Cases {
 
     /// Every test an entity says it rests on, with the entity.
     pub fn tests(&self) -> Vec<(String, String)> {
+        self.named(tests_of)
+    }
+
+    /// Every file an entity leads to, with the entity.
+    pub fn files(&self) -> Vec<(String, String)> {
+        self.named(files_of)
+    }
+
+    fn named(&self, of: fn(&str) -> Vec<String>) -> Vec<(String, String)> {
         let families = [&self.use_cases, &self.applications, &self.services];
         let named = |(id, words): (&String, &Words)| {
             let at = id.clone();
-            tests_of(&prose(&words.by_lang[0]))
-                .into_iter()
-                .map(move |t| (at.clone(), t))
+            let all = of(&prose(&words.by_lang[0])).into_iter();
+            all.map(move |t| (at.clone(), t))
         };
         families.into_iter().flatten().flat_map(named).collect()
     }
@@ -503,6 +520,15 @@ mod tests {
         let unclear = format!("modelled = \"yes\"\n{}", use_case(""));
         let said = ask(unclear).err().unwrap();
         assert!(said.contains("prove: `modelled` is `true` or"), "{said}");
+        for half in HALF {
+            let text = use_case("").replace("Sken [@t1046].", &format!("Sken {half} [@t1046]."));
+            let text = text.replace("A scan [@t1046].", &format!("A scan {half} [@t1046]."));
+            let said = ask(text).err().unwrap();
+            assert!(
+                said.contains(&format!("the text calls it {half}")),
+                "{said}"
+            );
+        }
     }
 
     #[test]

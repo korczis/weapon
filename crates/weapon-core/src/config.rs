@@ -4,7 +4,7 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ use crate::transport::Locals;
 pub struct Modes {
     /// Read-only introspection: discover and describe capabilities.
     pub introspect: bool,
-    /// Orchestration: invoke discovered capabilities and run Rhai pipelines.
+    /// Orchestration: run capabilities, Rhai and the arsenal, work with a neighbour, ask a library.
     pub orchestrate: bool,
     /// Arbitrary command execution. Off by default; requires a token.
     pub exec: bool,
@@ -54,8 +54,9 @@ impl Modes {
     }
 }
 
-/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
-/// the bound holds from the script's next step.
+/// When a script ends that does not end by itself, and how large a value of it may grow. Reading the
+/// script counts as well. A program or a call it waits for is not cut short: the bound holds from the
+/// script's next step.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScriptLimits {
@@ -63,14 +64,29 @@ pub struct ScriptLimits {
     pub seconds: NonZeroU64,
     /// The most steps it takes, as Rhai counts them.
     pub operations: NonZeroU64,
+    /// The same two for one handler of a reaction and one event.
+    pub reaction_seconds: NonZeroU64,
+    pub reaction_operations: NonZeroU64,
+    /// The most bytes of text in one value, with everything inside it.
+    pub text_bytes: NonZeroUsize,
+    /// The most entries of lists, and of maps, in one value, with everything inside it.
+    pub items: NonZeroUsize,
+    /// The most variables of the script, and of each function that runs, at a time.
+    pub variables: NonZeroUsize,
 }
 
 impl Default for ScriptLimits {
     fn default() -> Self {
         let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        let size = |n| NonZeroUsize::new(n).expect("a bound is not zero");
         Self {
             seconds: most(3600),
             operations: most(100_000_000),
+            reaction_seconds: most(120),
+            reaction_operations: most(1_000_000),
+            text_bytes: size(1 << 20),
+            items: size(100_000),
+            variables: size(64),
         }
     }
 }
@@ -81,7 +97,8 @@ impl Default for ScriptLimits {
 #[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
-    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon.
+    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon. It is shown to
+    /// callers and written to the log, so it holds no user and no password.
     pub url: String,
     #[serde(default)]
     pub description: String,
@@ -103,12 +120,26 @@ pub struct RemoteMcp {
     /// How a scan is asked for, when the server is a scanner.
     #[serde(default)]
     pub scan: Option<ScanTools>,
+    /// The scanners of a flow, in the order in which one hands its hosts to the next.
+    #[serde(default)]
+    pub steps: Vec<Step>,
     /// Name of the environment variable that holds the bearer token. Never the token.
     #[serde(default)]
     pub token_env: String,
     /// How long one call may take.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: u64,
+}
+
+/// One scanner of a flow.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    /// The name of its `[[federation]]` entry.
+    pub scanner: String,
+    /// The ports it looks at, among those that are asked for. Left out, it looks at all of them.
+    #[serde(default)]
+    pub ports: Option<String>,
 }
 
 /// Which tools of a scanner plan, start and cancel a scan, under which names they take what
@@ -171,6 +202,17 @@ pub struct JobRecords {
     /// The statuses of a port that answered as open, or of a host that is up, and of a closed one.
     pub open: Vec<String>,
     pub closed: Vec<String>,
+    /// The statuses of ports that gave no answer, so that nobody knows whether they are open, and the
+    /// pointer to them: such a record can name many, `1-21,23`, and then has no port. For scanners
+    /// that tell them.
+    #[serde(default)]
+    pub unanswered: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ports: Option<String>,
+    /// Pointer to a job's own count of such ports, null when it cannot tell them. Without the pointer
+    /// every job of the scanner tells them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
     /// The protocols of a record that says only that a host is up. That links no hosts.
@@ -250,7 +292,9 @@ impl ScanTools {
     /// Where a page finds what it shows of an event. What the table does not name is null.
     pub fn places(&self) -> Value {
         let (events, records) = (json!(self.events), json!(self.records));
-        let fields = ["ip", "port", "proto", "status", "service", "banner"];
+        let fields = [
+            "ip", "port", "ports", "proto", "status", "service", "banner",
+        ];
         let record: Map<_, _> = fields
             .iter()
             .map(|f| ((*f).into(), records[f].clone()))
@@ -261,6 +305,7 @@ impl ScanTools {
             "kinds": kinds.unwrap_or_default(),
             "record": record,
             "open": records["open"],
+            "unanswered": records["unanswered"],
             "state": events["state"],
             "reason": events["reason"],
             "partial": events["partial"],
@@ -319,10 +364,23 @@ pub struct ScanAnswer {
     pub fingerprint: String,
     /// Why the server itself would refuse, or null.
     pub refusal: String,
+    /// Where a scanner that hands the work to others lists them, each with its `scanner`, `ports` and
+    /// `rate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<String>,
 }
 
 fn default_timeout() -> u64 {
     60
+}
+
+/// The server inside weapon that runs flows.
+const FLOW: &str = "local:flow";
+
+impl RemoteMcp {
+    fn is_flow(&self) -> bool {
+        self.url == FLOW || !self.steps.is_empty()
+    }
 }
 
 impl Default for RemoteMcp {
@@ -336,8 +394,27 @@ impl Default for RemoteMcp {
             contract: String::new(),
             sources: Vec::new(),
             scan: None,
+            steps: Vec::new(),
             token_env: String::new(),
             timeout_seconds: default_timeout(),
+        }
+    }
+}
+
+impl RemoteMcp {
+    /// Refuses an address with a user or a password in it. The reason does not repeat it.
+    fn bare(&self) -> Result<(), String> {
+        let rest = self
+            .url
+            .split_once("://")
+            .map_or(&*self.url, |(_, rest)| rest);
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        match host.contains('@') {
+            false => Ok(()),
+            true => Err(format!(
+                "the `url` of the server {} holds a user or a password, and an address is shown to callers; name the variable that holds its token in `token_env`",
+                self.name
+            )),
         }
     }
 }
@@ -354,7 +431,8 @@ pub struct Config {
     /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
     #[serde(skip)]
     pub locals: Locals,
-    /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
+    /// The file with the authorization of the test (`engagement.example.toml`). Empty: no scan and
+    /// no active program of the arsenal starts. Recipes, scripts and passive programs do not ask it.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
     #[serde(rename = "library")]
@@ -461,6 +539,7 @@ impl Config {
     /// A source that is not there is an error: it would close nothing, and the scanner it was meant
     /// for would run.
     fn settle(&mut self, base: &Path) -> Result<(), String> {
+        self.federation.iter().try_for_each(RemoteMcp::bare)?;
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -476,8 +555,36 @@ impl Config {
             };
             *source = source.canonicalize().map_err(missing)?;
         }
+        for flow in self.federation.iter().filter(|f| f.is_flow()) {
+            let wrong = |why: String| format!("the flow `{}`: {why}", flow.name);
+            self.steps_fit(flow).map_err(wrong)?;
+        }
         self.base = base.into();
         Ok(())
+    }
+
+    /// Whether the steps of a flow can work together.
+    fn steps_fit(&self, flow: &RemoteMcp) -> Result<(), String> {
+        if flow.url != FLOW || flow.steps.len() < 2 {
+            return Err(format!(
+                "it takes `url = \"{FLOW}\"` and two `steps` or more"
+            ));
+        }
+        let mut own = 0;
+        for step in &flow.steps {
+            let name = &step.scanner;
+            let scanner = self.federation.iter().find(|r| r.name == *name);
+            let scanner = scanner.filter(|r| r.scan.is_some() && !r.is_flow());
+            let scanner = scanner.ok_or_else(|| format!("its step `{name}` is no scanner"))?;
+            own += usize::from(scanner.url.starts_with(crate::transport::LOCAL));
+        }
+        match own {
+            0 | 1 => Ok(()),
+            _ => Err(
+                "two of its steps are programs that weapon runs, and one of them runs at a time"
+                    .into(),
+            ),
+        }
     }
 
     /// Whether the audit log, and the local token beside it, stay where the configuration puts
@@ -757,6 +864,36 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[test]
+    fn an_address_with_a_password_is_refused_and_not_repeated() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let file = std::env::temp_dir().join(format!("weapon-url-{}.toml", std::process::id()));
+        let read = |url: &str| {
+            let text = format!("[[federation]]\nname = 'm'\nurl = '{url}'\n");
+            std::fs::write(&file, text).unwrap();
+            Config::load(Some(&file)).map_err(|e| e.to_string())
+        };
+        for url in [
+            "http://user:pw9@127.0.0.1:1/mcp",
+            "http://pw9@127.0.0.1/mcp",
+            "http://:pw9@127.0.0.1?x",
+            "user:pw9@127.0.0.1",
+        ] {
+            let why = read(url).unwrap_err();
+            assert!(why.contains("server m"), "{why}");
+            assert!(why.contains("token_env"), "{why}");
+            assert!(!why.contains("pw9"), "{why}");
+        }
+        for url in [
+            "http://127.0.0.1:1/a@b",
+            "http://a.example?u=a@b",
+            "local:x",
+        ] {
+            assert_eq!(read(url).unwrap().federation[0].url, url);
+        }
+        std::fs::remove_file(file).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_link_planted_in_the_tree_does_not_lead_the_log_away() {
@@ -960,13 +1097,21 @@ mod tests {
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let place = |f: &str| (f.to_string(), json!(format!("/{f}")));
         let all = |names: &[&str]| -> Map<_, _> { names.iter().map(|n| place(n)).collect() };
-        let told = json!({
+        let mut told = json!({
             "kinds": { "record": "record", "state": "state", "progress": "progress" },
             "record": all(&["ip", "port", "proto", "status", "service", "banner"]),
-            "open": ["open", "up"], "state": "/state", "reason": "/reason", "partial": "/partial",
+            "open": ["open", "up"], "unanswered": [], "state": "/state", "reason": "/reason", "partial": "/partial",
             "progress": all(&["percent", "sent", "total", "found"]),
         });
+        told["record"]["ports"] = Value::Null;
         assert_eq!(scan.places(), told);
+        let nmap: ScanTools =
+            toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
+        let silent = nmap.places();
+        assert_eq!(
+            (&silent["record"]["ports"], &silent["unanswered"]),
+            (&json!("/ports"), &json!(["filtered"]))
+        );
         (scan.events, scan.records) = (None, None);
         let none = scan.places();
         assert_eq!(none["kinds"]["record"], Value::Null);
@@ -1023,5 +1168,36 @@ mod tests {
         cfg.federation.extend(cfg.federation.clone());
         assert!(cfg.only_scanner().is_err());
         assert!(cfg.job_events("waveglass").is_err());
+    }
+
+    #[test]
+    fn the_steps_of_a_flow_are_other_scanners() {
+        let text = include_str!("../../../weapon.example.toml");
+        let mut cfg: Config = toml::from_str(text).unwrap();
+        let masscan = cfg.federation.iter().find(|r| r.name == "masscan").unwrap();
+        let mut nmap = masscan.clone();
+        (nmap.name, nmap.url) = ("nmap".into(), "local:nmap".into());
+        let step = |name: &str| Step {
+            scanner: name.into(),
+            ports: None,
+        };
+        let mut flow = nmap.clone();
+        (flow.name, flow.url) = ("look".into(), FLOW.into());
+        flow.steps = vec![step("masscan"), step("nmap")];
+        cfg.federation.extend([nmap, flow.clone()]);
+        assert_eq!(cfg.steps_fit(&flow), Ok(()));
+        for (steps, wanted) in [
+            (vec!["masscan"], "two `steps` or more"),
+            (vec!["masscan", "look"], "`look` is no scanner"),
+            (vec!["masscan", "none"], "`none` is no scanner"),
+            (vec!["nmap", "nmap"], "one of them runs at a time"),
+        ] {
+            flow.steps = steps.into_iter().map(step).collect();
+            assert!(cfg.steps_fit(&flow).unwrap_err().contains(wanted));
+        }
+        cfg.federation.last_mut().unwrap().steps.clear();
+        cfg.federation.iter_mut().for_each(|r| r.sources.clear());
+        let why = cfg.settle(Path::new("")).unwrap_err();
+        assert!(why.starts_with("the flow `look`"), "{why}");
     }
 }

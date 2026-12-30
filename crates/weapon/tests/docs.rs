@@ -1,9 +1,11 @@
 //! The documents say what the program does: the gate of `project.documents-follow-the-code`.
 //!
-//! Three kinds of statement are compared with their source. A link or a path in code marks must
+//! Four kinds of statement are compared with their source. A link or a path in code marks must
 //! lead somewhere. A command, an option, a recipe or a variable must exist. A list that the program
 //! can print stands between `<!-- derived:NAME -->` and `<!-- /derived -->` and is written by
-//! `just docs`, which runs this test with `WEAPON_DOCS=write`. No check judges prose.
+//! `just docs`, which runs this test with `WEAPON_DOCS=write`. A list inside a text stands in
+//! `docs/claims.toml` as a `[[list]]`, and its section has to name everything its source holds. No
+//! check judges prose: that a name stands there does not say that the sentence about it is true.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -11,8 +13,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
-use weapon_core::config::Config;
-use weapon_core::operations::OPERATIONS;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use weapon_core::audit::After;
+use weapon_core::capability::Invocation;
+use weapon_core::config::{Config, Modes};
+use weapon_core::operations::{Operation, OPERATIONS};
 use weapon_core::rhai_engine::FUNCTIONS;
 
 /// The repository of the run. Cargo names it when the test starts: a path from compile time would be
@@ -512,9 +518,9 @@ fn derived(name: &str) -> String {
         "operations" => {
             let row = |o: &weapon_core::operations::Operation| {
                 let n = o.name;
-                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` |", o.about)
+                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
             };
-            let head = "| Operation | Command line | HTTP | MCP | Rhai |\n| --- | --- | --- | --- | --- |\n";
+            let head = "| Operation | Command line | HTTP | MCP | Rhai | Modes |\n| --- | --- | --- | --- | --- | --- |\n";
             let rows: Vec<String> = OPERATIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
@@ -546,121 +552,336 @@ fn renewed(text: &str, derive: impl Fn(&str) -> String) -> String {
     out
 }
 
-/// Names a document has to hold, all of them, each with the place it comes from.
-fn complete() -> Vec<String> {
-    let names = |folder: &str, end: &str| -> Vec<String> {
-        let below = listed()
-            .iter()
-            .filter_map(|p| p.strip_prefix(folder)?.strip_prefix('/'));
-        let direct = below.filter(|p| !p.contains('/') && p.ends_with(end));
-        direct.map(String::from).collect()
+/// What a document holds that is no list of names: the marks of a derived list, and the limits of a
+/// neighbour, which stand in one file. `read` gives a file, so that a test can change one.
+fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
+    let marks = |names: &[&str]| {
+        let mark = |n: &&str| format!("\n<!-- derived:{n} -->");
+        names.iter().map(mark).collect::<Vec<_>>()
     };
-    let modules = read(".gitmodules");
-    let modules = modules
+    let table = read("federation/algoglyph.toml");
+    let limits: toml::Table = table.parse().expect("TOML");
+    let limits = limits.values().filter_map(|v| v.as_integer());
+    let limits: Vec<String> = limits.map(|n| format!(" {n} ")).collect();
+    // The table itself, line by line, where a document shows it.
+    let table = table
         .lines()
-        .filter_map(|l| l.trim().strip_prefix("path = ").map(String::from));
-    let functions = FUNCTIONS.iter().map(|f| format!("`{}(", f.name)).collect();
-    let lists = |names: &[&str]| {
-        names
-            .iter()
-            .map(|n| format!("\n<!-- derived:{n} -->"))
-            .collect()
-    };
-    // What a neighbour takes stands in one file; a text that states it states the same.
-    let limits = || -> Vec<String> {
-        let by: toml::Table = read("federation/algoglyph.toml").parse().expect("TOML");
-        let limits = by.values().filter_map(|v| v.as_integer());
-        limits.map(|n| format!(" {n} ")).collect()
-    };
-    let operations = OPERATIONS.iter().map(|o| format!("weapon {}`", o.name));
-    let wanted: Vec<(&str, Vec<String>)> = vec![
-        ("PAPER.md", operations.collect()),
-        ("site/i18n/topics/mcp-federation.toml", limits()),
-        ("docs/adr/0006-findings-are-computed-in-weapon.md", limits()),
-        ("README.md", lists(&["surfaces", "functions"])),
-        ("docs/federation.md", lists(&["operations"])),
-        ("PAPER.md", names("lean/Weapon", ".lean")),
-        ("PAPER.md", functions),
-        ("README.md", names("crates", "")),
-        ("README.md", modules.collect()),
-        (
-            ".ai/repo/workflows/README.md",
-            names(".ai/repo/workflows", ".md"),
-        ),
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let table = table.map(|l| format!("\n{l}\n")).collect();
+    let wanted = [
+        ("site/i18n/topics/mcp-federation.toml", limits.clone()),
+        ("docs/adr/0006-findings-are-computed-in-weapon.md", limits),
+        ("README.md", marks(&["surfaces", "functions"])),
+        ("docs/federation.md", marks(&["operations"])),
+        ("docs/federation.md", table),
+        ("docs/arsenal.md", marks(&["arsenal"])),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {
         let text = read(file);
-        let missing = names
-            .iter()
-            .filter(|n| *n != "README.md" && !text.contains(*n));
+        let missing = names.iter().filter(|n| !text.contains(*n));
         faults.extend(missing.map(|n| format!("{file}: does not hold `{}`", n.trim())));
     }
     faults
 }
 
-/// What a topic of the site says in one language, all its texts together.
+/// A list in a text, as `docs/claims.toml` declares it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct List {
+    file: String,
+    /// A heading, the `id` of a section, or the keys down to a text of the site, parted by dots.
+    #[serde(rename = "in")]
+    place: String,
+    /// What [`source`] is asked for.
+    of: String,
+    /// The words that name a thing in prose; every other name stands in code marks.
+    #[serde(default)]
+    names: BTreeMap<String, toml::Value>,
+    /// What the text leaves out, and why.
+    #[serde(default)]
+    but: BTreeMap<String, String>,
+}
+
+/// Everything a list has to name, read from where it is made.
+fn source(of: &str, known: &Known) -> Vec<String> {
+    let api = || -> Value { serde_json::from_str(&weapon(&["openapi"])).expect("JSON") };
+    let words = |of: &Value| -> Vec<String> {
+        let all = of.as_array().expect("a list").iter();
+        all.map(|w| w.as_str().expect("a word").into()).collect()
+    };
+    let keys = |of: &Value| -> Vec<String> {
+        let all = of.as_object().expect("keys");
+        all.keys().cloned().collect()
+    };
+    // The files, submodules and folders right in a folder; its README lists the others.
+    let inside = |folder: &str| -> Vec<String> {
+        let listed = listed().iter().filter(|p| !p.is_empty());
+        let direct = listed.filter(|p| folder_of(p) == folder);
+        let names = direct.map(|p| p.rsplit('/').next().expect("a name"));
+        names
+            .filter(|n| *n != "README.md")
+            .map(String::from)
+            .collect()
+    };
+    let stems = |names: Vec<String>, end: &str| -> Vec<String> {
+        let stem = |n: &String| n.strip_suffix(end).map(String::from);
+        names.iter().filter_map(stem).collect()
+    };
+    let after = |file: &str, before: &str| -> Vec<String> {
+        let text = read(file);
+        let rest = text.lines().filter_map(|l| l.trim().strip_prefix(before));
+        let end = |c: char| !(c.is_alphanumeric() || c == '_');
+        let name = |r: &str| r.split(end).next().expect("a name").to_string();
+        rest.map(name).collect()
+    };
+    match of {
+        "commands" => known.commands.keys().cloned().collect(),
+        "operations" => OPERATIONS.iter().map(|o| o.name.into()).collect(),
+        "operations/orchestrate" => {
+            let asks = |o: &&Operation| o.needs.modes().contains(&"orchestrate");
+            let needs = OPERATIONS.iter().filter(asks);
+            needs.map(|o| o.name.into()).collect()
+        }
+        "log/after" => After::ALL.iter().map(|a| a.action().into()).collect(),
+        "functions" => FUNCTIONS.iter().map(|f| f.name.into()).collect(),
+        "routes" => keys(&api()["paths"]),
+        "live/requests" => words(&api()["paths"]["/live"]["get"]["x-requests"]),
+        "mcp/tools" => words(&api()["x-mcp-tools"]),
+        "mcp/tools without weapon_" => {
+            let tools = words(&api()["x-mcp-tools"]);
+            tools.iter().map(|t| t.replace("weapon_", "")).collect()
+        }
+        "modes" => keys(&json!(Modes::default())),
+        "invocation" => keys(&json!(Invocation {
+            program: String::new(),
+            args: Vec::new(),
+            cwd: PathBuf::new(),
+            max_extra: Some(0),
+        })),
+        "variables" => {
+            let config = read("crates/weapon-core/src/config.rs");
+            let (_, reads) = config.split_once("fn apply_env").expect("the function");
+            let reads = reads.split("\n    }\n").next().expect("its body");
+            variables(reads).into_iter().collect()
+        }
+        "arsenal" => {
+            let tools = weapon_arsenal::catalog::TOOLS.iter();
+            tools.map(|t| t.id.into()).collect()
+        }
+        "crates" => inside("crates"),
+        "submodules" => inside("external"),
+        "folders" => {
+            let top = inside("").into_iter();
+            top.filter(|n| root().join(n).is_dir()).collect()
+        }
+        "sections" => inside(".ai/repo"),
+        "workflows" => stems(inside(".ai/repo/workflows"), ".md"),
+        "proofs" => stems(inside("lean/Weapon"), ".lean"),
+        "gates of verify" => {
+            let recipes = read("justfile");
+            let gates = recipes.lines().find_map(|l| l.strip_prefix("verify:"));
+            let gates = gates.expect("the recipe").split_whitespace();
+            gates.map(String::from).collect()
+        }
+        "benchmarks" => {
+            let of = [
+                "weapon-core/benches/discovery",
+                "weapon-arsenal/benches/arsenal",
+            ];
+            let all = of.iter().map(|f| format!("crates/{f}.rs"));
+            all.flat_map(|f| after(&f, "c.bench_function(\"")).collect()
+        }
+        _ => {
+            let proof = of.strip_prefix("theorems of ").unwrap_or_else(|| {
+                panic!("docs/claims.toml: nothing is known as `{of}`");
+            });
+            after(&format!("lean/Weapon/{proof}.lean"), "theorem ")
+        }
+    }
+}
+
+/// The part of a document under a heading, up to the next one that is no deeper.
+fn under(text: &str, heading: &str) -> Option<String> {
+    let (mut open, mut fenced, mut found) = (None, false, String::new());
+    for line in text.lines() {
+        fenced ^= line.trim_start().starts_with("```");
+        let name = line.trim_start_matches('#');
+        let depth = line.len() - name.len();
+        if depth > 0 && !fenced {
+            match open {
+                None if name.trim() == heading => open = Some(depth),
+                Some(from) if depth <= from => break,
+                _ => {}
+            }
+        }
+        if open.is_some() {
+            found.extend([line, "\n"]);
+        }
+    }
+    open.map(|_| found)
+}
+
+/// The section or the text of a file of the site.
+fn part<'a>(all: &'a toml::Value, place: &str) -> Option<&'a toml::Value> {
+    let mut sections = all.get("sections").and_then(|s| s.as_array())?.iter();
+    sections.find(|s| s.get("id").and_then(|id| id.as_str()) == Some(place))
+}
+
+/// What a part of the site says in one language, all its texts together, each a paragraph of its own.
 fn told_in(topic: &toml::Value, lang: &str) -> String {
     match topic {
         toml::Value::Table(all) => {
             let own = all.get(lang).and_then(|text| text.as_str());
+            let own = own.map(|text| format!("{text}\n\n"));
             let below = all.values().map(|v| told_in(v, lang));
-            own.map(String::from).into_iter().chain(below).collect()
+            own.into_iter().chain(below).collect()
         }
         toml::Value::Array(all) => all.iter().map(|v| told_in(v, lang)).collect(),
         _ => String::new(),
     }
 }
 
-/// Names that one language of a topic leaves out. A name ends its code mark or an argument follows.
-fn left_out(file: &str, topic: &toml::Value, names: &[String]) -> Vec<String> {
-    let of = |lang: &str| {
-        let spans: Vec<String> = spans(&told_in(topic, lang));
-        let says = |name: &str| spans.iter().any(|s| s.split(' ').any(|word| word == name));
-        let missing = names.iter().filter(|n| !says(n));
-        missing
-            .map(|n| format!("{file}: `{n}` is not named in {lang}"))
-            .collect::<Vec<_>>()
-    };
-    ["en", "cs"].into_iter().flat_map(of).collect()
+/// A word of code is a name: alone, with its arguments, or as the end of a path.
+fn is(word: &str, name: &str) -> bool {
+    let word = word.split('(').next().expect("a start");
+    let word = word.trim_end_matches([',', ';', ':', '/']);
+    let last = word.rsplit('/').next().expect("an end");
+    let stem = last.rsplit_once('.').map_or(last, |(stem, _)| stem);
+    !name.is_empty() && [word, last, stem].contains(&name)
 }
 
-/// The topics that list a surface name every part of it, in both languages.
-fn topics_are_whole(known: &Known) -> Vec<String> {
-    let api: serde_json::Value = serde_json::from_str(&weapon(&["openapi"])).expect("JSON");
-    let keys = |of: &serde_json::Value| -> Vec<String> {
-        let paths = of.as_object().expect("paths");
-        paths.keys().cloned().collect()
+/// One line in small letters.
+fn flat(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
+/// What a list lacks, in each language of its text.
+fn left_out(list: &List, text: &str, names: &[String]) -> Vec<String> {
+    let place = format!("{}, {}", list.file, list.place);
+    if names.len() < 2 {
+        return vec![format!("{place}: `{}` gives only {names:?}", list.of)];
+    }
+    let told: Vec<(&str, Option<String>)> = if list.file.starts_with("site/") {
+        let all: toml::Value = text.parse().expect("TOML");
+        let mut keys = list.place.split('.');
+        let part = part(&all, &list.place).or_else(|| keys.try_fold(&all, |v, key| v.get(key)));
+        let of = |lang| (lang, part.map(|p| told_in(p, lang)));
+        ["en", "cs"].map(of).into()
+    } else {
+        vec![("", under(text, &list.place))]
     };
-    let words = |of: &serde_json::Value| -> Vec<String> {
-        let all = of.as_array().expect("a list").iter();
-        all.map(|w| w.as_str().expect("a word").into()).collect()
-    };
-    let lists = [
-        ("command-line", known.commands.keys().cloned().collect()),
-        ("http-openapi", keys(&api["paths"])),
-        ("mcp-server", words(&api["x-mcp-tools"])),
-        (
-            "rhai-editor",
-            words(&api["paths"]["/live"]["get"]["x-requests"]),
-        ),
-    ];
-    let judge = |(topic, names): (&str, Vec<String>)| {
-        let file = format!("site/i18n/topics/{topic}.toml");
-        assert!(names.len() > 5, "{file}: only {names:?}");
-        left_out(&file, &read(&file).parse().expect("TOML"), &names)
-    };
-    lists.into_iter().flat_map(judge).collect()
+    let named = list.names.keys().chain(list.but.keys());
+    let gone = named.filter(|n| !names.contains(n));
+    let mut faults: Vec<String> = gone
+        .map(|n| format!("{place}: `{}` does not hold `{n}`", list.of))
+        .collect();
+    for (lang, told) in told {
+        let there = match lang {
+            "" => String::new(),
+            lang => format!(" in {lang}"),
+        };
+        let Some(told) = told.filter(|t| !t.is_empty()) else {
+            faults.push(format!("{place}: there is no such text{there}"));
+            continue;
+        };
+        let (code, prose) = (spans(&told), flat(&told));
+        let says = |name: &String| match list.names.get(name) {
+            Some(words) => {
+                let words = words.get(lang).unwrap_or(words).as_str();
+                prose.contains(&flat(words.expect("words, in each language of the text")))
+            }
+            None => code
+                .iter()
+                .flat_map(|s| s.split_whitespace())
+                .any(|w| is(w, name)),
+        };
+        let missing = names
+            .iter()
+            .filter(|n| !list.but.contains_key(*n) && !says(n));
+        faults.extend(missing.map(|n| format!("{place}: `{n}` is not named{there}")));
+    }
+    faults
+}
+
+/// Every list of `docs/claims.toml` against its source.
+fn lists_are_whole(known: &Known) -> Vec<String> {
+    #[derive(Deserialize)]
+    struct Claims {
+        list: Vec<List>,
+    }
+    let claims: Claims = toml::from_str(&read("docs/claims.toml")).expect("the lists");
+    let judge = |list: &List| left_out(list, &read(&list.file), &source(&list.of, known));
+    claims.list.iter().flat_map(judge).collect()
 }
 
 #[test]
-fn a_name_left_out_of_a_topic_is_told_with_its_language() {
-    let topic = "a = [{ en = 'see `GET /a` and `/bc`', cs = 'viz `/a`' }]\n[s.text]\nen = 'x `/b`'\ncs = '/b'";
-    let topic = topic.parse().unwrap();
-    let names = ["/a", "/b"].map(String::from);
+fn a_list_that_leaves_a_name_out_is_refused() {
+    let faults = |list: &str, text: &str, names: &[&str]| {
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        left_out(&toml::from_str(list).expect("a list"), text, &names)
+    };
+    let page = "# All\n## One\nSee `/a`, `just b` and `x/C.lean`.\n```sh\n# Two\nd(1), e/\n```\n### In it\n`f`\n## Two\n`g`";
+    let one = "file = 'a.md'\nin = 'One'\nof = 'x'\n";
+    let nothing: [&str; 0] = [];
+    assert_eq!(faults(one, page, &["/a", "b", "C", "d", "e", "f"]), nothing);
+    // It stands in another section, as a part of a word, or outside code marks.
+    let told = "a.md, One: `g` is not named";
+    assert_eq!(faults(one, page, &["/a", "g"]), [told]);
+    assert_eq!(faults(one, page, &["/", "see", "lean"]).len(), 3);
+    assert_eq!(faults(one, "## One\n`/a/b` `/ab`", &["/a", "b"]).len(), 1);
+    // Prose names it in words of its own, and what is left out has a reason.
+    let words = format!("{one}names = {{ g = 'not it' }}\nbut = {{ h = 'why' }}\n");
+    assert_eq!(faults(&words, page, &["g", "h"]).len(), 1);
+    let words = words.replace("not it", "SEE");
+    assert_eq!(faults(&words, page, &["g", "h"]), nothing);
+    // The source no longer holds what the entry speaks of.
+    let gone = faults(&words, page, &["/a", "b"]);
+    let why = |n| format!("a.md, One: `x` does not hold `{n}`");
+    assert_eq!(gone, [why("g"), why("h")]);
+    let none = faults(&one.replace("One", "None"), page, &["/a", "b"]);
+    assert_eq!(none, ["a.md, None: there is no such text"]);
+    // A source that gives next to nothing is itself broken.
+    assert_eq!(faults(one, page, &["/a"]).len(), 1);
+
+    let site = "[[sections]]\nid = 's'\ntitle = { en = '`/c`', cs = '`/c`' }\n[sections.text]\nen = '`GET /a` or `/b`'\ncs = '`/a` nebo /b'\n[x.y]\nen = 'the gate'\ncs = 'brána'";
+    let list = "file = 'site/a.toml'\nin = 's'\nof = 'x'\n";
+    let told = ["site/a.toml, s: `/b` is not named in cs"];
+    assert_eq!(faults(list, site, &["/a", "/b", "/c"]), told);
+    let key = "file = 'site/a.toml'\nin = 'x.y'\nof = 'x'\n[names]\na = { en = 'gate', cs = 'brána' }\nb = { en = 'the', cs = 'věta' }";
     assert_eq!(
-        left_out("t", &topic, &names),
-        ["t: `/b` is not named in cs"]
+        faults(key, site, &["a", "b"]),
+        ["site/a.toml, x.y: `b` is not named in cs"]
+    );
+    let none = faults(&list.replace("'s'", "'z'"), site, &["/a", "/b"]);
+    assert_eq!(none.len(), 2);
+}
+
+/// The plants of the review of 2026-12-30: each passed when only some of the documents were asked.
+#[test]
+fn a_changed_limit_and_a_list_without_its_marks_are_refused() {
+    let with = |file: &str, from: &str, to: &str| {
+        let planted = read(file).replacen(from, to, 1);
+        assert_ne!(planted, read(file), "{file} holds {from}");
+        complete(&|asked| match asked == file {
+            true => planted.clone(),
+            false => read(asked),
+        })
+    };
+    let limit = with(
+        "docs/federation.md",
+        "most_vertices = 400",
+        "most_vertices = 300",
+    );
+    assert_eq!(
+        limit,
+        ["docs/federation.md: does not hold `most_vertices = 400`"]
+    );
+    let marks = with("docs/arsenal.md", "<!-- derived:arsenal -->\n", "");
+    assert_eq!(
+        marks,
+        ["docs/arsenal.md: does not hold `<!-- derived:arsenal -->`"]
     );
 }
 
@@ -668,8 +889,8 @@ fn a_name_left_out_of_a_topic_is_told_with_its_language() {
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
-    let mut faults = complete();
-    faults.extend(topics_are_whole(&known));
+    let mut faults = complete(&read);
+    faults.extend(lists_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));
     let documents = documents();

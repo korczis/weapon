@@ -6,7 +6,7 @@
 # The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"
 
-# Vendored submodules are scanned in addition to `root`.
+# Vendored submodules are read in addition to `root`. Override: WEAPON_MODULES_DIR
 modules_dir = "external"
 
 # HTTP bind address. Keep it on loopback. Override: WEAPON_BIND
@@ -15,8 +15,9 @@ bind = "127.0.0.1:8787"
 # Maximum directory depth for discovery. Override: WEAPON_MAX_DEPTH
 max_depth = 4
 
-# Append-only audit log for every invocation and exec. weapon does not write through a link that lies
-# in `root` or beside this file: when a folder on the way is a link, give the real path.
+# Append-only audit log for every invocation and exec, readable for your user alone. weapon does not write
+# through a link that lies in `root` or beside this file: when a folder on the way is a link, give the
+# real path. A link that is put there while weapon runs is not followed: nothing starts then.
 audit_log = ".weapon/audit.jsonl"
 
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
@@ -28,7 +29,9 @@ rhai_dir = ".weapon/scripts"
 # Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
-# What the client agreed to (engagement.example.toml). Empty: nothing is ever sent.
+# What the client agreed to (engagement.example.toml). Empty: no scan and no active program of the arsenal
+# starts, neither through a joined scanner nor with nmap. Recipes, scripts and passive programs such as whois
+# do not ask it.
 engagement = ""
 
 # Exec also needs a non-empty token, supplied out of band.
@@ -46,20 +49,29 @@ engagement = ""
 # live_origins = ["https://korczis.github.io"]
 
 [modes]
-# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Its
-# tools, jobs, records and events, a comparison and a call of a tool that only reads are refused.
+# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Every
+# operation but `library` is then refused, a scan, its plan and a call included.
 introspect = true    # list, describe and discover again
-orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
-exec = false         # arbitrary command execution — off by default
-elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
+# Off, no capability, script or program of the arsenal runs, and every operation is refused: no library and
+# no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
+orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
+exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
+elevated = false     # start what is marked high danger: native plugins and nmap; WEAPON_ELEVATED=1 turns it on
 
-# When a script ends that does not end by itself, over every surface. These are the defaults. A
-# program or a call that the script waits for is not cut short: the script ends after it.
+# When a script ends that does not end by itself, and how large a value of it may grow, over every
+# surface. These are the defaults. Reading the script counts as well. A program or a call that the
+# script waits for is not cut short: the script ends after it.
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
+reaction_seconds = 120        # the same two for one handler of `weapon react` and one event
+reaction_operations = 1000000
+text_bytes = 1048576     # the most text in one value, with everything inside it
+items = 100000           # the most entries of lists, and of maps, in one value
+variables = 64           # the most variables of the script, and of each function that runs
 
-# Federated MCP endpoints advertised alongside local capabilities.
+# Federated MCP endpoints advertised alongside local capabilities. The `url` is shown to callers, so one
+# with a user or a password in it is refused; `token_env` names the variable that holds a token.
 # Point this at a running Majordomus server (see `majordomus serve ensure`).
 [[federation]]
 name = "majordomus"
@@ -77,7 +89,8 @@ description = "Port scans as jobs with events; masscan judges scope and rate"
 # ["masscan_scan_start", "masscan_jobs_cancel"] lets it scan and stop a job, also one that
 # another client of the server started.
 allow = []
-# Its own programs are listed and not run, so a scan cannot go round the engagement.
+# Its own programs are listed and not run, so that none of them goes round the engagement. A recipe
+# elsewhere that starts a scanner is not covered.
 sources = ["external/masscan"]
 # contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token
@@ -109,6 +122,7 @@ rate = "/rate"
 transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
+# steps = "/steps"              # for a scanner that hands the work to others, as a flow does
 
 [federation.scan.events]
 tool = "masscan_jobs_events"
@@ -172,9 +186,21 @@ service = "/service"
 banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
+# unanswered = ["filtered"]     # for a scanner that tells which ports gave no answer, as nmap does
+# silent = "/unanswered"         # a job's own count of them, null when it cannot tell
+# ports = "/ports"              # and where a record lists several ports, as "1-21,23"
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500
+
+# A flow of its own: masscan looks for open ports, and nmap looks at each host as soon as it is found.
+# Every step is the name of a scanner in this file. docs/flows.md explains it, and federation/flow.toml
+# has the [federation.scan] that belongs here.
+# [[federation]]
+# name = "look-closer"
+# url = "local:flow"
+# allow = ["flow_scan_start", "flow_jobs_cancel"]
+# steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.

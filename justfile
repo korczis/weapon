@@ -66,12 +66,13 @@ site-e2e:
 
 # Judge the gates themselves, the CI model and the features against every surface, on a built site.
 gates:
-    node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
     node scripts/gates/proofs.mjs
     node scripts/gates/rules.mjs
     node scripts/gates/generated.mjs
     node scripts/gates/numbers.mjs
+    node scripts/gates/read.mjs
     node scripts/gates/existence.mjs
 
 # Audit the built site as CI does before a deploy.
@@ -82,7 +83,7 @@ site-audit:
 done commit="HEAD":
     node scripts/gates/done.mjs {{commit}}
 
-# weapon against the real masscan and the real waveglass. Nothing is transmitted.
+# weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. No scan leaves the machine.
 neighbours:
     bash scripts/neighbours.sh
 
@@ -102,7 +103,8 @@ demo-clean:
 experiments: build
     bash scripts/experiments.sh
 
-# Full local verification, mirroring CI.
+# What CI runs, but for the benchmarks, the real neighbours and production: scripts/gates/ci-model.mjs
+# compares it with ci/gates.yaml.
 verify: lint test coverage lean lockfile-public site gates site-e2e site-audit demo-test experiments
     @echo "weapon: all gates green"
 

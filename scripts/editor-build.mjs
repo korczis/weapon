@@ -24,8 +24,9 @@ for (const [file, source] of [['elk.js', 'elkjs/lib/elk.bundled.js'], ['cytoscap
   const notice = file === 'elk.js' ? '/*! elkjs, Eclipse Public License 2.0, Kiel University and others; source: https://github.com/kieler/elkjs */\n' : '';
   writeFileSync(join(to, file), notice + from);
 }
-const labs = Object.fromEntries(['en', 'cs'].map((lang) => [lang, JSON.parse(readFileSync(join(ROOT, `site/data/${lang}.json`), 'utf8')).labs]));
-const words = (page) => ({ en: labs.en[page], cs: labs.cs[page] });
+const data = Object.fromEntries(['en', 'cs'].map((lang) => [lang, JSON.parse(readFileSync(join(ROOT, `site/data/${lang}.json`), 'utf8'))]));
+// What the pages have in common with the site has the site's words.
+const words = (page) => Object.fromEntries(Object.entries(data).map(([lang, { ui, labs }]) => [lang, { ...labs[page], graph: ui.graph, connection: ui.connection, theme: ui.theme }]));
 const from = join(ROOT, 'examples/pipelines');
 const examples = readdirSync(from).sort().map((name) => ({ name, script: readFileSync(join(from, name), 'utf8') }));
 writeFileSync(join(to, 'editor-data.json'), `${JSON.stringify({ editor: words('editor'), console: words('console'), examples }, null, 1)}\n`);

@@ -1,7 +1,7 @@
 //! The gate over the built pages: both languages, whole, on every page.
 
 use crate::html::{attr, is_void, pieces, Piece};
-use crate::{read, LANGS, ORIGIN, ROOT};
+use crate::{read, typeset, LANGS, ORIGIN, ROOT};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -66,6 +66,10 @@ struct Page {
     contents: Vec<Vec<String>>,
     /// `(address, hreflang of the link)`
     links: Vec<(String, String)>,
+    /// What a reader takes a link for: its text and where it leads.
+    named: Vec<(String, String)>,
+    /// What `weapon-site set` should have done.
+    unset: Vec<String>,
     meta: BTreeMap<String, String>,
     /// `link rel` or `alternate:<lang>` to its address.
     rel: BTreeMap<String, String>,
@@ -101,6 +105,8 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
     let mut reached = BTreeSet::new();
     for (path, page) in &pages {
         links(path, page, &pages, built, &mut reached, &mut out);
+        alike(path, page, &mut out);
+        out.extend(page.unset.iter().map(|why| format!("{path}: {why}")));
         if *path == "404.html" {
             continue;
         }
@@ -193,6 +199,27 @@ fn head(path: &str, page: &Page, out: &mut Vec<String>) {
     must(ld.iter().any(spoken), "no JSON-LD in its language");
 }
 
+/// Two links of one text lead to one place, or a reader cannot tell them apart.
+fn alike(path: &str, page: &Page, out: &mut Vec<String>) {
+    let own = address(path);
+    let whole = |href: &str| match href {
+        h if h.starts_with('#') => format!("{own}{h}"),
+        h if h.starts_with('/') => format!("{ORIGIN}{h}"),
+        h => h.to_string(),
+    };
+    let mut known: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for (text, href) in &page.named {
+        known.entry(text).or_default().insert(whole(href));
+    }
+    for (text, to) in known.iter().filter(|(_, to)| to.len() > 1) {
+        let to: Vec<&str> = to.iter().map(String::as_str).collect();
+        out.push(format!(
+            "{path}: “{text}” is the text of links to {}",
+            to.join(" and ")
+        ));
+    }
+}
+
 fn links<'a>(
     path: &str,
     page: &Page,
@@ -278,6 +305,9 @@ fn page(html: &str) -> Page {
     let mut data = false;
     // How many elements stood open where the list of contents began.
     let mut listing = None;
+    // The link that is open: its text so far, where it leads, and whether a label says it all.
+    let mut link: Option<(Vec<String>, String, bool)> = None;
+    page.unset = typeset::faults(html);
     for piece in pieces(html) {
         match piece {
             Piece::Open(name, attrs) => {
@@ -292,10 +322,21 @@ fn page(html: &str) -> Page {
                     "section" if !get("id").is_empty() => page.parts.push(get("id")),
                     "a" => {
                         page.links.push((get("href"), get("hreflang")));
+                        let label = Some(get("aria-label")).filter(|l| !l.is_empty());
+                        link = Some((
+                            label.clone().into_iter().collect(),
+                            get("href"),
+                            label.is_some(),
+                        ));
                         let list = page.contents.last_mut().filter(|_| listing.is_some());
                         if let Some(list) = list.filter(|_| attr(&attrs, "data-to-rests").is_none())
                         {
                             list.push(get("href").trim_start_matches('#').into());
+                        }
+                    }
+                    "img" => {
+                        if let Some((said, _, false)) = &mut link {
+                            said.push(get("alt"));
                         }
                     }
                     "meta" => meta(&mut page, &attrs),
@@ -324,6 +365,14 @@ fn page(html: &str) -> Page {
                 }
             }
             Piece::Close(name) => {
+                if name == "a" {
+                    let (said, href, _) = link.take().unwrap_or_default();
+                    let said = said.join(" ").to_lowercase();
+                    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !said.is_empty() {
+                        page.named.push((said, href));
+                    }
+                }
                 if let Some(at) = open.iter().rposition(|(n, _)| *n == name) {
                     open.truncate(at);
                     listing = listing.filter(|from| at > *from);
@@ -331,6 +380,9 @@ fn page(html: &str) -> Page {
             }
             Piece::Text(text) => {
                 let (name, judged) = open.last().cloned().unwrap_or_default();
+                if let Some((said, _, false)) = &mut link {
+                    said.push(text.clone());
+                }
                 if data && name == "script" {
                     page.jsonld.push(text);
                 } else {

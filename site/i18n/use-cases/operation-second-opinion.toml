@@ -1,6 +1,7 @@
 # A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
 # contributions, its evidence, five section roles, numbered floats and cited work.
 
+modelled = true
 category = "white"
 audience = "assurance"
 capabilities = []
@@ -408,14 +409,14 @@ cs = '''
 en = '''
 The review covers code, environments and documents that the mandate names. It does not enter the supplier's accounts, does not try found keys and does not test a live system without written permission. It does not judge people. It is not legal advice, a valuation or an expert report for a court. Who owes what to whom is a matter for contracts, invoices and a lawyer.
 
-The status of this case is *partial*. weapon lists the recipes, Cargo binaries and scripts it recognises in a repository, runs one when it is invoked, and logs invocations and refusals. It does not judge the quality of code, does not score completion and does not compute the interval. It also has no opinion on rights. A person does all of that, with tools chosen for the project.
+The status of this case is *research*. The method is described and its example can be recalculated. weapon lists the recipes, Cargo binaries and scripts it recognises in a repository, runs one when it is invoked, and logs invocations and refusals. It does not judge the quality of code, does not score completion and does not compute the interval. It also has no opinion on rights. A person does all of that, with tools chosen for the project.
 
 The result holds for one commit and one day. A check that passed says that this check passed. It does not promise that the project will be finished.
 '''
 cs = '''
 Prověrka se týká kódu, prostředí a dokumentů, které jmenuje mandát. Nevstupuje do účtů dodavatele, nezkouší nalezené klíče a bez písemného svolení netestuje systém v provozu. Nehodnotí lidi. Není to právní rada, ocenění ani znalecký posudek pro soud. Kdo komu co dluží, řeší smlouvy, faktury a právník.
 
-Stav tohoto případu je *zčásti*. weapon vypíše recepty, binárky z Cargo a skripty, které v repozitáři rozpozná, na vyvolání některý z nich spustí a zaznamená vyvolání i odmítnutí. Kvalitu kódu neposuzuje, dokončení neboduje a interval nepočítá. K právům se také nevyjadřuje. To všechno dělá člověk s nástroji vybranými pro daný projekt.
+Stav tohoto případu je *výzkum*. Metoda je popsaná a její příklad se dá přepočítat. weapon vypíše recepty, binárky z Cargo a skripty, které v repozitáři rozpozná, na vyvolání některý z nich spustí a zaznamená vyvolání i odmítnutí. Kvalitu kódu neposuzuje, dokončení neboduje a interval nepočítá. K právům se také nevyjadřuje. To všechno dělá člověk s nástroji vybranými pro daný projekt.
 
 Výsledek platí pro jeden commit a jeden den. Kontrola, která prošla, říká jen to, že prošla. Neslibuje, že se projekt dokončí.
 '''

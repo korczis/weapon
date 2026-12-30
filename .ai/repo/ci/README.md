@@ -16,8 +16,9 @@ order: 100
 
 [`gates.yaml`](gates.yaml) names every check, the job or the hook that runs it, and the command. A
 job or a check that is added, renamed or dropped is changed there in the same commit:
-`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/` and
-`.ai/repo/policy.yaml`, and CI refuses a difference in either direction.
+`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/`,
+`enforcement` in `.ai/repo/policy.yaml` and the recipe `verify` of the `justfile`, and CI refuses a difference
+in either direction. A line it does not know is refused, wherever it stands.
 
 ## From a change to the live site
 
@@ -32,6 +33,10 @@ The four jobs before `site` keep what they said as the artifacts `evidence-<job>
 pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
 missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
 command itself stays the one `gates.yaml` names.
+
+The tests that judge the built site are shown on it too. Its pages say of them that nothing is published
+unless they pass; after they ran, the gate `site-results` compares their logs with the pages
+([ADR 0008](../../../docs/adr/0008-ci-runs-on-github-machines.md)).
 
 - **`site`** has the whole history, because its baselines are compared with main as it was before the
   change. In a shallow clone they refuse to judge.

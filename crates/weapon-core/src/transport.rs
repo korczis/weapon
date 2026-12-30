@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -14,8 +14,11 @@ use crate::config::RemoteMcp;
 pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
 const MAX_REPLY: u64 = 16 * 1024 * 1024;
+/// The questions a server is met with: `initialize`, the word that it was heard, and its tools, whose
+/// pages count as one. Each has the `timeout_seconds` of its entry.
+pub const MEETING: u64 = 3;
 /// How the `url` of a server inside weapon begins; its name follows.
-const LOCAL: &str = "local:";
+pub const LOCAL: &str = "local:";
 
 /// The way to one MCP server. Its errors need not name the server.
 pub trait Transport: Send {
@@ -26,6 +29,12 @@ pub trait Transport: Send {
     /// The server answered `initialize` with this.
     fn greeted(&mut self, _hello: &Value) -> Result<(), String> {
         Ok(())
+    }
+
+    /// Whether the last question may have reached the server. Only a connection that was never made is
+    /// a no.
+    fn sent(&self) -> bool {
+        true
     }
 
     /// Whether the server has to be met, and its tools judged, anew before the next question.
@@ -79,12 +88,17 @@ pub(crate) fn open(
 struct Http {
     url: String,
     agent: ureq::Agent,
+    patience: Duration,
+    /// When the first page of the tools was asked for. A server may cut them into any number.
+    listing: Option<Instant>,
     token: Option<String>,
     session: Option<String>,
     version: String,
     next_id: u64,
     /// Set when the server could not be reached or refused the connection's session.
     lost: bool,
+    /// Cleared when no connection was made for the last question.
+    sent: bool,
 }
 
 impl Http {
@@ -101,22 +115,36 @@ impl Http {
         Ok(Self {
             url: cfg.url.clone(),
             // A redirect would carry the token to another host.
-            agent: ureq::AgentBuilder::new()
-                .redirects(0)
-                .timeout(Duration::from_secs(cfg.timeout_seconds))
-                .build(),
+            agent: ureq::AgentBuilder::new().redirects(0).build(),
+            patience: Duration::from_secs(cfg.timeout_seconds),
+            listing: None,
             token,
             session: None,
             version: PROTOCOL_VERSION.into(),
             next_id: 0,
             lost: false,
+            sent: true,
         })
     }
 
+    /// How long the next answer may take.
+    fn left(&mut self, method: &str) -> Result<Duration, String> {
+        if method != "tools/list" {
+            self.listing = None;
+            return Ok(self.patience);
+        }
+        let began = *self.listing.get_or_insert_with(Instant::now);
+        let left = self.patience.saturating_sub(began.elapsed());
+        let late = || format!("its list of tools took longer than {:?}", self.patience);
+        (!left.is_zero()).then_some(left).ok_or_else(late)
+    }
+
     fn post(&mut self, body: &Value) -> Result<ureq::Response, String> {
+        let left = self.left(body["method"].as_str().unwrap_or_default())?;
         let mut request = self
             .agent
             .post(&self.url)
+            .timeout(left)
             .set("Accept", "application/json, text/event-stream")
             .set("MCP-Protocol-Version", &self.version);
         if let Some(session) = &self.session {
@@ -127,6 +155,8 @@ impl Http {
         }
         let sent = request.send_json(body);
         self.lost = sent.is_err();
+        let none = [ureq::ErrorKind::ConnectionFailed, ureq::ErrorKind::Dns];
+        self.sent = !sent.as_ref().is_err_and(|e| none.contains(&e.kind()));
         let response = sent.map_err(|e| e.to_string())?;
         if let Some(session) = response.header("Mcp-Session-Id") {
             self.session = Some(session.into());
@@ -161,6 +191,10 @@ impl Transport for Http {
     fn lost(&self) -> bool {
         self.lost
     }
+
+    fn sent(&self) -> bool {
+        self.sent
+    }
 }
 
 /// Read the reply to request `id` from a JSON body or an event stream.
@@ -190,6 +224,39 @@ fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pages of a list share one time, and the next question has the whole of it again.
+    #[test]
+    fn the_pages_of_a_list_have_the_time_of_one_question() {
+        let mut way = Http::new(&RemoteMcp {
+            url: "http://127.0.0.1:1/mcp".into(),
+            timeout_seconds: 5,
+            ..RemoteMcp::default()
+        })
+        .unwrap();
+        let first = way.left("tools/list").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(way.left("tools/list").unwrap() + Duration::from_millis(20) <= first);
+        way.listing = Instant::now().checked_sub(way.patience);
+        let why = way.left("tools/list").unwrap_err();
+        assert_eq!(why, "its list of tools took longer than 5s");
+        assert_eq!(way.left("tools/call"), Ok(way.patience));
+        assert!(way.left("tools/list").is_ok());
+    }
+
+    /// Nothing listens on the first port of this machine, so no connection is ever made there.
+    #[test]
+    fn a_question_without_a_connection_is_known_not_to_be_sent() {
+        let mut way = Http::new(&RemoteMcp {
+            url: "http://127.0.0.1:1/mcp".into(),
+            timeout_seconds: 10,
+            ..RemoteMcp::default()
+        })
+        .unwrap();
+        assert!(way.sent() && !way.lost());
+        assert!(way.request("tools/call", json!({})).is_err());
+        assert!(!way.sent() && way.lost());
+    }
 
     #[test]
     fn replies_are_read_from_streams_and_bodies() {

@@ -131,7 +131,7 @@ title = { en = "Mapping procedure", cs = "Postup mapování" }
 en = '''
 [fig:method] shows the order of work. It starts from actions and reaches techniques last, so that no cell is filled before something is known to have happened.
 
-1. **Action list.** Write down each action of the exercise with its time and effect. For weapon the calls come from the [audit log](topic:audit-log). Actions the log omits, such as [discovery](topic:read-only-discovery), are taken from the script of the exercise.
+1. **Action list.** Write down each action of the exercise with its time and effect. For weapon the calls come from the [audit log](topic:audit-log). Actions [the log omits](test:experiments/invocation-log-requests), such as [discovery](topic:read-only-discovery), are taken from the script of the exercise.
 2. **Two raters.** Two people assign techniques to the actions independently, with the ATT&CK page open, and note the sentence they relied on.
 3. **Agreement.** Compute Cohen's coefficient, then discuss the differences. Pairs that stay unresolved are reported as disputed and are not counted.
 4. **Records.** For each performed action, look for the event in each sensor. Name the sensor. "Recorded" without a source cannot be checked.
@@ -141,7 +141,7 @@ en = '''
 cs = '''
 Pořadí práce ukazuje [fig:method]. Začíná se u akcí a k technikám se dojde až nakonec, aby se žádné pole nevyplnilo dřív, než je jisté, že se něco stalo.
 
-1. **Seznam akcí.** Každou akci cvičení zapíšeme s časem a účinkem. U weaponu pocházejí volání z [auditního logu](topic:audit-log). Akce, které log vynechává, třeba [zjišťování schopností](topic:read-only-discovery), bereme ze scénáře cvičení.
+1. **Seznam akcí.** Každou akci cvičení zapíšeme s časem a účinkem. U weaponu pocházejí volání z [auditního logu](topic:audit-log). Akce, které [log vynechává](test:experiments/invocation-log-requests), třeba [zjišťování schopností](topic:read-only-discovery), bereme ze scénáře cvičení.
 2. **Dva hodnotitelé.** Dva lidé přiřadí akcím techniky nezávisle na sobě, s otevřenou stránkou ATT&CK, a poznamenají si větu, o kterou se opřeli.
 3. **Shoda.** Spočítáme Cohenův koeficient a pak rozdíly probereme. Dvojice, které se nevyřeší, uvedeme jako sporné a nepočítáme je.
 4. **Záznamy.** Pro každou provedenou akci hledáme událost v každém senzoru. Senzor jmenujeme. „Zaznamenaná“ bez uvedení zdroje se nedá ověřit.
@@ -268,28 +268,28 @@ title = { en = "Discussion", cs = "Diskuse" }
 en = '''
 **A smaller map is easier to act on.** Our recount leaves two performed techniques and points at one concrete gap: discovery is performed and absent from the log. The original seven rows did not show it. The table in the working paper remains valid as a threat model, which is a statement about what could happen. It should not be read as the result of an exercise.
 
-**Named techniques keep a purpose.** They are the plan for the next exercise. Network discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [writes the intent to the log first](src:crates/weapon-core/src/remote.rs), so that technique could reach the recorded state in a lab that includes a scanner.
+**Named techniques keep a purpose.** They are the plan for the next exercise. Network discovery [@t1046] is an example: weapon can start a [scoped scan](topic:scoped-recon) through a neighbouring scanner and [starts nothing whose intent is not in the log](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), so that technique could reach the recorded state in a lab that includes a scanner.
 
 **Threats to validity.** We rated our own map, once, without a second person, so the recount breaks the second step of its own procedure. A reader can repeat it from [tab:recount] and may disagree about T1518. The log is only one sensor; host telemetry would probably record more of the run, and ρ₂ would rise. The technique level hides differences between procedures: recording four recipe calls says little about other ways of running a command. Lastly, ATT&CK changes between versions, so a report should name the version it used.
 '''
 cs = '''
 **S menší mapou se lépe pracuje.** Po přepočtu zbyly dvě provedené techniky a jedna konkrétní mezera: zjišťování se provede a v logu není. Z původních sedmi řádků to vidět nebylo. Tabulka v pracovním článku dál platí jako model hrozeb, tedy jako výrok o tom, co by se mohlo stát. Jako výsledek cvičení se číst nemá.
 
-**Pojmenované techniky mají svůj účel.** Jsou plánem dalšího cvičení. Příkladem je zjišťování síťových služeb [@t1046]: weapon umí přes sousední skener spustit [sken v rozsahu](topic:scoped-recon) a [záměr nejdřív zapíše do logu](src:crates/weapon-core/src/remote.rs), takže v laboratoři se skenerem by technika mohla dosáhnout stavu zaznamenaná.
+**Pojmenované techniky mají svůj účel.** Jsou plánem dalšího cvičení. Příkladem je zjišťování síťových služeb [@t1046]: weapon umí přes sousední skener spustit [sken v rozsahu](topic:scoped-recon) a [nespustí nic, u čeho se záměr nepodařilo zapsat do logu](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing), takže v laboratoři se skenerem by technika mohla dosáhnout stavu zaznamenaná.
 
 **Co ohrožuje platnost.** Hodnotili jsme vlastní mapu, jednou a bez druhého člověka, takže přepočet porušuje druhý krok vlastního postupu. Čtenář ho může podle [tab:recount] zopakovat a u T1518 s námi nemusí souhlasit. Log je jen jeden senzor. Telemetrie stroje by z běhu nejspíš zaznamenala víc a ρ₂ by vzrostlo. Úroveň technik zakrývá rozdíly mezi způsoby provedení: záznam čtyř volání receptů vypovídá málo o jiných cestách, jak spustit příkaz. A konečně se ATT&CK mezi verzemi mění, takže zpráva má uvést, se kterou verzí pracovala.
 '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon performs actions and logs its calls. It does not assign techniques, rate agreement or evaluate detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository carry no ATT&CK labels that a program could read.
+weapon performs actions and logs its calls. It does not assign techniques, rate agreement or evaluate detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository carry no ATT&CK labels that a program could read.
 
-The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log now holds refused calls (finding F5 of the working paper, since closed), so an attempt that weapon stopped can be counted from it; the line gives the request and the reason, and assigning it to a technique remains a judgement. Exercises belong on systems whose owner has agreed to them.
+The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log now holds refused calls (finding F5 of the working paper, since closed), so an attempt that weapon stopped can be counted from it; the line gives [the request and the reason](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), and assigning it to a technique remains a judgement. Exercises belong on systems whose owner has agreed to them.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a detekční pravidla nevyhodnocuje, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři nenesou žádná označení ATT&CK, která by uměl přečíst program.
+weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a detekční pravidla nevyhodnocuje, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři nenesou žádná označení ATT&CK, která by uměl přečíst program.
 
-Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pokus, který weapon zastavil, z něj spočítat lze. Řádek uvádí žádost a důvod, přiřadit ho k technice musí dál člověk. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
+Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pokus, který weapon zastavil, z něj spočítat lze. Řádek uvádí [žádost a důvod](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), přiřadit ho k technice musí dál člověk. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
 '''
 
 [outcome]

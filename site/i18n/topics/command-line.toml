@@ -25,8 +25,8 @@ en = '''
 - `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
-- `react` follows every masscan job until it is interrupted, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
-- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
+- `react` follows every masscan job until it is interrupted or the scanner stays out of reach, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
+- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). Unless you set the token yourself, `serve` also prints where its [local token](topic:http-openapi) is and, on a terminal, the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
 - `openapi` prints the description of the HTTP surface without starting it.
 
 The two lists differ: `--query` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything. With introspection off, `discover`, `list` and `describe` are refused, and `summary` tells the modes alone.
@@ -43,8 +43,8 @@ cs = '''
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
-- `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
-- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
+- `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nezůstane delší dobu nedostupný, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
+- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). Pokud jste token nenastavili sami, `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a v terminálu i adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.
 
 Oba výpisy se liší: `--query` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším. S vypnutou introspekcí se `discover`, `list` i `describe` odmítnou a `summary` řekne jen režimy.

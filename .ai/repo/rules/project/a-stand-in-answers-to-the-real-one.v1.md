@@ -34,7 +34,8 @@ the mistake.
 # Failure behaviour
 
 `crates/weapon/tests/rules.rs` fails when a file holds an ignored test that `scripts/neighbours.sh`
-does not run, or when CI does not run that script. No check finds a stand-in that is too kind: the
+does not run, when a test inside a source file is ignored, since no script runs it there, or when CI does not
+run that script. No check finds a stand-in that is too kind: the
 reviewer asks, for each one the change touches, which test puts the same question to the real program.
 
 # Verification

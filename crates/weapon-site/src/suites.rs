@@ -1,17 +1,18 @@
-//! The tests, theorems and experiments of the repository, read from its sources.
+//! The tests, theorems and experiments of the repository, read from its sources. Those that are scripts
+//! are read in `scripts`.
 //!
 //! What a test is called, what it proves and where it stands comes from here, so a build without
 //! results can show it too. How it ended comes from the logs alone (`results`), which must hold
 //! the same tests: a test this reading misses stops a build that has results.
 
 use crate::topics::tests_of;
-use crate::{read, told};
+use crate::{read, scripts, told};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The suites in the order a reader meets them. Each has its words under `[tests.suites]`.
-pub const SUITES: [&str; 8] = [
+pub const SUITES: [&str; 10] = [
     "weapon-core",
     "weapon",
     "weapon-arsenal",
@@ -20,6 +21,8 @@ pub const SUITES: [&str; 8] = [
     "proofs",
     "experiments",
     "weapon-site",
+    "browser",
+    "scripts",
 ];
 
 /// What stands behind a result. A result never says more than this.
@@ -35,6 +38,9 @@ pub enum State {
     Model,
     /// An experiment measured it again and got the published result.
     Measured,
+    /// It runs on this build itself, after its pages were made. Nobody sees them unless it passed
+    /// there (`results::confirm`).
+    Published,
     /// It was left out, for the reason the test gives.
     LeftOut,
     /// This build was made without results.
@@ -50,6 +56,7 @@ impl State {
             State::StandIn => "stand_in",
             State::Model => "model",
             State::Measured => "measured",
+            State::Published => "published",
             State::LeftOut => "left_out",
             State::Unknown => "unknown",
         }
@@ -106,13 +113,22 @@ pub fn found(root: &Path) -> Result<Vec<Test>, String> {
     let mut lean = Vec::new();
     files(root, "lean/Weapon", ".lean", &mut lean)?;
     out.extend(lean.iter().flat_map(|(file, text)| theorems(file, text)));
-    let mut scripts = Vec::new();
-    files(root, "docs/experiments", ".mjs", &mut scripts)?;
+    let mut measured = Vec::new();
+    files(root, "docs/experiments", ".mjs", &mut measured)?;
     out.extend(
-        scripts
+        measured
             .iter()
             .filter_map(|(file, text)| experiment(file, text)),
     );
+    let mut others = Vec::new();
+    for (at, end) in [
+        ("tests", ".mjs"),
+        ("scripts", "neighbours.sh"),
+        ("demo/tests", ".sh"),
+    ] {
+        files(root, at, end, &mut others)?;
+    }
+    out.extend(scripts::found(&others)?);
     let place = |t: &Test| SUITES.iter().position(|s| *s == t.suite);
     out.sort_by_key(|t| (place(t), t.file.clone(), t.line));
     let mut seen = BTreeSet::new();
@@ -416,7 +432,7 @@ fn stem(file: &str) -> String {
 }
 
 /// A comment as plain text, or a name read as a sentence.
-fn said(doc: &str, name: &str) -> String {
+pub(crate) fn said(doc: &str, name: &str) -> String {
     let text = doc.replace(['`', '[', ']'], "");
     if !text.trim().is_empty() {
         // The colon led to the example below it.
@@ -533,9 +549,9 @@ fn theorems(file: &str, text: &str) -> Vec<Test> {
 }
 
 /// An experiment, by its folder and, where the folder has more than one, its script. A module that
-/// experiments share exports something and is none.
+/// experiments share says so in its name and is none, as in scripts/experiments.sh.
 fn experiment(file: &str, text: &str) -> Option<Test> {
-    if text.lines().any(|l| l.starts_with("export ")) {
+    if file.ends_with(".shared.mjs") {
         return None;
     }
     let path = file.strip_prefix("docs/experiments/")?;
@@ -543,11 +559,7 @@ fn experiment(file: &str, text: &str) -> Option<Test> {
         .trim_end_matches(".mjs")
         .trim_end_matches("/run")
         .replace('/', "-");
-    let comment = text.lines().skip_while(|l| l.starts_with("#!"));
-    let comment = comment
-        .map_while(|l| l.strip_prefix("// "))
-        .take_while(|l| !l.starts_with("Usage"));
-    let comment = comment.collect::<Vec<_>>().join(" ");
+    let comment = scripts::heading(text);
     Some(Test {
         suite: "experiments".into(),
         about: said(&comment.replace(" See README.md.", ""), &name),
@@ -579,6 +591,18 @@ impl Evidence {
             .collect()
     }
 
+    /// The files of tests that a text names as files: a claim that rests on a test says on which.
+    pub fn whole_files(&self, named: impl Iterator<Item = (String, String)>) -> Vec<String> {
+        let tests = |file: &str| {
+            let kept = file.starts_with("tests/") || file.contains("/tests/");
+            kept && self.tests.iter().any(|t| t.file == file)
+        };
+        let loose = named.filter(|(_, file)| tests(file));
+        loose
+            .map(|(at, file)| format!("{at}: `src:{file}` names no test of it, `test:` does"))
+            .collect()
+    }
+
     /// The one test of a file under a name, with or without its module.
     pub fn at(&self, file: &str, name: &str) -> Result<Option<&Test>, String> {
         let same = |t: &&Test| {
@@ -605,11 +629,14 @@ impl Evidence {
 
     /// What a text rests on: each test it names, once, in the order of the text.
     pub fn rests(&self, text: &str, url: &dyn Fn(&str) -> String) -> Value {
+        let named = self.named(text);
+        // Two that say the same are told apart by their names.
+        let twin = |t: &Test| named.iter().filter(|o| o.about == t.about).count() > 1;
         let row = |t: &&Test| {
             json!({ "id": t.id(), "name": t.name, "about": t.about, "state": t.state.key(),
-                    "url": url(&t.path()) })
+                    "twin": twin(t), "url": url(&t.path()) })
         };
-        self.named(text).iter().map(row).collect()
+        named.iter().map(row).collect()
     }
 
     fn named(&self, text: &str) -> Vec<&Test> {

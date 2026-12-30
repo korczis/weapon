@@ -4,10 +4,10 @@ title = { en = "Architecture: a core that knows no surface", cs = "Architektura:
 about = { en = "How weapon divides into a library and thin front ends, where a process may start, how a new scan replaces the old one, and what the type system enforces.", cs = "Jak se weapon dělí na knihovnu a tenká rozhraní, kde smí vzniknout proces, jak nové zjištění nahradí staré a co vynucuje typový systém." }
 [abstract]
 en = '''
-weapon is small enough to read in a day, and its structure is meant to keep it so. The library holds everything worth testing and knows nothing of HTTP, MCP or a terminal. The page explains the division, the few places where effects happen, the handling of concurrent readers, and one case where a type replaces a convention.
+weapon is small, and its structure is meant to keep it so. The library holds everything worth testing and knows nothing of HTTP, MCP or a terminal. The page explains the division, the few places where effects happen, the handling of concurrent readers, and two gates where a type replaces a convention.
 '''
 cs = '''
-weapon je tak malý, že se dá přečíst za den, a jeho struktura to má udržet. Knihovna obsahuje všechno, co stojí za testování, a neví nic o HTTP, MCP ani terminálu. Stránka vysvětluje toto rozdělení, několik míst, kde vznikají účinky, zacházení se souběžnými čtenáři a jeden případ, kdy typ nahrazuje dohodu.
+weapon je malý a jeho struktura ho má malým udržet. Knihovna obsahuje všechno, co stojí za testování, a neví nic o HTTP, MCP ani terminálu. Stránka vysvětluje toto rozdělení, několik míst, kde vznikají účinky, zacházení se souběžnými čtenáři a dvě brány, kde typ nahrazuje dohodu.
 '''
 [[sections]]
 id = "crates"
@@ -18,7 +18,7 @@ The repository is a Cargo workspace [@workspaces], so its crates share one lockf
 
 - `weapon-core` holds discovery, the [registry](topic:capability-contract), the gates, the audit log, scripting and the federation client;
 - `weapon` holds the [command line](topic:command-line), the [MCP server](topic:mcp-server) and the [HTTP server](topic:http-openapi);
-- `weapon-arsenal` knows the [programs of this machine](topic:local-arsenal) and judges a run of them, `weapon-flow` carries the run out;
+- `weapon-arsenal` knows the [programs of this machine](topic:local-arsenal) and judges a run of them, `weapon-flow` carries the run out, keeps its job and leads a [flow](topic:scan-flows) from one scanner to the next;
 - `weapon-site` derives this website, the lists and links of this page included.
 
 Dependencies point one way, from the surfaces to the core. A fourth surface would need no change in the library.
@@ -28,7 +28,7 @@ Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jede
 
 - `weapon-core` obsahuje zjišťování, [registr](topic:capability-contract), brány, auditní log, skriptování a klienta federace;
 - `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
-- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede;
+- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a [vede flow](topic:scan-flows);
 - `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
 
 Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.
@@ -38,12 +38,12 @@ id = "effects"
 title = { en = "Where effects happen", cs = "Kde vznikají účinky" }
 [sections.text]
 en = '''
-A review of a security tool begins with the question where it acts. Processes start in two places. The module `capability` has one function for a discovered capability and one for a [shell command](topic:exec-gate); the crate `weapon-flow` starts the programs of the [arsenal](topic:local-arsenal) and stops them. Network calls leave from `remote`. Foreign machine code is loaded in one file, which holds the only `unsafe` code of the [plugin loader](topic:native-plugins).
+A review of a security tool begins with the question where it acts. Processes start in two places. The module `capability` has one function for a discovered capability and one for a [shell command](topic:exec-gate); the crate `weapon-flow` starts the programs of the [arsenal](topic:local-arsenal) and stops them. Network calls to joined servers are judged in `remote` and leave from `transport`. Foreign machine code is loaded in one file, which holds the only `unsafe` code of the [plugin loader](topic:native-plugins).
 
 The core is synchronous. The servers run it on threads reserved for blocking work, so a long build does not stop the HTTP server from answering others.
 '''
 cs = '''
-Kontrola bezpečnostního nástroje začíná otázkou, kde nástroj jedná. Procesy vznikají na dvou místech. Modul `capability` má jednu funkci pro nalezenou schopnost a druhou pro [příkaz shellu](topic:exec-gate); balíček `weapon-flow` spouští a ukončuje programy [arzenálu](topic:local-arsenal). Síťová volání odcházejí z `remote`. Cizí strojový kód se načítá v jediném souboru, kde je i jediný kód `unsafe` pro [načítání pluginů](topic:native-plugins).
+Kontrola bezpečnostního nástroje začíná otázkou, kde nástroj jedná. Procesy vznikají na dvou místech. Modul `capability` má jednu funkci pro nalezenou schopnost a druhou pro [příkaz shellu](topic:exec-gate); balíček `weapon-flow` spouští a ukončuje programy [arzenálu](topic:local-arsenal). Síťová volání na propojené servery posuzuje `remote` a odesílá `transport`. Cizí strojový kód se načítá v jediném souboru, kde je i jediný kód `unsafe` pro [načítání pluginů](topic:native-plugins).
 
 Jádro je synchronní. Servery ho spouštějí na vláknech vyhrazených pro blokující práci, takže dlouhý překlad nebrání serveru HTTP odpovídat ostatním.
 '''
@@ -66,12 +66,12 @@ id = "types"
 title = { en = "A type in place of a rule", cs = "Typ místo pravidla" }
 [sections.text]
 en = '''
-“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::2). The compiler then does what a reviewer would have to.
+“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::4). The compiler then does what a reviewer would have to.
 
-The [exec gate](topic:exec-gate) does not work this way. There the check is a function that returns true or false, and each path has to call it: a path that forgets still compiles. The two gates in one code base make a useful comparison.
+The [exec gate](topic:exec-gate) works the same way now: the function that starts a shell demands a value of the type `Shell`, and only the check of the gate hands one out. Before that the check was a function that returned true or false, and a path that forgot to call it still compiled.
 '''
 cs = '''
-„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::2). Překladač pak odvede práci, kterou by jinak musel recenzent.
+„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::4). Překladač pak odvede práci, kterou by jinak musel recenzent.
 
-[Brána exec](topic:exec-gate) takhle nefunguje. Kontrolou je tam funkce, která vrací ano nebo ne, a každá cesta ji musí zavolat: cesta, která na to zapomene, se přesto přeloží. Dvě brány v jednom kódu tak nabízejí užitečné srovnání.
+[Brána exec](topic:exec-gate) dnes funguje stejně: funkce, která spouští shell, vyžaduje hodnotu typu `Shell` a tu vydá jen kontrola brány. Dřív byla kontrolou funkce, která vracela ano nebo ne, a cesta, která ji zapomněla zavolat, se přesto přeložila.
 '''

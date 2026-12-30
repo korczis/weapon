@@ -44,5 +44,20 @@ fresh
 echo 'def Weapon.planted : Nat := 1' >> "$copy/lean/Weapon/Basic.lean"
 refused "a model that no question reaches" "proof-cases.json is not what the models answer"
 fresh
+printf '%s\n' 'inductive Weapon.Retry : Nat → Prop where' '  | once : Weapon.Retry 1' >> "$copy/lean/Weapon/Basic.lean"
+refused "a relation that no question reaches" 'Weapon.Retry'
+fresh
+echo 'structure Weapon.Planted where a : Nat := 3' >> "$copy/lean/Weapon/Basic.lean"
+refused "a structure that no question reaches" 'Weapon.Planted'
+fresh
+sed 's/  window : Nat$/  window : Nat := 3/' lean/Weapon/Guard.lean > "$copy/lean/Weapon/Guard.lean"
+refused "the default of a structure that a question reaches" 'Weapon.Guard.window._default'
+fresh
+sed 's/orchestrate := true/orchestrate := false/' lean/Weapon/Basic.lean > "$copy/lean/Weapon/Basic.lean"
+refused "a default mode that is not that of the code" "proof-cases.json is not what the models answer"
+fresh
+sed 's/length ≤ g.maxDepth + 1 := by/length ≤ g.maxDepth + 1000 := by/' lean/Weapon/Guard.lean > "$copy/lean/Weapon/Guard.lean"
+refused "a bound that says less than before" "theorems.txt is not what"
+fresh
 sed 's/\[true, false\].flatMap fun on/[false].flatMap fun on/' lean/Check.lean > "$copy/lean/Check.lean"
 refused "a question that every case answers alike" "exec: every case has the same answer"

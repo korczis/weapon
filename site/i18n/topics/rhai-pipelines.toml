@@ -25,7 +25,7 @@ en = '''
 ```rhai examples/pipelines/careful.rhai
 ```
 
-The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name. The [live editor](topic:rhai-editor) writes, checks and runs such files.
+The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name. Another script cannot start it with `invoke`. The [live editor](topic:rhai-editor) writes, checks and runs such files.
 '''
 cs = '''
 - `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
@@ -38,19 +38,19 @@ cs = '''
 ```rhai examples/pipelines/careful.rhai
 ```
 
-Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem. Takové soubory píše, kontroluje a spouští [živý editor](topic:rhai-editor).
+Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem. Jiný skript ho pomocí `invoke` nespustí. Takové soubory píše, kontroluje a spouští [živý editor](topic:rhai-editor).
 '''
 [[sections]]
 id = "embedding"
 title = { en = "Power by gift", cs = "Pravomoc darem" }
 [sections.text]
 en = '''
-An embedded language begins with no files, no network and no processes. Beyond computing, a script can do what the list above gives it and nothing more. The list is [compared with the program on every change](test:weapon-core/rhai_engine::tests::every_function_named_for_a_script_is_there). Compare a shell script, which begins with everything its user has. This is least privilege [@saltzer] by construction.
+An embedded language begins with no files, no network and no processes. Beyond computing, a script can do what the list above gives it and nothing more. It cannot [run another script file with `import`](test:weapon-core/rhai_engine::tests::a_script_runs_no_other_file) either, inside the workspace or outside it. The list is [compared with the program on every change](test:weapon-core/rhai_engine::tests::every_function_named_for_a_script_is_there). Compare a shell script, which begins with everything its user has. This is least privilege [@saltzer] by construction.
 
 It is not isolation. `invoke` starts real programs with the full rights of the user, and a recipe does whatever its author wrote. `operate` reaches the servers named in the configuration.
 '''
 cs = '''
-Vestavěný jazyk začíná bez souborů, bez sítě a bez procesů. Kromě počítání umí skript to, co mu dává seznam výše, a nic víc. Seznam se [při každé změně porovnává s programem](test:weapon-core/rhai_engine::tests::every_function_named_for_a_script_is_there). Srovnejte to se shellovým skriptem, který začíná se vším, co má jeho uživatel. Je to zásada nejmenších oprávnění [@saltzer] daná konstrukcí.
+Vestavěný jazyk začíná bez souborů, bez sítě a bez procesů. Kromě počítání umí skript to, co mu dává seznam výše, a nic víc. Nemůže ani [spustit jiný soubor se skriptem přes `import`](test:weapon-core/rhai_engine::tests::a_script_runs_no_other_file), ať leží ve workspace, nebo mimo něj. Seznam se [při každé změně porovnává s programem](test:weapon-core/rhai_engine::tests::every_function_named_for_a_script_is_there). Srovnejte to se shellovým skriptem, který začíná se vším, co má jeho uživatel. Je to zásada nejmenších oprávnění [@saltzer] daná konstrukcí.
 
 Není to ale izolace. `invoke` spouští skutečné programy s plnými právy uživatele a recept udělá, cokoli do něj jeho autor napsal. `operate` dosáhne na servery uvedené v konfiguraci.
 '''
@@ -59,26 +59,26 @@ id = "engines"
 title = { en = "Two engines, two levels of trust", cs = "Dva enginy, dvě úrovně důvěry" }
 [sections.text]
 en = '''
-A **pipeline** is started by someone and is trusted accordingly. It still has an end: the keys `seconds` and `operations` under `[script]` in the [configuration](src:weapon.example.toml) bound its time and its steps, on the command line, over HTTP and MCP and in the editor alike. A script that somebody waits for also stops when that caller goes away: a dropped HTTP request, a cancelled MCP call or a closed input ends it. A program the script has already started is waited for, never killed, so a bound takes hold only after it.
+A **pipeline** is started by someone and is trusted accordingly. It still has an end: the keys `seconds` and `operations` under `[script]` in the [configuration](src:weapon.example.toml) bound its time and its steps, on the command line, over HTTP and MCP and in the editor alike. [Reading the script counts](test:weapon-core/rhai_engine::tests::reading_a_script_ends_when_it_has_to), and [a value has a largest size](test:weapon-core/rhai_engine::tests::a_value_has_a_largest_size), which [no single call goes past](test:weapon-core/rhai_engine::tests::a_replacement_knows_its_size_before_it_is_made). A script that somebody waits for also stops when that caller goes away: a dropped HTTP request, a cancelled MCP call or a closed input ends it. A program the script has already started is waited for, never killed, so a bound takes hold only after it.
 
-A [reaction](topic:event-reactions) runs unattended on data from strangers, and gets a stricter engine: tighter bounds on steps and time, limits on the size of values, and no `eval` or `import` [@rhai-safety]. It has neither `invoke` nor `sh`. Do not assume that a safeguard described for one engine holds in the other.
+A [reaction](topic:event-reactions) runs unattended on data from strangers, and gets a stricter engine: tighter bounds on steps and time, and no `eval` [@rhai-safety]. Both engines are made in one place, so the other bounds are the same. It has neither `invoke` nor `sh`. Do not assume that a safeguard described for one engine holds in the other.
 '''
 cs = '''
-**Pipeline** někdo spouští a podle toho se jí věří. Konec má přesto: klíče `seconds` a `operations` v oddílu `[script]` [konfigurace](src:weapon.example.toml) omezují její čas a počet kroků, stejně na příkazové řádce, přes HTTP a MCP i v editoru. Skript, na který někdo čeká, se zastaví i tehdy, když volající odejde: ukončí ho přerušený požadavek HTTP, zrušené volání MCP nebo zavřený vstup. Na program, který už skript spustil, se čeká a nikdy se násilně neukončuje, takže mez zabere až po něm.
+**Pipeline** někdo spouští a podle toho se jí věří. Konec má přesto: klíče `seconds` a `operations` v oddílu `[script]` [konfigurace](src:weapon.example.toml) omezují její čas a počet kroků, stejně na příkazové řádce, přes HTTP a MCP i v editoru. [Počítá se i čtení skriptu](test:weapon-core/rhai_engine::tests::reading_a_script_ends_when_it_has_to) a [hodnota má největší velikost](test:weapon-core/rhai_engine::tests::a_value_has_a_largest_size), kterou [nepřekročí ani jediné volání](test:weapon-core/rhai_engine::tests::a_replacement_knows_its_size_before_it_is_made). Skript, na který někdo čeká, se zastaví i tehdy, když volající odejde: ukončí ho přerušený požadavek HTTP, zrušené volání MCP nebo zavřený vstup. Na program, který už skript spustil, se čeká a nikdy se násilně neukončuje, takže mez zabere až po něm.
 
-[Reakce](topic:event-reactions) běží bez dozoru nad daty od cizích lidí a dostává přísnější engine: těsnější meze kroků a času, omezenou velikost hodnot a žádné `eval` ani `import` [@rhai-safety]. Nemá `invoke` ani `sh`. Nepředpokládejte, že pojistka popsaná u jednoho enginu platí i ve druhém.
+[Reakce](topic:event-reactions) běží bez dozoru nad daty od cizích lidí a dostává přísnější engine: těsnější meze kroků a času a žádné `eval` [@rhai-safety]. Oba enginy vznikají na jednom místě, takže ostatní meze mají stejné. Nemá `invoke` ani `sh`. Nepředpokládejte, že pojistka popsaná u jednoho enginu platí i ve druhém.
 '''
 [[sections]]
 id = "shell"
 title = { en = "Two doors to one shell", cs = "Dvoje dveře k jednomu shellu" }
 [sections.text]
 en = '''
-The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name [gets no shell](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already.
+The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name [gets no shell](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already. Exec mode has to be on and a token set there as well.
 
-Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script gets a configuration that already knows whether this caller may use the shell, and tests [ask for the refusal through both doors](test:weapon/app::tests::the_audit_and_doors_labs_agree). Each refusal is [logged](topic:audit-log).
+Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script is started with the right to the shell as a value of its own, which exists only when this caller showed the token, and tests [ask for the refusal through both doors](test:weapon/app::tests::the_audit_and_doors_labs_agree). Each refusal is [logged](topic:audit-log).
 '''
 cs = '''
-Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem [shell nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má.
+Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem [shell nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má. Režim exec ale musí být zapnutý a token nastavený i tam.
 
-Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript dostane konfiguraci, která už ví, zda tento volající smí shell použít, a testy [zkoušejí odmítnutí oběma dveřmi](test:weapon/app::tests::the_audit_and_doors_labs_agree). Každé odmítnutí se [zapíše do logu](topic:audit-log).
+Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript při spuštění dostane právo na shell jako samostatnou hodnotu, která vznikne, jen když tento volající předložil token, a testy [zkoušejí odmítnutí oběma dveřmi](test:weapon/app::tests::the_audit_and_doors_labs_agree). Každé odmítnutí se [zapíše do logu](topic:audit-log).
 '''

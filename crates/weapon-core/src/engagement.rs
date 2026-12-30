@@ -60,6 +60,31 @@ pub struct Planned {
     /// Whether it will send anything.
     pub transmits: bool,
     pub fingerprint: String,
+    /// What each scanner does, when this one hands the work to others.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<PlannedStep>,
+}
+
+/// The part of one scanner in a plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlannedStep {
+    pub scanner: String,
+    pub ports: String,
+    pub rate: f64,
+}
+
+impl Planned {
+    /// Whether a job that names this plan is the one that was planned. It need not repeat the steps.
+    pub(crate) fn is(&self, planned: &Planned) -> bool {
+        let steps = match self.steps.is_empty() {
+            true => planned.steps.clone(),
+            false => self.steps.clone(),
+        };
+        Planned {
+            steps,
+            ..self.clone()
+        } == *planned
+    }
 }
 
 /// The right to run one action once. Only [`Engagement::permit`] makes one, and a scan spends it:
@@ -102,6 +127,36 @@ pub struct Permit {
     ports: Vec<Ports>,
     exclude: Vec<Ipv4Range>,
     expires: DateTime<Utc>,
+}
+
+/// The ports that a run was asked to look at. It gives no right to run.
+#[derive(Debug, Clone)]
+pub struct Looks(Vec<Ports>);
+
+impl Looks {
+    /// The first port of a range that is none of them. A protocol that is not told may be any.
+    pub fn beyond(&self, proto: Option<&str>, (low, high): (u64, u64)) -> Option<u64> {
+        let of_this = |kind: &char| {
+            let name = match kind {
+                'U' => "udp",
+                'S' => "sctp",
+                _ => "tcp",
+            };
+            proto.is_none_or(|proto| proto == name)
+        };
+        let mut port = low;
+        // From one range to the next, since a stranger can tell of many ports.
+        while port <= high {
+            let here = |(kind, from, to): &&Ports| {
+                of_this(kind) && u64::from(*from) <= port && port <= u64::from(*to)
+            };
+            match self.0.iter().filter(here).map(|(_, _, to)| *to).max() {
+                Some(to) => port = u64::from(to) + 1,
+                None => return Some(port),
+            }
+        }
+        None
+    }
 }
 
 /// A closed range of ports of one protocol.
@@ -162,7 +217,7 @@ fn nonce() -> String {
 impl Engagement {
     pub fn load(path: &Path) -> Result<Self, String> {
         if path.as_os_str().is_empty() {
-            return Err("no engagement is configured, so nothing may be sent; copy engagement.example.toml, write what was agreed, and name the file as `engagement` in the configuration".into());
+            return Err("no engagement is configured, so no scan and no active program of the arsenal may start; copy engagement.example.toml, write what was agreed, and name the file as `engagement` in the configuration".into());
         }
         let named = |e: String| format!("engagement {}: {e}", path.display());
         let text = std::fs::read_to_string(path).map_err(|e| named(e.to_string()))?;
@@ -199,7 +254,10 @@ impl Engagement {
             nonce,
         };
         let scope = authorize(&token, &request, second(now)).map_err(|e| e.to_string())?;
-        let excluded = [self.exclude.as_slice(), &action.exclude].concat();
+        let mut excluded = self.exclude.clone();
+        // A flow was given those of the engagement already.
+        let more = action.exclude.iter().filter(|e| !self.exclude.contains(e));
+        excluded.extend(more.cloned());
         let permit = Permit {
             reference: self.reference.clone(),
             exclude: ranges(&excluded)?,
@@ -223,6 +281,24 @@ impl Permit {
 
     pub fn reference(&self) -> &str {
         &self.reference
+    }
+
+    /// The addresses that were asked for, and those among them that stay out.
+    pub fn addresses(&self) -> (&[Ipv4Range], &[Ipv4Range]) {
+        (&self.scope.request().ranges, &self.exclude)
+    }
+
+    /// How many ports of one host the run looks at.
+    pub fn ports_of_a_host(&self) -> u64 {
+        self.ports
+            .iter()
+            .map(|(_, low, high)| u64::from(high - low) + 1)
+            .sum()
+    }
+
+    /// The ports the run was asked to look at.
+    pub fn looks(&self) -> Looks {
+        Looks(self.ports.clone())
     }
 
     /// The run's own name.
@@ -394,6 +470,7 @@ mod tests {
             rate,
             transmits: true,
             fingerprint: "f".into(),
+            steps: vec![],
         };
         let good = ["192.0.2.2-192.0.2.7", "192.0.2.16/28"];
         permit.covers(&plan(&good, "80,443", 100.0)).unwrap();
@@ -439,5 +516,24 @@ mod tests {
         std::fs::remove_file(path).unwrap();
         let example = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engagement.example.toml");
         Engagement::load(Path::new(example)).unwrap();
+    }
+
+    #[test]
+    fn a_run_looks_only_at_the_ports_it_was_asked_for() {
+        let looks = Looks(ports("80-81,82-90,U:53,S:9").unwrap());
+        for (proto, ports, beyond) in [
+            (Some("tcp"), (80, 80), None),
+            (Some("tcp"), (80, 90), None),
+            (Some("tcp"), (81, 65535), Some(91)),
+            (Some("tcp"), (79, 80), Some(79)),
+            (Some("tcp"), (53, 53), Some(53)),
+            (Some("tcp"), (70000, 70000), Some(70000)),
+            (Some("udp"), (53, 53), None),
+            (Some("sctp"), (9, 9), None),
+            (None, (9, 9), None),
+            (None, (10, 10), Some(10)),
+        ] {
+            assert_eq!(looks.beyond(proto, ports), beyond, "{proto:?} {ports:?}");
+        }
     }
 }

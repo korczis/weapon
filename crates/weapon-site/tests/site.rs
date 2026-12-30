@@ -9,6 +9,7 @@ use weapon_site::{cases, check, model, project, run, topics};
 
 const WORDS: &str = r##"
 [ui]
+start = { en = "Home page", cs = "Úvodní stránka" }
 lang_name = { en = "English", cs = "Čeština" }
 data_api = { en = "Routes.", cs = "Cesty." }
 data_list = { en = "Found.", cs = "Nalezeno." }
@@ -102,11 +103,26 @@ passed = { en = "all passed", cs = "všechny prošly" }
 [tests.suites.proofs]
 label = { en = "Proofs", cs = "Důkazy" }
 about = { en = "Of a model", cs = "O modelu" }
+[category]
+recon = { en = "Looking", cs = "Hledání" }
+triage = { en = "Sorting", cs = "Třídění" }
+[status]
+shipped = { en = "done", cs = "hotové" }
+partial = { en = "half", cs = "napůl" }
+[meaning]
+recon = { en = "To look", cs = "Hledat" }
+triage = { en = "To sort", cs = "Třídit" }
+shipped = { en = "It is there", cs = "Je to tu" }
+partial = { en = "Half is there", cs = "Půlka je tu" }
 [list]
 gone = ["old"]
 title = { en = "All", cs = "Vše" }
 description = { en = "Every one", cs = "Každá" }
 kind = { en = "Kind", cs = "Druh" }
+[api.fields]
+id = { en = "The id", cs = "Jeho id" }
+ports = { en = "Some", cs = "Nějaké" }
+query = { en = "A part", cs = "Část" }
 [danger]
 low = { en = "low", cs = "nízké" }
 [edges]
@@ -342,8 +358,15 @@ fn openapi() -> Value {
         "x-mcp-tools": ["weapon_list", "weapon_scan"],
         "info": { "title": "weapon", "version": "0" },
         "paths": {
-            "/invoke": { "post": { "summary": "Invoke a capability", "operationId": "invoke" } },
-            "/capabilities": { "get": { "summary": "List capabilities", "operationId": "capabilities" } }
+            "/invoke": { "post": { "summary": "Invoke a capability", "operationId": "invoke",
+                "security": [{ "local": [] }],
+                "requestBody": { "content": { "application/json": { "example": { "id": "a" }, "schema": {
+                    "required": ["id"], "properties": { "id": { "type": "string" }, "more": {
+                        "properties": { "ports": { "type": "array", "items": { "type": "string" } } } } } } } } } } },
+            "/live": { "get": { "summary": "A socket", "x-requests": ["run"] } },
+            "/editor": { "get": { "summary": "A page", "x-page": true } },
+            "/capabilities": { "get": { "summary": "List capabilities", "operationId": "capabilities",
+                "parameters": [{ "name": "query", "in": "query", "schema": { "type": "string" } }] } }
         }
     })
 }
@@ -540,17 +563,15 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let shared: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
     assert_eq!(shared["mcp_tools"], spec["x-mcp-tools"]);
     assert!(spec["paths"]["/invoke"].is_object());
-    let api = &files["content/api/_index.cs.md"];
-    let front: toml::Table = api.trim_matches(['+', '\n']).parse().unwrap();
-    let ops = front["extra"]["ops"].as_array().unwrap();
-    assert_eq!(ops.len(), 2);
-    // Sorted by path: /capabilities (GET) before /invoke (POST).
+    let ops = cs["api"]["ops"].as_array().unwrap();
+    assert_eq!(ops.len(), 4);
+    // Sorted by path: /capabilities (GET) first, /invoke (POST) after the page.
     assert_eq!(ops[0]["method"].as_str(), Some("GET"));
     assert_eq!(ops[0]["path"].as_str(), Some("/capabilities"));
     assert_eq!(ops[0]["anchor"].as_str(), Some("capabilities"));
-    assert_eq!(ops[1]["method"].as_str(), Some("POST"));
-    assert_eq!(ops[1]["anchor"].as_str(), Some("invoke"));
-    assert_eq!(ops[1]["summary"].as_str(), Some("Invoke a capability"));
+    assert_eq!(ops[2]["method"].as_str(), Some("POST"));
+    assert_eq!(ops[2]["anchor"].as_str(), Some("invoke"));
+    assert_eq!(ops[2]["summary"].as_str(), Some("Invoke a capability"));
     let en: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
     assert_eq!(en["api_url"], "/weapon/api/");
 }
@@ -844,6 +865,130 @@ fn a_relation_without_its_words_and_a_case_that_nothing_composes_are_refused() {
 }
 
 #[test]
+fn a_name_and_a_mark_stand_in_one_place() {
+    let shared = |words: &str| -> Value {
+        serde_json::from_str(&files_of(&caps(), ABOUT, words).unwrap()["data/cs.json"]).unwrap()
+    };
+    // A list is named by its own title, the projects by their items, in the menu and in the drawing.
+    let nav = "[[menus]]\nid = \"services\"";
+    let more = format!(
+        "[[nav]]\nhref = \"services/\"\nabout = {{ en = \"What\", cs = \"Co\" }}\n\
+         [[nav]]\nhref = \"#tools\"\nlabel = {{ en = \"Tools\", cs = \"Nástroje\" }}\n{nav}"
+    );
+    let items = "[[tools.items]]\nhref = \"https://example.org/a\"\ntopic = \"one\"\nkind = \"core\"\n\
+        later = [\"b\"]\nname = { same = \"a\" }\n[[tools.items]]\nhref = \"https://example.org/b\"\n\
+        kind = \"peer\"\nname = { same = \"b\" }\n[[tools.nodes]]\nid = \"x\"";
+    let words = WORDS
+        .replace(nav, &more)
+        .replace("[[tools.nodes]]\nid = \"x\"", items)
+        .replace(
+            "[edges]\n",
+            "[edges]\npeer = { en = \"not yet\", cs = \"zatím ne\" }\n",
+        )
+        .replace("[ui]\n", "[ui]\nand = { en = \"and\", cs = \"a\" }\n");
+    let words = format!("{words}\n[[usecases.bands]]\ncode = \"triage\"\n");
+    let cs = shared(&words);
+    assert_eq!(cs["nav"][1]["label"], "Služby");
+    assert_eq!(cs["nav"][2]["about"], "a a b");
+    let flow = &cs["graphs"]["tools"];
+    let node = |id: &str| {
+        let nodes = flow["data"]["nodes"].as_array().unwrap();
+        nodes.iter().find(|n| n["id"] == id).unwrap().clone()
+    };
+    assert_eq!(node("a")["href"], "https://example.org/a");
+    assert_eq!(node("b")["role"], "peer");
+    let legend = flow["legend"].as_array().unwrap();
+    assert!(legend.contains(&json!({ "kind": "peer", "label": "zatím ne" })));
+    // Each mark of the lists has its meaning, once; a shade is explained by its own panel.
+    let marks = cs["marks"].as_array().unwrap();
+    assert!(marks.iter().all(|mark| mark["label"] != "Třídění"));
+    assert!(marks.contains(&json!({ "group": "category", "label": "Hledání", "about": "Hledat" })));
+    for (from, to, why) in [
+        (
+            "href = \"services/\"\n",
+            "href = \"services/\"\nlabel = { en = \"Our\", cs = \"Naše\" }\n",
+            "its name stands in [services] title",
+        ),
+        (
+            "about = { en = \"What\", cs = \"Co\" }\n",
+            "",
+            "[[nav]] services/: no about",
+        ),
+        (
+            "recon = { en = \"To look\", cs = \"Hledat\" }\n",
+            "",
+            "[meaning] lacks recon",
+        ),
+    ] {
+        let wrong = words.replace(from, to);
+        assert_ne!(wrong, words, "{from}");
+        let said = files_of(&caps(), ABOUT, &wrong).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+}
+
+#[test]
+fn a_text_of_the_site_links_a_topic_and_its_section() {
+    let words = WORDS.replace(
+        "{ en = \"Because.\", cs = \"Protože.\" }",
+        "{ en = \"See [it](topic:one#a) or [all](topic:two).\", cs = \"Viz [to](topic:one#a).\" }",
+    );
+    let of = |lang: &str| -> Value {
+        let files = files_of(&caps(), ABOUT, &words).unwrap();
+        serde_json::from_str(&files[&format!("data/{lang}.json")]).unwrap()
+    };
+    let told = "See [it](/weapon/topics/one/#a) or [all](/weapon/topics/two/).";
+    assert_eq!(of("en")["faq"]["items"][0]["a"], told);
+    assert_eq!(
+        of("cs")["faq"]["items"][0]["a"],
+        "Viz [to](/weapon/cs/topics/one/#a)."
+    );
+}
+
+#[test]
+fn an_operation_tells_what_it_takes() {
+    let files = files(&caps(), ABOUT).unwrap();
+    let cs: Value = serde_json::from_str(&files["data/cs.json"]).unwrap();
+    let ops = cs["api"]["ops"].as_array().unwrap();
+    let op = |path: &str| ops.iter().find(|o| o["path"] == path).unwrap();
+    let invoke = op("/invoke");
+    assert_eq!(
+        (&invoke["token"], &invoke["how"]),
+        (&json!(true), &json!("call"))
+    );
+    assert_eq!(invoke["example"], json!({ "id": "a" }));
+    assert_eq!(invoke["tool"], Value::Null);
+    let rows = |op: &Value| -> Vec<String> {
+        let all = op["inputs"].as_array().unwrap().iter();
+        all.map(|i| {
+            format!(
+                "{} {} {} {}",
+                i["name"], i["type"], i["required"], i["about"]
+            )
+        })
+        .collect()
+    };
+    let wanted = [
+        r#""id" "string" true "Jeho id""#,
+        r#""more.ports" "string[]" false "Nějaké""#,
+    ];
+    assert_eq!(rows(invoke), wanted);
+    assert_eq!(
+        rows(op("/capabilities")),
+        [r#""query" "string" false "Část""#]
+    );
+    assert_eq!(op("/capabilities")["token"], false);
+    assert_eq!(op("/live")["how"], "socket");
+    assert_eq!(op("/editor")["how"], "page");
+    let less = WORDS.replace("ports = ", "doors = ");
+    let said = files_of(&caps(), ABOUT, &less).unwrap_err();
+    assert!(
+        said.contains("[api.fields] lacks ports of /invoke"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_capability_without_words_and_words_without_a_capability_are_refused() {
     assert!(files(&json!([]), ABOUT)
         .unwrap_err()
@@ -1012,6 +1157,28 @@ fn each_fault_is_refused() {
             "no page of its language links to it",
         ),
         (
+            cs,
+            "Ahoj x</a>",
+            "<b>Ahoj</b> c</a>",
+            "“ahoj c” is the text of links to https://example.org and https://korczis",
+        ),
+        (
+            cs,
+            "Ahoj x</a>",
+            "<img alt=\"Ahoj c\"></a>",
+            "“ahoj c” is the text",
+        ),
+        (
+            cs,
+            "<a href=\"https://example.org\">",
+            "<a aria-label=\"Ahoj c\" href=\"https://example.org\">",
+            "“ahoj c” is the text",
+        ),
+        (cs, "Ahoj x</a>", "Ahoj top, jiná</a>", ""),
+        (cs, "<i>MCP", "<i>5 s", "a number, an address"),
+        (cs, "<i>MCP", "<i>`MCP`", "a backtick is shown"),
+        (cs, "<i>MCP", "<table></table><i>MCP", "a table outside"),
+        (
             "sitemap.xml",
             "weapon/cs/c/",
             "weapon/",
@@ -1155,6 +1322,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
+    run(&["set", site]).unwrap();
     assert!(run(&["check", site]).unwrap().contains("4 pages"));
     std::fs::remove_file(dir.join("public/llms.txt")).unwrap();
     assert!(run(&["check", site])

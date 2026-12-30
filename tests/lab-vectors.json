@@ -13,7 +13,7 @@
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "high", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": true }, "out": { "danger": "high", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "true", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "low", "effect": "read", "permitted": true } },
-    { "in": { "read_only": "true", "destructive": "true", "open_world": "true", "allowed": false }, "out": { "danger": "low", "effect": "read", "permitted": true } },
+    { "in": { "read_only": "true", "destructive": "true", "open_world": "true", "allowed": false }, "out": { "danger": "low", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "false", "destructive": "false", "open_world": "false", "allowed": false }, "out": { "danger": "medium", "effect": "change", "permitted": false } },
     { "in": { "read_only": "false", "destructive": "false", "open_world": "false", "allowed": true }, "out": { "danger": "medium", "effect": "change", "permitted": true } },
     { "in": { "read_only": "false", "destructive": "true", "open_world": "false", "allowed": true }, "out": { "danger": "high", "effect": "change", "permitted": true } },
@@ -32,6 +32,18 @@
     { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
     { "in": "{\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
     { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } }
+  ],
+  "flow": [
+    { "in": { "targets": "192.0.2.0/27", "excluded": "192.0.2.12", "most": 256, "found": "192.0.2.10\n192.0.2.11\nidle\n192.0.2.10\n192.0.2.12\n192.0.2.36\nidle\n" }, "out": ["waits", "waits", "192.0.2.10-192.0.2.11", "known", "outside", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.1-192.0.2.9", "excluded": "", "most": 2, "found": "192.0.2.9\n192.0.2.3\n192.0.2.4\nidle\n192.0.2.9\nidle\nidle" }, "out": ["waits", "waits", "waits", "192.0.2.3, 192.0.2.9", "known", "192.0.2.4", "nothing"] },
+    { "in": { "targets": "0.0.0.0/0", "excluded": "192.0.2.0/24", "most": 9, "found": "255.255.255.255\n0.0.0.0\n255.255.255.254\n\nidle\n192.0.2.255" }, "out": ["waits", "waits", "waits", "0.0.0.0, 255.255.255.254-255.255.255.255", "outside"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 9, "found": "192.0.2.1\nnas\nidle\n192.0.2.2" }, "out": ["waits", "invalid", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 9, "found": "192.0.2.1\n2001:db8::7\nidle\n192.0.2.2" }, "out": ["waits", "invalid", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 9, "found": "192.0.2.1\n192.0.2.010\nidle\n192.0.2.2" }, "out": ["waits", "invalid", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 9, "found": "192.0.2.1\n192.0.2.0/30\nidle\n192.0.2.2" }, "out": ["waits", "invalid", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 0, "found": "192.0.2.1\nidle" }, "out": ["waits", "nothing"] },
+    { "in": { "targets": "nowhere", "excluded": "", "most": 9, "found": "192.0.2.1" }, "out": [] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "nowhere", "most": 9, "found": "192.0.2.1" }, "out": [] }
   ],
   "scope": [
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.128/25" }, "out": "permit" },
@@ -68,7 +80,7 @@
   ],
   "audit": [
     { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }]] },
-    { "in": "unknown", "out": [["invoke", { "args": [], "id": "no-such-id" }]] },
+    { "in": "unknown", "out": [["refused", { "asked": "invoke", "request": { "args": [], "id": "no-such-id" }, "why": "unknown capability: no-such-id" }]] },
     { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }]] },
     { "in": "exec_ok", "out": [["exec", { "command": "uname" }]] },
     { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },

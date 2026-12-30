@@ -174,6 +174,8 @@ async function keeping(browser, l, env) {
   const refused = page.locator('[data-answer] :visible', { hasText: l.lang === 'cs' ? 'nebo číslo nelze' : 'or a number cannot' });
   for (const [field, value] of [['rate', '-5'], ['rate', ''], ['ports', '-3']]) {
     const input = page.locator(`#lab-${field}`);
+    // The page fills the field after its load; a value read before that would be put back empty.
+    await until(page, (id) => document.getElementById(id).value !== '', `lab-${field}`);
     const before = await input.inputValue();
     await input.fill(value);
     await refused.first().waitFor({ timeout: WAIT });

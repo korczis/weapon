@@ -1,7 +1,8 @@
 // Where the site is served: `base_url` of site/config.toml, which Zola builds with. Every script, gate
 // and test of the site asks here, and a test of rules.rs refuses the address typed anywhere else.
 
-import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { sources } from './sources.mjs';
 
 /** The address in a Zola configuration, with the slash that ends a folder. */
 export function address(config) {
@@ -10,4 +11,4 @@ export function address(config) {
   return `${base}/`;
 }
 
-export const SITE = address(readFileSync(new URL('../../site/config.toml', import.meta.url), 'utf8'));
+export const SITE = address(sources(join(import.meta.dirname, '../..')).text('site/config.toml'));

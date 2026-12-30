@@ -10,10 +10,10 @@ use serde_json::{json, Value};
 use tokio::sync::{RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
-use weapon_core::capability::{execute_raw, CapabilityKind};
+use weapon_core::capability::execute_raw;
 use weapon_core::operations::Desk;
-use weapon_core::registry::Filter;
-use weapon_core::request::{Invoke, Request};
+use weapon_core::registry::{Call, Filter};
+use weapon_core::request::{Invoke, Request, UNREAD};
 use weapon_core::rhai_engine::{self, By, Event, Fault, Said};
 use weapon_core::secret::{Known, Shown};
 use weapon_core::{scripts, Config, Registry};
@@ -21,7 +21,7 @@ use weapon_core::{scripts, Config, Registry};
 use crate::door::Knocks;
 use crate::token;
 
-/// The scripts whose callers wait for the answer.
+/// The scripts and operations whose callers wait for the answer.
 #[derive(Default)]
 struct Awaited {
     /// Nobody waits any more, so that a script which starts now ends at once.
@@ -29,8 +29,8 @@ struct Awaited {
     stops: Vec<Weak<AtomicBool>>,
 }
 
-/// Held by the one who waits for a script. When the caller goes, the wait is dropped, and the script
-/// stops.
+/// Held by the one who waits for a script or an operation. When the caller goes, the wait is dropped;
+/// the script stops, and an operation starts no scan any more.
 struct Wait(Arc<AtomicBool>);
 
 impl Drop for Wait {
@@ -50,6 +50,8 @@ pub struct AppState {
     /// nothing.
     pub sockets: Arc<Semaphore>,
     pub idle: Duration,
+    /// How long a socket may take for one frame.
+    pub reads: Duration,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     awaited: Arc<Mutex<Awaited>>,
@@ -67,6 +69,7 @@ impl AppState {
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             sockets: Arc::new(Semaphore::new(crate::live::MOST)),
             idle: crate::live::IDLE,
+            reads: crate::live::READS,
             knocks: Arc::default(),
             awaited: Arc::default(),
             began: Instant::now(),
@@ -200,47 +203,54 @@ impl AppState {
         Ok(reg.get(id).map(|c| json!(c)))
     }
 
-    /// Run a capability. The input is an [`Invoke`], and the log holds it as it was asked.
-    pub async fn invoke(&self, input: &Value, caller: &str) -> Result<Value, String> {
-        let detail = Invoke::asked(input);
+    /// Run a capability. The input is an [`Invoke`], and the log holds it once it is read. The token
+    /// opens the words that a runner would put into a shell. What is turned down is logged as refused,
+    /// and only a call that is really made as `invoke`.
+    pub async fn invoke(
+        &self,
+        input: &Value,
+        token: &Shown,
+        caller: &str,
+    ) -> Result<Value, String> {
+        let read = Invoke::read(input);
+        let detail = read
+            .as_ref()
+            .map_or_else(|_| json!({}), |asked| json!(asked));
         self.may_orchestrate("invoke", caller, detail.clone())?;
-        let refused = |why: String| self.refuse("invoke", caller, detail.clone(), &why);
-        let Invoke { id, args } = Invoke::read(input).map_err(refused)?;
-        let reg = self.registry().await;
-        reg.permitted(&self.cfg.modes, &id).map_err(refused)?;
-        self.audit
-            .write("invoke", caller, detail)
-            .map_err(message)?;
-
-        // A Rhai pipeline capability runs its script through the engine rather
-        // than spawning a process.
-        if let Some(cap) = reg.get(&id) {
-            if cap.kind == CapabilityKind::RhaiPipeline {
-                let (cfg, audit, saved) = (self.cfg.clone(), self.audit.clone(), cap.clone());
-                let (reg, caller) = (reg.clone(), caller.to_string());
-                let wait = self.wait();
-                let stop = wait.0.clone();
-                return tokio::task::spawn_blocking(move || {
-                    let (caller, shell) = (caller.as_str(), None);
+        let Invoke { id, args } = read.inspect_err(|_| {
+            self.refuse("invoke", caller, json!({}), UNREAD);
+        })?;
+        let (reg, cfg, shell) = (
+            self.registry().await,
+            self.cfg.clone(),
+            self.cfg.shell(token),
+        );
+        let (audit, caller) = (self.audit.clone(), caller.to_string());
+        let wait = self.wait();
+        let stop = wait.0.clone();
+        tokio::task::spawn_blocking(move || {
+            let caller = caller.as_str();
+            let call = match reg.judge(&cfg.modes, &id, &args, shell.as_ref()) {
+                Ok(call) => call,
+                Err(why) => return Err(audit.refuse("invoke", caller, detail, why)),
+            };
+            audit.write("invoke", caller, detail).map_err(message)?;
+            match call {
+                Call::Program(program) => program.run().map(|ran| json!(ran)),
+                // A saved script gets no shell, whoever calls it.
+                Call::Script(saved) => {
                     let by = By {
                         caller,
-                        shell,
+                        shell: None,
                         stop,
                     };
-                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, by)
-                })
-                .await
-                .map_err(message)?
-                .map_err(message);
+                    rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by)
+                }
             }
-        }
-
-        let cfg = self.cfg.clone();
-        let result = tokio::task::spawn_blocking(move || reg.invoke(&cfg.modes, &id, &args))
-            .await
-            .map_err(message)?
-            .map_err(message)?;
-        serde_json::to_value(result).map_err(message)
+            .map_err(message)
+        })
+        .await
+        .map_err(message)?
     }
 
     /// Run a script to its end, or until its caller no longer waits for it. Its `sh()` works only for
@@ -267,7 +277,19 @@ impl AppState {
         .map_err(message)
     }
 
-    /// Run one of weapon's own operations (`weapon_core::operations`).
+    /// The faults of a script. It asks for no token, so it holds none of the threads that answer
+    /// requests, and it ends when its caller goes, as a run does.
+    pub async fn check(&self, script: String) -> Vec<Fault> {
+        let (cfg, wait) = (self.cfg.clone(), self.wait());
+        let stop = wait.0.clone();
+        let look = move || rhai_engine::check(&cfg.script, &script, stop);
+        let found = tokio::task::spawn_blocking(look).await;
+        let found = found.map_err(message).map_err(Fault::from);
+        found.unwrap_or_else(Some).into_iter().collect()
+    }
+
+    /// Run one of weapon's own operations (`weapon_core::operations`). When its caller goes before a
+    /// scan was started, none is.
     pub async fn operate(
         &self,
         name: &'static str,
@@ -275,9 +297,16 @@ impl AppState {
         caller: &'static str,
     ) -> Result<Value, String> {
         let (cfg, audit) = (self.cfg.clone(), self.audit.clone());
+        let wait = self.wait();
+        let gone = wait.0.clone();
         tokio::task::spawn_blocking(move || {
-            let cfg = &cfg;
-            Desk { cfg, audit, caller }.run(name, input)
+            let desk = Desk {
+                cfg: &cfg,
+                audit,
+                caller,
+                gone,
+            };
+            desk.run(name, input)
         })
         .await
         .map_err(message)?
@@ -351,6 +380,7 @@ fn message(e: impl std::fmt::Display) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use weapon_core::config::RemoteMcp;
     use weapon_core::Modes;
 
     /// A state with the library `l`, which answers 7 to every question.
@@ -394,6 +424,11 @@ pub(crate) mod tests {
         dir
     }
 
+    /// A call by a caller without a token.
+    async fn run(state: &AppState, input: Value) -> Result<Value, String> {
+        state.invoke(&input, &"".into(), "http").await
+    }
+
     fn state_with(modes: Modes, exec_token: &str) -> AppState {
         AppState::new(Config {
             root: empty_root(),
@@ -431,7 +466,7 @@ pub(crate) mod tests {
             },
             "",
         );
-        assert!(s.invoke(&json!({ "id": "x" }), "t").await.is_err());
+        assert!(run(&s, json!({ "id": "x" })).await.is_err());
         assert!(s.rhai("count()".into(), &"".into(), "t").await.is_err());
     }
 
@@ -481,7 +516,7 @@ pub(crate) mod tests {
         assert!(out.result.parse::<i64>().unwrap() >= 1);
         assert!(s.describe_json("does-not-exist", "t").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
-        assert!(s.invoke(&json!({ "id": "nope" }), "t").await.is_err());
+        assert!(run(&s, json!({ "id": "nope" })).await.is_err());
     }
 
     #[tokio::test]
@@ -494,12 +529,11 @@ pub(crate) mod tests {
             root: dir,
             ..Config::default()
         });
-        let counter = json!({ "id": "rhai-counter" });
-        let out = s.invoke(&counter, "t").await.unwrap();
+        let out = run(&s, json!({ "id": "rhai-counter" })).await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
         assert_eq!(out["printed"], json!(["5"]));
         let more = json!({ "id": "rhai-counter", "args": ["x"] });
-        let extra = s.invoke(&more, "t").await;
+        let extra = run(&s, more).await;
         assert!(extra.unwrap_err().contains("no arguments"));
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
@@ -549,7 +583,7 @@ pub(crate) mod tests {
             let s = state_with(modes, "");
             let caps = serde_json::from_value(cap.clone()).unwrap();
             *s.reg.write().await = Arc::new(Registry::new(caps));
-            let told = s.invoke(&json!({ "id": "h" }), "t").await;
+            let told = run(&s, json!({ "id": "h" })).await;
             assert_eq!(told.is_ok(), elevated, "{told:?}");
             assert_eq!(s.summary().await["modes"]["elevated"], elevated);
         }
@@ -565,7 +599,7 @@ pub(crate) mod tests {
             ..Config::default()
         });
         let asked = json!({ "id": "local-say-sh", "args": ["x"] });
-        let out = s.invoke(&asked, "t").await.unwrap();
+        let out = run(&s, asked).await.unwrap();
         assert_eq!(out["stdout"], "said x\n");
     }
 
@@ -596,8 +630,8 @@ pub(crate) mod tests {
             let s = state(true, "t");
             let id = s.registry().await.all()[0].id.clone();
             match case["in"].as_str().unwrap() {
-                "invoke" => drop(s.invoke(&json!({ "id": id }), "http").await),
-                "unknown" => drop(s.invoke(&json!({ "id": "no-such-id" }), "http").await),
+                "invoke" => drop(run(&s, json!({ "id": id })).await),
+                "unknown" => drop(run(&s, json!({ "id": "no-such-id" })).await),
                 "script" => drop(
                     s.rhai(format!("invoke(\"{id}\")"), &"".into(), "http")
                         .await,
@@ -641,13 +675,231 @@ pub(crate) mod tests {
         ]
     }
 
+    /// The last line of a log.
+    pub(crate) fn last(state: &AppState) -> Value {
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        serde_json::from_str(log.lines().last().unwrap()).unwrap()
+    }
+
     /// The last line of a log, which must be the refusal of `asked`.
     pub(crate) fn last_refusal(state: &AppState, asked: &str) -> Value {
-        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
-        let last: Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+        let last = last(state);
         assert_eq!(last["action"], "refused", "{last}");
         assert_eq!(last["detail"]["asked"], asked, "{last}");
         last["detail"]["request"].clone()
+    }
+
+    /// A workspace with a recipe that gives its argument to a shell, a script that prints what it
+    /// gets, and a neighbour that is only described. Exec mode is on, with the token `t`.
+    pub(crate) fn with_a_recipe() -> AppState {
+        let dir = empty_root();
+        let root = dir.join("root");
+        std::fs::create_dir_all(root.join("scripts")).unwrap();
+        std::fs::write(
+            root.join("justfile"),
+            "greet name:\n\t@echo hello {{name}}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
+        let mut cfg = Config {
+            root,
+            audit_log: dir.join("audit.jsonl"),
+            local_token: "local".into(),
+            exec_token: "t".into(),
+            federation: vec![RemoteMcp {
+                name: "masscan".into(),
+                ..RemoteMcp::default()
+            }],
+            ..Config::default()
+        };
+        cfg.modes.exec = true;
+        AppState::new(cfg)
+    }
+
+    /// What the program says, or a part of the refusal.
+    type Wanted = Result<&'static str, &'static str>;
+
+    /// What each door is asked of [`with_a_recipe`]: the input, the token shown, and what comes of
+    /// it: what the program said, or why it was refused.
+    pub(crate) fn asked_of_a_recipe() -> [(Value, &'static str, Wanted); 9] {
+        let greet = |args: Value| json!({ "id": "local-root-just-greet", "args": args });
+        let say = json!({ "id": "local-say-sh", "args": ["x; echo injected"] });
+        let nobody = |id: &str| json!({ "id": id });
+        [
+            (greet(json!(["world-1.2"])), "", Ok("hello world-1.2\n")),
+            (
+                greet(json!(["x; echo injected"])),
+                "",
+                Err("puts it into a shell"),
+            ),
+            (greet(json!(["$(id)"])), "wrong", Err("holds '$'")),
+            (greet(json!(["--dry-run"])), "", Err("starts with a dash")),
+            // Whoever may run any command may write one here too.
+            (
+                greet(json!(["x; echo injected"])),
+                "t",
+                Ok("hello x\ninjected\n"),
+            ),
+            (say, "", Ok("said x; echo injected\n")),
+            (greet(json!(["a", "b"])), "", Err("at most 1 argument(s)")),
+            (nobody("mcp-masscan"), "", Err("descriptive only")),
+            (nobody("nobody"), "", Err("unknown capability")),
+        ]
+    }
+
+    /// Holds one answer to what [`asked_of_a_recipe`] says, and the log with it: a call that is made
+    /// is `invoke`, one that is not is `refused`, and neither line holds the token.
+    pub(crate) fn answers(
+        state: &AppState,
+        input: &Value,
+        wanted: Wanted,
+        told: Result<Value, String>,
+    ) {
+        let line = last(state);
+        match wanted {
+            Ok(said) => {
+                assert_eq!(told.unwrap()["stdout"], said, "{input}");
+                assert_eq!(
+                    (&line["action"], &line["detail"]),
+                    (&json!("invoke"), input)
+                );
+            }
+            Err(why) => {
+                let told = told.unwrap_err();
+                assert!(told.contains(why), "{input}: {told}");
+                let kept = &last_refusal(state, "invoke");
+                assert_eq!((&kept["id"], kept["args"].is_array()), (&input["id"], true));
+            }
+        }
+    }
+
+    /// Whether the log keeps a word that the caller of a mistyped input sent.
+    pub(crate) fn keeps(state: &AppState, word: &str) -> bool {
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        log.contains(word)
+    }
+
+    /// Mistyped inputs of operations, with introspect mode off and with it on. The secret in them
+    /// stands in an unknown field and in a value of the wrong type.
+    pub(crate) fn with_a_secret() -> [(&'static str, Value); 4] {
+        [
+            ("tools", json!({ "remote": "m", "token": "s3cret" })),
+            ("jobs", json!("s3cret")),
+            (
+                "scan",
+                json!({ "remote": "m", "action": { "token": "s3cret" } }),
+            ),
+            ("library", json!({ "name": "l", "questions": "s3cret" })),
+        ]
+    }
+
+    /// A state whose log begins with nothing, in one of the modes.
+    pub(crate) fn looks(introspect: bool, orchestrate: bool) -> AppState {
+        let mut cfg = (*with_a_recipe().cfg).clone();
+        (cfg.modes.introspect, cfg.modes.orchestrate) = (introspect, orchestrate);
+        AppState::new(cfg)
+    }
+
+    /// A scanner inside weapon that takes its time over a plan, and what it was asked.
+    pub(crate) fn slow_scanner() -> (AppState, Arc<Mutex<Vec<String>>>) {
+        use weapon_core::transport::{Locals, Transport};
+        struct Slow(Arc<Mutex<Vec<String>>>);
+        impl Transport for Slow {
+            fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+                let name = params["name"].as_str().unwrap_or(method).to_string();
+                self.0.lock().unwrap().push(name.clone());
+                if name == "tools/list" {
+                    let whole = include_str!("../../../tests/scanner.json");
+                    let whole: Value = serde_json::from_str(whole).unwrap();
+                    return Ok(json!({ "tools": whole["tools"] }));
+                }
+                let mut told = json!({ "ranges": ["192.0.2.0/28"], "ports": "80", "rate": 100.0,
+                    "transmits": true, "fingerprint": "f", "refusal": null });
+                if name == "masscan_scan_plan" {
+                    std::thread::sleep(Duration::from_millis(700));
+                } else {
+                    told = json!({ "id": "j-1", "plan": told });
+                }
+                Ok(json!({ "structuredContent": told }))
+            }
+        }
+        let seen = Arc::<Mutex<Vec<String>>>::default();
+        let (mut locals, asked) = (Locals::default(), seen.clone());
+        let open = move |_: &RemoteMcp, _: &str| -> Result<Box<dyn Transport>, String> {
+            Ok(Box::new(Slow(asked.clone())))
+        };
+        locals.add("slow", Arc::new(open));
+        let root = empty_root();
+        let engagement = root.join("engagement.toml");
+        let grant = "reference = 'r'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 100\n\
+                     seconds = 60\nexpires = '2999-01-01T00:00:00Z'";
+        std::fs::write(&engagement, grant).unwrap();
+        let scan = toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
+        let state = AppState::new(Config {
+            engagement,
+            locals,
+            audit_log: root.join("audit.jsonl"),
+            local_token: "local".into(),
+            root,
+            federation: vec![RemoteMcp {
+                name: "masscan".into(),
+                url: "local:slow".into(),
+                allow: vec!["masscan_scan_start".into()],
+                scan: Some(scan),
+                ..RemoteMcp::default()
+            }],
+            ..Config::default()
+        });
+        (state, seen)
+    }
+
+    /// The scan that [`slow_scanner`] is asked for.
+    pub(crate) fn a_scan() -> Value {
+        json!({ "remote": "masscan", "action": {
+            "targets": ["192.0.2.0/28"], "ports": "80", "rate": 100, "seconds": 60 } })
+    }
+
+    /// Wait until the scanner was asked for the plan, so that the caller goes in the middle of it.
+    pub(crate) async fn plans(seen: &Mutex<Vec<String>>) {
+        let asked = || {
+            seen.lock()
+                .unwrap()
+                .iter()
+                .any(|s| s == "masscan_scan_plan")
+        };
+        while !asked() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// The caller of the scan went while the scanner planned: nothing was started, and the log says so.
+    pub(crate) async fn nothing_started(state: &AppState, seen: &Mutex<Vec<String>>) {
+        let refused = || last(state)["action"] == "refused";
+        let mut looks = 0;
+        while !refused() && looks < 100 {
+            looks += 1;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(!seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|s| s == "masscan_scan_start"));
+        let kept = last_refusal(state, "remote.call");
+        assert_eq!(kept["tool"], "masscan_scan_start");
+        let why = last(state)["detail"]["why"].to_string();
+        assert!(why.contains("the scan was not started"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn a_scan_whose_caller_waits_is_started_and_its_job_is_in_the_log() {
+        let (state, seen) = slow_scanner();
+        let job = state.operate("scan", a_scan(), "http").await.unwrap();
+        assert_eq!(job["id"], "j-1");
+        assert_eq!(seen.lock().unwrap().last().unwrap(), "masscan_scan_start");
+        let line = last(&state);
+        let named = (&line["action"], &line["detail"]["job"]);
+        assert_eq!(named, (&json!("remote.emit.started"), &json!("j-1")));
     }
 
     /// Whether a log that a script writes to all the time has come to rest.

@@ -41,8 +41,8 @@ bash demo/tests/e2e.test.sh
 
 ## How it maps to the paper
 
-- **Recon** (phase 1–2) → PAPER §8.2, ATT&CK T1083/T1518.
-- **Compose** (phase 3) → PAPER §8.3, the agent-style pipeline.
+- **Recon** (phase 1–2) → PAPER §8.2, ATT&CK T1083.
+- **Compose** (phase 3) → PAPER §8.3, the agent-style pipeline, ATT&CK T1059.
 - **Audit** (phase 4) → PAPER §7.2, audit-as-telemetry.
 - **Detections** (`detect/`) → PAPER §7.2, the parent-process anomaly signal.
 - **F2** → PAPER §6 and §8.4. It is fixed in this tree, so showing the bypass needs a

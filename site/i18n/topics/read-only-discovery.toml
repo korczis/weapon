@@ -37,7 +37,7 @@ The walk starts at the configured root and descends to a bounded depth, four lev
 - a `Cargo.toml` contributes its binary targets: the declared ones, or the package's name when `src/main.rs` exists [@cargo-targets];
 - a file ending in `.sh`, `.bash`, `.mjs` or `.js` counts when one of its parent folders is called `scripts`, `bin` or `tools`.
 
-Submodules under `external/` are walked on their own, so that each capability [names the module it came from](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module).
+Submodules under `external/` are walked on their own, so that each capability [names the module it came from](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Outside this walk, each `.rhai` file in `.weapon/scripts` is listed as well.
 '''
 cs = '''
 Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho [tři druhy souborů](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found):
@@ -46,7 +46,7 @@ Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve vý
 - `Cargo.toml` přispívá binárními cíli: těmi, které deklaruje, nebo názvem balíčku, pokud existuje `src/main.rs` [@cargo-targets];
 - soubor s příponou `.sh`, `.bash`, `.mjs` nebo `.js` se počítá, když se některá z nadřazených složek jmenuje `scripts`, `bin` nebo `tools`.
 
-Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost [uvádí modul, ze kterého pochází](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module).
+Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost [uvádí modul, ze kterého pochází](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module). Mimo tento průchod se uvádí i každý soubor `.rhai` ve složce `.weapon/scripts`.
 '''
 [[sections]]
 id = "pattern"

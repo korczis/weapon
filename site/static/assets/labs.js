@@ -71,7 +71,7 @@
     if (read_only === 'true') danger = 'low';
     else if (destructive === 'false') danger = 'medium';
     let effect = 'emit';
-    if (read_only === 'true') effect = 'read';
+    if (read_only === 'true' && open_world !== 'true') effect = 'read';
     else if (open_world === 'false') effect = 'change';
     return { danger, effect, permitted: effect === 'read' || (effect === 'change' && allowed) };
   }
@@ -142,6 +142,42 @@
     return granted[0] <= target[0] && target[1] <= granted[1] ? 'permit' : 'out_of_scope';
   }
 
+  // steps.rs, Line: what becomes of each host the first scanner names, and the jobs of the second.
+  // flow.rs, asked_for: a host that nobody permitted ends the flow, and so does what is no IPv4
+  // address as Ipv4Addr reads one: four plain numbers, no leading zero. Nothing after it counts.
+  const dotted = (at) => [24, 16, 8, 0].map((bits) => (at / 2 ** bits) & 255).join('.');
+  function flow({ targets, excluded, most, found }) {
+    const [asked, hole] = [range(targets), range(excluded)];
+    if (!asked || (excluded.trim() && !hole)) return [];
+    const inside = (of, at) => of && of[0] <= at && at <= of[1];
+    const known = new Set();
+    let waiting = [];
+    let over = false;
+    return found.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+      if (over) return { text: line, verdict: 'ended' };
+      if (line === 'idle') {
+        const job = waiting.slice(0, Math.max(most, 0)).sort((a, b) => a - b);
+        waiting = waiting.slice(job.length);
+        const parts = [];
+        for (const at of job) {
+          if (parts.at(-1)?.[1] === at - 1) parts.at(-1)[1] = at;
+          else parts.push([at, at]);
+        }
+        const text = parts.map(([low, high]) => (low === high ? dotted(low) : dotted(low) + '-' + dotted(high))).join(', ');
+        return job.length ? { text, verdict: 'job' } : { text: line, verdict: 'nothing' };
+      }
+      const at = address(line);
+      over = at === null || dotted(at) !== line;
+      if (over) return { text: line, verdict: 'invalid' };
+      over = !inside(asked, at) || inside(hole, at);
+      if (over) return { text: line, verdict: 'outside' };
+      if (known.has(at)) return { text: line, verdict: 'known' };
+      known.add(at);
+      waiting.push(at);
+      return { text: line, verdict: 'waits' };
+    });
+  }
+
   // guard.rs, Guard::admit without keys: which of `count` events run.
   function guard({ limit, window, every, count }) {
     let recent = [];
@@ -203,7 +239,7 @@
     }
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, guard, reactions, audit, detect, odds, doors, plugin };
+  window.weaponLabs = { recipes, permission, rpc, scope, flow, guard, reactions, audit, detect, odds, doors, plugin };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -265,6 +301,10 @@
         return target ? target[1] - target[0] + 1 : 0;
       },
       get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
+    }),
+    flowLab: lab({ targets: '192.0.2.0/27', excluded: '192.0.2.20', most: 256, found: '' }, {
+      preset: (found) => ({ found }),
+      get told() { return flow(this); },
     }),
     reactionsLab: lab({ pattern: 'masscan.record', once: 'ip, port', limit: 5, events: '' }, {
       preset: (events) => ({ events }),

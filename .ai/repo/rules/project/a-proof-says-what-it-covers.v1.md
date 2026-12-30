@@ -24,9 +24,11 @@ experiments compared their result with a number in their own script, and nothing
 - A text that says "proven" says it of a model, names or links the theorem's file, and says what only
   tests hold. What the model leaves out stands at the top of the Lean file.
 - Every file in `lean/Weapon/` is imported by `lean/Weapon.lean`. `lean/theorems.txt` lists every theorem with
-  its axioms; `bash scripts/lean.sh --write` renews it.
-- Every definition in `lean/Weapon/` is reached by a question in `lean/Check.lean`, with cases on both
-  sides of each border. `bash scripts/lean.sh --write` writes the answers of the models to
+  its axioms and what it states, so that a bound which was weakened stands in the diff;
+  `bash scripts/lean.sh --write` renews it.
+- Every definition, structure and inductive relation in `lean/Weapon/`, and every default of a structure's
+  field, is reached by a question in `lean/Check.lean`, with cases on both sides of each border. A relation
+  that a theorem speaks of is reached by building it: the question answers with a value and its proof. `bash scripts/lean.sh --write` writes the answers of the models to
   `tests/proof-cases.json`, and a Rust test puts the same cases to the code. Nobody edits that file.
 - A definition that only a theorem speaks of stands with its reason in
   `scripts/gates/proofs-baseline.json`, which only shrinks.
@@ -40,8 +42,8 @@ experiments compared their result with a number in their own script, and nothing
 
 `scripts/lean.sh` fails on a warning, a file that is not imported, an axiom that is not Lean's own, a list
 that is stale, cases that are not what the models answer and a question whose cases all get one answer;
-`scripts/lean-refusals.sh` plants each of these. `scripts/gates/proofs.mjs` refuses a definition that no
-question reaches and a question that no Rust test takes; the test itself fails when the code answers
+`scripts/lean-refusals.sh` plants each of these. `scripts/gates/proofs.mjs` refuses a definition or a
+relation that no question reaches and a question that no Rust code takes, and a comment takes none; the test itself fails when the code answers
 otherwise.
 `crates/weapon/tests/claims.rs` fails when a sentence of `docs/claims.toml` no longer stands in its file,
 when no text is compared with a published result, and when a text names a theorem that is gone or its
@@ -50,13 +52,15 @@ axioms wrongly. `scripts/cards.mjs --check` fails on a stale or wrongly describe
 No check finds a number that has no line in `docs/claims.toml`, a second copy of one in the same file, or
 a sentence that claims more than its theorem. Between two cases the code may still
 answer otherwise than the model, and a Rust test that takes the cases may compare too little. The reviewer reads the statement of the theorem beside the sentence.
+That a theorem now says less is no fault to a gate, only a changed line in `lean/theorems.txt`.
 
 `scripts/gates/numbers.mjs` reads `README.md`, `docs/` without the decision records, and the texts of the
 site in both languages. It refuses a number with a unit or a counted word that no sentence of
 `docs/claims.toml` fills in, no program writes, no calculation of `docs/experiments/` holds for that text and
 no citation in its sentence carries. The section or article of a law is an address and is not read.
+Two numbers with one noun, such as a range, count as one, and marks around the noun hide nothing.
 `scripts/gates/numbers-baseline.json` lists those from before the gate and only shrinks. It does not find a
-number in words, one in code marks, a year, a date, a version, and a wrong number beside a citation or one
+number in words, one in code marks, one whose noun stands elsewhere, a year, a date, a version, and a wrong number beside a citation or one
 that repeats a listed number of the same file.
 
 # Verification

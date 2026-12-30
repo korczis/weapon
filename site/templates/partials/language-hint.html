@@ -1,6 +1,6 @@
 {# Offers the reader's own language once; it never redirects. Its words are in the language it offers. #}
-{% for a in x.alternates %}{% if a.lang != lang %}<div x-data="language" x-show="offered('{{ a.lang }}')" x-cloak lang="{{ a.lang }}" data-offer class="no-print mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-base border border-brand-subtle bg-brand-softer px-4 py-2 text-fg-brand-strong" data-language-hint>
-  <p class="flex-1 basis-full sm:basis-0">{{ d.ui.other_lang_hint }}</p>
-  <a href="{{ a.path }}" hreflang="{{ a.lang }}" @click="choose('{{ a.lang }}'); carry($el)" class="inline-flex min-h-11 items-center font-semibold underline">{{ d.ui.other_lang_go }}</a>
-  <button type="button" @click="choose('{{ lang }}')" lang="{{ lang }}" class="inline-flex min-h-11 items-center rounded-base px-3 hover:bg-brand-soft">{{ d.ui.dismiss }}</button>
+{% for a in x.alternates %}{% if a.lang != lang %}<div x-data="language" x-show="offered('{{ a.lang }}')" x-cloak lang="{{ a.lang }}" data-offer class="no-print mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-base border border-default-medium bg-neutral-primary px-4 py-2 text-heading" data-language-hint>
+  <p class="min-w-56 flex-1">{{ d.ui.other_lang_hint }}</p>
+  <a href="{{ a.path }}" hreflang="{{ a.lang }}" @click="choose('{{ a.lang }}'); carry($el)" class="inline-flex min-h-11 items-center font-semibold text-heading underline">{{ d.ui.other_lang_go }}</a>
+  <button type="button" @click="choose('{{ lang }}')" class="inline-flex min-h-11 items-center rounded-base px-3 hover:bg-neutral-tertiary-medium">{{ d.ui.other_lang_dismiss }}</button>
 </div>{% endif %}{% endfor %}

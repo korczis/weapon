@@ -33,10 +33,10 @@ cs = '''
 
 [deliverable]
 en = '''
-One sheet per supplier: ownership, insolvency, court cases, sanctions, and the open questions to put to them. Above the sheets, an order of priority by what their failure would cost your operation.
+One sheet per supplier: ownership, insolvency, sanctions, court cases where the court and file number are known, and the open questions to put to them. Above the sheets, an order of priority by what their failure would cost your operation.
 '''
 cs = '''
-Ke každému dodavateli jeden list: vlastníci, insolvence, soudní spory, sankce a otevřené otázky, které mu máte položit. Nad listy je pořadí priorit podle toho, co by jeho výpadek udělal s vaším provozem.
+Ke každému dodavateli jeden list: vlastníci, insolvence, sankce, soudní spory se známým soudem a spisovou značkou a otevřené otázky, které mu máte položit. Nad listy je pořadí priorit podle toho, co by jeho výpadek udělal s vaším provozem.
 '''
 
 [basis]
@@ -49,10 +49,10 @@ Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/255
 
 [does_not_fit]
 en = '''
-It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting.
+It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting. With that agreement in place, weapon [refuses a scan outside the agreed addresses, ports and rate](test:weapon-core/engagement::tests::every_limit_is_asked).
 '''
 cs = '''
-Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka.
+Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka. Když dodavatel souhlasí, weapon [odmítne sken mimo dohodnuté adresy, porty a rychlost](test:weapon-core/engagement::tests::every_limit_is_asked).
 '''
 
 [[sections]]
