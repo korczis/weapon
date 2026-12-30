@@ -907,10 +907,21 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         5,
         "{fired}"
     );
+    // Without a job it watches for one that starts later.
+    let mut watch = Weapon::command(&weapon.config);
+    watch.arg("react").arg(&script);
+    let mut watch = watch.stdout(Stdio::piped()).spawn().unwrap();
+    let lines = std::io::BufReader::new(watch.stdout.take().unwrap());
+    std::thread::sleep(Duration::from_secs(2));
+    let later = scan("443");
+    let fired = std::io::BufRead::lines(lines).next().unwrap().unwrap();
+    assert!(fired.contains(&later), "{fired}");
+    watch.kill().unwrap();
+    watch.wait().unwrap();
     // The example of the editor follows the newest job as well.
     let example = include_str!("../../../examples/pipelines/follow-scan.rhai");
     let told = weapon.http("rhai", &json!({ "script": example })).unwrap();
-    assert_eq!(told["result"], end["records"].to_string(), "{told}");
+    assert_eq!(told["result"], "5", "{told}");
 
     // A server that dies ends the follow with an error. Started again, it no longer has the events
     // and would call the job finished; the job itself says that it was cut short.

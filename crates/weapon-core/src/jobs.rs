@@ -4,14 +4,15 @@
 //! itself. Which tool tells the events and where they stand in its answer is configuration
 //! ([`JobEvents`]), so this module knows no scanner by name.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::config::{Config, JobEvents, JobList};
-use crate::reactor::{Event, Firing};
+use crate::reactor::{Event, Firing, Reactor};
 use crate::remote::Caller;
 
 /// Events of a job after a cursor.
@@ -355,6 +356,29 @@ impl Watch {
                 job.over = job.failures >= MOST_READS;
                 tracing::warn!(job = %id, %error, left = job.over, "the job was not read");
                 Vec::new()
+            }
+        }
+    }
+
+    /// Give every event of the jobs to the reactions and each firing to `tell`, until `rest`, which
+    /// waits before the next step, says that it is over.
+    pub fn react(
+        &mut self,
+        caller: &RefCell<dyn Caller>,
+        reactor: &mut Reactor,
+        tell: &mut dyn FnMut(Firing),
+        rest: &mut dyn FnMut(Duration) -> bool,
+    ) -> Result<(), String> {
+        let started = Instant::now();
+        loop {
+            let step = self.step(&mut *caller.borrow_mut())?;
+            for event in step.events {
+                let firings = reactor.dispatch(event, started.elapsed().as_millis() as u64);
+                self.caused(&firings);
+                firings.into_iter().for_each(&mut *tell);
+            }
+            if !rest(step.pause) {
+                return Ok(());
             }
         }
     }
@@ -737,20 +761,16 @@ mod tests {
         let audit = Audit::new(log);
         let limits = Limits::default();
         let mut reactor = Reactor::load(script, scanner.clone(), limits, live, audit).unwrap();
-        let (mut watch, mut all) = (watch(), Vec::new());
-        loop {
-            let step = watch.step(&mut *scanner.borrow_mut()).unwrap();
-            for event in step.events {
-                let firings = reactor.dispatch(event, 0);
-                watch.caused(&firings);
-                all.extend(firings);
-            }
-            if step.pause > Duration::ZERO {
-                let jobs = scanner.borrow().jobs.len();
-                return (all, jobs);
-            }
-            assert!(scanner.borrow().calls < 100, "the reaction feeds itself");
-        }
+        let (mut all, asked) = (Vec::new(), scanner.clone());
+        let mut rest = |pause| {
+            assert!(asked.borrow().calls < 100, "the reaction feeds itself");
+            pause == Duration::ZERO
+        };
+        let mut tell = |firing| all.push(firing);
+        let done = watch().react(&*scanner, &mut reactor, &mut tell, &mut rest);
+        done.unwrap();
+        let jobs = scanner.borrow().jobs.len();
+        (all, jobs)
     }
 
     #[test]

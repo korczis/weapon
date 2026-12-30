@@ -192,18 +192,13 @@ fn react(
     let started = Instant::now();
     let Some(job) = job else {
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
-        loop {
-            let step = watch.step(&mut *hub.borrow_mut());
-            let step = step.map_err(anyhow::Error::msg)?;
-            for event in step.events {
-                let firings = reactor.dispatch(event, started.elapsed().as_millis() as u64);
-                watch.caused(&firings);
-                for firing in firings {
-                    println!("{}", json!(firing));
-                }
-            }
-            std::thread::sleep(step.pause);
-        }
+        let mut tell = |firing| println!("{}", json!(firing));
+        let mut rest = |pause| {
+            std::thread::sleep(pause);
+            true
+        };
+        let done = watch.react(&*hub, &mut reactor, &mut tell, &mut rest);
+        return done.map_err(anyhow::Error::msg);
     };
     let read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
     jobs::follow(remote, job, read, |event| {
