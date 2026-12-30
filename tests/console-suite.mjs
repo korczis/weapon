@@ -24,6 +24,7 @@ const straight = async (page) => {
     .flatMap((el) => [...el.attributes].map((one) => one.value).concat([...el.childNodes].filter((one) => one.nodeType === 3).map((one) => one.data)))
     .filter((text) => /[\p{Cf}\u0007]/u.test(text))), []);
 };
+const SEARCHES = JSON.parse(readFileSync(new URL('searches.json', import.meta.url), 'utf8'));
 const TOOLS = { start: 'masscan_scan_start', stop: 'masscan_jobs_cancel' };
 const DESK = { width: 1280, height: 1000 };
 
@@ -198,6 +199,7 @@ async function scans(r, l, { scan, server }) {
 
   // Twelve thousand records, and the server dies in the middle: nothing is lost, nothing twice.
   const many = Array.from({ length: 12000 }, (_, i) => open(`192.0.2.${i % 250}`, i));
+  many[5001] = banner('192.0.2.1', 5001, 'http', SEARCHES.text);
   scan.tell(job, many.slice(0, 5000));
   await until(async () => await rows(r) > 500, 'the first pages');
   await server.restart();
@@ -206,9 +208,10 @@ async function scans(r, l, { scan, server }) {
   await found(r, 12002);
   assert.ok(await page.locator('[data-table=records] tr[data-at]').count() < 40, 'every record is drawn');
   const filter = it('watch').locator('[data-filter]');
-  for (const text of ['192.0.2.249', 'BOLD']) {
-    await filter.fill(text);
-    await found(r, job.events.filter((one) => one.type === 'record' && JSON.stringify(one.data).toLowerCase().includes(text.toLowerCase())).length);
+  // The same rule as in every list of the site, over all that one line says.
+  for (const one of [...SEARCHES.cases, { query: '5001 HTTP 192.0.2.1 coverage', found: true }]) {
+    await filter.fill(one.query);
+    await found(r, one.query ? Number(one.found) : 12002);
   }
   await filter.fill('');
   await found(r, 12002);
@@ -1042,9 +1045,9 @@ async function silence(r, l, { scan, server }) {
     });
     to.onMessage((text) => {
       const frame = JSON.parse(text);
-      // How long is the server's to say. One that says nothing yet is given a number of its own,
-      // so that the page is seen to read it.
-      if (frame.type === 'hello') for (const scanner of frame.scanners) limit = scanner.silence_ms ??= 90_000;
+      // How long is the server's to say. The number here is no default of either, so that the page
+      // is seen to read it.
+      if (frame.type === 'hello') for (const scanner of frame.scanners) limit = scanner.silence_ms += 7000;
       if (!mute) ws.send(JSON.stringify(frame));
     });
   });

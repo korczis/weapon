@@ -445,10 +445,10 @@ raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument O
 "/capabilities" = { en = "List capabilities (introspect mode)", cs = "Seznam schopností (režim introspect)" }
 "/capabilities/{id}" = { en = "Describe one capability (introspect mode)", cs = "Popis jedné schopnosti (režim introspect)" }
 "/invoke" = { en = "Invoke a capability (orchestrate mode)", cs = "Spustí schopnost (režim orchestrate)" }
-"/rhai" = { en = "Run a Rhai pipeline (orchestrate mode); its sh() needs the header x-weapon-token", cs = "Spustí skript v Rhai (režim orchestrate); jeho sh() potřebuje hlavičku x-weapon-token" }
+"/rhai" = { en = "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token", cs = "Spustí skript v Rhai (režim orchestrate) v mezích, které určuje [script] v konfiguraci, a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token" }
 "/rhai/check" = { en = "Say whether a Rhai script parses, without running it", cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
 "/rhai/functions" = { en = "The functions weapon gives to a Rhai script", cs = "Funkce, které weapon dává skriptu v Rhai" }
-"/live" = { en = "WebSocket of the Rhai editor: check, run, stop, files, open, save; one JSON object per text frame", cs = "WebSocket editoru Rhai: check, run, stop, files, open, save; v každém textovém rámci jeden objekt JSON" }
+"/live" = { en = "WebSocket of the editor and the console: check, run, stop, files, open, save, follow, unfollow; one JSON object per text frame", cs = "WebSocket editoru a konzole: check, run, stop, files, open, save, follow, unfollow; v každém textovém rámci jeden objekt JSON" }
 "/editor" = { en = "The Rhai editor, a page that talks to /live", cs = "Editor Rhai, stránka, která mluví s /live" }
 "/console" = { en = "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live", cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live" }
 "/exec" = { en = "Run a raw command (exec mode; requires X-Weapon-Token)", cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)" }

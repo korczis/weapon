@@ -22,10 +22,9 @@
   const TRIES = 8; // to follow a job again after an error
   /**
    * A follow tells its cursor after every page; without a word for this long the link is dead. The
-   * server says how long its scanner may take for a page. One that does not say may use the usual
-   * minute of a call.
+   * server says how long its scanner may take for a page.
    */
-  const silence = (scanner) => scanner.silence_ms ?? 65_000;
+  const silence = (scanner) => scanner.silence_ms;
   const NEWS = 5000; // how often a screen reader hears how many records there are
   const VIEWS = ['scan', 'compare', 'operations'];
   const HEAD = 'px-3 py-2 text-left font-semibold text-heading';
@@ -476,7 +475,7 @@
       if (!due) requestAnimationFrame(draw);
       due = true;
     };
-    const wanted = (one) => Object.values(one).map((value) => plain(value ?? '')).join(' ').toLowerCase().includes(filter.value.toLowerCase());
+    const wanted = (one) => window.weaponShared.matches(filter.value, Object.values(one).map((value) => plain(value ?? '')).join(' '));
 
     function pick(i) {
       chosen = Math.max(0, Math.min(i, shown.length - 1));
