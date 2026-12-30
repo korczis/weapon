@@ -11,9 +11,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The suites in the order a reader meets them. Each has its words under `[tests.suites]`.
-pub const SUITES: [&str; 6] = [
+pub const SUITES: [&str; 8] = [
     "weapon-core",
     "weapon",
+    "weapon-arsenal",
+    "weapon-flow",
     "neighbours",
     "proofs",
     "experiments",
@@ -173,6 +175,8 @@ fn code_only(text: &str) -> String {
 /// A function of a Rust file.
 struct Function {
     module: Vec<String>,
+    /// The type of the `impl` it stands in.
+    owner: Option<String>,
     name: String,
     doc: String,
     attributes: String,
@@ -185,6 +189,7 @@ fn functions(text: &str) -> Vec<Function> {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = Vec::new();
     let mut modules: Vec<(String, String)> = Vec::new();
+    let mut owner: Option<(String, String)> = None;
     let (mut doc, mut attributes) = (Vec::new(), String::new());
     for (i, line) in lines.iter().enumerate() {
         let bare = line.trim_start();
@@ -194,6 +199,12 @@ fn functions(text: &str) -> Vec<Function> {
             .is_some_and(|(_, at)| *line == format!("{at}}}"))
         {
             modules.pop();
+        }
+        if owner
+            .as_ref()
+            .is_some_and(|(_, at)| *line == format!("{at}}}"))
+        {
+            owner = None;
         }
         if let Some(said) = bare.strip_prefix("///") {
             doc.push(said.trim());
@@ -216,7 +227,10 @@ fn functions(text: &str) -> Vec<Function> {
                 .take_while(|w| **w != key)
                 .all(|w| HEAD.contains(w) || w.starts_with("pub("))
         };
-        if let Some(name) = after("mod").filter(|_| head("mod") && bare.ends_with('{')) {
+        if let Some(head) = bare.strip_prefix("impl").and_then(|b| b.strip_suffix(" {")) {
+            let name = head.rsplit(' ').next().and_then(|n| n.split('<').next());
+            owner = name.map(|n| (n.to_string(), indent.to_string()));
+        } else if let Some(name) = after("mod").filter(|_| head("mod") && bare.ends_with('{')) {
             modules.push((name.to_string(), indent.to_string()));
         } else if let Some(name) = after("fn").filter(|_| head("fn")) {
             let end = format!("{indent}}}");
@@ -225,6 +239,7 @@ fn functions(text: &str) -> Vec<Function> {
                 .position(|l| *l == end || (l.starts_with(indent) && l.ends_with(" {}")));
             out.push(Function {
                 module: modules.iter().map(|(name, _)| name.clone()).collect(),
+                owner: owner.as_ref().map(|(name, _)| name.clone()),
                 name: name.split(['(', '<']).next().unwrap_or_default().into(),
                 doc: doc.join(" "),
                 attributes: attributes.clone(),
@@ -286,22 +301,20 @@ fn borrowed(text: &str) -> Vec<(String, String)> {
 fn stand_ins(text: &str, functions: &[Function], mut known: BTreeSet<String>) -> BTreeSet<String> {
     let types = text.split("impl Caller for ").skip(1);
     known.extend(types.map(|t| t.split([' ', '<']).next().unwrap_or_default().to_string()));
+    // A method is used through its type.
+    let named = |f: &Function| f.owner.clone().unwrap_or_else(|| f.name.clone());
     let answers = |f: &&Function| {
         let own = ["accept()", "incoming()", "axum::serve("]
             .iter()
             .any(|w| f.body.contains(w));
         (own && f.body.contains("TcpListener::bind")) || f.doc.contains("stand-in")
     };
-    known.extend(functions.iter().filter(answers).map(|f| f.name.clone()));
+    known.extend(functions.iter().filter(answers).map(named));
     loop {
         let uses = |f: &&Function| {
-            !known.contains(&f.name) && words(&f.body).iter().any(|w| known.contains(*w))
+            !known.contains(&named(f)) && words(&f.body).iter().any(|w| known.contains(*w))
         };
-        let more: Vec<String> = functions
-            .iter()
-            .filter(uses)
-            .map(|f| f.name.clone())
-            .collect();
+        let more: Vec<String> = functions.iter().filter(uses).map(named).collect();
         if more.is_empty() {
             return known;
         }

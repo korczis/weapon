@@ -571,6 +571,11 @@ fn the_tests_of_this_repository_are_all_found() {
             "weapon/react::the_command_follows_a_job_and_says_what_it_did",
             State::StandIn,
         ),
+        ("weapon/arsenal::a_run_has_one_end", State::StandIn),
+        (
+            "weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged",
+            State::Code,
+        ),
         (
             "weapon-core/egress::tests::rejects_malformed_targets",
             State::Code,

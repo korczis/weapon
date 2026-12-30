@@ -8,7 +8,7 @@
     <section class="{{ card }} mt-6" aria-labelledby="abstract"><h2 id="abstract" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>{{<Body parts={t.abstract} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}</section>
     {% if t.lab %}<section id="lab" class="mt-10 scroll-mt-24" aria-labelledby="lab-title" data-lab="{{ t.lab }}">
       <h2 id="lab-title" class="display text-2xl md:text-3xl">{{ d.topics.lab }}: {% if t.lab == "gate" %}{{ d.gate.title }}{% else %}{{ d.labs[t.lab].title }}{% endif %}</h2>
-      <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% elif t.lab == "editor" %}{{ d.labs.editor.note }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
+      <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% elif t.lab == "editor" or t.lab == "recorded" %}{{ d.labs[t.lab].note }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
       {% include "partials/lab.html" %}
     </section>{% endif %}
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2>

@@ -1,0 +1,206 @@
+//! What a program is pointed at: IPv4 addresses or the name of a host. A target carries no
+//! permission; whether it may be touched is decided in [`crate::gate`].
+
+use std::fmt;
+use std::net::Ipv4Addr;
+
+use serde::{Serialize, Serializer};
+use weapon_core::Ipv4Range;
+
+/// One target. It is written, and serialized, the way it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Range(Ipv4Range),
+    /// A host name in lower case.
+    Name(String),
+}
+
+/// The longest name DNS knows.
+const LONGEST: usize = 253;
+
+/// Whether the text is a host name. It ends up on a command line, so one that starts like an
+/// option is none, and neither is one that ends in a number: `192.0.2.0/33` and `192.0.2.1:80`
+/// are mistaken addresses, not names.
+fn is_name(text: &str) -> bool {
+    let label = |l: &str| {
+        let known = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+        !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && l.bytes().all(known)
+    };
+    let last = text.rsplit('.').next().unwrap_or_default();
+    text.len() <= LONGEST
+        && text.split('.').all(label)
+        && !last.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// The host of `scheme://user@host:port/path`; any other text as it is.
+fn host_of(text: &str) -> &str {
+    let Some((_, rest)) = text.split_once("://") else {
+        return text;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+    host.split_once(':').map_or(host, |(h, _)| h)
+}
+
+impl Target {
+    /// Read a network, a range, an address, a host name or a URL, of which the host is kept.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let host = host_of(text.trim());
+        if let Ok(range) = Ipv4Range::parse(host) {
+            return Ok(Self::Range(range));
+        }
+        if is_name(host) {
+            return Ok(Self::Name(host.to_ascii_lowercase()));
+        }
+        Err(format!(
+            "`{text}` is neither IPv4 addresses nor a host name"
+        ))
+    }
+}
+
+impl fmt::Display for Target {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Name(name) => f.write_str(name),
+            Self::Range(range) => match blocks(range).as_slice() {
+                [one] => f.write_str(one),
+                _ => {
+                    let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
+                    write!(f, "{first}-{last}")
+                }
+            },
+        }
+    }
+}
+
+impl Serialize for Target {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(self)
+    }
+}
+
+/// The networks that make up a range exactly, the only notation every scanner reads alike.
+pub fn blocks(range: &Ipv4Range) -> Vec<String> {
+    let (mut next, end) = (u64::from(range.start), u64::from(range.end));
+    let mut out = Vec::new();
+    while next <= end {
+        // The largest network that starts here and does not reach past the end.
+        let mut bits = next.trailing_zeros().min(32);
+        while next + (1 << bits) - 1 > end {
+            bits -= 1;
+        }
+        let first = Ipv4Addr::from(next as u32);
+        out.push(match bits {
+            0 => first.to_string(),
+            _ => format!("{first}/{}", 32 - bits),
+        });
+        next += 1 << bits;
+    }
+    out
+}
+
+/// What is left of a range without the excluded ones.
+pub fn without(range: Ipv4Range, excluded: &[Ipv4Range]) -> Vec<Ipv4Range> {
+    let mut left = vec![range];
+    for hole in excluded {
+        let mut next = Vec::new();
+        for Ipv4Range { start, end } in left {
+            if hole.end < start || end < hole.start {
+                next.push(Ipv4Range { start, end });
+                continue;
+            }
+            if start < hole.start {
+                let end = hole.start - 1;
+                next.push(Ipv4Range { start, end });
+            }
+            if hole.end < end {
+                let start = hole.end + 1;
+                next.push(Ipv4Range { start, end });
+            }
+        }
+        left = next;
+    }
+    left
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn range(text: &str) -> Ipv4Range {
+        Ipv4Range::parse(text).unwrap()
+    }
+
+    #[test]
+    fn a_target_is_written_as_it_is_read() {
+        for (text, wanted) in [
+            ("192.0.2.1", "192.0.2.1"),
+            ("192.0.2.0/24", "192.0.2.0/24"),
+            ("192.0.2.0-192.0.2.255", "192.0.2.0/24"),
+            ("192.0.2.1-192.0.2.9", "192.0.2.1-192.0.2.9"),
+            ("0.0.0.0/0", "0.0.0.0/0"),
+            (" Host.Example ", "host.example"),
+            ("_dmarc.example.com", "_dmarc.example.com"),
+            ("https://User@Example.com:8443/path?q#f", "example.com"),
+            ("http://192.0.2.1:80/", "192.0.2.1"),
+        ] {
+            assert_eq!(Target::parse(text).unwrap().to_string(), wanted);
+        }
+        let told = serde_json::to_value(Target::parse("192.0.2.0/28").unwrap()).unwrap();
+        assert_eq!(told, "192.0.2.0/28");
+    }
+
+    #[test]
+    fn what_could_be_an_option_or_a_mistaken_address_is_refused() {
+        let long = "a".repeat(64);
+        let longer = ["a"; 128].join(".");
+        for text in [
+            "",
+            "  ",
+            "-oN",
+            "--script=x",
+            "a.-b",
+            "@192.0.2.1",
+            "a b",
+            "a,b",
+            "a..b",
+            "192.0.2.0/33",
+            "192.0.2.1:80",
+            "192.0.2",
+            "2001:db8::1",
+            "fe80::a",
+            "https://[::1]/",
+            "https:///x",
+            &long,
+            &longer,
+        ] {
+            let why = Target::parse(text).unwrap_err();
+            assert!(why.contains("neither"), "{text}: {why}");
+        }
+    }
+
+    #[test]
+    fn a_range_is_told_in_networks() {
+        assert_eq!(blocks(&range("0.0.0.0/0")), ["0.0.0.0/0"]);
+        assert_eq!(blocks(&range("255.255.255.255")), ["255.255.255.255"]);
+        let odd = blocks(&range("192.0.2.1-192.0.2.9"));
+        let wanted = ["192.0.2.1", "192.0.2.2/31", "192.0.2.4/30", "192.0.2.8/31"];
+        assert_eq!(odd, wanted);
+    }
+
+    #[test]
+    fn an_exclusion_is_cut_out() {
+        let left = |holes: &[&str]| -> Vec<String> {
+            let holes: Vec<_> = holes.iter().map(|h| range(h)).collect();
+            let left = without(range("192.0.2.0/29"), &holes);
+            left.iter().flat_map(blocks).collect()
+        };
+        assert_eq!(left(&[]), ["192.0.2.0/29"]);
+        assert_eq!(left(&["198.51.100.1", "192.0.1.0/24"]), ["192.0.2.0/29"]);
+        assert_eq!(left(&["192.0.2.0/30"]), ["192.0.2.4/30"]);
+        assert_eq!(left(&["192.0.2.4/30"]), ["192.0.2.0/30"]);
+        let inner = ["192.0.2.1", "192.0.2.4/30"];
+        assert_eq!(left(&inner), ["192.0.2.0", "192.0.2.2/31"]);
+        assert!(left(&["0.0.0.0/0"]).is_empty());
+    }
+}

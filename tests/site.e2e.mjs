@@ -12,7 +12,7 @@ import { weapon } from './weapon-server.mjs';
 const BASE = 'https://korczis.github.io/weapon/';
 const PUBLIC = join(import.meta.dirname, '../site/public');
 const LOCAL = 'e2elocal';
-const SCRIPTS = ['app.js', 'graph.js', 'labs.js', 'live.js', 'editor.js', 'console.js'];
+const SCRIPTS = ['app.js', 'graph.js', 'labs.js', 'live.js', 'editor.js', 'console.js', 'console-lab.js'];
 const SHOTS = process.env.SHOTS || '';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };

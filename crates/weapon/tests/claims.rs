@@ -123,8 +123,16 @@ fn facts() -> Value {
     let pin = read("lean/lean-toolchain");
     all["lean"] = json!({ "scope": scope.len(), "scope_no_axiom": free,
         "version": pin.trim().rsplit(":v").next().unwrap() });
-    let benches = read("crates/weapon-core/benches/discovery.rs");
-    all["bench"] = json!({ "count": benches.matches(".bench_function(").count() });
+    // Every benchmark of every crate, so that a new file is counted without a word here.
+    let crates = std::fs::read_dir(root().join("crates")).unwrap();
+    let files = crates.filter_map(|c| std::fs::read_dir(c.unwrap().path().join("benches")).ok());
+    let texts = files
+        .flatten()
+        .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap());
+    let count = texts
+        .map(|t| t.matches(".bench_function(").count())
+        .sum::<usize>();
+    all["bench"] = json!({ "count": count });
     let vectors: Value = serde_json::from_str(&read("tests/lab-vectors.json")).unwrap();
     let tools = vectors["rpc"].as_array().unwrap().iter();
     let tools = tools

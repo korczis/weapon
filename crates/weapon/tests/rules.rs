@@ -50,8 +50,10 @@ fn private(text: &str, code: bool) -> Vec<String> {
         }
     }
     let home = |line: &&str| {
-        let mut after = line.split("/Users/").skip(1);
-        after.any(|rest| rest.starts_with(char::is_lowercase))
+        ["/Users/", "/home/"].iter().any(|folder| {
+            let mut after = line.split(folder).skip(1);
+            after.any(|rest| rest.starts_with(char::is_lowercase))
+        })
     };
     found.extend(text.lines().filter(home).map(String::from));
     found
@@ -68,6 +70,7 @@ fn nothing_private_is_published() {
         ["nas", ".local"],
         ["box.tail", ".ts.net"],
         ["/Users", "/somebody/x"],
+        ["/home", "/somebody/x"],
     ] {
         let bad = bad.concat();
         assert_eq!(private(&format!("see {bad}."), false).len(), 1, "{bad}");

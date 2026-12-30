@@ -42,4 +42,5 @@ if (check) {
 }
 mkdirSync(join(ROOT, 'site/static/assets/vendor'), { recursive: true });
 copyFileSync(join(OWN, 'codemirror.js'), join(ROOT, 'site/static/assets/vendor/codemirror.js'));
+copyFileSync(join(OWN, 'console.js'), join(ROOT, 'site/static/assets/vendor/console.js'));
 copyFileSync(join(OWN, 'editor-data.json'), join(ROOT, 'site/data/editor.json'));
