@@ -1,7 +1,6 @@
 # weapon
 
 [![ci](https://github.com/korczis/weapon/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/ci.yml)
-[![pages](https://github.com/korczis/weapon/actions/workflows/pages.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/pages.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 [![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
@@ -248,13 +247,14 @@ they are listed and not run.
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the
-  reading, difference and grouping of scans, the library and the arsenal).
+  reading, difference and grouping of scans, and the arsenal). The benchmark of the library needs
+  `WEAPON_WAVEGLASS_SURVEY` and says so when it is skipped, as in CI.
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
   refused every other way. The difference of two scans
-  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, and from a
+  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, before a long list is cut, and from a
   server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
@@ -271,8 +271,19 @@ they are listed and not run.
   [Majordomus](https://majordomus.dev); `git config --unset core.hooksPath` undoes it. CI always runs
   the gate.
 
-`just verify` runs all of this except `just bench` and `just neighbours`. CI runs the neighbours too, and
-of the benchmarks only a short run of the core's.
+- **Done means live** — `majordomus finish --outcome completed` asks `scripts/gates/done.mjs`, which
+  accepts a commit only when it is on main, served by production and verified there. `just done` asks
+  it by hand. One workflow leads from the tests to the live site
+  ([how](docs/ARCHITECTURE.md#how-a-change-reaches-the-site)).
+- **The site is audited twice** — the owner's audit judges the build before the deploy and production
+  after it. Its list of tolerated faults may only shrink (`just site-audit`).
+- **No feature without its surfaces** — `just gates` refuses a command, route, tool or Rhai function
+  that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
+  matrix there. What CI and the hooks run is declared in
+  [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
+
+`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
+runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 

@@ -15,11 +15,13 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde_json::{json, Value};
+use weapon_core::audit::Audit;
 use weapon_core::config::{Config, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
-use weapon_core::reactor::Event;
+
+use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
@@ -373,6 +375,31 @@ fn the_library_of_waveglass_remembers_what_its_radio_showed() {
     assert!(wrong.is_err());
 }
 
+/// The example is read by people who will copy it, so it runs against the real masscan: one address
+/// inside its scope, one outside.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn the_example_reaction_asks_the_real_masscan() {
+    let (server, hub) = masscan();
+    let script = include_str!("../../../examples/reactions/look-closer.rhai");
+    let hub = std::rc::Rc::new(std::cell::RefCell::new(hub));
+    let log = server.dir.join("react.jsonl");
+    let audit = Audit::new(&log);
+    let mut reactor = Reactor::load(script, hub, Limits::default(), true, audit).unwrap();
+    let mut told = |ip: &str| {
+        let data = json!({ "ip": ip, "port": 443, "status": "open" });
+        json!(reactor.dispatch(Event::new("masscan", "record", data), 0))
+    };
+    let inside = told("192.0.2.1");
+    assert_eq!(inside.as_array().unwrap().len(), 2, "{inside}");
+    let outside = told("198.51.100.1");
+    assert_eq!(outside.as_array().unwrap().len(), 1, "{outside}");
+    assert!(!format!("{inside}{outside}").contains("masscan_scan_start"));
+    let log = std::fs::read_to_string(log).unwrap();
+    assert!(log.contains("192.0.2.1:443 is worth a closer look, 1 probes"));
+    assert!(log.contains("198.51.100.1 is outside the scope"));
+}
+
 /// The landing shows these runs. `WEAPON_RECORD=1` writes them; otherwise the committed record
 /// must still be what the real scanner does.
 #[test]
@@ -396,10 +423,10 @@ fn the_recorded_runs_are_what_happens() {
         let mut asked = action(target);
         asked.ports = ports.into();
         asked.rate = rate;
-        let mut run = json!({ "id": id, "action": asked });
         // masscan judges its own scope only for a scan that would transmit, so that case asks
         // for the plan alone.
         asked.offline = id != "scanner";
+        let mut run = json!({ "id": id, "action": asked, "only_planned": id == "scanner" });
         let outcome = granted
             .permit(asked, Utc::now())
             .map_err(|e| ("weapon", e))

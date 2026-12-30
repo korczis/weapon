@@ -1,0 +1,9 @@
+# The owner's site-audit, vendored for CI (rule fleet.public-surfaces-stay-modern). Never edit it
+# here: scripts/gates/site-audit.mjs refuses a copy whose sha256 is not the last line's. To renew
+# it, copy the skill's file, apply the patch again and write the version and both sums.
+source: the site-audit skill, site-audit.cjs
+version: 2.1.3
+vendored: 2026-12-30
+upstream-sha256: 41843c3305a329ba79fee1a2ee83ac42056293e8798dba38912902258e7269b6
+patch: DEFAULT_NODE_MODULES names this repository's node_modules, not a folder of one machine
+sha256: 581f533009f02831e6e3e7f6c64abe363481cc2d7a110510d9ba0725bff52a74

@@ -1,0 +1,639 @@
+// Each gate of scripts/gates is put before the state it must refuse. CI runs this with a floor of
+// 100 % of their lines.
+
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import * as baseline from '../scripts/gates/baseline.mjs';
+import * as ci from '../scripts/gates/ci-model.mjs';
+import * as done from '../scripts/gates/done.mjs';
+import * as existence from '../scripts/gates/existence.mjs';
+import * as production from '../scripts/gates/production.mjs';
+import * as served from '../scripts/gates/served.mjs';
+import * as audit from '../scripts/gates/site-audit.mjs';
+
+const ROOT = join(import.meta.dirname, '..');
+const TMP = mkdtempSync(join(tmpdir(), 'weapon-gates-'));
+after(() => rmSync(TMP, { recursive: true, force: true }));
+
+let made = 0;
+function folder(files) {
+  const root = join(TMP, `${made += 1}`);
+  mkdirSync(root);
+  write(root, files);
+  return root;
+}
+function write(root, files) {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+}
+const git = (root, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false',
+  '-c', 'core.hooksPath=/dev/null', ...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const commit = (root, title) => { git(root, 'add', '-A'); git(root, 'commit', '-q', '--allow-empty', '-m', title); return git(root, 'rev-parse', 'HEAD'); };
+
+/** What a call printed, and what it answered. */
+async function heard(call) {
+  const lines = [];
+  const { log, error } = console;
+  console.log = (line) => lines.push(line);
+  console.error = (line) => lines.push(line);
+  try { return { code: await call(), said: lines.join('\n') }; } finally { Object.assign(console, { log, error }); }
+}
+
+const entry = (check, finding) => ({ check, finding, reason: 'known', issue: '#1' });
+const list = (...entries) => JSON.stringify({ entries });
+
+test('no gate and no baseline stands outside these tests', () => {
+  // The coverage floor counts only a file that something loads.
+  const own = readFileSync(import.meta.filename, 'utf8');
+  const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
+  for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST].sort());
+  // The floor of the Rust coverage has no switch either.
+  const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
+  assert.match(floor, /--fail-under-lines 100 /);
+  assert.doesNotMatch(floor, /WEAPON_/);
+});
+
+test('a baseline entry needs every field, and stands once', () => {
+  assert.throws(() => baseline.entriesOf('{}', 'b.json'), /no list of entries/);
+  assert.throws(() => baseline.entriesOf(list({ check: 'a', finding: 'x', reason: ' ' }), 'b.json'), /lacks reason, issue/);
+  assert.throws(() => baseline.entriesOf(list(entry('a', 'x'), entry('a', 'x')), 'b.json'), /listed twice: a: x/);
+});
+
+test('a new fault, a fault that is gone and a longer baseline are refused', () => {
+  const judged = baseline.refusals({ file: 'b.json', findings: [entry('a', 'new'), entry('a', 'old')],
+    entries: [entry('a', 'old'), entry('b', 'gone')], before: [entry('a', 'old')] });
+  assert.deepEqual(judged, ['not listed: a: new', 'no longer fails, take it out of b.json: b: gone', 'added to b.json, which only shrinks: b: gone']);
+});
+
+const KEPT = 'scripts/gates/existence-baseline.json';
+
+test('the baseline is compared with main, and on main with what was there before the push', async () => {
+  const root = folder({ [KEPT]: list(entry('a', 'x')) });
+  git(root, 'init', '-q', '-b', 'main');
+  const first = commit(root, 'one');
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/, 'no origin/main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', first);
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/, 'main with one commit has nothing before it');
+  write(root, { [KEPT]: list(entry('a', 'x'), entry('a', 'y')) });
+  const second = commit(root, 'longer');
+  const found = [entry('a', 'x'), entry('a', 'y')];
+  const judged = (options) => heard(() => baseline.verdict('gate', root, KEPT, found, { before: '', ...options }));
+  const branch = await judged();
+  assert.equal(branch.code, 1);
+  assert.match(branch.said, /refused, added to scripts\/gates\/existence-baseline\.json, which only shrinks: a: y/);
+  git(root, 'update-ref', 'refs/remotes/origin/main', second);
+  assert.equal(baseline.baseCommit(root, ''), first);
+  assert.equal((await judged({ grown: false })).code, 0);
+  // One push of two commits: the first of them made the list longer.
+  const third = commit(root, 'three');
+  git(root, 'update-ref', 'refs/remotes/origin/main', third);
+  assert.equal(baseline.baseCommit(root, ''), second);
+  assert.equal(baseline.baseCommit(root, first), first);
+  assert.equal((await judged({ before: first })).code, 1);
+  assert.throws(() => baseline.baseCommit(root, 'f'.repeat(40)), /before the push.*start the workflow by hand/);
+  // No common history with main: nothing is guessed.
+  git(root, 'checkout', '-q', '--orphan', 'alone');
+  commit(root, 'alone');
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/);
+});
+
+test('a baseline under a new name is refused, and a first one holds what was agreed', async () => {
+  assert.throws(() => baseline.verdict('gate', TMP, 'scripts/gates/new-baseline.json', []), /new-baseline\.json is no baseline of this repository/);
+  const audited = 'scripts/gates/site-audit-baseline.json';
+  const root = folder({});
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'none yet'));
+  write(root, { [audited]: list(entry('a', 'x')) });
+  commit(root, 'seeded');
+  const { code, said } = await heard(() => baseline.verdict('gate', root, audited, [entry('a', 'x')], { before: '' }));
+  assert.equal(code, 1);
+  assert.match(said, /holds 1 at its first commit, more than the 0 agreed/);
+});
+
+test('the baseline is judged the same when main moved on while CI ran, and never in a shallow clone', async () => {
+  const up = folder({ [KEPT]: list(entry('a', 'x'), entry('a', 'y')) });
+  git(up, 'init', '-q', '-b', 'main');
+  git(up, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const base = commit(up, 'base');
+  const merge = (name, files) => {
+    git(up, 'checkout', '-q', '-b', name);
+    write(up, files);
+    commit(up, name);
+    git(up, 'checkout', '-q', 'main');
+    git(up, 'merge', '-q', '--no-ff', '-m', name, name);
+    return git(up, 'rev-parse', 'HEAD');
+  };
+  const [a, b, c] = [merge('a', { a: 'a' }), merge('b', { b: 'b' }), merge('c', { [KEPT]: list(entry('a', 'x')) })];
+  /** The clone of a run for `head` while origin/main is `main`: whole as the job makes it, or as it was before. */
+  const clone = (head, main, shallow) => {
+    const root = folder({});
+    git(up, 'update-ref', 'refs/heads/main', main);
+    git(root, 'init', '-q');
+    git(root, 'remote', 'add', 'origin', `file://${up}`);
+    if (shallow) git(root, 'fetch', '-q', '--depth=1', 'origin', head);
+    git(root, 'fetch', '-q', ...(shallow ? ['--depth=2'] : []), 'origin', '+refs/heads/main:refs/remotes/origin/main');
+    git(root, 'checkout', '-q', '--detach', head);
+    return root;
+  };
+  const judged = (root) => heard(() => baseline.verdict('gate', root, KEPT, baseline.entriesOf(readFileSync(join(root, KEPT), 'utf8'), KEPT), { before: '' }));
+  for (const [head, main, was] of [[a, a, base], [a, b, base], [a, c, base], [b, c, a], [c, c, b]]) {
+    const root = clone(head, main);
+    assert.equal(baseline.baseCommit(root, ''), was);
+    assert.equal((await judged(root)).code, 0);
+    await assert.rejects(judged(clone(head, main, true)), /needs the whole history.*fetch-depth: 0/);
+  }
+});
+
+const HEAD = 'a'.repeat(40);
+const LIVE = 'b'.repeat(40);
+/** Replays the answers of git, curl and gh; what is not named answers well. */
+function replay(changed = {}) {
+  const good = { fetch: {}, 'rev-parse': { stdout: `${HEAD}\n` }, 'origin/main': {}, [LIVE]: {},
+    curl: { stdout: JSON.stringify({ built_at: 'x', commit: LIVE }) }, pulls: {}, runs: { stdout: '7\n' }, jobs: { stdout: 'success\n' }, ...changed };
+  return (argv) => {
+    const [program, verb] = argv;
+    const key = { git: verb === 'merge-base' ? argv.at(-1) : verb, curl: 'curl', gh: argv[2]?.split('/').at(-1).split('?')[0] }[program];
+    const answer = good[key];
+    return { status: 0, stdout: '', ...(typeof answer === 'function' ? answer(argv) : answer) };
+  };
+}
+
+test('done: only a commit that is merged, served and verified passes', () => {
+  const asked = (changed) => { const { code, line } = done.judge(replay(changed), 'HEAD'); return `${code} ${line}`; };
+  assert.equal(asked(), '0 done: aaaaaaaa is on main, served by bbbbbbbb and verified there');
+  assert.match(asked({ 'origin/main': { status: 1 } }), /^10 FAIL not yet: aaaaaaaa is not on origin\/main/);
+  assert.match(asked({ [LIVE]: { status: 1 } }), /^10 FAIL not yet: production serves bbbbbbbb, which does not contain aaaaaaaa/);
+  assert.match(asked({ jobs: { stdout: 'failure\n' } }), /^10 FAIL not yet: Verify production of bbbbbbbb is failure/);
+  assert.match(asked({ runs: {} }), /^10 .* is missing/);
+  for (const [fact, why] of [['fetch', 'could not fetch'], ['rev-parse', 'no commit here'], ['curl', 'names no commit'], ['runs', 'the runs'], ['jobs', 'jobs of run 7']]) {
+    assert.match(asked({ [fact]: { status: 128 } }), new RegExp(`^12 could not tell: .*${why}`));
+  }
+  assert.match(asked({ curl: { stdout: '<html>' } }), /^12 /);
+  assert.match(asked({ 'origin/main': { status: 128 } }), /^12 .*could not compare/);
+  assert.match(asked({ [LIVE]: { status: 128 } }), /^12 .*unknown here/);
+});
+
+test('done: a squashed branch is followed to the commit it became', () => {
+  const squashed = 'd'.repeat(40);
+  const asked = (pulls) => done.judge(replay({ 'origin/main': (argv) => ({ status: argv[3] === squashed ? 0 : 1 }), pulls }), 'HEAD');
+  assert.deepEqual(asked({ stdout: `${squashed}\n` }), { code: 0, line: 'done: aaaaaaaa, merged as dddddddd, is on main, served by bbbbbbbb and verified there' });
+  // Nothing merged with this head, or a commit GitHub does not know: not yet, and what to ask instead.
+  for (const pulls of [{}, { status: 1 }]) {
+    const { code, line } = asked(pulls);
+    assert.equal(code, 10);
+    assert.match(line, /^FAIL not yet: aaaaaaaa is not on origin\/main.*just done <that commit>/);
+  }
+  // Only the head of the pull request was merged as it stood.
+  const query = [];
+  done.judge((argv) => { query.push(argv.join(' ')); return replay({ 'origin/main': { status: 1 } })(argv); }, 'HEAD');
+  assert.match(query.find((q) => q.includes('/pulls')), new RegExp(`merged_at != null and .base.ref == "main" and .head.sha == "${HEAD}"`));
+});
+
+test('done: the program answers with the exit code finish reads', async () => {
+  assert.equal(done.shell(['git', 'rev-parse', '--show-toplevel']).status, 0);
+  assert.deepEqual(done.shell(['no-such-program']), { status: null, stdout: '' });
+  const no = await heard(() => done.main([], replay({ 'origin/main': { status: 1 } })));
+  assert.equal(no.code, 10);
+  assert.match(no.said, /^FAIL not yet: aaaaaaaa is not on origin\/main/);
+  // Without a network and a remote nothing can be read, which is 12 and never 0.
+  const root = folder({});
+  cpSync(join(ROOT, 'scripts/gates'), join(root, 'scripts/gates'), { recursive: true });
+  git(root, 'init', '-q', '-b', 'main');
+  const run = spawnSync(process.execPath, ['scripts/gates/done.mjs'], { cwd: root, encoding: 'utf8' });
+  assert.deepEqual([run.status, run.stdout], [12, 'could not tell: git could not fetch origin/main\n']);
+});
+
+const OLD = 'c'.repeat(40);
+const NEW = 'e'.repeat(40);
+/**
+ * Production serves `there`; `listed` is what GitHub says of its deployments, one answer after the other.
+ * History is OLD, LIVE, HEAD, NEW in this order; a commit of `beside` is on none of it, one of `unknown` is not here.
+ */
+function world({ there = LIVE, listed = [[['ACTIVE', LIVE]]], beside = [], unknown = [], gh = 0 } = {}) {
+  const order = [OLD, LIVE, HEAD, NEW];
+  const answers = [...listed];
+  const ancestor = (older, newer) => {
+    if ([older, newer].some((c) => unknown.includes(c))) return 128;
+    return [older, newer].some((c) => beside.includes(c)) || order.indexOf(older) > order.indexOf(newer) ? 1 : 0;
+  };
+  return ([program, verb, , older, newer]) => ({
+    git: () => ({ status: verb === 'fetch' ? 0 : ancestor(older, newer), stdout: '' }),
+    gh: () => ({ status: gh, stdout: (answers.length > 1 ? answers.shift() : answers[0]).map((d) => `${d.join(' ')}\n`).join('') }),
+    curl: () => ({ status: there ? 0 : 22, stdout: JSON.stringify({ commit: there }) }) })[program]();
+}
+const wait = { seconds: 0.05, pause: 0.02 };
+const publish = (facts, replaces) => heard(() => served.main(['may-publish'], { GITHUB_SHA: HEAD, REPLACES: replaces }, world(facts), wait));
+async function kept(facts, why, replaces) {
+  const { code, said } = await publish(facts, replaces);
+  assert.equal(code, 1);
+  assert.match(said, why);
+}
+const may = { code: 0, said: `served: ${HEAD} may be published` };
+
+test('served: only a descendant of the live commit is published', async () => {
+  assert.deepEqual(await publish(), may);
+  await kept({ beside: [LIVE] }, /b{40} is live.*does not descend from it.*replaces=b{40}$/);
+  await kept({ unknown: [LIVE] }, /unknown in this history/);
+  await kept({ gh: 1 }, /did not list its deployments/);
+  // The site can lag behind the deployment, so either one is enough to refuse.
+  await kept({ there: OLD, listed: [[['ACTIVE', NEW]]] }, /^served: refused, e{40} is live/);
+  // A person can name what is live, and nothing else.
+  assert.deepEqual(await publish({ beside: [LIVE] }, LIVE), may);
+  await kept({ beside: [LIVE] }, /b{40} is live/, OLD);
+});
+
+test('served: a site nobody can name is refused, and one run says every name that is needed', async () => {
+  await kept({ there: '' }, /does not say which commit.*replaces=unknown$/);
+  await kept({ listed: [[['INACTIVE', LIVE]]] }, /GitHub names no active deployment.*replaces=none$/);
+  await kept({ listed: [[]] }, /no active deployment/);
+  assert.deepEqual(await publish({ listed: [[]] }, 'none'), may);
+  // An unreadable site over a rewritten history needs two names at once.
+  const both = { there: '', unknown: [LIVE] };
+  await kept(both, /replaces=unknown,b{40}$/);
+  await kept(both, /b{40} is live/, 'unknown');
+  await kept(both, /does not say which commit/, LIVE);
+  assert.deepEqual(await publish(both, `unknown, ${LIVE}`), may);
+});
+
+test('served: two deploys at once end with the newer one', async () => {
+  const live = ['ACTIVE', LIVE];
+  const coming = (commit, state = 'IN_PROGRESS') => [live, [state, commit], ['IN_PROGRESS', HEAD]];
+  // Its own deployment, which the job itself opened, is none of the others.
+  assert.deepEqual(await publish({ listed: [coming(HEAD)] }), may);
+  for (const state of ['WAITING', 'QUEUED', 'PENDING', 'IN_PROGRESS']) {
+    await kept({ listed: [coming(NEW, state)] }, /e{40} is newer and is being deployed/);
+  }
+  await kept({ listed: [coming(NEW)], beside: [NEW] }, /e{40} is being deployed, and .* does not descend/);
+  // An older one is waited for, and not for ever.
+  assert.deepEqual(await publish({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]], [['ACTIVE', LIVE]]] }), may);
+  await kept({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]]] }, /b{40} is older and still being deployed.*replaces=b{40}$/);
+  assert.deepEqual(await publish({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]]] }, LIVE), may);
+});
+
+test('served: production is waited for until it contains the commit', async () => {
+  const asked = (facts) => heard(() => served.main(['holds'], { GITHUB_SHA: HEAD }, world(facts), wait));
+  assert.deepEqual(await asked({ there: NEW }), { code: 0, said: NEW });
+  assert.deepEqual(await asked({}), { code: 1, said: `served: refused, production does not serve ${HEAD}` });
+  await assert.rejects(served.main(['else'], { GITHUB_SHA: HEAD }), /may-publish or holds/);
+  await assert.rejects(served.main(['holds'], {}), /names no commit/);
+  assert.equal(served.shell(['git', '--version']).status, 0);
+  assert.equal(served.shell(['no-such-program']).stdout, '');
+});
+
+/** Verify production while it serves the commits of `sites` in turn; `bad` are the commits whose suite fails. */
+async function verified(sites, bad = [], options = {}) {
+  const did = [];
+  let now = sites[0];
+  const act = (argv, env = {}) => {
+    did.push(argv.join(' '));
+    if (argv[1] !== 'scripts/verify-production.mjs') return 0;
+    const judged = env.SERVED;
+    // The next deploy lands while the suite runs.
+    now = sites[sites.indexOf(judged) + 1] ?? judged;
+    return bad.includes(judged) ? 1 : 0;
+  };
+  const run = (argv) => world({ there: now })(argv);
+  const answer = await heard(() => production.main({ GITHUB_SHA: HEAD }, { run, act, pause: 0.001, looks: 2, ...options }));
+  return { ...answer, did };
+}
+
+test('production: the suite and the audit run on the tree that is served', async () => {
+  const { code, did } = await verified([HEAD]);
+  assert.equal(code, 0);
+  assert.deepEqual(did, [`git checkout -q --detach ${HEAD}`, 'bash scripts/site-deps.sh --browser', 'node scripts/verify-production.mjs',
+    'node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/']);
+  const broken = await verified([HEAD], [HEAD]);
+  assert.equal(broken.code, 1);
+  assert.match(broken.said, /refused, a{40} is served and did not pass/);
+});
+
+test('production: a deploy during the check starts it again on the new tree, and only then', async () => {
+  const again = await verified([HEAD, NEW], [HEAD]);
+  assert.equal(again.code, 0);
+  assert.ok(again.did.includes(`git checkout -q --detach ${NEW}`));
+  assert.equal((await verified([HEAD, NEW], [HEAD, NEW])).code, 1);
+  // The time is bounded: no other round begins once it is over.
+  const late = await verified([HEAD, NEW], [HEAD], { seconds: 0 });
+  assert.equal(late.code, 1);
+  assert.match(late.said, /the time is over/);
+  assert.match((await verified([LIVE], [], { seconds: 0 })).said, /production does not serve a{40}/);
+  await assert.rejects(production.main({}), /names no commit/);
+  assert.equal(production.start(['node', '-e', 'process.exit(process.env.SERVED === "x" ? 3 : 4)'], { SERVED: 'x' }), 3);
+});
+
+const FAKE = `const fs = require('node:fs'); const a = process.argv.slice(2); const out = a[a.indexOf('--out') + 1];
+(async () => {
+  const told = a[0].startsWith('http://127') ? (await fetch(a[0])).status : 'live';
+  if (told !== 'live' && fs.existsSync(__dirname + '/broken')) process.exit(2);
+  fs.writeFileSync(out + '.json', JSON.stringify({ summary: { incomplete: false }, checks: [
+    { id: 'seo.title', status: 'FAIL', summary: 's', evidence: ['asked ' + told] }, { id: 'ok', status: 'PASS' }] }));
+})();\n`;
+const recorded = (text) => `source: x\nsha256: ${createHash('sha256').update(text).digest('hex')}\n`;
+
+test('site audit: what fails is a finding, and so is a run that was cut short', () => {
+  const report = { summary: { incomplete: true }, checks: [{ id: 'a', status: 'FAIL', evidence: ['x', 'y'], summary: 's' },
+    { id: 'b', status: 'ERROR', summary: 'broke' }, { id: 'c', status: 'SKIP' }, { id: 'd', status: 'PASS' }] };
+  assert.deepEqual(audit.findings(report).map((f) => `${f.check}: ${f.finding}`), ['a: x', 'a: y', 'b: broke', 'audit.whole: the audit ran out of time']);
+});
+
+test('site audit: without a browser of its own it takes the installed Chrome', async () => {
+  assert.deepEqual(await audit.browser(async () => ({ close() {} })), []);
+  assert.match((await audit.browser(async () => { throw new Error('none'); }))[1], /Google Chrome$/);
+});
+
+test('site audit: the build is served as Pages serves it', async () => {
+  const site = folder({ 'index.html': 'home', 'a/index.html': 'a', '404.html': 'none', 'x.bin': 'x' });
+  const server = await audit.serve(site);
+  const get = async (path) => {
+    const answer = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { redirect: 'manual' });
+    return [answer.status, answer.headers.get('location') ?? answer.headers.get('content-type'), await answer.text()];
+  };
+  const html = 'text/html; charset=utf-8';
+  assert.deepEqual(await get('/weapon/'), [200, html, 'home']);
+  assert.deepEqual(await get('/weapon/a?q=1'), [301, '/weapon/a/?q=1', '']);
+  assert.deepEqual(await get('/weapon/x.bin'), [200, 'application/octet-stream', 'x']);
+  assert.deepEqual(await get('/weapon/none'), [404, html, 'none']);
+  assert.deepEqual(await get('/elsewhere/'), [404, html, 'none']);
+  server.close();
+});
+
+test('site audit: a fault, an unbuilt site, a changed audit and a broken run are refused', async () => {
+  assert.ok(audit.vendored(join(ROOT, 'scripts/vendor/site-audit')));
+  const file = 'scripts/gates/site-audit-baseline.json';
+  const vendor = 'scripts/vendor/site-audit';
+  const root = folder({ [`${vendor}/site-audit.cjs`]: FAKE, [`${vendor}/VERSION`]: recorded(FAKE), [file]: list(entry('seo.title', 'asked 200')) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  const run = (...args) => heard(() => audit.main(args, { root }));
+  assert.match((await run()).said, /site\/public is not built/);
+  write(root, { 'site/public/index.html': 'home', 'site/public/404.html': 'none' });
+  assert.equal((await run()).code, 0, 'the listed fault is tolerated');
+  const live = await run('https://example.org/');
+  assert.equal(live.code, 1);
+  assert.match(live.said, /not listed: seo\.title: asked live/);
+  write(root, { [`${vendor}/broken`]: '' });
+  assert.deepEqual(await run(), { code: 2, said: 'site-audit: the audit did not finish, exit 2' });
+  write(root, { [`${vendor}/site-audit.cjs`]: `${FAKE}//` });
+  assert.match((await run()).said, /is not the file VERSION records/);
+});
+
+const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], rhai: ['operate'] };
+const SCAN = `short_title: Scan
+docs: [README.md]
+rules: [project.scoped]
+- Commands: scan
+- Routes: /scan, /jobs/{id}
+- Tools: weapon_scan
+- Functions: operate
+- Topic: scan
+`;
+const page = '<section data-lab="x"><code>scan</code>';
+const SITE = { 'index.html': 'href="/weapon/topics/scan/"', 'cs/index.html': 'href="/weapon/cs/topics/scan/"', 'topics/scan/index.html': page,
+  'cs/topics/scan/index.html': page, 'sitemap.xml': '/weapon/topics/scan/< /weapon/cs/topics/scan/<' };
+const BINDS = 'class: blocking\nstatus: active\n[Scan](../../features/scan.md)';
+const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': BINDS, 'lib.rs': '#[cfg(test)]' };
+const TESTS = 'everywhere("scan", get(state, "/jobs/1") run("operate(1)")';
+function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } = {}) {
+  const features = Object.entries(texts).map(([id, text]) => existence.feature(id, text));
+  const { findings, matrix: table } = existence.judge(features, has, { file: (f) => files[f] ?? '', site: (f) => site[f] ?? '', tests });
+  return { table, said: findings.map((f) => `${f.check}: ${f.finding}`) };
+}
+
+test('existence: a feature on every surface has no finding', () => {
+  const { said, table } = matrix({ scan: SCAN });
+  assert.deepEqual(said, []);
+  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){11}$/);
+});
+
+test('existence: a new entry point without a feature, and a name nobody has, are refused', () => {
+  assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, command: ['scan', 'arsenal'] } }).said, ['registry.command: no feature names arsenal']);
+  assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, http: ['/scan'] } }).said, ['scan.http: the program has no /jobs/{id}']);
+});
+
+test('existence: every missing surface is a gap of its own', () => {
+  const without = (what) => matrix({ scan: SCAN }, what).said;
+  assert.deepEqual(without({ tests: 'everywhere("scan", run("operate(1)")' }), ['scan.tested: no test uses /jobs/{id}']);
+  assert.deepEqual(without({ files: { ...FILES, 'README.md': '<!-- derived:surfaces -->`weapon scan`<!-- /derived -->' } }), ['scan.documented: README.md does not say how it is reached']);
+  const ruled = (text) => without({ files: { ...FILES, '.ai/repo/rules/project/scoped.v1.md': text } });
+  const unbound = ['scan.enforced: the rule project.scoped is missing, is not blocking or does not name this feature'];
+  assert.deepEqual(ruled(''), unbound);
+  assert.deepEqual(ruled(BINDS.replace('blocking', 'advisory')), unbound);
+  // A rule about something else enforces nothing here, whatever words it holds.
+  assert.deepEqual(ruled(BINDS.replace('features/scan.md', 'features/look.md')), unbound);
+  assert.deepEqual(without({ site: { ...SITE, 'cs/topics/scan/index.html': '<section data-lab="x">' } }), ['scan.explained: cs/topics/scan does not say how it is reached']);
+  assert.deepEqual(without({ site: { ...SITE, 'index.html': '' } }), ['scan.landing: en landing does not link to it']);
+  assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
+  assert.deepEqual(without({ site: { ...SITE, 'sitemap.xml': '' } }), ['scan.production: topics/scan is not in the sitemap production is checked by']);
+  const bare = matrix({ scan: SCAN, bare: '- Source: lib.rs, old.rs' }, {}).said;
+  assert.equal(bare.length, 11);
+  assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
+});
+
+test('existence: a word in a test is no use of the entry point', () => {
+  const words = { command: ['jobs', '{"jobs": []}'], mcp: ['weapon_new', 'assert_eq!(names, ["weapon_new"])'], rhai: ['print', 'fn print(x) { print(x) }'], http: ['/jobs', 'let u = "/jobs"; get(u)'] };
+  for (const [kind, [name, text]] of Object.entries(words)) assert.equal(existence.used(kind, name, text), false, text);
+  const calls = { command: ['weapon(&["jobs", "x"])', 'c.args(["--root", ".", "jobs"])', 'c.arg("jobs")', '"$BIN" --root "$LAB" jobs)', 'everywhere(\n  "jobs", '],
+    mcp: ['call_tool(&s, "weapon_jobs", &x)', 'call("weapon_jobs", x)', 'json!({ "name": "weapon_jobs", "arguments": {} })', 'everywhere("jobs"'],
+    http: ['post(\n state(),\n "/jobs", x)', '("GET", "/jobs", None)', '.uri("/jobs?x=1")', 'format!("ws://{host}/jobs")', 'view.visitOwn(`${env.live}jobs?lang=cs`)', 'everywhere("jobs"'],
+    rhai: ['r#"let a = 1; jobs(a)"#', '"jobs()"', "type('print(jobs(1))')"] };
+  const names = { command: 'jobs', mcp: 'weapon_jobs', http: '/jobs', rhai: 'jobs' };
+  for (const [kind, texts] of Object.entries(calls)) for (const text of texts) assert.equal(existence.used(kind, names[kind], text), true, text);
+  // Two features of one command: the test of the command proves neither alone.
+  const twin = SCAN.replace('Scan', 'Twin');
+  assert.deepEqual(matrix({ scan: SCAN, twin }).said.filter((s) => s.includes('tested')), ['scan', 'twin'].map((id) => `${id}.tested: every entry point is also another feature's: name its Source`));
+  assert.deepEqual(matrix({ scan: SCAN, twin: `${twin}- Source: lib.rs\n` }).said.filter((s) => s.startsWith('twin.tested')), []);
+});
+
+test('existence: "not applicable" is listed, and never hides what was there', async () => {
+  const pairs = (list) => JSON.stringify({ pairs: list });
+  const readme = '.ai/repo/features/README.md';
+  const feature = '.ai/repo/features/scan.md';
+  const less = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, x\n`;
+  const root = folder({ ...FILES, ...Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text])), [feature]: less,
+    [readme]: '<!-- matrix -->\n<!-- /matrix -->\n', [KEPT]: list(), [existence.LIST]: pairs([]), 'crates/a.rs': TESTS, 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'no matrix yet'));
+  commit(root, 'two');
+  const has = { ...HAS, mcp: [], webmcp: [] };
+  const judged = () => heard(() => existence.main(['--write'], root, has));
+  assert.match((await judged()).said, /not listed: scan\.mcp: does not apply, and scripts\/gates\/not-applicable\.json does not hold it/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+  const { code, said } = await judged();
+  assert.equal(code, 0, said);
+  assert.match(said, /new since main, for the reviewer: scan\.mcp/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp', 'scan.lab']) });
+  assert.match((await judged()).said, /scan\.lab: is in scripts\/gates\/not-applicable\.json and applies/);
+  // What main had, as a surface or as a tolerated gap, is not explained away.
+  for (const [cell, on] of [['yes', 'main has it'], ['gap', 'main lists it as a gap']]) {
+    write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+    write(root, { [readme]: readFileSync(join(root, readme), 'utf8').replace('n/a', cell) });
+    git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'on main'));
+    commit(root, 'after');
+    const hidden = await judged();
+    assert.equal(hidden.code, 1);
+    assert.match(hidden.said, new RegExp(`scan\\.mcp: does not apply, and ${on}`));
+  }
+  assert.equal(existence.cellsOf('no table here').size, 0);
+});
+
+test('existence: a reason answers a gap, and only a gap', () => {
+  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans`;
+  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [] } });
+  assert.deepEqual(said, []);
+  assert.match(table, /yes \| yes \| n\/a \| yes/);
+  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [] }, { file: (f) => FILES[f] ?? '', site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp']);
+  assert.deepEqual(matrix({ scan: `${SCAN}- mcp: not applicable, no agent scans` }).said, ['scan.mcp: is there, and the file says it does not apply: no agent scans']);
+  assert.throws(() => existence.feature('scan', '- fax: not applicable, x'), /no such surface: fax/);
+});
+
+test('existence: the program is asked, and the gate refuses a new command and a stale matrix', async () => {
+  const has = existence.program(ROOT);
+  assert.ok(has.command.includes('scan') && has.http.includes('/scan') && has.mcp.includes('weapon_scan') && has.rhai.includes('operate'));
+  assert.throws(() => existence.program(TMP), /did not answer: cargo build/);
+
+  const site = Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text]));
+  const readme = '.ai/repo/features/README.md';
+  const root = folder({ ...FILES, '.ai/repo/features/scan.md': SCAN, [readme]: 'x\n<!-- matrix -->\n<!-- /matrix -->\ny\n',
+    'scripts/gates/existence-baseline.json': list(), [existence.LIST]: '{ "pairs": [] }', 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
+    'crates/a/tests/t.rs': '', 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
+  assert.throws(() => existence.main([], root, HAS), /site\/public is not built/);
+  write(root, site);
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  assert.match((await heard(() => existence.main([], root, HAS))).said, /registry\.matrix: .*README\.md is stale/);
+  const written = await heard(() => existence.main(['--write'], root, HAS));
+  assert.equal(written.code, 0);
+  assert.match(written.said, /0 surfaces do not apply, as the features' files say/);
+  assert.match(readFileSync(join(root, readme), 'utf8'), /\[Scan\][\s\S]*<!-- \/matrix -->\ny\n$/);
+  assert.equal((await heard(() => existence.main([], root, HAS))).code, 0);
+  const grown = await heard(() => existence.main([], root, { ...HAS, command: ['scan', 'arsenal'] }));
+  assert.equal(grown.code, 1);
+  assert.match(grown.said, /refused, not listed: registry\.command: no feature names arsenal/);
+});
+
+const CI = ['.ai/repo/ci', '.ai/repo/policy.yaml', '.github', '.githooks'];
+/** The gate on this repository's own files, with one of them changed. */
+function changed(file, from, to) {
+  const root = folder({});
+  for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+  const text = readFileSync(join(root, file), 'utf8');
+  assert.ok(typeof from === 'string' ? text.includes(from) : from.test(text), `${file} holds ${from}`);
+  writeFileSync(join(root, file), text.replace(from, () => to));
+  return heard(() => ci.main(root));
+}
+
+/** The gate on this repository's own files after `change`, which gets the folder. */
+function altered(change) {
+  const root = folder({});
+  for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+  change(root);
+  return heard(() => ci.main(root));
+}
+
+test('ci model: this repository agrees with itself', async () => {
+  assert.equal((await heard(() => ci.main())).code, 0);
+  assert.match((await heard(() => ci.main(TMP))).said, /gates\.yaml is missing/);
+});
+
+const SITE_CHECKOUT = '          fetch-depth: 0\n      - uses: ./.github/actions/site\n';
+
+test('ci model: each way out is refused', async () => {
+  const [model, policy, action, flow, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/ci.yml', '.githooks/pre-push'];
+  const audited = '      run: node scripts/gates/site-audit.mjs\n';
+  const loose = /the step "[^"]+" of the job \w+ may be skipped or ignored/;
+  const more = /the step "[^"]+" of the job \w+ does more than its gates/;
+  const step = (name, line, in_ = '    ') => [`${in_}- name: ${name}\n`, `${in_}- name: ${name}\n${in_}  ${line}\n`];
+  const inJob = (name, line) => step(name, line, '      ');
+  const nobody = (line) => new RegExp(`has a line nobody agreed to: \`${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``);
+  const JUDGE = 'Judge the features, the CI model and the gates themselves';
+  const cases = [
+    [policy, '    - publication_current\n', '', /finish without publication_current/],
+    [model, 'runs: node scripts/gates/done.mjs', 'runs: true', /no gate asks scripts\/gates\/done\.mjs at finish/],
+    [model, 'job: lean', 'job: proofs', /names the job proofs, which no workflow has/],
+    [model, '    job: lean\n', '', /the gate lean runs nowhere/],
+    [model, 'runs: node scripts/gates/existence.mjs', 'runs: node scripts/gates/other.mjs', /the job site does not run `node scripts\/gates\/other\.mjs`/],
+    [action, '        node scripts/gates/existence.mjs\n', '', /does not run `node scripts\/gates\/existence\.mjs` of the gate existence/],
+    [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
+    [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /the hook pre-push is not what its gates make of it, at `majordomus watch/],
+    [action, audited, '      run: "true"\n', /the job site does not audit the build/],
+    [flow, 'run: node scripts/gates/production.mjs', 'run: "true"', /the job verify does not audit production/],
+    // The five switches of the review of 2026-12-30, and their kin.
+    [action, ...step('Test both languages in a real browser', 'if: false'), loose],
+    [action, ...step(JUDGE, 'continue-on-error: true'), loose],
+    [flow, ...inJob('Test + 100% coverage gate', 'if: false'), loose],
+    [flow, ...inJob('Verify production in a real browser', 'if: false'), loose],
+    [action, audited, '      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n        true\n', more],
+    [action, audited, '      run: |\n        if false; then\n        node scripts/gates/site-audit.mjs\n        fi\n', more],
+    [action, audited, '      run: node scripts/gates/site-audit.mjs || true\n', /does not run `node scripts\/gates\/site-audit\.mjs`/],
+    [flow, '      - uses: ./.github/actions/site\n', '      - uses: ./.github/actions/site\n        continue-on-error: true\n', loose],
+    [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    if: false\n', /the job lean may be skipped or ignored/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        shell: bash {0}\n        run: bash scripts/neighbours.sh\n', /the job neighbours has a line nobody agreed to: `shell: bash \{0\}`/],
+    // The second review: what is allowed is listed, because each of these was a new spelling.
+    [flow, ...inJob('Test + 100% coverage gate', 'env:\n          WEAPON_COVERAGE_MIN: "0"'), nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '  CARGO_TERM_COLOR: always\n', '  CARGO_TERM_COLOR: always\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    env: { WEAPON_COVERAGE_MIN: 0 }\n', nobody('env: { WEAPON_COVERAGE_MIN: 0 }')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    container: somebody/else\n', nobody('container: somebody/else')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: bash -n -eo pipefail {0}'), nobody('shell: bash -n -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: true -eo pipefail {0}'), nobody('shell: true -eo pipefail {0}')],
+    [flow, '  run:\n    shell: bash\n', '  run:\n    shell: true -eo pipefail {0}\n', nobody('shell: true -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', '"continue-on-error": true'), nobody('"continue-on-error": true')],
+    [flow, ...inJob('Test + 100% coverage gate', '<<: *quiet'), nobody('<<: *quiet')],
+    [flow, ...inJob('Test + 100% coverage gate', 'working-directory: demo'), nobody('working-directory: demo')],
+    [flow, '        run: rustup toolchain install\n', '        run: echo WEAPON_COVERAGE_MIN=0 >> "$GITHUB_ENV"\n', /no gate names `echo WEAPON_COVERAGE_MIN=0/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        run: >\n          true\n          bash scripts/neighbours.sh\n', nobody('run: >')],
+    [flow, '      - uses: actions/checkout@v4\n', '      - uses: actions/checkout@v4\n        with:\n          ref: old\n', nobody('ref: old')],
+    [flow, '      - uses: Swatinem/rust-cache@v2\n', '      - uses: somebody/else@v1\n', nobody('uses: somebody/else@v1')],
+    [flow, /$/, '\nenv:\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [action, /BEFORE: .*/, 'BEFORE: HEAD', nobody('BEFORE: HEAD')],
+    // Who may write.
+    [flow, '  contents: read\n\n', '  contents: write\n\n', nobody('contents: write')],
+    [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    permissions: write-all\n', nobody('permissions: write-all')],
+    [flow, '      pages: write\n', '      pages: write\n      contents: write\n', nobody('contents: write')],
+    // A hosted machine has no Homebrew.
+    [action, 'shell: bash\n', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}\n', /the job site names \/usr\/local, and a hosted machine has no such programs/],
+    [flow, '    name: site in both languages\n', '    name: site in both languages\n    env:\n      NODE: /usr/local/bin/node\n', /the job site names \/usr\/local/],
+    // The baselines need what was before.
+    [flow, SITE_CHECKOUT, SITE_CHECKOUT.replace('fetch-depth: 0', 'fetch-depth: 2'), /the job site compares with main and does not fetch the whole history/],
+  ];
+  const passed = [];
+  for (const [file, from, to, why] of cases) {
+    const { code, said } = await changed(file, from, to);
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
+  }
+  assert.deepEqual(passed, []);
+});
+
+test('ci model: a second workflow and a hook that does nothing are refused', async () => {
+  const flow = (root, text) => write(root, { '.github/workflows/more.yml': text });
+  const pushes = `name: more\non:\n  push:\npermissions:\n  contents: write\njobs:\n  out:\n    runs-on: ubuntu-latest\n    steps:\n      - run: git push origin HEAD:gh-pages --force\n`;
+  const cases = [
+    [(root) => flow(root, pushes), /\.github\/workflows\/more\.yml is no workflow of this repository[\s\S]*nobody agreed to: `contents: write`[\s\S]*no gate names `git push/],
+    // Without the block the token has whatever the repository's settings give it.
+    [(root) => flow(root, pushes.replace('permissions:\n  contents: write\n', '')), /the workflow more does not say that it only reads/],
+    [(root) => writeFileSync(join(root, '.github/workflows/ci.yml'), readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace('permissions:\n  contents: read\n\n', '')), /the workflow ci does not say that it only reads/],
+    ...['pre-commit', 'pre-push'].flatMap((hook) => {
+      const put = (from, to) => (root) => { const file = join(root, '.githooks', hook); writeFileSync(file, readFileSync(file, 'utf8').replace(from, () => to)); };
+      const off = new RegExp(`the hook ${hook} is not what its gates make of it`);
+      return [[put('set -euo pipefail\n', 'exit 0\nset -euo pipefail\n'), off], [put('set -euo pipefail\n', ''), off], [put('#!/usr/bin/env bash', '#!/usr/bin/true'), off],
+        [put('exit 1; }\n', 'exit 0; }\n'), off], [(root) => chmodSync(join(root, '.githooks', hook), 0o644), new RegExp(`git does not run the hook ${hook}`)]];
+    }),
+    [(root) => rmSync(join(root, '.githooks/pre-push')), /the hook pre-push is missing/],
+    [(root) => write(root, { '.githooks/post-checkout': '#!/bin/sh\n' }), /no gate names the hook post-checkout/],
+  ];
+  const passed = [];
+  for (const [change, why] of cases) {
+    const { code, said } = await altered(change);
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
+  }
+  assert.deepEqual(passed, []);
+});

@@ -6,7 +6,7 @@
 //
 // Env:
 //   BASE_URL     the live base (default https://korczis.github.io/weapon/)
-//   GITHUB_SHA   the commit production must serve; unset, the check judges what is served
+//   SERVED       the commit production must serve; unset, the check judges what is served
 //   SHOTS        a directory for the screenshots
 //   WAIT_SECONDS how long to wait for that commit (default 1800: Pages can take over 15 min)
 
@@ -15,7 +15,7 @@ import { chromium } from 'playwright-core';
 import { LANGS, launch, suite } from '../tests/site-suite.mjs';
 
 const BASE = (process.env.BASE_URL || 'https://korczis.github.io/weapon/').replace(/\/?$/, '/');
-const SHA = process.env.GITHUB_SHA || '';
+const SHA = process.env.SERVED || '';
 const SHOTS = process.env.SHOTS || '';
 const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 1800);
 
