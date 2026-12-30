@@ -13,6 +13,7 @@ pub mod model;
 pub mod paper;
 pub mod project;
 pub mod results;
+pub mod rules;
 pub mod suites;
 pub mod topics;
 
@@ -69,6 +70,10 @@ fn data(
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
+    let held = serde_json::Value::from(rules::held(&root, &evidence)?);
+    for lang in &mut words.by_lang {
+        lang["rules"]["all"] = held.clone();
+    }
     type Held = Result<Vec<(String, String)>, String>;
     let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
         let one = |(id, text): (String, String)| {

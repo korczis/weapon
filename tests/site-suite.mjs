@@ -692,6 +692,23 @@ async function cases(browser, l, env) {
   return shown;
 }
 
+/** The page of the rules: every rule has gates and tests, and a test with a row on the site leads to it. */
+async function rules(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}rules/`);
+  const all = await page.$$eval('[data-rule]', (items) => items.map((one) => [...one.querySelectorAll('ul')].map((ul) => ul.children.length)));
+  assert.ok(all.length > 10 && all.flat().every((n) => n > 0), `rules: ${JSON.stringify(all)}`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'rules: the page scrolls sideways');
+  await accessible(page, `${l.lang} rules`);
+  const row = page.locator('[data-rule] a[href*="/tests/"]').first();
+  const name = new URL(await row.getAttribute('href'), env.base).hash.slice(1);
+  await row.click();
+  await page.waitForURL(/\/tests\//);
+  assert.ok(await page.evaluate((id) => !!document.getElementById(id), name), `rules: no row ${name}`);
+  await view.close(`${l.lang} rules`);
+}
+
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
     the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
 async function api(browser, l, env) {
@@ -1786,7 +1803,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

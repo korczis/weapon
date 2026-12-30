@@ -96,6 +96,7 @@ pub fn files(
             &cases.services,
         ));
         out.push(site.api_page(&operations));
+        out.extend(site.rules_page());
         let suites = site.suites(evidence, &told, &cases)?;
         out.extend(site.test_pages(&suites, evidence.known));
         results.get_or_insert_with(|| published(&suites, evidence, commit));
@@ -237,6 +238,7 @@ impl Lang<'_> {
         all["start"]["block"] = self.block(&all["start"]);
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
+        all["rules"]["all"] = Value::Null; // their own page carries them
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
         all["home"] = json!(self.url(""));
@@ -503,6 +505,34 @@ impl Lang<'_> {
             json!({ "ops": operations }),
             json!([]),
         )
+    }
+
+    /// Each project rule with what holds it; no page where the repository has no rules.
+    fn rules_page(&self) -> Option<(String, String)> {
+        let all = self.words["rules"]["all"].as_array();
+        let mut all = all.filter(|all| !all.is_empty())?.clone();
+        let source = |file: &Value| {
+            let file = file.as_str().unwrap_or_default();
+            format!("{REPO}/blob/{}/{file}", self.commit)
+        };
+        for rule in &mut all {
+            rule["url"] = json!(source(&rule["file"]));
+            for test in rule["tests"].as_array_mut().into_iter().flatten() {
+                let row = test["row"].as_str().map(|row| self.url(row));
+                test["url"] = json!(row.unwrap_or_else(|| source(&test["file"])));
+                test["row"] = json!(test["row"].is_string());
+            }
+        }
+        Some(self.page(
+            "rules/_index",
+            "rules.html",
+            "rules/",
+            self.word("rules", "title"),
+            self.word("rules", "description"),
+            &[],
+            json!({ "rules": all }),
+            json!([]),
+        ))
     }
 
     /// Every suite with its tests, each with the claims of this language that rest on it.

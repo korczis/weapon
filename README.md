@@ -322,6 +322,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
   pipelines and the audit trail (part of `just verify`).
 
+- **Rules name what holds them** — every rule under `.ai/repo/rules/project` names its gates and tests, and
+  `just gates` refuses one that does not. The site shows them on its page of rules.
 - **Documents follow the code** — `just docs-check` compares the documents with the program: links,
   paths, commands, options, variables and examples. `just docs` writes the lists the program can
   print. `just hooks` runs the gate before every commit and push of your clone, and needs

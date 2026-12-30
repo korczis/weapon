@@ -37,7 +37,7 @@ the blocks, and `node scripts/gates/rules.mjs --write` renews them. The gate ref
 a test that none of the rule's gates runs and a gate that no rule names. The gates without a rule stand
 with their reason in `scripts/gates/rules-baseline.json`, which only shrinks. So does a rule that no longer
 binds, because it is not active or not blocking; a class or status that nobody knows is refused. Whether a test would fail
-when its rule is broken is read by the reviewer.
+when its rule is broken is read by the reviewer. The site shows the same blocks on its page `rules/`.
 
 <!-- held-by -->
 | Rule | Gates | Tests |
