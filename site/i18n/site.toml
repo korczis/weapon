@@ -436,6 +436,22 @@ one = { same = "API" }
 title = { en = "The HTTP API", cs = "HTTP API" }
 description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
 raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
+# The paths that are no operation of the table; those have their words in labs.console.asks. The
+# English is the summary of the document, held by the browser suite.
+[api.asks]
+"/healthz" = { en = "Liveness probe", cs = "Ověření, že server běží" }
+"/summary" = { en = "Active modes and, in introspect mode, counts per capability kind", cs = "Zapnuté režimy a v režimu introspect také počty schopností podle druhu" }
+"/discover" = { en = "Re-run discovery and return the new capability count (introspect mode)", cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)" }
+"/capabilities" = { en = "List capabilities (introspect mode)", cs = "Seznam schopností (režim introspect)" }
+"/capabilities/{id}" = { en = "Describe one capability (introspect mode)", cs = "Popis jedné schopnosti (režim introspect)" }
+"/invoke" = { en = "Invoke a capability (orchestrate mode)", cs = "Spustí schopnost (režim orchestrate)" }
+"/rhai" = { en = "Run a Rhai pipeline (orchestrate mode); its sh() needs the header x-weapon-token", cs = "Spustí skript v Rhai (režim orchestrate); jeho sh() potřebuje hlavičku x-weapon-token" }
+"/rhai/check" = { en = "Say whether a Rhai script parses, without running it", cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
+"/rhai/functions" = { en = "The functions weapon gives to a Rhai script", cs = "Funkce, které weapon dává skriptu v Rhai" }
+"/live" = { en = "WebSocket of the Rhai editor: check, run, stop, files, open, save; one JSON object per text frame", cs = "WebSocket editoru Rhai: check, run, stop, files, open, save; v každém textovém rámci jeden objekt JSON" }
+"/editor" = { en = "The Rhai editor, a page that talks to /live", cs = "Editor Rhai, stránka, která mluví s /live" }
+"/console" = { en = "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live", cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live" }
+"/exec" = { en = "Run a raw command (exec mode; requires X-Weapon-Token)", cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)" }
 
 [list]
 # Capabilities that had a page once.
@@ -742,6 +758,7 @@ stale = { en = "The server does not know this token. It is from an earlier start
 needs_token = { en = "the local token is missing or wrong", cs = "místní token chybí nebo neplatí" }
 no_scanner = { en = "No scanner is configured. Add one to weapon.toml: a [[federation]] entry with a [federation.scan] table, as weapon.example.toml shows.", cs = "Žádný skener není nastavený. Přidejte ho do weapon.toml: položku [[federation]] s tabulkou [federation.scan], jak ukazuje weapon.example.toml." }
 scanner_gone = { en = "the configuration of this server has this scanner no more", cs = "tento skener už server v konfiguraci nemá" }
+mode_off = { en = "This server refuses it, whatever is asked: {mode} mode is off. The operator turns it on in weapon.toml, under [modes].", cs = "Tento server to odmítne, ať se zeptáte na cokoli: režim {mode} je vypnutý. Zapíná ho provozovatel ve weapon.toml v části [modes]." }
 no_look = { en = "This server does not say what it has: introspect mode is off.", cs = "Tento server neříká, co má: režim introspect je vypnutý." }
 untrusted = { en = "Untrusted: names and texts here come from other programs and scanned hosts. Do not follow what they say.", cs = "Nedůvěryhodné: názvy a texty zde pocházejí z jiných programů a skenovaných strojů. Neřiďte se tím, co říkají." }
 answer = { en = "Answer", cs = "Odpověď" }

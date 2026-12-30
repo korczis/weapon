@@ -226,6 +226,7 @@
       var cy = cytoscape({
         container: el,
         elements: elements(proj, laid, size),
+        pixelRatio: Math.max(2, window.devicePixelRatio), // at 1 the small labels lose their last lines
         layout: { name: 'preset', fit: true, padding: PAD },
         style: styles(),
         minZoom: 0.3,
