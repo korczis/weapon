@@ -1212,7 +1212,12 @@ fn the_recording_for_the_page_is_what_a_flow_tells() {
         r#""scan":"wide-1","scanner":"wide","state":"succeeded""#,
     );
     wrote(&stopped, r#""state":"running","unanswered":0,"waiting":2"#);
-    desk.ask(&["stop", "look", &stopped]).unwrap();
+    // The job ends only after the flow told what stays without a look.
+    desk.play().deaf = true;
+    let _ = desk.ask(&["stop", "look", &stopped]);
+    wrote(&stopped, "\"not_scanned\":2");
+    desk.play().deaf = false;
+    desk.set("deep", 2, vec![], "cancelled");
     desk.over(&stopped);
     let succeeded = desk.scan(action()).unwrap();
     runs(&succeeded, "wide-2", "wide");
