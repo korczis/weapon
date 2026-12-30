@@ -106,11 +106,15 @@ impl Registry {
     }
 
     /// Why this capability may not be invoked, if it may not: one marked `high` needs
-    /// `modes.elevated`. An unknown id is no refusal; invoking it fails.
+    /// `modes.elevated`, and one that `sources` closed runs only through its server. An unknown id
+    /// is no refusal; invoking it fails.
     pub fn permitted(&self, modes: &Modes, id: &str) -> Result<(), String> {
         match self.get(id) {
             Some(cap) if cap.danger == Danger::High && !modes.elevated => Err(format!(
                 "capability `{id}` is marked high danger and needs elevated mode (modes.elevated)"
+            )),
+            Some(cap) if cap.tags.iter().any(|t| t == "federated") => Err(format!(
+                "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
             )),
             _ => Ok(()),
         }

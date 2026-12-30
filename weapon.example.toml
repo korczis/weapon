@@ -15,7 +15,8 @@ bind = "127.0.0.1:8787"
 # Maximum directory depth for discovery. Override: WEAPON_MAX_DEPTH
 max_depth = 4
 
-# Append-only audit log for every invocation and exec.
+# Append-only audit log for every invocation and exec. weapon does not write through a link that lies
+# in `root` or beside this file: when a folder on the way is a link, give the real path.
 audit_log = ".weapon/audit.jsonl"
 
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.

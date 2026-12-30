@@ -259,6 +259,40 @@ impl Default for Config {
     }
 }
 
+/// Every link on the way of a path, each where it really lies, and where the path ends. A link that
+/// leads to a link counts as both: looking only at the first and the last place misses one between.
+pub(crate) fn follow(path: &Path) -> (Vec<PathBuf>, PathBuf) {
+    /// As many as the system itself follows, so a circle ends.
+    const MOST: usize = 40;
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let mut links = Vec::new();
+    let mut at = if path.is_relative() {
+        real(Path::new("."))
+    } else {
+        PathBuf::new()
+    };
+    let parts = |p: &Path| -> Vec<PathBuf> {
+        let parts = p.components().rev();
+        parts.map(|c| PathBuf::from(c.as_os_str())).collect()
+    };
+    let mut rest = parts(path);
+    while let Some(part) = rest.pop() {
+        if part == Path::new("..") {
+            at.pop();
+            continue;
+        }
+        let next = at.join(&part);
+        match std::fs::read_link(&next) {
+            Ok(to) if links.len() < MOST => {
+                links.push(real(&at).join(&part));
+                rest.extend(parts(&to));
+            }
+            _ => at = next,
+        }
+    }
+    (links, real(&at))
+}
+
 impl Config {
     /// Read the relative paths of a file from its folder `base`, wherever weapon was started.
     /// Read from the current folder, the same file would close the sources of a scanner here and
@@ -290,25 +324,22 @@ impl Config {
     /// them. The examined tree may have planted a link that leads them elsewhere; a link above the
     /// tree and the configuration is the operator's own.
     pub fn log_stays(&self) -> Result<(), String> {
-        let here = Path::new(".");
-        let whole = |p: &Path| p.canonicalize().ok();
-        let mut trees = vec![whole(&self.root)];
+        let mut trees = vec![self.root.as_path()];
         if !self.base.as_os_str().is_empty() {
-            trees.push(whole(&self.base));
+            trees.push(&self.base);
         }
         if self.audit_log.is_relative() {
-            trees.push(whole(here));
+            trees.push(Path::new("."));
         }
-        for link in self.audit_log.ancestors().filter(|p| p.is_symlink()) {
-            let folder = link.parent().filter(|p| !p.as_os_str().is_empty());
-            let folder = whole(folder.unwrap_or(here));
-            let within = |tree: &PathBuf| folder.as_ref().is_some_and(|f| f.starts_with(tree));
-            if trees.iter().flatten().any(within) {
-                let link = link.display();
-                return Err(format!("the audit log would be written through the link {link}; name another place in `audit_log`"));
-            }
+        let trees: Vec<_> = trees.iter().filter_map(|t| t.canonicalize().ok()).collect();
+        let (links, _) = follow(&self.audit_log);
+        match links.iter().find(|l| trees.iter().any(|t| l.starts_with(t))) {
+            None => Ok(()),
+            Some(link) => Err(format!(
+                "the audit log would be written through the link {}; name another place in `audit_log`",
+                link.display()
+            )),
         }
-        Ok(())
     }
 
     /// Whether there is a folder to look in. Without it every list would be empty.
@@ -539,6 +570,7 @@ mod tests {
         for dir in ["tree/own", "conf/logs", "loot"] {
             std::fs::create_dir_all(top.join(dir)).unwrap();
         }
+        let top = top.canonicalize().unwrap();
         symlink(top.join("loot"), top.join("tree/.weapon")).unwrap();
         symlink(top.join("loot/victim"), top.join("tree/own/audit.jsonl")).unwrap();
         symlink(top.join("tree"), top.join("way")).unwrap();
@@ -571,6 +603,17 @@ mod tests {
         ] {
             stays(base, top.join(log)).unwrap();
         }
+        // The operator's own link leads into the tree, and a planted one out of it.
+        symlink(top.join("tree/.weapon"), top.join("conf/mine")).unwrap();
+        assert!(stays("", top.join("conf/mine/audit.jsonl")).is_err());
+        // A circle ends, and `..` is read after the link before it.
+        symlink(top.join("conf/b"), top.join("conf/b")).unwrap();
+        assert_eq!(follow(&top.join("conf/b")).0.len(), 40);
+        let (links, end) = follow(&top.join("way/../conf/logs"));
+        assert_eq!(
+            (links.len(), end),
+            (1, top.canonicalize().unwrap().join("conf/logs"))
+        );
         // A relative log lies in the current folder.
         let link = PathBuf::from(format!("linked-log-{}", std::process::id()));
         symlink(top.join("loot"), &link).unwrap();

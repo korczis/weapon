@@ -3,11 +3,11 @@
 //!
 //! Their tools are called by [`crate::remote`].
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::capability::{slug, Capability, CapabilityKind, Danger};
-use crate::config::{expand_tilde, RemoteMcp};
+use crate::config::{expand_tilde, follow, RemoteMcp};
 
 /// Turn configured remote MCP endpoints into informational capabilities.
 pub fn as_capabilities(remotes: &[RemoteMcp]) -> Vec<Capability> {
@@ -41,14 +41,13 @@ pub fn close_sources(remotes: &[RemoteMcp], caps: &mut [Capability]) {
     if sources.is_empty() {
         return;
     }
-    let mut whole: HashMap<PathBuf, bool> = HashMap::new();
-    let mut inside = |p: &Path| {
-        let known = whole.entry(p.to_path_buf());
-        *known.or_insert_with(|| sources.iter().any(|s| full(p).starts_with(s)))
+    let inside = |cap: &&Capability| {
+        let (mut places, end) = follow(&cap.source);
+        places.push(end);
+        let closed = |p: &PathBuf| sources.iter().any(|s| p.starts_with(s));
+        places.iter().any(closed)
     };
-    let closed = caps
-        .iter()
-        .filter(|c| c.source.ancestors().any(&mut inside));
+    let closed = caps.iter().filter(inside);
     let closed: HashSet<String> = closed.map(|c| c.id.clone()).collect();
     for cap in caps.iter_mut().filter(|c| closed.contains(&c.id)) {
         cap.invocation = None;
@@ -96,7 +95,7 @@ mod tests {
     fn a_link_or_a_copy_does_not_open_a_closed_program() {
         use std::os::unix::fs::{symlink, PermissionsExt};
         let root = std::env::temp_dir().join(format!("weapon-copies-{}", std::process::id()));
-        for dir in ["a/tool", "z/tool/scripts", "shared"] {
+        for dir in ["a/tool", "z/tool/scripts", "shared", "mine/scripts"] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
         for dir in ["a/tool", "z/tool"] {
@@ -105,7 +104,9 @@ mod tests {
         let script = root.join("shared/impl");
         std::fs::write(&script, "#!/bin/sh\necho out\n").unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        symlink(&script, root.join("z/tool/scripts/out.sh")).unwrap();
+        let out = root.join("z/tool/scripts/out.sh");
+        symlink(&script, &out).unwrap();
+        symlink(&out, root.join("mine/scripts/quick.sh")).unwrap();
         for source in ["a/tool", "z/tool"] {
             let cfg = crate::Config {
                 root: root.clone(),
@@ -122,6 +123,7 @@ mod tests {
             };
             assert!(!runs("go"), "{source}");
             assert_eq!(runs("out"), source == "a/tool");
+            assert_eq!(runs("quick"), source == "a/tool");
         }
         std::fs::remove_dir_all(&root).unwrap();
     }

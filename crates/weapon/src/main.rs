@@ -200,6 +200,15 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = load_config(&cli)?;
+    // What writes nothing to the log needs no safe place for it. A refusal is written.
+    let silent = match &cli.command {
+        Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
+        Command::Openapi | Command::Rhai { check: true, .. } => true,
+        _ => false,
+    };
+    if !silent {
+        cfg.log_stays().map_err(anyhow::Error::msg)?;
+    }
     if let Command::Discover | Command::List { .. } = &cli.command {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
@@ -215,13 +224,6 @@ async fn main() -> anyhow::Result<()> {
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
-    // These three only read; everything else writes to the log.
-    if !matches!(
-        cli.command,
-        Command::Discover | Command::List { .. } | Command::Openapi
-    ) {
-        cfg.log_stays().map_err(anyhow::Error::msg)?;
-    }
     match (cfg.has_root(), &cli.command) {
         (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
             anyhow::bail!(why)

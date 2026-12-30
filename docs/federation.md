@@ -74,8 +74,9 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
    `offline` the plan has to say that it transmits nothing.
 3. The intent is written to the audit log. If that fails, nothing starts.
 4. The scan starts, once. When the answer is lost, is an error or names no job, the start is not sent
-   again. weapon looks for the job by its label: up to three times after a lost answer, once after an
-   error. After 10 seconds it asks nothing more; a question under way may take `timeout_seconds`.
+   again. weapon looks for the job by its label: once when the tool itself answered with an error,
+   otherwise up to three times. After 10 seconds it asks nothing more; a question under way may take
+   `timeout_seconds`.
    When it finds none, the error names the run's key, which masscan shows as the job's label. After a
    lost answer the scan may still start.
 5. The job, answered or found, is compared with the plan. A job of the list is read with `id` of
