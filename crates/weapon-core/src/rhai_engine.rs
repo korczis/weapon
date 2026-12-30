@@ -472,7 +472,7 @@ mod tests {
         let source = std::env::temp_dir().join(format!("weapon-saved-{}.rhai", std::process::id()));
         std::fs::write(
             &source,
-            r#"print("hello"); try { sh("true") } catch(why) { why }"#,
+            r#"print("hello"); let end = "ran"; try { sh("true"); } catch(why) { end = why; } end"#,
         )
         .unwrap();
         let saved = Capability {
@@ -489,10 +489,8 @@ mod tests {
             (&told["kind"], &told["printed"]),
             (&json!("rhai_pipeline"), &json!(["hello"]))
         );
-        assert!(
-            told["result"].to_string().contains("exec mode is disabled"),
-            "{told}"
-        );
+        let refused = told["result"].as_str().unwrap();
+        assert!(refused.contains("exec mode is disabled"), "{told}");
         assert!(ask(&["x".into()])
             .unwrap_err()
             .to_string()
@@ -580,10 +578,8 @@ mod tests {
     fn list_log_and_invoke_with_arguments() {
         let script = r#"log("note"); list()[0] + invoke("echo", ["there"])"#;
         let out = run_script(&Config::default(), echo_registry(), audit(), script, "test").unwrap();
-        assert!(
-            out.result.starts_with("echo{") && out.result.contains("hi there"),
-            "{out:?}"
-        );
+        let said = out.result;
+        assert!(said.starts_with("echo{") && said.contains("hi there"));
     }
 
     #[test]
