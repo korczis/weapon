@@ -1003,6 +1003,12 @@ fn a_keeper_believes_nothing_of_what_it_is_told() {
     cfg.root = std::env::var_os("WEAPON_ROOT").map_or(cfg.root, Into::into);
     let why = keep(&weapon_flow::server::fingerprint(&cfg), "wide");
     assert!(why.contains("`wide` is no flow"), "{why}");
+    let config = weapon_flow::server::fingerprint(&cfg);
+    let kept = json!({ "caller": "x", "label": null, "config": config }).to_string();
+    let why = desk
+        .ask(&["--kept", &kept, "scan", "look", "{}"])
+        .unwrap_err();
+    assert!(why.contains("targets"), "{why}");
 }
 
 #[test]

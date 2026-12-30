@@ -145,8 +145,8 @@ pub fn keep(cfg: &Config, keeping: &Keeping, name: &str, action: Value) -> Resul
         if keeping.config != fingerprint(cfg) {
             return Err("the job was asked for with another configuration".into());
         }
-        let action: Action = serde_json::from_value(action.clone())
-            .map_err(|e| format!("the scan that was asked for: {e}"))?;
+        let action = serde_json::from_value(action.clone());
+        let action: Action = because("the scan that was asked for", action)?;
         let entry = cfg.federation.iter().find(|r| r.name == name);
         let entry = entry.filter(|r| !r.steps.is_empty());
         let steps = &entry.ok_or_else(|| format!("`{name}` is no flow"))?.steps;
@@ -165,15 +165,12 @@ pub fn keep(cfg: &Config, keeping: &Keeping, name: &str, action: Value) -> Resul
         label: keeping.label.clone(),
         plan,
     };
-    audit
-        .write("flow.start", caller, asked.clone())
-        .map_err(|e| refuse(e.to_string()))?;
+    let written = audit.write("flow.start", caller, asked.clone());
+    because("the audit log", written).map_err(refuse)?;
     hold(&store, &request, |mut sink, job| {
         // Another configuration with this engagement has to find it too.
         let note = json!({ "jobs": store.place(), "id": job.id }).to_string();
-        let noted = turn
-            .note(&note)
-            .map_err(|e| format!("the flow could not be noted: {e}"));
+        let noted = because("the flow could not be noted", turn.note(&note));
         let stop = || {
             touch(&turn.files);
             job.asked_to_stop()
@@ -185,6 +182,11 @@ pub fn keep(cfg: &Config, keeping: &Keeping, name: &str, action: Value) -> Resul
         audit.record("flow.end", caller, json!({ "job": job.id, "end": end }));
         end
     })
+}
+
+/// What went wrong, with what it means here.
+fn because<T, E: std::fmt::Display>(what: &str, told: Result<T, E>) -> Result<T, String> {
+    told.map_err(|e| format!("{what}: {e}"))
 }
 
 fn failed(why: String) -> Value {
@@ -609,7 +611,7 @@ pub(crate) fn run(
     let asked = &asked;
     thread::scope(|threads| {
         let watch = thread::Builder::new().spawn_scoped(threads, || asked.watch());
-        let watch = watch.map_err(|e| format!("nothing would watch over the flow: {e}"));
+        let watch = because("nothing would watch over the flow", watch);
         let run = |_| {
             let _over = Over(&asked.shared.over);
             let (hub, lost) = (asked.hub(), Vec::new());
@@ -661,7 +663,7 @@ fn parts(cfg: &Config, steps: &[Step], action: &Action) -> Result<Vec<Part>, Str
 impl Flow<'_> {
     /// Write something down. What cannot be written ends the flow.
     fn say(&mut self, told: &Value) -> Result<(), String> {
-        let said = (self.tell)(told).map_err(|e| format!("events are missing: {e}"));
+        let said = because("events are missing", (self.tell)(told));
         said.inspect_err(|why| self.asked.shared.give(why.clone()))
     }
 
@@ -1013,7 +1015,7 @@ impl Flow<'_> {
 }
 
 fn name(id: &Value) -> String {
-    id.as_str().map_or_else(|| id.to_string(), String::from)
+    id.as_str().map_or(id.to_string(), String::from)
 }
 
 fn written(range: &Ipv4Range) -> String {
@@ -1047,5 +1049,45 @@ mod tests {
         );
         assert_eq!((&end["event"], &end["left"]), (&json!("failed"), &json!(0)));
         assert!(tell(&end).is_ok() && told.len() == 1);
+    }
+
+    #[test]
+    fn a_flow_that_cannot_write_its_events_starts_nothing() {
+        let dir = std::env::temp_dir().join(format!("weapon-unwritten-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let example = PathBuf::from(root).join("weapon.example.toml");
+        let mut cfg = Config::load(Some(&example)).unwrap();
+        (cfg.engagement, cfg.audit_log) = (dir.join("engagement.toml"), dir.join("audit.jsonl"));
+        let engagement = "reference = 'r'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 100\n\
+            seconds = 60\nexpires = '2999-01-01T00:00:00Z'";
+        std::fs::write(&cfg.engagement, engagement).unwrap();
+        let step = || Step {
+            scanner: "masscan".into(),
+            ports: None,
+        };
+        let action =
+            json!({ "targets": ["192.0.2.0/28"], "ports": "80", "rate": 10, "seconds": 9 });
+        let action = serde_json::from_value(action).unwrap();
+        let mut full = |_: &Value| Err(io::Error::other("the disk is full"));
+        let end = run(
+            &cfg,
+            "test",
+            &[step(), step()],
+            &action,
+            &|| None,
+            &mut full,
+        );
+        let why = "events are missing: the disk is full";
+        assert_eq!(end["why"], why);
+        // Nobody was asked for anything.
+        assert!(!cfg.audit_log.exists());
+        assert_eq!(end["left"], 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_job_is_named_whatever_its_scanner_calls_it() {
+        assert_eq!((&*name(&json!("a")), &*name(&json!(7))), ("a", "7"));
     }
 }

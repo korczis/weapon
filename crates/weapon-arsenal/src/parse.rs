@@ -469,11 +469,8 @@ mod tests {
             "<finishedx exit=\"error\"/>",
         ] {
             let lines = [host, other, open, DONE];
-            assert_eq!(
-                told("nmap", &lines),
-                ["open-port 192.0.2.1 1/tcp"],
-                "{other}"
-            );
+            let found = told("nmap", &lines);
+            assert_eq!(found, ["open-port 192.0.2.1 1/tcp"], "{other}");
             assert_eq!(read(&lines).missing(), None, "{other}");
         }
     }

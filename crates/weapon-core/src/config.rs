@@ -1053,4 +1053,35 @@ mod tests {
         assert!(cfg.only_scanner().is_err());
         assert!(cfg.job_events("waveglass").is_err());
     }
+
+    #[test]
+    fn the_steps_of_a_flow_are_other_scanners() {
+        let text = include_str!("../../../weapon.example.toml");
+        let mut cfg: Config = toml::from_str(text).unwrap();
+        let masscan = cfg.federation.iter().find(|r| r.name == "masscan").unwrap();
+        let mut nmap = masscan.clone();
+        (nmap.name, nmap.url) = ("nmap".into(), "local:nmap".into());
+        let step = |name: &str| Step {
+            scanner: name.into(),
+            ports: None,
+        };
+        let mut flow = nmap.clone();
+        (flow.name, flow.url) = ("look".into(), FLOW.into());
+        flow.steps = vec![step("masscan"), step("nmap")];
+        cfg.federation.extend([nmap, flow.clone()]);
+        assert_eq!(cfg.steps_fit(&flow), Ok(()));
+        for (steps, wanted) in [
+            (vec!["masscan"], "two `steps` or more"),
+            (vec!["masscan", "look"], "`look` is no scanner"),
+            (vec!["masscan", "none"], "`none` is no scanner"),
+            (vec!["nmap", "nmap"], "one of them runs at a time"),
+        ] {
+            flow.steps = steps.into_iter().map(step).collect();
+            assert!(cfg.steps_fit(&flow).unwrap_err().contains(wanted));
+        }
+        cfg.federation.last_mut().unwrap().steps.clear();
+        cfg.federation.iter_mut().for_each(|r| r.sources.clear());
+        let why = cfg.settle(Path::new("")).unwrap_err();
+        assert!(why.starts_with("the flow `look`"), "{why}");
+    }
 }

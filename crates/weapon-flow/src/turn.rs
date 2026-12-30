@@ -283,8 +283,11 @@ mod tests {
     /// holds a copy of it until it becomes another program.
     fn given<T>(ask: impl Fn() -> Result<T, String>) -> T {
         let pause = std::time::Duration::from_millis(20);
-        let asked = || ask().inspect_err(|_| std::thread::sleep(pause));
-        (0..500).find_map(|_| asked().ok()).unwrap()
+        let given = (0..500u32).find_map(|n| {
+            std::thread::sleep(pause * n.min(1));
+            ask().ok()
+        });
+        given.unwrap()
     }
 
     #[test]
@@ -411,9 +414,13 @@ mod tests {
                 Ok(file)
             }
         };
-        assert!(hold(&path, &replaced(1)).unwrap().is_some());
+        given(|| hold(&path, &replaced(1)).unwrap().ok_or("held".into()));
         assert_eq!(times.get(), 2);
-        let why = hold(&path, &replaced(usize::MAX)).unwrap_err();
+        let why = given(|| {
+            hold(&path, &replaced(usize::MAX))
+                .err()
+                .ok_or("held".into())
+        });
         assert!(why.to_string().contains("again and again"));
     }
 }

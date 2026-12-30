@@ -234,9 +234,9 @@ mod tests {
 
     #[test]
     fn a_target_that_is_excluded_or_too_long_is_refused() {
-        let ranges = |text| match Target::list(text).unwrap() {
-            Target::Ranges(ranges) => ranges,
-            Target::Name(name) => panic!("{name}"),
+        let ranges = |text: &str| -> Vec<_> {
+            let parts = text.split(',');
+            parts.map(|one| Ipv4Range::parse(one).unwrap()).collect()
         };
         // The rest of the list would run, and nothing would say that this one did not.
         let why = networks(&ranges("192.0.2.6,192.0.2.0/30"), &action()).unwrap_err();
