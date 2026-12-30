@@ -9,7 +9,6 @@ use std::process::{ChildStdout, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use rustix::io::Errno;
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
@@ -117,16 +116,10 @@ pub fn follow(mut guard: Command, audit: &Audit, caller: &str) -> Result<i32, St
 fn finish(group: Option<Pid>) -> String {
     let left = group.and_then(|group| {
         let killed = kill_process_group(group, Signal::KILL);
-        trouble(killed, group, after_a_while)
+        trouble(killed, group, test_kill_process_group)
     });
     let program = left.unwrap_or("no program is left".into());
     format!("the guard of the program was killed; {program}")
-}
-
-/// The system reaps a program without a guard, a little later.
-fn after_a_while(group: Pid) -> Result<(), Errno> {
-    std::thread::sleep(Duration::from_millis(200));
-    test_kill_process_group(group)
 }
 
 /// Turn the lines of the guard into words.
@@ -172,12 +165,6 @@ mod tests {
         let guard = Command::new("/nowhere/weapon");
         let told = follow(guard, &Audit::new("/nowhere/audit"), "test");
         assert!(told.unwrap_err().starts_with("the guard: "));
-    }
-
-    #[test]
-    fn a_group_is_asked_whether_it_is_left() {
-        // This test's own group, which gets no signal by the question.
-        assert_eq!(after_a_while(rustix::process::getpgrp()), Ok(()));
     }
 
     #[test]

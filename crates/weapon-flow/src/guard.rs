@@ -238,5 +238,12 @@ mod tests {
         let told = trouble(Err(Errno::PERM), me, |_| Ok(())).unwrap();
         assert!(told.contains("may still run"));
         assert!(trouble(Err(Errno::PERM), me, |_| Err(Errno::PERM)).is_some());
+        // The system knows the group a little longer than its processes.
+        static ASKED: AtomicBool = AtomicBool::new(false);
+        let late = |_| match ASKED.swap(true, Ordering::SeqCst) {
+            true => Err(Errno::SRCH),
+            false => Err(Errno::PERM),
+        };
+        assert_eq!(trouble(Err(Errno::PERM), me, late), None);
     }
 }

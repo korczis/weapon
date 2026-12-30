@@ -36,6 +36,10 @@ pub use guard::guard;
 /// How long a run that was told to stop still passes on what is left.
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
+/// How often, and how far apart, a group is asked whether it is left. Together a second.
+const QUESTIONS: u32 = 20;
+const BETWEEN: Duration = Duration::from_millis(50);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Channel {
@@ -114,11 +118,17 @@ fn pass_on(line: &[u8]) -> io::Result<()> {
 
 /// Why a program may still run after its group was killed. A group that had nobody left to kill is
 /// no trouble: macOS says "not permitted" for it as long as its first process is not reaped, so it
-/// is asked `again`.
+/// is asked `again`. A busy system knows the group for a moment longer than its processes, so one
+/// question is not enough.
 fn trouble(killed: Result<(), Errno>, group: Pid, again: Asked) -> Option<String> {
     let why = killed.err()?;
-    (again(group) != Err(Errno::SRCH))
-        .then(|| format!("it may still run, killing it failed: {why}"))
+    for _ in 0..QUESTIONS {
+        if again(group) == Err(Errno::SRCH) {
+            return None;
+        }
+        std::thread::sleep(BETWEEN);
+    }
+    Some(format!("it may still run, killing it failed: {why}"))
 }
 
 type Asked = fn(Pid) -> Result<(), Errno>;
