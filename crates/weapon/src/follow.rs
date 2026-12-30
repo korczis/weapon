@@ -25,6 +25,7 @@ use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
 use weapon_core::secret::Known;
+use weapon_core::transport::MEETING;
 
 use crate::app::AppState;
 
@@ -39,8 +40,8 @@ const LONGEST_WAIT: u64 = 1000;
 /// one that hangs would otherwise hold a place of [`MOST`] all that time.
 const LONGEST_ANSWER: u64 = 10;
 
-/// The most questions between two frames: a server is met anew with three, and then asked.
-const QUESTIONS: u64 = 4;
+/// The most questions between two frames: a server is met, and then asked.
+const QUESTIONS: u64 = MEETING + 1;
 
 /// The seconds that a follow waits for one answer of this scanner.
 fn patience(entry: &RemoteMcp) -> u64 {
@@ -447,6 +448,44 @@ mod tests {
         );
         // No longer than a follow waits itself, however patient the entry is.
         assert!(told[2] < 60_000, "{told:?}");
+    }
+
+    /// A server may cut its tools into pages without end, each of them quick. Its list has the time of
+    /// one question all the same, so the follow ends before a page takes the link for dead.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_follow_is_never_silent_for_longer_than_it_says() {
+        let route = post(|Json(said): Json<Value>| async move {
+            let result = match said["method"].as_str().unwrap() {
+                "tools/list" => {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    json!({ "tools": [], "nextCursor": "more" })
+                }
+                _ => json!({ "protocolVersion": "2025-06-18" }),
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": said["id"], "result": result }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+        tokio::spawn(
+            async move { axum::serve(listener, Router::new().route("/mcp", route)).await },
+        );
+        let (mut entry, _) = scanner().await;
+        (entry.url, entry.timeout_seconds) = (url, 2);
+        let one = |cfg: &mut Config| cfg.federation = vec![entry.clone()];
+        let (host, root) = server("pages", one).await;
+        let mut c = join(&host, None).await.unwrap();
+        let silence = next(&mut c).await["scanners"][0]["silence_ms"]
+            .as_u64()
+            .unwrap();
+        send(&mut c, follow(1, "short", 0)).await;
+        let said = tokio::time::timeout(Duration::from_millis(silence), next(&mut c)).await;
+        let said = said.expect("nothing was said within silence_ms");
+        let why = said["message"].as_str().unwrap();
+        assert!(
+            why.contains("timed out") || why.contains("took longer"),
+            "{why}"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// A scanner that hangs keeps one of the 16 places only for a short time.
