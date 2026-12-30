@@ -113,5 +113,29 @@
     { "in": { "abi": 1, "json": "{\"name\":\"acme\",\"capabilities\":[{\"id\":\"x\",\"name\":\"L\"}]}" }, "out": { "error": "manifest" } },
     { "in": { "abi": 1, "json": "{}" }, "out": { "error": "manifest" } },
     { "in": { "abi": 1, "json": "nope" }, "out": { "error": "manifest" } }
+  ],
+  "library": [
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"ok\":7}"},"out":{"value":7}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"ok\":null}"},"out":{"value":null}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"a\":1}"},"out":{"value":{"a":1}}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"3"},"out":{"value":3}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"error\":{\"message\":\"no\"}}"},"out":{"error":"no"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"error\":3}"},"out":{"error":"3"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{\"ok\":false,\"error\":{\"code\":\"c\"}}"},"out":{"error":"{\"code\":\"c\"}"}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"ok\":true,\"result\":{\"v\":7}}"},"out":{"value":{"v":7}}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"ok\":true}"},"out":{"value":{"ok":true}}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"ok\":false,\"error\":{\"code\":\"c\",\"reason\":\"r\"}}"},"out":{"error":"c: r"}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"ok\":false,\"error\":{\"reason\":\"r\"}}"},"out":{"error":"r"}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"ok\":false}"},"out":{"error":"{\"ok\":false}"}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"{\"v\":7}"},"out":{"error":"{\"v\":7}"}},
+    {"in":{"input":true,"run":true,"output":true,"changed":false,"imports":"","answer":"null"},"out":{"error":"null"}},
+    {"in":{"changed":false,"imports":"","answer":"{}"},"out":{"refused":"nothing"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"run":true,"changed":false,"imports":"","answer":"{}"},"out":{"refused":"both"}},
+    {"in":{"entry":true,"input":true,"changed":true,"imports":"","answer":"{}"},"out":{"refused":"both"}},
+    {"in":{"entry":true,"free":true,"changed":false,"imports":"","answer":"{}"},"out":{"refused":"part"}},
+    {"in":{"output":true,"changed":false,"imports":"","answer":"{}"},"out":{"refused":"part"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":true,"imports":"env.socket","answer":"{}"},"out":{"refused":"changed"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"env.socket","answer":"{"},"out":{"refused":"imports"}},
+    {"in":{"entry":true,"alloc":true,"free":true,"changed":false,"imports":"","answer":"{"},"out":{"refused":"no_json"}}
   ]
 }

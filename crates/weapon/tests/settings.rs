@@ -12,8 +12,11 @@ use serde::de::{DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqA
 use serde::Deserialize;
 use weapon_core::Config;
 
+/// The repository of the run, as in docs.rs: a path from compile time would be another worktree's when
+/// two share one target directory, and `just docs` would write there.
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    let here = std::env::var("CARGO_MANIFEST_DIR").expect("run by cargo");
+    Path::new(&here).join("../..")
 }
 
 fn read(file: &str) -> String {

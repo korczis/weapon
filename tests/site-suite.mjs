@@ -764,6 +764,7 @@ async function models(page) {
       audit: labs.audit,
       doors: labs.doors,
       plugin: labs.plugin,
+      library: labs.library,
     };
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const out = [];
@@ -1730,6 +1731,29 @@ const LABS = {
     await green(page, '[data-answer]');
     await says(page, '[data-answer]', 'plugin-acme-lint');
     await page.locator('#lab-abi').fill('2');
+    await red(page, '[data-answer]');
+  },
+  async library(page, view, path) {
+    const box = (name) => page.locator(`#lab [x-model=${name}]`);
+    await green(page, '[data-answer]');
+    await says(page, '[data-answer]', '"known":3');
+    // The faults in the order of the loading: each one taken away shows the next.
+    await box('answer').fill('{"error":{"message":"nobands"}}');
+    await says(page, '[data-answer]', 'nobands');
+    await red(page, '[data-answer]');
+    await box('imports').fill('env.socket');
+    // One verdict stands there at a time; the next one is waited for, not read at once.
+    const verdict = (before) => page.waitForFunction((last) => {
+      const shown = [...document.querySelectorAll('#lab [data-answer] p')].filter((p) => p.offsetParent).map((p) => p.innerText);
+      return shown.length === 1 && shown[0] !== last && shown[0];
+    }, before, { timeout: WAIT }).then((said) => said.jsonValue());
+    const faults = [await verdict('')];
+    for (const [change, ...names] of [['check', 'changed'], ['check', 'run'], ['uncheck', 'entry', 'alloc', 'free'], ['uncheck', 'run']]) {
+      for (const name of names) await box(name)[change]();
+      faults.push(await verdict(faults.at(-1)));
+    }
+    assert.equal(new Set(faults).size, 5, faults.join('; '));
+    await view.visit(`${path}?changed=true`);
     await red(page, '[data-answer]');
   },
 };

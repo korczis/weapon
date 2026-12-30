@@ -854,3 +854,13 @@ href = "https://pages.nist.gov/800-63-4/sp800-63a.html"
 by = "Federal Reserve System, 2019"
 work = "Synthetic Identity Fraud in the U.S. Payment System"
 href = "https://fedpaymentsimprovement.org/wp-content/uploads/frs-synthetic-identity-payments-fraud-white-paper-july-2019.pdf"
+[haas]
+by = "A. Haas, A. Rossberg, D. L. Schuff, B. L. Titzer, M. Holman, D. Gohman et al., 2017"
+work = "Bringing the Web up to Speed with WebAssembly"
+venue = "ACM PLDI"
+href = "https://doi.org/10.1145/3062341.3062363"
+[lehmann]
+by = "D. Lehmann, J. Kinder, M. Pradel, 2020"
+work = "Everything Old is New Again: Binary Security of WebAssembly"
+venue = "USENIX Security"
+href = "https://www.usenix.org/conference/usenixsecurity20/presentation/lehmann"

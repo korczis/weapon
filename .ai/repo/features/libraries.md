@@ -28,3 +28,4 @@ It does not load a library whose hash differs from the configured one.
 - Routes: /library
 - Tools: weapon_library
 - Functions: operate
+- Topic: libraries
