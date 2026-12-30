@@ -307,7 +307,10 @@ impl Desk<'_> {
         }
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
-        let mut library = Library::open(entry.ok_or_else(|| format!("no library `{name}`"))?)?;
+        let mut library = Library::open(entry.ok_or_else(|| {
+            let names = crate::remote::known(self.cfg.libraries.iter().map(|l| &l.name));
+            format!("no library `{name}`; {names} in `[[library]]`")
+        })?)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
             let detail = json!({ "library": name, "question": question });
@@ -383,7 +386,7 @@ mod tests {
     fn a_server_is_read_and_called() {
         let dir = dir("read");
         let told = run(&scanner(&dir, vec![]), "tools", json!({ "remote": "m" })).unwrap();
-        assert_eq!(told["tools"].as_array().unwrap().len(), 6);
+        assert_eq!(told["tools"].as_array().unwrap().len(), 7);
         assert_eq!(told["contract"].as_str().unwrap().len(), 64);
         let input = json!({ "remote": "m", "tool": "masscan_scan_plan" });
         let answer = run(&scanner(&dir, vec![json!({ "n": 1 })]), "call", input).unwrap();

@@ -43,7 +43,6 @@ impl Registry {
     /// MCP endpoints as informational capabilities.
     pub fn discover(cfg: &Config) -> Self {
         let mut caps = discovery::discover(cfg);
-        crate::federation::close_sources(&cfg.federation, &mut caps);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
         let hidden = cfg.secrets();
         Self { caps, hidden }
@@ -107,10 +106,19 @@ impl Registry {
     }
 
     /// Why this capability may not be invoked, if it may not: one marked `high` needs
-    /// `modes.elevated`. An unknown id is no refusal; invoking it fails.
+    /// `modes.elevated`, and one that `sources` closed runs only through its server. An unknown id
+    /// is no refusal; invoking it fails.
     pub fn permitted(&self, modes: &Modes, id: &str) -> Result<(), String> {
-        self.get(id)
-            .map_or(Ok(()), |cap| modes.permit(id, cap.danger))
+        let Some(cap) = self.get(id) else {
+            return Ok(());
+        };
+        modes.permit(id, cap.danger)?;
+        match cap.tags.iter().any(|t| t == "federated") {
+            true => Err(format!(
+                "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
+            )),
+            false => Ok(()),
+        }
     }
 
     /// Invoke a capability by id with extra arguments. Blocking.

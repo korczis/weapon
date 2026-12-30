@@ -95,6 +95,17 @@ This replaces the list above, which claimed too much.
 - **Not built:** looking a job up after a lost answer (the error names the run's key), the proxy that
   breaks connections, and benchmarks of the handshake, a call and the pin check.
 
+## State on 2026-12-30
+
+- **Built since:** the lookup of 6. A job is found by its label, because masscan lists the label and
+  not the key; it is judged and cancelled like one that answered. A job that comes after the last look
+  is not found, and the error says that it may still start.
+- **Tightened:** a tool with the name of the one that starts scans is `emit` on every configured
+  server, whatever that server says, and it has to take the
+  targets, ports, rate and exclusions, since the plan is asked of another tool.
+- **Built in part:** the proxy. It loses a request or an answer; it does not stall, garble, oversize or
+  repeat. The benchmarks are not built.
+
 ## Proof and tests
 
 - Lean: a permit exists only for an action inside a live engagement; a planned range outside it is

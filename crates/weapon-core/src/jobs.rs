@@ -96,6 +96,47 @@ struct Job {
     over: bool,
 }
 
+const TOO_MANY: &str = " lists too many jobs";
+
+/// Give the list page by page to `each`, until it says that it has seen enough.
+fn search(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
+) -> Result<(), String> {
+    let mut args = json!({ &list.limit: list.page });
+    for _ in 0..MAX_PAGES {
+        let answer = caller.read(remote, &list.tool, &args)?;
+        let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
+        if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
+            return Ok(());
+        }
+        match answer.pointer(&list.next).and_then(Value::as_str) {
+            Some(next) => args[&list.after] = next.into(),
+            None => return Ok(()),
+        }
+    }
+    Err(format!("{remote}{TOO_MANY}"))
+}
+
+/// The jobs whose start was given `label`: all of the first page that lists one. The newest come
+/// first, so a second one stands beside it.
+pub fn labelled(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    label: &str,
+) -> Result<Vec<Value>, String> {
+    let ours = |job: &&Value| job.pointer(&list.label).and_then(Value::as_str) == Some(label);
+    let mut found = Vec::new();
+    search(caller, remote, list, &mut |jobs| {
+        found.extend(jobs.iter().filter(ours).cloned());
+        Ok(!found.is_empty())
+    })?;
+    Ok(found)
+}
+
 /// What one step brought, and how long to wait before the next one.
 #[derive(Debug, Default)]
 pub struct Step {
@@ -179,24 +220,22 @@ impl Watch {
     /// Every job of the scanner, and whether it is open.
     fn listed(&self, caller: &mut dyn Caller) -> Result<BTreeMap<String, bool>, String> {
         let (list, remote) = (&self.list, &self.remote);
-        let mut args = json!({ &list.limit: list.page });
         let mut all = BTreeMap::new();
-        for _ in 0..MAX_PAGES {
-            let answer = caller.read(remote, &list.tool, &args)?;
-            let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
-            for job in jobs.ok_or_else(|| format!("{remote} listed no jobs"))? {
+        search(caller, remote, list, &mut |jobs| {
+            for job in jobs {
                 let text = |place: &str| job.pointer(place).and_then(Value::as_str);
-                let id =
-                    text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
+                let id = text(&list.id);
+                let id = id.ok_or_else(|| format!("{remote} listed a job without id"))?;
                 let open = text(&list.state).is_some_and(|s| list.open.iter().any(|o| o == s));
                 all.insert(id.to_string(), open);
             }
-            match answer.pointer(&list.next).and_then(Value::as_str) {
-                Some(next) => args[&list.after] = next.into(),
-                None => return Ok(all),
-            }
-        }
-        Err(format!("{remote} lists too many jobs; name one with --job"))
+            Ok(false)
+        })
+        .map_err(|why| match why.strip_suffix(TOO_MANY) {
+            Some(_) => format!("{why}; name one with --job"),
+            None => why,
+        })?;
+        Ok(all)
     }
 
     fn look(&mut self, caller: &mut dyn Caller) -> Result<(), String> {

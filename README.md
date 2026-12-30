@@ -41,6 +41,7 @@ For your **own** systems, or ones you are contracted to test.
   all marked `medium`, whatever they do.
 - **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
+  It needs a running masscan server and a configuration, see [docs/federation.md](docs/federation.md).
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
   client agreed to, and until when; no request can bring its own. weapon compares the scanner's
   plan with it before the start and the job with the plan after it, asks the scanner to cancel on a
@@ -91,14 +92,16 @@ parts join, and what stands between a request and its effect:
 # from a checkout
 cargo install --locked --path crates/weapon
 
-weapon --root ~/dev discover          # list capabilities as JSON
-weapon --root ~/dev serve             # HTTP + Swagger UI at /swagger
-weapon --root ~/dev mcp               # MCP over stdio
+weapon --root . discover              # list capabilities as JSON
+weapon --root . serve                 # HTTP + Swagger UI at /swagger
+weapon --root . mcp                   # MCP over stdio
 ```
 
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
-itself, and stops when the file you name cannot be read or holds a key it does not know.
+itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
+path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`, which start at
+`root`. git ignores both `weapon.toml` and `engagement.toml`.
 `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
@@ -106,15 +109,18 @@ itself, and stops when the file you name cannot be read or holds a key it does n
 
 `weapon serve` writes a new local token at each start to `local-token` beside the audit log,
 readable by your user alone, and prints that path. `WEAPON_LOCAL_TOKEN` sets the token instead, and
-then it is neither written nor printed. With `weapon --root . serve` started in a checkout of this
+then it is neither written nor printed. A second server beside the same log replaces the token of the
+first: give it an `audit_log` in another folder. With `weapon --root . serve` started in a checkout of this
 repository, and from that folder (`weapon --root . list` shows the ids):
 
 ```sh
 curl http://127.0.0.1:8787/capabilities      # a read needs no token
 curl -H "authorization: Bearer $(cat .weapon/local-token)" \
   -H 'content-type: application/json' http://127.0.0.1:8787/invoke \
-  -d '{"id":"local-root-just-test"}'
+  -d '{"id":"local-root-just-default"}'
 ```
+
+The answer is 200 when the program ran; its own result stands in `exit`.
 
 ## Surfaces
 
@@ -258,7 +264,9 @@ they are listed and not run.
 
 - **Documents follow the code** — `just docs-check` compares the documents with the program: links,
   paths, commands, options, variables and examples. `just docs` writes the lists the program can
-  print. `just hooks` runs the gate before every commit and push of your clone, and CI always runs it.
+  print. `just hooks` runs the gate before every commit and push of your clone, and needs
+  [Majordomus](https://majordomus.dev); `git config --unset core.hooksPath` undoes it. CI always runs
+  the gate.
 
 - **Done means live** — `majordomus finish --outcome completed` asks `scripts/gates/done.mjs`, which
   accepts a commit only when it is on main, served by production and verified there. `just done` asks
