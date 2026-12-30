@@ -42,6 +42,8 @@ export function library(dir, answer) {
 /** What a program prints for this input. The tests' own servers answer meanwhile. */
 export async function run(program, args, { input = '', ...options } = {}) {
   const child = spawn(program, args, { ...options, stdio: ['pipe', 'pipe', 'ignore'] });
+  // A program may end without reading its input; its answer and its exit code judge it, not the pipe.
+  child.stdin.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
   child.stdin.end(input);
   return text(child.stdout);
 }

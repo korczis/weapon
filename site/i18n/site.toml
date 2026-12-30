@@ -733,6 +733,7 @@ connecting = { en = "Connecting…", cs = "Připojuji…" }
 connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
 lost = { en = "the connection is closed; trying again in {n} s", cs = "spojení je zavřené; nový pokus za {n} s" }
 failed = { en = "Failed", cs = "Nepovedlo se" }
+refused = { en = "Failed, in the server's words", cs = "Nepovedlo se, slovy serveru" }
 unreachable = { en = "the server does not answer", cs = "server neodpovídá" }
 no_token = { en = "Operations need the local token of this server. In a terminal, `weapon serve` prints an address after `console:` that carries it; open that one. Otherwise paste the token from the file it names.", cs = "Operace potřebují místní token tohoto serveru. V terminálu vypíše `weapon serve` za `console:` adresu, která ho nese; otevřete ji. Jinak sem vložte token ze souboru, který jmenuje." }
 stale = { en = "The server does not know this token. It is from an earlier start, or mistyped. Open the address that `weapon serve` prints now.", cs = "Server tento token nezná. Je z dřívějšího spuštění, nebo je v něm překlep. Otevřete adresu, kterou `weapon serve` vypisuje teď." }
@@ -744,6 +745,8 @@ untrusted = { en = "Untrusted: names and texts here come from other programs and
 answer = { en = "Answer", cs = "Odpověď" }
 lines = { en = "One per line", cs = "Na každý řádek jedna hodnota" }
 missing = { en = "{name} is missing", cs = "chybí {name}" }
+not_number = { en = "{name} is not a number", cs = "{name}: to není číslo" }
+not_json = { en = "{name} is not valid JSON", cs = "{name}: to není platný JSON" }
 send = { en = "Ask", cs = "Zeptat se" }
 asking = { en = "Asking…", cs = "Ptám se…" }
 answered = { en = "Answered.", cs = "Odpověď je tu." }
@@ -804,6 +807,7 @@ compare_about = { en = "Which ports opened and closed between two jobs of one sc
 before = { en = "Earlier job", cs = "Dřívější úloha" }
 after = { en = "Later job", cs = "Pozdější úloha" }
 choose = { en = "Choose a job", cs = "Vyberte úlohu" }
+choose_both = { en = "choose an earlier and a later job first", cs = "nejdřív vyberte dřívější a pozdější úlohu" }
 compared = { en = "From job {before} to job {after} on {remote}", cs = "Od úlohy {before} k úloze {after}, skener {remote}" }
 opened = { en = "Opened", cs = "Otevřené" }
 closed = { en = "Closed", cs = "Zavřené" }
@@ -820,7 +824,7 @@ too_many = { en = "{n} cards would be too many to read in a drawing; the table h
 in = { en = "Closer", cs = "Přiblížit" }
 out = { en = "Further", cs = "Oddálit" }
 fit = { en = "Whole", cs = "Celé" }
-operations_about = { en = "Each form is made from the schema the server publishes. The example can be sent as it is.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Příklad lze odeslat tak, jak je." }
+operations_about = { en = "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
@@ -858,13 +862,6 @@ succeeded = { en = "The scan ran to its end.", cs = "Sken doběhl do konce." }
 failed = { en = "The scan failed.", cs = "Sken selhal." }
 cancelled = { en = "The scan was cancelled.", cs = "Sken byl zrušen." }
 interrupted = { en = "The scan was interrupted.", cs = "Sken byl přerušen." }
-[labs.console.columns]
-ip = { en = "Address", cs = "Adresa" }
-port = { same = "Port" }
-proto = { en = "Protocol", cs = "Protokol" }
-status = { en = "Status", cs = "Stav" }
-service = { en = "Service", cs = "Služba" }
-untrusted_text = { en = "Untrusted text", cs = "Nedůvěryhodný text" }
 [labs.console.facts]
 ip = { en = "Address", cs = "Adresa" }
 port = { same = "Port" }
