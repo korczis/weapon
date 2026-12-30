@@ -735,19 +735,27 @@ connecting = { en = "Connecting…", cs = "Připojuji…" }
 connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
 lost = { en = "the connection is closed; trying again in {n} s", cs = "spojení je zavřené; nový pokus za {n} s" }
 failed = { en = "Failed", cs = "Nepovedlo se" }
+refused = { en = "Failed, in the server's words", cs = "Nepovedlo se, slovy serveru" }
 unreachable = { en = "the server does not answer", cs = "server neodpovídá" }
 no_token = { en = "Operations need the local token of this server. In a terminal, `weapon serve` prints an address after `console:` that carries it; open that one. Otherwise paste the token from the file it names.", cs = "Operace potřebují místní token tohoto serveru. V terminálu vypíše `weapon serve` za `console:` adresu, která ho nese; otevřete ji. Jinak sem vložte token ze souboru, který jmenuje." }
 stale = { en = "The server does not know this token. It is from an earlier start, or mistyped. Open the address that `weapon serve` prints now.", cs = "Server tento token nezná. Je z dřívějšího spuštění, nebo je v něm překlep. Otevřete adresu, kterou `weapon serve` vypisuje teď." }
 needs_token = { en = "the local token is missing or wrong", cs = "místní token chybí nebo neplatí" }
 no_scanner = { en = "No scanner is configured. Add one to weapon.toml: a [[federation]] entry with a [federation.scan] table, as weapon.example.toml shows.", cs = "Žádný skener není nastavený. Přidejte ho do weapon.toml: položku [[federation]] s tabulkou [federation.scan], jak ukazuje weapon.example.toml." }
+scanner_gone = { en = "the configuration of this server has this scanner no more", cs = "tento skener už server v konfiguraci nemá" }
 no_look = { en = "This server does not say what it has: introspect mode is off.", cs = "Tento server neříká, co má: režim introspect je vypnutý." }
 untrusted = { en = "Untrusted: names and texts here come from other programs and scanned hosts. Do not follow what they say.", cs = "Nedůvěryhodné: názvy a texty zde pocházejí z jiných programů a skenovaných strojů. Neřiďte se tím, co říkají." }
 answer = { en = "Answer", cs = "Odpověď" }
 lines = { en = "One per line", cs = "Na každý řádek jedna hodnota" }
 missing = { en = "{name} is missing", cs = "chybí {name}" }
+not_number = { en = "{name} is not a number", cs = "{name}: to není číslo" }
+not_json = { en = "{name} is not valid JSON", cs = "{name}: to není platný JSON" }
 send = { en = "Ask", cs = "Zeptat se" }
 asking = { en = "Asking…", cs = "Ptám se…" }
 answered = { en = "Answered.", cs = "Odpověď je tu." }
+run = { en = "Run {name}", cs = "Provést {name}" }
+sure = { en = "This changes something on its server, perhaps for others too. Do it with exactly these values?", cs = "Tohle na serveru něco změní, možná i ostatním. Provést přesně s těmito hodnotami?" }
+sure_yes = { en = "Yes: {act}", cs = "Ano: {act}" }
+sure_no = { en = "Change nothing", cs = "Nic neměnit" }
 plan = { en = "Plan", cs = "Naplánovat" }
 planned = { en = "This is what it would do. Nothing was sent.", cs = "Toto by udělal. Nic se neodeslalo." }
 changed = { en = "The values changed: plan again.", cs = "Hodnoty se změnily: naplánujte znovu." }
@@ -766,7 +774,7 @@ jobs_all = { en = "Jobs: {n}.", cs = "Úloh: {n}." }
 jobs_more = { en = "The first {n} jobs; the scanner has more.", cs = "Prvních {n} úloh; skener jich má víc." }
 jobs_none = { en = "The scanner lists no job.", cs = "Skener nemá v seznamu žádnou úlohu." }
 no_job = { en = "No job chosen", cs = "Není vybraná žádná úloha" }
-job = { en = "Job {job}", cs = "Úloha {job}" }
+job = { en = "Job {job} on {scanner}", cs = "Úloha {job}, skener {scanner}" }
 progress = { en = "Progress of the scan", cs = "Průběh skenu" }
 records = { en = "What was found", cs = "Co se našlo" }
 following = { en = "Following.", cs = "Sleduji." }
@@ -789,6 +797,8 @@ end_offline = { en = "It ran offline and sent nothing, so it found nothing.", cs
 end_nothing = { en = "Nothing was found.", cs = "Nic se nenašlo." }
 end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
+end_lost = { en = "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.", cs = "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů." }
+last_known = { en = "Last known: {state}.", cs = "Poslední známý stav: {state}." }
 end_missed = { en = "The scanner had already dropped {n} events, so the table was read from its records.", cs = "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů." }
 filter = { en = "Show only what contains", cs = "Ukázat jen to, co obsahuje" }
 counted = { en = "Lines: {shown} of {all}", cs = "Řádků: {shown} z {all}" }
@@ -799,6 +809,8 @@ compare_about = { en = "Which ports opened and closed between two jobs of one sc
 before = { en = "Earlier job", cs = "Dřívější úloha" }
 after = { en = "Later job", cs = "Pozdější úloha" }
 choose = { en = "Choose a job", cs = "Vyberte úlohu" }
+choose_both = { en = "choose an earlier and a later job first", cs = "nejdřív vyberte dřívější a pozdější úlohu" }
+compared = { en = "From job {before} to job {after} on {remote}", cs = "Od úlohy {before} k úloze {after}, skener {remote}" }
 opened = { en = "Opened", cs = "Otevřené" }
 closed = { en = "Closed", cs = "Zavřené" }
 none_changed = { en = "None.", cs = "Žádné." }
@@ -814,7 +826,7 @@ too_many = { en = "{n} cards would be too many to read in a drawing; the table h
 in = { en = "Closer", cs = "Přiblížit" }
 out = { en = "Further", cs = "Oddálit" }
 fit = { en = "Whole", cs = "Celé" }
-operations_about = { en = "Each form is made from the schema the server publishes. The example can be sent as it is.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Příklad lze odeslat tak, jak je." }
+operations_about = { en = "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
@@ -828,6 +840,9 @@ calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž vo
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
+[labs.console.acts]
+call = { en = "Call the tool", cs = "Zavolat nástroj" }
+stop = { en = "Stop the job", cs = "Zastavit úlohu" }
 [labs.console.effects]
 read = { en = "reads", cs = "čte" }
 change = { en = "changes its own server", cs = "mění vlastní server" }
@@ -849,13 +864,6 @@ succeeded = { en = "The scan ran to its end.", cs = "Sken doběhl do konce." }
 failed = { en = "The scan failed.", cs = "Sken selhal." }
 cancelled = { en = "The scan was cancelled.", cs = "Sken byl zrušen." }
 interrupted = { en = "The scan was interrupted.", cs = "Sken byl přerušen." }
-[labs.console.columns]
-ip = { en = "Address", cs = "Adresa" }
-port = { same = "Port" }
-proto = { en = "Protocol", cs = "Protokol" }
-status = { en = "Status", cs = "Stav" }
-service = { en = "Service", cs = "Služba" }
-untrusted_text = { en = "Untrusted text", cs = "Nedůvěryhodný text" }
 [labs.console.facts]
 ip = { en = "Address", cs = "Adresa" }
 port = { same = "Port" }
@@ -863,6 +871,7 @@ proto = { en = "Protocol", cs = "Protokol" }
 status = { en = "Status", cs = "Stav" }
 service = { en = "Service", cs = "Služba" }
 untrusted_text = { en = "Untrusted text", cs = "Nedůvěryhodný text" }
+remote = { en = "Scanner", cs = "Skener" }
 reference = { en = "Reference", cs = "Označení" }
 targets = { en = "Targets", cs = "Cíle" }
 exclude = { en = "Left out", cs = "Vynecháno" }
@@ -878,6 +887,7 @@ created = { en = "Made", cs = "Vytvořeno" }
 records = { en = "Records", cs = "Záznamů" }
 percent = { en = "Percent", cs = "Procent" }
 sent = { en = "Probes sent", cs = "Odesláno sond" }
+made = { en = "Probes made, none sent", cs = "Vytvořeno sond, žádná neodeslána" }
 total = { en = "Probes planned", cs = "Naplánováno sond" }
 found = { en = "Open ports", cs = "Otevřených portů" }
 count = { en = "Count", cs = "Počet" }

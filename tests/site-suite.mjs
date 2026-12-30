@@ -1269,6 +1269,7 @@ const LABS = {
     await said('follow', 'waiting');
     await said('link', 'on');
     await wait('[data-progress] [data-fact=percent]', '100');
+    await wait('[data-progress] [data-fact=made]', '32'); // it is offline: none of them is sent
     // Left, and taken up again from the list; a second dial changes nothing.
     await act('unfollow');
     await said('follow', 'left');
