@@ -66,7 +66,7 @@ marked at all; a drawing is marked `text`. A setting named without its table, su
 `max_depth`, is not checked in a sentence, nor is the default a sentence gives it, nor a default in the example
 of a neighbour, a library or the grouping. The hook reads the working tree, not the staged one; CI reads the commit. No check can
 tell whether a sentence is true. The author reads the documents a change touches, and the reviewer asks
-for it.
+for it. An independent reader does so before each release: `project.texts-are-read-before-a-release`.
 
 # Verification
 

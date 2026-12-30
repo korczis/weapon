@@ -19,6 +19,7 @@ import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
 import * as generated from '../scripts/gates/generated.mjs';
 import * as numbers from '../scripts/gates/numbers.mjs';
+import * as read from '../scripts/gates/read.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -572,6 +573,65 @@ test('proofs: every model shares cases with the code, or its reason is listed', 
     assert.equal(code, refused ? 1 : 0, said);
     if (refused) assert.match(said, refused);
   }
+});
+
+test('read: a version goes out with texts that somebody has read', async () => {
+  const LIST = 'docs/readings.json';
+  const root = folder({
+    'Cargo.toml': '[workspace.package]\nversion = "0.1.0"\n', 'README.md': 'One.\n<!-- derived:a -->\nold\n<!-- /derived -->\n',
+    'docs/adr/1.md': 'kept', 'docs/a.md': 'Two.', 'site/i18n/topics/t.toml': 'en = "Three."', [LIST]: '{ "about": "x", "readings": [], "texts": {} }',
+  });
+  git(root, 'init', '-q', '-b', 'main');
+  commit(root, 'one');
+  const ask = (options = [], today = '2027-01-10') => heard(() => read.main(options, root, today));
+  const refuses = async (why, today) => {
+    const { code, said } = await ask([], today);
+    assert.equal(code, why ? 1 : 0, said);
+    if (why) assert.match(said, why);
+    return said;
+  };
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'two'));
+  commit(root, 'three');
+  await refuses(/holds no reading/);
+  for (const [options, why] of [[['--record'], /by whom/], [['--record', 'a reader'], /how many sentences/], [['--record', 'a reader', '-1'], /how many sentences/]]) {
+    const { code, said } = await ask(options);
+    assert.equal(code, 1);
+    assert.match(said, why);
+  }
+  assert.match((await ask(['--record', 'a reader', '2', '#66'])).said, /3 texts of version 0\.1\.0 are read, as of 2027-01-10/);
+  const { about, readings, texts } = JSON.parse(readFileSync(join(root, LIST), 'utf8'));
+  assert.deepEqual([about, readings], ['x', [{ date: '2027-01-10', version: '0.1.0', reader: 'a reader', wrong: 2, open: ['#66'] }]]);
+  assert.deepEqual(Object.keys(texts), ['README.md', 'docs/a.md', 'site/i18n/topics/t.toml']);
+  assert.match(await refuses(), /OK, 3 texts, 0 changed/);
+
+  // Between two versions a text may change, and a list that a program writes changes nothing.
+  write(root, { 'docs/a.md': 'Two, better.', 'README.md': 'One.\n<!-- derived:a -->\nnew\n<!-- /derived -->\n' });
+  assert.match(await refuses(), /1 changed or new since the last reading/);
+  await refuses(null, '2027-02-09');
+  await refuses(/is 31 days old, and 30 are the most/, '2027-02-10');
+  await refuses(/is in the future/, '2027-01-09');
+
+  // A new version needs a reading of its own, of these very texts.
+  write(root, { 'Cargo.toml': '[workspace.package]\nversion = "0.2.0"\n' });
+  await refuses(/nobody has read the texts for version 0\.2\.0; the last reading was of 0\.1\.0/);
+  await ask(['--record', 'a reader', '0'], '2027-01-11');
+  await refuses(null, '2027-01-11');
+  write(root, { 'docs/a.md': 'Two, worse.' });
+  await refuses(/version 0\.2\.0 is new, and docs\/a\.md is not as it was read on 2027-01-11/, '2027-01-11');
+
+  // What was recorded stays.
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'four'));
+  commit(root, 'five');
+  await refuses(null, '2027-01-11');
+  const kept = JSON.parse(readFileSync(join(root, LIST), 'utf8'));
+  const put = (all) => write(root, { [LIST]: JSON.stringify({ ...kept, readings: all }) });
+  const [one, two] = kept.readings;
+  put([{ ...one, wrong: 0 }, two]);
+  await refuses(/the reading of 2027-01-10 was changed or taken out/, '2027-01-11');
+  put([one, two, { ...one, version: '0.2.0' }]);
+  await refuses(/the reading of 2027-01-10 stands after a later one/, '2027-01-11');
+  put([one, two, { ...two, date: 'today' }]);
+  await refuses(/has no date: today/, '2027-01-11');
 });
 
 /** A rule file with what holds it. */
