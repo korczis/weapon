@@ -53,8 +53,8 @@
 .edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
 .edge-offense { border-color: var(--color-line-offense); }
 .edge-defense { border-color: var(--color-line-defense); }
-.edge-surface { border-color: var(--color-line-surface); border-top-style: dashed; }
-.edge-peer { border-color: var(--color-line-peer); border-top-style: dashed; }
+.edge-surface { border-color: var(--color-line-surface); border-top-style: var(--line-surface); }
+.edge-peer { border-color: var(--color-line-peer); border-top-style: var(--line-peer); }
 
 /* The sections of the landing are numbered by their order. */
 main { counter-reset: part; }

@@ -56,6 +56,9 @@
   --color-line-peer: #52525b;
   --color-line-kind: #6b7280;
   --color-line-plain: #71717a;
+  /* The edge of a kind that is optional; one that is not named here is solid. */
+  --line-surface: dashed;
+  --line-peer: dashed;
   --color-tok-keyword: #cc0a1e;
   --color-tok-string: #3f3f46;
   --color-tok-number: #990713;
