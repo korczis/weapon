@@ -19,7 +19,7 @@ use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Cleared, Parser, Run};
 
 use crate::pipe::{line, Pipe};
-use crate::turn::Turn;
+use crate::turn::{started, Turn};
 use crate::{apart, hear_end, hear_signals, settle, tell, trouble, BoxEvent, Channel, Rest, Word};
 
 /// Why output is missing that nobody read.
@@ -157,7 +157,9 @@ fn start(
     let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
     hear_end(child, to.clone())?;
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
-    say(wire, &format!("group {}", child.id()));
+    // With its start: a number can belong to another program by the time somebody reads this.
+    let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
+    say(wire, &format!("group {} {born}", child.id()));
     let (plan, pid) = (run.plan.clone(), child.id());
     let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
     let out = child.stdout.take().map(|out| Pipe::new(out, over));

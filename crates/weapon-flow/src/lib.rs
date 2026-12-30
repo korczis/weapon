@@ -94,7 +94,7 @@ enum Word {
     /// From the first process: it knows the group, so the program may start.
     Go,
     /// From the guard: the process group of the program.
-    Group(Option<Pid>),
+    Group(Option<(Pid, String)>),
     /// From the guard: the group is killed. Its number may soon belong to somebody else.
     Killed,
     /// From the guard: all output is passed on, or none was to come.

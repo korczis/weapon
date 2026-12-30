@@ -533,7 +533,11 @@ fn a_program_waits_until_the_first_process_knows_its_group() {
     // Kept open, or the guard would stop for that reason.
     let mut ours = BufReader::new(ours);
     ours.read_line(&mut told).unwrap();
-    let group = told.trim().strip_prefix("group ").unwrap().to_string();
+    // The number of the group, and when its first process started.
+    let told = told.trim().strip_prefix("group ").unwrap();
+    let (group, born) = told.split_once(' ').unwrap();
+    assert!(!born.is_empty());
+    let group = group.to_string();
     std::thread::sleep(Duration::from_secs(1));
     assert!(signal("-0", &group), "it does not wait");
     assert!(!desk.0.join("pid").exists());
@@ -1651,12 +1655,13 @@ fn the_real_nmap_reads_the_plan_as_it_is_meant() {
             "nmap also writes what the record does not have: {new:?}"
         ),
     };
+    // Only this port has a name for certain.
+    assert!(port != 10_000 || now.contains("service@name"), "{output}");
     for needed in [
         "host",
         "address@addr",
         "port@portid",
         "port@protocol",
-        "service@name",
         "state@state",
         "finished@exit",
         "hosts@total",
