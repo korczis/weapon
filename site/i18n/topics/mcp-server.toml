@@ -48,7 +48,7 @@ en = '''
 - `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries. They come from one list that also gives the HTTP routes and the Rhai function; the commands are written by hand and call the same code. A scan starts only inside the [engagement](topic:scoped-recon), which no request can carry.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
 
-A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading that succeeds leaves none.
+A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading weapon's own registry leaves none when it succeeds. A call to a joined server or a library always leaves one, even when it only reads.
 
 The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
 '''
@@ -59,7 +59,7 @@ cs = '''
 - `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP a funkce v Rhai; příkazy jsou psané ručně a volají týž kód. Sken se spustí jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
 
-Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení, které projde, žádný.
+Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení vlastního registru weaponu, které projde, žádný. Volání připojeného serveru nebo knihovny ho zanechá vždy, i když jen čte.
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
 '''

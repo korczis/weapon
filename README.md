@@ -31,7 +31,8 @@ For your **own** systems, or ones you are contracted to test.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a gate is written to an append-only audit log;
-  a malformed request, an unknown name and a read that succeeds are not, and a flood of callers without a token is only counted after 60 a
+  a malformed request, an unknown name and a successful read of weapon's own registry are not, though every call
+  to a joined server or library is. A flood of callers without a token is only counted after 60 a
   minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
@@ -153,7 +154,7 @@ that sends nothing.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
-  of a joined server. It shows the same call over HTTP, MCP, Rhai and WebMCP.
+  of a joined server that weapon is permitted to call. It shows the same call over HTTP, MCP, Rhai and WebMCP.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
