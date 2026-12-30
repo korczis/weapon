@@ -37,7 +37,7 @@
       {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="min-w-0">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
       {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
       {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table prose mt-2 max-w-none overflow-x-auto" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
-      {{<Rests rests={s.rests} d={d} />}}
+      {{<Rests s={s} d={d} />}}
     </section>{% endfor %}
     <section id="boundary" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last }}. {{ d.paper.limits }}</h2>{{<Body parts={t.boundary} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
     <section id="outcome" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last + 1 }}. {{ d.paper.conclusion }}</h2>{{<Body parts={t.outcome} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
@@ -49,7 +49,7 @@
       <li><a class="{{ toc }}" href="#abstract">{{ d.topics.abstract }}</a></li>
       <li><a class="{{ toc }}" href="#question">{{ d.paper.question }}</a></li>
       <li><a class="{{ toc }}" href="#situation">1. {{ d.paper.introduction }}</a></li>
-      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ loop.index + 1 }}. {{ s.title }}</a></li>{% endfor %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ loop.index + 1 }}. {{ s.title }}</a>{{<RestsLink s={s} look={toc} d={d} />}}</li>{% endfor %}
       <li><a class="{{ toc }}" href="#boundary">{{ last }}. {{ d.paper.limits }}</a></li>
       <li><a class="{{ toc }}" href="#outcome">{{ last + 1 }}. {{ d.paper.conclusion }}</a></li>
       <li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>

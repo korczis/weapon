@@ -83,6 +83,10 @@ href = "topics/"
 label = { en = "Papers and labs", cs = "Výklad a laboratoře" }
 about = { en = "How each part works and where it ends", cs = "Jak jednotlivé části fungují a kde mají meze" }
 [[nav]]
+href = "tests/"
+label = { en = "What was tested", cs = "Co je otestováno" }
+about = { en = "Every test, and the sentences that rest on it", cs = "Všechny testy a tvrzení, která na nich stojí" }
+[[nav]]
 href = "#faq"
 label = { en = "Rules of engagement", cs = "Pravidla nasazení" }
 about = { en = "What you may test, and what it changes", cs = "Co smíte testovat a co nástroj mění" }
@@ -553,6 +557,30 @@ proves = { en = "What it proves", cs = "Co dokazuje" }
 claims = { en = "Rests on it", cs = "Stojí na něm" }
 rests = { en = "What this rests on", cs = "Na čem to stojí" }
 data = { en = "every test with its result, as JSON", cs = "všechny testy s výsledky ve formátu JSON" }
+ran = { en = "Run on", cs = "Spuštěno" }
+# {n} is how many there are. Czech has a form for one, for two to four and for more.
+[tests.counts]
+left = { en = "{passed} passed, {left} not run", cs = "prošlo {passed}, nespuštěno {left}" }
+[tests.counts.all]
+one = { same = "{n} test" }
+few = { en = "{n} tests, theorems and experiments", cs = "{n} testy, důkazy a experimenty" }
+many = { en = "{n} tests, theorems and experiments", cs = "{n} testů, důkazů a experimentů" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.tests]
+one = { same = "{n} test" }
+few = { en = "{n} tests", cs = "{n} testy" }
+many = { en = "{n} tests", cs = "{n} testů" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.proofs]
+one = { en = "{n} theorem", cs = "{n} důkaz" }
+few = { en = "{n} theorems", cs = "{n} důkazy" }
+many = { en = "{n} theorems", cs = "{n} důkazů" }
+passed = { en = "all proven", cs = "všechny ověřil Lean" }
+[tests.counts.experiments]
+one = { same = "{n} experiment" }
+few = { en = "{n} experiments", cs = "{n} experimenty" }
+many = { en = "{n} experiments", cs = "{n} experimentů" }
+passed = { en = "all gave the published result", cs = "všechny daly zveřejněný výsledek" }
 [tests.states]
 code = { label = { en = "tested on the real code", cs = "testováno na skutečném kódu" }, about = { en = "The code of weapon itself ran.", cs = "Běžel přímo kód weapon." } }
 neighbour = { label = { en = "with the real neighbour, nothing sent", cs = "se skutečným sousedem, nic se neodeslalo" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }

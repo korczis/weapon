@@ -1459,11 +1459,20 @@ async function table(browser, l, env) {
 async function evidence(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang }, env);
   const { page } = view;
+  await view.visit(l.prefix);
+  assert.equal(await page.locator(`#top a[href$="/${l.prefix}tests/"]`).count(), 1, 'the first screen leads to the tests');
   await view.visit(`${l.prefix}topics/exec-gate/`);
   const { results } = await page.evaluate(async (url) => (await fetch(url)).json(), `${env.base}data/build.json`);
   const rests = page.locator('[data-rests] a');
+  // The menu and the foot of every page do too.
+  for (const place of ['header nav #mega-menu', 'footer']) assert.equal(await page.locator(`${place} a[href$="/${l.prefix}tests/"]`).count(), 1, place);
   assert.ok(await rests.count() > 8, 'the sections of a topic name what they rest on');
   await shot(env, page.locator('[data-rests]').first(), `rests-${l.lang}-desktop`);
+  // Every such list is among the contents of the page, below its section.
+  const listed = page.locator('nav[aria-labelledby=toc] [data-to-rests]');
+  assert.deepEqual(await listed.evaluateAll((all) => all.map((a) => a.hash.slice(1))), await page.locator('[data-rests]').evaluateAll((all) => all.map((e) => e.id)));
+  await listed.last().click();
+  await shown(page.locator('[data-rests]:target'));
   // The sentence and the list below its section lead to the same row.
   const target = await rests.first().getAttribute('href');
   await view.leave();
@@ -1511,6 +1520,12 @@ async function evidence(browser, l, env) {
   const found = async () => Number(await page.locator('[data-found]').innerText());
   const total = await found();
   assert.ok(total > 300, `${total} tests`);
+  // The title is answered at a glance: how many, and with results how they ended and when.
+  const ended = await page.locator('[data-ended]').allInnerTexts();
+  assert.equal(ended.length, 1 + await page.locator('[data-suite-card]').count());
+  assert.match(ended[0], new RegExp(`^${total} [^{]*$`));
+  for (const said of ended) assert.match(said, results ? /^\d+ [^{]+, [^{]+$/ : /^\d+ [^,{]+(, [^\d{]+)?$/);
+  if (results) assert.match(await page.locator('[data-known] time').getAttribute('datetime'), /^\d{4}-\d{2}-\d{2}$/);
   await page.locator('#kind-button').focus();
   await page.keyboard.press('Enter');
   await solid(page.locator('#kind-menu'), 'suite menu');

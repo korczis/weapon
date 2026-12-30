@@ -13,7 +13,7 @@
     </section>{% endif %}
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2>
       {% if s?.formula %}<p class="formula mb-4 max-w-3xl rounded-base border-s-4 border-brand bg-brand-softer p-4 text-lg text-heading" translate="no">{{ s.formula }}</p>{% endif %}
-      {{<Body parts={s.text} look="prose prose-lg max-w-3xl" d={d} />}}{{<Rests rests={s.rests} d={d} />}}</section>
+      {{<Body parts={s.text} look="prose prose-lg max-w-3xl" d={d} />}}{{<Rests s={s} d={d} />}}</section>
     {% endfor %}
     {% if t?.examples %}<section id="examples" class="mt-12 scroll-mt-24"><h2 class="mb-5 display text-2xl md:text-3xl">{{ d.labs.editor.examples }}</h2><div class="max-w-3xl space-y-8">{% for e in t.examples %}{{<Code b={e} d={d} />}}{% endfor %}</div></section>{% endif %}
     <section id="sources" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.topics.sources }}</h2><ul class="mt-2">{% for f in t.sources %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ f.url }}" translate="no">{{ f.path }}</a></li>{% endfor %}</ul></section>
@@ -22,7 +22,7 @@
   <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
     <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
       {% if t.lab %}<li><a class="{{ toc }}" href="#lab">{{ d.topics.lab }}</a></li>{% endif %}
-      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a>{{<RestsLink s={s} look={toc} d={d} />}}</li>{% endfor %}
       {% if t?.examples %}<li><a class="{{ toc }}" href="#examples">{{ d.labs.editor.examples }}</a></li>{% endif %}
       <li><a class="{{ toc }}" href="#sources">{{ d.topics.sources }}</a></li>
       {% if t.refs | length > 0 %}<li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>{% endif %}

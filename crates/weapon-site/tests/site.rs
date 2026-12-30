@@ -56,6 +56,18 @@ title = { en = "Tested", cs = "Otestováno" }
 one = { en = "Tests", cs = "Testy" }
 description = { en = "Every test", cs = "Každý test" }
 data = { en = "The results", cs = "Výsledky" }
+[tests.counts]
+left = { en = "{passed} passed, {left} not run", cs = "prošlo {passed}, nespuštěno {left}" }
+[tests.counts.all]
+one = { en = "{n} check", cs = "{n} kontrola" }
+few = { en = "{n} checks", cs = "{n} kontroly" }
+many = { en = "{n} checks", cs = "{n} kontrol" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.tests]
+one = { same = "{n} test" }
+few = { en = "{n} tests", cs = "{n} testy" }
+many = { en = "{n} tests", cs = "{n} testů" }
+passed = { en = "all passed", cs = "všechny prošly" }
 [tests.suites.proofs]
 label = { en = "Proofs", cs = "Důkazy" }
 about = { en = "Of a model", cs = "O modelu" }
@@ -392,7 +404,10 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
     assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
-    assert_eq!(same, ["Rhai", "Shell", "desk@example.org", "peer"]);
+    assert_eq!(
+        same,
+        ["Rhai", "Shell", "desk@example.org", "{n} test", "peer"]
+    );
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     assert_eq!(search.as_array().unwrap().len(), 11);
     assert_eq!(search[1]["kind"], "Služba");
@@ -452,7 +467,7 @@ fn a_claim_and_its_test_lead_to_each_other() {
     };
     let mut evidence = Evidence {
         tests: vec![test("a", State::Model), test("b", State::LeftOut)],
-        known: true,
+        known: Some("2026-12-30".into()),
     };
     let of = |evidence: &Evidence| files_with(&caps(), ABOUT, WORDS, evidence);
     let files = of(&evidence).unwrap();
@@ -483,11 +498,50 @@ fn a_claim_and_its_test_lead_to_each_other() {
     let all = front("content/tests/_index.md");
     assert_eq!(all["extra"]["tests"].as_array().unwrap().len(), 2);
     assert_eq!(all["extra"]["suites"][0]["count"].as_integer(), Some(2));
+    // How it ended stands in words, for all together, on the card and on the page of the suite.
+    let told = |lang: &str, evidence: &Evidence| {
+        let files = of(evidence).unwrap();
+        let read = |path: &str| -> Value {
+            let page: toml::Table = files[path].trim_matches(['+', '\n']).parse().unwrap();
+            json!(page["extra"])
+        };
+        let all = read(&format!("content/tests/_index{lang}.md"));
+        let suite = read(&format!("content/tests/proofs{lang}.md"));
+        assert_eq!(all["suites"][0]["ended"], suite["results"]["ended"]);
+        [&all["results"], &suite["results"]].map(|r| r["ended"].as_str().unwrap().to_string())
+    };
+    let results = &all["extra"]["results"];
+    assert_eq!(results["date"].as_str(), Some("2026-12-30"));
+    assert_eq!(results["commit"].as_str(), Some("0123456"));
+    let url = results["commit_url"].as_str().unwrap();
+    assert!(url.ends_with("/commit/0123456789"), "{url}");
+    let en = "2 checks, 1 passed, 1 not run";
+    assert_eq!(told("", &evidence), [en, "2 tests, 1 passed, 1 not run"]);
+    let cs = "prošlo 1, nespuštěno 1";
+    assert_eq!(
+        told(".cs", &evidence),
+        [format!("2 kontroly, {cs}"), format!("2 testy, {cs}")]
+    );
+    let many = Evidence {
+        tests: ["a", "b", "c", "d", "e"]
+            .map(|n| test(n, State::Model))
+            .into(),
+        known: evidence.known.clone(),
+    };
+    assert_eq!(
+        told(".cs", &many),
+        ["5 kontrol, všechny prošly", "5 testů, všechny prošly"]
+    );
+    let unknown = Evidence {
+        tests: vec![test("a", State::Unknown)],
+        known: None,
+    };
+    assert_eq!(told(".cs", &unknown), ["1 kontrola", "1 test"]);
     // The same as data, in the search and for programs.
     let data: Value = serde_json::from_str(&files["static/data/tests.json"]).unwrap();
     assert_eq!(
-        (&data["results"], &data["commit"]),
-        (&json!(true), &json!("0123456789"))
+        (&data["results"], &data["ran_on"], &data["commit"]),
+        (&json!(true), &json!("2026-12-30"), &json!("0123456789"))
     );
     assert_eq!(
         data["suites"][0]["tests"][0]["claims"]

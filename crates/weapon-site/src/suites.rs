@@ -562,11 +562,11 @@ fn experiment(file: &str, text: &str) -> Option<Test> {
     })
 }
 
-/// The tests and whether this build knows how they ended.
+/// The tests, and the date of their run when this build knows how they ended.
 #[derive(Debug, Default)]
 pub struct Evidence {
     pub tests: Vec<Test>,
-    pub known: bool,
+    pub known: Option<String>,
 }
 
 impl Evidence {

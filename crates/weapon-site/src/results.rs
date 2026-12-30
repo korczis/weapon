@@ -23,22 +23,34 @@ struct Ran {
 
 /// Fill in how each test ended. Without a folder of logs nothing is known, which only a workstation
 /// may say: `demanded` refuses it.
-pub fn join(tests: &mut [Test], dir: &Path, commit: &str, demanded: bool) -> Result<bool, String> {
+pub fn join(
+    tests: &mut [Test],
+    dir: &Path,
+    commit: &str,
+    demanded: bool,
+) -> Result<Option<String>, String> {
     if !dir.is_dir() && !demanded {
-        return Ok(false);
+        return Ok(None);
     }
     let mut faults = Vec::new();
     let mut ran = Vec::new();
+    let mut last = None;
     for job in JOBS {
         let log = read(&dir.join(format!("{job}.log")));
         let log = log.and_then(|text| whole(&plain(&text), job, commit));
-        let told = log.and_then(|lines| match job {
-            "lean" => lean(&lines, tests),
-            "experiments" => experiments(&lines),
-            _ => cargo(&lines),
+        let told = log.and_then(|(date, lines)| {
+            let ran = match job {
+                "lean" => lean(&lines, tests),
+                "experiments" => experiments(&lines),
+                _ => cargo(&lines),
+            };
+            Ok((date, ran?))
         });
         match told {
-            Ok(list) => ran.push(list),
+            Ok((date, list)) => {
+                last = last.max(Some(date));
+                ran.push(list);
+            }
             Err(why) => faults.push(format!("the results of {job}: {why}")),
         }
     }
@@ -46,7 +58,7 @@ pub fn join(tests: &mut [Test], dir: &Path, commit: &str, demanded: bool) -> Res
         settle(tests, &ran, &mut faults);
     }
     if faults.is_empty() {
-        Ok(true)
+        Ok(last)
     } else {
         Err(format!(
             "no site without its results:\n  {}",
@@ -67,8 +79,8 @@ fn plain(text: &str) -> String {
 }
 
 /// The lines between the first, which names the job and the commit, and the last, which is written
-/// only when everything before it passed.
-fn whole(text: &str, job: &str, commit: &str) -> Result<Vec<String>, String> {
+/// only when everything before it passed and says the date.
+fn whole(text: &str, job: &str, commit: &str) -> Result<(String, Vec<String>), String> {
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
     let first = lines.first().copied().unwrap_or_default();
     if first != format!("evidence: {job} of {commit}") {
@@ -76,13 +88,17 @@ fn whole(text: &str, job: &str, commit: &str) -> Result<Vec<String>, String> {
             "the log begins with `{first}`, not with this job of {commit}"
         ));
     }
-    if lines.last() != Some(&format!("evidence: {job} is whole").as_str()) {
+    let end = format!("evidence: {job} is whole on ");
+    let date = lines.last().and_then(|l| l.strip_prefix(&end));
+    let is_date = |d: &&str| {
+        let shape = d.chars().map(|c| if c.is_ascii_digit() { '0' } else { c });
+        shape.eq("0000-00-00".chars())
+    };
+    let Some(date) = date.filter(is_date) else {
         return Err("the log is cut short, or something in it failed".into());
-    }
-    Ok(lines[1..lines.len() - 1]
-        .iter()
-        .map(|l| l.to_string())
-        .collect())
+    };
+    let between = lines[1..lines.len() - 1].iter();
+    Ok((date.into(), between.map(|l| l.to_string()).collect()))
 }
 
 /// What `cargo test` says: for each program a count, a line per test and a total, which must agree.

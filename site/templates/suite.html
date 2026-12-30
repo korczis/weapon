@@ -3,10 +3,10 @@
 {% block main %}{% set suite = x.suite %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
 <h1 class="display text-4xl md:text-5xl">{{ suite.label }}</h1>
 <p class="mt-3 max-w-3xl text-lg">{{ suite.about }}</p>
-{{<Results known={x.known} d={d} />}}
+{{<Results r={x.results} d={d} />}}
 <section class="mt-8 panel" x-data="suite" aria-label="{{ suite.label }}">
   <div class="flex flex-col gap-3 border-b border-default p-4 md:flex-row"><div class="flex-1"><label for="filter" class="sr-only">{{ d.tests.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.tests.filter }}" autocomplete="off" class="control"></div>
-    {% if x.known %}{{<Ways states={x.states} d={d} />}}{% endif %}</div>
+    {% if x.results.known %}{{<Ways states={x.states} d={d} />}}{% endif %}</div>
   <ul x-ref="rows">{% for t in suite.tests %}<li id="{{ t.name }}" x-show="shows($el)" data-state="{{ t.state }}" data-text="{{ t.name | lower }} {{ t.about | lower }}{% if t?.note %} {{ t.note | lower }}{% endif %}" class="test scroll-mt-24 border-b border-default p-4">
     <p lang="en" class="max-w-3xl text-heading">{{ t.about }}</p>{% if t?.note %}<p lang="en" class="mt-1 max-w-3xl text-sm">{{ t.note }}</p>{% endif %}
     <p><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="#{{ t.name }}" translate="no">{{ t.name }}</a></p>
