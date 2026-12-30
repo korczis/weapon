@@ -746,6 +746,10 @@ missing = { en = "{name} is missing", cs = "chybí {name}" }
 send = { en = "Ask", cs = "Zeptat se" }
 asking = { en = "Asking…", cs = "Ptám se…" }
 answered = { en = "Answered.", cs = "Odpověď je tu." }
+run = { en = "Run {name}", cs = "Provést {name}" }
+sure = { en = "This changes something on its server, perhaps for others too. Do it with exactly these values?", cs = "Tohle na serveru něco změní, možná i ostatním. Provést přesně s těmito hodnotami?" }
+sure_yes = { en = "Yes: {act}", cs = "Ano: {act}" }
+sure_no = { en = "Change nothing", cs = "Nic neměnit" }
 plan = { en = "Plan", cs = "Naplánovat" }
 planned = { en = "This is what it would do. Nothing was sent.", cs = "Toto by udělal. Nic se neodeslalo." }
 changed = { en = "The values changed: plan again.", cs = "Hodnoty se změnily: naplánujte znovu." }
@@ -764,7 +768,7 @@ jobs_all = { en = "Jobs: {n}.", cs = "Úloh: {n}." }
 jobs_more = { en = "The first {n} jobs; the scanner has more.", cs = "Prvních {n} úloh; skener jich má víc." }
 jobs_none = { en = "The scanner lists no job.", cs = "Skener nemá v seznamu žádnou úlohu." }
 no_job = { en = "No job chosen", cs = "Není vybraná žádná úloha" }
-job = { en = "Job {job}", cs = "Úloha {job}" }
+job = { en = "Job {job} on {scanner}", cs = "Úloha {job}, skener {scanner}" }
 progress = { en = "Progress of the scan", cs = "Průběh skenu" }
 records = { en = "What was found", cs = "Co se našlo" }
 following = { en = "Following.", cs = "Sleduji." }
@@ -797,6 +801,7 @@ compare_about = { en = "Which ports opened and closed between two jobs of one sc
 before = { en = "Earlier job", cs = "Dřívější úloha" }
 after = { en = "Later job", cs = "Pozdější úloha" }
 choose = { en = "Choose a job", cs = "Vyberte úlohu" }
+compared = { en = "From job {before} to job {after} on {remote}", cs = "Od úlohy {before} k úloze {after}, skener {remote}" }
 opened = { en = "Opened", cs = "Otevřené" }
 closed = { en = "Closed", cs = "Zavřené" }
 none_changed = { en = "None.", cs = "Žádné." }
@@ -826,6 +831,9 @@ calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž vo
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }
+[labs.console.acts]
+call = { en = "Call the tool", cs = "Zavolat nástroj" }
+stop = { en = "Stop the job", cs = "Zastavit úlohu" }
 [labs.console.effects]
 read = { en = "reads", cs = "čte" }
 change = { en = "changes its own server", cs = "mění vlastní server" }
@@ -861,6 +869,7 @@ proto = { en = "Protocol", cs = "Protokol" }
 status = { en = "Status", cs = "Stav" }
 service = { en = "Service", cs = "Služba" }
 untrusted_text = { en = "Untrusted text", cs = "Nedůvěryhodný text" }
+remote = { en = "Scanner", cs = "Skener" }
 reference = { en = "Reference", cs = "Označení" }
 targets = { en = "Targets", cs = "Cíle" }
 exclude = { en = "Left out", cs = "Vynecháno" }

@@ -204,10 +204,13 @@
   /**
    * A form that sends what it reads and shows the answer. Where `emits` is set the first button
    * only plans: the second exists for a plan of exactly these values, and any edit takes it away.
+   * What does more than read and has no plan is asked for twice.
    */
-  function form({ schema, value, op, send, show, emits, without = [], closed }) {
+  function form({ schema, value, op, name = op, effect, send, show, emits, without = [], closed }) {
     const part = fields(schema, value, op, emits ? [...without, 'plan'] : without);
-    const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : words.send);
+    const sure = !emits && effect !== 'read';
+    const act = words.acts[name] || say(words.run, { name });
+    const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : sure ? act : words.send);
     const said = status('answer');
     const out = make('div', { className: 'grid min-w-0 gap-3', data: { answer: '' } });
     const acts = row(go);
@@ -234,6 +237,20 @@
       }
       free();
     }
+    const run = (input) => ask(input, false, (answer) => out.replaceChildren(...show(answer)));
+    /** The question stands on the harmless answer, so a second Enter does nothing. */
+    function confirm(input) {
+      clear();
+      tell(said, 'none', '');
+      const [yes, no] = [button(say(words.sure_yes, { act }), 'sure', 'btn btn-main'), button(words.sure_no, 'unsure')];
+      yes.addEventListener('click', () => run(input), { once: true });
+      no.onclick = () => {
+        clear();
+        go.focus();
+      };
+      acts.replaceChildren(note(words.sure, 'sure'), yes, no);
+      no.focus();
+    }
     function planned(input, plan) {
       out.replaceChildren(facts(plan));
       if (closed) {
@@ -246,7 +263,7 @@
       acts.append(start);
     }
     el.oninput = () => {
-      if (!emits) return;
+      if (!emits && !sure) return;
       clear();
       tell(said, 'changed', '');
     };
@@ -255,7 +272,7 @@
       try {
         const input = part.read();
         if (emits) ask({ ...input, plan: true }, true, (plan) => planned(input, plan));
-        else ask(input, false, (answer) => out.replaceChildren(...show(answer)));
+        else (sure ? confirm : run)(input);
       } catch (e) {
         clear();
         tell(said, 'error', e.message);
@@ -535,30 +552,34 @@
       stopping.replaceChildren(row(stop));
     }
     async function cancel() {
+      const mine = now.turn;
       stopping.replaceChildren();
       tell(stopped, 'busy', words.asking);
       try {
         // Accepted is not over: the job stands as running until it says itself that it ended.
         await operate('stop', { remote: now.scanner.name, job: now.job });
-        tell(stopped, 'done', words.stopping);
+        if (mine === now.turn) tell(stopped, 'done', words.stopping);
       } catch (e) {
+        if (mine !== now.turn) return;
         tell(stopped, 'error', e.message);
         if (!now.over) offerStop();
       }
     }
 
+    /** The scanner comes with the job: the one chosen above may be another by now. */
     function choose(scanner, job) {
       if (!now.over && link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
       quiet();
       Object.assign(now, { scanner, job, cursor: 0, id: 0, tries: 0, missed: 0, told: Date.now(), turn: now.turn + 1 });
-      title.textContent = say(words.job, { job });
+      title.textContent = say(words.job, { job, scanner: scanner.name });
       records.clear();
       warning.hidden = true;
       [others, numbers].forEach((one) => one.replaceChildren());
       bar.hidden = true;
       ended.textContent = '';
       tell(stopped, 'none', '');
-      remember({ remote: scanner.name, job });
+      // The two compared jobs in the address are of the scanner in the address.
+      remember({ remote: scanner.name, job, ...(scanner !== jobs.scanner() && { before: '', after: '' }) });
       el.scrollIntoView({ block: 'nearest' });
     }
     function follow(scanner, job) {
@@ -595,10 +616,11 @@
     }
     async function open(scanner, job, known) {
       choose(scanner, job);
+      const mine = now.turn;
       try {
         if (await whole()) sum(known);
       } catch (e) {
-        tell(said, 'error', e.message);
+        if (mine === now.turn) tell(said, 'error', e.message);
       }
     }
 
@@ -647,7 +669,7 @@
     function fail(text) {
       quiet();
       tell(said, 'error', text);
-      jobs.read();
+      jobs.read(now.scanner);
     }
     const HEARD = {
       event: (frame) => now.news.push(frame),
@@ -666,10 +688,10 @@
         try {
           // What the scanner forgot before it was read still stands in its records.
           if (now.missed && !await whole()) return;
-          const known = (await jobs.read()).find((one) => one.id === frame.job);
+          const known = (await jobs.read(now.scanner)).find((one) => one.id === frame.job);
           if (mine === now.turn) sum({ ...known, state: frame.state, partial: frame.partial });
         } catch (e) {
-          tell(said, 'error', e.message);
+          if (mine === now.turn) tell(said, 'error', e.message);
         }
       },
       error(frame) {
@@ -719,40 +741,63 @@
     const foreign = strangers();
     foreign.hidden = true;
     const readers = [];
+    let turn = 0;
     const scanner = () => link.hello.scanners.find((one) => one.name === pick.value);
 
-    function entry(job) {
+    /** A job stays with the scanner that listed it. */
+    function entry(job, of) {
       const go = button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
       go.setAttribute('aria-label', `${go.textContent} ${job.id}`);
-      go.onclick = () => (job.open ? watch.follow(scanner(), job.id) : watch.open(scanner(), job.id, job));
+      go.onclick = () => (job.open ? watch.follow(of, job.id) : watch.open(of, job.id, job));
       const { id, state: word, open, created, ...rest } = job;
       return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
         make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
           make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created, ...rest })), go);
     }
-    /** Gives the list; an empty one when it cannot be read, and then says why. */
-    async function read() {
-      const free = hold(again);
-      let all = [];
-      try {
-        const told = await operate('jobs', { remote: pick.value });
-        all = told.jobs;
-        list.replaceChildren(...all.map(entry));
-        foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
-        const text = told.more ? words.jobs_more : words.jobs_all;
-        tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
-      } catch (e) {
-        tell(said, 'error', e.message);
-      }
+    function draw(all, of) {
+      // The list is made anew; the reader's place in it is not lost.
+      const here = document.activeElement.closest('[data-jobs] [data-job]')?.dataset.job;
+      list.replaceChildren(...all.map((job) => entry(job, of)));
+      if (here) ([...list.children].find((one) => one.dataset.job === here)?.querySelector('button') || again).focus();
+      foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
+    }
+    /**
+     * Gives the jobs of a scanner; none when they cannot be read, and then says why. Only the last
+     * answer for the chosen scanner is shown.
+     */
+    async function read(of = scanner()) {
+      if (of !== scanner()) return operate('jobs', { remote: of.name }).then((told) => told.jobs, () => []);
+      turn += 1;
+      const mine = turn;
+      const free = hold(again);
+      let told = { jobs: [] };
+      let failed = '';
+      try {
+        told = await operate('jobs', { remote: of.name });
+      } catch (e) {
+        failed = e.message;
+      }
+      const all = told.jobs;
+      if (mine !== turn) return all;
       free();
+      draw(all, of);
+      const text = told.more ? words.jobs_more : words.jobs_all;
+      if (failed) tell(said, 'error', failed);
+      else tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
       return all;
     }
-    again.onclick = read;
+    /** What the scanner before this one told goes at once. */
+    function clear() {
+      turn += 1;
+      draw([], scanner());
+      tell(said, 'busy', words.asking);
+    }
+    again.onclick = () => read();
     const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
       make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, foreign, list);
-    return { el, pick, read, readers, scanner, warning };
+    return { el, pick, read, clear, readers, scanner, warning };
   })();
 
   /* ---- The views ---- */
@@ -775,16 +820,28 @@
 
   function scan(operation) {
     const place = make('div', { className: 'min-w-0' });
-    /** Another scanner may be closed for another reason. */
-    const draw = () => place.replaceChildren(form({
-      schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: jobs.scanner().start,
-      send: (input) => operate(operation.name, { ...input, remote: jobs.pick.value }),
-      show(answer) {
-        watch.follow(jobs.scanner(), answer.id);
-        jobs.read();
-        return [note(say(words.started, { job: answer.id }), 'started')];
-      },
-    }));
+    /** A form belongs to one scanner, from the plan to the job it starts. */
+    function draw() {
+      const scanner = jobs.scanner();
+      place.replaceChildren(form({
+        schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: scanner.start,
+        async send(input) {
+          // While a scan starts its form stays, so that the answer is read where it was asked for.
+          const free = input.plan ? () => {} : hold(jobs.pick);
+          try {
+            const answer = await operate(operation.name, { ...input, remote: scanner.name });
+            return input.plan ? { remote: scanner.name, ...answer } : answer;
+          } finally {
+            free();
+          }
+        },
+        show(answer) {
+          watch.follow(scanner, answer.id);
+          jobs.read();
+          return [note(say(words.started, { job: answer.id }), 'started')];
+        },
+      }));
+    }
     draw();
     jobs.pick.addEventListener('change', draw);
     return [engagement.el, make('div', { className: 'grid gap-4 lg:grid-cols-2' },
@@ -842,8 +899,19 @@
     const go = button(words.compare, 'compare', 'btn btn-main');
     const said = status('compare');
     const out = make('div', { className: 'grid min-w-0 gap-6', data: { compared: '' } });
+    // An answer is about the two jobs that were chosen when it was asked for, and about no others.
+    let turn = 0;
+    const clear = () => {
+      turn += 1;
+      out.replaceChildren();
+      tell(said, 'none', '');
+    };
+    jobs.pick.addEventListener('change', clear);
     for (const [name, el] of Object.entries(sides)) {
-      el.onchange = () => remember({ [name]: el.value });
+      el.onchange = () => {
+        clear();
+        remember({ [name]: el.value });
+      };
       jobs.readers.push((all) => {
         const kept = asked.get(name) || '';
         const label = (job) => `${job.id} · ${words.states[job.state] || job.state} · ${plain(job.ranges ?? '')}`;
@@ -856,12 +924,15 @@
     }
     go.onclick = async () => {
       const free = hold(go);
+      const input = { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value };
+      clear();
+      const mine = turn;
       tell(said, 'busy', words.asking);
-      out.replaceChildren();
       try {
-        const answer = await operate('compare', { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value });
+        const answer = await operate('compare', input);
+        if (mine !== turn) return;
         tell(said, 'done', words.answered);
-        const parts = [];
+        const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
         if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', {}, one))));
         if (answer.not_grouped) parts.push(note(`${words.not_grouped}: ${answer.not_grouped}`, 'ungrouped'));
         for (const name of ['opened', 'closed']) {
@@ -877,9 +948,10 @@
           await drawing(answer.groups, both);
         }
       } catch (e) {
-        tell(said, 'error', e.message);
+        if (mine === turn) tell(said, 'error', e.message);
+      } finally {
+        free();
       }
-      free();
     };
     return [make('section', { className: 'panel grid min-w-0 gap-4 p-4' }, make('p', { className: 'text-sm' }, words.compare_about),
       make('div', { className: 'grid gap-4 sm:grid-cols-2' }, field(words.before, sides.before), field(words.after, sides.after)), row(go), said, out)];
@@ -898,7 +970,7 @@
   function operations(all) {
     /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
     const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, tool.description, () => (tool.permitted
-      ? [form({ schema: tool.inputSchema, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
+      ? [form({ schema: tool.inputSchema, name: tool.name, effect: tool.effect, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
       : [note(words.not_permitted, 'closed')])));
     const [scanner] = link.hello.scanners;
     /** The same call on every surface. */
@@ -912,7 +984,7 @@
       const { properties = {}, examples: [example] = [] } = one.input;
       const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
       return [form({
-        schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
+        schema: one.input, value, op: one.name, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
         show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
       }), calls(one.name, value)];
@@ -953,12 +1025,14 @@
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
-    const listed = await refresh();
     const linked = asked.get('job');
-    if (!scanners.length || !linked || !key.value) return;
+    const scanner = jobs.scanner();
+    const listed = await refresh();
+    // Whoever chose something else in the meantime keeps it.
+    if (!scanner || !linked || !key.value || scanner !== jobs.scanner() || linked !== asked.get('job')) return;
     const known = listed.find((one) => one.id === linked);
-    if (known?.open) watch.follow(jobs.scanner(), linked);
-    else watch.open(jobs.scanner(), linked, known || { state: words.unlisted });
+    if (known?.open) watch.follow(scanner, linked);
+    else watch.open(scanner, linked, known || { state: words.unlisted });
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
@@ -972,6 +1046,7 @@
   };
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
+    jobs.clear();
     refresh();
   });
   connect.onclick = dial;

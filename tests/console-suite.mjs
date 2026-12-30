@@ -321,6 +321,218 @@ async function closed(r, l) {
   } finally { lone.end(); }
 }
 
+/** An answer that comes when `release` is called, the server's or this one; `asked` waits until it is asked for. */
+async function delay(page, name, fits = () => true, answer = null) {
+  let release;
+  let heard;
+  const free = new Promise((done) => { release = done; });
+  const asked = new Promise((done) => { heard = done; });
+  let once = false;
+  await page.route(`**/${name}`, async (route) => {
+    if (once || !fits(route.request().postDataJSON())) return route.fallback();
+    once = true;
+    const told = answer || { response: await route.fetch() };
+    heard();
+    await free;
+    return route.fulfill(told);
+  });
+  return { asked, release };
+}
+const focused = (page) => page.evaluate(() => {
+  const el = document.activeElement;
+  return el.dataset.act || el.dataset.field || el.tagName.toLowerCase();
+});
+
+/** The reader chooses another scanner, or other jobs, while an answer is under way. */
+async function switched(r, l) {
+  const { page, it, act, said } = r;
+  const [one, two] = [await scanner(), await scanner()];
+  const server = await weapon({ local: LOCAL, config: (dir) => {
+    writeFileSync(join(dir, 'engagement.toml'), grant(VALID));
+    const all = [['masscan', one.url], ['second', two.url], ['away', 'http://127.0.0.1:9/mcp']];
+    return `engagement = '${join(dir, 'engagement.toml')}'\n${all.map(([name, url]) => joined(name, url, Object.values(TOOLS))).join('\n')}`;
+  } });
+  /** As if the choice were made at the worst moment, whatever the page allows then. */
+  const turn = (name) => it('remote').evaluate((el, value) => {
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  const refusal = { status: 400, json: { error: 'too late' } };
+  try {
+    const w = await r.go(server);
+    await said('jobs', 'done');
+    // A scan that starts on one scanner is followed and stopped there.
+    await act('plan').click();
+    assert.equal(await it('answer').locator('[data-fact=remote]').textContent(), 'masscan');
+    const start = await delay(page, 'scan', (input) => !input.plan);
+    await act('start').click();
+    await start.asked;
+    assert.ok(await it('remote').isDisabled(), 'the form stays while its scan starts');
+    await turn('second');
+    start.release();
+    await said('follow', 'following');
+    await until(() => it('remote').isEnabled(), 'another scanner can be chosen');
+    assert.deepEqual([started(one), started(two)], [1, 0]);
+    const [job] = one.jobs;
+    const title = await it('watch').locator('h3').first().textContent();
+    assert.equal(title, w.job.replace('{job}', job.view.id).replace('{scanner}', 'masscan'));
+    const address = new URL(page.url()).searchParams;
+    assert.deepEqual([address.get('remote'), address.get('job')], ['masscan', job.view.id]);
+    one.tell(job, [open('192.0.2.1', 22)]);
+    await found(r, 1);
+    await act('stop').click();
+    const stop = await delay(page, 'stop');
+    await act('stop-yes').click();
+    await stop.asked;
+    assert.ok(one.calls.includes(TOOLS.stop) && !two.calls.includes(TOOLS.stop));
+
+    // The answer about one job says nothing beside another.
+    const other = two.add({}, [open('192.0.2.2', 80)]);
+    await act('refresh').click();
+    await it('job', other.view.id).locator('[data-act=follow]').click();
+    stop.release();
+    await found(r, 1);
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-said=stop]').textContent(), '');
+    one.end(job, 'cancelled', 'cancelled', true);
+
+    // A followed job ends under its own scanner, also when another one is chosen.
+    await turn('masscan');
+    await it('job', job.view.id).waitFor();
+    // Its scanner does not even have to say what it ran: the end came over the socket.
+    const unread = await delay(page, 'jobs', (input) => input.remote === 'second', refusal);
+    two.end(other);
+    await unread.asked;
+    unread.release();
+    await said('follow', 'over', w.over);
+    await ended(r, w.end_found.replace('{n}', 1));
+    assert.equal(await it('jobs').locator('li').getAttribute('data-job'), job.view.id);
+
+    // The jobs of the scanner before are gone at once, and an answer that is late does not return.
+    const list = await delay(page, 'jobs', (input) => input.remote === 'masscan');
+    await act('refresh').click();
+    await list.asked;
+    await turn('second');
+    assert.equal(await it('job', job.view.id).count(), 0);
+    await it('job', other.view.id).waitFor();
+    list.release();
+    await page.waitForTimeout(300);
+    assert.equal(await it('jobs').locator('li').getAttribute('data-job'), other.view.id);
+    await it('remote').selectOption('away');
+    await said('jobs', 'error', 'away');
+    assert.equal(await it('jobs').locator('li').count(), 0);
+    assert.equal(await it('before').locator('option').count(), 1);
+    // Records that cannot be read any more are no word about the job chosen since.
+    await it('remote').selectOption('second');
+    const last = two.add();
+    two.end(last);
+    await act('refresh').click();
+    await it('job', last.view.id).waitFor();
+    const read = await delay(page, 'records', undefined, refusal);
+    await it('job', other.view.id).locator('[data-act=show]').click();
+    await read.asked;
+    await it('job', last.view.id).locator('[data-act=show]').click();
+    await ended(r, w.end_nothing);
+    read.release();
+    await page.waitForTimeout(300);
+    await said('follow', 'over');
+
+    // The list is drawn anew when a job ends; the keyboard stays where it was.
+    const runs = two.add();
+    await act('refresh').click();
+    await it('job', runs.view.id).locator('[data-act=follow]').focus();
+    await page.keyboard.press('Enter');
+    await said('follow', 'following');
+    two.end(runs);
+    await said('follow', 'over');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('[data-job]')?.dataset.job), runs.view.id);
+    const again = two.add();
+    await act('refresh').click();
+    await it('job', again.view.id).locator('[data-act=follow]').click();
+    await act('stop').click();
+    const kept = await delay(page, 'stop', undefined, refusal);
+    await act('stop-yes').click();
+    await kept.asked;
+    await it('job', last.view.id).locator('[data-act=show]').click();
+    kept.release();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-said=stop]').textContent(), '');
+    two.jobs.shift();
+    await it('job', runs.view.id).locator('button').focus();
+    two.jobs.shift();
+    await page.evaluate(() => document.querySelector('[data-act=refresh]').click());
+    await it('job', runs.view.id).waitFor({ state: 'detached' });
+    assert.equal(await focused(page), 'refresh');
+
+    // A comparison names its jobs, and goes when others are chosen.
+    await it('tab', 'compare').click();
+    const pick = async (name, job) => it(name).selectOption(job.view.id);
+    await pick('before', last);
+    await pick('after', other);
+    await act('compare').click();
+    await it('pair').waitFor();
+    for (const text of [last.view.id, other.view.id, 'second']) assert.ok((await it('pair').textContent()).includes(text), text);
+    await pick('after', last);
+    assert.equal(await it('compared').textContent(), '');
+    assert.equal(await page.locator('[data-said=compare]').textContent(), '');
+    for (const answer of [null, refusal]) {
+      await pick('after', other);
+      const late = await delay(page, 'compare', undefined, answer);
+      await act('compare').click();
+      await late.asked;
+      await pick('after', last);
+      late.release();
+      await until(() => act('compare').isEnabled(), 'the answer is here');
+      assert.equal(await it('compared').textContent(), '');
+      assert.equal(await page.locator('[data-said=compare]').textContent(), '');
+    }
+
+    // What changes something is asked for twice, under its own name. Two presses of Enter change nothing.
+    await it('tab', 'operations').click();
+    const form = it('entry', 'stop').locator('form');
+    const mine = two.add();
+    await it('entry', 'stop').locator('summary').first().click();
+    const calls = two.calls.filter((name) => name === TOOLS.stop).length;
+    const stops = () => two.calls.filter((name) => name === TOOLS.stop).length - calls;
+    await form.locator('[data-field=remote]').fill('second');
+    await form.locator('[data-field=job]').fill(mine.view.id);
+    assert.equal(await form.locator('[data-act=send]').textContent(), w.acts.stop);
+    await page.keyboard.press('Enter');
+    await form.locator('[data-sure]').waitFor();
+    assert.equal(await focused(page), 'unsure');
+    await page.keyboard.press('Enter');
+    assert.equal(await focused(page), 'send');
+    assert.equal(await form.locator('[data-act=sure]').count(), 0);
+    await page.keyboard.press('Enter');
+    await form.locator('[data-field=job]').press('End');
+    await form.locator('[data-field=job]').press('Backspace');
+    assert.equal(await form.locator('[data-act=sure]').count(), 0, 'an edit takes the question away');
+    await form.locator('[data-field=job]').fill(mine.view.id);
+    await page.keyboard.press('Enter');
+    assert.equal(stops(), 0);
+    await accessible(page, `${l.lang} /console, asked twice`);
+    await r.shot('sure', false);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focused(page), 'sure');
+    await page.keyboard.press('Enter');
+    await form.locator('pre', { hasText: mine.view.id }).waitFor();
+    assert.equal(await focused(page), 'send');
+    assert.equal(stops(), 1);
+    // So is a tool of a joined server that changes something and is permitted.
+    await it('entry', 'tools').locator('summary').first().click();
+    await it('entry', 'tools').locator('[data-act=send]').first().click();
+    const tool = it('entry', TOOLS.stop);
+    await tool.locator('summary').click();
+    assert.equal(await tool.locator('[data-act=send]').textContent(), w.run.replace('{name}', TOOLS.stop));
+    await tool.locator('input').first().fill(mine.view.id);
+    await tool.locator('[data-act=send]').click();
+    await tool.locator('[data-act=unsure]').click();
+  } finally {
+    server.end();
+    [one, two].forEach((scan) => scan.close());
+  }
+}
+
 /** Two jobs beside each other: what changed, and who answered alike. */
 async function compares(r, l, { scan, server }) {
   const { page, it, act, said } = r;
@@ -743,6 +955,7 @@ async function strange(r, l, { scan, server }) {
   await it('entry', 'mystery').locator('[data-field=x]').fill('1');
   await answers('mystery', '"said"');
   await it('entry', 'mystery').locator('[data-act=send]').click();
+  await it('entry', 'mystery').locator('[data-act=sure]').click(); // nobody said that it only reads
   await it('entry', 'mystery').locator('pre', { hasText: 'said' }).waitFor();
   await it('entry', 'bare').locator('summary').click();
   await answers('bare', { a: 1 });
@@ -853,10 +1066,10 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, switched, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
-    const place = part === closed || part === laboratory ? null : await whole();
+    const place = [closed, laboratory, switched].includes(part) ? null : await whole();
     // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
     const own = part === agents || part === laboratory ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
     const r = await reader(own, l, part === phone ? PHONE : {}, env);
