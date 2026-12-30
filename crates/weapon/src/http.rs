@@ -677,13 +677,20 @@ mod tests {
             ("/tools", json!({ "remote": "m" })),
             ("/jobs", json!({ "remote": "m" })),
             ("/records", json!({ "remote": "m", "job": "j" })),
+            ("/events", json!({ "remote": "m", "job": "j" })),
+            (
+                "/compare",
+                json!({ "remote": "m", "before": "j", "after": "k" }),
+            ),
+            // The mode is asked before the input is read.
+            ("/tools", json!({})),
         ] {
             let (st, told) = post(state.clone(), path, input, None).await;
             assert_eq!(told["error"], "introspect mode is disabled", "{path}");
             assert_eq!(st, StatusCode::FORBIDDEN, "{path}");
         }
         // What fails for another reason keeps its own status.
-        let (st, _) = post(state, "/tools", json!({}), None).await;
+        let (st, _) = post(test_state(), "/tools", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
     }
 }
