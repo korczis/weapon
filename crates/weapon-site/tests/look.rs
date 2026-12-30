@@ -88,6 +88,12 @@ fn the_whole_site_is_judged() {
     fs::write(root.join("styles/theme.css"), THEME).unwrap();
     assert!(site(&base).unwrap_err().contains("assets"));
     fs::create_dir_all(root.join("site/static/assets/vendor")).unwrap();
+    let own = root.join("crates/weapon/assets");
+    fs::create_dir_all(&own).unwrap();
+    assert!(site(&base).unwrap_err().contains("console.js"));
+    fs::write(own.join("console.js"), "x").unwrap();
+    assert!(site(&base).unwrap_err().contains("page.html"));
+    fs::write(own.join("page.html"), "<p>x</p>").unwrap();
     assert!(site(&base).unwrap_err().contains("public"));
     fs::create_dir_all(root.join("site/public/cs")).unwrap();
     fs::write(root.join("site/static/assets/site.css"), "a{color:#fff}").unwrap();
@@ -105,6 +111,7 @@ fn the_whole_site_is_judged() {
         "<p class=\"shadow-lg\">x</p><pre>ls</pre>",
     )
     .unwrap();
+    fs::write(own.join("console.js"), "y = '#0a0d10'").unwrap();
     let faults = site(&base).unwrap_err();
     assert!(faults.starts_with("3 fault(s)"), "{faults}");
     fs::remove_dir_all(&root).unwrap();

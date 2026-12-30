@@ -197,12 +197,13 @@ en = '''
 | `invoke` | one capability with arguments | orchestrate mode; elevated mode for a capability marked `high`; the number of arguments a recipe takes |
 | `rhai` | a script over all capabilities and operations | orchestrate mode; exec flag and token for the shell |
 | `exec` | any command | exec flag and token value |
-| `tools` | the tool list of a remote server | the server must be configured |
+| `tools` | the tool list of a remote server | introspect mode, configured server |
 | `call` | a tool of a remote server | orchestrate mode, declared effect, operator's list |
 | `scan` | a network scan | engagement and permit, orchestrate mode, operator's list |
-| `jobs`, `records`, `events` | the jobs and the results of a scan | orchestrate mode, configured scanner |
+| `jobs`, `records` | the jobs of a scanner and what one found | introspect and orchestrate mode, configured scanner |
+| `events` | the events of a scan | orchestrate mode, configured scanner |
 | `stop` | the end of a job, also of another client's | orchestrate mode, operator's list |
-| `engagement` | what the operator's engagement grants | none |
+| `engagement` | what the operator's engagement grants | introspect mode |
 | `compare` | the results of two scans | orchestrate mode, configured scanner and records |
 | `library` | questions to a loaded library | orchestrate mode, configured library |
 '''
@@ -215,12 +216,13 @@ cs = '''
 | `invoke` | jednu schopnost s argumenty | režim orchestrate, u schopnosti označené `high` režim elevated, počet argumentů, které recept bere |
 | `rhai` | skript nad všemi schopnostmi a operacemi | režim orchestrate, u shellu přepínač exec a token |
 | `exec` | libovolný příkaz | přepínač exec a hodnota tokenu |
-| `tools` | seznam nástrojů vzdáleného serveru | server musí být nastavený |
+| `tools` | seznam nástrojů vzdáleného serveru | režim introspect, nastavený server |
 | `call` | nástroj vzdáleného serveru | režim orchestrate, deklarovaný účinek, seznam provozovatele |
 | `scan` | sken sítě | zakázka a povolení, režim orchestrate, seznam provozovatele |
-| `jobs`, `records`, `events` | úlohy a výsledky skenu | režim orchestrate, nastavený skener |
+| `jobs`, `records` | úlohy skeneru a co jedna z nich našla | režimy introspect a orchestrate, nastavený skener |
+| `events` | události skenu | režim orchestrate, nastavený skener |
 | `stop` | konec úlohy, i té od jiného klienta | režim orchestrate, seznam provozovatele |
-| `engagement` | co povoluje zakázka provozovatele | žádná |
+| `engagement` | co povoluje zakázka provozovatele | režim introspect |
 | `compare` | výsledky dvou skenů | režim orchestrate, nastavený skener a jeho záznamy |
 | `library` | dotazy na načtenou knihovnu | režim orchestrate, nastavená knihovna |
 '''

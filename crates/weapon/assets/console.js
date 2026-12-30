@@ -41,6 +41,19 @@
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
 
+  /** Whether somebody wrote this: a value in it is more than numbers, addresses and ports. */
+  function written(value) {
+    if (value && typeof value === 'object') return Object.values(value).some(written);
+    return typeof value === 'string' && !value.split(/[\s,]+/).every((one) => /^(?:[A-Z]:)?[\da-f.:/-]*\d[\da-f.:/-]*$|^$/i.test(one));
+  }
+
+  /** A time as the reader writes it, with its zone, whether it came as a text or as a number. */
+  const TIMES = ['created', 'expires'];
+  function when(value) {
+    const time = new Date(value);
+    return Number.isNaN(time.getTime()) ? plain(value) : time.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'long' });
+  }
+
   /* ---- The address holds the settings, so a link leads to the same view. ---- */
 
   const asked = new URLSearchParams(location.search);
@@ -88,7 +101,7 @@
   const facts = (value) => make('dl', { className: 'grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm' },
     ...Object.entries(value).filter(([, one]) => one !== null && one !== undefined && one !== '').flatMap(([name, one]) => [
       make('dt', {}, words.facts[name] || name),
-      make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, plain(one)),
+      make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, TIMES.includes(name) ? when(one) : plain(one)),
     ]));
   function code(value) {
     const el = make('pre', { className: PRE, tabIndex: 0 }, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
@@ -141,34 +154,43 @@
     return CONTROLS[type] ? type : 'json';
   }
 
+  /** What weapon calls a field of its own operation. A joined server names and describes its fields itself. */
+  const word = (kind, op, name) => op && (words[kind][`${op}_${name}`] || words[kind][name]);
+  /** The reader's word, and beside it the name the schema has. */
+  const named = (op, name, required) => {
+    const label = word('labels', op, name);
+    const star = required ? ' *' : '';
+    return label ? [`${label}${star} `, make('span', { className: 'font-mono text-xs font-normal text-body' }, name)] : [make('span', { className: 'font-mono' }, name + star)];
+  };
+
   /** `{ el, read }`: `read` gives the value, undefined when the reader left it out, or throws. */
   function control(name, schema, value, required, op) {
     if (schema.properties) {
       const inner = fields(schema, value, op);
-      return { el: make('fieldset', { className: 'well grid min-w-0 gap-4 p-4 sm:col-span-2 sm:grid-cols-2' }, make('legend', { className: 'px-1 font-mono text-sm text-heading' }, name), ...inner.els), read: inner.read };
+      return { el: make('fieldset', { className: 'well grid min-w-0 gap-4 p-4 sm:col-span-2 sm:grid-cols-2' }, make('legend', { className: 'px-1 text-sm font-medium text-heading' }, ...named(op, name)), ...inner.els), read: inner.read };
     }
     const id = fresh();
     const kind = kindOf(schema);
     const [el, read] = CONTROLS[kind](schema, value ?? schema.default, name);
-    const about = words.fields[`${op}_${name}`] || words.fields[name] || schema.description || '';
-    if (name === 'remote') el.setAttribute('list', 'scanners');
+    const about = word('fields', op, name) || schema.description || '';
+    if (op && name === 'remote') el.setAttribute('list', 'scanners');
     Object.assign(el, { id, required });
     el.dataset.field = name;
     el.setAttribute('aria-describedby', `${id}-about`);
-    const label = make('label', { htmlFor: id, className: 'font-mono text-sm font-medium text-heading' }, required ? `${name} *` : name);
+    const label = make('label', { htmlFor: id, className: 'text-sm font-medium text-heading' }, ...named(op, name, required));
     const top = kind === 'boolean' ? make('div', { className: 'flex min-h-11 items-center gap-3' }, el, label) : make('div', { className: 'grid gap-1' }, label, el);
     return {
       el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, kind === 'lines' ? `${about.replace(/\.$/, '')}. ${words.lines}.` : about)),
       read: () => {
         const now = read();
         const none = now === undefined || now === '' || (kind === 'lines' && !now.length);
-        if (none && required) throw new Error(say(words.missing, { name }));
+        if (none && required) throw new Error(say(words.missing, { name: label.textContent.replace(' *', '') }));
         return none ? undefined : now;
       },
     };
   }
 
-  function fields(schema, value = {}, op = '', without = []) {
+  function fields(schema, value = {}, op, without = []) {
     // What has to be filled in comes first, in the order the schema asks for it.
     const first = (name) => (schema.required || []).indexOf(name) >>> 0;
     const all = Object.entries(schema.properties || {}).filter(([name]) => !without.includes(name)).sort(([a], [b]) => first(a) - first(b));
@@ -233,7 +255,7 @@
       try {
         const input = part.read();
         if (emits) ask({ ...input, plan: true }, true, (plan) => planned(input, plan));
-        else ask(input, false, (answer) => out.replaceChildren(strangers(), ...show(answer)));
+        else ask(input, false, (answer) => out.replaceChildren(...show(answer)));
       } catch (e) {
         clear();
         tell(said, 'error', e.message);
@@ -312,6 +334,8 @@
     const box = make('div', { className: 'well relative max-h-96 overflow-auto', data: { table: name } }, grid);
     const filter = make('input', { className: 'control', type: 'search', autocomplete: 'off', data: { filter: '' } });
     const count = note('', 'count');
+    const beside = note('', 'beside');
+    const edge = make('div', { className: 'relative min-w-0', data: { edge: '' } }, box);
     const detail = make('div', { className: 'grid gap-2', data: { detail: '' } });
 
     const line = (one, i) => {
@@ -332,6 +356,11 @@
       grid.setAttribute('aria-rowcount', shown.length + 1);
       if (chosen >= first && chosen < last) grid.setAttribute('aria-activedescendant', `${name}-${chosen}`);
       else grid.removeAttribute('aria-activedescendant');
+      // What a narrow screen cuts off is named, and a shade stands where the line goes on.
+      const cut = [...head.children].filter((th) => th.offsetLeft + th.offsetWidth > box.clientWidth + 1).map((th) => th.textContent);
+      beside.hidden = !cut.length;
+      beside.textContent = say(words.beside, { names: cut.join(', ') });
+      edge.toggleAttribute('data-more', box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
       count.textContent = say(dropped ? words.dropped : words.counted, { shown: number(shown.length), all: number(all.length + dropped), kept: number(MOST) });
     }
     const later = () => {
@@ -345,7 +374,7 @@
       const top = chosen * ROW;
       if (top < box.scrollTop) box.scrollTop = top;
       if (top + 3 * ROW > box.scrollTop + box.clientHeight) box.scrollTop = top + 3 * ROW - box.clientHeight;
-      detail.replaceChildren(strangers(), facts(shown[chosen]));
+      detail.replaceChildren(facts(shown[chosen]));
       later();
     }
     function reset() {
@@ -355,6 +384,7 @@
       later();
     }
     box.onscroll = later;
+    new ResizeObserver(later).observe(box);
     filter.oninput = () => {
       shown = all.filter(wanted);
       reset();
@@ -371,7 +401,7 @@
     };
     draw();
     return {
-      el: make('div', { className: 'grid min-w-0 gap-3' }, field(words.filter, filter), count, box, detail),
+      el: make('div', { className: 'grid min-w-0 gap-3' }, field(words.filter, filter), count, beside, edge, detail),
       size: () => all.length + dropped,
       add(more) {
         all = all.concat(more);
@@ -397,7 +427,9 @@
     const ended = note('', 'end');
     const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full', hidden: true });
     bar.setAttribute('aria-label', words.progress);
-    const numbers = make('div', { data: { progress: '' } });
+    const numbers = make('div', { className: 'grid gap-2', data: { progress: '' } });
+    const warning = strangers();
+    warning.hidden = true;
     const others = make('div', { className: 'grid gap-3', data: { others: '' } });
     const records = table('records', words.records);
     const stopping = make('div', { className: 'grid gap-3', data: { stopping: '' } });
@@ -405,7 +437,12 @@
     const leave = button(words.unfollow, 'unfollow');
     const acts = row(leave);
     leave.hidden = true;
-    const el = make('section', { className: 'panel grid min-w-0 gap-4 p-4', data: { watch: '' } }, title, said, ended, bar, numbers, acts, stopping, stopped, strangers(), others, records.el);
+    const el = make('section', { className: 'panel grid min-w-0 gap-4 p-4', data: { watch: '' } }, title, said, ended, bar, numbers, acts, stopping, stopped, warning, others, records.el);
+    /** Records enter here, so that the warning stands exactly when a stranger's text does. */
+    function found(all) {
+      records.add(all);
+      if (all.some((one) => one.untrusted_text)) warning.hidden = false;
+    }
 
     function wait() {
       clearTimeout(now.silent);
@@ -460,6 +497,7 @@
       Object.assign(now, { scanner, job, cursor: 0, id: 0, tries: 0, missed: 0, told: Date.now(), turn: now.turn + 1 });
       title.textContent = say(words.job, { job });
       records.clear();
+      warning.hidden = true;
       [others, numbers].forEach((one) => one.replaceChildren());
       bar.hidden = true;
       ended.textContent = '';
@@ -483,7 +521,7 @@
       for (let offset = 0; offset !== null;) {
         const page = await operate('records', { remote: now.scanner.name, job: now.job, offset });
         if (mine !== now.turn) return false;
-        records.add(page.records);
+        found(page.records);
         offset = page.next;
       }
       return true;
@@ -512,7 +550,7 @@
       record(all) {
         const place = now.scanner.places.record;
         const names = { ip: 'ip', port: 'port', proto: 'proto', status: 'status', service: 'service', untrusted_text: 'banner' };
-        records.add(all.map((data) => Object.fromEntries(Object.entries(names).map(([name, from]) => [name, at(data, place[from])]))));
+        found(all.map((data) => Object.fromEntries(Object.entries(names).map(([name, from]) => [name, at(data, place[from])]))));
       },
       state(all) {
         const data = all[all.length - 1];
@@ -524,7 +562,7 @@
         const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [name, at(all[all.length - 1], place)]));
         bar.hidden = false;
         bar.value = seen.percent ?? 0;
-        numbers.replaceChildren(facts(seen));
+        numbers.replaceChildren(facts(seen), note(words.two_counts, 'counts'));
       },
     };
     /** What happened, once its cursor is here. A kind the page does not know shows its last data. */
@@ -541,6 +579,7 @@
         if (known) KINDS[known](all);
         else {
           [...others.children].find((one) => one.dataset.kind === kind)?.remove();
+          if (written(all[all.length - 1])) warning.hidden = false;
           others.append(make('div', { data: { kind } }, make('p', { className: 'mark' }, kind), facts(all[all.length - 1])));
         }
       }
@@ -621,6 +660,8 @@
     const list = make('ul', { className: 'max-h-[36rem] divide-y divide-default overflow-y-auto', data: { jobs: '' } });
     const again = button(words.refresh, 'refresh');
     const warning = note('', 'open');
+    const foreign = strangers();
+    foreign.hidden = true;
     const readers = [];
     const scanner = () => link.hello.scanners.find((one) => one.name === pick.value);
 
@@ -629,10 +670,9 @@
       go.setAttribute('aria-label', `${go.textContent} ${job.id}`);
       go.onclick = () => (job.open ? watch.follow(scanner(), job.id) : watch.open(scanner(), job.id, job));
       const { id, state: word, open, created, ...rest } = job;
-      const when = created ? new Date(created).toLocaleString(lang) : null;
       return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
         make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
-          make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created: when, ...rest })), go);
+          make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created, ...rest })), go);
     }
     /** Gives the list; an empty one when it cannot be read, and then says why. */
     async function read() {
@@ -642,6 +682,7 @@
         const told = await operate('jobs', { remote: pick.value });
         all = told.jobs;
         list.replaceChildren(...all.map(entry));
+        foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
         const text = told.more ? words.jobs_more : words.jobs_all;
         tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
       } catch (e) {
@@ -654,7 +695,7 @@
     }
     again.onclick = read;
     const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
-      make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, strangers(), list);
+      make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, foreign, list);
     return { el, pick, read, readers, scanner, warning };
   })();
 
@@ -764,7 +805,7 @@
       try {
         const answer = await operate('compare', { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value });
         tell(said, 'done', words.answered);
-        const parts = [strangers()];
+        const parts = [];
         if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', {}, one))));
         if (answer.not_grouped) parts.push(note(`${words.not_grouped}: ${answer.not_grouped}`, 'ungrouped'));
         for (const name of ['opened', 'closed']) {
@@ -775,6 +816,7 @@
         const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });
         out.append(...parts, under(words.groups), note(answer.groups.length ? words.groups_about : words.groups_none, 'grouped'), both);
         if (answer.groups.length) {
+          if (answer.groups.some((group) => group.shared.some((one) => one.banner))) both.before(strangers());
           both.append(groups(answer.groups));
           await drawing(answer.groups, both);
         }
@@ -800,15 +842,16 @@
   function operations(all) {
     /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
     const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, tool.description, () => (tool.permitted
-      ? [form({ schema: tool.inputSchema, op: tool.name, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [code(told)] })]
+      ? [form({ schema: tool.inputSchema, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
       : [note(words.not_permitted, 'closed')])));
     const [scanner] = link.hello.scanners;
     return [make('p', { className: 'text-sm' }, words.operations_about), ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
-      const { properties = {}, examples: [example] } = one.input;
+      const { properties = {}, examples: [example] = [] } = one.input;
       const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
       return [form({
         schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
-        show: (told) => (Array.isArray(told.tools) ? tools(told) : [code(told)]),
+        // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
+        show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
       })];
     }))];
   }

@@ -177,6 +177,9 @@ What a script prints goes to standard error while it runs, and its value to stan
 and MCP the answer holds both, as `printed` and `result`, and a printed text beyond 1 MiB is left out and
 counted. A saved script that is called by its id answers the same, takes no arguments and gets no shell.
 
+Text that is saved nowhere is replaced only after a question in the page, and an example never brings its
+file name, so **Save** cannot write it over a script of yours.
+
 The examples in `examples/pipelines/` are the editor's own, and each runs in
 `crates/weapon/tests/examples.rs`. `plan-scan.rhai`, `follow-scan.rhai` and `compare-scans.rhai` ask a scanner. `node scripts/editor-build.mjs` derives
 the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.

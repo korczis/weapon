@@ -90,6 +90,10 @@ jobs:
             external/algoglyph
       - name: The capture library masscan loads
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev
+      # The console of `weapon serve` runs in a browser here, against the real scanner.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Both paths end to end, nothing transmitted
         run: bash scripts/neighbours.sh
 
