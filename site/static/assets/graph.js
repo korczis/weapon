@@ -211,7 +211,6 @@
     ['touchstart', 'touchend', 'touchcancel'].forEach(function (type) {
       el.addEventListener(type, function (ev) { if (el._cy) el._cy.userZoomingEnabled(ev.touches.length > 0); }, { passive: true });
     });
-    el.addEventListener('touchend', function (ev) { el._touched = ev.timeStamp; }, { passive: true });
     var from = null;
     el.addEventListener('touchstart', function (ev) { from = ev.touches[0]; }, { passive: true });
     el.addEventListener('touchmove', function (ev) {
@@ -249,7 +248,7 @@
       });
 
       // Light a node's neighbourhood; dim the rest.
-      var active = null, tapped = null, answered = 0; // a mouse lights a node too, and that is no first tap
+      var active = null, tapped = null; // a mouse lights a node too, and that is no first tap
       function lightUp(node) {
         if (active !== node) tapped = null;
         active = node;
@@ -275,11 +274,8 @@
       cy.on('tap', 'node', function (e) {
         var node = e.target, href = node.data('href');
         if (!href) { lightUp(node); return; }
-        // Some browsers send a click after a touch, or in its place: it is that touch.
-        var finger = e.originalEvent.timeStamp - el._touched < 1000;
-        if (finger && answered === el._touched) return;
-        answered = el._touched;
-        if (touch && finger && tapped !== node) { lightUp(node); tapped = node; return; }
+        // The event says that it was a finger: a device with a mouse may not call itself a touch device.
+        if (/^touch/.test(e.originalEvent.type) && tapped !== node) { lightUp(node); tapped = node; return; }
         window.location.href = href;
       });
 
