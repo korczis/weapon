@@ -51,6 +51,11 @@
       this.chosen = lang;
       localStorage.setItem('language', lang);
     },
+    /** The other language opens at the same place: its filter, its settings, its section. */
+    carry(link) {
+      link.search = location.search;
+      link.hash = location.hash;
+    },
   });
 
   /** A block of code: it is copied, and wrapped when its lines are cut. */
@@ -85,18 +90,64 @@
 
   const { matches } = window.weaponShared;
 
+  /** Tab goes round inside a part that covers the page, and never to what lies behind it. */
+  function stay(box, event) {
+    if (event.key !== 'Tab') return;
+    const all = [...box.querySelectorAll('a[href], button:enabled, input, summary, [tabindex="0"]')]
+      .filter((el) => el.checkVisibility());
+    const [end, next] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+    const at = document.activeElement; // the box itself takes the focus when its text is clicked
+    if (at !== box && at !== end && box.contains(at)) return;
+    event.preventDefault();
+    next.focus();
+  }
+
+  // The search can lie over a full-screen graph. A key belongs to what lay on top when it was pressed,
+  // also when that is closed before the key has reached everybody.
+  let covered = false;
+  addEventListener('keydown', () => {
+    covered = document.getElementById('search-modal')?.classList.contains('hidden') === false;
+  }, true);
+
   const search = (index) => ({
     query: '',
     at: 0,
     rows: [],
     ready: false,
+    failed: false,
+    busy: false,
+    open: false,
+    init() {
+      // However it is opened, the field has the focus; closed, it goes back to where it was.
+      new MutationObserver(() => {
+        const open = !this.$root.classList.contains('hidden');
+        if (open === this.open) return;
+        this.open = open;
+        if (open) this.from = document.activeElement;
+        (open ? document.getElementById('search-input') : this.from).focus({ preventScroll: true });
+      }).observe(this.$root, { attributeFilter: ['class'] });
+    },
     async load() {
-      if (this.ready) return;
-      this.rows = await (await fetch(index)).json();
-      this.ready = true;
+      if (this.ready || this.busy) return;
+      this.busy = true;
+      this.failed = false;
+      try {
+        this.rows = await (await fetch(index)).json();
+        this.ready = true;
+      } catch {
+        this.failed = true; // the page says so and offers to try again
+      }
+      this.busy = false;
+    },
+    // The button goes away, so the focus goes to the field first.
+    retry() {
+      document.getElementById('search-input').focus();
+      this.load();
     },
     get hits() {
-      return this.rows.filter((r) => matches(this.query, r.name + ' ' + r.kind + ' ' + r.about)).slice(0, 12);
+      // The last part of the address is English in both languages, and so are many terms people type.
+      const text = (r) => [r.name, r.kind, r.about, r.url.split('/').filter(Boolean).at(-1)].join(' ');
+      return this.rows.filter((r) => matches(this.query, text(r))).slice(0, 12);
     },
     move(by) {
       this.at = (this.at + by + this.hits.length) % (this.hits.length || 1);
@@ -107,12 +158,13 @@
       if (!hit) return;
       window.FlowbiteInstances.getInstance('Modal', 'search-modal').hide();
       location.href = hit.url;
+      land(hit.url);
     },
     shortcut(event) {
+      if (this.open) stay(this.$root, event);
       if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
       window.FlowbiteInstances.getInstance('Modal', 'search-modal').show();
-      document.getElementById('search-input').focus();
     },
   });
 
@@ -170,9 +222,11 @@
       this.q = state.get('q') || '';
       this.kinds = state.getAll('kind');
       this.state = state.get('state') || '';
-      this.sort = state.get('sort') || '';
       this.down = state.has('down');
+      this.page = Math.max(1, Math.trunc(state.get('page')) || 1);
       this.rows = [...this.$refs.rows.children];
+      const sort = state.get('sort');
+      this.sort = Object.hasOwn(this.rows[0].dataset, sort) ? sort : ''; // an address can say anything
       this.$watch('q', () => this.first());
       this.$watch('kinds', () => this.first());
       this.$watch('state', () => this.first());
@@ -209,6 +263,7 @@
       const key = (r) => (this.sort === 'danger' ? String(RISK.indexOf(r.dataset.danger)) : r.dataset[this.sort]);
       if (this.sort) rows.sort((a, b) => key(a).localeCompare(key(b), root.lang) * (this.down ? -1 : 1));
       this.found = rows.length;
+      this.page = Math.min(this.page, this.pages || 1);
       this.$refs.rows.replaceChildren(...rows.slice((this.page - 1) * SIZE, this.page * SIZE));
       const state = new URLSearchParams();
       if (this.q) state.set('q', this.q);
@@ -216,6 +271,7 @@
       if (this.state) state.set('state', this.state);
       if (this.sort) state.set('sort', this.sort);
       if (this.down) state.set('down', '');
+      if (this.page > 1) state.set('page', this.page);
       history.replaceState(null, '', location.pathname + (state.size ? '?' + state : ''));
     },
   });
@@ -322,10 +378,14 @@
     },
     maximize() {
       this.full = !this.full;
+      root.classList.toggle('overflow-hidden', this.full); // the page behind it stands still
       this.$nextTick(() => this.draw());
     },
+    stay(event) {
+      if (this.full && !covered) stay(this.$root, event);
+    },
     restore() {
-      if (this.full) this.maximize();
+      if (this.full && !covered) this.maximize();
     },
   });
 
@@ -360,8 +420,79 @@
       });
     }
   }
+
+  // A figure or the editor above a section takes its height only when it is drawn, after the jump
+  // to that section. So the section is kept in its place until the reader does something.
+  let holds;
+  let held;
+  let until;
+  const release = () => holds?.disconnect();
+  // Before anybody else: the same key may choose the next section.
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => addEventListener(type, release, { passive: true, capture: true }));
+  // Back and Forward come without a key or a pointer on the page.
+  addEventListener('popstate', () => { if (location.hash !== held) release(); });
+  const section = (hash) => {
+    try {
+      return document.getElementById(decodeURIComponent(hash.slice(1)));
+    } catch {
+      return null; // no address of ours
+    }
+  };
+  /** Whether an address is a section of this page; if so, it stays where the jump puts it. */
+  function land(url) {
+    const { origin, pathname, hash } = new URL(url, location.href);
+    const target = section(hash);
+    if (origin + pathname !== location.origin + location.pathname || !target) return false;
+    release();
+    held = hash;
+    figures.filter((figure) => figure.full).forEach((figure) => figure.maximize());
+    let tall = document.body.offsetHeight;
+    holds = new ResizeObserver(() => {
+      if (document.body.offsetHeight === tall) return;
+      tall = document.body.offsetHeight;
+      target.scrollIntoView({ behavior: 'instant' });
+    });
+    holds.observe(document.body);
+    clearTimeout(until);
+    until = setTimeout(release, 15000);
+    return true;
+  }
+
+  /** A choice that stays on the page leaves no menu over the section it leads to. */
+  function shut() {
+    for (const [name, attribute, close] of [['Dropdown', 'data-dropdown-toggle', 'hide'], ['Collapse', 'data-collapse-toggle', 'collapse']]) {
+      document.querySelectorAll(`[${attribute}]`).forEach((button) => window.FlowbiteInstances.getInstance(name, button.getAttribute(attribute))[close]());
+    }
+  }
+
+  // What Flowbite's tabs leave out: one Tab stop for all of them, and the arrow keys between them.
+  function tabs(list) {
+    const all = [...list.querySelectorAll('[role=tab]')];
+    const only = (chosen) => all.forEach((tab) => { tab.tabIndex = tab === chosen ? 0 : -1; });
+    only(all[0]);
+    all.forEach((tab) => tab.addEventListener('click', () => only(tab)));
+    list.addEventListener('keydown', (event) => {
+      const at = all.indexOf(event.target);
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
+      if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      const next = all[(to + all.length) % all.length];
+      next.click();
+      next.focus();
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-dropdown-toggle]').forEach(keyboard);
+    document.querySelectorAll('[role=tablist]').forEach(tabs);
+    // Back and a reload return to where the reader was, not to the section.
+    if (performance.getEntriesByType('navigation')[0].type === 'navigate') land(location.href);
+  });
+  document.addEventListener('click', (event) => {
+    // A click that opens another tab, or that somebody else has answered, leaves this page as it is.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]');
+    if (link && land(link.href)) shut();
   });
 
   document.addEventListener('alpine:init', () => {

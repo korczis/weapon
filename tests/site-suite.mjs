@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
+import { readers } from './reader-suite.mjs';
 import { firstScan } from './first-scan.mjs';
 import { shownCalls } from './shown-calls.mjs';
 
@@ -67,6 +68,10 @@ export async function open(browser, options, env) {
 export const WAIT = 20_000;
 const shown = (locator) => locator.waitFor({ timeout: WAIT });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
+/** Wait until `holds`: the address changes before the rows are drawn, all of them in one go. */
+async function settled(page, holds) {
+  for (let i = 0; i < 50 && !await holds(); i++) await page.waitForTimeout(100);
+}
 async function count(rows, wanted) {
   for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
   assert.equal(await rows.count(), wanted);
@@ -307,7 +312,9 @@ const spot = (page, name) => page.evaluate((what) => {
   const { x, y } = node.renderedPosition();
   return { x: rect.left + x, y: rect.top + y };
 }, name);
-const shot = async (env, target, name) => { if (env.shots) await target.screenshot({ path: join(env.shots, `${name}.png`) }); };
+/** A picture, kept where the run asks for them. It is always taken: one of a figure taller than the window
+    changes what the browser says of its pointer, and a run without pictures would not see that. */
+const shot = (env, target, name) => target.screenshot(env.shots ? { path: join(env.shots, `${name}.png`) } : {});
 
 /** Every graph is moved by buttons, by keys while it has the focus, and by the wheel with Ctrl; the
     page keeps its plain wheel, its keys and its Tab; and the drawing follows the size of its box. */
@@ -593,7 +600,14 @@ async function fingers(browser, l, env) {
   await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const tap = async (name) => { const { x, y } = await spot(page, name); await page.touchscreen.tap(x, y); };
   const lit = (yes) => page.waitForFunction((want) => (document.getElementById('tools-graph')._cy.elements('.dim').length > 0) === want, yes);
+  // A mouse that rests on the node has lit it already, and the first tap still opens nothing.
+  const rest = await spot(page, 'node');
+  await page.mouse.move(rest.x - 300, rest.y);
+  await page.mouse.move(rest.x + 2, rest.y + 2, { steps: 5 });
+  await lit(true);
   await tap('node');
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), env.base + l.prefix, 'the first tap opened a page');
   await lit(true);
   await tap('corner');
   await lit(false);
@@ -1063,6 +1077,8 @@ async function rehearsal(browser, l, env) {
   await wait('[data-new] [data-fact=transmits]', say.no);
   await reach('[data-act=start]');
   await page.keyboard.press('Enter');
+  // It is drawn once the scan runs. Who goes on before that passes the place where it will be.
+  await page.locator('[data-act=stop]').waitFor();
   await reach('[data-act=stop]');
   await page.keyboard.press('Enter');
   // The question stands on the harmless answer; the other one is a step back.
@@ -1557,6 +1573,7 @@ async function evidence(browser, l, env) {
   assert.ok(all > 50, `${all} tests of weapon`);
   await page.locator('#filter').fill('TOKEN');
   await page.waitForFunction(() => location.search === '?q=TOKEN');
+  await settled(page, async () => await rows.count() < all);
   const some = await rows.count();
   assert.ok(some > 3 && some < all, `${some} of ${all}`);
   await view.visit(`${l.prefix}tests/weapon/?q=TOKEN`);
@@ -1578,7 +1595,9 @@ async function evidence(browser, l, env) {
   if (results) {
     await page.locator('#state').selectOption('stand_in');
     await page.waitForFunction(() => location.search === '?state=stand_in');
-    for (const state of await rows.evaluateAll((found) => found.map((r) => r.dataset.state))) assert.equal(state, 'stand_in');
+    const states = () => rows.evaluateAll((found) => found.map((r) => r.dataset.state));
+    await settled(page, async () => (await states()).every((state) => state === 'stand_in'));
+    for (const state of await states()) assert.equal(state, 'stand_in');
     assert.ok(await rows.count() > 0);
   }
 
@@ -1599,6 +1618,7 @@ async function evidence(browser, l, env) {
   await page.locator('#kind-menu input[value=proofs]').focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => location.search === '?kind=proofs');
+  await settled(page, async () => await found() < total);
   assert.ok(await found() < total);
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill('exec');
@@ -1871,7 +1891,7 @@ export async function suite(browser, env) {
   if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
     if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
@@ -1889,7 +1909,7 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        const at = [...e.stack.replace(e.message, '').matchAll(/site-suite\.mjs:\d+/g)].map((m) => m[0].slice(15)).join(' < ');
+        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
         console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }

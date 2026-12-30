@@ -31,7 +31,7 @@
 {# Running text with the code between its paragraphs. #}
 {% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
 
-{% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph" @keydown.escape.window="restore()" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
+{% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph" @keydown.escape.window="restore()" @keydown.tab.window="stay($event)" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
   <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3>
     <span class="flex flex-wrap gap-2">
       <button type="button" @click="act('out')" :disabled="!drawn" class="btn w-11 px-0" aria-label="{{ ui.zoom_out }}" title="{{ ui.zoom_out }}" data-act="out"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg></button>
@@ -46,8 +46,8 @@
     <p x-show="hinted" x-cloak class="panel-medium pointer-events-none absolute inset-x-2 top-2 mx-auto w-fit px-3 py-2 text-center text-sm font-semibold text-heading" data-hint>{{ ui.wheel_hint }}</p>
   </div>
   <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">{% for l in graph.legend %}<li class="inline-flex items-center gap-2"><span class="edge edge-{{ l.kind }}" aria-hidden="true"></span>{{ l.label }}</li>{% endfor %}</ul>
-  <p id="{{ id }}-help" class="mt-2 text-sm">{{ ui.graph_help }}</p>
-  <details class="mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center font-medium text-heading">{{ ui.graph_text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
+  <p id="{{ id }}-help" class="mt-2 text-sm">{{ ui.graph_help }}{% for n in graph.text %}{% if n.href %} {{ ui.graph_open }}{% break %}{% endif %}{% endfor %}</p>
+  <details class="group mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-heading"><svg class="h-4 w-4 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m10 7 5 5-5 5"/></svg>{{ ui.graph_text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
   <script type="application/json" data-graph="{{ id }}">{{ graph.data | json_encode | safe }}</script>
 </figure>{% endcomponent Graph %}
 

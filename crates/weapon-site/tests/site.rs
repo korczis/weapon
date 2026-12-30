@@ -21,6 +21,13 @@ description = { en = "What it is", cs = "Co to je" }
 href = "#a"
 label = { en = "First", cs = "První" }
 about = { en = "One", cs = "Jedna" }
+[[footer]]
+title = { en = "For programs", cs = "Pro programy" }
+links = [
+  { href = "api/", label = { en = "The API", cs = "Rozhraní" } },
+  { href = "tests/", label = { en = "What was tested", cs = "Co je otestováno" } },
+  { href = "/llms.txt", label = { en = "For models", cs = "Pro modely" } },
+]
 [[menus]]
 id = "services"
 [[menus]]
@@ -456,8 +463,27 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         ["Rhai", "Shell", "desk@example.org", "{n} test", "peer"]
     );
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
-    assert_eq!(search.as_array().unwrap().len(), 11);
-    assert_eq!(search[1]["kind"], "Služba");
+    let found = |url: &str| -> Vec<&Value> {
+        let rows = search.as_array().unwrap().iter();
+        rows.filter(|r| r["url"] == url).collect()
+    };
+    for url in [
+        "/weapon/cs/api/",
+        "/weapon/cs/services/#contact",
+        "/weapon/cs/services/vet/",
+    ] {
+        assert_eq!(found(url).len(), 1, "{url}: {search}");
+    }
+    assert_eq!(found("/weapon/cs/services/vet/")[0]["kind"], "Služba");
+    // What the foot links to is found under the title of its column, and the API page only once.
+    for (url, name) in [
+        ("/weapon/cs/tests/", "Co je otestováno"),
+        ("/weapon/llms.txt", "Pro modely"),
+    ] {
+        let row = json!({ "name": name, "about": "", "url": url, "kind": "Pro programy" });
+        assert_eq!(found(url), [&row], "{search}");
+    }
+    assert_eq!(search.as_array().unwrap().len(), 15);
     assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
     assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");
