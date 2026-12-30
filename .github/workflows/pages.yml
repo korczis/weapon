@@ -21,11 +21,11 @@ env:
 
 defaults:
   run:
-    shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+    shell: bash
 
 jobs:
   build:
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -55,7 +55,7 @@ jobs:
   verify:
     name: Verify production
     needs: deploy
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     # The served-commit poll waits up to WAIT_SECONDS (1800s) for GitHub Pages to
     # propagate the deploy to the edge; the job must outlast it plus the browser run.
     timeout-minutes: 40
@@ -63,20 +63,14 @@ jobs:
       BASE_URL: ${{ needs.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Put Homebrew node/npm on PATH (the asdf shim is broken on this runner)
-        run: |
-          test -x /usr/local/bin/node && echo "/usr/local/bin" >> "$GITHUB_PATH" || true
-          command -v node && node --version
-          command -v npm && npm --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Install the locked test dependencies and a browser
-        env:
-          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
         run: bash scripts/site-deps.sh --browser
       - name: Verify production in a real browser
         env:
           SHOTS: ${{ runner.temp }}/shots
-          # This runner's node has no default CA store; without the bundle every poll throws.
-          NODE_EXTRA_CA_CERTS: /etc/ssl/cert.pem
         run: node scripts/verify-production.mjs
       - name: Keep the production screenshots
         if: ${{ !cancelled() }}
