@@ -615,6 +615,19 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     assert!(!pages[0]["events"].as_array().unwrap().is_empty());
     assert!(pages.iter().all(|p| *p == pages[0]), "{pages:?}");
 
+    // Both found nothing, and the answer says why. No library is named, so nothing is grouped.
+    let later = ids.last().unwrap();
+    let input = json!({ "remote": "masscan", "before": id, "after": later });
+    let told = weapon.everywhere("compare", &input, &["compare", "masscan", id, later]);
+    for told in told.into_iter().map(Result::unwrap) {
+        assert_eq!((&told["opened"], &told["closed"]), (&json!([]), &json!([])));
+        assert!(
+            told["caveats"].to_string().contains("sent nothing"),
+            "{told}"
+        );
+        assert!(told["not_grouped"].is_string(), "{told}");
+    }
+
     asked["targets"] = json!(["203.0.113.0/28"]);
     let input = json!({ "remote": "masscan", "action": asked });
     let text = asked.to_string();

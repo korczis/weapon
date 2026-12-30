@@ -15,6 +15,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-reach-')));
 const lab = path.join(tmp, 'lab');
 const config = path.join(tmp, 'config.toml');
+const log = path.join(tmp, 'audit.jsonl');
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('WEAPON_')),
 );
@@ -28,8 +29,7 @@ const run = (command, args, options = {}) => {
 };
 
 const auditLines = () => {
-  const file = path.join(lab, '.weapon/audit.jsonl');
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0;
+  return fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length : 0;
 };
 
 const rpc = (method, params) => {
@@ -52,11 +52,11 @@ const httpScripts = async () => {
   const server = spawn(weapon, ['--config', config, 'serve'], { cwd: lab, env });
   try {
     const url = await new Promise((resolve, reject) => {
-      let log = '';
+      let said = '';
       const timer = setTimeout(() => reject(new Error('the server gave no address')), 15000);
       const read = (chunk) => {
-        log += chunk;
-        const found = log.match(/http:\/\/127\.0\.0\.1:[1-9]\d*/);
+        said += chunk;
+        const found = said.match(/http:\/\/127\.0\.0\.1:[1-9]\d*/);
         if (found) {
           clearTimeout(timer);
           resolve(found[0]);
@@ -76,6 +76,7 @@ try {
   run('bash', [path.join(repo, 'demo/gen-lab.sh'), lab]);
   const configure = (introspect) => fs.writeFileSync(config, [
     `root = ${JSON.stringify(lab)}`,
+    `audit_log = ${JSON.stringify(log)}`,
     'bind = "127.0.0.1:0"',
     '[modes]',
     `introspect = ${introspect}`,
@@ -109,7 +110,7 @@ try {
     console.log(`${same ? 'same  ' : 'DIFFER'} ${label.padEnd(30)} ${observed}${reason}`);
   };
 
-  report('tools advertised over MCP', `${rpc('tools/list', {}).result.tools.length}`, '14');
+  report('tools advertised over MCP', `${rpc('tools/list', {}).result.tools.length}`, '15');
   for (const [label, tool, args, read, outcome, lines] of probes) {
     const answer = probe(tool, args);
     const reason = answer.failed ? `  (${answer.text.split('\n')[0].slice(0, 90)})` : '';

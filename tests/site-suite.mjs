@@ -514,13 +514,33 @@ async function fingers(browser, l, env) {
   await page.waitForFunction((zoom) => document.getElementById('tools-graph')._cy.zoom() === zoom, home.zoom);
   assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
   await shot(env, figure, `graph-${l.lang}-phone`);
-  // On a phone the graph chose top to bottom by itself, so the first flip turns it left to right.
-  await figure.locator('[data-flip]').click();
-  await page.waitForFunction(() => document.getElementById('tools-graph')._cy.edges()
-    .every((e) => e.target().position('x') > e.source().position('x')));
-  await figure.locator('[data-flip]').click();
-  await page.waitForFunction(() => document.getElementById('tools-graph')._cy.edges()
-    .every((e) => e.target().position('y') > e.source().position('y')));
+  // Every flip turns the drawing on the screen, the first one too, whichever way it chose by itself.
+  const flip = async () => {
+    const was = await page.evaluate(() => document.getElementById('tools-graph')._dir);
+    await figure.locator('[data-flip]').click();
+    await page.waitForFunction((was) => {
+      const box = document.getElementById('tools-graph');
+      const axis = was === 'DOWN' ? 'x' : 'y';
+      return box._dir !== was && box._cy.edges().every((e) => e.target().position(axis) > e.source().position(axis));
+    }, was);
+  };
+  // A chain is always drawn top to bottom on a phone; what the page shows depends on its data.
+  const draw = (chain) => page.evaluate(async (chain) => {
+    const box = document.getElementById('tools-graph');
+    const graph = window.Alpine.$data(box);
+    window.wholeGraph ??= graph.data;
+    const nodes = window.wholeGraph.nodes.slice(0, 5);
+    const edges = nodes.slice(1).map((n, i) => ({ kind: 'default', source: nodes[i].id, target: n.id }));
+    graph.data = chain ? { ...window.wholeGraph, nodes, edges } : window.wholeGraph;
+    graph.dir = '';
+    await graph.draw();
+    return box._dir;
+  }, chain);
+  assert.equal(await draw(true), 'DOWN', 'a chain is not drawn top to bottom on a phone');
+  await flip();
+  await draw(false);
+  await flip();
+  await flip();
 
   await figure.locator('[data-maximize]').tap();
   await page.waitForFunction(() => document.getElementById('tools-graph')._full);

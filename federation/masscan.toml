@@ -53,3 +53,27 @@ state = "/state"
 label = "/label"
 open = ["queued", "running"]
 page = 500
+
+[records]
+job_tool = "masscan_jobs_get"
+tool = "masscan_jobs_results"
+job = "job"
+offset = "offset"
+limit = "limit"
+state = "/state"
+done = "succeeded"
+created = "/created"
+count = "/records"
+records = "/records"
+next = "/next"
+total = "/total"
+ip = "/ip"
+port = "/port"
+proto = "/proto"
+status = "/status"
+service = "/service"
+banner = "/banner"
+open = ["open", "up"]
+closed = ["closed"]
+steady = ["X509"]
+page = 500

@@ -82,12 +82,13 @@ hands it over through one call.
                         ▼
                    audit log (JSONL)        ── every invoke, exec, refusal
                         ╎
-                        ╌╌▶ federated MCP (majordomus, algoglyph, …)
+                        ╌╌▶ federated MCP (masscan, waveglass, majordomus)
+                        ╌╌▶ libraries, WebAssembly (algoglyph, waveglass's survey)
 ```
 
 **Capability kinds:** `JustRecipe`, `CargoBin`, `Script`, `RhaiPipeline`,
 `Plugin` (native `.so`/`.dll`/`.dylib` via a stable C ABI), `McpServer` (federated;
-its tools are called through `call` and `scan`). Raw shell is not a capability; it is the separate
+its tools are called through `call` and `scan`, and two of its scans joined by `compare`). Raw shell is not a capability; it is the separate
 `exec` call.
 
 **Modes (the whole security model in three booleans):**

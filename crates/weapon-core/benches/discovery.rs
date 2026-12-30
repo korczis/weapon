@@ -6,10 +6,13 @@ use std::path::PathBuf;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_core::audit::Audit;
-use weapon_core::capability::slug;
+use weapon_core::capability::{slug, Danger};
+use weapon_core::config::ScanTools;
 use weapon_core::engagement::{Action, Engagement, Planned};
+use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
+use weapon_core::remote::Caller;
 use weapon_core::rhai_engine::{check, run};
 use weapon_core::{Config, Registry};
 
@@ -124,6 +127,104 @@ fn bench_permit(c: &mut Criterion) {
     });
 }
 
+/// The difference of two scans of 10,000 open ports each, half of them the same.
+fn bench_changes(c: &mut Criterion) {
+    let scan = |from: u32| Seen {
+        open: (from..from + 10_000)
+            .map(|n| Port {
+                ip: std::net::Ipv4Addr::from(0xc000_0200 + n / 4).into(),
+                port: 80 + (n % 4) as u16,
+                proto: "tcp".into(),
+            })
+            .collect(),
+        ..Seen::default()
+    };
+    let (before, after) = (scan(0), scan(5_000));
+    c.bench_function("findings_changes_10000", |b| {
+        b.iter(|| changes(&before, &after))
+    });
+}
+
+/// A scanner that answers one job of 10,000 records, page by page, without a network.
+struct Job(Vec<serde_json::Value>);
+
+impl Caller for Job {
+    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
+        Ok(Danger::Low)
+    }
+    fn call(
+        &mut self,
+        _: &str,
+        _: &str,
+        args: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        let Some(from) = args["offset"].as_u64() else {
+            return Ok(
+                serde_json::json!({ "state": "succeeded", "created": 1, "records": self.0.len(),
+                "plan": { "ranges": [], "ports": "", "fingerprint": "", "transmits": true } }),
+            );
+        };
+        let end = self
+            .0
+            .len()
+            .min((from + args["limit"].as_u64().unwrap()) as usize);
+        let next = (end < self.0.len()).then_some(end);
+        Ok(
+            serde_json::json!({ "records": self.0[from as usize..end], "next": next,
+            "total": self.0.len() }),
+        )
+    }
+}
+
+/// Reading a scan of 10,000 records, a quarter of them certificates, and grouping 300 hosts with a
+/// stand-in for the library: what weapon itself costs around its neighbours.
+fn bench_read_and_group(c: &mut Criterion) {
+    let scan: ScanTools = toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
+    let by = toml::from_str(include_str!("../../../federation/algoglyph.toml")).unwrap();
+    let at = scan.records.clone().unwrap();
+    let job = |hosts: u32, count: u32| {
+        Job((0..count)
+            .map(|n| {
+                let ip = std::net::Ipv4Addr::from(0xc000_0200 + n % hosts);
+                match n % 4 {
+                    0 => serde_json::json!({ "ip": ip, "port": 443, "proto": "tcp",
+                        "service": "X509", "banner": format!("{:0>1500}", n % 50) }),
+                    kind => serde_json::json!({ "ip": ip, "port": 80 + kind, "proto": "tcp",
+                        "status": "open" }),
+                }
+            })
+            .collect())
+    };
+    let see = |job: &mut Job| {
+        let until = std::time::Instant::now() + MOST_TIME;
+        read(job, "masscan", &scan, &at, "j", until).unwrap()
+    };
+    let mut many = job(2_500, 10_000);
+    c.bench_function("findings_read_10000", |b| b.iter(|| see(&mut many)));
+    let few = see(&mut job(300, 300));
+    // The right answer is found once, so the measurement is weapon's own work.
+    let mut told = None;
+    let mut answer = |question: serde_json::Value| {
+        let comp = told.get_or_insert_with(|| {
+            let input = &question["input"];
+            let mut comp: Vec<u64> = (0..input["vertices"].as_u64().unwrap()).collect();
+            let edges: Vec<(usize, usize)> =
+                serde_json::from_value(input["edges"].clone()).unwrap();
+            for _ in 0..comp.len() {
+                for (a, b) in &edges {
+                    let least = comp[*a].min(comp[*b]);
+                    (comp[*a], comp[*b]) = (least, least);
+                }
+            }
+            comp
+        });
+        Ok(serde_json::json!({ "check": true, "output": { "comp": comp } }))
+    };
+    c.bench_function("findings_groups_300", |b| {
+        b.iter(|| groups(&few, &by, &mut answer).unwrap())
+    });
+}
+
 /// One frame into waveglass's survey library, when scripts/neighbours.sh has built it.
 fn bench_library(c: &mut Criterion) {
     let Ok(path) = std::env::var("WEAPON_WAVEGLASS_SURVEY") else {
@@ -152,6 +253,8 @@ criterion_group!(
     bench_check,
     bench_run,
     bench_permit,
+    bench_changes,
+    bench_read_and_group,
     bench_library
 );
 criterion_main!(benches);

@@ -181,6 +181,7 @@ impl Reactor {
         engine.set_max_string_size(1024 * 1024);
         engine.set_max_array_size(100_000);
         engine.set_max_map_size(100_000);
+        crate::rhai_engine::write_real_json(&mut engine);
         let state = shared.clone();
         engine.on_progress(move |_| {
             (Instant::now() > state.borrow().until).then(|| "the deadline passed".into())
@@ -395,6 +396,18 @@ mod tests {
             tool("m", "scan", #{ probes: event.data.probes });
         });
     "#;
+
+    /// A banner holds control characters, and Rhai's own `to_json` writes them as no JSON.
+    #[test]
+    fn a_handler_writes_real_json() {
+        let script = r#"on("masscan.record", |e| tool("m", "plan", #{ text: e.data.to_json() }));"#;
+        let (reactor, _) = load(script, false, Limits::default());
+        let mut event = open(80);
+        event.data["banner"] = json!("\0 \u{1b}[0m");
+        let firings = reactor.unwrap().dispatch(event.clone(), 0);
+        let text = firings[0].calls[0].args["text"].as_str().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(text).unwrap(), event.data);
+    }
 
     #[test]
     fn an_event_leads_to_calls_and_further_events() {

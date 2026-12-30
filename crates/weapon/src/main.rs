@@ -106,6 +106,15 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         after: u64,
     },
+    /// What opened and closed between two scans, and which hosts of the later answered alike
+    /// (their texts are untrusted).
+    Compare {
+        remote: String,
+        /// The id of the earlier job.
+        before: String,
+        /// The id of the later job.
+        after: String,
+    },
     /// Follow the scans of a scanner, or one of them, and run Rhai handlers on their events.
     React {
         script: PathBuf,
@@ -202,6 +211,7 @@ fn react(
     let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
     let started = Instant::now();
     let Some(job) = job else {
+        eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
         loop {
             let step = watch.step(&mut *hub.borrow_mut());
@@ -223,6 +233,11 @@ fn react(
         }
     })
     .map_err(anyhow::Error::msg)
+}
+
+/// A script, or an error that names it.
+fn script(file: &std::path::Path) -> anyhow::Result<String> {
+    std::fs::read_to_string(file).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))
 }
 
 /// `Value` also converts from any text, so clap has to be told to parse it.
@@ -252,6 +267,18 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = load_config(&cli)?;
+    // What writes nothing to the log needs no safe place for it. A refusal is written.
+    let silent = match &cli.command {
+        Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
+        Command::Openapi | Command::Rhai { check: true, .. } => true,
+        Command::Arsenal {
+            what: Arsenal::Tools,
+        } => true,
+        _ => false,
+    };
+    if !silent {
+        cfg.log_stays().map_err(anyhow::Error::msg)?;
+    }
     if let Command::Discover | Command::List { .. } = &cli.command {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
@@ -265,6 +292,16 @@ async fn main() -> anyhow::Result<()> {
     if let Some((asked, detail)) = runs {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", detail, why);
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
+    }
+
+    match (cfg.has_root(), &cli.command) {
+        (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
+            anyhow::bail!(why)
+        }
+        (Err(why), Command::Rhai { check: false, .. } | Command::Serve | Command::Mcp) => {
+            tracing::warn!("{why}")
+        }
+        _ => {}
     }
 
     match cli.command {
@@ -303,7 +340,7 @@ async fn main() -> anyhow::Result<()> {
             }
         }
         Command::Rhai { file, check } => {
-            let script = std::fs::read_to_string(&file)?;
+            let script = script(&file)?;
             if check {
                 let fault = weapon_core::rhai_engine::check(&script);
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
@@ -330,6 +367,14 @@ async fn main() -> anyhow::Result<()> {
             let input = json!({ "remote": remote, "job": job, "after": after });
             operate(&cfg, "events", input)?;
         }
+        Command::Compare {
+            remote,
+            before,
+            after,
+        } => {
+            let input = json!({ "remote": remote, "before": before, "after": after });
+            operate(&cfg, "compare", input)?;
+        }
         Command::Library { name, questions } => {
             let input = json!({ "name": name, "questions": questions });
             operate(&cfg, "library", input)?;
@@ -340,7 +385,7 @@ async fn main() -> anyhow::Result<()> {
             remote,
             live,
         } => {
-            let script = std::fs::read_to_string(&script)?;
+            let script = self::script(&script)?;
             let remote = match &remote {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
@@ -374,7 +419,10 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         Command::Serve => {
-            let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
+            let listener = tokio::net::TcpListener::bind(&cfg.bind).await;
+            let listener = listener.map_err(|e| {
+                anyhow::anyhow!("{}: {e}; WEAPON_BIND names another address", cfg.bind)
+            })?;
             http::serve_on(cfg, listener, std::future::pending::<()>()).await?;
         }
         Command::Mcp => {

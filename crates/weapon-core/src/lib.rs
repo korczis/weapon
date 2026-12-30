@@ -14,6 +14,7 @@ pub mod discovery;
 pub mod egress;
 pub mod engagement;
 pub mod federation;
+pub mod findings;
 pub mod guard;
 pub mod jobs;
 pub mod library;
