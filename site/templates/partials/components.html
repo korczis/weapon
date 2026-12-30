@@ -3,10 +3,21 @@
 <h2 class="display mt-3 text-3xl md:text-4xl">{{ s.title }}</h2>{% if s?.lead %}
 <p class="mt-3 max-w-3xl text-lg">{{ s.lead | markdown(inline=true) | safe }}</p>{% endif %}</div>{% endcomponent Heading %}
 
-{% component Code(id, code, ui) %}<div class="well flex flex-col sm:flex-row sm:items-start" x-data="copier">
-  <pre id="{{ id }}" tabindex="0" class="min-w-0 flex-1 overflow-x-auto p-4 font-mono text-sm leading-6 text-heading -outline-offset-2"><code>{{ code }}</code></pre>
-  <button type="button" @click="copy('{{ id }}')" class="btn m-2 self-end bg-neutral-primary text-sm sm:self-start"><span x-show="!done">{{ ui.copy }}</span><span x-show="done" x-cloak role="status">{{ ui.copied }}</span></button>
-</div>{% endcomponent Code %}
+{# Every piece of code on the site. `b` is a block of crates/weapon-site/src/code.rs: its language, its text and,
+   when it is a file, the name, the address of its source and the way into the editor. #}
+{% component Code(b, d) %}{% set label = d.code.langs[b.lang] %}<figure class="code well min-w-0" x-data="code">
+  <figcaption class="flex flex-wrap items-center justify-end gap-2 border-b border-default p-2 ps-4">
+    <span class="mark me-auto min-w-0">{% if b?.name %}<a class="inline-flex min-h-11 items-center text-fg-brand underline" href="{{ b.url }}" translate="no"><code>{{ b.name }}</code></a>{% else %}<code translate="no">{{ label }}</code>{% endif %}</span>
+    <button type="button" class="btn px-3 text-sm" x-cloak x-show="cut" @click="wrapped = !wrapped" :aria-pressed="wrapped" data-wrap>{{ d.code.wrap }}</button>
+    <button type="button" class="btn px-3 text-sm" x-cloak x-show="ready" @click="copy()" data-copy><span x-show="!said">{{ d.code.copy }}</span>{% for k in ["copied", "refused"] %}<span x-show="said === '{{ k }}'" x-cloak data-said="{{ k }}">{{ d.code[k] }}</span>{% endfor %}</button>
+    <span class="sr-only" role="status" x-ref="told"></span>
+  </figcaption>
+  <pre class="overflow-x-auto p-4 font-mono text-sm leading-6 text-heading" :class="wrapped && 'wrapped'" x-ref="box" :tabindex="cut && !wrapped ? 0 : null" :role="cut && !wrapped ? 'region' : null" :aria-label="cut && !wrapped ? $el.dataset.label : null" data-label="{{ label }}{% if b?.name %}, {{ b.name }}{% endif %}" data-code="{{ b.lang }}" translate="no"><code class="inline-block min-w-full" x-ref="text">{{ b.code }}</code></pre>
+  {% if b?.open %}<p class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default p-2 pe-4 text-sm"><a class="btn text-sm" href="{{ b.open }}" data-open>{{ d.code.open }}</a><span class="ps-2">{{ d.code.open_note }}</span></p>{% endif %}
+</figure>{% endcomponent Code %}
+
+{# Running text with the code between its paragraphs. #}
+{% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
 
 {% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph" @keydown.escape.window="restore()" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
   <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3>
@@ -57,7 +68,7 @@
 
 {% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only">{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
 
-{% component Gate(g) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
+{% component Gate(g, d) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
     <div class="space-y-5">
       <label class="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" class="peer sr-only" x-model="on" data-gate-flag><span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-quaternary-medium after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-neutral-primary after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5" aria-hidden="true"></span><span class="font-medium text-heading">{{ g.flag }}</span></label>
       <div><label for="gate-token" class="font-medium text-heading">{{ g.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="control mt-2"><p id="gate-hint" class="mt-1 text-sm">{{ g.token_hint }}</p></div>
@@ -71,7 +82,7 @@
       <div class="mt-auto border-t-2 p-4" :class="answer === 'ok' ? 'border-success-subtle bg-success-soft' : 'border-danger-subtle bg-danger-soft'">
       <p class="mark">{{ g.answer }}</p>
       <output for="gate-token gate-sent" class="mt-1 block text-lg font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ g[a] }}</span>{% endfor %}</output>
-      <div x-show="answer === 'ok'" x-cloak class="mt-3" data-gate-record><p>{{ g.record }}</p><pre class="mark mt-1 whitespace-pre-wrap text-heading [overflow-wrap:anywhere]" translate="no">{{ g.line }}</pre></div>
+      <div x-show="answer === 'ok'" x-cloak class="mt-3" data-gate-record><p>{{ g.record }}</p><div class="mt-2">{{<Code b={g.block} d={d} />}}</div></div>
       </div>
     </div>
   </form>{% endcomponent Gate %}

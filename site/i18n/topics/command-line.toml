@@ -66,7 +66,7 @@ title = { en = "Output for people and for programs", cs = "Výstup pro lidi a pr
 en = '''
 Results go to standard output and diagnostics to standard error, so JSON can be piped without cleaning. `invoke` ends with the exit code of the capability it ran, and with 1 when a signal ended it. A failing test therefore fails the script around it:
 
-```
+```sh
 weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
 weapon --root . discover | jq -r '.[].id'
 ```
@@ -74,7 +74,7 @@ weapon --root . discover | jq -r '.[].id'
 cs = '''
 Výsledky jdou na standardní výstup a hlášení na chybový, takže JSON lze poslat rourou dál bez čištění. `invoke` končí návratovým kódem schopnosti, kterou spustil, a kódem 1, když ji ukončil signál. Neúspěšný test proto shodí i skript, který ho volá:
 
-```
+```sh
 weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
 weapon --root . discover | jq -r '.[].id'
 ```

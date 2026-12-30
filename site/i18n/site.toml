@@ -31,9 +31,7 @@ search_placeholder = { en = "Search capabilities and sections", cs = "Hledat sch
 search_empty = { en = "Nothing matches. Try a kind, such as “script”.", cs = "Nic neodpovídá. Zkuste druh, třeba „skript“." }
 search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipky vybírají, Enter otevře, Escape zavře." }
 close = { en = "Close", cs = "Zavřít okno" }
-copy = { en = "Copy", cs = "Kopírovat" }
 from_commit = { en = "commit", cs = "revize" }
-copied = { en = "Copied", cs = "Zkopírováno" }
 breadcrumb = { en = "Breadcrumb", cs = "Drobečková navigace" }
 flip = { en = "Flip layout", cs = "Otočit rozložení" }
 maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
@@ -271,6 +269,23 @@ topic = "native-plugins"
 title = { en = "Load a native plugin", cs = "Načtěte nativní plugin" }
 text = { en = "A library in a folder you name adds tools through a stable C interface. They run only in elevated mode.", cs = "Knihovna ve složce, kterou určíte, přidá nástroje přes stabilní rozhraní v C. Spustí se jen v režimu elevated." }
 
+# The words of the component Code. A block may name only a language that stands in [code.langs].
+[code]
+copy = { en = "Copy", cs = "Kopírovat" }
+copied = { en = "Copied", cs = "Zkopírováno" }
+refused = { en = "Select and copy", cs = "Označte a zkopírujte" }
+wrap = { en = "Wrap lines", cs = "Zalomit řádky" }
+open = { en = "Open in the editor", cs = "Otevřít v editoru" }
+open_note = { en = "Runs only with weapon on your own computer.", cs = "Spustí se jen s programem weapon na vašem počítači." }
+no_script = { en = "The editor needs JavaScript. You can read every example below without it.", cs = "Editor potřebuje JavaScript. Všechny příklady si níže přečtete i bez něj." }
+[code.langs]
+sh = { same = "Shell" }
+rhai = { same = "Rhai" }
+json = { same = "JSON" }
+toml = { same = "TOML" }
+c = { same = "C" }
+bibtex = { same = "BibTeX" }
+
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
 title = { en = "From a terminal, a program or an agent", cs = "Z terminálu, z programu i z AI agenta" }
@@ -280,25 +295,29 @@ id = "cli"
 topic = "command-line"
 label = { en = "Command line", cs = "Příkazová řádka" }
 text = { en = "List your tools, run one, ask a server, plan a scan.", cs = "Vypište nástroje, spusťte některý, zeptejte se serveru, naplánujte sken." }
+lang = "sh"
 code = "weapon --root . list\nweapon --root . invoke local-root-just-test\n\n# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon call waveglass emissions '{\"seconds\":5}'\nweapon scan masscan '{\"targets\":[\"192.0.2.0/28\"],\"ports\":\"80,443\",\"rate\":100,\"seconds\":60}' --plan"
 [[surfaces.tabs]]
 id = "mcp"
 topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
 text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. It can start a scan only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken spustí jen v rozsahu, který jste zapsali." }
+lang = "sh"
 code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
 text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages. Anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá. Kromě čtení všechno vyžaduje token, který si server při startu vytvoří." }
+lang = "sh"
 code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
 label = { en = "Script, in Rhai", cs = "Skript v Rhai" }
 text = { en = "The same calls in a script, from a file or from the editor in the browser.", cs = "Tatáž volání ve skriptu, ze souboru nebo z editoru v prohlížeči." }
-code = "for id in list() {\n  log(id);\n}\ninvoke(\"local-root-just-test\");\noperate(\"call\", #{ remote: \"waveglass\", tool: \"spectrum\" });"
+lang = "rhai"
+example = "examples/pipelines/plan-scan.rhai"
 
 [routes]
 eyebrow = { en = "Who it is for", cs = "Komu je určen" }
@@ -361,6 +380,7 @@ tiles = [{ topic = "read-only-discovery" }, { topic = "rhai-pipelines" }, { topi
 eyebrow = { en = "Install", cs = "Instalace" }
 title = { en = "Run it on your own repository", cs = "Spusťte ho na vlastním repozitáři" }
 lead = { en = "The first two commands build it from source. The third lists your tools and runs none of them.", cs = "První dva příkazy ho přeloží ze zdrojového kódu. Třetí vypíše vaše nástroje a žádný nespustí." }
+lang = "sh"
 code = "git clone https://github.com/korczis/weapon\ncargo install --path weapon/crates/weapon\nweapon --root ~/project list"
 primary = { en = "Get the source", cs = "Získat zdrojový kód" }
 [[start.more]]

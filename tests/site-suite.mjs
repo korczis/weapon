@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { consoles } from './console-suite.mjs';
 
@@ -177,11 +177,11 @@ async function landing(browser, l, env) {
   await shown(page.locator('#panel-mcp'));
   await gone(page.locator('#panel-cli'));
   // The note stays for two seconds, so it is awaited from before the click.
-  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
-  await page.locator('#panel-mcp button').click();
+  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [data-said=copied]').checkVisibility());
+  await page.locator('#panel-mcp [data-copy]').click();
   await noted;
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_call/);
-  await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
+  await page.locator('#panel-mcp [data-said=copied]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
   await shown(page.locator('#a-2'));
 
@@ -1318,11 +1318,11 @@ async function phone(browser, l, env) {
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
   // A button never lies over the text it copies.
-  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=copier]')]
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=code]')]
     .filter((box) => box.querySelector('pre').offsetWidth)
     .filter((box) => {
       const [text, button] = ['pre', 'button'].map((name) => box.querySelector(name).getBoundingClientRect());
-      return button.top < text.bottom && button.left < text.right;
+      return button.top < text.bottom && button.bottom > text.top && button.left < text.right;
     }).length);
   assert.equal(covered, 0, 'a copy button covers its code');
   await page.locator('[data-collapse-toggle]').click();
@@ -1335,6 +1335,158 @@ async function phone(browser, l, env) {
   assert.equal(await page.getAttribute('html', 'lang'), l.other);
   assert.equal(await page.evaluate(() => localStorage.getItem('language')), l.other);
   await view.close(`${l.lang} phone`);
+}
+
+/** Every script of examples/, by the kind of its folder. */
+const EXAMPLES = ['pipelines', 'reactions'].flatMap((kind) => {
+  const folder = new URL(`../examples/${kind}/`, import.meta.url);
+  return readdirSync(folder).sort().map((name) => ({ kind, name, script: readFileSync(new URL(name, folder), 'utf8').trimEnd() }));
+});
+const WHERE = { pipelines: 'topics/rhai-editor/', reactions: 'topics/event-reactions/' };
+const block = (page, name) => page.locator('figure.code', { has: page.locator(`figcaption a[href$="/${name}"]`) });
+
+/** Each sign of a text that is no space, with the class of the token it stands in. */
+const classes = (page, selector) => page.$$eval(selector, (all) => all.flatMap((root) => {
+  const out = [];
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const token = texts.currentNode.parentElement.closest('[class^=tok-]')?.className || '';
+    for (const sign of texts.currentNode.data.replace(/\s/g, '')) out.push(`${sign} ${token}`);
+  }
+  return out;
+}));
+
+/** The build marks each example as the editor does: one grammar, the same classes. */
+async function highlight(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 2400 }, locale: l.lang }, env);
+  const { page } = view;
+  const built = new Map();
+  for (const { kind, name, script } of EXAMPLES) {
+    await view.visit(l.prefix + WHERE[kind]);
+    const text = block(page, name).locator('pre code');
+    assert.equal(await text.textContent(), script, `${name}: the page shows another text than the file`);
+    await text.evaluate((el) => { el.dataset.asked = ''; });
+    built.set(name, await classes(page, '[data-asked]'));
+  }
+  await view.visit(l.prefix + WHERE.pipelines);
+  await page.addStyleTag({ content: '.editor .cm-editor { height: auto; }' }); // it draws only the lines in view
+  await page.locator('#lab').scrollIntoViewIfNeeded();
+  await shows(page, 'off');
+  for (const { name, script } of EXAMPLES) {
+    await write(page, script);
+    await page.waitForFunction((n) => document.querySelectorAll('.cm-line').length === n, script.split('\n').length);
+    const live = await classes(page, '.cm-line');
+    assert.ok(new Set(live).size > 20, `${name}: the editor marks nothing`);
+    assert.deepEqual(built.get(name), live, `${name}: the page and the editor mark it differently`);
+  }
+  await view.close(`${l.lang} highlight`);
+}
+
+/** The component Code, on a phone and on a desktop, in light and in dark. */
+async function code(browser, l, env) {
+  for (const [size, options] of Object.entries({ phone: PHONE, desktop: { viewport: { width: 1280, height: 900 } } })) {
+    for (const colorScheme of ['light', 'dark']) {
+      const view = await open(browser, { ...options, colorScheme, locale: l.lang, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] }, env);
+      const { page } = view;
+      const what = `${l.lang} code ${size} ${colorScheme}`;
+      for (const path of [WHERE.pipelines, WHERE.reactions, 'topics/rhai-pipelines/']) {
+        await view.visit(l.prefix + path);
+        await accessible(page, `${what} ${path}`);
+        assert.ok(await overflow(page) <= 0, `${what} ${path} scrolls sideways`);
+      }
+      const careful = block(page, 'careful.rhai');
+      await careful.scrollIntoViewIfNeeded();
+      if (env.shots) await page.screenshot({ path: join(env.shots, `code-${l.lang}-${size}-${colorScheme}.png`) });
+      const small = await careful.locator('a, button').evaluateAll((all) => all.filter((e) => e.offsetWidth && e.offsetHeight < 44).map((e) => e.textContent));
+      assert.deepEqual(small, [], `${what}: lower than a finger`);
+      await view.close(what);
+    }
+  }
+  await used(browser, l, env);
+}
+
+/** What a reader does with a block: scroll, wrap, copy, print, open it in the editor. */
+async function used(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, permissions: ['clipboard-read', 'clipboard-write'] }, env);
+  const { page } = view;
+  await view.visit(l.prefix + WHERE.reactions);
+  const long = block(page, 'look-closer.rhai');
+  const [pre, wrap] = [long.locator('pre'), long.locator('[data-wrap]')];
+  const cut = () => pre.evaluate((el) => el.scrollWidth > el.clientWidth);
+  await shown(wrap);
+  assert.deepEqual(await pre.evaluate((el) => [el.tabIndex, el.role, el.ariaLabel]), [0, 'region', 'Rhai, look-closer.rhai']);
+  await pre.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction((el) => el.scrollLeft > 0, await pre.elementHandle());
+  await wrap.click();
+  await page.waitForFunction((el) => !el.hasAttribute('tabindex'), await pre.elementHandle());
+  assert.equal(await wrap.getAttribute('aria-pressed'), 'true');
+  assert.equal(await cut(), false, 'a wrapped line is still cut');
+  await wrap.click();
+  await page.waitForFunction((el) => el.role === 'region', await pre.elementHandle());
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await cut(), false, 'print cuts a line');
+  assert.equal(await long.locator('button:visible').count(), 0, 'print shows a button');
+  await page.emulateMedia({ media: 'screen' });
+
+  // Copied, and told once; without the clipboard the text is selected for the reader's own keys.
+  const { script } = EXAMPLES.find((e) => e.name === 'look-closer.rhai');
+  await long.locator('[data-copy]').click();
+  await shown(long.locator('[data-said=copied]'));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), script);
+  const told = await long.locator('[role=status]').textContent();
+  assert.equal(told, await long.locator('[data-said=copied]').textContent());
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
+  await gone(long.locator('[data-said=copied]'));
+  assert.equal(await long.locator('[role=status]').textContent(), '');
+  await long.locator('[data-copy]').click();
+  await shown(long.locator('[data-said=refused]'));
+  assert.equal(await page.evaluate(() => getSelection().toString().trimEnd()), script);
+
+  // A block that fits is no stop for the keyboard and offers nothing to wrap.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await view.visit(`${l.prefix}topics/rhai-pipelines/`);
+  const short = block(page, 'careful.rhai');
+  await shown(short.locator('[data-copy]'));
+  assert.equal(await short.locator('[data-wrap]').isVisible(), false);
+  assert.equal(await short.locator('pre').getAttribute('tabindex'), null);
+
+  // It opens in the editor by its name, and nothing connects or runs.
+  await view.leave();
+  await short.locator('[data-open]').click();
+  await page.waitForURL(/rhai-editor\/\?example=careful\.rhai#lab$/);
+  const starts = async (name) => {
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    const now = await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString());
+    assert.equal(now.trimEnd(), EXAMPLES.find((e) => e.name === name).script);
+    assert.equal(await page.locator('[data-out]').textContent(), '');
+    // The name stays free: saving must not write over a script of the example's name.
+    assert.equal(await page.locator('[data-name]').inputValue(), 'scratch.rhai');
+  };
+  await starts('careful.rhai');
+  await view.visit(`${l.prefix}${WHERE.pipelines}?example=${encodeURIComponent('sh("id")')}#lab`);
+  await starts(EXAMPLES[0].name);
+  await view.close(`${l.lang} code used`);
+}
+
+/** Without scripts a page still shows its code, and offers no button that would do nothing. */
+async function plain(browser, l, env) {
+  const context = await browser.newContext({ ...PHONE, locale: l.lang, javaScriptEnabled: false });
+  await env.prepare?.(context, []);
+  const page = await context.newPage();
+  await page.goto(env.base + l.prefix);
+  for (const id of ['cli', 'mcp', 'http', 'rhai']) await shown(page.locator(`#panel-${id} pre`));
+  await shown(page.locator('#panel-rhai .tok-keyword').first());
+  await gone(page.locator('#surfaces [role=tablist]'));
+  await page.goto(env.base + l.prefix + WHERE.pipelines);
+  const lines = await page.locator('[data-rhai-editor] p:visible').allInnerTexts();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /JavaScript/);
+  for (const { name } of EXAMPLES.filter((e) => e.kind === 'pipelines')) await shown(block(page, name).locator('pre'));
+  assert.equal(await page.locator('.code button:visible').count(), 0, 'a button that does nothing');
+  if (env.shots) await page.screenshot({ path: join(env.shots, `code-${l.lang}-no-scripts.png`), fullPage: true });
+  await context.close();
 }
 
 /** An unknown address answers in both languages; an old one leads on. */
@@ -1358,7 +1510,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

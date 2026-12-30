@@ -16,7 +16,7 @@ title = { en = "Listed, then connected", cs = "Nejdřív v seznamu, pak spojený
 en = '''
 A `[[federation]]` entry in the configuration does two things. It adds a descriptive record to the [registry](topic:capability-contract), without contacting anyone. And it allows the commands `weapon tools` and `weapon call`, which connect when they are used, perform the MCP handshake and read the server's tool list.
 
-```
+```toml
 [[federation]]
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
@@ -28,7 +28,7 @@ Only `http://` addresses can be called. An entry such as `stdio://algoglyph` is 
 cs = '''
 Záznam `[[federation]]` v konfiguraci dělá dvě věci. Přidá do [registru](topic:capability-contract) popisný záznam, aniž by kohokoli kontaktoval. A umožní příkazy `weapon tools` a `weapon call`, které se připojí až při použití, provedou úvodní domluvu MCP a přečtou seznam nástrojů serveru.
 
-```
+```toml
 [[federation]]
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"

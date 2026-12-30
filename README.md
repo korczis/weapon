@@ -222,6 +222,14 @@ the parts pages are made of. `weapon-site look site` runs with every build and r
 style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
 landing carries the live register of this repository; `?cap=<id>` in the address opens an entry.
 
+Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.
+A fence in `site/i18n/` names its language; Rhai comes from `examples/` by path
+(``` ```rhai examples/pipelines/careful.rhai ``` and an empty body), so the page shows a file that a test
+runs. The grammar of Rhai is one file, `site/editor/rhai.mjs`: the editor reads it, and
+`scripts/site-highlight.mjs` marks the built pages with it. `weapon-site data` refuses a fence without
+a language, and `weapon-site look` a block outside the component. `?example=<name>` in the address of
+the editor's page opens a shipped pipeline; it does not run it.
+
 ## Federation and submodules (DRY)
 
 `weapon` does not re-implement its neighbours. Each one stays its own project. weapon

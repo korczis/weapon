@@ -17,6 +17,7 @@ about = { en = "A neighbouring MCP server named in the configuration. It stays i
 
 [about]
 local-editor-build-mjs = { en = "Derives what the Rhai editor embeds: CodeMirror, its words, its examples and its styles.", cs = "Odvodí, co má v sobě editor Rhai: CodeMirror, texty, příklady a styly." }
+local-site-highlight-mjs = { en = "Marks the Rhai of the built pages with the classes the editor gives it, so the pages need no script for their colours.", cs = "Označí Rhai v sestavených stránkách stejnými třídami jako editor, takže barvy na stránkách nepotřebují žádný skript." }
 local-coverage-sh = { en = "Runs every Rust test and refuses the change when a line outside the listed exemptions was not executed.", cs = "Spustí všechny testy v Rustu a změnu odmítne, když mimo vyjmenované výjimky zůstal nějaký řádek neprovedený." }
 local-neighbours-sh = { en = "Runs weapon against the real masscan, waveglass, Majordomus and algoglyph, and builds or installs what is missing first. Nothing is transmitted.", cs = "Pustí weapon proti skutečnému masscanu, waveglassu, Majordomu a algoglyphu, a co chybí, nejdřív přeloží nebo nainstaluje. Nic se nevysílá." }
 local-lockfile-public-sh = { en = "Refuses a lockfile that names any registry but the public ones, so that no private address is published.", cs = "Odmítne lockfile, který jmenuje jiný než veřejný registr, aby se nezveřejnila žádná soukromá adresa." }
