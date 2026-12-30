@@ -21,7 +21,7 @@ en = '''
 - `log(value)` writes to the [audit log](topic:audit-log);
 - `sh(command)` runs a shell command when exec is allowed, and otherwise fails.
 
-```
+```rhai
 let failed = [];
 for id in list() {
     if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {
@@ -41,7 +41,7 @@ cs = '''
 - `log(value)` zapíše do [auditního logu](topic:audit-log);
 - `sh(command)` spustí příkaz shellu, když je exec povolený, jinak selže.
 
-```
+```rhai
 let failed = [];
 for id in list() {
     if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {

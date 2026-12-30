@@ -190,7 +190,7 @@ href = "https://github.com/korczis/weapon"
 topic = "capability-contract"
 name = { same = "weapon" }
 title = { en = "Drives them and keeps the record", cs = "Řídí je a vede záznam" }
-text = { en = "It holds the engagement, judges each scan you ask it for, calls the tools and writes every call into one log. Your own scripts and recipes take part too.", cs = "Drží rozsah zakázky, posuzuje každý sken, o který ho požádáte, volá nástroje a každé volání zapíše do jednoho logu. Zapojí se i vaše vlastní skripty a recepty." }
+text = { en = "It holds the engagement, judges each scan you ask it for, calls the tools, and logs what it runs and what it refuses. Your own scripts and recipes take part too.", cs = "Drží rozsah zakázky, posuzuje každý sken, o který ho požádáte, volá nástroje a zapisuje, co spustil a co odmítl. Zapojí se i vaše vlastní skripty a recepty." }
 [[tools.nodes]]
 id = "caller"
 kind = "kind"
