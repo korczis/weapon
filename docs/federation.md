@@ -43,24 +43,30 @@ The tools that weapon reads a scanner with, named in `[federation.scan.events]`,
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
 [`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`.
 
-- `plan`, `start`, `cancel`: the names of the tools.
+- `plan`, `start`, `cancel`: the names of the tools. weapon calls the last two only when they stand in
+  `allow`.
 - `sources` (in `[[federation]]` itself): folders with the scanner's own programs. weapon lists what
   it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
   other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
   the other parts, one the tool does not take is left out, and the plan has to match without it. An
   offline scan is refused when the tool does not take `offline`.
-- `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer.
+- `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer. Its
+  `kinds`, `state`, `reason`, `partial` and `progress` say what a page shows of an event; each may be
+  left out, and the page then leaves that part out.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
-  open. `weapon react` needs it to follow every job; without it, `--job` names one.
+  open. `weapon jobs` and `weapon stop` need it, and `weapon react` to follow every job; without it,
+  `--job` names one.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
   address, port and banner, which statuses mean open and closed, and which services send a text that
-  stays the same (`steady`). `weapon compare` needs it.
+  stays the same (`steady`). `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
-what the client agreed to, name the file in `weapon.toml`, and put the starting tool in `allow`.
+what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
+in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
+granted and until when, or why there is nothing.
 
 ```bash
 weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
@@ -78,6 +84,43 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
    and reports whether that worked.
 
 `"offline": true` in the action does everything except transmit.
+
+## Following a scan
+
+```bash
+weapon jobs masscan                      # which jobs there are, in the scanner's order
+weapon events masscan <job> --follow     # every event until the job is over, one JSON line each
+weapon records masscan <job>             # what it found, page by page, also of an old job
+weapon stop masscan <job>                # ask the scanner to cancel it
+```
+
+`stop` needs the cancelling tool in `allow`, because the job may be another client's. Its answer says
+that the scanner accepted the cancellation: `state` is what the scanner tells then, and the job is over
+only when it says so itself.
+
+Over the WebSocket `/live` a program sends the server's local token and gets the events as they come:
+
+```json
+{ "type": "follow", "id": 1, "local": "<token>", "remote": "masscan", "job": "<job>", "after": 0 }
+```
+
+| Answer | Says |
+| --- | --- |
+| `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
+| `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
+| `followed` {job, cursor, state, records, partial, missed, stopped} | the end; `state` is asked from the job itself |
+| `error` {message, cursor} | the scanner was lost or answered something incomplete |
+| `refused` {message} | the follow never began |
+
+Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
+last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice.
+`{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
+One socket follows 4 jobs at most, and the server 16. masscan keeps the last 10,000 events of a job in
+memory only; after its restart `records` still has what was found. ADR
+[0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
+
+[`follow-scan.rhai`](../examples/pipelines/follow-scan.rhai) does the same as a script, in the editor or
+with `weapon rhai`.
 
 ## Comparing two scans
 
@@ -183,6 +226,10 @@ four pass the same checks.
 | The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
 | Call a tool of a joined server; one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
+| The jobs a scanner lists, in its order, and which of them are not over | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` |
+| One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` |
+| The engagement in force: what it grants and until when, or why there is none | `weapon engagement` | `POST /engagement` | `weapon_engagement` | `operate("engagement", #{…})` |
+| Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so | `weapon stop` | `POST /stop` | `weapon_stop` | `operate("stop", #{…})` |
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
 | What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |

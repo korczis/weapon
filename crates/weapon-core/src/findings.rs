@@ -144,6 +144,43 @@ pub fn read(
     Err(format!("{job} has more than {MOST_PAGES} pages of records"))
 }
 
+/// One page of a job's records after `offset`, as the scanner tells them; the texts are untrusted
+/// and a long one is cut.
+pub fn page(
+    caller: &mut dyn Caller,
+    remote: &str,
+    at: &JobRecords,
+    job: &str,
+    offset: u64,
+) -> Result<Value, String> {
+    let args = json!({ &at.job: job, &at.offset: offset, &at.limit: at.page });
+    let told = caller.read(remote, &at.tool, &args)?;
+    let records = told.pointer(&at.records).and_then(Value::as_array);
+    let total = told.pointer(&at.total).filter(|n| n.is_u64());
+    let next = told.pointer(&at.next).filter(|n| n.is_null() || n.is_u64());
+    let (Some(records), Some(total), Some(next)) = (records, total, next) else {
+        return Err(format!("{remote} answered no page of records of {job}"));
+    };
+    let record = |r: &Value| {
+        json!({
+            "ip": short(r, &at.ip), "port": short(r, &at.port), "proto": short(r, &at.proto),
+            "status": short(r, &at.status), "service": short(r, &at.service),
+            "untrusted_text": short(r, &at.banner),
+        })
+    };
+    let records: Vec<Value> = records.iter().map(record).collect();
+    Ok(json!({ "records": records, "total": total, "next": next }))
+}
+
+/// The word or number at a place, cut when it is long; null when neither stands there.
+pub fn short(from: &Value, place: &str) -> Value {
+    match from.pointer(place) {
+        Some(Value::String(text)) => text.chars().take(START).collect::<String>().into(),
+        Some(other) if other.is_number() || other.is_boolean() => other.clone(),
+        _ => Value::Null,
+    }
+}
+
 impl Seen {
     fn take(&mut self, at: &JobRecords, record: &Value) -> Option<()> {
         let ip: IpAddr = text(record, &at.ip).parse().ok()?;
