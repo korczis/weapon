@@ -27,6 +27,7 @@ pub mod registry;
 pub mod remote;
 pub mod request;
 pub mod rhai_engine;
+mod rhai_guards;
 pub mod scripts;
 pub mod secret;
 pub mod transport;

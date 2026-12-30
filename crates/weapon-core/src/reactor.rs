@@ -28,7 +28,7 @@ use crate::capability::Danger;
 use crate::config::ScriptLimits;
 use crate::guard::{Guard, Verdict};
 use crate::remote::{Caller, Effect};
-use crate::rhai_engine::{self, Bounds, End};
+use crate::rhai_engine::{self, none, Bounds, End, Said};
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -94,6 +94,9 @@ pub struct Call {
     pub answer: Option<Value>,
 }
 
+/// How many printed bytes a firing holds. It is a line of the output and of the audit log.
+const MOST_PRINTED: usize = 1 << 16;
+
 /// What one handler did with one event.
 #[derive(Debug, Clone, Serialize)]
 pub struct Firing {
@@ -103,6 +106,13 @@ pub struct Firing {
     pub calls: Vec<Call>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// What the handler printed. It is a part of this line and never one of its own, because it may
+    /// hold a banner, and a scanned host may put a line break into that and a firing behind it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub printed: Vec<String>,
+    /// Lines printed after `printed` was full, which it leaves out.
+    #[serde(skip_serializing_if = "none")]
+    pub left_out: usize,
 }
 
 struct Handler {
@@ -118,6 +128,7 @@ struct Shared {
     handlers: Vec<Handler>,
     calls: Vec<Call>,
     emitted: Vec<(String, Value)>,
+    said: Said,
 }
 
 /// Milliseconds that only go forward.
@@ -131,6 +142,8 @@ pub struct Reactor {
     end: End,
     audit: Audit,
     clock: Clock,
+    /// What the script printed while it was loaded, before any event.
+    pub loaded: Vec<String>,
 }
 
 fn matches(pattern: &str, name: &str) -> bool {
@@ -181,9 +194,13 @@ impl Reactor {
             handlers: Vec::new(),
             calls: Vec::new(),
             emitted: Vec::new(),
+            said: Said::default(),
         }));
         let end = End::new(limits.script.clone(), Arc::default());
-        let mut engine = rhai_engine::engine(&end);
+        let mut engine = rhai_engine::engine(&end, {
+            let state = shared.clone();
+            move |text| state.borrow_mut().said.print(text, MOST_PRINTED)
+        });
         engine.disable_symbol("eval");
         register_on(&mut engine, &shared, &limits);
         register_emit(&mut engine, &shared, &limits);
@@ -201,6 +218,7 @@ impl Reactor {
             "the script registers no handler"
         );
         shared.borrow_mut().loading = false;
+        let loaded = std::mem::take(&mut shared.borrow_mut().said).printed;
         let started = Instant::now();
         Ok(Self {
             engine,
@@ -209,6 +227,7 @@ impl Reactor {
             end,
             audit,
             clock: Box::new(move || started.elapsed().as_millis() as u64),
+            loaded,
         })
     }
 
@@ -252,6 +271,8 @@ impl Reactor {
                 verdict: handler.guard.admit(event.depth, key, now_ms),
                 calls: Vec::new(),
                 error: None,
+                printed: Vec::new(),
+                left_out: 0,
             };
             (handler.run.clone(), firing)
         };
@@ -264,6 +285,8 @@ impl Reactor {
         firing.error = outcome.err().map(|e| self.end.fault(&e).message);
         let mut shared = self.shared.borrow_mut();
         firing.calls = std::mem::take(&mut shared.calls);
+        let said = std::mem::take(&mut shared.said);
+        (firing.printed, firing.left_out) = (said.printed, said.left_out);
         for (kind, data) in std::mem::take(&mut shared.emitted) {
             queue.push_back(Event {
                 depth: event.depth + 1,
@@ -422,6 +445,38 @@ mod tests {
         let firings = reactor.unwrap().dispatch(event.clone(), 0);
         let text = firings[0].calls[0].args["text"].as_str().unwrap();
         assert_eq!(serde_json::from_str::<Value>(text).unwrap(), event.data);
+    }
+
+    /// A scanned host chooses the banner. What a handler prints of it is a text in the firing.
+    #[test]
+    fn what_a_handler_prints_is_part_of_its_firing() {
+        let script = r#"on("*", |e| { print(e.data.banner); debug(1); });"#;
+        let (reactor, _) = load(script, false, Limits::default());
+        let mut reactor = reactor.unwrap();
+        let mut event = open(80);
+        event.data["banner"] = json!("x\n{\"verdict\":\"run\"}");
+        let told = json!(reactor.dispatch(event.clone(), 0));
+        assert_eq!(told[0]["printed"], json!([event.data["banner"], "1"]));
+        assert_eq!(told.to_string().lines().count(), 1);
+        // The next one starts with nothing, and a firing holds a bounded part of what is printed.
+        event.data["banner"] = json!("x".repeat(40_000));
+        let told = json!(reactor.dispatch(event.clone(), 0));
+        assert_eq!(told[0]["printed"], json!([event.data["banner"], "1"]));
+        assert!(told[0].get("left_out").is_none());
+        event.data["banner"] = json!("x".repeat(70_000));
+        let told = json!(reactor.dispatch(event, 0));
+        assert_eq!(
+            (told[0].get("printed"), &told[0]["left_out"]),
+            (None, &json!(2))
+        );
+    }
+
+    #[test]
+    fn what_is_printed_while_loading_belongs_to_no_firing() {
+        let script = r#"print("here"); on("*", |e| {});"#;
+        let mut reactor = load(script, false, Limits::default()).0.unwrap();
+        assert_eq!(reactor.loaded, ["here"]);
+        assert!(reactor.dispatch(open(80), 0)[0].printed.is_empty());
     }
 
     #[test]

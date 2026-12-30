@@ -5,7 +5,25 @@ use weapon_core::rhai_engine::FUNCTIONS;
 
 /// Functions of Rhai itself that the engine puts a guarded one in place of. The reader finds them in
 /// the book of Rhai.
-const GUARDED: [&str; 3] = ["pad", "sleep", "to_json"];
+const GUARDED: [&str; 17] = [
+    "all",
+    "drain",
+    "filter",
+    "find",
+    "find_map",
+    "for_each",
+    "index_of",
+    "map",
+    "pad",
+    "reduce",
+    "reduce_rev",
+    "replace",
+    "retain",
+    "sleep",
+    "some",
+    "to_json",
+    "zip",
+];
 
 /// What a source gives to scripts: the name of each `register_fn`, and any other way whole.
 fn registered(source: &str) -> Vec<String> {
@@ -34,7 +52,9 @@ fn unknown(source: &str) -> Vec<String> {
 
 #[test]
 fn a_script_gets_no_function_that_the_list_does_not_name() {
-    let source = include_str!("../src/rhai_engine.rs");
+    let engine = include_str!("../src/rhai_engine.rs");
+    let engine = engine.split("#[cfg(test)]").next().unwrap_or_default();
+    let source = &format!("{}{engine}", include_str!("../src/rhai_guards.rs"));
     assert_eq!(unknown(source), Vec::<String>::new());
     let all = registered(source);
     let gone = GUARDED.iter().filter(|g| !all.iter().any(|n| n == *g));
