@@ -209,8 +209,10 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 
 An agent or a program can therefore start a scan, but only inside the engagement that you wrote. No
 request can carry or widen one. Whoever has the local token of the HTTP server has that right,
-and a process of your user can read it. Keep the server on loopback. To take it away from everybody, leave `engagement` empty or the starting tool out of
-`allow`.
+and a process of your user can read it. Keep the server on loopback. To take it away from everybody, leave
+`engagement` empty: then neither this scan nor an active program of the [arsenal](arsenal.md) starts.
+Leaving the starting tool out of `allow` stops only the scan here, and nmap still runs if
+`modes.elevated` is on.
 
 ## Holding a server to its tools
 
@@ -233,5 +235,5 @@ IPv4 only.
 
 weapon passes the duration on and cannot check it, because the plan does not state it. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
-And the engagement binds the operation `scan` only: a script or a recipe of yours that runs a scanner by
-itself is not judged by it.
+And the engagement binds the operation `scan` and the active programs of the [arsenal](arsenal.md) only: a
+script or a recipe of yours that runs a scanner by itself is not judged by it.

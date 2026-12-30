@@ -105,6 +105,9 @@ This replaces the list above, which claimed too much.
   targets, ports, rate and exclusions, since the plan is asked of another tool.
 - **Built in part:** the proxy. It loses a request or an answer; it does not stall, garble, oversize or
   repeat. The benchmarks are not built.
+- **Beside this path:** the active programs of the arsenal, nmap first, run on this machine and not through
+  a neighbour. They are judged by the same engagement, need `modes.elevated`, and are not in `allow`
+  ([how](../arsenal.md)).
 
 ## Proof and tests
 
@@ -153,3 +156,6 @@ it. The home page said more: "Every action runs inside an explicit, signed scope
 action." Asked whether to change it, the owner chose "Upravit podle kódu" (change it to match the
 code). A public page therefore says that the scanner starts only inside the agreed scope, and does
 not say it of every action.
+
+Since 2026-12-30 the scope also binds the active programs of the arsenal. A script run through
+`weapon invoke` is still not compared with it.
