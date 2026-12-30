@@ -552,9 +552,11 @@ local token does not reach the script at all (F1).
 
 ### 8.5 Blue flip and live remediation
 
-The demo shows the audit log. The detection files in `demo/detect/` are starting points and have not
-been run against it; the parent-process rule was measured separately on macOS (§7.2). We then switch from the pre-fix build to the shipped tree
-and re-run §8.4: the request without the local token is answered with 401, the one with a
+The demo shows the audit log and [evaluates two detection rules](docs/experiments/detection-rules/README.md)
+over two recorded runs, one of a simulated intruder and one of ordinary work. It reports what each rule saw,
+what it missed and where it raised a false alarm. The other files in `demo/detect/` need a kernel or
+Windows, or read no recording, and the demo lists them as not evaluated; the parent-process names were
+also measured separately on macOS (§7.2). We then switch from the pre-fix build to the shipped tree and re-run §8.4: the request without the local token is answered with 401, the one with a
 wrong exec token is refused, and each rejected attempt is in the audit log. The fixes for
 F1–F5 are part of the shipped tree; their limits are in §6.
 

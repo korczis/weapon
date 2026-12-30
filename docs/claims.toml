@@ -556,3 +556,10 @@ use-cases = "writing a majordomus use case"
 file = ".ai/repo/workflows/README.md"
 in = "Workflows"
 of = "workflows"
+
+[[claim]]
+file = "docs/experiments/detection-rules/README.md"
+says = [
+  "when at least {detection-rules/refusals/at_least:w} of the last {detection-rules/refusals/among:w} requests",
+  "Four steps start the same {detection-rules/pair/0/starts:w} recipes",
+]

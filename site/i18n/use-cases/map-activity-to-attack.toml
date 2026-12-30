@@ -13,10 +13,10 @@ keywords = { en = "MITRE ATT&CK, detection coverage, inter-rater agreement, purp
 
 [abstract]
 en = '''
-After a security exercise the result is often drawn as a map of ATT&CK techniques, and the number of filled cells is read as coverage. The number depends on what a filled cell means, and maps rarely say. This paper defines four states for a technique in an exercise: named, performed, recorded and alerted on. Each state needs its own evidence and contains the next, so three ratios can be computed and compared. We apply the definition to the map in the working paper of this repository and to one run of its demonstration. The map names eight techniques. The run performed two of them beyond dispute, left a record of one in weapon's own log and raised no alert, because the demonstration evaluates no detection rule. The same exercise can therefore be reported as eight, two, one or zero. We also give a protocol for two independent raters and the conditions under which a map should be rejected.
+After a security exercise the result is often drawn as a map of ATT&CK techniques, and the number of filled cells is read as coverage. The number depends on what a filled cell means, and maps rarely say. This paper defines four states for a technique in an exercise: named, performed, recorded and alerted on. Each state needs its own evidence and contains the next, so three ratios can be computed and compared. We apply the definition to the map in the working paper of this repository and to one run of its demonstration. The map names eight techniques. The run performed two of them beyond dispute, left a record of one in weapon's own log and raised no alert, because no detection rule was evaluated over it. The same exercise can therefore be reported as eight, two, one or zero. The demonstration has since gained two rules. They report one of the two performed techniques and also raise false alarms on ordinary work. We also give a protocol for two independent raters and the conditions under which a map should be rejected.
 '''
 cs = '''
-Výsledek bezpečnostního cvičení se často kreslí jako mapa technik ATT&CK a počet vyplněných polí se čte jako pokrytí. Číslo závisí na tom, co vyplněné pole znamená, a to mapy uvádějí zřídka. Text zavádí čtyři stavy techniky ve cvičení: pojmenovaná, provedená, zaznamenaná a ohlášená. Každý stav potřebuje vlastní důkaz a zahrnuje v sobě ten následující, takže lze spočítat a porovnat tři poměry. Definici používáme na mapu z pracovního článku v tomto repozitáři a na jeden běh jeho ukázky. Mapa jmenuje osm technik. Běh z nich nesporně provedl dvě, ve vlastním logu weaponu zanechal záznam o jedné a nevyvolal žádný poplach, protože ukázka žádné detekční pravidlo nevyhodnocuje. Totéž cvičení se tedy dá vykázat jako osm, dvě, jedna i nula. Uvádíme také postup pro dva nezávislé hodnotitele a podmínky, za kterých se má mapa odmítnout.
+Výsledek bezpečnostního cvičení se často kreslí jako mapa technik ATT&CK a počet vyplněných polí se čte jako pokrytí. Číslo závisí na tom, co vyplněné pole znamená, a to mapy uvádějí zřídka. Text zavádí čtyři stavy techniky ve cvičení: pojmenovaná, provedená, zaznamenaná a ohlášená. Každý stav potřebuje vlastní důkaz a zahrnuje v sobě ten následující, takže lze spočítat a porovnat tři poměry. Definici používáme na mapu z pracovního článku v tomto repozitáři a na jeden běh jeho ukázky. Mapa jmenuje osm technik. Běh z nich nesporně provedl dvě, ve vlastním logu weaponu zanechal záznam o jedné a nevyvolal žádný poplach, protože se nad ním žádné detekční pravidlo nevyhodnotilo. Totéž cvičení se tedy dá vykázat jako osm, dvě, jedna i nula. Ukázka od té doby dvě pravidla má. Ohlásí jednu ze dvou provedených technik a u běžné práce vyvolají i falešné poplachy. Uvádíme také postup pro dva nezávislé hodnotitele a podmínky, za kterých se má mapa odmítnout.
 '''
 
 [question]
@@ -188,7 +188,7 @@ Section 7.1 of the [working paper](src:PAPER.md) maps weapon to ATT&CK. Its tabl
 
 The remaining five fall out for different reasons. The lab's remote access script [prints a sentence](src:demo/gen-lab.sh) and opens no connection, so remote services [@t1021] were simulated. The demonstration works from the command line, so there was no channel to control and nothing left over one. No processes were listed. The last row, execution by trusted tools, describes the same action as T1059 and would count it twice. T1218 covers signed system binaries of the kind the LOLBAS project collects [@lolbas], and `just` is not one.
 
-Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reports a missing test: the demonstration has no step that evaluates a rule.
+Counting the disputed technique as named only, ρ₁ is 2/8, ρ₂ is 1/2 and ρ₃ is 0/2. The zero reported a missing test, because that run had no step that evaluates a rule. The demonstration now has one, and we [measured](test:experiments/detection-rules) it over recorded runs of the lab: both of its rules report T1059, neither covers T1083, and ρ₃ becomes 1/2. One of the rules reads process starts recorded by the lab, which are not in weapon's log. Both rules also raise false alarms on ordinary work.
 '''
 cs = '''
 Kapitola 7.1 [pracovního článku](src:PAPER.md) mapuje weapon na ATT&CK. Její tabulka má sedm řádků a jmenuje osm technik. Spustili jsme [ukázku](src:demo/e2e.sh) v této revizi a každou techniku zařadili do nejvyššího stavu, který její důkazy dovolují. Jediným senzorem byl auditní log weaponu.
@@ -197,7 +197,7 @@ Výsledek je v [tab:recount]. Čtení pracovního prostoru odpovídá zjišťov�
 
 Zbylých pět vypadlo z různých důvodů. Skript pro vzdálený přístup v laboratoři [vypíše větu](src:demo/gen-lab.sh) a žádné spojení neotevře, vzdálené služby [@t1021] byly tedy jen simulované. Ukázka pracuje z příkazové řádky, takže neexistoval řídicí kanál a nic jím neodešlo. Procesy nikdo nevypisoval. Poslední řádek, vykonávání důvěryhodnými nástroji, popisuje tutéž akci jako T1059 a počítal by ji dvakrát. T1218 se týká podepsaných systémových programů, jaké sbírá projekt LOLBAS [@lolbas], a `just` mezi ně nepatří.
 
-Počítáme-li spornou techniku jen jako pojmenovanou, je ρ₁ rovno 2/8, ρ₂ je 1/2 a ρ₃ je 0/2. Nula tu hlásí chybějící zkoušku: ukázka nemá krok, který by nějaké pravidlo vyhodnotil.
+Počítáme-li spornou techniku jen jako pojmenovanou, je ρ₁ rovno 2/8, ρ₂ je 1/2 a ρ₃ je 0/2. Nula hlásila chybějící zkoušku, protože ten běh neměl krok, který by nějaké pravidlo vyhodnotil. Ukázka ho dnes má a jeho výsledek jsme nad zaznamenanými běhy laboratoře [změřili](test:experiments/detection-rules): obě její pravidla ohlásí T1059, žádné se netýká T1083 a ρ₃ je 1/2. Jedno z nich čte spuštění procesů, která zapsala laboratoř a která v logu weaponu nejsou. Obě vyvolají falešné poplachy i u běžné práce.
 '''
 [sections.table]
 caption = { en = "The eight techniques of the published map after one recorded run", cs = "Osm technik zveřejněné mapy po jednom zaznamenaném běhu" }
@@ -284,24 +284,24 @@ cs = '''
 
 [boundary]
 en = '''
-weapon performs actions and logs its calls. It does not assign techniques, rate agreement or evaluate detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository carry no ATT&CK labels that a program could read.
+weapon performs actions and logs its calls. It does not assign techniques, rate agreement or watch a machine with detection rules; people and other tools do. The [example detections](src:demo/detect/README.md) in the repository name their techniques in a header that a program reads, and the demonstration evaluates two of them over a recorded run.
 
 The map stays at the level of techniques. It describes no way to avoid being recorded. Lateral movement, a control channel and exfiltration are not performed by the demonstration, and this paper gives no instructions for them. The log now holds refused calls (finding F5 of the working paper, since closed), so an attempt that weapon stopped can be counted from it; the line gives [the request and the reason](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), and assigning it to a technique remains a judgement. Exercises belong on systems whose owner has agreed to them.
 '''
 cs = '''
-weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a detekční pravidla nevyhodnocuje, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři nenesou žádná označení ATT&CK, která by uměl přečíst program.
+weapon provádí akce a svá volání zapisuje. Techniky nepřiřazuje, shodu nehodnotí a stroj detekčními pravidly nehlídá, to dělají lidé a jiné nástroje. [Ukázkové detekce](src:demo/detect/README.md) v repozitáři uvádějí své techniky v hlavičce, kterou čte program, a ukázka dvě z nich vyhodnotí nad zaznamenaným během.
 
 Mapa zůstává na úrovni technik. Nepopisuje žádný způsob, jak se záznamu vyhnout. Laterální pohyb, řídicí kanál ani vynášení dat ukázka neprovádí a text k nim nedává návod. V logu dnes jsou i odmítnutá volání (nález F5 pracovního článku je uzavřený), takže pokus, který weapon zastavil, z něj spočítat lze. Řádek uvádí [žádost a důvod](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why), přiřadit ho k technice musí dál člověk. Cvičení patří na systémy, jejichž majitel s nimi souhlasil.
 '''
 
 [outcome]
 en = '''
-A technique on a map is a claim, and four different claims are in common use. Separating them changed our own result from eight filled cells to two performed techniques, one record and no alert. None of these numbers is wrong. Each answers a different question, and only the ratios over performed techniques speak about the defender.
+A technique on a map is a claim, and four different claims are in common use. Separating them changed our own result from eight filled cells to two performed techniques, one record and, before any rule was evaluated, no alert. None of these numbers is wrong. Each answers a different question, and only the ratios over performed techniques speak about the defender.
 
-The next step is to add the missing part to the demonstration: a detection rule evaluated over the recorded run, and a second rater who has not read this paper.
+The detection rule that was missing is now part of the demonstration. The rating itself still rests on one person, and a second rater who has not read this paper can repeat it from [tab:recount].
 '''
 cs = '''
-Technika na mapě je tvrzení a běžně se používají čtyři různá. Když jsme je oddělili, změnil se náš vlastní výsledek z osmi vyplněných polí na dvě provedené techniky, jeden záznam a žádný poplach. Žádné z těch čísel není chybné. Každé odpovídá na jinou otázku a o obránci vypovídají jen poměry počítané z provedených technik.
+Technika na mapě je tvrzení a běžně se používají čtyři různá. Když jsme je oddělili, změnil se náš vlastní výsledek z osmi vyplněných polí na dvě provedené techniky, jeden záznam a, dokud se nevyhodnotilo žádné pravidlo, ani jeden poplach. Žádné z těch čísel není chybné. Každé odpovídá na jinou otázku a o obránci vypovídají jen poměry počítané z provedených technik.
 
-Dalším krokem je doplnit do ukázky to, co chybí: detekční pravidlo vyhodnocené nad zaznamenaným během a druhého hodnotitele, který tento text nečetl.
+Detekční pravidlo, které chybělo, je dnes součástí ukázky. Samotné hodnocení stojí na jednom člověku a druhý hodnotitel, který tento text nečetl, ho může podle [tab:recount] zopakovat.
 '''
