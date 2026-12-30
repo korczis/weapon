@@ -47,7 +47,7 @@ share of the `rate`.
 - **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
   outside the step's own may mean that its scanner sent there. Such records are counted as `outside`, the
   first one is written into the audit log as `flow.outside`, and none crosses a step or stands among the
-  records of the flow. The flow has failed. An address that nobody permitted ends it at once; for a
+  records of the flow. An address or a port that cannot be read counts as one of them. The flow has failed. An address that nobody permitted ends it at once; for a
   permitted one the job may end first.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
@@ -92,12 +92,12 @@ does not mean that there were none. The last step also passes them on as records
   first is gone, tells every scanner at once, and writes the end down. It tries for as long as a job of the
   flow could run. When both were killed, the flow is `lost` and `weapon stop` ends its jobs. A flow whose
   guard is gone stops.
-- **A start that got no answer** may still begin a job. The flow ends with `left` above 0, its guard goes on
-  looking for the job by its label and ends it, and until then, or until the time of the flow is over, no
-  other flow begins.
+- **A start that got no answer** may still begin a job, unless no connection was made for it. The flow ends with `left` above 0, its guard goes on
+  looking for the job by its label and ends it. Until then, or until half a minute after the time of the
+  flow, no other flow begins, and `weapon stop` cannot shorten that: it only ends a job that has begun.
 
 While a job of an earlier flow may still run, the next one in the same engagement is refused, whichever
-configuration asks, and so it is while nmap runs in that engagement. `weapon stop` ends such a job. If its
+configuration asks, and so it is while nmap runs in that engagement. `weapon stop` ends a job that runs. If its
 scanner cannot be asked at all, the refusal ends half a minute after the time of that flow. If the
 scanner says that the job runs, the refusal stays until the scanner says otherwise. Nothing is resumed or
 repeated by itself.

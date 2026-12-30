@@ -46,6 +46,8 @@ struct Play {
     nameless: bool,
     /// Whether a list shows no label, though a start takes one.
     hides: bool,
+    /// How often a list of jobs is still empty.
+    lags: usize,
     /// How long a start is on its way to the scanner.
     delay: Duration,
     /// How many records the end of a job tells too many.
@@ -76,6 +78,10 @@ impl Play {
         let (deaf, lost, nameless) = (self.deaf, self.lost, self.nameless || self.hides);
         if tool == "jobs_list" && self.listless {
             return Err("no list today".into());
+        }
+        if tool == "jobs_list" && self.lags > 0 {
+            self.lags -= 1;
+            return Ok(json!({ "jobs": [], "next": null }));
         }
         if tool == "jobs_cancel" {
             self.told.push(args["job"].as_str().unwrap().into());
@@ -999,6 +1005,16 @@ fn a_job_that_never_stops_is_told_of_and_holds_the_next_flow_back() {
     desk.play().deaf = false;
     stopped(&desk, &next);
     desk.over(&next);
+    // After a day more it is asked for once more, and then no more.
+    let asked = desk.events(&id).with_file_name("asked.json");
+    let mut old: Value = serde_json::from_slice(&std::fs::read(&asked).unwrap()).unwrap();
+    old["created"] = "2026-01-01T00:00:00Z".into();
+    std::fs::write(&asked, old.to_string()).unwrap();
+    let next = desk.scan(action()).unwrap();
+    assert!(settled.exists());
+    desk.play().listless = false;
+    stopped(&desk, &next);
+    desk.over(&next);
 }
 
 #[test]
@@ -1100,8 +1116,10 @@ fn what_a_scanner_does_not_say_plainly_is_no_success() {
     let id = desk.scan(action()).unwrap();
     desk.jobs("wide", 2);
     // More than one round reads, and one of them has no address that could be looked at.
+    let mut nowhere = record("", 22);
+    nowhere["ip"] = Value::Null;
     let mut many: Vec<_> = (0..50).map(|_| record(&ip(1), 22)).collect();
-    many.push(record("2001:db8::1", 22));
+    many.push(nowhere);
     desk.set("wide", 1, many, "succeeded");
     let end = desk.end(&id);
     assert!(
@@ -1445,7 +1463,9 @@ fn ports_without_an_answer_are_counted_in_every_step() {
     assert!(told.to_string().contains(r#""unanswered":2"#), "{told}");
     let id = desk.scan(action()).unwrap();
     desk.jobs("deep", 2);
-    desk.set("deep", 1, vec![silent("many")], "succeeded");
+    let mut nothing = silent("");
+    nothing["ports"] = Value::Null;
+    desk.set("deep", 1, vec![nothing], "succeeded");
     let end = desk.end(&id);
     let why = end["end"]["why"].as_str().unwrap();
     assert!(why.contains("cannot be read"), "{end}");
@@ -1462,18 +1482,24 @@ fn a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed() {
     closed["status"] = "closed".into();
     let mut udp = record(&ip(5), 22);
     udp["proto"] = "udp".into();
+    // One port in the list and another beside it, and no port of this world.
+    let mut two = record(&ip(6), 999);
+    two["ports"] = "80".into();
+    let far = json!({ "ip": ip(8), "port": 70000, "proto": "tcp", "status": "open" });
     // A port and a protocol that nobody asked for, of hosts that are permitted.
-    let records = vec![up, record(&ip(1), 22), closed, udp];
+    let records = vec![up, record(&ip(1), 22), closed, udp, two, far];
     desk.set("wide", 0, records, "succeeded");
     assert_eq!(desk.jobs("deep", 1)[0].asked["range"], json!([ip(1)]));
-    // The second step looks at one host and tells of another.
-    let two = vec![record(&ip(1), 22), record(&ip(7), 22)];
-    desk.set("deep", 0, two, "succeeded");
+    // The second step looks at one host and tells of another, and once its list of ports says nothing.
+    let mut nothing = record(&ip(1), 80);
+    nothing["ports"] = "".into();
+    let told = vec![record(&ip(1), 22), record(&ip(7), 22), nothing];
+    desk.set("deep", 0, told, "succeeded");
     let end = desk.end(&id);
     assert_eq!(end["state"], "failed", "{end}");
     let steps = &end["end"]["steps"];
     let outside = (&steps[0]["outside"], &steps[1]["outside"]);
-    assert_eq!(outside, (&json!(2), &json!(1)), "{end}");
+    assert_eq!(outside, (&json!(4), &json!(2)), "{end}");
     assert_eq!(
         (&steps[0]["found"], &steps[1]["found"]),
         (&json!(1), &json!(1))
@@ -1501,16 +1527,26 @@ fn a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed() {
 
 #[test]
 fn a_flow_whose_scanner_leaves_the_permitted_addresses_is_stopped() {
-    // Another network, and an excluded host.
-    for host in ["198.51.100.7", "192.0.2.9"] {
-        let desk = Desk::new(&format!("leaves{host}"));
+    // Another network, an excluded host, and an address that no engagement can name.
+    let far = "an address that is not IPv4";
+    for (n, (host, told)) in [
+        ("198.51.100.7", "198.51.100.7"),
+        ("192.0.2.9", "192.0.2.9"),
+        ("2001:db8::7", far),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let desk = Desk::new(&format!("leaves{n}"));
         let id = desk.scan(action()).unwrap();
         desk.jobs("wide", 1);
-        desk.set("wide", 0, vec![record(host, 22)], "running");
+        let mut closed = record(host, 22);
+        closed["status"] = "closed".into();
+        desk.set("wide", 0, vec![closed], "running");
         let end = desk.end(&id);
         let why = end["end"]["why"].as_str().unwrap();
         assert!(
-            why.contains(host) && why.contains("nobody permitted"),
+            why.contains(told) && why.contains("nobody permitted"),
             "{end}"
         );
         assert_eq!(end["state"], "failed");
@@ -1602,6 +1638,22 @@ fn the_guard_reaches_every_scanner_at_once_and_needs_no_folder() {
     until("the first one", || {
         desk.jobs("wide", 1)[0].state == "cancelled"
     });
+}
+
+#[test]
+fn a_list_that_lags_behind_the_start_ends_no_flow() {
+    let desk = Desk::new("lags");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    desk.wrote(&id, "\"began\"");
+    std::thread::sleep(Duration::from_millis(500));
+    desk.play().lags = 2;
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+    desk.jobs("deep", 1);
+    desk.set("deep", 0, vec![record(&ip(1), 22)], "succeeded");
+    let end = desk.end(&id);
+    assert_eq!(end["state"], "succeeded", "{end}");
+    assert_eq!(desk.play().lags, 0);
 }
 
 #[test]

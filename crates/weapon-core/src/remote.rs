@@ -559,6 +559,8 @@ impl Hub {
         self.log("remote.emit", detail)?;
         let key = permit.key();
         let looked = |looks| (looks, args.get(&tools.arguments.label).is_some());
+        // Without a server nothing is sent.
+        self.remote(remote)?;
         self.unsure = true;
         let mut jobs = match self.remote(remote)?.ask(&tools.start, &args) {
             Ok(answer) => match said(&answer) {
@@ -640,7 +642,14 @@ impl Hub {
         why: &str,
     ) -> Result<Vec<Started>, String> {
         let list = job_list(tools).filter(|l| label && !l.label.is_empty());
-        let nothing = match list.map(|list| (list, self.look(remote, list, key, looks))) {
+        // Asked now: the look below meets the server anew.
+        let sent = self.open.get(remote).is_none_or(|server| server.way.sent());
+        let found = list.filter(|_| sent);
+        let nothing = match found.map(|list| (list, self.look(remote, list, key, looks))) {
+            _ if !sent => {
+                self.unsure = false;
+                "it was not sent, since no connection was made".into()
+            }
             Some((list, Ok(jobs))) if !jobs.is_empty() => {
                 let name = |job: &Value| job.pointer(&list.id).cloned().unwrap_or_default();
                 let jobs: Vec<Started> = jobs.into_iter().map(|j| (name(&j), j)).collect();
@@ -1555,11 +1564,11 @@ pub(crate) mod tests {
             events.unwrap().jobs.as_mut().unwrap().label.clear();
         };
         for (known, set) in [(&ALL[..7], (|_| ()) as fn(&mut Hub)), (&ALL[..], bare)] {
-            let answers = vec![told(plan("192.0.2.0/25", "f"))];
+            let answers = vec![told(plan("192.0.2.0/25", "f")), told(Value::Null)];
             let (out, seen, _) = scan(usual(known), answers, set);
             let why = out.unwrap_err();
             assert!(why.contains("found by its label") && why.contains("its key is weapon-"),);
-            assert_eq!(seen.len(), 4);
+            assert_eq!(seen.len(), 5);
         }
     }
 
@@ -1668,11 +1677,26 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_lost_answer_is_not_sent_again_and_names_the_run() {
+    fn a_start_that_finds_no_server_is_known_not_to_be_sent() {
         let (out, seen, audit) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], |_| ());
-        assert!(out.unwrap_err().contains("its key is weapon-"));
+        let why = out.unwrap_err();
+        assert!(
+            why.contains("its key is weapon-") && why.contains("it was not sent"),
+            "{why}"
+        );
         assert_eq!(seen.len(), 4);
         assert_eq!(audit.matches("\"remote.emit\"").count(), 1);
+        let replies = talk(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))]);
+        let (mut hub, _) = hub(&server(replies).0, &["masscan_scan_start"], "");
+        hub.endpoints[0].scan = Some(tools_of_a_scanner());
+        let none = hub.scan_unless("m", permit(false), &|| Ok(()));
+        assert!(!none.unwrap_err().unsure);
+        // The answer names no job, so nobody knows.
+        let answers = vec![told(plan("192.0.2.0/25", "f")), told(Value::Null)];
+        let url = server(talk(usual(&ALL), answers)).0;
+        (hub.endpoints[0].url, hub.patience) = (url, Duration::ZERO);
+        let none = hub.scan_unless("m", permit(false), &|| Ok(()));
+        assert!(none.unwrap_err().unsure);
     }
 
     #[test]

@@ -43,6 +43,8 @@ use crate::turn::{touch, Turn};
 
 /// The most hosts of one job, until somebody measures a better number.
 const MOST_HOSTS: u64 = 256;
+/// How long after its time a flow is asked for again, in seconds.
+const DAY: i64 = 24 * 60 * 60;
 /// A year in seconds. An engagement can allow any time, and a clock cannot.
 const YEAR: u64 = 366 * 24 * 60 * 60;
 /// How long the scanners may hold back the news of a round.
@@ -163,6 +165,8 @@ pub fn guard(
     let mut lines = BufReader::new(from).lines().map_while(Result::ok);
     let flow = store(cfg).job(&lines.next().unwrap_or_default())?;
     let limit = limit(&flow.request()?);
+    let rest = (limit + PATIENCE - Utc::now()).num_seconds();
+    let until = Until::after(rest.try_into().unwrap_or_default());
     let ready = writeln!(to, "{READY}").and_then(|()| to.flush());
     because("the flow is gone", ready)?;
     // Kept here: somebody could remove the folder of the job.
@@ -176,12 +180,11 @@ pub fn guard(
     let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
     audit.record("flow.left", caller, json!({ "job": flow.id }));
     let open: Vec<_> = open.0.into_values().collect();
-    let until = limit + PATIENCE;
     let ended = loop {
         let ended = end_all(cfg, caller, &open, limit);
         // A keeper that is alive writes its end first.
         let over = ended.is_ok() && flow.state() != Ok(State::Running);
-        if over || Utc::now() >= until {
+        if over || until.left(0) == 0 {
             break ended;
         }
         thread::sleep(AGAIN);
@@ -381,6 +384,21 @@ struct Unsure {
     tell: bool,
 }
 
+/// Look for a job so many times: a list can lag behind a start.
+fn looked(
+    looks: usize,
+    mut look: impl FnMut() -> Result<Vec<Value>, String>,
+) -> Result<Vec<Value>, String> {
+    let mut jobs = look()?;
+    for _ in 1..looks {
+        if jobs.is_empty() {
+            thread::sleep(PAUSE * 2);
+            jobs = look()?;
+        }
+    }
+    Ok(jobs)
+}
+
 fn unsure(tell: bool) -> impl Fn(String) -> Unsure {
     move |why| Unsure { why, tell }
 }
@@ -417,15 +435,9 @@ impl Left {
         let name = self.entry(cfg).map_err(unsure(false))?;
         let (_, list) = cfg.job_list(name).map_err(unsure(false))?;
         let id = self.scan.as_ref();
-        let mut look = || jobs::known(hub, name, list, &self.key, id).map_err(unsure(true));
-        let mut jobs = look()?;
-        for _ in 1..LOOKS {
-            if !jobs.is_empty() || id.is_some() {
-                break;
-            }
-            thread::sleep(PAUSE * 2);
-            jobs = look()?;
-        }
+        let look = || jobs::known(hub, name, list, &self.key, id);
+        let looks = if id.is_some() { 1 } else { LOOKS };
+        let jobs = looked(looks, look).map_err(unsure(true))?;
         let rest = (limit - Utc::now()).num_seconds();
         if jobs.is_empty() && id.is_none() && rest > 0 {
             let why = format!("a start got no answer, and its job may begin for {rest} s more");
@@ -493,9 +505,9 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
         let how = format!("`weapon stop {name} {}`", flow.id);
         for left in unfinished(&flow)? {
             let open = match left.open(cfg, &mut hub, limit) {
-                // Its time is long over. It is asked for again the next time.
+                // Its time is long over. It is asked for again the next time, but not for ever.
                 Err(_) if rest <= 0 => {
-                    sure = false;
+                    sure = rest < -DAY;
                     Vec::new()
                 }
                 open => open.map_err(|Unsure { why, .. }| {
@@ -1043,7 +1055,8 @@ impl Flow<'_> {
         // Whoever comes after this process finds the job by its label only. The watching thread ends one
         // that shows none.
         let (_, list) = asked.cfg.job_list(&scanner)?;
-        if jobs::labelled(&mut self.hub, &scanner, list, &key).is_ok_and(|jobs| jobs.is_empty()) {
+        let look = || jobs::labelled(&mut self.hub, &scanner, list, &key);
+        if looked(LOOKS, look).is_ok_and(|jobs| jobs.is_empty()) {
             let why = format!(
                 "{scanner} does not list the job {} with its label",
                 name(&id)
@@ -1166,33 +1179,36 @@ impl Flow<'_> {
         let among = |words: &[String]| words.iter().any(|word| Some(&**word) == status);
         let (is_open, is_closed) = (among(&at.open), among(&at.closed));
         let is_silent = among(&at.unanswered);
-        let host = record["ip"].as_str().and_then(|ip| ip.parse().ok());
-        let (proto, port) = (record["proto"].as_str(), record["port"].as_u64());
+        let proto = record["proto"].as_str();
         // One that says only that a host is up names no open port.
         let is_up = proto.is_some_and(|proto| at.presence.iter().any(|p| p == proto));
-        let ports = listed(record);
-        if let Some(what) =
-            self.not_asked(n, host, proto, ports.as_deref().filter(|_| !is_up), open)
-        {
-            self.outside(n, record, &what);
-            return Ok(());
-        }
+        let ports = if is_up {
+            Ok(Vec::new())
+        } else {
+            listed(record)
+        };
+        let (host, ports) = match self.asked_for(n, record, ports, open) {
+            Ok(told) => told,
+            Err(what) => {
+                self.outside(n, record, &what);
+                return Ok(());
+            }
+        };
         if !is_open && !is_closed && !is_silent {
             // A banner has none.
             let odd = |status| format!("the status `{status}` is not in the configuration");
             open.odd = open.odd.take().or(status.map(odd));
         }
         if is_silent {
-            if ports.is_none() {
+            if ports.is_empty() {
                 open.odd = Some("the ports without an answer cannot be read".into());
             }
-            let many = |(low, high): &(u16, u16)| u64::from(high - low) + 1;
-            let many = ports.iter().flatten().map(many).sum();
+            let many = ports.iter().map(|(low, high)| high - low + 1).sum();
             let known = self.parts[n].unanswered.get_or_insert(0);
             *known = known.saturating_add(many);
         }
         let is_open = is_open && !is_up;
-        if is_open && (host.is_none() || port.is_none()) {
+        if is_open && (host.is_none() || ports.is_empty()) {
             open.odd = Some("a record names no IPv4 address or no port".into());
         } else if let (true, Some(host)) = (is_open, host) {
             self.parts[n].found.insert(host);
@@ -1218,33 +1234,40 @@ impl Flow<'_> {
         self.say(&json!({ "event": "finding", "finding": { "record": record } }))
     }
 
-    /// What a record names that its job was not asked for.
-    fn not_asked(
+    /// The host and the ports of a record, or what it names that its job was not asked for. What is there
+    /// and cannot be read is not what was asked for either.
+    fn asked_for(
         &self,
         n: usize,
-        host: Option<Ipv4Addr>,
-        proto: Option<&str>,
-        ports: Option<&[(u16, u16)]>,
+        record: &Value,
+        ports: Result<Ports, String>,
         open: &Open,
-    ) -> Option<String> {
+    ) -> Result<(Option<Ipv4Addr>, Ports), String> {
         let part = &self.parts[n];
+        let ip = Some(&record["ip"]).filter(|ip| !ip.is_null());
+        let host = ip.map(|ip| ip.as_str().and_then(|ip| ip.parse::<Ipv4Addr>().ok()));
         if let Some(host) = host {
-            if !allowed(&part.scope.0, &part.scope.1, host) {
-                let why = format!("{} told of {host}, which nobody permitted", part.scanner);
+            let permitted = |host| allowed(&part.scope.0, &part.scope.1, host);
+            let what = host.map_or("an address that is not IPv4".into(), |h| h.to_string());
+            if !host.is_some_and(permitted) {
+                let why = format!("{} told of {what}, which nobody permitted", part.scanner);
                 // It may go on to send there.
                 self.asked.shared.give(why);
-                return Some(host.to_string());
+                return Err(what);
             }
-            if !allowed(&open.given, &[], host) {
-                return Some(host.to_string());
+            if !host.is_some_and(|host| allowed(&open.given, &[], host)) {
+                return Err(what);
             }
         }
-        let mut ports = ports
-            .into_iter()
-            .flatten()
-            .flat_map(|(low, high)| *low..=*high);
-        let port = ports.find(|port| !part.looks.at(proto, u64::from(*port)))?;
-        Some(format!("the port {port}"))
+        let ports = ports?;
+        let proto = record["proto"].as_str();
+        match ports
+            .iter()
+            .find_map(|range| part.looks.beyond(proto, *range))
+        {
+            Some(port) => Err(format!("the port {port}")),
+            None => Ok((host.flatten(), ports)),
+        }
     }
 
     /// A scanner told of something that it was not asked for: it may have sent there. Such a record is
@@ -1332,19 +1355,28 @@ impl Flow<'_> {
     }
 }
 
-/// The ports that a record names: a list as `1-21,23`, or one port. Nothing when it names none, or none
-/// that can be read.
-fn listed(record: &Value) -> Option<Vec<(u16, u16)>> {
-    let Some(list) = record["ports"].as_str() else {
-        let port = u16::try_from(record["port"].as_u64()?).ok()?;
-        return Some(vec![(port, port)]);
-    };
+/// Ranges of ports as a scanner told them, so a number can be too large for a port.
+type Ports = Vec<(u64, u64)>;
+
+/// The ports that a record names, in its list such as `1-21,23` and as its one port.
+fn listed(record: &Value) -> Result<Ports, String> {
     let range = |range: &str| {
         let (low, high) = range.split_once('-').unwrap_or((range, range));
         let (low, high): (u16, u16) = (low.parse().ok()?, high.parse().ok()?);
-        (low <= high).then_some((low, high))
+        (low <= high).then_some((low.into(), high.into()))
     };
-    list.split(',').map(range).collect()
+    let list = match &record["ports"] {
+        Value::Null => Some(Vec::new()),
+        Value::String(list) => list.split(',').map(range).collect(),
+        _ => None,
+    };
+    let port = match &record["port"] {
+        Value::Null => Some(None),
+        port => port.as_u64().map(|port| Some((port, port))),
+    };
+    let ports = list.zip(port);
+    let ports = ports.map(|(list, port)| list.into_iter().chain(port).collect());
+    ports.ok_or_else(|| "ports that cannot be read".into())
 }
 
 fn name(id: &Value) -> String {
@@ -1424,13 +1456,20 @@ mod tests {
         for (record, ports) in [
             (json!({ "ports": "1-21,23" }), Some(vec![(1, 21), (23, 23)])),
             (json!({ "port": 80 }), Some(vec![(80, 80)])),
+            (
+                json!({ "port": 999, "ports": "80" }),
+                Some(vec![(80, 80), (999, 999)]),
+            ),
+            (json!({ "port": 70000 }), Some(vec![(70000, 70000)])),
+            (json!({ "port": null }), Some(vec![])),
             (json!({ "ports": "9-1" }), None),
             (json!({ "ports": "1-70000" }), None),
-            (json!({ "ports": "" }), None),
-            (json!({ "port": 70000 }), None),
-            (json!({ "port": null }), None),
+            (json!({ "port": 80, "ports": "" }), None),
+            (json!({ "port": 80, "ports": [80] }), None),
+            (json!({ "port": "80" }), None),
+            (json!({ "port": -1 }), None),
         ] {
-            assert_eq!(listed(&record), ports, "{record}");
+            assert_eq!(listed(&record).ok(), ports, "{record}");
         }
     }
 

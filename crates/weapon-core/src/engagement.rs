@@ -103,17 +103,28 @@ pub struct Permit {
 pub struct Looks(Vec<Ports>);
 
 impl Looks {
-    /// Whether a port is one of them. A protocol that is not told may be any.
-    pub fn at(&self, proto: Option<&str>, port: u64) -> bool {
-        self.0.iter().any(|(kind, low, high)| {
+    /// The first port of a range that is none of them. A protocol that is not told may be any.
+    pub fn beyond(&self, proto: Option<&str>, (low, high): (u64, u64)) -> Option<u64> {
+        let of_this = |kind: &char| {
             let name = match kind {
                 'U' => "udp",
                 'S' => "sctp",
                 _ => "tcp",
             };
-            let here = u64::from(*low) <= port && port <= u64::from(*high);
-            here && proto.is_none_or(|proto| proto == name)
-        })
+            proto.is_none_or(|proto| proto == name)
+        };
+        let mut port = low;
+        // From one range to the next, since a stranger can tell of many ports.
+        while port <= high {
+            let here = |(kind, from, to): &&Ports| {
+                of_this(kind) && u64::from(*from) <= port && port <= u64::from(*to)
+            };
+            match self.0.iter().filter(here).map(|(_, _, to)| *to).max() {
+                Some(to) => port = u64::from(to) + 1,
+                None => return Some(port),
+            }
+        }
+        None
     }
 }
 
@@ -478,17 +489,20 @@ mod tests {
 
     #[test]
     fn a_run_looks_only_at_the_ports_it_was_asked_for() {
-        let looks = Looks(ports("80-81,U:53,S:9").unwrap());
-        for (proto, port, asked) in [
-            (Some("tcp"), 80, true),
-            (Some("tcp"), 82, false),
-            (Some("tcp"), 53, false),
-            (Some("udp"), 53, true),
-            (Some("sctp"), 9, true),
-            (None, 9, true),
-            (None, 10, false),
+        let looks = Looks(ports("80-81,82-90,U:53,S:9").unwrap());
+        for (proto, ports, beyond) in [
+            (Some("tcp"), (80, 80), None),
+            (Some("tcp"), (80, 90), None),
+            (Some("tcp"), (81, 65535), Some(91)),
+            (Some("tcp"), (79, 80), Some(79)),
+            (Some("tcp"), (53, 53), Some(53)),
+            (Some("tcp"), (70000, 70000), Some(70000)),
+            (Some("udp"), (53, 53), None),
+            (Some("sctp"), (9, 9), None),
+            (None, (9, 9), None),
+            (None, (10, 10), Some(10)),
         ] {
-            assert_eq!(looks.at(proto, port), asked, "{proto:?} {port}");
+            assert_eq!(looks.beyond(proto, ports), beyond, "{proto:?} {ports:?}");
         }
     }
 }

@@ -28,6 +28,12 @@ pub trait Transport: Send {
         Ok(())
     }
 
+    /// Whether the last question may have reached the server. Only a connection that was never made is
+    /// a no.
+    fn sent(&self) -> bool {
+        true
+    }
+
     /// Whether the server has to be met, and its tools judged, anew before the next question.
     fn lost(&self) -> bool {
         false
@@ -85,6 +91,8 @@ struct Http {
     next_id: u64,
     /// Set when the server could not be reached or refused the connection's session.
     lost: bool,
+    /// Cleared when no connection was made for the last question.
+    sent: bool,
 }
 
 impl Http {
@@ -110,6 +118,7 @@ impl Http {
             version: PROTOCOL_VERSION.into(),
             next_id: 0,
             lost: false,
+            sent: true,
         })
     }
 
@@ -127,6 +136,8 @@ impl Http {
         }
         let sent = request.send_json(body);
         self.lost = sent.is_err();
+        let none = [ureq::ErrorKind::ConnectionFailed, ureq::ErrorKind::Dns];
+        self.sent = !sent.as_ref().is_err_and(|e| none.contains(&e.kind()));
         let response = sent.map_err(|e| e.to_string())?;
         if let Some(session) = response.header("Mcp-Session-Id") {
             self.session = Some(session.into());
@@ -160,6 +171,10 @@ impl Transport for Http {
 
     fn lost(&self) -> bool {
         self.lost
+    }
+
+    fn sent(&self) -> bool {
+        self.sent
     }
 }
 
