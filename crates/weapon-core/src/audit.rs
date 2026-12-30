@@ -1,5 +1,6 @@
 //! Append-only JSONL audit log. Every invocation, raw exec and refusal is recorded.
 
+use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -9,11 +10,16 @@ use serde_json::json;
 #[derive(Debug, Clone)]
 pub struct Audit {
     path: PathBuf,
+    /// Where the path led when the log was named. Lines go only there: a link that somebody plants
+    /// on the way later is refused and not followed.
+    place: PathBuf,
 }
 
 impl Audit {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
+        let path = path.into();
+        let (_, place) = crate::config::follow(&path);
+        Self { path, place }
     }
 
     /// Record an event. Failures to write are logged but never fatal.
@@ -55,23 +61,55 @@ impl Audit {
     }
 
     fn append(&self, entry: &serde_json::Value) -> std::io::Result<()> {
-        if let Some(parent) = self.path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
-            }
-        }
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)?;
+        self.stays()?;
+        // The place is a whole path, so only the root of the system has no folder above it.
+        std::fs::create_dir_all(self.place.parent().unwrap_or(&self.place))?;
+        let mut file = open(&self.place)?;
+        // Once more, for a link that was planted between the first look and the opening.
+        self.stays()?;
         // One write for the record and its line break: append mode keeps a single write whole, so
         // two records written at once never share a line.
         file.write_all(format!("{entry}\n").as_bytes())
     }
 
+    /// Refuses a link on the way to the log. There was none when it was named.
+    fn stays(&self) -> std::io::Result<()> {
+        match crate::config::follow(&self.place).0.first() {
+            None => Ok(()),
+            Some(link) => Err(std::io::Error::other(format!(
+                "a link was put on the way of the audit log: {}",
+                link.display()
+            ))),
+        }
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
+}
+
+/// Open the log for its owner alone, and not through a link. An older log that others may read is
+/// closed to them; a device such as /dev/null is left as it is.
+#[cfg(unix)]
+fn open(place: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true).mode(0o600);
+    options.custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32);
+    let file = options.open(place)?;
+    let known = file.metadata()?;
+    if known.is_file() && known.permissions().mode() & 0o077 != 0 {
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(file)
+}
+
+#[cfg(not(unix))]
+fn open(place: &Path) -> std::io::Result<File> {
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(place)
 }
 
 #[cfg(test)]
@@ -122,6 +160,70 @@ mod tests {
             audit.record("invoke", "test", json!({}));
             assert_eq!(audit.path(), Path::new(path));
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_log_is_its_owners_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::env::temp_dir().join(format!("weapon-audit-own-{}", std::process::id()));
+        let mode = || std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        let _ = std::fs::remove_file(&path);
+        Audit::new(&path).record("invoke", "test", json!({}));
+        assert_eq!(mode(), 0o600);
+        // One of an older weapon is closed with the next line, and keeps what it holds.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        Audit::new(&path).record("invoke", "test", json!({}));
+        assert_eq!(mode(), 0o600);
+        assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 2);
+        std::fs::remove_file(&path).unwrap();
+        // What is no file keeps its mode; weapon would not be allowed to change it.
+        Audit::new("/dev/null").append(&json!({})).unwrap();
+    }
+
+    /// The operator's own link leads to the log for as long as it was there first.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_planted_after_the_start_is_not_followed() {
+        use std::os::unix::fs::symlink;
+        let top = std::env::temp_dir().join(format!("weapon-audit-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        for dir in ["logs/deep", "loot/deep"] {
+            std::fs::create_dir_all(top.join(dir)).unwrap();
+        }
+        symlink(top.join("logs"), top.join("mine")).unwrap();
+        let audit = Audit::new(top.join("mine/deep/audit.jsonl"));
+        let write = || audit.write("invoke", "test", json!({}));
+        write().unwrap();
+        let real = top.join("logs/deep/audit.jsonl");
+        assert_eq!(std::fs::read_to_string(&real).unwrap().lines().count(), 1);
+        // The file itself, to one that is there and to one that is not, and then its folder.
+        std::fs::remove_file(&real).unwrap();
+        for (kept, to) in [
+            ("logs/deep/audit.jsonl", "loot/victim"),
+            ("logs/deep/audit.jsonl", "loot/none"),
+            ("logs/deep", "loot/deep"),
+        ] {
+            std::fs::write(top.join("loot/victim"), "").unwrap();
+            let at = top.join(kept);
+            let _ = std::fs::remove_dir(&at);
+            symlink(top.join(to), &at).unwrap();
+            let why = write().unwrap_err().to_string();
+            assert!(why.contains("a link was put on the way"), "{why}");
+            // The system refuses the last step by itself too.
+            assert!(open(&at).is_err(), "{kept}");
+            std::fs::remove_file(&at).unwrap();
+        }
+        assert_eq!(
+            std::fs::read_to_string(top.join("loot/victim")).unwrap(),
+            ""
+        );
+        assert!(!top.join("loot/none").exists());
+        assert_eq!(std::fs::read_dir(top.join("loot/deep")).unwrap().count(), 0);
+        // Without the link the log goes on, in a folder that is made again.
+        write().unwrap();
+        assert!(real.exists());
+        std::fs::remove_dir_all(&top).unwrap();
     }
 
     #[test]
