@@ -8,10 +8,10 @@
   <div class="flex flex-col gap-3 border-b border-default p-4 md:flex-row"><div class="flex-1"><label for="filter" class="sr-only">{{ d.tests.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.tests.filter }}" autocomplete="off" class="control"></div>
     {% if x.results.known %}{{<Ways states={x.states} d={d} />}}{% endif %}</div>
   <ul x-ref="rows">{% for t in suite.tests %}<li id="{{ t.name }}" x-show="shows($el)" data-state="{{ t.state }}" data-text="{{ t.name | lower }} {{ t.about | lower }}{% if t?.note %} {{ t.note | lower }}{% endif %}" class="test scroll-mt-24 border-b border-default p-4">
-    <p lang="en" class="max-w-3xl text-heading">{{ t.about }}</p>{% if t?.note %}<p lang="en" class="mt-1 max-w-3xl text-sm">{{ t.note }}</p>{% endif %}
-    <p><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="#{{ t.name }}" translate="no">{{ t.name }}</a></p>
-    <p class="flex flex-wrap items-center gap-x-4 text-sm"><span class="font-semibold text-heading" data-state-label>{{ d.tests.states[t.state].label }}</span>{% if t?.why %}<span lang="en" translate="no">{{ t.why }}</span>{% endif %}{% if t?.took %}<span translate="no">{{ t.took }}</span>{% endif %}<a class="inline-flex min-h-11 items-center break-all font-mono text-fg-brand hover:underline" href="{{ t.source_url }}" translate="no">{{ t.source }}</a></p>
-    {% if t.claims | length > 0 %}<p class="mt-1 text-sm font-semibold text-heading">{{ d.tests.claims }}</p><ul class="text-sm" data-claims>{% for c in t.claims %}<li><a class="inline-flex min-h-11 items-center text-fg-brand hover:underline" href="{{ c.url }}">{{ c.title }}</a></li>{% endfor %}</ul>{% endif %}
+    <p lang="en" class="max-w-3xl text-heading">{{ t.about }}</p>{% if t?.note %}<p lang="en" class="mt-1 max-w-3xl">{{ t.note }}</p>{% endif %}
+    <p><a class="inline-flex min-h-11 items-center break-all font-mono text-fg-brand hover:underline" href="#{{ t.name }}" translate="no">{{ t.name }}</a></p>
+    <p class="flex flex-wrap items-center gap-x-4"><span class="font-semibold text-heading" data-state-label>{{ d.tests.states[t.state].label }}</span>{% if t?.why %}<span lang="en" translate="no">{{ t.why }}</span>{% endif %}{% if t?.took %}<span translate="no">{{ t.took }}</span>{% endif %}<a class="inline-flex min-h-11 items-center break-all font-mono text-fg-brand hover:underline" href="{{ t.source_url }}" translate="no">{{ t.source }}</a></p>
+    {% if t.claims | length > 0 %}<p class="mt-1 font-semibold text-heading">{{ d.tests.claims }}</p><ul data-claims>{% for c in t.claims %}<li><a class="inline-flex min-h-11 items-center text-fg-brand hover:underline" href="{{ c.url }}">{{ c.title }}</a></li>{% endfor %}</ul>{% endif %}
   </li>{% endfor %}</ul>
   <p x-show="!found" x-cloak class="p-6" role="status">{{ d.tests.none }}</p>
 </section>

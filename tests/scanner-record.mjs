@@ -3,6 +3,7 @@
 // answer has changed: invented answers once hid faults that only the real program showed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { banner, open, start, table } from './scanner-real.mjs';
+import { covered } from './scanner.mjs';
 
 const FILE = new URL('scanner.json', import.meta.url);
 const at = table();
@@ -25,6 +26,15 @@ try {
   };
   await keep('plan', at.plan, asked('192.0.2.0/30'));
   await keep('refused', at.plan, asked('198.51.100.0/30'));
+  // The stand-in counts out the addresses itself; here it has to come to what the scanner says.
+  for (const [targets, exclude] of [
+    [['192.0.2.0/28'], ['192.0.2.1']], [['192.0.2.0/30'], ['192.0.2.0/31']], [['192.0.2.5'], ['192.0.2.5']],
+    [['192.0.2.0/30'], ['192.0.2.1-192.0.2.2']], [['192.0.2.8', '192.0.2.0/29', '192.0.2.4-192.0.2.12'], ['192.0.2.7-192.0.2.8', '192.0.2.250']],
+  ]) {
+    const told = (await real.call(at.plan, { [names.targets]: targets, [names.exclude]: exclude, [names.ports]: '80', [names.rate]: 100 })).structuredContent;
+    const [theirs, ours] = [pointer(told, at.answer.ranges), covered(targets, exclude)].map((all) => JSON.stringify(all));
+    if (theirs !== ours) throw new Error(`${targets} without ${exclude}: the scanner says ${theirs}, the stand-in ${ours}`);
+  }
   real.finds([open('192.0.2.1', 22), open('192.0.2.1', 80), banner('192.0.2.1', 80, 'http', 'fixture'), {}]);
   real.hold(true);
   const job = pointer(await keep('start', at.start, asked('192.0.2.0/30', { [names.key]: 'k-1', [names.seconds]: 30 })), at.job);

@@ -83,7 +83,7 @@
     },
   });
 
-  const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const { matches } = window.weaponShared;
 
   const search = (index) => ({
     query: '',
@@ -96,10 +96,7 @@
       this.ready = true;
     },
     get hits() {
-      const words = plain(this.query).split(/\s+/);
-      return this.rows
-        .filter((r) => words.every((w) => plain(r.name + ' ' + r.kind + ' ' + r.about).includes(w)))
-        .slice(0, 12);
+      return this.rows.filter((r) => matches(this.query, r.name + ' ' + r.kind + ' ' + r.about)).slice(0, 12);
     },
     move(by) {
       this.at = (this.at + by + this.hits.length) % (this.hits.length || 1);
@@ -148,7 +145,7 @@
     },
     shows(row) {
       return (!this.kind || row.dataset.kindId === this.kind)
-        && plain(this.q).split(/\s+/).every((w) => plain(row.dataset.text).includes(w));
+        && matches(this.q, row.dataset.text);
     },
     get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
     pick(id) {
@@ -206,10 +203,9 @@
       return { none: '↕', ascending: '↑', descending: '↓' }[this.sorted(column)];
     },
     show() {
-      const words = plain(this.q).split(/\s+/);
       const rows = this.rows.filter((r) => (!this.kinds.length || this.kinds.includes(r.dataset.kindId))
         && (!this.state || r.dataset.state === this.state)
-        && words.every((w) => plain(r.dataset.text).includes(w)));
+        && matches(this.q, r.dataset.text));
       const key = (r) => (this.sort === 'danger' ? String(RISK.indexOf(r.dataset.danger)) : r.dataset[this.sort]);
       if (this.sort) rows.sort((a, b) => key(a).localeCompare(key(b), root.lang) * (this.down ? -1 : 1));
       this.found = rows.length;
@@ -245,7 +241,7 @@
     },
     shows(row) {
       return (!this.state || row.dataset.state === this.state)
-        && plain(this.q).split(/\s+/).every((w) => plain(row.dataset.text).includes(w));
+        && matches(this.q, row.dataset.text);
     },
     get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
     keep() {

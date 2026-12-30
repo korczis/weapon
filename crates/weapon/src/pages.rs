@@ -15,8 +15,10 @@ use serde_json::{json, Value};
 const SHELL: &str = include_str!("../assets/page.html");
 const DATA: &str = include_str!("../assets/editor-data.json");
 
-struct Page {
-    path: &'static str,
+pub(crate) struct Page {
+    pub path: &'static str,
+    /// What it is for, in the OpenAPI document and in the list of surfaces.
+    pub about: &'static str,
     /// The page's words in the data, by language.
     words: &'static str,
     /// The attributes of the element its script fills.
@@ -26,20 +28,27 @@ struct Page {
 
 const EDITOR: Page = Page {
     path: "/editor",
+    about: "The Rhai editor, a page that talks to /live",
     words: "editor",
     mount: "data-rhai-editor data-own data-codemirror=\"/editor/codemirror.js\"",
     script: "editor.js",
 };
 const CONSOLE: Page = Page {
     path: "/console",
+    about: "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
     words: "console",
     mount: "data-console class=\"grid min-w-0 gap-4\"",
     script: "console.js",
 };
-const PAGES: [Page; 2] = [EDITOR, CONSOLE];
+pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 9] = [
+const FILES: [(&str, &str, &str); 10] = [
+    (
+        "shared.js",
+        JS,
+        include_str!("../../../site/static/assets/shared.js"),
+    ),
     (
         "live.js",
         JS,
@@ -188,13 +197,77 @@ mod tests {
                         for kind in ["labels", "fields"].iter().take(2 - usize::from(group)) {
                             let own = &words[kind][format!("{}_{name}", o.name)];
                             let known = own.is_string() || words[kind][name].is_string();
-                            lacking.extend((!known).then(|| format!("{}.{name}: {kind}", o.name)));
+                            lacking
+                                .extend((!known).then_some(format!("{}.{name}: {kind}", o.name)));
                         }
                         left.push(inner.clone());
                     }
                 }
             }
             assert_eq!(lacking, Vec::<String>::new(), "{lang}: no words");
+        }
+    }
+
+    /// The page shows the raw word where it has none of its own, so nothing fails there: a word that
+    /// is missing is found here, from what the server really answers.
+    #[tokio::test]
+    async fn states_ends_engagements_and_facts_have_words() {
+        use weapon_core::config::Progress;
+        use weapon_core::{audit::Audit, engagement::Planned, operations::Desk, Config};
+        let mut facts = vec![
+            json!(Progress::default()),
+            json!(Planned {
+                ranges: vec![],
+                ports: "80".into(),
+                rate: 1.0,
+                transmits: false,
+                fingerprint: "f".into(),
+            }),
+        ];
+        let dir = std::env::temp_dir().join(format!("weapon-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("engagement.toml");
+        let mut engagements = vec![];
+        for (path, year) in [("", ""), ("e", "no year"), ("e", "2001"), ("e", "2999")] {
+            let grant = format!(
+                "reference = 'r'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 1\n\
+                 seconds = 1\nexpires = '{year}-01-01T00:00:00Z'"
+            );
+            std::fs::write(&file, grant).unwrap();
+            let mut cfg = Config::default();
+            cfg.modes.introspect = true;
+            if !path.is_empty() {
+                cfg.engagement = file.clone();
+            }
+            let audit = Audit::new(dir.join("audit.jsonl"));
+            let desk = Desk {
+                cfg: &cfg,
+                audit,
+                caller: "test",
+            };
+            let mut told = desk.run("engagement", json!({})).unwrap();
+            let state = told.as_object_mut().unwrap().remove("state").unwrap();
+            engagements.push(state.as_str().unwrap().to_string());
+            facts.push(told);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(engagements, ["none", "invalid", "expired", "valid"]);
+        // The scanner's own words for a job, as the example configuration and its contract have them.
+        let open = ["queued", "running"];
+        let over = ["succeeded", "failed", "cancelled", "interrupted"];
+        let example = include_str!("../../../weapon.example.toml");
+        assert!(example.contains(&format!("open = {open:?}")));
+        for lang in ["en", "cs"] {
+            let (_, data) = shown(&CONSOLE, lang).await;
+            let lacks = |kind: &str, name: &str| {
+                let word = data["words"][kind][name].as_str();
+                assert!(word.is_some_and(|w| !w.is_empty()), "{lang} {kind}.{name}");
+            };
+            engagements.iter().for_each(|e| lacks("engagements", e));
+            open.iter().chain(&over).for_each(|s| lacks("states", s));
+            over.iter().for_each(|s| lacks("ends", s));
+            let names = facts.iter().flat_map(|f| f.as_object().unwrap().keys());
+            names.for_each(|name| lacks("facts", name));
         }
     }
 
@@ -226,7 +299,7 @@ mod tests {
         for example in examples {
             let audit = Audit::new(root.join("audit.jsonl"));
             let script = example["script"].as_str().unwrap();
-            let said = run_script(&cfg, reg.clone(), audit, script, "test");
+            let said = run_script(&cfg, reg.clone(), audit, script, "test", Default::default());
             assert!(said.is_ok(), "{}: {said:?}", example["name"]);
         }
         std::fs::remove_dir_all(root).unwrap();

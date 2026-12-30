@@ -14,8 +14,12 @@ title = { en = "The routes", cs = "Cesty" }
 [sections.text]
 en = '''
 - `GET /capabilities` lists the [registry](topic:capability-contract), filtered by `kind`, `tag` and `query`; `GET /capabilities/{id}` describes one entry.
-- `POST /invoke` runs a capability, `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans again.
-- `GET /live` is the WebSocket of the [Rhai editor](topic:rhai-editor), which also tells the events of a scan while it runs, and `GET /editor` is the page.
+- `POST /invoke` runs a capability, `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans the workspace again.
+- `POST /rhai/check` says where a script does not parse and `GET /rhai/functions` what it may call.
+- `POST /tools`, `POST /call` and `POST /library` reach the [joined servers](topic:mcp-federation) and libraries.
+- `GET /healthz` answers while the server runs, and `GET /summary` tells its modes and how many capabilities of each kind it found.
+- `POST /scan` plans or starts a scan inside the [engagement](topic:scoped-recon), which `POST /engagement` shows. `POST /jobs`, `POST /events`, `POST /records` and `POST /stop` list, follow, read and cancel jobs, and `POST /compare` says what changed between two.
+- `GET /editor` is the page of the [Rhai editor](topic:rhai-editor) and `GET /console` the [console](topic:scan-console). Both talk to `GET /live`, a WebSocket that also tells the events of a scan while it runs.
 - `POST /exec` runs any command, with the token in the `x-weapon-token` header, behind the [exec gate](topic:exec-gate).
 - `GET /openapi.json` is an OpenAPI 3.0.3 document [@openapi] and `GET /swagger` its interactive page.
 
@@ -26,7 +30,11 @@ The Swagger page loads its script from a public content network. The API works o
 cs = '''
 - `GET /capabilities` vypíše [registr](topic:capability-contract) s filtry `kind`, `tag` a `query`, `GET /capabilities/{id}` popíše jeden záznam.
 - `POST /invoke` spustí schopnost, `POST /rhai` [pipeline](topic:rhai-pipelines), `POST /discover` provede zjišťování znovu.
-- `GET /live` je WebSocket [editoru Rhai](topic:rhai-editor), který také sděluje události skenu za běhu, a `GET /editor` je jeho stránka.
+- `POST /rhai/check` řekne, kde se skript nedá přečíst, a `GET /rhai/functions`, co smí volat.
+- `POST /tools`, `POST /call` a `POST /library` sahají na [připojené servery](topic:mcp-federation) a knihovny.
+- `GET /healthz` odpovídá, dokud server běží, a `GET /summary` řekne, jaké má režimy a kolik schopností kterého druhu našel.
+- `POST /scan` naplánuje nebo spustí sken v [rozsahu zakázky](topic:scoped-recon), který ukáže `POST /engagement`. `POST /jobs`, `POST /events`, `POST /records` a `POST /stop` úlohy vypíšou, sledují, přečtou a zruší a `POST /compare` řekne, co se mezi dvěma změnilo.
+- `GET /editor` je stránka [editoru Rhai](topic:rhai-editor) a `GET /console` je [konzole](topic:scan-console). Obě mluví s `GET /live`, WebSocketem, který také sděluje události skenu za běhu.
 - `POST /exec` spustí libovolný příkaz s tokenem v hlavičce `x-weapon-token` a stojí za [bránou exec](topic:exec-gate).
 - `GET /openapi.json` je dokument OpenAPI 3.0.3 [@openapi] a `GET /swagger` jeho interaktivní stránka.
 
@@ -41,12 +49,12 @@ title = { en = "What a status code says", cs = "Co říká stavový kód" }
 en = '''
 The status describes the call, not the program that was called. A recipe that fails still answers 200, and its failure is in the `exit` field of the body. A client that looks at the status alone will take a broken build for a success.
 
-An unknown identifier under `/capabilities/` [gives 404](test:weapon/http::tests::capabilities_list_describe_and_404), a missing or refused invocation 400, and [a refused command 403](test:weapon/http::tests::exec_forbidden_without_token). A request without the local token gets 401, and a web page of a foreign origin 403.
+An unknown identifier under `/capabilities/` [gives 404](test:weapon/http::tests::capabilities_list_describe_and_404), a missing or refused invocation 400, and [a refused command 403](test:weapon/http::tests::exec_forbidden_without_token). [A body that is no JSON](test:weapon/http::tests::a_body_that_is_no_json_is_answered_with_an_error), a key the route does not know and an argument that is no text are refused with 400 before anything runs. With introspection off, [every route that would show what there is answers 403](test:weapon/http::tests::introspect_off_has_one_status_on_every_route). A refusal always says why in the field `error`. A request without the local token gets 401, and a web page of a foreign origin 403.
 '''
 cs = '''
 Stav popisuje volání, ne program, který se volal. Recept, který selže, odpoví také 200 a jeho neúspěch je v poli `exit` v těle odpovědi. Klient, který se dívá jen na stav, bude nepovedený překlad pokládat za úspěch.
 
-Neznámý identifikátor pod `/capabilities/` [dá 404](test:weapon/http::tests::capabilities_list_describe_and_404), chybějící nebo odmítnuté volání 400 a [odmítnutý příkaz 403](test:weapon/http::tests::exec_forbidden_without_token). Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
+Neznámý identifikátor pod `/capabilities/` [dá 404](test:weapon/http::tests::capabilities_list_describe_and_404), chybějící nebo odmítnuté volání 400 a [odmítnutý příkaz 403](test:weapon/http::tests::exec_forbidden_without_token). [Tělo, které není JSON](test:weapon/http::tests::a_body_that_is_no_json_is_answered_with_an_error), klíč, který cesta nezná, i argument, který není text, se odmítnou se stavem 400 dřív, než se cokoli spustí. Při vypnuté introspekci [odpoví 403 každá cesta](test:weapon/http::tests::introspect_off_has_one_status_on_every_route), která by ukázala, co je k dispozici. Důvod odmítnutí je vždy v poli `error`. Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
 '''
 [[sections]]
 id = "browser"

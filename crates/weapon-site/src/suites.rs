@@ -419,7 +419,8 @@ fn stem(file: &str) -> String {
 fn said(doc: &str, name: &str) -> String {
     let text = doc.replace(['`', '[', ']'], "");
     if !text.trim().is_empty() {
-        return text.trim().into();
+        // The colon led to the example below it.
+        return text.trim().trim_end_matches(':').into();
     }
     let words = name.replace('_', " ");
     let mut letters = words.chars();

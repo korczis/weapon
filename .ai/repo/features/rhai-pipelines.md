@@ -24,7 +24,7 @@ A script has no file and no network functions of its own.
 
 ## Made of
 
-- Commands: rhai
+- Commands: rhai, functions
 - Routes: /rhai, /rhai/check, /rhai/functions
 - Tools: weapon_rhai, weapon_rhai_check, weapon_rhai_functions
 - Functions: print, operate

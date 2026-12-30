@@ -398,12 +398,13 @@ pub fn groups(
 mod tests {
     use super::*;
     use crate::capability::Danger;
+    use crate::remote::Effect;
 
     struct Pages(Vec<Value>, Vec<Value>);
 
     impl Caller for Pages {
-        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-            Ok(Danger::Low)
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
         }
         fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.check(remote, tool)?;

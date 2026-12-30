@@ -105,11 +105,10 @@
 
   /** One call on every surface, from the same input. */
   function samples(name, tool, input) {
-    const quoted = JSON.stringify(input).replaceAll("'", "'\\''");
-    const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: input } };
+    const { http, mcp } = window.weaponShared.calls(name, tool, input, location.origin);
     return {
-      HTTP: `curl -H "authorization: Bearer $WEAPON_LOCAL_TOKEN" \\\n  -H 'content-type: application/json' \\\n  ${location.origin}/${name} -d '${quoted}'`,
-      MCP: JSON.stringify(request, null, 2),
+      HTTP: http,
+      MCP: JSON.stringify(mcp, null, 2),
       Rhai: `operate(${JSON.stringify(name)}, ${rhai(input)})`,
       WebMCP: (found() || SHAPES[0]).sample(tool, JSON.stringify(input, null, 2)),
     };

@@ -10,6 +10,8 @@ use weapon_site::{cases, check, model, project, run, topics};
 const WORDS: &str = r##"
 [ui]
 lang_name = { en = "English", cs = "Čeština" }
+data_api = { en = "Routes.", cs = "Cesty." }
+data_list = { en = "Found.", cs = "Nalezeno." }
 footer_note = { en = "Only yours.", cs = "Jen vaše." }
 explore = { en = "Explore", cs = "Prozkoumat" }
 [meta]
@@ -427,7 +429,13 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         ld.contains("TechArticle") && ld.contains("\"citation\":[{"),
         "{ld}"
     );
-    assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
+    let llms = &files["static/llms.txt"];
+    assert!(llms.contains("/weapon/cs/c/run-sh/): Spustí to"));
+    for file in ["openapi.json", "data/capabilities.json"] {
+        assert!(files.contains_key(format!("static/{file}").as_str()));
+        let link = format!("- [{file}](https://korczis.github.io/weapon/{file}): ");
+        assert_eq!(llms.matches(&link).count(), 2, "{llms}");
+    }
 
     // The OpenAPI document is served verbatim, and the API page lists every operation by anchor.
     let spec: Value = serde_json::from_str(&files["static/openapi.json"]).unwrap();

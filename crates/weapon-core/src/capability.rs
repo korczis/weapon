@@ -42,6 +42,19 @@ impl CapabilityKind {
         ("exec", Self::Exec),
     ];
 
+    /// The one name of a kind on every surface, the same as in JSON.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::JustRecipe => "just_recipe",
+            Self::CargoBin => "cargo_bin",
+            Self::Script => "script",
+            Self::McpServer => "mcp_server",
+            Self::RhaiPipeline => "rhai_pipeline",
+            Self::Plugin => "plugin",
+            Self::Exec => "exec",
+        }
+    }
+
     /// The kind a word stands for. An unknown word is an error and never "every kind".
     pub fn parse(word: &str) -> Result<Self, String> {
         let asked = word.to_lowercase();
@@ -217,6 +230,8 @@ mod tests {
         );
         for (word, kind) in CapabilityKind::WORDS {
             assert_eq!(CapabilityKind::parse(word), Ok(kind));
+            assert_eq!(CapabilityKind::parse(kind.word()), Ok(kind));
+            assert_eq!(serde_json::json!(kind), kind.word());
         }
         let why = CapabilityKind::parse("scripts").unwrap_err();
         assert!(why.starts_with("unknown kind `scripts`; known: just_recipe,"));

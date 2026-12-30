@@ -25,6 +25,13 @@ weapon tools waveglass
 weapon call waveglass spectrum '{"points":128}'
 ```
 
+A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
+address, with the name under which the program holds it (`Locals` in
+[`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
+at the first question, and today it holds none. Everything else stays in the entry and works the same:
+`allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
+question reaches the server, however it is reached. Only `token_env` has no meaning there.
+
 What a tool does decides who may call it.
 
 | Effect | Read from the server's annotations | Runs |
@@ -60,11 +67,13 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   scanner that shows it in its list of jobs.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer. Its
   `kinds`, `state`, `reason`, `partial` and `progress` say what a page shows of an event; each may be
-  left out, and the page then leaves that part out.
+  left out, and the page then leaves that part out. A page that tells events has to move the cursor;
+  one that does not is an error, because the same events would be told again.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, which states mean that one is
   open, and where a job tells its `label`. `weapon jobs` and `weapon stop` need it, and
   `weapon react` to follow every job; without it, `--job` names one. `weapon scan` needs it to find a
-  job whose answer was lost.
+  job whose answer was lost. `next` leads to the text that asks for the next page, or to null after
+  the last one. A list that says neither, or that names the same page twice, is an error.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
   address, port and banner. It also names the statuses that mean open and closed, the services that
   send a text that stays the same (`steady`), and the protocols that say only that a host is up and
@@ -76,14 +85,18 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
 in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
-granted and until when, or why there is nothing. With `introspect` off, `tools`, `jobs`, `records` and
-`engagement` are refused.
+granted and until when, or why there is nothing. With `introspect` off, everything
+that shows a neighbour or the engagement is refused, on every surface: `tools`, `jobs`, `records`,
+`events`, `compare`, `engagement`, a follow, `weapon react`, and a `call` of a tool that only reads. A plan
+shows what a scan would do and not what the neighbour did, so it needs only `orchestrate`, like the scan.
 
 ```bash
 weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
 ```
 
-With `--plan` the scanner only says what it would do. Without it the scan runs, in this order:
+With `--plan` the scanner only says what it would do. To its ranges, ports and rate weapon adds
+`seconds`, the longest the scan may take, and `exclude`, the addresses that the engagement and the
+request leave out. Without it the scan runs, in this order:
 
 1. The action is judged against the engagement: addresses, ports, rate, duration, end.
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
@@ -98,7 +111,11 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 5. The job, answered or found, is compared with the plan. A job of the list is read with `id` of
    `[federation.scan.events.jobs]` and with `job_plan` of the scanner. When a job differs, weapon asks
    the scanner to cancel it and reports what the scanner answered. It does not wait for the job to
-   end. More than one job with the key is an error that names them all.
+   end. More than one job with the key is an error that names them all: weapon asks the
+   scanner to cancel every one but the first, and says which goes on.
+
+The engagement's `rate` holds for one run. Two runs at the same time may send twice as much, and weapon
+does not add them up. Whether a scanner runs jobs side by side is its own setting.
 
 `"offline": true` in the action does everything except transmit.
 
@@ -115,7 +132,8 @@ and weapon has the engagement. A scan runs only where both agree.
    masscand --api --mcp --allow 192.0.2.0/24 --max-rate 100
    ```
 
-2. Copy the two example files, and write into them what was agreed:
+2. In your clone of weapon, whose folder `external/masscan` the example names, copy the two example files,
+   and write into them what was agreed:
 
    ```bash
    cp weapon.example.toml weapon.toml
@@ -125,9 +143,10 @@ and weapon has the engagement. A scan runs only where both agree.
 
    In `engagement.toml`: the addresses, ports, rate, longest time and end. In `weapon.toml`:
    `engagement = "engagement.toml"`, and at masscan
-   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without them weapon only plans.
+   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without `allow` weapon only plans;
+   without an engagement it refuses the plan too.
 
-3. Ask first, then scan. The answer of the second command holds the job's `id`:
+3. Ask first, then scan. The answer of the third command holds the job's `id`:
 
    ```bash
    weapon engagement
@@ -174,14 +193,22 @@ Over the WebSocket `/live` a program sends the server's local token and gets the
 | --- | --- |
 | `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
 | `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
-| `followed` {job, cursor, state, records, partial, missed, stopped} | the end; `state` is asked from the job itself |
+| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end; `state` is asked from the job itself, and `lost` is true when events are gone that `missed` does not count |
 | `error` {message, cursor} | the scanner was lost or answered something incomplete |
 | `refused` {message} | the follow never began |
 
 Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
-last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice.
+last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice, as
+long as the scanner's log keeps its numbers. masscan numbers the events of a job anew when it is started
+again. The end then says `lost`: weapon was told fewer records than the job counts, or the log ends
+before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
+events --follow` says the same on stderr and names the command that reads the records.
+A living follow is never silent for long: `hello`, the first frame of the socket, names for each scanner in
+`scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead.
 `{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
-One socket follows 4 jobs at most, and the server 16. masscan keeps the last 10,000 events of a job in
+One socket follows 4 jobs at most, and the server 16. A scanner that does not answer a follow within 10
+seconds has failed, also when `timeout_seconds` is longer. The server keeps 64 sockets at most, and closes
+one that never showed the token when nothing was said on it for 10 minutes. masscan keeps the last 10,000 events of a job in
 memory only; after its restart `records` still has what was found. ADR
 [0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
 

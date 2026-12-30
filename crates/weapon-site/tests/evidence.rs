@@ -262,7 +262,7 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
         ),
         (
             "weapon-core/doc::Right::2",
-            "A copy does not compile:",
+            "A copy does not compile",
             11,
             State::Code,
         ),

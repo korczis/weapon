@@ -24,7 +24,7 @@ It does not judge what a recipe does. Every recipe and script is marked `medium`
 
 ## Made of
 
-- Commands: discover, list
+- Commands: discover, list, describe, summary
 - Routes: /discover, /capabilities, /capabilities/{id}, /summary
 - Tools: weapon_discover, weapon_list, weapon_describe, weapon_summary
 - Functions: list, count
