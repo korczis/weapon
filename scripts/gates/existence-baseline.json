@@ -2,60 +2,6 @@
   "description": "The gaps scripts/gates/existence.mjs tolerates: check (feature.surface), finding, reason and the issue that will close it. It only shrinks.",
   "entries": [
     {
-      "check": "correlation.command",
-      "finding": "no entry point on this surface (Commands)",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.http",
-      "finding": "no entry point on this surface (Routes)",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.mcp",
-      "finding": "no entry point on this surface (Tools)",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.rhai",
-      "finding": "no entry point on this surface (Functions)",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.explained",
-      "finding": "topics/ does not say how it is reached",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.landing",
-      "finding": "en landing does not link to it",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.lab",
-      "finding": "topics/ has nothing to try",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.production",
-      "finding": "topics/ is not in the sitemap production is checked by",
-      "reason": "The function exists in weapon-core and nothing calls it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "correlation.enforced",
-      "finding": "the rule project.documents-follow-the-code is missing, is not blocking or does not name this feature",
-      "reason": "The proof and the unit tests bound the score; no project rule is about correlation yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
       "check": "libraries.explained",
       "finding": "topics/ does not say how it is reached",
       "reason": "No topic of the site explains libraries yet.",

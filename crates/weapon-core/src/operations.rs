@@ -11,10 +11,12 @@ use serde_json::{json, Map, Value};
 
 use crate::audit::Audit;
 use crate::config::Config;
+use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
 use crate::findings;
 use crate::jobs;
 use crate::library::Library;
+use crate::observation::{Observation, Provenance, TimeSpan};
 use crate::remote::{Caller, Effect, Hub};
 
 /// The mode that has to be on. [`Desk::run`] asks it before the operation, for every caller.
@@ -46,7 +48,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 10] = [
+pub const OPERATIONS: [Operation; 11] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -231,6 +233,47 @@ pub const OPERATIONS: [Operation; 10] = [
         },
         run: |desk, input| desk.library(read(input)?),
     },
+    Operation {
+        name: "correlate",
+        about: "Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            let sighting = |about: &str| {
+                json!({
+                    "type": "object", "description": about, "additionalProperties": false,
+                    "required": ["source", "simulated", "clock_error"],
+                    "properties": {
+                        "source": text("Who saw it, such as waveglass"),
+                        "simulated": { "type": "boolean", "description": "It comes from a simulator" },
+                        "at": { "type": "integer", "minimum": 0, "description":
+                            "When it was seen, in seconds; left out when nobody knows, as in a replay" },
+                        "clock_error": { "type": "integer", "minimum": 0, "description":
+                            "By how many seconds that clock may be wrong" },
+                        "vendor": text("The maker of the device, if known"),
+                        "model": text("Its model, if known"),
+                    },
+                })
+            };
+            object(
+                &["radio", "network", "window"],
+                json!({
+                    "radio": sighting("What a radio receiver saw"),
+                    "network": sighting("What a scan saw"),
+                    "window": { "type": "integer", "minimum": 0, "description":
+                        "The most seconds that may lie between the two" },
+                }),
+                json!({
+                    "radio": { "source": "waveglass", "simulated": true, "at": 1000, "clock_error": 1,
+                        "vendor": "acme", "model": "gate-9" },
+                    "network": { "source": "masscan", "simulated": true, "at": 1006, "clock_error": 1,
+                        "vendor": "acme", "model": "gate-9" },
+                    "window": 30,
+                }),
+            )
+        },
+        run: |desk, input| desk.correlate(read(input)?),
+    },
 ];
 
 fn text(about: &str) -> Value {
@@ -312,6 +355,47 @@ struct Compare {
 struct Ask {
     name: String,
     questions: Vec<Value>,
+}
+
+/// One side of a correlation. Which layer it is of follows from its place, so nobody can mistake it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sighting {
+    source: String,
+    simulated: bool,
+    at: Option<u64>,
+    clock_error: u64,
+    vendor: Option<String>,
+    model: Option<String>,
+}
+
+impl Sighting {
+    fn observed(self, layer: fn(TimeSpan, Provenance) -> Observation) -> Observation {
+        let time = TimeSpan {
+            observed_at: self.at,
+            received_at: Utc::now().timestamp().unsigned_abs(),
+            clock_error_s: self.clock_error,
+        };
+        let source = Provenance {
+            capability_id: self.source,
+            bridge_id: None,
+            frame_seq: None,
+            simulated: self.simulated,
+        };
+        let mut seen = layer(time, source);
+        // Two devices that nobody knows are not of one maker.
+        let known = |name: Option<String>| name.filter(|n| !n.trim().is_empty());
+        (seen.vendor, seen.model) = (known(self.vendor), known(self.model));
+        seen
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pair {
+    radio: Sighting,
+    network: Sighting,
+    window: u64,
 }
 
 /// The engagement as a reader sees it, with nothing but its state when it cannot be used.
@@ -482,6 +566,22 @@ impl Desk<'_> {
         Ok(json!({
             "opened": opened, "closed": closed, "unanswered": unanswered, "caveats": caveats,
             "groups": groups, "not_grouped": not_grouped,
+        }))
+    }
+
+    /// A join that a rule refuses is an error and not a low score.
+    fn correlate(&self, asked: Pair) -> Result<Value, String> {
+        let radio = asked.radio.observed(Observation::physical);
+        let network = asked.network.observed(Observation::network);
+        let found = correlate(&radio, &network, asked.window).map_err(|why| why.to_string())?;
+        if let Some(found) = &found {
+            found.audit(&self.audit, self.caller);
+        }
+        Ok(json!({
+            "joined": found.is_some(),
+            "confidence": found.as_ref().map_or(0, |f| f.confidence),
+            "most": VENDOR_TIME_CAP,
+            "basis": found.map_or(Vec::new(), |f| f.basis),
         }))
     }
 
@@ -1032,6 +1132,52 @@ mod tests {
         assert!(run(&cfg, "library", twice)
             .unwrap_err()
             .contains("disabled"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_radio_and_a_network_sighting_are_joined_weakly_or_refused() {
+        let dir = dir("correlate");
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let known = OPERATIONS.iter().find(|o| o.name == "correlate").unwrap();
+        let pair = (known.input)()["examples"][0].clone();
+        let log = || std::fs::read_to_string(&cfg.audit_log).unwrap_or_default();
+
+        let told = run(&cfg, "correlate", pair.clone()).unwrap();
+        // The cap of 25, less a fifth of it: 6 of the 30 seconds.
+        assert_eq!(
+            told,
+            json!({ "joined": true, "confidence": 20, "most": 25,
+                "basis": ["vendor=acme", "time_window", "model=gate-9"] })
+        );
+        assert_eq!(log().lines().count(), 1);
+        assert!(log().contains("correlate") && log().contains("gate-9"));
+
+        for (radio, network) in [("acme", "globex"), (" ", " ")] {
+            let mut other = pair.clone();
+            other["radio"]["vendor"] = json!(radio);
+            other["network"]["vendor"] = json!(network);
+            let told = run(&cfg, "correlate", other).unwrap();
+            assert_eq!(
+                told,
+                json!({ "joined": false, "confidence": 0, "most": 25, "basis": [] })
+            );
+        }
+        assert_eq!(log().lines().count(), 1, "nothing was joined");
+
+        let refused = |change: fn(&mut Value), why: &str| {
+            let mut asked = pair.clone();
+            change(&mut asked);
+            let said = run(&cfg, "correlate", asked).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        };
+        refused(|p| p["network"]["simulated"] = json!(false), "simulated");
+        refused(|p| p["radio"]["at"] = Value::Null, "no observed time");
+        refused(|p| p["window"] = json!(1), "clock error 2s exceeds");
+        refused(|p| p["radio"]["when"] = json!(1), "unknown field");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

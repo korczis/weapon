@@ -405,7 +405,8 @@ mod tests {
                 "weapon_engagement",
                 "weapon_events",
                 "weapon_compare",
-                "weapon_library"
+                "weapon_library",
+                "weapon_correlate"
             ]
         );
         assert_eq!(names, READS);

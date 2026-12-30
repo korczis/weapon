@@ -146,9 +146,8 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 ## Not built
 
-- A surface for joining a radio observation with a network one. The function exists in
-  [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
-  calls it.
+- A way for a neighbour to pass a radio observation in. `weapon correlate` judges a pair that a person or a
+  script wrote ([`correlation.rs`](../crates/weapon-core/src/correlation.rs)).
 - Typed boxes joined by wires in a visual editor, and the arsenal on HTTP, MCP and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.

@@ -17,6 +17,7 @@ en = '''
 - `POST /invoke` runs a capability, `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans the workspace again.
 - `POST /rhai/check` says where a script does not parse and `GET /rhai/functions` what it may call.
 - `POST /tools`, `POST /call` and `POST /library` reach the [joined servers](topic:mcp-federation) and libraries.
+- `POST /correlate` judges whether [a radio and a network sighting](topic:weak-evidence) may be of one device.
 - `GET /healthz` answers while the server runs, and `GET /summary` tells its modes and how many capabilities of each kind it found.
 - `POST /scan` plans or starts a scan inside the [engagement](topic:scoped-recon), which `POST /engagement` shows. `POST /jobs`, `POST /events`, `POST /records` and `POST /stop` list, follow, read and cancel jobs, and `POST /compare` says what changed between two.
 - `GET /editor` is the page of the [Rhai editor](topic:rhai-editor) and `GET /console` the [console](topic:scan-console). Both talk to `GET /live`, a WebSocket that also tells the events of a scan while it runs.
@@ -32,6 +33,7 @@ cs = '''
 - `POST /invoke` spustí schopnost, `POST /rhai` [pipeline](topic:rhai-pipelines), `POST /discover` provede zjišťování znovu.
 - `POST /rhai/check` řekne, kde se skript nedá přečíst, a `GET /rhai/functions`, co smí volat.
 - `POST /tools`, `POST /call` a `POST /library` sahají na [připojené servery](topic:mcp-federation) a knihovny.
+- `POST /correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `GET /healthz` odpovídá, dokud server běží, a `GET /summary` řekne, jaké má režimy a kolik schopností kterého druhu našel.
 - `POST /scan` naplánuje nebo spustí sken v [rozsahu zakázky](topic:scoped-recon), který ukáže `POST /engagement`. `POST /jobs`, `POST /events`, `POST /records` a `POST /stop` úlohy vypíšou, sledují, přečtou a zruší a `POST /compare` řekne, co se mezi dvěma změnilo.
 - `GET /editor` je stránka [editoru Rhai](topic:rhai-editor) a `GET /console` je [konzole](topic:scan-console). Obě mluví s `GET /live`, WebSocketem, který také sděluje události skenu za běhu.

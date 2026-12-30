@@ -381,7 +381,7 @@ title = { en = "How each part works, and where it ends", cs = "Jak jednotlivé �
 lead = { en = "Each paper names its sources, its limits and the code it describes. Most have a lab.", cs = "Každý výklad uvádí zdroje, meze a kód, který popisuje. Většina má laboratoř." }
 [[papers.groups]]
 title = { en = "Reach", cs = "Dosah" }
-tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
+tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "weak-evidence" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
 [[papers.groups]]
 title = { en = "Control", cs = "Kontrola" }
 tiles = [{ topic = "exec-gate" }, { topic = "audit-log" }, { topic = "bounded-automation" }, { topic = "proofs-and-measurements" }]
@@ -1008,6 +1008,7 @@ engagement = { cs = "Platná zakázka: co povoluje a do kdy, nebo proč žádná
 events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál", of = "d584ec40" }
 compare = { cs = "Co se mezi dvěma skeny otevřelo, zavřelo nebo zůstalo bez odpovědi a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)", of = "f6ccf071" }
 library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť", of = "3610f636" }
+correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
@@ -1027,6 +1028,15 @@ before = { en = "Earlier job", cs = "Dřívější úloha" }
 compare_after = { en = "Later job", cs = "Pozdější úloha" }
 name = { en = "Library", cs = "Knihovna" }
 questions = { en = "Questions", cs = "Otázky" }
+radio = { en = "Heard on the radio", cs = "Zachyceno v rádiu" }
+network = { en = "Seen on the network", cs = "Nalezeno v síti" }
+source = { en = "Who saw it", cs = "Kdo to viděl" }
+simulated = { en = "Simulated", cs = "Simulované" }
+at = { en = "Time in seconds", cs = "Čas ve vteřinách" }
+clock_error = { en = "Clock error", cs = "Chyba hodin" }
+vendor = { en = "Maker", cs = "Výrobce" }
+model = { same = "Model" }
+window = { en = "Window", cs = "Okno" }
 [labs.console.fields]
 remote = { en = "The server's name in the configuration", cs = "Jméno serveru v konfiguraci" }
 tool = { en = "The name of the tool, as `tools` tells it", cs = "Název nástroje, jak ho uvádí `tools`" }
@@ -1045,6 +1055,13 @@ before = { en = "The id of the earlier job", cs = "Id dřívější úlohy" }
 compare_after = { en = "The id of the later job", cs = "Id pozdější úlohy" }
 name = { en = "The library's name in the configuration", cs = "Jméno knihovny v konfiguraci" }
 questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSON" }
+source = { en = "Such as waveglass or masscan", cs = "Třeba waveglass nebo masscan" }
+simulated = { en = "It comes from a simulator", cs = "Pochází ze simulátoru" }
+at = { en = "Leave it out when nobody knows, as in a replay", cs = "Vynechte, když ho nikdo nezná, třeba u přehrané nahrávky" }
+clock_error = { en = "By how many seconds that clock may be wrong", cs = "O kolik vteřin se ty hodiny mohou mýlit" }
+vendor = { en = "The maker of the device, if known", cs = "Výrobce zařízení, je-li známý" }
+model = { en = "The model of the device, if known", cs = "Model zařízení, je-li známý" }
+window = { en = "The most seconds that may lie between the two", cs = "Kolik vteřin mezi nimi smí nejvýš být" }
 
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
@@ -1129,6 +1146,25 @@ duplicate = { en = "duplicate", cs = "duplicita" }
 rate_limited = { en = "over the rate", cs = "nad limit četnosti" }
 ignored = { en = "another event", cs = "jiná událost" }
 invalid = { en = "not JSON", cs = "není JSON" }
+
+[labs.correlate]
+title = { en = "Are these two one device?", cs = "Jde o jedno zařízení?" }
+radio_vendor = { en = "Maker heard on the radio", cs = "Výrobce zachycený v rádiu" }
+network_vendor = { en = "Maker seen on the network", cs = "Výrobce nalezený v síti" }
+radio_model = { en = "Model on the radio, or empty", cs = "Model v rádiu, nebo prázdné" }
+network_model = { en = "Model on the network, or empty", cs = "Model v síti, nebo prázdné" }
+gap = { en = "Seconds between the two", cs = "Vteřin mezi nimi" }
+window = { en = "Window, seconds", cs = "Okno, vteřin" }
+error = { en = "How wrong the clocks may be together, seconds", cs = "O kolik se hodiny dohromady mohou mýlit, vteřin" }
+replay = { en = "The radio sighting is a replay without a time", cs = "Pozorování z rádia je přehraná nahrávka bez času" }
+mixed = { en = "One of them is simulated, the other real", cs = "Jedno je simulované, druhé skutečné" }
+score = { en = "Joined, with a score of", cs = "Spojeno, skóre" }
+ceiling = { en = "However well they match, the score never passes", cs = "Ať se shodují sebevíc, skóre nikdy nepřekročí" }
+is_none = { en = "Nothing joins them: another maker, or too far apart in time.", cs = "Nic je nespojuje: jiný výrobce, nebo příliš velký časový odstup." }
+is_mixed = { en = "Refused: a rehearsal is not joined to the real world", cs = "Odmítnuto: zkouška se nespojuje se skutečností" }
+is_replay = { en = "Refused: nobody knows when it was heard", cs = "Odmítnuto: nikdo neví, kdy se ozvala" }
+is_clock = { en = "Refused: the clocks may be further wrong than the window is wide", cs = "Odmítnuto: hodiny se mohou mýlit o víc, než je šířka okna" }
+is_invalid = { en = "Refused: a number cannot be read", cs = "Odmítnuto: číslo nelze přečíst" }
 
 [labs.flow]
 title = { en = "Which machine reaches the second scanner?", cs = "Který stroj se dostane k druhému skeneru?" }

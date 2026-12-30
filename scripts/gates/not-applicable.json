@@ -6,7 +6,6 @@
     "audit-log.http",
     "audit-log.mcp",
     "audit-log.webmcp",
-    "correlation.webmcp",
     "discovery.webmcp",
     "exec-gate.command",
     "exec-gate.webmcp",

@@ -340,6 +340,22 @@ cargo rustc --release --manifest-path external/waveglass/native/survey/Cargo.tom
     --lib --crate-type cdylib --target wasm32-unknown-unknown
 ```
 
+## A radio sighting and a network one
+
+`weapon correlate` judges whether something heard on the radio and something seen by a scan may be one
+device. It takes both as JSON, asks nobody and sends nothing:
+
+```bash
+weapon correlate --window 30 \
+  '{"source":"waveglass","simulated":true,"at":1000,"clock_error":1,"vendor":"acme"}' \
+  '{"source":"masscan","simulated":true,"at":1006,"clock_error":1,"vendor":"acme"}'
+```
+
+The answer holds `joined`, `confidence`, the ceiling `most` (25 of 100) and `basis`. A simulated sighting
+beside a real one, a missing time and a clock error wider than the window are errors, not low scores.
+You write the sightings, for example from what a joined waveglass answered; weapon passes none in by
+itself. A join goes to the audit log and permits nothing.
+
 ## From a program, an agent or a script
 
 The operations are defined once, in `crates/weapon-core/src/operations.rs`. HTTP, MCP and
@@ -359,6 +375,7 @@ four pass the same checks.
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
 | What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
+| Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` |
 <!-- /derived -->
 
 ```bash
