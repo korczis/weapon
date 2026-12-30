@@ -7,12 +7,8 @@ use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 use weapon_core::request::{Exec, Invoke, Request, Script};
 
+use crate::live::REQUESTS;
 use crate::pages::PAGES;
-
-/// What a client may ask over `/live`; the answers stand in `live.rs`.
-const REQUESTS: [&str; 8] = [
-    "check", "run", "stop", "files", "open", "save", "follow", "unfollow",
-];
 
 pub fn document(version: &str) -> Value {
     let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
@@ -238,18 +234,12 @@ mod tests {
         written.map(route).collect()
     }
 
-    /// The requests the socket's source answers: the arms of the match on their kind.
     #[test]
     fn every_request_of_live_is_named() {
-        let source = include_str!("live.rs");
-        let arms = source.split("match kind {").nth(1).unwrap();
-        let arms = arms.split("other =>").next().unwrap();
-        let word = |line: &str| {
-            let word = line.strip_prefix("            \"")?.split('"').next()?;
-            Some(word.to_string())
-        };
-        let answered: BTreeSet<String> = arms.lines().filter_map(word).collect();
-        assert_eq!(answered, REQUESTS.map(String::from).into());
+        let text = include_str!("live.rs").split("\nuse ").next().unwrap();
+        for word in REQUESTS {
+            assert!(text.contains(&format!("//! | `{word}`")), "{word}");
+        }
         let doc = document("0.1.0");
         let live = &doc["paths"]["/live"]["get"];
         assert_eq!(live["x-requests"], json!(REQUESTS));
