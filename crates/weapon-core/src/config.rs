@@ -198,6 +198,9 @@ impl Default for RemoteMcp {
 pub struct Config {
     /// The folder whose scripts and recipes become tools.
     pub root: PathBuf,
+    /// The folder of the file this was read from; empty without one. It is not a setting.
+    #[serde(skip)]
+    pub base: PathBuf,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
@@ -237,6 +240,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             root: home_dir().join("dev"),
+            base: PathBuf::new(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             modules_dir: PathBuf::from("external"),
@@ -255,6 +259,35 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Read the relative paths of a file from its folder `base`, wherever weapon was started.
+    /// Read from the current folder, the same file would close the sources of a scanner here and
+    /// leave them open there. `modules_dir` and `rhai_dir` lie in `root` as before.
+    fn settle(&mut self, base: &Path) {
+        let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
+        let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
+        let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
+        for path in sources.chain(libraries).chain(own) {
+            if !path.as_os_str().is_empty() {
+                *path = base.join(expand_tilde(path));
+            }
+        }
+        for source in self.federation.iter().flat_map(|f| &f.sources) {
+            if !source.exists() {
+                tracing::warn!(source = %source.display(), "this folder of `sources` does not exist, so it closes nothing");
+            }
+        }
+        self.base = base.into();
+    }
+
+    /// Whether there is a folder to look in. Without it every list would be empty.
+    pub fn has_root(&self) -> Result<(), String> {
+        let missing = || {
+            let root = self.root.display();
+            format!("the root {root} is not a folder; name one with --root")
+        };
+        self.root.is_dir().then_some(()).ok_or_else(missing)
+    }
+
     /// Load configuration from an optional TOML file, then apply environment
     /// overrides. A named file that cannot be read, or holds an unknown key, is an error.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
@@ -262,7 +295,10 @@ impl Config {
             Some(p) => {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
-                toml::from_str(&text).map_err(|e| named(&e))?
+                let mut cfg: Config = toml::from_str(&text).map_err(|e| named(&e))?;
+                let whole = std::path::absolute(p)?;
+                cfg.settle(whole.parent().expect("a file lies in a folder"));
+                cfg
             }
             None => Config::default(),
         };
@@ -412,6 +448,42 @@ mod tests {
             let told = toml::from_str::<Config>(text).unwrap_err().to_string();
             assert!(told.contains("unknown field"), "{told}");
         }
+    }
+
+    #[test]
+    fn relative_paths_follow_the_file_and_not_the_current_folder() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let dir = std::env::temp_dir().join(format!("weapon-settle-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("scanner")).unwrap();
+        let file = dir.join("weapon.toml");
+        let text = "root = '.'\nengagement = 'letter.toml'\n\
+            [[federation]]\nname = 'm'\nurl = 'u'\nsources = ['scanner', 'gone', '/abs', '~/own']\n\
+            [[library]]\nname = 'l'\npath = 'l.wasm'\nsha256 = ''\n\
+            entry = 'ask'\nalloc = 'a'\nfree = 'f'\n";
+        std::fs::write(&file, text).unwrap();
+        let cfg = Config::load(Some(&file)).unwrap();
+        let sources = [
+            dir.join("scanner"),
+            dir.join("gone"),
+            "/abs".into(),
+            home_dir().join("own"),
+        ];
+        assert_eq!(cfg.federation[0].sources, sources);
+        assert_eq!(
+            (&cfg.engagement, &cfg.base),
+            (&dir.join("letter.toml"), &dir)
+        );
+        assert_eq!(cfg.audit_log, dir.join(".weapon/audit.jsonl"));
+        assert_eq!(cfg.libraries[0].path, dir.join("l.wasm"));
+        assert!(cfg.has_root().is_ok());
+        // An empty setting stays empty, and without a file nothing moves.
+        std::fs::write(&file, "root = 'gone'").unwrap();
+        let cfg = Config::load(Some(&file)).unwrap();
+        assert_eq!(cfg.engagement, PathBuf::new());
+        assert!(cfg.has_root().unwrap_err().contains("--root"));
+        let cfg = Config::load(None).unwrap();
+        assert_eq!(cfg.audit_log, PathBuf::from(".weapon/audit.jsonl"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -354,6 +354,15 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
     })
 }
 
+/// The names a configuration holds, for one who asked for another.
+pub(crate) fn known<'a>(names: impl Iterator<Item = &'a String>) -> String {
+    let names: Vec<&str> = names.map(String::as_str).collect();
+    match names.is_empty() {
+        true => "the configuration, named with --config or WEAPON_CONFIG, has none".into(),
+        false => format!("the configuration has {}", names.join(", ")),
+    }
+}
+
 /// The structured content of a tool result, else its text, parsed when it is JSON.
 fn content(result: &Value) -> Value {
     if let Some(value) = result.get("structuredContent") {
@@ -420,7 +429,10 @@ impl Hub {
         self.open.retain(|_, remote| !remote.lost);
         if !self.open.contains_key(name) {
             let endpoint = self.endpoints.iter().find(|e| e.name == name);
-            let endpoint = endpoint.ok_or_else(|| format!("no federated server `{name}`"))?;
+            let endpoint = endpoint.ok_or_else(|| {
+                let names = known(self.endpoints.iter().map(|e| &e.name));
+                format!("no federated server `{name}`; {names} in `[[federation]]`")
+            })?;
             let remote = Remote::connect(endpoint)?;
             self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);

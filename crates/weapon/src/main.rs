@@ -144,6 +144,7 @@ fn react(
     let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
     let started = Instant::now();
     let Some(job) = job else {
+        eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
         loop {
             let step = watch.step(&mut *hub.borrow_mut());
@@ -165,6 +166,11 @@ fn react(
         }
     })
     .map_err(anyhow::Error::msg)
+}
+
+/// A script, or an error that names it.
+fn script(file: &std::path::Path) -> anyhow::Result<String> {
+    std::fs::read_to_string(file).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))
 }
 
 /// `Value` also converts from any text, so clap has to be told to parse it.
@@ -209,6 +215,16 @@ async fn main() -> anyhow::Result<()> {
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
+    match (cfg.has_root(), &cli.command) {
+        (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
+            anyhow::bail!(why)
+        }
+        (Err(why), Command::Rhai { check: false, .. } | Command::Serve | Command::Mcp) => {
+            tracing::warn!("{why}")
+        }
+        _ => {}
+    }
+
     match cli.command {
         Command::Discover => {
             let reg = Registry::discover(&cfg);
@@ -245,7 +261,7 @@ async fn main() -> anyhow::Result<()> {
             }
         }
         Command::Rhai { file, check } => {
-            let script = std::fs::read_to_string(&file)?;
+            let script = script(&file)?;
             if check {
                 let fault = weapon_core::rhai_engine::check(&script);
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
@@ -282,7 +298,7 @@ async fn main() -> anyhow::Result<()> {
             remote,
             live,
         } => {
-            let script = std::fs::read_to_string(&script)?;
+            let script = self::script(&script)?;
             let remote = match &remote {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
@@ -290,7 +306,10 @@ async fn main() -> anyhow::Result<()> {
             tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
         }
         Command::Serve => {
-            let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
+            let listener = tokio::net::TcpListener::bind(&cfg.bind).await;
+            let listener = listener.map_err(|e| {
+                anyhow::anyhow!("{}: {e}; WEAPON_BIND names another address", cfg.bind)
+            })?;
             http::serve_on(cfg, listener, std::future::pending::<()>()).await?;
         }
         Command::Mcp => {
