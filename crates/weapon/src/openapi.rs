@@ -48,7 +48,7 @@ pub fn document(version: &str) -> Value {
                 "get": {
                     "summary": "List capabilities (introspect mode)",
                     "parameters": [
-                        { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "substring over id/name/description" },
+                        { "name": "query", "in": "query", "schema": { "type": "string" }, "example": "test", "description": "substring over id/name/description" },
                         { "name": "kind", "in": "query", "schema": { "type": "string", "enum": kinds } },
                         { "name": "tag", "in": "query", "schema": { "type": "string" } }
                     ],
@@ -58,28 +58,28 @@ pub fn document(version: &str) -> Value {
             "/capabilities/{id}": {
                 "get": {
                     "summary": "Describe one capability (introspect mode)",
-                    "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
+                    "parameters": [ { "name": "id", "in": "path", "required": true, "example": "local-root-just-test", "schema": { "type": "string" } } ],
                     "responses": { "200": { "description": "capability" }, "403": { "description": "introspect mode is off" }, "404": { "description": "unknown id" } }
                 }
             },
             "/invoke": {
                 "post": {
                     "summary": "Invoke a capability (orchestrate mode)",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema(), "example": { "id": "local-root-just-test" } } } },
                     "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
                 }
             },
             "/rhai": {
                 "post": {
                     "summary": "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema(), "example": { "script": "40 + 2" } } } },
                     "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
                 }
             },
             "/rhai/check": {
                 "post": {
                     "summary": "Say whether a Rhai script parses, without running it",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema(), "example": { "script": "40 + 2" } } } },
                     "responses": { "200": { "description": "ok and diagnostics with message, line and column" }, "400": { "description": "not understood; `error` says why" } }
                 }
             },
@@ -104,7 +104,7 @@ pub fn document(version: &str) -> Value {
                 "post": {
                     "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
                     "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": Exec::schema() } } },
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Exec::schema(), "example": { "command": "id" } } } },
                     "responses": { "200": { "description": "exec result" }, "400": { "description": "not understood; `error` says why" }, "403": { "description": "disabled or bad token" } }
                 }
             }
