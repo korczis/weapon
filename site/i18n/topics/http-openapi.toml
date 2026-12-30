@@ -41,12 +41,12 @@ title = { en = "What a status code says", cs = "Co říká stavový kód" }
 en = '''
 The status describes the call, not the program that was called. A recipe that fails still answers 200, and its failure is in the `exit` field of the body. A client that looks at the status alone will take a broken build for a success.
 
-An unknown identifier under `/capabilities/` gives 404, a missing or refused invocation 400, and a refused command 403. A request without the local token gets 401, and a web page of a foreign origin 403.
+An unknown identifier under `/capabilities/` gives 404, a missing or refused invocation 400, and a refused command 403. A body that is no JSON, a key the route does not know and an argument that is no text are refused with 400 before anything runs. With introspection off, every route that would show what there is answers 403. A refusal always says why in the field `error`. A request without the local token gets 401, and a web page of a foreign origin 403.
 '''
 cs = '''
 Stav popisuje volání, ne program, který se volal. Recept, který selže, odpoví také 200 a jeho neúspěch je v poli `exit` v těle odpovědi. Klient, který se dívá jen na stav, bude nepovedený překlad pokládat za úspěch.
 
-Neznámý identifikátor pod `/capabilities/` dá 404, chybějící nebo odmítnuté volání 400 a odmítnutý příkaz 403. Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
+Neznámý identifikátor pod `/capabilities/` dá 404, chybějící nebo odmítnuté volání 400 a odmítnutý příkaz 403. Tělo, které není JSON, klíč, který cesta nezná, i argument, který není text, se odmítnou se stavem 400 dřív, než se cokoli spustí. Při vypnuté introspekci odpoví 403 každá cesta, která by ukázala, co je k dispozici. Důvod odmítnutí je vždy v poli `error`. Požadavek bez místního tokenu dostane 401 a webová stránka cizího původu 403.
 '''
 [[sections]]
 id = "browser"

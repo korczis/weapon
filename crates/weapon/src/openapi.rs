@@ -5,7 +5,7 @@
 
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
-use weapon_core::request::{Invoke, Request};
+use weapon_core::request::{Exec, Invoke, Request, Script};
 
 pub fn document(version: &str) -> Value {
     let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
@@ -69,23 +69,15 @@ pub fn document(version: &str) -> Value {
             "/rhai": {
                 "post": {
                     "summary": "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["script"],
-                        "properties": { "script": { "type": "string" } }
-                    } } } },
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
                     "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
                 }
             },
             "/rhai/check": {
                 "post": {
                     "summary": "Say whether a Rhai script parses, without running it",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["script"],
-                        "properties": { "script": { "type": "string" } }
-                    } } } },
-                    "responses": { "200": { "description": "ok and diagnostics with message, line and column" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+                    "responses": { "200": { "description": "ok and diagnostics with message, line and column" }, "400": { "description": "not understood; `error` says why" } }
                 }
             },
             "/rhai/functions": {
@@ -118,12 +110,8 @@ pub fn document(version: &str) -> Value {
                 "post": {
                     "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
                     "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["command"],
-                        "properties": { "command": { "type": "string" } }
-                    } } } },
-                    "responses": { "200": { "description": "exec result" }, "403": { "description": "disabled or bad token" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Exec::schema() } } },
+                    "responses": { "200": { "description": "exec result" }, "400": { "description": "not understood; `error` says why" }, "403": { "description": "disabled or bad token" } }
                 }
             }
         }
@@ -133,7 +121,7 @@ pub fn document(version: &str) -> Value {
             "summary": o.about,
             "x-effect": o.effect,
             "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
-            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" }, "403": { "description": "introspect mode is off, for an operation that shows what there is" } }
         } });
     }
     // What the door asks of every route: `door.rs` refuses all but a read without the token.

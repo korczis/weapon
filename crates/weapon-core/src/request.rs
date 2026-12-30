@@ -45,6 +45,48 @@ impl Request for Invoke {
     }
 }
 
+/// A script to run or to check.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    pub script: String,
+}
+
+impl Request for Script {
+    fn schema() -> Value {
+        schema("script", json!({ "script": { "type": "string" } }))
+    }
+}
+
+/// A command for the shell.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Exec {
+    pub command: String,
+}
+
+impl Request for Exec {
+    fn schema() -> Value {
+        schema("command", json!({ "command": { "type": "string" } }))
+    }
+}
+
+/// An input that carries the exec token beside it, for a caller that has no header to put it in.
+pub fn with_token(mut schema: Value, about: &str) -> Value {
+    schema["properties"]["token"] = json!({ "type": "string", "description": about });
+    schema
+}
+
+/// The token, taken out of the input. One that is no text stays, and the reading refuses it.
+pub fn take_token(input: &mut Value) -> String {
+    let token = input.get("token").and_then(Value::as_str);
+    let token = token.unwrap_or_default().to_string();
+    if input.get("token").is_some_and(Value::is_string) {
+        input.as_object_mut().map(|o| o.remove("token"));
+    }
+    token
+}
+
 impl Invoke {
     /// The line of the log: the id and the arguments as they came, also when they cannot be read.
     /// Another key is left out, since it may hold anything; the refusal names it.
@@ -97,5 +139,20 @@ mod tests {
             assert!(missing.contains(schema["required"][0].as_str().unwrap()));
         }
         agrees::<Invoke>();
+        agrees::<Script>();
+        agrees::<Exec>();
+    }
+
+    #[test]
+    fn a_token_is_taken_out_of_an_input() {
+        let named = with_token(Exec::schema(), "t");
+        assert_eq!(named["properties"]["token"]["type"], "string");
+        let mut input = json!({ "command": "ls", "token": "t" });
+        assert_eq!(take_token(&mut input), "t");
+        assert_eq!(Exec::read(&input).unwrap().command, "ls");
+        assert_eq!(take_token(&mut input), "");
+        let mut wrong = json!({ "command": "ls", "token": 7 });
+        assert_eq!(take_token(&mut wrong), "");
+        assert!(Exec::read(&wrong).unwrap_err().contains("`token`"));
     }
 }
