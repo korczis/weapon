@@ -1,5 +1,7 @@
 //! The command line answers what MCP answers: the same capability, summary, functions and filters.
 
+mod common;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -158,5 +160,54 @@ fn with_introspection_off_only_the_modes_are_told() {
         log.contains("\"asked\":\"describe\"") && log.contains("refused"),
         "{log}"
     );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// One operation asked by the command, over HTTP, over MCP and in a script.
+fn everywhere(name: &str, dir: &Path, input: &Value, words: &[&str]) -> [Value; 4] {
+    let mut serve = Command::new(env!("CARGO_BIN_EXE_weapon"));
+    serve.arg("--config").arg(dir.join("weapon.toml"));
+    let server = common::serving({
+        serve.arg("--root").arg(dir).arg("serve");
+        serve
+    });
+    let ask = ureq::post(&format!("{}/{name}", server.url)).set("authorization", "Bearer local");
+    let script = dir.join("ask.rhai");
+    let asked = format!("to_json(operate(\"{name}\", parse_json(`{input}`)))");
+    std::fs::write(&script, asked).unwrap();
+    let said = cli(dir, &["rhai", script.to_str().unwrap()]);
+    [
+        cli(dir, &[&[name], words].concat()),
+        ask.send_json(input).unwrap().into_json().unwrap(),
+        mcp(dir, &format!("weapon_{name}"), input.clone()),
+        said,
+    ]
+}
+
+/// The command, HTTP, MCP and a script judge a pair of sightings alike, and a rule that refuses is an
+/// error.
+#[test]
+fn a_pair_of_sightings_is_judged_alike_on_every_surface() {
+    let dir = workspace("correlate", true);
+    let config = dir.join("weapon.toml");
+    let modes = std::fs::read_to_string(&config).unwrap();
+    let door = format!("bind = '{}'\nlocal_token = 'local'", common::ANY);
+    std::fs::write(&config, format!("{door}\n{modes}orchestrate = true\n")).unwrap();
+    let seen = |source: &str, at: u64, simulated: bool| json!({ "source": source, "simulated": simulated, "at": at, "clock_error": 1, "vendor": "acme" });
+    let (radio, network) = (seen("waveglass", 1000, true), seen("masscan", 1015, true));
+    let input = json!({ "radio": radio, "network": network, "window": 30 });
+    let words = [radio.to_string(), network.to_string()];
+    // Half of the cap without a model, less half of that for half of the window.
+    let wanted = json!({ "joined": true, "confidence": 6, "most": 25,
+        "basis": ["vendor=acme", "time_window"] });
+    for told in everywhere("correlate", &dir, &input, &[&words[0], &words[1]]) {
+        assert_eq!(told, wanted);
+    }
+
+    let real = seen("masscan", 1015, false).to_string();
+    let refused = weapon(&dir, &["correlate", &words[0], &real], "");
+    assert!(!refused.status.success());
+    let why = String::from_utf8(refused.stderr).unwrap();
+    assert!(why.contains("simulated"), "{why}");
     std::fs::remove_dir_all(dir).unwrap();
 }
