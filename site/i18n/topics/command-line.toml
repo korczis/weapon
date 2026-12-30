@@ -15,7 +15,7 @@ title = { en = "The commands", cs = "Příkazy" }
 en = '''
 - `discover` prints the whole [registry](topic:capability-contract) as JSON; `list` prints it as a table and filters it with `--query`.
 - `invoke` runs one capability and passes further arguments on to it.
-- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file.
+- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
@@ -31,7 +31,7 @@ The two filters differ: `list` searches identifiers, names and descriptions with
 cs = '''
 - `discover` vypíše celý [registr](topic:capability-contract) jako JSON, `list` ho vypíše jako tabulku a filtruje pomocí `--query`.
 - `invoke` spustí jednu schopnost a předá jí další argumenty.
-- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru.
+- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru. Její hodnota jde na standardní výstup, to, co vypisuje, na chybový.
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
@@ -50,12 +50,12 @@ title = { en = "Which setting wins", cs = "Které nastavení vyhraje" }
 formula = "defaults  ≺  TOML file  ≺  WEAPON_* variables  ≺  --root"
 [sections.text]
 en = '''
-Settings are applied in this order and each later source replaces the earlier one. A configuration file that does not exist is not an error: the defaults apply, and they are the closed ones. Two switches have only one direction in the environment: `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off, and `WEAPON_ELEVATED` does the same for capabilities [marked `high`](topic:capability-contract).
+Settings are applied in this order and each later source replaces the earlier one. A configuration file that you name has to exist, or weapon stops. When you name none, the defaults apply, and they are the closed ones. Two switches have only one direction in the environment: `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off, and `WEAPON_ELEVATED` does the same for capabilities [marked `high`](topic:capability-contract).
 
 The token for exec belongs in `WEAPON_EXEC_TOKEN`. The file accepts it as well, and the example file advises against it, since a tracked file is a poor place for a secret. The same holds for `WEAPON_LOCAL_TOKEN`; leave it unset and `serve` makes a new token at each start.
 '''
 cs = '''
-Nastavení se použijí v tomto pořadí a každý pozdější zdroj nahradí dřívější. Chybějící konfigurační soubor není chyba: platí výchozí hodnoty a ty jsou uzavřené. Dva přepínače mají v prostředí jen jeden směr: `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout, a `WEAPON_ELEVATED` totéž pro schopnosti [se stupněm `high`](topic:capability-contract).
+Nastavení se použijí v tomto pořadí a každý pozdější zdroj nahradí dřívější. Konfigurační soubor, který uvedete, musí existovat, jinak weapon skončí. Když žádný neuvedete, platí výchozí hodnoty a ty jsou uzavřené. Dva přepínače mají v prostředí jen jeden směr: `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout, a `WEAPON_ELEVATED` totéž pro schopnosti [se stupněm `high`](topic:capability-contract).
 
 Token pro exec patří do `WEAPON_EXEC_TOKEN`. Přijme ho i soubor, vzorová konfigurace to ale nedoporučuje, protože verzovaný soubor je pro tajemství špatné místo. Totéž platí pro `WEAPON_LOCAL_TOKEN`. Když ho nenastavíte, vytvoří si `serve` při každém startu nový token.
 '''
@@ -84,8 +84,8 @@ id = "limits"
 title = { en = "What the shell surface leaves out", cs = "Co shellové rozhraní vynechává" }
 [sections.text]
 en = '''
-`weapon invoke` starts the process directly. It writes its line to the [audit log](topic:audit-log) first and stops if it cannot, as the other two surfaces do. It also refuses a capability marked `high` outside elevated mode, and logs the refusal. Unlike them, it does not ask whether orchestration is on: whoever has the shell could start the recipe without weapon anyway.
+`weapon invoke` starts the process directly. It writes its line to the [audit log](topic:audit-log) first and stops if it cannot, as the other two surfaces do. It also refuses a capability marked `high` outside elevated mode, and it refuses everything while orchestration is off. Each refusal is logged. What no surface can prevent stays: whoever has the shell can start the recipe without weapon.
 '''
 cs = '''
-`weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a když to nejde, skončí, stejně jako zbylá dvě rozhraní. Také odmítne schopnost se stupněm `high`, když není zapnutý režim `elevated`, a odmítnutí zapíše. Na rozdíl od nich se neptá, zda je zapnuté řízení schopností: kdo má shell, spustil by recept i bez weaponu.
+`weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a když to nejde, skončí, stejně jako zbylá dvě rozhraní. Také odmítne schopnost se stupněm `high`, když není zapnutý režim `elevated`, a s vypnutým řízením schopností odmítne všechno. Každé odmítnutí zapíše. Jednomu žádné rozhraní nezabrání: kdo má shell, spustí recept i bez weaponu.
 '''

@@ -93,6 +93,8 @@ weapon --root ~/dev serve             # HTTP + Swagger UI at /swagger
 weapon --root ~/dev mcp               # MCP over stdio
 ```
 
+The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
+
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
@@ -167,11 +169,16 @@ A script gets these functions and no others:
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
 | `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library |
-| `log(message)` | Write a line to the audit log |
+| `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
 
-The examples in `examples/pipelines/` are the editor's own. `node scripts/editor-build.mjs` derives
+What a script prints goes to standard error while it runs, and its value to standard output. Over HTTP
+and MCP the answer holds both, as `printed` and `result`, and a printed text beyond 1 MiB is left out and
+counted. A saved script that is called by its id answers the same, takes no arguments and gets no shell.
+
+The examples in `examples/pipelines/` are the editor's own, and each runs in
+`crates/weapon/tests/examples.rs`. `plan-scan.rhai`, `follow-scan.rhai` and `compare-scans.rhai` ask a scanner. `node scripts/editor-build.mjs` derives
 the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 
 ## Website
@@ -245,6 +252,10 @@ capabilities that `weapon invoke` can run, except those of a server whose folder
 they are listed and not run.
 
 ## Quality bar (enforced from day one)
+
+`just verify` runs every gate below except the benchmarks. It needs, beside the pinned Rust: just 1.36, Majordomus,
+`cargo install cargo-llvm-cov`, Lean through [elan](https://github.com/leanprover/elan) (`lean/lean-toolchain` pins it),
+Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for the browser tests. The site build fetches the Zola that `.zola-version` pins.
 
 - **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
