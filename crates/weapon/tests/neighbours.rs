@@ -10,6 +10,7 @@ use std::io::Write;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -22,7 +23,7 @@ use weapon_core::reactor::Event;
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
-use common::{start, Neighbour};
+use common::{cutting, start, Cut, Neighbour};
 
 /// How weapon asks masscan: the table a user copies.
 fn tools() -> ScanTools {
@@ -115,6 +116,58 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     assert_eq!(end["state"], "succeeded", "{end}");
     assert_eq!(end["progress"]["sent"], 36, "12 addresses, 3 ports: {end}");
     assert_eq!(server.audit().matches("remote.emit").count(), 1);
+}
+
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn a_scan_whose_answer_is_lost_is_found_and_never_started_twice() {
+    for cut in [Cut::After, Cut::Before] {
+        let (mut server, mut direct) = masscan();
+        let own = server.url.clone();
+        // The name of the start tool stands in the call that is lost, and in no other request.
+        let (url, lost) = cutting(&own, "\"name\":\"masscan_scan_start\"", cut);
+        server.url = url;
+        let mut hub = server.hub(RemoteMcp {
+            name: "masscan".into(),
+            allow: vec!["masscan_scan_start".into()],
+            scan: Some(tools()),
+            ..RemoteMcp::default()
+        });
+        let asked = action("192.0.2.0/28");
+        let permit = engagement().permit(asked, Utc::now()).unwrap();
+        let key = permit.key().to_string();
+        let out = hub.scan("masscan", permit);
+        assert_eq!(lost.load(Ordering::SeqCst), 1, "a start is sent once");
+        let list = direct.call("masscan", "masscan_jobs_list", &json!({}));
+        let jobs = list.unwrap()["jobs"].as_array().unwrap().clone();
+        assert_eq!(server.audit().matches("\"remote.emit\"").count(), 1);
+        if cut == Cut::Before {
+            let why = out.unwrap_err();
+            assert!(
+                why.contains("no such job yet") && why.contains(&key),
+                "{why}"
+            );
+            assert!(jobs.is_empty(), "{jobs:?}");
+            continue;
+        }
+        let job = out.unwrap();
+        assert_eq!((jobs.len(), &jobs[0]["id"]), (1, &job["id"]));
+        assert_eq!(
+            (&job["label"], &job["plan"]["transmits"]),
+            (&json!(key), &json!(false))
+        );
+        assert!(server.audit().contains("remote.emit.found"));
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            let asked = json!({ "job": job["id"] });
+            let now = direct.call("masscan", "masscan_jobs_get", &asked).unwrap();
+            if now["state"] == "succeeded" {
+                break;
+            }
+            assert!(Instant::now() < end, "{now}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
 }
 
 #[test]

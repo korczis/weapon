@@ -1,6 +1,6 @@
 //! The in-memory capability registry and the invocation entry point.
 
-use crate::capability::{execute, Capability, CapabilityKind, Danger, InvokeResult};
+use crate::capability::{execute, Capability, CapabilityKind, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::discovery;
 
@@ -43,7 +43,6 @@ impl Registry {
     /// MCP endpoints as informational capabilities.
     pub fn discover(cfg: &Config) -> Self {
         let mut caps = discovery::discover(cfg);
-        crate::federation::close_sources(&cfg.federation, &mut caps);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
         let hidden = cfg.secrets();
         Self { caps, hidden }
@@ -107,13 +106,18 @@ impl Registry {
     }
 
     /// Why this capability may not be invoked, if it may not: one marked `high` needs
-    /// `modes.elevated`. An unknown id is no refusal; invoking it fails.
+    /// `modes.elevated`, and one that `sources` closed runs only through its server. An unknown id
+    /// is no refusal; invoking it fails.
     pub fn permitted(&self, modes: &Modes, id: &str) -> Result<(), String> {
-        match self.get(id) {
-            Some(cap) if cap.danger == Danger::High && !modes.elevated => Err(format!(
-                "capability `{id}` is marked high danger and needs elevated mode (modes.elevated)"
+        let Some(cap) = self.get(id) else {
+            return Ok(());
+        };
+        modes.permit(id, cap.danger)?;
+        match cap.tags.iter().any(|t| t == "federated") {
+            true => Err(format!(
+                "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
             )),
-            _ => Ok(()),
+            false => Ok(()),
         }
     }
 
@@ -138,6 +142,7 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability::Danger;
     use crate::capability::Invocation;
     use std::path::PathBuf;
 

@@ -33,7 +33,9 @@ What a tool does decides who may call it.
 | `change` | `openWorldHint` is false | when the tool stands in `allow` |
 | `emit` | anything else, silence included | only as a scan, see below |
 
-`effects` speaks for a server that is silent. Against a server that is not, it can only raise.
+`effects` speaks for a server that is silent. Against a server that is not, it can only raise. A tool
+with the name that some scanner has as its `start` is always `emit`, on every configured server,
+whatever that server or `effects` says.
 
 The tools that weapon reads a scanner with, named in `[federation.scan.events]`, its `jobs` and
 `[federation.scan.records]`, must have the effect `read`. `allow` does not help one that has not.
@@ -43,24 +45,31 @@ The tools that weapon reads a scanner with, named in `[federation.scan.events]`,
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
 [`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`.
 
-- `plan`, `start`, `cancel`: the names of the tools. weapon calls the last two only when they stand in
-  `allow`.
+- `plan`, `start`, `cancel`: the names of the tools. weapon scans only when `start` stands in `allow`, and
+  `weapon stop` works only when `cancel` does. A job that is not what was planned is cancelled without
+  asking.
 - `sources` (in `[[federation]]` itself): folders with the scanner's own programs. weapon lists what
-  it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
+  it finds there and does not run it, so `invoke` does not start the scanner past the engagement. A
+  relative path starts at the folder of the configuration file, and a folder that is not there is an
+  error. Name every copy of the scanner under `root`: only a copy with the same id is closed with
+  the one you named. A script of yours that starts the scanner is not closed.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
-  other parts of a scan. A tool that starts scans without taking a duration and a key is refused. Of
-  the other parts, one the tool does not take is left out, and the plan has to match without it. An
-  offline scan is refused when the tool does not take `offline`.
+  other parts of a scan. The tool that starts scans has to take the targets,
+  the ports, the rate, a duration and a key, the exclusions when there are any, and `offline` for an
+  offline scan; otherwise nothing starts. `label` is optional: it takes the key once more, for a
+  scanner that shows it in its list of jobs.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer. Its
   `kinds`, `state`, `reason`, `partial` and `progress` say what a page shows of an event; each may be
   left out, and the page then leaves that part out.
-- `[federation.scan.events.jobs]`: which tool lists the jobs, and which states mean that one is
-  open. `weapon jobs` and `weapon stop` need it, and `weapon react` to follow every job; without it,
-  `--job` names one.
+- `[federation.scan.events.jobs]`: which tool lists the jobs, which states mean that one is
+  open, and where a job tells its `label`. `weapon jobs` and `weapon stop` need it, and
+  `weapon react` to follow every job; without it, `--job` names one. `weapon scan` needs it to find a
+  job whose answer was lost.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
-  address, port and banner, which statuses mean open and closed, and which services send a text that
-  stays the same (`steady`), and the protocols that say only that a host is up and so link no hosts
-  (`presence`). A table that lacks one of these is refused, and the error names it. `weapon compare`, `weapon records` and every follow need it.
+  address, port and banner. It also names the statuses that mean open and closed, the services that
+  send a text that stays the same (`steady`), and the protocols that say only that a host is up and
+  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it.
+  `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 
@@ -80,10 +89,16 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
    `offline` the plan has to say that it transmits nothing.
 3. The intent is written to the audit log. If that fails, nothing starts.
-4. The scan starts, once. A start whose answer is lost is not sent again: the error names the
-   run's key.
-5. The job is compared with the plan. When a job differs, weapon asks the scanner to cancel it
-   and reports whether that worked.
+4. The scan starts, once. When the answer is lost, is an error or names no job, the start is not sent
+   again. weapon looks for the job by its label: once when the tool itself answered with an error,
+   otherwise up to three times. After 10 seconds it asks nothing more; a question under way may take
+   `timeout_seconds`.
+   When it finds none, the error names the run's key, which masscan shows as the job's label. After a
+   lost answer the scan may still start.
+5. The job, answered or found, is compared with the plan. A job of the list is read with `id` of
+   `[federation.scan.events.jobs]` and with `job_plan` of the scanner. When a job differs, weapon asks
+   the scanner to cancel it and reports what the scanner answered. It does not wait for the job to
+   end. More than one job with the key is an error that names them all.
 
 `"offline": true` in the action does everything except transmit.
 

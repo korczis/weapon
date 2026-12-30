@@ -462,6 +462,7 @@ mod tests {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
         cfg.exec_token = "t".into();
+        cfg.root = std::env::temp_dir();
         let out = run_script(&cfg, echo_registry(), audit(), r#"sh("printf ok")"#, "test").unwrap();
         assert!(out.contains("ok"));
     }

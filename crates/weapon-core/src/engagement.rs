@@ -131,7 +131,7 @@ fn nonce() -> String {
 impl Engagement {
     pub fn load(path: &Path) -> Result<Self, String> {
         if path.as_os_str().is_empty() {
-            return Err("no engagement is configured, so nothing may be sent".into());
+            return Err("no engagement is configured, so nothing may be sent; copy engagement.example.toml, write what was agreed, and name the file as `engagement` in the configuration".into());
         }
         let named = |e: String| format!("engagement {}: {e}", path.display());
         let text = std::fs::read_to_string(path).map_err(|e| named(e.to_string()))?;
