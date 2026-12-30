@@ -1,0 +1,39 @@
+{
+  "about": "Cases that the Lean models (lean/Check.lean) and the Rust code (unit tests of correlation.rs, guard.rs and door.rs, and crates/weapon-core/tests/proof_cases.rs) must answer alike.",
+  "score": [
+    { "in": { "gap": 0, "window": 300, "model": true }, "out": 25 },
+    { "in": { "gap": 0, "window": 300, "model": false }, "out": 12 },
+    { "in": { "gap": 100, "window": 300, "model": true }, "out": 17 },
+    { "in": { "gap": 299, "window": 300, "model": false }, "out": 1 },
+    { "in": { "gap": 300, "window": 300, "model": true }, "out": 0 },
+    { "in": { "gap": 0, "window": 0, "model": true }, "out": 25 },
+    { "in": { "gap": 2, "window": 0, "model": true }, "out": 0 }
+  ],
+  "exec": [
+    { "in": { "on": false, "token": "" }, "out": false },
+    { "in": { "on": false, "token": "secret" }, "out": false },
+    { "in": { "on": true, "token": "" }, "out": false },
+    { "in": { "on": true, "token": " " }, "out": true },
+    { "in": { "on": true, "token": "secret" }, "out": true }
+  ],
+  "guard": [
+    { "in": { "limit": 2, "window": 10, "every": 4, "count": 7 }, "out": [true, true, false, true, true, false, true] },
+    { "in": { "limit": 0, "window": 10, "every": 1, "count": 2 }, "out": [false, false] },
+    { "in": { "limit": 1, "window": 0, "every": 1, "count": 3 }, "out": [true, true, true] },
+    { "in": { "limit": 1, "window": 5, "every": 5, "count": 3 }, "out": [true, true, true] },
+    { "in": { "limit": 1, "window": 6, "every": 5, "count": 3 }, "out": [true, false, true] }
+  ],
+  "depth": [
+    { "in": { "most": 4, "depth": 0 }, "out": true },
+    { "in": { "most": 4, "depth": 4 }, "out": true },
+    { "in": { "most": 4, "depth": 5 }, "out": false }
+  ],
+  "door": [
+    { "in": { "host": "x", "loopback": false, "own": false, "listed": [] }, "out": true },
+    { "in": { "origin": "http://127.0.0.1:8787", "host": "127.0.0.1:8787", "loopback": true, "own": true, "listed": [] }, "out": true },
+    { "in": { "origin": "https://a.example", "host": "127.0.0.1:8787", "loopback": true, "own": false, "listed": ["https://a.example"] }, "out": true },
+    { "in": { "origin": "https://b.example", "host": "127.0.0.1:8787", "loopback": true, "own": false, "listed": ["https://a.example"] }, "out": false },
+    { "in": { "origin": "https://127.0.0.1:8787", "host": "127.0.0.1:8787", "loopback": true, "own": false, "listed": [] }, "out": false },
+    { "in": { "origin": "http://evil.example:8787", "host": "evil.example:8787", "loopback": false, "own": true, "listed": [] }, "out": false }
+  ]
+}

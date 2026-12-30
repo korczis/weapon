@@ -160,6 +160,19 @@ mod tests {
     use super::*;
     use crate::observation::{Provenance, TimeSpan};
 
+    /// lean/Check.lean puts the same cases to the model, so the cap is one number on both sides.
+    #[test]
+    fn the_score_is_the_one_of_its_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["score"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap();
+            let model = case["in"]["model"].as_bool().unwrap();
+            let told = score(1_000, 1_000 + of("gap"), of("window"), model);
+            assert_eq!(case["out"], told, "{case}");
+        }
+    }
+
     fn prov(cap: &str, simulated: bool) -> Provenance {
         Provenance {
             capability_id: cap.into(),
