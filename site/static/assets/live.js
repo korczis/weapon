@@ -5,6 +5,8 @@
 (function () {
   'use strict';
 
+  const { kept, keep } = window.weaponParts;
+
   function make(tag, props, ...children) {
     const { data, ...rest } = props;
     const el = Object.assign(document.createElement(tag), rest);
@@ -50,10 +52,10 @@
   function given() {
     const [, fresh] = /^#local=(\w+)$/.exec(location.hash) || [];
     if (fresh) {
-      sessionStorage.setItem('weapon-local', fresh);
+      keep('weapon-local', fresh);
       history.replaceState(null, '', location.pathname + location.search);
     }
-    return sessionStorage.getItem('weapon-local') || '';
+    return kept('weapon-local') || '';
   }
 
   const own = () => `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
@@ -122,7 +124,7 @@
       tell('off', words.offline);
       hear({ type: 'closed' });
     };
-    local.addEventListener('change', () => { if (fixed) sessionStorage.setItem('weapon-local', local.value); });
+    local.addEventListener('change', () => { if (fixed) keep('weapon-local', local.value); });
     tell('off', words.offline);
     const wide = (el) => make('div', { className: 'min-w-48 flex-1' }, el);
     const el = make('div', { className: 'grid gap-3', data: { link: '' } },

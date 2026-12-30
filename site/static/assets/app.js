@@ -8,17 +8,17 @@
 
   const base = document.currentScript.src.replace(/app\.js.*$/, '');
   const root = document.documentElement;
-  const { isDark, stay } = window.weaponParts;
+  const { isDark, kept, keep, stay } = window.weaponParts;
 
   // The reader's choice is remembered; without one, the browser's language is offered.
   const language = () => ({
-    chosen: localStorage.getItem('language'),
+    chosen: kept('language'),
     offered(lang) {
       return !this.chosen && navigator.language.slice(0, 2) === lang;
     },
     choose(lang) {
       this.chosen = lang;
-      localStorage.setItem('language', lang);
+      keep('language', lang);
     },
     /** The other language opens at the same place: its filter, its settings, its section. */
     carry(link) {

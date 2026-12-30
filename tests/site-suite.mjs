@@ -22,6 +22,10 @@ export const LANGS = [
   { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
+/** What a browser does that lets no page store anything: even asking for the storage throws. */
+export const NO_STORAGE = () => ['localStorage', 'sessionStorage'].forEach((name) => Object.defineProperty(window, name, {
+  get() { throw new DOMException(`${name} is denied for this document`, 'SecurityError'); } }));
+
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
 export async function open(browser, options, env) {
   const context = await browser.newContext(options);
@@ -1902,6 +1906,44 @@ async function crawl(browser, l, env) {
   return seen.size;
 }
 
+/** The site in a browser that stores nothing: a page of each kind and every lab open without an error,
+    the look follows the system, and what the reader chooses holds on the page. */
+async function unstored(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce', colorScheme: l.lang === 'cs' ? 'dark' : 'light' }, env);
+  const { page } = view;
+  await page.addInitScript(NO_STORAGE);
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const system = l.lang === 'cs';
+  await view.visit(`${l.prefix}topics/`);
+  const labs = await page.$$eval('[data-has-lab]', (all) => all.map((a) => a.href));
+  const kinds = new Map();
+  for (const url of await page.evaluate(async () => [...(await (await fetch(document.querySelector('link[rel=canonical]').href.replace(/(cs\/)?topics\/$/, 'sitemap.xml'))).text()).matchAll(/<loc>([^<]+)/g)].map((one) => one[1]))) {
+    const path = url.slice(env.base.length);
+    if (path.startsWith('cs/') === (l.lang === 'cs')) {
+      const [kind, ...rest] = path.slice(l.prefix.length).split('/').filter(Boolean);
+      kinds.set(`${kind} ${rest.length}`, path);
+    }
+  }
+  assert.ok(kinds.size > 10, `only ${kinds.size} kinds of pages`);
+  for (const path of [...kinds.values(), ...new Set(labs.map((url) => url.slice(env.base.length)))]) {
+    await view.visit(path);
+    assert.equal(await dark(), system, `${path}: not the look of the system`);
+    // Alpine has started every part of it.
+    assert.equal(await page.locator('[x-cloak]').count(), 0, path);
+    await page.locator('#lab').scrollIntoViewIfNeeded({ timeout: 200 }).catch(() => {});
+  }
+  // The other language is offered, and the reader's choice leads there.
+  await view.visit(l.otherPrefix);
+  const offer = page.locator('[data-offer]');
+  await shown(offer);
+  await page.locator('[data-theme-toggle]').click();
+  assert.equal(await dark(), !system, 'the button of the look does nothing');
+  await offer.locator('a').click();
+  await page.waitForURL(env.base + l.prefix);
+  await gone(page.locator('[data-offer]'));
+  await view.close(`${l.lang} unstored`);
+}
+
 /** What only a small touch screen shows, and the switch of language. */
 async function phone(browser, l, env) {
   const view = await open(browser, { ...PHONE, locale: l.lang }, env);
@@ -2187,7 +2229,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

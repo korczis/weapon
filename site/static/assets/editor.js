@@ -12,7 +12,7 @@
   'use strict';
 
   const { make, field, link, given, own: server } = window.weaponLive;
-  const { load, gap: hole } = window.weaponParts;
+  const { load, gap: hole, kept: stored, keep: put } = window.weaponParts;
 
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';
@@ -73,13 +73,13 @@
     // An address may name one of the shipped examples, never a script of its own.
     const wanted = new URLSearchParams(location.search).get('example');
     const first = examples.find((e) => e.name === wanted);
-    const draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
+    const draft = JSON.parse(stored(DRAFT) || 'null');
 
     let hello = { functions: Object.keys(words.functions).map((n) => ({ name: n, signature: n })), capabilities: [], files: [] };
     let running = 0;
     let kept = ''; // the text as it was last filled in or saved
     let file = ''; // the script of the server the name stands for
-    const note = () => sessionStorage.setItem(DRAFT, JSON.stringify({ script: text(), kept, file, name: name.value, wanted }));
+    const note = () => put(DRAFT, JSON.stringify({ script: text(), kept, file, name: name.value, wanted }));
 
     function show(kind, text) {
       state.dataset.state = kind;

@@ -14,7 +14,7 @@
   'use strict';
 
   const { field, given, own, pause } = window.weaponLive;
-  const { load } = window.weaponParts;
+  const { load, kept: stored, keep: put } = window.weaponParts;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
@@ -150,8 +150,8 @@
    * another scanner and a reload bring it back. Only a plan does not outlive them.
    */
   const drafts = {
-    read: (name) => JSON.parse(sessionStorage.getItem(`weapon-form:${name}`) || '{}'),
-    write: (name, values) => sessionStorage.setItem(`weapon-form:${name}`, JSON.stringify(values)),
+    read: (name) => JSON.parse(stored(`weapon-form:${name}`) || '{}'),
+    write: (name, values) => put(`weapon-form:${name}`, JSON.stringify(values)),
   };
   /** What stands in a control, before anybody reads a value out of it. */
   const raw = (el) => (el.type === 'checkbox' ? el.checked : el.value);

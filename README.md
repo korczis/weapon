@@ -168,7 +168,7 @@ that sends nothing.
   see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the
   records of an old one, and asks before it stops one. When the connection drops, it goes on where it was;
   when the scanner does not answer for a few seconds, it says so. What you typed stays in the tab, also
-  in the other language.
+  in the other language; in a browser that lets no page store anything, only until you leave the page.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool

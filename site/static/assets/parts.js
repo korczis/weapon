@@ -12,18 +12,41 @@
   const root = document.documentElement;
   const isDark = () => root.classList.contains('dark');
 
+  /* ---- What a page remembers ---- */
+
+  /** What the reader chose for every visit. Everything else is of this tab. */
+  const CHOICES = ['color-theme', 'language'];
+  const room = (name) => (CHOICES.includes(name) ? localStorage : sessionStorage);
+  /** What the browser did not take: it may let no page store anything, or have no room left. */
+  const held = new Map();
+  /** What was kept under a name, otherwise null. */
+  function kept(name) {
+    if (held.has(name)) return held.get(name);
+    try {
+      return room(name).getItem(name);
+    } catch {
+      return null;
+    }
+  }
+  /** Keeps a text, at least as long as the page stands. */
+  function keep(name, value) {
+    try {
+      room(name).setItem(name, value);
+      held.delete(name);
+    } catch {
+      held.set(name, value);
+    }
+  }
+
   /* ---- Light and dark: as the reader chose, otherwise as the system has it. ---- */
 
-  let chosen = null;
-  try {
-    chosen = localStorage.getItem('color-theme');
-  } catch { }
+  const chosen = kept('color-theme');
   root.classList.toggle('dark', chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   // The button is templates/partials/theme-button.html on every page.
   document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-theme-toggle]')) return;
     root.classList.toggle('dark');
-    localStorage.setItem('color-theme', isDark() ? 'dark' : 'light');
+    keep('color-theme', isDark() ? 'dark' : 'light');
     dispatchEvent(new Event('theme'));
   });
 
@@ -229,5 +252,5 @@
     },
   });
 
-  window.weaponParts = { isDark, load, gap, stay, graph };
+  window.weaponParts = { isDark, kept, keep, load, gap, stay, graph };
 })();

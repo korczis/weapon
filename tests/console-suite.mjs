@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { accessible, launch, open as browse, overflow, PHONE, WAIT } from './site-suite.mjs';
+import { accessible, launch, open as browse, overflow, PHONE, NO_STORAGE, WAIT } from './site-suite.mjs';
 import { banner, log, open, progress, scanner } from './scanner.mjs';
 import { grant, joined, library, run, weapon } from './weapon-server.mjs';
 
@@ -1539,6 +1539,14 @@ async function strange(r, l, { scan, server }) {
   assert.equal(await it('engagement').locator('[data-fact=expires]').textContent(), 'at dusk');
   await said('jobs', 'done', w.jobs_more.split('{')[0]);
   assert.match(await it('before').locator('option').nth(1).textContent(), /dreaming/);
+  // When a job was made is told as a time, with its year when that is another one, or as it came.
+  const bygone = Date.UTC(2019, 4, 6, 10);
+  await answers('jobs', { jobs: ['some day', bygone].map((created, i) => ({ id: `k${i}`, state: 'succeeded', open: false, created, ranges: '192.0.2.7' })) });
+  await act('refresh').click();
+  await it('before').locator('option', { hasText: 'k1' }).waitFor({ state: 'attached' });
+  const labels = await it('before').locator('option').allTextContents();
+  assert.ok(labels.some((text) => text.startsWith('some day · ')), `${labels}`);
+  assert.ok(labels.some((text) => text.includes('2019') && /12:00:00/.test(text) && text.endsWith('k1')), `${labels}`);
 
   // A form without words or an example, and one that asks for nothing at all.
   await it('tab', 'operations').click();
@@ -1869,8 +1877,97 @@ async function uncoloured(r, l, { server }) {
   }
 }
 
+/** The connection breaks while a script is written and a scan is followed: the page says so, tries again
+    after a pause that grows, and goes on by itself once the server is back. */
+async function broken(r, l, { scan, server }) {
+  const { page, it, act, said } = r;
+  let down = false;
+  let line;
+  await page.routeWebSocket(/\/live$/, (route) => {
+    line = route;
+    if (down) route.close();
+    else route.connectToServer();
+  });
+  const away = async (w, off) => {
+    down = true;
+    await line.close();
+    for (const n of [1, 2]) await said('link', 'error', w.connection.lost.replace('{n}', n));
+    await off();
+    down = false;
+    await said('link', 'on');
+    // It stood again, so the next pause is the shortest.
+    await line.close();
+    await said('link', 'error', w.connection.lost.replace('{n}', 1));
+    await said('link', 'on');
+  };
+  await r.visitOwn(`${server.url}editor?lang=${l.lang}#local=${LOCAL}`);
+  await said('link', 'on');
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('6 * 7');
+  await away(await r.words(), async () => assert.ok(await act('run').isDisabled(), 'run without a server'));
+  assert.equal(await page.locator('.cm-line').textContent(), '6 * 7');
+  await act('run').click();
+  await page.locator('[data-line=result]', { hasText: '= 42' }).waitFor({ timeout: WAIT });
+
+  const job = scan.add({}, [open('192.0.2.7', 80)]);
+  const w = await r.go(server, `&remote=masscan&job=${job.view.id}`);
+  await found(r, 1);
+  await away(w, async () => { scan.tell(job, [open('192.0.2.7', 81)]); });
+  await found(r, 2);
+  scan.end(job);
+  await said('follow', 'over', w.over);
+}
+
+/** A browser that lets no page store anything: /editor and /console work, and what is typed stays
+    as long as the page does. */
+async function unkept(r, l, { server }) {
+  const { page, it, act, said } = r;
+  await page.addInitScript(NO_STORAGE);
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+  for (const colorScheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme });
+    await r.visitOwn(`${server.url}editor?lang=${l.lang}#local=${LOCAL}`);
+    assert.equal(await dark(), colorScheme === 'dark');
+    await said('link', 'on');
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('6 * 7');
+    await act('run').click();
+    await page.locator('[data-line=result]', { hasText: '= 42' }).waitFor({ timeout: WAIT });
+    await it('name').fill('unkept.rhai');
+    await act('save').click();
+    await page.locator('[data-line=log]', { hasText: 'unkept.rhai' }).waitFor({ timeout: WAIT });
+    await it('theme-toggle').click();
+    assert.equal(await dark(), colorScheme !== 'dark', 'the button of the look does nothing');
+
+    const w = await r.go(server);
+    assert.equal(await dark(), colorScheme === 'dark');
+    assert.equal(new URL(page.url()).hash, '', 'the token stands in the address');
+    await said('engagement', 'valid');
+    await r.set('ports', '443');
+    await act('plan').click();
+    await it('answer').locator('[data-fact=transmits]').first().waitFor({ timeout: WAIT });
+    // A form that is made anew has what was typed.
+    await it('remote').selectOption('away');
+    await it('remote').selectOption('masscan');
+    assert.equal(await it('new').locator('[data-field=ports]').inputValue(), '443');
+    await it('tab', 'operations').click();
+    await it('entry', 'tools').locator('summary').first().click();
+    await it('entry', 'tools').locator('form [type=submit]').click();
+    await it('entry', 'tools').locator('[data-entry]').first().waitFor({ timeout: WAIT });
+    // A token typed by hand is used, and one that is wrong is said to be.
+    await it('local').fill('of-an-earlier-start');
+    await it('local').press('Tab');
+    await said('token', 'stale', w.stale.replaceAll('`', ''));
+    await it('local').fill(LOCAL);
+    await it('local').press('Tab');
+    await page.locator('[data-said=token][data-kind=good]').waitFor({ state: 'attached', timeout: WAIT });
+  }
+}
+
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, broken, unkept, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();
