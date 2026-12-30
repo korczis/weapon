@@ -4,7 +4,7 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -54,8 +54,9 @@ impl Modes {
     }
 }
 
-/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
-/// the bound holds from the script's next step.
+/// When a script ends that does not end by itself, and how large a value of it may grow. Reading the
+/// script counts as well. A program or a call it waits for is not cut short: the bound holds from the
+/// script's next step.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScriptLimits {
@@ -63,14 +64,29 @@ pub struct ScriptLimits {
     pub seconds: NonZeroU64,
     /// The most steps it takes, as Rhai counts them.
     pub operations: NonZeroU64,
+    /// The same two for one handler of a reaction and one event.
+    pub reaction_seconds: NonZeroU64,
+    pub reaction_operations: NonZeroU64,
+    /// The most bytes of text in one value, with everything inside it.
+    pub text_bytes: NonZeroUsize,
+    /// The most entries of lists, and of maps, in one value, with everything inside it.
+    pub items: NonZeroUsize,
+    /// The most variables of the script, and of each function that runs, at a time.
+    pub variables: NonZeroUsize,
 }
 
 impl Default for ScriptLimits {
     fn default() -> Self {
         let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        let size = |n| NonZeroUsize::new(n).expect("a bound is not zero");
         Self {
             seconds: most(3600),
             operations: most(100_000_000),
+            reaction_seconds: most(120),
+            reaction_operations: most(1_000_000),
+            text_bytes: size(1 << 20),
+            items: size(100_000),
+            variables: size(64),
         }
     }
 }

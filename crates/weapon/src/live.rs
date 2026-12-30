@@ -44,7 +44,7 @@ use tokio::task::JoinError;
 use tokio::time::timeout;
 use weapon_core::config::RemoteMcp;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::rhai_engine::{check, Fault, FUNCTIONS};
+use weapon_core::rhai_engine::{Fault, FUNCTIONS};
 use weapon_core::scripts;
 use weapon_core::secret::{Known, Shown};
 
@@ -326,7 +326,7 @@ impl Session {
         let asked = serde_json::from_value(asked.into()).map_err(|e| e.to_string())?;
         match asked {
             Ask::Check(Check { script }) => {
-                let items: Vec<_> = check(&script).into_iter().collect();
+                let items = self.state.check(script).await;
                 Ok(json!({ "type": "diagnostics", "items": items }))
             }
             Ask::Run(locked) => {
@@ -407,6 +407,7 @@ impl Session {
 pub(crate) mod tests {
     use super::*;
     use futures_util::{SinkExt, StreamExt};
+    use std::sync::atomic::AtomicU64;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::tungstenite::Message as Frame;
     use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
@@ -414,9 +415,18 @@ pub(crate) mod tests {
 
     pub type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-    pub async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
-        let root = std::env::temp_dir().join(format!("weapon-live-{name}-{}", std::process::id()));
+    /// A folder of this server alone, also when two tests give one name.
+    fn place(name: &str) -> std::path::PathBuf {
+        static SERVERS: AtomicU64 = AtomicU64::new(0);
+        let (own, nth) = (std::process::id(), SERVERS.fetch_add(1, Ordering::Relaxed));
+        let root = std::env::temp_dir().join(format!("weapon-live-{name}-{own}-{nth}"));
         let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    pub async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
+        let root = place(name);
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         std::fs::write(root.join("scripts/say.sh"), "echo \"said $1\"\n").unwrap();
         let mut cfg = Config {
@@ -484,8 +494,7 @@ pub(crate) mod tests {
 
     /// A server whose state is not as at every start.
     async fn altered(name: &str, change: impl Fn(&mut AppState)) -> (String, std::path::PathBuf) {
-        let root = std::env::temp_dir().join(format!("weapon-live-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
+        let root = place(name);
         let cfg = Config {
             root: root.clone(),
             audit_log: root.join("audit.jsonl"),
@@ -499,6 +508,29 @@ pub(crate) mod tests {
         let app = crate::http::router(state);
         tokio::spawn(async move { axum::serve(listener, app).await });
         (host, root)
+    }
+
+    /// A stranger may ask for the faults of a script. One frame held every request of the server: with
+    /// each `switch` in another the time doubled.
+    #[tokio::test]
+    async fn a_stranger_cannot_hold_the_server_with_a_script() {
+        let (host, root) = server("nested", |_| ()).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let begun = Instant::now();
+        let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
+        let said = ask(
+            &mut c,
+            json!({ "type": "check", "id": 1, "script": nested }),
+        )
+        .await;
+        assert_eq!(said["items"], json!([]));
+        assert!(
+            begun.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            begun.elapsed()
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// Whoever showed the token may be silent, but not leave what it asked for unread.

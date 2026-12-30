@@ -270,6 +270,17 @@ impl AppState {
         .map_err(message)
     }
 
+    /// The faults of a script. It asks for no token, so it holds none of the threads that answer
+    /// requests, and it ends when its caller goes, as a run does.
+    pub async fn check(&self, script: String) -> Vec<Fault> {
+        let (cfg, wait) = (self.cfg.clone(), self.wait());
+        let stop = wait.0.clone();
+        let look = move || rhai_engine::check(&cfg.script, &script, stop);
+        let found = tokio::task::spawn_blocking(look).await;
+        let found = found.unwrap_or_else(|e| Some(Fault::from(e.to_string())));
+        found.into_iter().collect()
+    }
+
     /// Run one of weapon's own operations (`weapon_core::operations`).
     pub async fn operate(
         &self,

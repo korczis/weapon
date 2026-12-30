@@ -4,8 +4,8 @@
 # number in words.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
-# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` and `live/` from the
-# constants of findings.rs and live.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/` and `script/` from
+# the constants of findings.rs, live.rs and rhai_engine.rs, and the defaults of `[script]`; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 
 [[claim]]
@@ -36,6 +36,14 @@ says = [
   "at most {findings/MOST_PORTS} of each",
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
   "may take {findings/minutes:w} minutes",
+]
+
+[[claim]]
+file = "docs/settings.md"
+says = [
+  "each of its functions that runs, {script/CALLS} deep at most",
+  "With the defaults that is {script/mib} MiB of text",
+  "a call takes at most {script/ARGUMENTS} of them",
 ]
 
 [[claim]]

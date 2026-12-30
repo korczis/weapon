@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 use weapon_core::request::{Exec, Invoke, Request, Script};
 
+use crate::app::AppState;
 use crate::live::REQUESTS;
 use crate::pages::PAGES;
 
@@ -147,9 +148,8 @@ pub fn endpoints() -> Vec<String> {
 }
 
 /// The answer of `/rhai/check` and of the MCP tool.
-pub fn checked(script: &str) -> Value {
-    let fault = weapon_core::rhai_engine::check(script);
-    let diagnostics: Vec<_> = fault.into_iter().collect();
+pub async fn checked(state: &AppState, script: String) -> Value {
+    let diagnostics = state.check(script).await;
     json!({ "ok": diagnostics.is_empty(), "diagnostics": diagnostics })
 }
 

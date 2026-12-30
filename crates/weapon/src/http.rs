@@ -173,9 +173,12 @@ async fn invoke(State(state): State<AppState>, Body(body): Body) -> Answer {
     }
 }
 
-async fn rhai_check(Body(body): Body) -> Answer {
+async fn rhai_check(State(state): State<AppState>, Body(body): Body) -> Answer {
     match Script::read(&body) {
-        Ok(asked) => (StatusCode::OK, Json(openapi::checked(&asked.script))),
+        Ok(asked) => (
+            StatusCode::OK,
+            Json(openapi::checked(&state, asked.script).await),
+        ),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
@@ -577,6 +580,24 @@ mod tests {
         let (st, b) = post(test_state(), "/rhai", json!({"script":"@@"}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(b["error"].as_str().unwrap().contains("rhai error"));
+    }
+
+    #[tokio::test]
+    async fn a_script_over_http_runs_no_other_file() {
+        let state = test_state();
+        let other = state.cfg.root.join("scripts/other");
+        std::fs::write(other.with_extension("rhai"), "fn told() { 7 }").unwrap();
+        let import = format!("import \"{}\" as o; o::told()", other.display());
+        let body = json!({ "script": import });
+        let (st, b) = post(state.clone(), "/rhai", body.clone(), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
+        assert!(
+            b["error"].as_str().unwrap().contains("runs no other file"),
+            "{b}"
+        );
+        let (_, b) = post(state, "/rhai/check", body, None).await;
+        let why = b["diagnostics"][0]["message"].as_str().unwrap_or_default();
+        assert!(why.contains("runs no other file"), "{b}");
     }
 
     #[tokio::test]

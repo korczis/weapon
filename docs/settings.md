@@ -7,6 +7,13 @@ in [federation.md](federation.md).
 
 A key that has to be there belongs to a table you may leave out as a whole, such as a `[[library]]`.
 
+The sizes under `[script]` hold for one value: `script.text_bytes` for its text and `script.items` for its
+entries, with everything inside it. All variables of a script therefore hold at most `script.variables` such
+values, and as many again for each of its functions that runs, 16 deep at most. With the defaults that is
+1088 MiB of text. The values of an expression that is being computed come on top; a call takes at most 32
+of them. A script that goes past one of these bounds ends, and the error names the setting. A
+value is counted anew at each change, so to fill a very long list entry by entry takes long.
+
 <!-- settings -->
 | Setting | Without it |
 | --- | --- |
@@ -129,6 +136,11 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `plugins_dir` | none |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
+| `script.items` | `100000` |
 | `script.operations` | `100000000` |
+| `script.reaction_operations` | `1000000` |
+| `script.reaction_seconds` | `120` |
 | `script.seconds` | `3600` |
+| `script.text_bytes` | `1048576` |
+| `script.variables` | `64` |
 <!-- /settings -->
