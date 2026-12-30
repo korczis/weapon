@@ -289,7 +289,15 @@ mod tests {
         let mut names: Vec<_> = reads.map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(
             names.split_off(5),
-            ["weapon_tools", "weapon_events", "weapon_library"]
+            [
+                "weapon_tools",
+                "weapon_jobs",
+                "weapon_records",
+                "weapon_engagement",
+                "weapon_events",
+                "weapon_compare",
+                "weapon_library"
+            ]
         );
         assert_eq!(names, READS);
     }

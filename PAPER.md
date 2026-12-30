@@ -604,7 +604,9 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
-engagement and read it, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
+engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
+jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
+the hosts, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). The same calls are served over HTTP and MCP. What v0.1
 does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin
@@ -643,9 +645,9 @@ just demo-test       # assertions on the demo's behavior
 
 | Component | Path |
 | --- | --- |
-| Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, reactions | `crates/weapon-core/src/` |
+| Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

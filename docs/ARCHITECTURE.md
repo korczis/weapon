@@ -29,10 +29,11 @@ scripts and Rhai modules; a native plugin loads only from a folder the operator 
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
-reach the joined servers and the libraries: `tools`, `call`, `scan`, `events` and `library`. Each has a
-name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+reach the joined servers and the libraries: `tools`, `call`, `scan`, `jobs`, `records`, `engagement`,
+`stop`, `events`, `compare` and `library`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
-page by page with `events`.
+page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
+([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
 [`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). It is reached from the command line only, with
@@ -52,7 +53,8 @@ one](federation.md) is configuration.
 
 - **masscan** finds open ports. Its scans run as jobs, and [reactions](reactions.md) can follow them.
 - **waveglass** receives radio. weapon calls it as a server, or loads its survey library into itself.
-- **algoglyph** computes: graphs, statistics, signal processing. weapon loads its lab as a library.
+- **algoglyph** computes: graphs, statistics, signal processing. weapon loads its lab as a
+  library, and [`compare`](federation.md#comparing-two-scans) has it group the hosts of a scan.
 - **majordomus** keeps rules, gates and records, for weapon's own repository too.
 
 ## What stands between a request and its effect
@@ -73,10 +75,11 @@ ask third parties without it. **A recipe, a script or a compiled program
 of yours that touches a network is not checked against it.** weapon starts it like any other program, so
 what it reaches is your responsibility.
 
-Lean proves models of six of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
+Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
 addresses are cut out (`Exclusion`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`) and the cap on a correlation's score (`Correlation`). The proofs are about the models; tests
+(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
+a follow that goes on after a lost connection (`Follow`). The proofs are about the models; tests
 tie them to the code.
 
 ## Not built

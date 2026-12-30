@@ -1,0 +1,8 @@
+# Which capability of algoglyph groups hosts for `weapon compare`, and the largest graph it takes.
+# The same table stands in a configuration as `[groups]`. The limits are algoglyph's own:
+# crates/weapon/tests/algoglyph.rs compares them with what the real library declares.
+
+library = "algoglyph"
+capability = "algoglyph.connected-components"
+most_vertices = 400
+most_edges = 4000

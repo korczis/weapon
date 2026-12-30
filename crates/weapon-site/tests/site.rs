@@ -267,6 +267,7 @@ fn caps() -> Value {
 fn openapi() -> Value {
     json!({
         "openapi": "3.0.3",
+        "x-mcp-tools": ["weapon_list", "weapon_scan"],
         "info": { "title": "weapon", "version": "0" },
         "paths": {
             "/invoke": { "post": { "summary": "Invoke a capability", "operationId": "invoke" } },
@@ -382,6 +383,8 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     // The OpenAPI document is served verbatim, and the API page lists every operation by anchor.
     let spec: Value = serde_json::from_str(&files["static/openapi.json"]).unwrap();
     assert_eq!(spec["openapi"], "3.0.3");
+    let shared: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
+    assert_eq!(shared["mcp_tools"], spec["x-mcp-tools"]);
     assert!(spec["paths"]["/invoke"].is_object());
     let api = &files["content/api/_index.cs.md"];
     let front: toml::Table = api.trim_matches(['+', '\n']).parse().unwrap();

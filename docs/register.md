@@ -64,7 +64,8 @@ These would be fabrication or overclaim. weapon is a capability broker and a res
 not a service.
 
 - A breach-response, containment, decryption, forensic-acquisition or SOC service. weapon does
-  **discovery, gated invocation, scans inside an engagement, reactions to their events, an audit log,
+  **discovery, gated invocation, scans inside an engagement, the comparison of two scans, reactions to
+  their events, an audit log,
   calls to joined servers and libraries, and Rhai composition**.
   It does **not** acquire evidence, contain, remediate or decrypt. A use-case that touches a live
   incident must say which step weapon does and which it does not.

@@ -18,6 +18,9 @@ en = '''
 - `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
+- `engagement` says what your engagement grants and until when.
+- `jobs` lists the jobs of a scanner, `records` what one of them found, and `stop` asks the scanner to cancel one.
+- `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `react` follows every masscan job until it is interrupted, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
@@ -32,6 +35,9 @@ cs = '''
 - `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru.
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
+- `engagement` řekne, co vaše zakázka povoluje a do kdy.
+- `jobs` vypíše úlohy skeneru, `records` to, co jedna z nich našla, a `stop` požádá skener, aby úlohu zrušil.
+- `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).

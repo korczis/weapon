@@ -31,7 +31,8 @@ rhai_dir = ".weapon/scripts"
 engagement = ""
 
 [modes]
-introspect = true    # list, describe and discover again; off, callers see only the modes
+# Off, callers see only the modes: no capability, no tool or job of a neighbour, no engagement.
+introspect = true    # list, describe and discover again
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
 elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
@@ -64,7 +65,9 @@ description = "Majordomus supervisory control layer (MCP over HTTP)"
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
 description = "Port scans as jobs with events; masscan judges scope and rate"
-allow = []                      # ["masscan_scan_start"] lets it scan
+# ["masscan_scan_start", "masscan_jobs_cancel"] lets it scan and stop a job, also one that
+# another client of the server started.
+allow = []
 # Its own programs are listed and not run, so a scan cannot go round the engagement.
 sources = ["external/masscan"]
 # contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
@@ -110,8 +113,22 @@ events = "/events"
 finished = "/finished"
 kind = "/type"
 data = "/data"
+state = "/state"
+reason = "/reason"
+partial = "/partial"
 page = 500
 wait_ms = 5000
+
+[federation.scan.events.kinds]
+record = "record"
+state = "state"
+progress = "progress"
+
+[federation.scan.events.progress]
+percent = "/percent"
+sent = "/sent"
+total = "/total"
+found = "/found"
 
 [federation.scan.events.jobs]
 tool = "masscan_jobs_list"
@@ -123,6 +140,31 @@ id = "/id"
 state = "/state"
 label = "/label"
 open = ["queued", "running"]
+page = 500
+
+[federation.scan.records]
+job_tool = "masscan_jobs_get"
+tool = "masscan_jobs_results"
+job = "job"
+offset = "offset"
+limit = "limit"
+state = "/state"
+done = "succeeded"
+created = "/created"
+count = "/records"
+records = "/records"
+next = "/next"
+total = "/total"
+ip = "/ip"
+port = "/port"
+proto = "/proto"
+status = "/status"
+service = "/service"
+banner = "/banner"
+open = ["open", "up"]
+closed = ["closed"]
+steady = ["X509"]
+presence = ["arp", "icmp"]
 page = 500
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
@@ -155,3 +197,10 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # output = "ag_lab_output"
 # fuel = 200000000000           # the lab builds a large registry; the default 2e9 is too little
 # memory_mib = 512
+#
+# With it, `weapon compare` groups hosts that answered alike. The limits are the capability's own.
+# [groups]
+# library = "algoglyph"
+# capability = "algoglyph.connected-components"
+# most_vertices = 400
+# most_edges = 4000

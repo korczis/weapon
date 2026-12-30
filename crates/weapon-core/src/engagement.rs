@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::egress::{authorize, EgressPermit, Ipv4Range, Request, ScopeToken};
 
 /// What the client agreed to. An unknown field is an error: a misspelt limit is no limit.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Engagement {
     /// Where the signed authorization is. It is written into every audit line.
@@ -136,6 +136,13 @@ impl Engagement {
         let named = |e: String| format!("engagement {}: {e}", path.display());
         let text = std::fs::read_to_string(path).map_err(|e| named(e.to_string()))?;
         toml::from_str(&text).map_err(|e| named(e.to_string()))
+    }
+
+    /// Whether its ranges and ports can be read. That permits nothing: `permit` judges every action.
+    pub fn readable(&self) -> Result<(), String> {
+        ports(&self.ports)?;
+        ranges(&self.targets)?;
+        ranges(&self.exclude).map(|_| ())
     }
 
     /// Judge one action. Every limit of the engagement is asked before anything is sent.

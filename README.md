@@ -16,7 +16,7 @@ For your **own** systems, or ones you are contracted to test.
 | --- | --- |
 | [masscan](https://korczis.github.io/masscan/) | finds open ports; weapon runs it inside the engagement |
 | [waveglass](https://korczis.github.io/waveglass/) | hears what transmits nearby; a server and a library weapon loads |
-| [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass |
+| [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass, and groups the hosts of a scan |
 | [Majordomus](https://majordomus.dev) | holds the work on all of them to its rules |
 
 - **Site:** <https://korczis.github.io/weapon/>, with a recorded scan, papers and labs
@@ -50,6 +50,14 @@ For your **own** systems, or ones you are contracted to test.
   by itself is outside this path. What a federated tool does is read from its server's contract. The
   ordinary path runs a tool that only reads, runs one that changes its own server when it stands in
   `allow`, and refuses every other. The decision is proven on a model (`lean/Weapon/Egress.lean`).
+- **A scan followed while it runs (ADR 0007).** `weapon events masscan <job> --follow` prints each event
+  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor.
+  `weapon jobs`, `weapon records` and `weapon stop` list the jobs, read what one found and ask to end one.
+- **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
+  ports opened and closed, and which hosts answered alike: the same certificate, or the same open
+  ports. Scans that weapon starts ask for no certificates, so their hosts are grouped by ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
+  hosts and sees numbers only, never an address or a text of a host
+  ([how](docs/federation.md#comparing-two-scans)).
 - **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
   --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
   permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
@@ -123,9 +131,9 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_events`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
 <!-- /derived -->
 
@@ -137,7 +145,7 @@ The address is printed only in a terminal. Otherwise open `/editor#local=<token>
 the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
 run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
-is at the top of `crates/weapon/src/live.rs`. The server accepts its own page only. Name others in
+is at the top of `crates/weapon/src/live.rs`. The same socket [follows a scan](docs/federation.md#following-a-scan) while it runs. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
 exec mode and the caller's token.
 
@@ -155,7 +163,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, events or library |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library |
 | `log(message)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -239,15 +247,19 @@ they are listed and not run.
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
-- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the library and the arsenal).
+- **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the
+  reading, difference and grouping of scans, the library and the arsenal).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
-  refused every other way. The cross-layer correlation scoring
+  refused every other way. The difference of two scans
+  (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, and from a
+  server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
-  how often reactions fire, and `Live.lean` proves that a foreign web page is refused.
+  how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
+  event once, and `Live.lean` proves that a foreign web page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a
