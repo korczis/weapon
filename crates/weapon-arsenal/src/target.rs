@@ -1,4 +1,4 @@
-//! What a program is pointed at: IPv4 addresses or the name of a host. A target carries no
+//! What a program is pointed at: ranges of IPv4 addresses or the name of a host. A target carries no
 //! permission; whether it may be touched is decided in [`crate::gate`].
 
 use std::fmt;
@@ -10,11 +10,14 @@ use weapon_core::Ipv4Range;
 /// One target. It is written, and serialized, the way it is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
-    Range(Ipv4Range),
+    /// In order, and no address twice.
+    Ranges(Vec<Ipv4Range>),
     /// A host name in lower case.
     Name(String),
 }
 
+/// The most ranges of one list. They end up on a command line, whose length is limited.
+const MOST: usize = 256;
 /// The longest name DNS knows.
 const LONGEST: usize = 253;
 
@@ -47,7 +50,7 @@ impl Target {
     pub fn parse(text: &str) -> Result<Self, String> {
         let host = host_of(text.trim());
         if let Ok(range) = Ipv4Range::parse(host) {
-            return Ok(Self::Range(range));
+            return Ok(Self::Ranges(vec![range]));
         }
         if is_name(host) {
             return Ok(Self::Name(host.to_ascii_lowercase()));
@@ -56,19 +59,65 @@ impl Target {
             "`{text}` is neither IPv4 addresses nor a host name"
         ))
     }
+
+    /// Read one target, or addresses, networks and ranges with commas between them.
+    pub fn list(text: &str) -> Result<Self, String> {
+        if !text.contains(',') {
+            return Self::parse(text);
+        }
+        let mut all = Vec::new();
+        for one in text.split(',') {
+            match Self::parse(one)? {
+                Self::Ranges(ranges) => all.extend(ranges),
+                Self::Name(name) => {
+                    return Err(format!(
+                        "`{name}` is a name, and a list holds IPv4 addresses"
+                    ))
+                }
+            }
+            if all.len() > MOST {
+                return Err(format!("a list holds at most {MOST} ranges"));
+            }
+        }
+        Ok(Self::Ranges(joined(all)))
+    }
+}
+
+/// The same addresses in order, each once: ranges that touch or overlap become one. Proven on a
+/// model as `joined_exact` and `joined_apart`.
+fn joined(mut ranges: Vec<Ipv4Range>) -> Vec<Ipv4Range> {
+    ranges.sort_unstable_by_key(|r| r.start);
+    let mut out: Vec<Ipv4Range> = Vec::new();
+    for range in ranges {
+        match out.last_mut() {
+            Some(last) if range.start <= last.end.saturating_add(1) => {
+                last.end = last.end.max(range.end);
+            }
+            _ => out.push(range),
+        }
+    }
+    out
+}
+
+/// A range as a network where it is one, else as its first and last address.
+pub fn written(range: &Ipv4Range) -> String {
+    match blocks(range).as_slice() {
+        [one] => one.clone(),
+        _ => {
+            let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
+            format!("{first}-{last}")
+        }
+    }
 }
 
 impl fmt::Display for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Name(name) => f.write_str(name),
-            Self::Range(range) => match blocks(range).as_slice() {
-                [one] => f.write_str(one),
-                _ => {
-                    let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
-                    write!(f, "{first}-{last}")
-                }
-            },
+            Self::Ranges(ranges) => {
+                let all: Vec<_> = ranges.iter().map(written).collect();
+                f.write_str(&all.join(","))
+            }
         }
     }
 }
@@ -100,9 +149,9 @@ pub fn blocks(range: &Ipv4Range) -> Vec<String> {
     out
 }
 
-/// What is left of a range without the excluded ones, proven on a model as `without_exact`.
-pub fn without(range: Ipv4Range, excluded: &[Ipv4Range]) -> Vec<Ipv4Range> {
-    let mut left = vec![range];
+/// What is left of some ranges without the excluded ones, proven on a model as `without_exact`.
+pub fn without(ranges: &[Ipv4Range], excluded: &[Ipv4Range]) -> Vec<Ipv4Range> {
+    let mut left = ranges.to_vec();
     for hole in excluded {
         let mut next = Vec::new();
         for Ipv4Range { start, end } in left {
@@ -193,7 +242,7 @@ mod tests {
     fn an_exclusion_is_cut_out() {
         let left = |holes: &[&str]| -> Vec<String> {
             let holes: Vec<_> = holes.iter().map(|h| range(h)).collect();
-            let left = without(range("192.0.2.0/29"), &holes);
+            let left = without(&[range("192.0.2.0/29")], &holes);
             left.iter().flat_map(blocks).collect()
         };
         assert_eq!(left(&[]), ["192.0.2.0/29"]);
@@ -203,6 +252,53 @@ mod tests {
         let inner = ["192.0.2.1", "192.0.2.4/30"];
         assert_eq!(left(&inner), ["192.0.2.0", "192.0.2.2/31"]);
         assert!(left(&["0.0.0.0/0"]).is_empty());
+    }
+
+    #[test]
+    fn a_list_holds_addresses_in_order_and_each_once() {
+        let list = |text: &str| Target::list(text).map(|t| t.to_string());
+        for (text, wanted) in [
+            ("example.com", "example.com"),
+            ("192.0.2.6, 192.0.2.4", "192.0.2.4,192.0.2.6"),
+            ("192.0.2.5,192.0.2.4,192.0.2.4", "192.0.2.4/31"),
+            ("192.0.2.0/30,192.0.2.1-192.0.2.8", "192.0.2.0-192.0.2.8"),
+            ("0.0.0.0/0,255.255.255.255", "0.0.0.0/0"),
+        ] {
+            assert_eq!(list(text).unwrap(), wanted);
+        }
+        assert!(list("192.0.2.1,example.com")
+            .unwrap_err()
+            .contains("is a name"));
+        assert!(list("192.0.2.1,").unwrap_err().contains("neither"));
+        assert!(list("192.0.2.1,-oN").unwrap_err().contains("neither"));
+        let many = vec!["192.0.2.1"; MOST];
+        assert_eq!(list(&many.join(",")).unwrap(), "192.0.2.1");
+        let why = list(&[&many[..], &["192.0.2.1"]].concat().join(",")).unwrap_err();
+        assert!(why.contains("at most 256"), "{why}");
+    }
+
+    /// What `joined_exact` and `joined_apart` prove of the model, asked of this code: for every
+    /// three ranges of six addresses, at both ends of the address space.
+    #[test]
+    fn joined_ranges_hold_the_same_addresses_and_do_not_touch() {
+        for base in [0, u32::MAX - 5] {
+            let every = (0..6).flat_map(|s| (s..6).map(move |e| (base + s, base + e)));
+            let every: Vec<_> = every.map(|(start, end)| Ipv4Range { start, end }).collect();
+            for one in &every {
+                for two in &every {
+                    for three in &every {
+                        let all = [*one, *two, *three];
+                        let out = joined(all.to_vec());
+                        assert!(out.windows(2).all(|w| w[1].start - w[0].end > 1), "{all:?}");
+                        for x in base..=base + 5 {
+                            let holds = |r: &Ipv4Range| r.start <= x && x <= r.end;
+                            let times = out.iter().filter(|r| holds(r)).count();
+                            assert_eq!(times, usize::from(all.iter().any(holds)), "{x} {all:?}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// What `handed_exact` and `blocks_aligned` prove of the model, asked of this code: for every
@@ -219,7 +315,7 @@ mod tests {
             for target in &every {
                 for (n, one) in every.iter().enumerate() {
                     for two in &every[n..] {
-                        let left = without(*target, &[*one, *two]);
+                        let left = without(&[*target], &[*one, *two]);
                         let handed: Vec<_> = left.iter().flat_map(blocks).collect();
                         let handed: Vec<_> = handed.iter().map(|text| range(text)).collect();
                         for x in base..=base + 7 {

@@ -2,7 +2,7 @@
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use weapon_arsenal::target::{blocks, without};
-use weapon_arsenal::{Parser, Target};
+use weapon_arsenal::Parser;
 use weapon_core::Ipv4Range;
 
 fn bench_exclusions(c: &mut Criterion) {
@@ -10,7 +10,7 @@ fn bench_exclusions(c: &mut Criterion) {
     let holes: Vec<_> = (0..100).map(|i| range(&format!("10.{i}.7.9"))).collect();
     c.bench_function("cut_100_addresses_out_of_a_slash_8", |b| {
         b.iter(|| {
-            without(range("10.0.0.0/8"), &holes)
+            without(&[range("10.0.0.0/8")], &holes)
                 .iter()
                 .flat_map(blocks)
                 .count()
@@ -27,7 +27,8 @@ fn bench_nmap(c: &mut Criterion) {
     let lines: Vec<String> = (1..=1000).map(port).collect();
     c.bench_function("read_1000_open_ports", |b| {
         b.iter(|| {
-            let mut parser = Parser::new("nmap", Target::parse("192.0.2.1").unwrap());
+            let mut parser = Parser::new("nmap");
+            parser.push(r#"<address addr="192.0.2.1"/>"#);
             let found = lines.iter().map(|l| parser.push(l).len()).sum::<usize>();
             assert_eq!(found, 1000);
         })

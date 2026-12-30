@@ -107,10 +107,13 @@ pub const TOOLS: [Tool; 6] = [
         mode: Mode::Active,
         about: "Open TCP ports, by connecting to them",
         // No ping, no name lookups and no version probes, whose rate `--max-rate` does not limit.
+        // In a local network nmap asks by ARP in spite of `-Pn`, if it may, and leaves out who is
+        // silent; so that is turned off as well.
         args: &[
             Fixed("-sT"),
             Fixed("-n"),
             Fixed("-Pn"),
+            Fixed("--disable-arp-ping"),
             Fixed("-p"),
             Ports,
             Fixed("--max-rate"),
@@ -140,7 +143,7 @@ impl Tool {
     /// excluded addresses.
     pub fn plan(&self, target: &Target, permitted: Option<&Action>) -> Result<Plan, String> {
         let networks = match (target, permitted) {
-            (Target::Range(range), Some(action)) => networks(*range, action)?,
+            (Target::Ranges(ranges), Some(action)) => networks(ranges, action)?,
             _ => Vec::new(),
         };
         let limit = |read: fn(&Action) -> String| {
@@ -185,9 +188,9 @@ impl Tool {
 }
 
 /// The networks an action leaves of its target.
-fn networks(range: Ipv4Range, action: &Action) -> Result<Vec<String>, String> {
+fn networks(ranges: &[Ipv4Range], action: &Action) -> Result<Vec<String>, String> {
     let excluded: Result<Vec<_>, _> = action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect();
-    let left = without(range, &excluded?);
+    let left = without(ranges, &excluded?);
     if left.is_empty() {
         return Err("every address of the target is excluded".into());
     }
@@ -248,8 +251,12 @@ mod tests {
         };
         assert_eq!(
             line("nmap").join(" "),
-            "-sT -n -Pn -p 80,443 --max-rate 50 -oX - 192.0.2.4 192.0.2.6/31"
+            "-sT -n -Pn --disable-arp-ping -p 80,443 --max-rate 50 -oX - 192.0.2.4 192.0.2.6/31"
         );
+        // An exclusion is cut out of every range of a list.
+        let hosts = Target::list("192.0.2.6,192.0.2.2-192.0.2.4,192.0.2.5").unwrap();
+        let plan = get("nmap").unwrap().plan(&hosts, Some(&action())).unwrap();
+        assert_eq!(plan.networks, ["192.0.2.4", "192.0.2.6"]);
         let nothing = Action {
             exclude: vec!["192.0.2.0/24".into()],
             ..action()

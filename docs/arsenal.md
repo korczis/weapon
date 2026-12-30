@@ -26,7 +26,7 @@ an error, also with `--plan`.
 | `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
-| `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn -p PORTS --max-rate RATE -oX - NETWORKS` |
+| `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
 
 The table is derived from `TOOLS` in
 [`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), and a test refuses this page when it differs.
@@ -51,8 +51,9 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 ([`engagement.example.toml`](../engagement.example.toml)). No option of `arsenal` names another.
 
 - **Addresses.** An active program takes IPv4 addresses and no host name: an engagement names
-  addresses, and whoever holds a name decides where it leads. Excluded addresses are cut out of the
-  target before the program sees it.
+  addresses, and whoever holds a name decides where it leads. Up to 256 addresses, networks and ranges
+  can be given with commas between them, `192.0.2.4,192.0.2.6`. Each address is scanned once, and one
+  outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
@@ -119,6 +120,18 @@ second and then leaves; what was not read by then is lost, and the log has the e
 - When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, and
   the group can be killed twice. The second kill could meet a new group with the same number, but only
   one of the same user.
+
+## When a scan is whole
+
+An exit code of 0 is not enough for nmap: weapon also needs the element `finished` with `exit="success"` that
+nmap writes last. Without it, or when an element could not be read, the exit code of `arsenal run` is 1 and
+a job has failed. What is missing would read as nothing found.
+
+A port in the state `filtered` gave no answer. That is not the same as closed: the machine may be gone, or
+something on the way drops the packets. weapon counts those ports.
+
+As root, nmap asks machines in a local network by ARP even with `-Pn` and leaves out the silent
+ones. `--disable-arp-ping` turns that off, so every address is probed on every port.
 
 The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
 how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
