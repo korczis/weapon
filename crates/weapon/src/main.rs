@@ -503,7 +503,9 @@ async fn main() -> anyhow::Result<()> {
                 let mut guard = std::process::Command::new(std::env::current_exe()?);
                 guard.arg("--guarded").args(std::env::args_os().skip(1));
                 let keep = || match cli.guarded {
-                    true => weapon_flow::flow::guard(&cfg, keeping, std::io::stdin()),
+                    true => {
+                        weapon_flow::flow::guard(&cfg, keeping, std::io::stdin(), std::io::stdout())
+                    }
                     false => weapon_flow::flow::keep(&cfg, guard, keeping, &remote, action),
                 };
                 return tokio::task::block_in_place(keep).map_err(anyhow::Error::msg);

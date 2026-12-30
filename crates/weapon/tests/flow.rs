@@ -44,6 +44,10 @@ struct Play {
     listless: bool,
     /// Whether a start takes no label, and a list shows none.
     nameless: bool,
+    /// Whether a list shows no label, though a start takes one.
+    hides: bool,
+    /// How long a start is on its way to the scanner.
+    delay: Duration,
     /// How many records the end of a job tells too many.
     lost: usize,
 }
@@ -69,7 +73,7 @@ impl Play {
     fn call(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         let (scanner, tool) = tool.split_once('_').unwrap();
         let quick = self.quick.contains(&scanner);
-        let (deaf, lost, nameless) = (self.deaf, self.lost, self.nameless);
+        let (deaf, lost, nameless) = (self.deaf, self.lost, self.nameless || self.hides);
         if tool == "jobs_list" && self.listless {
             return Err("no list today".into());
         }
@@ -240,6 +244,11 @@ fn serve(stream: TcpStream, play: &Mutex<Play>) -> Option<()> {
         while play.lock().unwrap().silent.contains(&scanner.as_str()) {
             std::thread::sleep(Duration::from_millis(50));
         }
+        let starts = asked["params"]["name"].as_str();
+        if starts.is_some_and(|name| name.ends_with("scan_start")) {
+            let delay = play.lock().unwrap().delay;
+            std::thread::sleep(delay);
+        }
         let (params, mut play) = (&asked["params"], play.lock().unwrap());
         if play.dead.contains(&scanner.as_str()) {
             return None;
@@ -381,14 +390,22 @@ impl Desk {
         });
     }
 
-    /// Kill the process that keeps a flow, and before it the one that would clean up.
+    /// Kill the guard of a flow.
+    fn unguard(&self) {
+        let of_this = format!("--guarded.*{}.* scan -- look", self.dir.display());
+        let mut kill = pkill();
+        let killed = kill.args(["-KILL", "-f", "--", &of_this]).status();
+        assert!(killed.unwrap().success());
+    }
+
+    /// Kill the process that keeps a flow, and its guard as well when both are meant.
     fn kill(&self, id: &str, both: bool) {
         if both {
-            let of_this = format!("--guarded.*{}.* scan -- look", self.dir.display());
-            let other = Command::new("pkill")
-                .args(["-KILL", "-f", "--", &of_this])
-                .status();
-            assert!(other.unwrap().success());
+            // The keeper notices that its guard is gone, so it stands still meanwhile.
+            let keeper = id.rsplit('-').next().unwrap();
+            let still = Command::new("/bin/kill").args(["-STOP", keeper]).status();
+            assert!(still.unwrap().success());
+            self.unguard();
         }
         let keeper = id.rsplit('-').next().unwrap();
         let killed = Command::new("/bin/kill").args(["-KILL", keeper]).status();
@@ -438,8 +455,18 @@ impl Drop for Desk {
     fn drop(&mut self) {
         // Ends what a failed test left running.
         self.play.lock().unwrap_or_else(|e| e.into_inner()).dead = vec!["wide", "deep"];
+        // Guards of flows that were killed would look for its scanners for minutes.
+        let of_this = format!("--guarded.*{}.* scan -- look", self.dir.display());
+        let _ = pkill().args(["-KILL", "-f", "--", &of_this]).status();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// Told to read bytes: an argument of any process here may be no text, and it gives up on one.
+fn pkill() -> Command {
+    let mut pkill = Command::new("pkill");
+    pkill.env("LC_ALL", "C");
+    pkill
 }
 
 fn until(what: &str, done: impl Fn() -> bool) {
@@ -470,8 +497,8 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
         (&wide["ports"], &wide["rate"]),
         (&json!("22,80"), &json!(50))
     );
-    // Two neighbours, one of them twice; one that is excluded and one that nobody asked for.
-    let found = [2, 1, 2, 9, 77].map(|n| record(&ip(n), 22)).to_vec();
+    // Two neighbours, one of them twice.
+    let found = [2, 1, 2].map(|n| record(&ip(n), 22)).to_vec();
     desk.set("wide", 0, found, "running");
     let deep = &desk.jobs("deep", 1)[0].asked;
     assert_eq!(deep["range"], json!(["192.0.2.1-192.0.2.2"]));
@@ -958,6 +985,9 @@ fn a_job_that_never_stops_is_told_of_and_holds_the_next_flow_back() {
     // The time of the job is long over, so a scanner that cannot be asked holds nobody back any more.
     desk.play().listless = true;
     let next = desk.scan(action()).unwrap();
+    // A question without an answer settles nothing.
+    let settled = desk.events(&id).with_file_name("settled");
+    assert!(!settled.exists());
     desk.play().deaf = false;
     stopped(&desk, &next);
     desk.over(&next);
@@ -1000,15 +1030,17 @@ fn a_job_whose_start_got_no_answer_is_ended_by_its_key() {
     (desk.play().mute, desk.play().listless) = (false, false);
     stopped(&desk, &id);
     assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
-    // One that never came to be is looked for, and then holds nobody back.
+    // One that never came to be could still begin, so the next flow waits for its time.
     (desk.play().mute, desk.play().listless) = (true, true);
     let id = desk.scan(action()).unwrap();
     assert_eq!(desk.end(&id)["end"]["left"], 1);
     (desk.play().mute, desk.play().listless) = (false, false);
     desk.play().jobs.clear();
-    let next = desk.scan(action()).unwrap();
-    stopped(&desk, &next);
-    desk.over(&next);
+    let why = desk.scan(action()).unwrap_err();
+    assert!(
+        why.contains("its job may begin") && why.contains(&id),
+        "{why}"
+    );
 }
 
 #[test]
@@ -1282,8 +1314,8 @@ echo "<hosts up=\"0\" down=\"$n\" total=\"$n\"/></runstats>"
     let mut one = action();
     one["targets"] = json!([ip(12)]);
     start("deep", &one);
-    // nmap refuses a list with an excluded address, so that one must not be in it.
-    let found = [1, 2, 3].map(|n| record(&ip(n), 22)).to_vec();
+    // nmap refuses a list with an excluded address, also between two others.
+    let found = [1, 3].map(|n| record(&ip(n), 22)).to_vec();
     desk.set("wide", 0, found, "succeeded");
     // The first scan is over, and the hosts wait for as long as the other run goes on.
     desk.wrote(&id, r#""unanswered":0,"waiting":2"#);
@@ -1412,41 +1444,167 @@ fn ports_without_an_answer_are_counted_in_every_step() {
 }
 
 #[test]
-fn what_a_scanner_was_not_asked_for_is_told_and_crosses_no_step() {
-    let desk = Desk::new("outside");
+fn a_flow_whose_scanner_goes_beyond_what_it_was_asked_for_has_failed() {
+    let desk = Desk::new("beyond");
     let id = desk.scan(action()).unwrap();
     desk.jobs("wide", 1);
     let mut up = record(&ip(3), 0);
     (up["proto"], up["status"]) = ("icmp".into(), "up".into());
+    let mut closed = record(&ip(4), 999);
+    closed["status"] = "closed".into();
     let mut udp = record(&ip(5), 22);
     udp["proto"] = "udp".into();
-    // Another network, an excluded host, a port and a protocol that nobody asked for.
-    let odd = [
-        record(&ip(77), 22),
-        record(&ip(9), 22),
-        record(&ip(4), 999),
-        udp,
-    ];
-    let mut records = vec![up, record(&ip(1), 22)];
-    records.extend(odd);
+    // A port and a protocol that nobody asked for, of hosts that are permitted.
+    let records = vec![up, record(&ip(1), 22), closed, udp];
     desk.set("wide", 0, records, "succeeded");
-    let asked = desk.jobs("deep", 1)[0].asked["range"].clone();
-    assert_eq!(asked, json!([ip(1)]));
-    desk.set("deep", 0, vec![], "succeeded");
+    assert_eq!(desk.jobs("deep", 1)[0].asked["range"], json!([ip(1)]));
+    // The second step looks at one host and tells of another.
+    let two = vec![record(&ip(1), 22), record(&ip(7), 22)];
+    desk.set("deep", 0, two, "succeeded");
     let end = desk.end(&id);
-    let first = &end["end"]["steps"][0];
+    assert_eq!(end["state"], "failed", "{end}");
+    let steps = &end["end"]["steps"];
+    let outside = (&steps[0]["outside"], &steps[1]["outside"]);
+    assert_eq!(outside, (&json!(2), &json!(1)), "{end}");
     assert_eq!(
-        (&first["found"], &first["outside"]),
-        (&json!(1), &json!(4)),
-        "{end}"
+        (&steps[0]["found"], &steps[1]["found"]),
+        (&json!(1), &json!(1))
     );
     assert!(
-        first["why"].as_str().unwrap().contains("not asked for"),
+        steps[0]["why"].as_str().unwrap().contains("the port 999"),
         "{end}"
     );
-    assert_eq!(desk.play().jobs["deep"].len(), 1);
+    assert!(steps[1]["why"].as_str().unwrap().contains(&ip(7)), "{end}");
+    let job = json!({ "job": id }).to_string();
+    let told = desk.ask(&["call", "look", "flow_jobs_get", &job]).unwrap();
+    assert!(told.to_string().contains("not asked for"), "{told}");
+    // Such a host is none of what the flow found.
+    let told = desk.ask(&["records", "look", &id]).unwrap();
+    let found: Vec<_> = told["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["ip"])
+        .collect();
+    assert_eq!(found, [&json!(ip(1))]);
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
-    assert_eq!(log.matches("flow.outside").count(), 1);
+    assert_eq!(log.matches("flow.outside").count(), 2);
+}
+
+#[test]
+fn a_flow_whose_scanner_leaves_the_permitted_addresses_is_stopped() {
+    // Another network, and an excluded host.
+    for host in ["198.51.100.7", "192.0.2.9"] {
+        let desk = Desk::new(&format!("leaves{host}"));
+        let id = desk.scan(action()).unwrap();
+        desk.jobs("wide", 1);
+        desk.set("wide", 0, vec![record(host, 22)], "running");
+        let end = desk.end(&id);
+        let why = end["end"]["why"].as_str().unwrap();
+        assert!(
+            why.contains(host) && why.contains("nobody permitted"),
+            "{end}"
+        );
+        assert_eq!(end["state"], "failed");
+        assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+        assert!(desk.play().jobs.get("deep").is_none_or(Vec::is_empty));
+    }
+}
+
+#[test]
+fn a_start_without_an_answer_holds_the_next_flow_back_until_its_job_is_ended() {
+    let desk = Desk::new("onway");
+    desk.change("weapon.toml", "timeout_seconds = 20", "timeout_seconds = 2");
+    desk.play().delay = Duration::from_secs(20);
+    let id = desk.scan(action()).unwrap();
+    let end = desk.end(&id);
+    assert_eq!(end["end"]["left"], 1, "{end}");
+    assert!(desk.play().jobs.get("wide").is_none_or(Vec::is_empty));
+    desk.play().delay = Duration::ZERO;
+    let why = desk.scan(action()).unwrap_err();
+    assert!(
+        why.contains("its job may begin") && why.contains(&id),
+        "{why}"
+    );
+    let why = desk.ask(&["stop", "look", &id]).unwrap_err();
+    assert!(why.contains("its job may begin"), "{why}");
+    // It arrives, and the guard of the flow is still there to end it.
+    until("the end of the late job", || {
+        desk.jobs("wide", 1)[0].state == "cancelled"
+    });
+    let settled = desk.events(&id).with_file_name("settled");
+    until("the word of the guard", || settled.exists());
+    let left = || {
+        let end = std::fs::read(settled.with_file_name("end")).unwrap();
+        serde_json::from_slice::<Value>(&end).unwrap()["left"].clone()
+    };
+    until("the end anew", || left() == 0);
+    let next = desk.scan(action()).unwrap();
+    stopped(&desk, &next);
+    desk.over(&next);
+}
+
+#[test]
+fn a_flow_without_its_guard_starts_nothing_more() {
+    let desk = Desk::new("noguard");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    desk.wrote(&id, "\"began\"");
+    desk.unguard();
+    let end = desk.end(&id);
+    let why = end["end"]["why"].as_str().unwrap();
+    assert!(why.contains("its guard is gone"), "{end}");
+    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+}
+
+#[test]
+fn the_guard_reaches_every_scanner_at_once_and_needs_no_folder() {
+    let desk = Desk::new("atonce");
+    // An entry for the same server that may not cancel, and stands before the other.
+    let text = std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap();
+    let at = text.find("[[federation]]\nname = 'wide'").unwrap();
+    let more = text[at..].find("[[federation]]\nname = 'deep'").unwrap();
+    let twin = text[at..at + more].replace("name = 'wide'", "name = 'twin'");
+    let twin = twin.replace("'wide_scan_start', 'wide_jobs_cancel'", "'wide_scan_start'");
+    desk.write(
+        "weapon.toml",
+        &format!("{}{twin}{}", &text[..at], &text[at..]),
+    );
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+    desk.jobs("deep", 1);
+    until("both to be written down", || {
+        let events = std::fs::read_to_string(desk.events(&id)).unwrap();
+        events.matches("\"began\"").count() == 2
+    });
+    desk.play().silent = vec!["wide"];
+    desk.kill(&id, false);
+    let killed = Instant::now();
+    std::fs::remove_dir_all(desk.events(&id).parent().unwrap()).unwrap();
+    until("the other scanner to be told", || {
+        desk.jobs("deep", 1)[0].state == "cancelled"
+    });
+    assert!(
+        killed.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        killed.elapsed()
+    );
+    desk.play().silent.clear();
+    until("the first one", || {
+        desk.jobs("wide", 1)[0].state == "cancelled"
+    });
+}
+
+#[test]
+fn a_job_that_is_not_listed_with_its_label_is_ended() {
+    let desk = Desk::new("hides");
+    desk.play().hides = true;
+    let id = desk.scan(action()).unwrap();
+    let end = desk.end(&id);
+    let why = end["end"]["why"].as_str().unwrap();
+    assert!(why.contains("does not list the job wide-0"), "{end}");
+    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
 }
 
 #[test]
@@ -1466,11 +1624,12 @@ fn a_scanner_that_takes_no_label_is_no_step() {
     stopped(&desk, &id);
     assert_eq!(desk.jobs("wide", 1)[0].state, "running");
     label(&own);
-    // It forgot the label: the job is found by its own name.
+    // It shows no labels any more. The name alone does not say whose the job is.
     std::fs::remove_file(desk.dir.join("audit.jsonl.jobs").join(&id).join("settled")).unwrap();
     desk.play().nameless = true;
-    stopped(&desk, &id);
-    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+    let why = desk.ask(&["stop", "look", &id]).unwrap_err();
+    assert!(why.contains("whose the job is"), "{why}");
+    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
     let plan = desk.ask(&["scan", "look", &action().to_string(), "--plan"]);
     let why = plan.unwrap_err();
     assert!(

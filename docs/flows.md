@@ -42,10 +42,13 @@ share of the `rate`.
 - **`seconds` is the time of the whole flow.** A step takes at most 256 hosts at once, and no more than its
   rate can probe in the time that is left. A flow whose later step could not look at even one host in that
   time is refused at the plan. When the time gets too short for one more host, what runs goes on to its end,
-  and the flow says how many hosts were left over.
+  and the flow says how many hosts were left over. The plan counts each step for itself: with little time a
+  flow can still end before its last step had its turn.
 - **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
   outside the step's own may mean that its scanner sent there. Such records are counted as `outside`, the
-  first one is written into the audit log as `flow.outside`, and none crosses a step.
+  first one is written into the audit log as `flow.outside`, and none crosses a step or stands among the
+  records of the flow. The flow has failed. An address that nobody permitted ends it at once; for a
+  permitted one the job may end first.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
 no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.
@@ -71,8 +74,8 @@ scanner no longer tells what became of it. [`tests/flow-events.json`](../tests/f
 events of a flow with a failed step, of one that was stopped and of one that succeeded.
 
 A flow has succeeded only when its first step ended well and every host it found is in a job that ended
-well. Otherwise it has failed, and says how many hosts are in a job that did not end well and how many
-were given to no job.
+well. Otherwise, and when a scanner told of what it was not asked for, it has failed, and says how many hosts
+are in a job that did not end well and how many were given to no job.
 
 A port without an answer opens nothing: its host is not found. Each step counts such ports as
 `unanswered`, and the flow tells their sum. It is null when the scanner does not tell of such ports, which
@@ -85,9 +88,13 @@ does not mean that there were none. The last step also passes them on as records
   scanner that does not answer does not hold up the word to the others. One that ignores it is told again.
 - **A first step that did not end well** ends the flow: what was not found is not known.
 - **A scanner that cannot be asked** for 10 seconds ends the flow. The job may go on, and the flow says so.
-- **A flow whose process was killed** ends its open jobs itself: a second process hears that the first is
-  gone, cancels them and writes the end down. It tries for as long as a job could run. When both were
-  killed, the flow is `lost` and `weapon stop` ends its jobs.
+- **A flow whose process was killed** ends its open jobs itself: its guard, a second process, hears that the
+  first is gone, tells every scanner at once, and writes the end down. It tries for as long as a job of the
+  flow could run. When both were killed, the flow is `lost` and `weapon stop` ends its jobs. A flow whose
+  guard is gone stops.
+- **A start that got no answer** may still begin a job. The flow ends with `left` above 0, its guard goes on
+  looking for the job by its label and ends it, and until then, or until the time of the flow is over, no
+  other flow begins.
 
 While a job of an earlier flow may still run, the next one in the same engagement is refused, whichever
 configuration asks, and so it is while nmap runs in that engagement. `weapon stop` ends such a job. If its
@@ -97,7 +104,10 @@ repeated by itself.
 
 ## Limits
 
-- A scanner whose start takes no label cannot be a step: a job whose start got no answer could not be found.
+- Another scan with a program of the arsenal that begins at the same moment as a step can take its turn. The
+  flow then ends, and nothing runs that was not permitted.
+- A scanner whose start takes no label, or whose list does not show it, cannot be a step: a job whose start
+  got no answer could not be found.
 - masscan finds open ports, not machines. A host that has none of the asked ports open is not found.
 - Two programs of the [arsenal](arsenal.md) cannot be steps of one flow, since one of them runs at a time.
 - A flow has no `offline` rehearsal, since nmap has none. `--plan` starts nothing.

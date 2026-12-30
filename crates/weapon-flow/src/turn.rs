@@ -189,8 +189,9 @@ impl Program {
 /// wrote down, which may lead nowhere by now, and `group` the number of its program as the run told it.
 /// False when nothing runs any more.
 pub(crate) fn end_left(engagement: &Path, group: Option<i64>) -> Result<bool, String> {
-    // Held meanwhile, so that no other run begins.
-    let turn = take(&locks(), engagement, 1).map_err(|e| match group {
+    // Held meanwhile, so that no other run begins. By the path alone: another engagement may lie there
+    // by now, and its run is none of this one's business.
+    let turn = hold_all(&locks(), &[by_path(engagement)], 1).map_err(|e| match group {
         Some(group) => format!("whether the process group {group} still runs is not known: {e}"),
         None => format!("whether the job left a program is not known: {e}"),
     })?;
@@ -215,8 +216,8 @@ pub(crate) fn end_left(engagement: &Path, group: Option<i64>) -> Result<bool, St
     }
     let killed = kill_process_group(left.group, Signal::KILL);
     trouble(killed, left.group, test_kill_process_group).map_or(Ok(()), Err)?;
-    let forgot = turn.forget();
-    forgot.as_ref().map_err(ToString::to_string)?;
+    // The record of a dead program holds nobody back, so it may stay.
+    let _ = turn.forget();
     Ok(true)
 }
 
@@ -226,16 +227,23 @@ fn real(engagement: &Path) -> Result<PathBuf, String> {
     path.map_err(|e| format!("{}: {e}", engagement.display()))
 }
 
+fn by_path(engagement: &Path) -> String {
+    format!("{:x}", Sha256::digest(engagement.as_os_str().as_bytes()))
+}
+
 fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
-    let number = std::fs::metadata(engagement).map(|f| format!("{}:{}", f.dev(), f.ino()));
-    let names = [
-        Ok(engagement.as_os_str().as_bytes().to_vec()),
-        number.map(String::into_bytes),
-    ];
-    let names = names.into_iter().flatten();
-    let names = names.map(|name| format!("{:x}", Sha256::digest(name)));
+    let file = std::fs::metadata(engagement);
+    let file = file.map_err(|e| format!("{}: {e}", engagement.display()))?;
+    let number = Sha256::digest(format!("{}:{}", file.dev(), file.ino()));
+    hold_all(locks, &[by_path(engagement), format!("{number:x}")], whose)
+}
+
+/// Hold the locks with these names, or none.
+fn hold_all(locks: &Path, names: &[String], whose: usize) -> Result<Turn, String> {
     let kinds = ["turn", "guard", "flow"];
-    let files = names.map(|name| kinds.map(|kind| locks.join(format!("{name}.{kind}"))));
+    let files = names
+        .iter()
+        .map(|name| kinds.map(|kind| locks.join(format!("{name}.{kind}"))));
     let files: Vec<_> = files.collect();
     let why = "a run inside this engagement is not over yet, and one runs at a time";
     let lock = |files: &[PathBuf; 3]| {
@@ -261,19 +269,19 @@ impl Turn {
     pub fn first(engagement: &Path) -> Result<Self, String> {
         let engagement = real(engagement)?;
         let turn = take(&locks(), &engagement, 0)?;
-        let guard = Self::guard(&engagement)?;
-        match guard.program() {
-            Some(Program { group, .. }) => Err(format!(
-                "the processes that guarded an earlier run were killed and its program still runs; stop its job, or end the process group {group}"
-            )),
-            None => Ok(turn),
-        }
+        Self::guard(&engagement).map(|_| turn)
     }
 
     /// The turn of the guard, which the first process has asked for and left free. It has to be held
     /// until the program is killed.
     pub fn guard(engagement: &Path) -> Result<Self, String> {
-        take(&locks(), &real(engagement)?, 1)
+        let guard = take(&locks(), &real(engagement)?, 1)?;
+        match guard.program() {
+            Some(Program { group, .. }) => Err(format!(
+                "the processes that guarded an earlier run were killed and its program still runs; stop its job, or end the process group {group}"
+            )),
+            None => Ok(guard),
+        }
     }
 
     /// The program that one of the locks names, when it lives.
@@ -399,7 +407,8 @@ mod tests {
         refused(|| Turn::first(&file), &format!("process group {number}"));
         // Another number, or another process with this one, is not touched.
         assert!(!given(|| end_left(&file, Some(number + 1))));
-        let guard = given(|| Turn::guard(&file));
+        refused(|| Turn::guard(&file), "stop its job");
+        let guard = given(|| take(&locks(), &file, 1));
         let text = format!("{number} another time");
         guard.note(&text).unwrap();
         drop(guard);
@@ -455,16 +464,21 @@ mod tests {
         refused(|| end_left(&file, None), &format!("kill -9 -{number}"));
         assert!(program.try_wait().unwrap().is_none());
         // Whoever ends it needs no file any more.
-        let held = given(|| Turn::guard(&file));
+        let held = given(|| take(&locks(), &file, 1));
         for (asked, wanted) in [(Some(number), &*group), (None, "left a program")] {
             assert!(end_left(&file, asked).unwrap_err().contains(wanted));
         }
         drop(held);
-        std::fs::remove_file(&file).unwrap();
+        // Another engagement lies in its place by now, and a run is inside it.
+        let other = dir.join("other.toml");
+        std::fs::write(&other, "").unwrap();
+        let running = given(|| Turn::guard(&other));
+        std::fs::rename(&other, &file).unwrap();
         let waits = std::thread::spawn(move || program.wait().unwrap());
         assert!(given(|| end_left(&file, Some(number))));
         assert!(!waits.join().unwrap().success());
         assert!(!given(|| end_left(&file, None)));
+        drop(running);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

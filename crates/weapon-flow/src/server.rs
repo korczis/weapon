@@ -594,14 +594,14 @@ impl Server {
         // Its keeper was killed. When its guard was killed too, nobody but this ends the program.
         while job.state()? == State::Lost {
             match self.end_left(&job) {
-                Ok(true) => {
+                Ok(ran) => {
+                    let also = if ran { "" } else { ", and so was its program" };
                     let end = json!({ "event": "failed",
-                        "why": "stopped; the processes that kept it were gone" });
+                        "why": format!("stopped; the processes that kept it were gone{also}") });
                     let detail = json!({ "job": id, "group": group(&job), "end": end });
                     audit.record(self.what.log(), &self.caller, detail);
                     job.finish(&end)?;
                 }
-                Ok(false) => break,
                 // The guard may be at work on it.
                 Err(why) if Instant::now() >= until => return Err(why),
                 Err(_) => std::thread::sleep(LOOK),

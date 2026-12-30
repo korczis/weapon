@@ -63,7 +63,8 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 - **One run at a time.** Every run may use the whole rate, so a second active program inside the same
   engagement is refused until the first is over and its program is dead. The turn belongs to the
   file of the engagement, also when two configurations name it, and it stays the same when the file is
-  moved, linked or written anew in its place. A copy of that file, another user of
+  moved, linked or written anew in its place. Moved and written anew, both during one run, it is a new
+  engagement with a turn of its own. A copy of that file, another user of
   this machine and a scan by `weapon scan` have turns of their own, so together they can exceed the rate.
   The locks lie in `/tmp/weapon-UID`.
 - **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,

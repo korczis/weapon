@@ -1403,9 +1403,11 @@ fn a_job_that_failed_or_was_lost_says_why() {
     );
     let few = call(&mut server, "jobs_results", json!({ "job": id })).unwrap();
     assert_eq!((&few["state"], &few["total"]), (&"lost".into(), &0.into()));
-    // It tells no program that a stop could end.
+    // It left no program that a stop could end, and that is known from now on.
     let job = call(&mut server, "jobs_cancel", json!({ "job": id })).unwrap();
-    assert_eq!(job["state"], "lost");
+    assert_eq!(job["state"], "cancelled");
+    let why = job["reason"].as_str().unwrap();
+    assert!(why.contains("and so was its program"), "{why}");
     // The end is told once: whoever goes on from the cursor hears nothing again.
     let next = json!({ "job": id, "after": page["cursor"] });
     let rest = call(&mut server, "jobs_events", next).unwrap();

@@ -324,6 +324,14 @@ fn content(result: &Value) -> Value {
     serde_json::from_str(&text).unwrap_or(Value::String(text))
 }
 
+/// Why a scan was not started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotStarted {
+    pub why: String,
+    /// Whether the start was sent and nobody knows what became of it: a job of it may still begin.
+    pub unsure: bool,
+}
+
 /// Every configured server, connected when it is first used.
 pub struct Hub {
     endpoints: Vec<RemoteMcp>,
@@ -334,6 +342,8 @@ pub struct Hub {
     caller: String,
     /// The reference of the engagement whose permit is being used, for the audit log.
     engagement: Option<String>,
+    /// Whether a start was sent and not answered, see [`NotStarted`].
+    unsure: bool,
     /// How long to wait before a lost job is looked for again.
     pause: Duration,
     /// How long it is looked for. A question under way when the time is over is still answered.
@@ -392,6 +402,7 @@ impl Hub {
             audit,
             caller: caller.into(),
             engagement: None,
+            unsure: false,
             pause: Duration::from_secs(1),
             patience: Duration::from_secs(10),
         }
@@ -482,7 +493,8 @@ impl Hub {
     /// job it started, and a job that differs is cancelled. A start is never sent twice: when its
     /// answer is lost, or refuses, the job is looked for by its label and judged the same way.
     pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
-        self.scan_unless(remote, permit, &|| Ok(()))
+        let job = self.scan_unless(remote, permit, &|| Ok(()));
+        job.map_err(|none| none.why)
     }
 
     /// [`Hub::scan`], with a last word right before the start is sent: the questions before it can
@@ -492,11 +504,13 @@ impl Hub {
         remote: &str,
         permit: Permit,
         last: &dyn Fn() -> Result<(), String>,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, NotStarted> {
         self.engagement = Some(permit.reference().into());
+        self.unsure = false;
         let job = self.start(remote, &permit, last);
         self.engagement = None;
-        job
+        let unsure = self.unsure;
+        job.map_err(|why| NotStarted { why, unsure })
     }
 
     fn start(
@@ -545,6 +559,7 @@ impl Hub {
         self.log("remote.emit", detail)?;
         let key = permit.key();
         let looked = |looks| (looks, args.get(&tools.arguments.label).is_some());
+        self.unsure = true;
         let mut jobs = match self.remote(remote)?.ask(&tools.start, &args) {
             Ok(answer) => match said(&answer) {
                 Ok(job) => {
@@ -635,7 +650,10 @@ impl Hub {
                 self.audit.record("remote.emit.found", &self.caller, detail);
                 return Ok(jobs);
             }
-            Some((_, Ok(_))) if looks == 1 => "the scanner lists no such job".into(),
+            Some((_, Ok(_))) if looks == 1 => {
+                self.unsure = false;
+                "the scanner lists no such job".into()
+            }
             Some((_, Ok(_))) => "the scanner lists no such job yet, and it may still start".into(),
             Some((_, Err(e))) => format!("whether it started is not known: {e}"),
             None => "whether it started is not known: the configuration does not say how a job is found by its label".to_string(),

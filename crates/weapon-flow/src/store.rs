@@ -258,7 +258,8 @@ impl Job {
 
     /// Write the last event. It appears whole or not at all.
     pub fn finish(&self, end: &Value) -> Result<(), String> {
-        let unnamed = self.folder.join(".end");
+        // Of its own: two processes can write an end at once, and one that was killed left a part.
+        let unnamed = self.folder.join(format!(".end-{}", std::process::id()));
         let written = private(&unnamed).and_then(|mut file| {
             file.write_all(end.to_string().as_bytes())?;
             // Or the name could be there after a crash and the text not.

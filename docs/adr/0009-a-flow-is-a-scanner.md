@@ -47,7 +47,8 @@ rate is divided for it.
    joins, scripts, ports from findings, and no flow in a flow.
 2. **A person permits, a finding narrows.** What crosses a step is an IPv4 address with an open port. It
    has to lie in the targets that were asked for and in no exclusion, and the port has to be one the step
-   was asked for. Anything else is counted and told. For every batch the engagement is
+   was asked for. Anything else is counted and told, and the flow has failed;
+   an address outside the permit ends it at once. For every batch the engagement is
    read anew and a permit is spent. When the file differs from the one at the start, nothing more starts.
    A handler of `weapon react` may not start a flow.
 3. **No timer.** An idle step takes the hosts that wait, up to 256 and no more than its rate can probe in
@@ -58,8 +59,9 @@ rate is divided for it.
 5. **Records are the truth, events the wake-up.** A lost event delays a host and loses none. The records
    are read to the number that the finished job tells.
 6. **At most once.** A batch is written down before it starts, and nothing is repeated by itself. While a
-   job of an earlier flow may still run, the next flow in that engagement is refused. A second process ends
-   the open jobs when the one that keeps the flow is killed.
+   job of an earlier flow may still run, the next flow in that engagement is refused. A start without an
+   answer counts as such a job until the time of its flow is over. A second process, the guard, ends what is
+   open when the one that keeps the flow is killed or leaves a job behind. No flow goes on without a guard.
 7. **A stop comes first.** It is looked at before every start; then every open job is cancelled and its end
    waited for. A flow with a step that may not be cancelled, or whose jobs carry no label to find them by,
    is refused at the plan.
