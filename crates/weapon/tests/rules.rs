@@ -22,8 +22,8 @@ fn tracked() -> Vec<(String, String)> {
     listed.lines().filter_map(text).collect()
 }
 
-/// What in a text names a machine or a person of somebody's own network. In code a name such as
-/// `self.local` is a field, so there a host has to begin where a string or an address does.
+/// What in a text names a machine or a person of somebody's own network. In code the field
+/// of a struct may be called local, so there a host has to begin where a string or an address does.
 fn private(text: &str, code: bool) -> Vec<String> {
     let mut found = Vec::new();
     let part = |c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-');
@@ -64,7 +64,7 @@ fn nothing_private_is_published() {
         ["10.", "1.2.3"],
         ["192.168.", "7.0/24"],
         ["100.", "100.1.1"],
-        ["172.", "16.0.1-172.16.0.9"],
+        ["192.0.2.1-172.", "16.0.9"],
         ["nas", ".local"],
         ["box.tail", ".ts.net"],
         ["/Users", "/somebody/x"],
