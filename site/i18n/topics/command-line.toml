@@ -23,7 +23,7 @@ en = '''
 - `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `react` follows every masscan job until it is interrupted, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
-- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and an address that opens the [browser editor](topic:rhai-editor) with it.
+- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
 - `openapi` prints the description of the HTTP surface without starting it.
 
 The two filters differ: `list` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything. With introspection off, both are refused.
@@ -39,7 +39,7 @@ cs = '''
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
-- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresu, která s ním otevře [editor v prohlížeči](topic:rhai-editor).
+- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.
 
 Oba výpisy se liší: `list` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším. S vypnutou introspekcí se obojí odmítne.

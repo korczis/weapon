@@ -329,6 +329,9 @@ text = { en = "You need reach inside an agreed scope, and a record to hand over.
 topic = "scoped-recon"
 title = { en = "Recon that keeps to its scope", cs = "Průzkum, který drží rozsah" }
 [[routes.who.links]]
+topic = "scan-console"
+title = { en = "Plan, watch and stop a scan", cs = "Naplánovat, sledovat a zastavit sken" }
+[[routes.who.links]]
 topic = "audit-log"
 title = { en = "What the log can prove", cs = "Co dokáže log doložit" }
 [[routes.who.links]]
@@ -365,7 +368,7 @@ title = { en = "How each part works, and where it ends", cs = "Jak jednotlivé �
 lead = { en = "Each paper names its sources, its limits and the code it describes. Most have a lab.", cs = "Každý výklad uvádí zdroje, meze a kód, který popisuje. Většina má laboratoř." }
 [[papers.groups]]
 title = { en = "Reach", cs = "Dosah" }
-tiles = [{ topic = "scoped-recon" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
+tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
 [[papers.groups]]
 title = { en = "Control", cs = "Kontrola" }
 tiles = [{ topic = "exec-gate" }, { topic = "audit-log" }, { topic = "bounded-automation" }, { topic = "proofs-and-measurements" }]
@@ -892,6 +895,12 @@ compare_after = { en = "The id of the later job", cs = "Id pozdější úlohy" }
 name = { en = "The library's name in the configuration", cs = "Jméno knihovny v konfiguraci" }
 questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSON" }
 
+[labs.recorded]
+title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
+note = { en = "This is the console's own script, and its answers were recorded from the real masscan. Nothing leaves your browser: plan the scan, start it, follow it and stop it. It takes 13 seconds and starts over each time. A target or a port outside the engagement, 198.51.100.0/28 or 80,8080, shows a refusal.", cs = "Běží tu skript samotné konzole a odpovědi jsou zaznamenané ze skutečného masscanu. Z prohlížeče se nic neodesílá: sken naplánujte, spusťte, sledujte a zastavte. Trvá 13 sekund a pokaždé začne znovu. Odmítnutí uvidíte, když zadáte cíl nebo porty mimo zakázku: 198.51.100.0/28 nebo 80,8080." }
+cut = { en = "Cut the connection", cs = "Přerušit spojení" }
+cut_about = { en = "Try it while the scan runs: the page dials again and goes on from the last event it had.", cs = "Zkuste to, když sken běží: stránka se připojí znovu a naváže za poslední událostí, kterou měla." }
+refusal = { en = "this is a recording and holds no answer to that; the scan it holds is {targets}, ports {ports}, offline", cs = "toto je záznam a odpověď na tohle v něm není; je v něm sken {targets}, porty {ports}, offline" }
 [labs.recipes]
 title = { en = "What discovery reads in a justfile", cs = "Co zjišťování vyčte z justfile" }
 input = { en = "A justfile", cs = "Soubor justfile" }
