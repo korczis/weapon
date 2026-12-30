@@ -933,11 +933,8 @@ mod tests {
 
     impl Caller for Scanner {
         fn check(&mut self, _: &str, tool: &str) -> Result<(Effect, Danger), String> {
-            let reads = tool.starts_with("masscan_jobs_");
-            Ok(match reads {
-                true => (Effect::Read, Danger::Low),
-                false => (Effect::Change, Danger::Medium),
-            })
+            assert!(["start", "cancel"].contains(&tool), "{tool} only reads");
+            Ok((Effect::Change, Danger::Medium))
         }
         fn call(&mut self, _: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.calls += 1;
