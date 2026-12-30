@@ -2,8 +2,10 @@
 //! the commands, written by hand, call the same entries. All four pass the same gates, because there
 //! is one way in: [`Desk::run`].
 
+use std::path::Path;
 use std::time::Instant;
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -134,7 +136,7 @@ pub const OPERATIONS: [Operation; 10] = [
         run: |desk, input| {
             let Nothing {} = read(input)?;
             desk.look("engagement", json!({}))?;
-            Ok(Engagement::told(&desk.cfg.engagement, chrono::Utc::now()))
+            Ok(engagement(&desk.cfg.engagement, chrono::Utc::now()))
         },
     },
     Operation {
@@ -286,6 +288,24 @@ struct Compare {
 struct Ask {
     name: String,
     questions: Vec<Value>,
+}
+
+/// The engagement as a reader sees it, with nothing but its state when it cannot be used.
+fn engagement(path: &Path, now: DateTime<Utc>) -> Value {
+    let read = Engagement::load(path).and_then(|e| e.readable().map(|()| e));
+    let none = path.as_os_str().is_empty();
+    let (state, why) = match &read {
+        Err(why) if none => ("none", Some(why.clone())),
+        Err(why) => ("invalid", Some(why.clone())),
+        Ok(e) if e.expires <= now => ("expired", Some(format!("it ended {}", e.expires))),
+        Ok(_) => ("valid", None),
+    };
+    let e = json!(read.ok());
+    json!({
+        "state": state, "why": why, "reference": e["reference"], "targets": e["targets"],
+        "exclude": e["exclude"], "ports": e["ports"], "rate": e["rate"],
+        "seconds": e["seconds"], "expires": e["expires"],
+    })
 }
 
 /// The most ranges that are told of one job in a list.

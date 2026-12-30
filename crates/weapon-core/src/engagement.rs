@@ -12,7 +12,6 @@ use std::path::Path;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 
 use crate::egress::{authorize, EgressPermit, Ipv4Range, Request, ScopeToken};
 
@@ -139,27 +138,11 @@ impl Engagement {
         toml::from_str(&text).map_err(|e| named(e.to_string()))
     }
 
-    /// The engagement as a reader sees it. This permits nothing: `permit` judges every action.
-    pub fn told(path: &Path, now: DateTime<Utc>) -> Value {
-        let read = Self::load(path).and_then(|e| {
-            ports(&e.ports)?;
-            ranges(&e.targets)?;
-            ranges(&e.exclude)?;
-            Ok(e)
-        });
-        let none = path.as_os_str().is_empty();
-        let (state, why) = match &read {
-            Err(why) if none => ("none", Some(why.clone())),
-            Err(why) => ("invalid", Some(why.clone())),
-            Ok(e) if e.expires <= now => ("expired", Some(format!("it ended {}", e.expires))),
-            Ok(_) => ("valid", None),
-        };
-        let e = json!(read.ok());
-        json!({
-            "state": state, "why": why, "reference": e["reference"], "targets": e["targets"],
-            "exclude": e["exclude"], "ports": e["ports"], "rate": e["rate"],
-            "seconds": e["seconds"], "expires": e["expires"],
-        })
+    /// Whether its ranges and ports can be read. That permits nothing: `permit` judges every action.
+    pub fn readable(&self) -> Result<(), String> {
+        ports(&self.ports)?;
+        ranges(&self.targets)?;
+        ranges(&self.exclude).map(|_| ())
     }
 
     /// Judge one action. Every limit of the engagement is asked before anything is sent.
