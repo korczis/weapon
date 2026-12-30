@@ -85,8 +85,10 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
 in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
-granted and until when, or why there is nothing. With `introspect` off, `tools`, `jobs`, `records` and
-`engagement` are refused.
+granted and until when, or why there is nothing. With `introspect` off, everything
+that shows a neighbour or the engagement is refused, on every surface: `tools`, `jobs`, `records`,
+`events`, `compare`, `engagement`, a follow, `weapon react`, and a `call` of a tool that only reads. A plan
+shows what a scan would do and not what the neighbour did, so it needs only `orchestrate`, like the scan.
 
 ```bash
 weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan

@@ -31,7 +31,8 @@ rhai_dir = ".weapon/scripts"
 engagement = ""
 
 [modes]
-# Off, callers see only the modes: no capability, no tool or job of a neighbour, no engagement.
+# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Its
+# tools, jobs, records and events, a comparison and a call of a tool that only reads are refused.
 introspect = true    # list, describe and discover again
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
