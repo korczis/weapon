@@ -1,5 +1,5 @@
 //! The code answers the cases that `lean/Check.lean` puts to the models: the exec gate, the scope of
-//! a scan, the scanner's plan, the difference of two scans, the reading of their records and the
+//! a scan, the scanner's plan, the difference of two scans and what it does not know, the reading of their records and the
 //! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
 use std::net::Ipv4Addr;
@@ -10,7 +10,7 @@ use weapon_core::capability::Danger;
 use weapon_core::config::ScanTools;
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
-use weapon_core::findings::{changes, read, Port, Seen, MOST_TIME};
+use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::reactor::Event;
 use weapon_core::remote::{Caller, Effect};
@@ -90,6 +90,7 @@ fn a_plan_is_compared_as_in_the_model() {
         };
         let now = "2030-01-01T00:00:00Z".parse().unwrap();
         let plan = Planned {
+            steps: Vec::new(),
             ranges: texts(case, "planned"),
             ports: "80".into(),
             rate: 1.0,
@@ -119,6 +120,32 @@ fn two_scans_differ_as_in_the_model() {
         let (opened, closed) = changes(&seen("before"), &seen("after"));
         let ports = |all: Vec<Port>| all.iter().map(|p| p.port).collect::<Vec<_>>();
         json!({ "opened": ports(opened), "closed": ports(closed) })
+    });
+}
+
+#[test]
+fn a_port_that_gave_no_answer_is_told_apart_as_in_the_model() {
+    asked("unanswered", |case| {
+        let list = |name: &str| -> Vec<u16> { serde_json::from_value(case[name].clone()).unwrap() };
+        let seen = |open: &str, silent: &str| {
+            let port = |port| Port {
+                ip: Ipv4Addr::LOCALHOST.into(),
+                port,
+                proto: "tcp".into(),
+            };
+            let silent = list(silent).into_iter().map(|p| (p, p)).collect();
+            Seen {
+                open: list(open).into_iter().map(port).collect(),
+                silent: [((Ipv4Addr::LOCALHOST.into(), "tcp".into()), silent)].into(),
+                ..Seen::default()
+            }
+        };
+        let before = seen("before", "silent_before");
+        let after = seen("after", "silent_after");
+        let (mut opened, mut closed) = changes(&before, &after);
+        let unknown = unanswered(&before, &after, &mut opened, &mut closed);
+        let ports = |all: Vec<Port>| all.iter().map(|p| p.port).collect::<Vec<_>>();
+        json!({ "opened": ports(opened), "closed": ports(closed), "unanswered": ports(unknown) })
     });
 }
 

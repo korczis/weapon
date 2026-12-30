@@ -293,12 +293,12 @@ title = { en = "What the log can answer", cs = "Na co odpoví záznam" }
 en = '''
 The log is a file of JSON lines. We read from the [source](src:crates/weapon-core/src/remote.rs) and its tests which events reach it; [tab:record] is the result. The important property is the order in the second row. The line is written before the start, and [if it cannot be written, nothing is sent](src:crates/weapon-core/src/audit.rs). A started scan without a line would therefore contradict the code, which is what makes the reconciliation in step 5 informative.
 
-The other rows are weaker. A request refused by the engagement used to leave nothing, and a refused plan left the planning call and not the reason. Both now leave a line with the action `refused` and the reason, so the log shows that somebody tried. If that line cannot be written, the request stays refused and weapon gives only a warning. When the scanner's plan says that it would refuse, that is logged with its reason too; a planning call that itself fails leaves no reason, and a scanner that cannot be reached or does not take the limits of the scan is turned down without a line. The line about a cancelled job is written on a best-effort basis. And the file has no chaining, signature or outside witness. Anyone who can write to it can remove a line, and the remaining lines will look complete. That is the property which [@schneier] and [@crosby] provide and a plain file does not.
+The other rows are weaker. A request refused by the engagement used to leave nothing, and a refused plan left the planning call and not the reason. Both now leave a line with the action `refused` and the reason, so the log shows that somebody tried. If that line cannot be written, the request stays refused and weapon gives only a warning. When the scanner's plan says that it would refuse, that is logged with its reason too; a planning call that itself fails leaves no reason, and a scanner that cannot be reached or does not take the limits of the scan is turned down without a line. The lines about a cancelled, a found and a lost job are written on a best-effort basis. And the file has no chaining, signature or outside witness. Anyone who can write to it can remove a line, and the remaining lines will look complete. That is the property which [@schneier] and [@crosby] provide and a plain file does not.
 '''
 cs = '''
 Záznam je soubor s řádky JSON. Které události se do něj dostanou, jsme vyčetli ze [zdrojového kódu](src:crates/weapon-core/src/remote.rs) a jeho testů; výsledkem je [tab:record]. Důležité je pořadí ve druhém řádku tabulky. Řádek se zapisuje před spuštěním a [nejde-li zapsat, nic se neodešle](src:crates/weapon-core/src/audit.rs). Spuštěný sken bez řádku by tedy odporoval kódu, a právě proto má odsouhlasení v kroku 5 vypovídací hodnotu.
 
-Ostatní řádky tabulky jsou slabší. Žádost, kterou odmítla zakázka, dřív nezanechala nic a po odmítnutém plánu zůstal dotaz na plán, ale ne důvod. Dnes po obou zůstane řádek s akcí `refused` a důvodem, takže záznam ukáže, že to někdo zkoušel. Když tento řádek nejde zapsat, žádost zůstane odmítnutá a weapon jen vypíše varování. I když skener v plánu ohlásí, že by odmítl, zapíše se to s důvodem. Bez důvodu zůstane dotaz na plán, který sám selže. Skener, ke kterému se nejde připojit nebo který nepřijímá meze skenu, weapon odmítne bez řádku. Řádek o zrušené úloze se zapíše, jen pokud se to podaří. A soubor nemá řetězení, podpis ani vnějšího svědka. Kdo do něj může zapisovat, může řádek odstranit a zbytek bude vypadat úplně. Tuto vlastnost zajišťují [@schneier] a [@crosby], prostý soubor ne.
+Ostatní řádky tabulky jsou slabší. Žádost, kterou odmítla zakázka, dřív nezanechala nic a po odmítnutém plánu zůstal dotaz na plán, ale ne důvod. Dnes po obou zůstane řádek s akcí `refused` a důvodem, takže záznam ukáže, že to někdo zkoušel. Když tento řádek nejde zapsat, žádost zůstane odmítnutá a weapon jen vypíše varování. I když skener v plánu ohlásí, že by odmítl, zapíše se to s důvodem. Bez důvodu zůstane dotaz na plán, který sám selže. Skener, ke kterému se nejde připojit nebo který nepřijímá meze skenu, weapon odmítne bez řádku. Řádky o zrušené, nalezené a ztracené úloze se zapíšou, jen pokud se to podaří. A soubor nemá řetězení, podpis ani vnějšího svědka. Kdo do něj může zapisovat, může řádek odstranit a zbytek bude vypadat úplně. Tuto vlastnost zajišťují [@schneier] a [@crosby], prostý soubor ne.
 '''
 [sections.table]
 caption = { en = "Events on the scan path and their trace in the log", cs = "Události na skenovací cestě a jejich stopa v záznamu" }
@@ -309,6 +309,8 @@ en = '''
 | Plan requested from the scanner | arguments | the plan is not requested |
 | Permitted scan about to start | arguments, plan, reference of the letter | the scan does not start |
 | Job cancelled because it differs | job, reason, result | a warning only |
+| Answer to the start lost, the job found by its label | jobs, reason | a warning only |
+| Answer to the start lost, no job found | key, reason, what is not known | a warning only |
 | Request refused by the engagement | request, reason | the request stays refused, with a warning |
 | Plan refused after comparison | the planning call, then the refusal with its reason | the scan stays refused, with a warning |
 | Scanning tool called directly | tool, reason of the refusal | the call stays refused, with a warning |
@@ -319,6 +321,8 @@ cs = '''
 | Dotaz na plán skeneru | argumenty | o plán se nežádá |
 | Povolený sken těsně před spuštěním | argumenty, plán, odkaz na dopis | sken se nespustí |
 | Úloha zrušená kvůli odchylce | úloha, důvod, výsledek | jen varování |
+| Odpověď na spuštění se ztratila, úloha se našla podle štítku | úlohy, důvod | jen varování |
+| Odpověď na spuštění se ztratila, úloha se nenašla | klíč, důvod, co se neví | jen varování |
 | Žádost odmítnutá zakázkou | žádost, důvod | žádost zůstane odmítnutá, s varováním |
 | Plán odmítnutý po porovnání | dotaz na plán a po něm odmítnutí s důvodem | sken zůstane odmítnutý, s varováním |
 | Přímé volání skenovacího nástroje | nástroj, důvod odmítnutí | volání zůstane odmítnuté, s varováním |

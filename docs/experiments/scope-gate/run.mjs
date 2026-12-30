@@ -35,7 +35,7 @@ const FAULTS = [
   ['merging of ranges', 'merged across a gap', G, JOIN, 'low <= last.2.saturating_add(2)'],
   ['merging of ranges', 'neighbours not merged', G, JOIN, 'low <= last.2'],
   ['ports of the request', 'ports dropped', G, '!inside(&merged(asked.clone()), &merged(ports(&self.ports)?))', 'false'],
-  ['exclusions and plan addresses', 'own exclusions forgotten', G, '[self.exclude.as_slice(), &action.exclude].concat()', 'action.exclude.clone()'],
+  ['exclusions and plan addresses', 'own exclusions forgotten', G, 'let mut excluded = self.exclude.clone();', 'let mut excluded = Vec::new();'],
   ['exclusions and plan addresses', 'empty plan allowed', G, 'if planned.is_empty()', 'if false'],
   ['exclusions and plan addresses', 'plan containment dropped', G, 'if !inside(&flat(&planned), &flat(scope))', 'if false'],
   ['exclusions and plan addresses', 'exclusions dropped', G, '.any(|p| self.exclude.iter().any(|e| meets(p, e)))', '.any(|_| false)'],

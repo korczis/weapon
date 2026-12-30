@@ -106,7 +106,8 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({
                     "remote": text("The scanner's name in the configuration"),
                     "action": action,
-                    "plan": { "type": "boolean", "description": "Only say what it would do" },
+                    "plan": { "type": "boolean", "description":
+                        "Only say what it would do; a flow also names its `steps`, each with its `scanner`, `ports` and `rate`" },
                 }),
                 json!({ "remote": "masscan", "plan": true, "action": {
                     "targets": ["192.0.2.0/28"], "ports": "80,443", "rate": 100, "seconds": 60 } }),
@@ -196,7 +197,7 @@ pub const OPERATIONS: [Operation; 10] = [
     Operation {
         name: "compare",
         about:
-            "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
+            "What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted)",
         effect: Effect::Read,
         needs: Needs::Introspect,
         input: || {
@@ -450,10 +451,22 @@ impl Desk<'_> {
         let mut hub = self.hub();
         let mut read = |job: &str| findings::read(&mut hub, &asked.remote, scan, at, job, until);
         let (before, after) = (read(&asked.before)?, read(&asked.after)?);
-        let (opened, closed) = findings::changes(&before, &after);
+        let (mut opened, mut closed) = findings::changes(&before, &after);
+        let unanswered = findings::unanswered(&before, &after, &mut opened, &mut closed);
         let mut caveats = findings::caveats(&before, &after);
         let opened = findings::first("opened", opened, &mut caveats);
         let closed = findings::first("closed", closed, &mut caveats);
+        let unanswered = findings::first("unanswered", unanswered, &mut caveats).into_iter();
+        let unanswered: Vec<_> = unanswered
+            .map(|port| findings::Unanswered {
+                open_in: if before.open.contains(&port) {
+                    "before"
+                } else {
+                    "after"
+                },
+                port,
+            })
+            .collect();
         let by = self.cfg.groups.as_ref();
         let by = by.ok_or_else(|| String::from("the configuration names no library for groups"));
         let groups = by.and_then(|by| {
@@ -467,7 +480,7 @@ impl Desk<'_> {
             Err(why) => (Vec::new(), Some(why)),
         };
         Ok(json!({
-            "opened": opened, "closed": closed, "caveats": caveats,
+            "opened": opened, "closed": closed, "unanswered": unanswered, "caveats": caveats,
             "groups": groups, "not_grouped": not_grouped,
         }))
     }
@@ -847,11 +860,15 @@ mod tests {
             run(&cfg, "stop", input.clone()).unwrap()["state"],
             Value::Null
         );
-        // Nothing is sent when the intent cannot be written down.
+        // A stop is sent also when it cannot be written down, and nothing else is.
         let mut cfg = scanner(&dir, vec![json!({})]);
         cfg.federation[0].allow.push("masscan_jobs_cancel".into());
         cfg.audit_log = dir.clone();
-        assert!(run(&cfg, "stop", input).unwrap_err().contains("audit"));
+        assert_eq!(run(&cfg, "stop", input).unwrap()["state"], Value::Null);
+        let mut cfg = scanner(&dir, vec![json!({})]);
+        cfg.audit_log = dir.clone();
+        let why = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap_err();
+        assert!(why.contains("the audit log cannot be written"), "{why}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -950,7 +967,10 @@ mod tests {
         let alone = run(&cfg, "compare", input.clone()).unwrap();
         assert_eq!(alone["opened"][0]["port"], 80);
         assert_eq!(alone["closed"][0]["port"], 22);
-        assert_eq!(alone["caveats"], json!([]));
+        assert_eq!(alone["unanswered"], json!([]));
+        let caveats = alone["caveats"].as_array().unwrap();
+        assert_eq!(caveats.len(), 2, "{alone}");
+        assert!(caveats[0].as_str().unwrap().contains("lost packet"));
         let same = json!({ "remote": "m", "before": "a", "after": "a" });
         assert!(run(&cfg, "compare", same).unwrap_err().contains("same job"));
         assert!(alone["not_grouped"]

@@ -1936,6 +1936,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "weapon-arsenal",
  "weapon-core",
@@ -1949,6 +1950,7 @@ dependencies = [
  "sha2",
  "toml",
  "weapon-core",
+ "weapon-flow",
 ]
 
 [[package]]

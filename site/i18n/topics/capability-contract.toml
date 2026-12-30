@@ -15,12 +15,12 @@ title = { en = "The record", cs = "Záznam" }
 formula = "Capability = ⟨id, kind, name, description, source, module?, tags, danger, invocation?⟩"
 [sections.text]
 en = '''
-The **identifier** is a slug: letters and digits in lower case, everything else collapsed into single hyphens. It is stable as long as the files keep their names, so a script can refer to it. The **source** says which file the record was read from. The **invocation** holds a program, its arguments and a working directory.
+The **identifier** is a slug: letters and digits in lower case, everything else collapsed into single hyphens. It is stable as long as the files keep their names, so a script can refer to it. The **source** says which file the record was read from. The **invocation** holds a program, its arguments, a working directory and, for a recipe, how many arguments a call may add.
 
 The invocation is optional, and that is a design decision. A federated server has none: it is listed so that a reader sees it, and an attempt to invoke it is answered with an error. The type makes “can be described” and “can be run” two different facts.
 '''
 cs = '''
-**Identifikátor** je zjednodušený název: písmena a číslice malými písmeny, vše ostatní stažené do jednotlivých pomlček. Nemění se, dokud soubory nezmění jméno, takže se na něj může odkázat skript. **Zdroj** říká, ze kterého souboru se záznam přečetl. **Volání** obsahuje program, jeho argumenty a pracovní složku.
+**Identifikátor** je zjednodušený název: písmena a číslice malými písmeny, vše ostatní stažené do jednotlivých pomlček. Nemění se, dokud soubory nezmění jméno, takže se na něj může odkázat skript. **Zdroj** říká, ze kterého souboru se záznam přečetl. **Volání** obsahuje program, jeho argumenty, pracovní složku a u receptu i to, kolik argumentů smí volání přidat.
 
 Volání je nepovinné, a to záměrně. Propojený server žádné nemá: je v seznamu, aby ho čtenář viděl, a pokus ho zavolat skončí chybou. Typ tak odlišuje „lze popsat“ od „lze spustit“.
 '''

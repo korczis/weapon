@@ -28,7 +28,7 @@ weapon call waveglass spectrum '{"points":128}'
 A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
 address, with the name under which the program holds it (`Locals` in
 [`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
-at the first question, and today it holds none. Everything else stays in the entry and works the same:
+at the first question. Today it holds `local:nmap` ([`arsenal.md`](arsenal.md#nmap-as-a-scanner)) and `local:flow` ([`flows.md`](flows.md)). Everything else stays in the entry and works the same:
 `allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
 question reaches the server, however it is reached. Only `token_env` has no meaning there.
 
@@ -50,7 +50,9 @@ The tools that weapon reads a scanner with, named in `[federation.scan.events]`,
 ## A scanner
 
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
-[`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`.
+[`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`, those
+for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
+[`federation/flow.toml`](../federation/flow.toml).
 
 - `plan`, `start`, `cancel`: the names of the tools. weapon scans only when `start` stands in `allow`, and
   `weapon stop` works only when `cancel` does. A job that is not what was planned is cancelled without
@@ -75,12 +77,17 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   job whose answer was lost. `next` leads to the text that asks for the next page, or to null after
   the last one. A list that says neither, or that names the same page twice, is an error.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
-  address, port and banner. It also names the statuses that mean open and closed, the services that
+  address, port and banner. It also names the statuses that mean open and closed and, for a scanner that
+  tells them, those of ports without an answer (`unanswered`, with `ports` for the place of their
+  list), the services that
   send a text that stays the same (`steady`), and the protocols that say only that a host is up and
-  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it.
+  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it,
+  except `unanswered` and `ports`: a scanner without them tells nothing of such ports, which never means
+  that all of them answered.
   `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
-  and refusal stand, as JSON pointers.
+  and refusal stand, as JSON pointers. `steps` is for a scanner that hands the work to others, as a flow
+  does: the place of a list with the `scanner`, `ports` and `rate` of each.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
@@ -245,6 +252,7 @@ weapon compare masscan <earlier job> <later job>
 | Field | Says |
 | --- | --- |
 | `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, with one port of every host before a second one of any; a host that answered ARP or ICMP stands here as `arp` or `icmp` port 0 |
+| `unanswered` | the ports open in one scan that gave no answer in the other, so nobody knows whether they changed; `open_in` is `before` or `after`, the scan that saw the port open. The bound is that of `opened` |
 | `caveats` | why the difference may say less than it seems to |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
@@ -253,9 +261,12 @@ A caveat names a scan that did not end, that sent nothing or that tells no open 
 asked other addresses or ports or may have run with other options (a resumed scan covers only the rest), jobs given in the wrong order,
 records of a status the configuration does not know, and a list that was cut.
 
+Only a scanner whose table names `unanswered` tells which ports gave no answer: nmap does, masscan does
+not. `silent` points to the count of them in a job; null there means that this job cannot tell them. With masscan a lost packet therefore still looks like a closed port, and a caveat says so.
+
 weapon reads the records page by page and answers an error, not a shorter difference, when a page is
 missing, when the count does not match the server's `total` or the job's own number, or when a job has more than 200,000
-records or 1,000 pages. Reading both scans may take ten minutes; a page already asked for is still
+records or 1,000 pages. A job with more than 20,000,000 ranges of ports without an answer is an error too. Reading both scans may take ten minutes; a page already asked for is still
 waited for.
 
 Two hosts are linked when they sent the same text for a service named in `steady`. For masscan that
@@ -283,7 +294,8 @@ counts itself. A graph over the limits is not grouped; the difference is
 answered all the same.
 
 A group says that hosts answered alike, not that they have one owner, and a host can copy the
-certificate of another to join its group. A lost packet looks like a closed port.
+certificate of another to join its group. A lost packet looks like a closed port, unless the scanner tells
+the ports without an answer.
 Two scans that run at the same time from one machine lose answers and still succeed: on a real network
 4 of 8 were short, and none of 6 that ran alone (2026-12-30). Run them one after the other, or start
 masscan's server with `--max-jobs 1`. Compare no shards, and no scans with `resume-count`, that ran
@@ -345,7 +357,7 @@ four pass the same checks.
 | The engagement in force: what it grants and until when, or why there is none | `weapon engagement` | `POST /engagement` | `weapon_engagement` | `operate("engagement", #{…})` |
 | Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so | `weapon stop` | `POST /stop` | `weapon_stop` | `operate("stop", #{…})` |
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
-| What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
+| What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 <!-- /derived -->
 
@@ -372,7 +384,7 @@ other descriptions or other annotations is refused until you look at it again an
 
 `just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
 waveglass and algoglyph, and runs the paths above against them. CI does it on each change, from the pinned submodules.
-Nothing is transmitted. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
+nmap is asked for the machine itself; nothing leaves it. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
 compared on every run. One of the tests runs the built `weapon` itself and
 asks each operation through all four ways in: the answers agree, each scan is logged with its
 engagement, and a target outside it is refused everywhere.

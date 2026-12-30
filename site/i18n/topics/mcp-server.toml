@@ -106,10 +106,10 @@ id = "gaps"
 title = { en = "Where it is narrower than the protocol", cs = "Kde je užší než protokol" }
 [sections.text]
 en = '''
-- Requests are served one after another. A long build holds back the next reply, a `ping` included.
+- A bounded number of tool calls runs at a time, and a further one waits for a free place. A `ping` never waits.
 - The server does not check that `initialize` came first.
 '''
 cs = '''
-- Požadavky se obsluhují jeden po druhém. Dlouhý překlad zdrží další odpověď, i odpověď na `ping`.
+- Najednou běží jen omezený počet volání nástrojů a další čeká na volné místo. `ping` nečeká nikdy.
 - Server nekontroluje, zda jako první přišlo `initialize`.
 '''

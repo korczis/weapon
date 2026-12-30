@@ -699,6 +699,12 @@ async function compares(r, l, { scan, server }) {
   await act('compare').click();
   await it('crowded').waitFor();
   assert.equal(await it('caveats').locator('li').count(), 2);
+    assert.equal(await page.locator('[data-table=unanswered]').count(), 0, 'masscan tells no silent ports');
+  await told({ unanswered: [{ ip: '192.0.2.9', port: 443, proto: 'tcp', open_in: 'before' }] });
+  await act('compare').click();
+  await until(async () => await page.locator('[data-table=unanswered]').count() === 1 && await count('unanswered') === '2', 'the port without an answer');
+  const row = await page.locator('[data-table=unanswered] table').innerText();
+  assert.ok(row.includes(w.facts.open_in) && row.includes(w.before) && !/open_in/.test(row), row);
   const [{ hosts, shared: [one] }] = real.groups;
   await told({ groups: [{ hosts, shared: [{ banner: { ...one.banner, service: 'x\u202Ey\u0007' } }] }] });
   await act('compare').click();

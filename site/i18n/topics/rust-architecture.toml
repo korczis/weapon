@@ -17,7 +17,7 @@ The repository is a Cargo workspace [@workspaces], so its crates share one lockf
 
 - `weapon-core` holds discovery, the [registry](topic:capability-contract), the gates, the audit log, scripting and the federation client;
 - `weapon` holds the [command line](topic:command-line), the [MCP server](topic:mcp-server) and the [HTTP server](topic:http-openapi);
-- `weapon-arsenal` knows the [programs of this machine](topic:local-arsenal) and judges a run of them, `weapon-flow` carries the run out;
+- `weapon-arsenal` knows the [programs of this machine](topic:local-arsenal) and judges a run of them, `weapon-flow` carries the run out, keeps its job and leads a [flow](topic:scan-flows) from one scanner to the next;
 - `weapon-site` derives this website, the lists and links of this page included.
 
 Dependencies point one way, from the surfaces to the core. A fourth surface would need no change in the library.
@@ -27,7 +27,7 @@ Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jede
 
 - `weapon-core` obsahuje zjišťování, [registr](topic:capability-contract), brány, auditní log, skriptování a klienta federace;
 - `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
-- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede;
+- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a vede [flow](topic:scan-flows);
 - `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
 
 Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.

@@ -36,8 +36,10 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). It is reached from the command line only, with
-`weapon arsenal`, and tells its events while the program runs ([`arsenal.md`](arsenal.md)).
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). Its passive programs are reached from
+the command line only, with `weapon arsenal`, which tells the events while the program runs
+([`arsenal.md`](arsenal.md)). An active one is also a scanner, `local:nmap`, on every surface, and
+`local:flow` joins scanners in a line ([`flows.md`](flows.md)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
@@ -109,12 +111,14 @@ of yours that touches a network is not checked against it.** weapon starts it li
 what it reaches is your responsibility.
 
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
-(`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
-a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
-cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of
-them, and put to their Rust code, so a constant or a comparison that changes on one side fails. A model
-that shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
+(`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
+addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`Flow`), the bounds on
+reactions (`Guard`), the origins of web pages (`Live`), the cap on a correlation's score
+(`Correlation`), the difference of two scans (`Findings`) and a follow that goes on after a lost
+connection (`Follow`). The proofs are about the models. The cases of
+[`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and
+put to their Rust code, so a constant or a comparison that changes on one side fails. A model that
+shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
 also runs the Rust code against plain sets of addresses. What no case touches is compared by a reader.
 
 ## From a sentence to its test

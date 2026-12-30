@@ -14,14 +14,15 @@ use weapon_core::audit::Audit;
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
-use crate::catalog::{get, Mode, Plan, Tool};
+use crate::catalog::{get, none_excluded, Mode, Plan, Tool};
 use crate::surroundings::{find, passed};
-use crate::target::Target;
+use crate::target::{written, Target};
 
 /// One run, as it is asked for.
 #[derive(Debug, Clone, Serialize)]
 pub struct Asked {
     pub tool: String,
+    /// As [`Target::list`] reads it.
     pub target: String,
     /// What an active program may do at most. A passive one takes none.
     pub limits: Option<Limits>,
@@ -65,14 +66,17 @@ pub struct Run {
 fn judge(
     cfg: &Config,
     tool: &Tool,
-    target: &Target,
+    parts: Target,
     limits: Option<&Limits>,
     now: DateTime<Utc>,
 ) -> Result<(Plan, Option<Permit>), String> {
     cfg.may_run()?;
     cfg.modes.permit(tool.id, tool.danger())?;
     let limits = match (tool.mode, limits) {
-        (Mode::Passive, None) => return Ok((tool.plan(target, None)?, None)),
+        (Mode::Passive, None) if matches!(&parts, Target::Ranges(r) if r.len() > 1) => {
+            return Err(format!("`{}` takes one target", tool.id))
+        }
+        (Mode::Passive, None) => return Ok((tool.plan(&parts, None)?, None)),
         (Mode::Passive, Some(_)) => {
             return Err(format!(
                 "`{}` sends its target nothing and takes no limits",
@@ -85,9 +89,10 @@ fn judge(
         (Mode::Active, Some(limits)) => limits,
     };
     // An engagement names addresses. Where a name leads is decided later, by somebody else.
-    if matches!(target, Target::Name(_)) {
+    let target = parts.clone().joined();
+    let (Target::Ranges(parts), Target::Ranges(ranges)) = (&parts, &target) else {
         return Err(format!("`{}` takes IPv4 addresses, not a name", tool.id));
-    }
+    };
     // `U:53,80` means other ports to these programs than to an engagement.
     let known = |c: char| c.is_ascii_digit() || c == ',' || c == '-';
     if !limits.ports.chars().all(known) {
@@ -97,7 +102,7 @@ fn judge(
         ));
     }
     let action = Action {
-        targets: vec![target.to_string()],
+        targets: ranges.iter().map(written).collect(),
         exclude: limits.exclude.clone(),
         ports: limits.ports.clone(),
         rate: limits.rate,
@@ -105,13 +110,15 @@ fn judge(
         offline: false,
     };
     let permit = Engagement::load(&cfg.engagement)?.permit(action, now)?;
-    let plan = tool.plan(target, Some(permit.action()))?;
+    none_excluded(parts, permit.action())?;
+    let plan = tool.plan(&target, Some(permit.action()))?;
     permit.covers(&Planned {
         ranges: plan.networks.clone(),
         ports: permit.action().ports.clone(),
         rate: permit.action().rate as f64,
         transmits: true,
         fingerprint: String::new(),
+        steps: vec![],
     })?;
     Ok((plan, Some(permit)))
 }
@@ -127,9 +134,16 @@ pub fn clear(
     now: DateTime<Utc>,
     vars: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<Cleared, String> {
-    let (tool, target) = (get(&asked.tool)?, Target::parse(&asked.target)?);
-    let (mut plan, permit) = judge(cfg, tool, &target, asked.limits.as_ref(), now)
-        .map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
+    let (tool, target) = (get(&asked.tool)?, Target::parts(&asked.target)?);
+    // Only its host would be asked, and what stands behind it left out without a word.
+    let judged = match tool.mode {
+        Mode::Active if asked.target.contains("://") => {
+            Err(format!("`{}` takes IPv4 addresses, not a URL", tool.id))
+        }
+        _ => judge(cfg, tool, target, asked.limits.as_ref(), now),
+    };
+    let (mut plan, permit) =
+        judged.map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
     let env = passed(vars);
     plan.program = find(tool.program, &env)?;
     Ok(Cleared {
@@ -257,6 +271,9 @@ mod tests {
         // The engagement's own exclusion is left out as well.
         assert_eq!(cleared.plan().networks, ["192.0.2.0", "192.0.2.2/31"]);
         assert!(log(&cfg).is_empty());
+        let list = scan(|a, _| a.target = "192.0.2.7-192.0.2.9,192.0.2.0/31".into());
+        let networks = ask(&cfg, &list).unwrap().plan().networks.clone();
+        assert_eq!(networks, ["192.0.2.0", "192.0.2.8/31"]);
         let run = cleared.begin(at(NOW)).unwrap();
         assert_eq!(run.limit, Some((60, at("2030-01-01T00:01:00Z"))));
         assert_eq!(run.env[0].0, "PATH");
@@ -266,7 +283,7 @@ mod tests {
         assert_eq!(log[0]["detail"]["plan"]["program"], program);
         assert_eq!(log[0]["action"], "arsenal.run");
         assert_eq!(log[0]["detail"]["engagement"], "letter 7");
-        assert_eq!(log[0]["detail"]["plan"]["argv"][4], "80");
+        assert_eq!(log[0]["detail"]["plan"]["argv"][5], "80");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -277,6 +294,42 @@ mod tests {
             (scan(|a, _| a.target = "198.51.100.1".into()), "outside"),
             (scan(|a, _| a.target = "192.0.0.0/16".into()), "outside"),
             (scan(|a, _| a.target = "192.0.2.1".into()), "is excluded"),
+            (
+                scan(|a, _| a.target = "192.0.2.9,192.0.2.1".into()),
+                "every address of 192.0.2.1 is excluded",
+            ),
+            (
+                scan(|a, _| a.target = "http://192.0.2.4/,http://192.0.2.7/".into()),
+                "not a URL",
+            ),
+            (
+                scan(|a, _| a.target = "http://192.0.2.4/x 192.0.2.7:80".into()),
+                "not a URL",
+            ),
+            // Not hidden in its neighbour.
+            (
+                scan(|a, _| a.target = "192.0.2.0,192.0.2.1".into()),
+                "every address of 192.0.2.1 is excluded",
+            ),
+            (
+                Asked {
+                    target: "192.0.2.8,192.0.2.9".into(),
+                    ..whois()
+                },
+                "takes one target",
+            ),
+            // One address outside refuses the whole list; none is dropped.
+            (
+                scan(|a, _| a.target = "192.0.2.8,198.51.100.1".into()),
+                "outside",
+            ),
+            (
+                Asked {
+                    target: "192.0.2.8,192.0.2.10".into(),
+                    ..whois()
+                },
+                "takes one target",
+            ),
             (scan(|a, _| a.target = "example.com".into()), "not a name"),
             (scan(|_, l| l.ports = "22".into()), "not all within"),
             (scan(|_, l| l.ports = "U:53".into()), "takes TCP ports"),

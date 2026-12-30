@@ -780,9 +780,10 @@ test('numbers: a number in a text has a claim, a program or a cited work behind 
   const judged = await heard(() => numbers.main([], ROOT));
   assert.equal(judged.code, 0, judged.said);
 
-  const claims = numbers.claims('# file = "no.md"\n[[claim]]\nfile = "docs/a.md"\nsays = [\n  "takes {a/b} seconds and {a/c:w} pages of 7 files",\n  "ends with {a/d}",\n]\n');
+  const claims = numbers.claims('# file = "no.md"\n[[claim]]\nfile = "docs/a.md"\nsays = [\n  "takes {a/b} seconds and {a/c:w} pages of 7 files",\n  "ends with {a/d}",\n]\n\n[[list]]\nfile = "docs/a.md"\nin = "Seven"\nof = "tools"\n[list.names]\na = "7 files"\n\n[[claim]]\nfile = "docs/b.md"\nsays = ["{a/e} doors"]\n');
   const says = claims.get('docs/a.md');
   assert.equal(says.length, 2);
+  assert.deepEqual([...claims.keys()], ['docs/a.md', 'docs/b.md']);
   const cases = [
     ['It takes **10,000** seconds and four\npages of 7 files.', says, ['7 files']],
     ['It takes [10](test:a/b) seconds and four pages of 7 files. It ends with 22 steps.', says, ['7 files']],

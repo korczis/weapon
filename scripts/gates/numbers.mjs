@@ -28,11 +28,12 @@ const NO_NOUN = new Set(`and or of to in on at is are was were be by for from wi
   january february march april may june july august september october november december
   ledna února března dubna května června července srpna září října listopadu prosince`.split(/\s+/));
 
-/** The claims: each file with the sentences that name facts. */
+/** The claims: each file with the sentences that name facts. A `[[list]]` holds names and no number. */
 export function claims(toml) {
   const all = new Map();
   let file;
-  for (const line of toml.split('\n').filter((l) => !l.startsWith('#'))) {
+  const entries = toml.split(/^(?=\[\[)/m).filter((e) => !e.startsWith('[[list]]'));
+  for (const line of entries.join('').split('\n').filter((l) => !l.startsWith('#'))) {
     const strings = [...line.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([s]) => JSON.parse(s));
     if (line.startsWith('file = ')) [file] = strings;
     else if (file) all.set(file, [...(all.get(file) ?? []), ...strings]);

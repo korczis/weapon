@@ -96,16 +96,16 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 
 | Mode | Default | Meaning |
 | --- | --- | --- |
-| `introspect` | on | discover, list, describe; read-only, refused when off |
-| `orchestrate` | on | run discovered capabilities + Rhai pipelines |
+| `introspect` | on | discover, list, describe, look at a neighbour and the engagement; read-only, refused when off |
+| `orchestrate` | on | run capabilities, Rhai and the arsenal; call or scan with a neighbour; ask a library |
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
 today those of native plugins and the active program of the arsenal, nmap.
 
 The exec gate (`execAllowed = modes.exec && token != ""`) is proven on a model in Lean 4 and
-unit-tested in `config.rs`. So are the scan scope, the bounds on reactions and the refusal of foreign
-web pages, each tested beside its code.
+unit-tested in `config.rs`. So are the scan scope, the addresses left after the exclusions, the hosts a
+flow hands on, the bounds on reactions and the refusal of foreign web pages, each tested beside its code.
 
 ---
 

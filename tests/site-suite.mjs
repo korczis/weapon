@@ -622,6 +622,7 @@ async function models(page) {
       permission: labs.permission,
       rpc: (x) => facts(labs.rpc(x)),
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
+      flow: (x) => labs.flow(x).map((e) => (e.verdict === 'job' ? e.text : e.verdict)),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
       audit: labs.audit,
@@ -1444,6 +1445,15 @@ const LABS = {
     await count(page.locator('[data-verdict=duplicate]'), 2);
     await page.locator('#lab-events').fill('masscan.record {');
     await count(page.locator('[data-verdict=invalid]'), 1);
+  },
+  async flow(page) {
+    await count(page.locator('[data-verdict=job]'), 2);
+    await count(page.locator('[data-verdict=ended]'), 1);
+    // An excluded machine ends the flow earlier, before the second job.
+    await page.locator('#lab-excluded').fill('192.0.2.12');
+    await count(page.locator('[data-verdict=job]'), 1);
+    await page.locator('#lab-targets').fill('nonsense');
+    await count(page.locator('[data-verdict]'), 0);
   },
   async guard(page) {
     await says(page, '[data-ran]', '25');
