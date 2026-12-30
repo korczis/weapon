@@ -664,11 +664,8 @@ mod tests {
             let got = read(&mut pages, "nmap", &scan, &at, "j", until).unwrap();
             assert_eq!(got.tells_silence, wanted);
             let told = caveats(&whole, &got);
-            assert_eq!(
-                told.iter().any(|c| c.contains("lost packet")),
-                !wanted,
-                "{told:?}"
-            );
+            let warned = told.iter().any(|c| c.contains("lost packet"));
+            assert_ne!(warned, wanted, "{told:?}");
         }
         // Of another protocol it says nothing.
         let mut udp = silent("1-65535");
