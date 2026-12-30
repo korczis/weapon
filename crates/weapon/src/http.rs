@@ -143,27 +143,7 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
 }
 
 async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
-    let id = body
-        .get("id")
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string();
-    if id.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "missing id" })),
-        );
-    }
-    let args = body
-        .get("args")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
-    match state.invoke(id, args, "http").await {
+    match state.invoke(&body, "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
@@ -614,5 +594,18 @@ mod tests {
         let (st, b) = post(AppState::new(cfg), "/exec", body, Some("secret")).await;
         assert_eq!(st, StatusCode::OK);
         assert_eq!(b["stdout"], "ok");
+    }
+
+    #[tokio::test]
+    async fn an_invocation_that_is_mistyped_runs_nothing() {
+        use weapon_core::request::Invoke;
+        let state = test_state();
+        for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
+            let (st, told) = post(state.clone(), "/invoke", wrong.clone(), None).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{wrong}: {told}");
+            assert!(told["error"].as_str().unwrap().contains(word), "{told}");
+            let kept = crate::app::tests::last_refusal(&state, "invoke");
+            assert_eq!(kept, Invoke::asked(&wrong));
+        }
     }
 }

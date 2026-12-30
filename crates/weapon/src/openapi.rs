@@ -5,6 +5,7 @@
 
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
+use weapon_core::request::{Invoke, Request};
 
 pub fn document(version: &str) -> Value {
     let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
@@ -61,15 +62,8 @@ pub fn document(version: &str) -> Value {
             "/invoke": {
                 "post": {
                     "summary": "Invoke a capability (orchestrate mode)",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["id"],
-                        "properties": {
-                            "id": { "type": "string" },
-                            "args": { "type": "array", "items": { "type": "string" } }
-                        }
-                    } } } },
-                    "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled or failed" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
+                    "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
                 }
             },
             "/rhai": {

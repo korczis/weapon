@@ -19,6 +19,7 @@ use crate::capability::{execute_raw, Capability, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::Registry;
+use crate::request::{Invoke, Request};
 
 /// One function weapon gives to a script.
 #[derive(Debug, Clone, Serialize)]
@@ -353,8 +354,11 @@ pub fn run(
 
     let h = host.clone();
     engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
-        let args: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
-        h.invoke(&modes, id, &args)
+        let args: serde_json::Value = rhai::serde::from_dynamic(&args.into())?;
+        let input = json!({ "id": id, "args": args });
+        let read = Invoke::read(&input);
+        let asked = read.map_err(|why| h.refuse("rhai.invoke", input, why))?;
+        h.invoke(&modes, &asked.id, &asked.args)
     });
 
     let exec_allowed = cfg.exec_allowed();
@@ -705,5 +709,22 @@ mod tests {
             assert!(!refused, "{}", f.name);
             assert!(f.signature.starts_with(f.name) && !f.about.is_empty());
         }
+    }
+
+    #[test]
+    fn an_argument_that_is_no_text_is_refused_and_logged_as_it_was_asked() {
+        let path = std::env::temp_dir().join(format!("weapon-rhai-args-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let ask = r#"invoke("echo", ["--ports", 80, "x"])"#;
+        let cfg = Config::default();
+        let end = run_script(&cfg, echo_registry(), Audit::new(&path), ask, "test");
+        let why = end.unwrap_err().to_string();
+        assert!(why.contains("80"), "{why}");
+        let log = std::fs::read_to_string(&path).unwrap();
+        let line: serde_json::Value = serde_json::from_str(&log).unwrap();
+        assert_eq!(line["action"], "refused");
+        let asked = json!({ "id": "echo", "args": ["--ports", 80, "x"] });
+        assert_eq!(line["detail"]["request"], asked);
+        std::fs::remove_file(path).unwrap();
     }
 }

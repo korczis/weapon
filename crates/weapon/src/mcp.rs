@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::remote::Effect;
+use weapon_core::request::{Invoke, Request};
 
 use crate::app::AppState;
 
@@ -120,7 +121,7 @@ pub(crate) fn tool_defs() -> Vec<Value> {
         { "name": "weapon_describe", "description": "Describe one capability by id",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
-          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
+          "inputSchema": Invoke::schema() },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
@@ -193,22 +194,10 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             Ok(None) => ("unknown capability".into(), true),
             Err(e) => (e, true),
         },
-        "weapon_invoke" => {
-            let id = str_arg(args, "id");
-            let extra = args
-                .get("args")
-                .and_then(|v| v.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|x| x.as_str().map(String::from))
-                        .collect()
-                })
-                .unwrap_or_default();
-            match state.invoke(id, extra, "mcp").await {
-                Ok(v) => (pretty(&v), false),
-                Err(e) => (e, true),
-            }
-        }
+        "weapon_invoke" => match state.invoke(args, "mcp").await {
+            Ok(v) => (pretty(&v), false),
+            Err(e) => (e, true),
+        },
         "weapon_rhai" => {
             let token = str_arg(args, "token");
             match state.rhai(str_arg(args, "script"), &token, "mcp").await {
@@ -529,5 +518,23 @@ mod tests {
         assert!(!failed && said.contains("\"ok\":false"), "{said}");
         let (said, _) = call_tool(&state, "weapon_rhai_functions", &Value::Null).await;
         assert!(said.contains("invoke(id, args = []) -> string"), "{said}");
+    }
+
+    /// The same state, with a log of its own.
+    fn logged() -> AppState {
+        let mut cfg = (*state().cfg).clone();
+        cfg.audit_log = cfg.root.join("audit.jsonl");
+        AppState::new(cfg)
+    }
+
+    #[tokio::test]
+    async fn an_invocation_that_is_mistyped_runs_nothing() {
+        let s = logged();
+        for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
+            let (said, failed) = call_tool(&s, "weapon_invoke", &wrong).await;
+            assert!(failed && said.contains(word), "{wrong}: {said}");
+            let kept = crate::app::tests::last_refusal(&s, "invoke");
+            assert_eq!(kept, Invoke::asked(&wrong));
+        }
     }
 }

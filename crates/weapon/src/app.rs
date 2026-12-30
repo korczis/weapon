@@ -13,6 +13,7 @@ use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
 use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
+use weapon_core::request::{Invoke, Request};
 use weapon_core::rhai_engine::{self, Event, Fault, Said};
 use weapon_core::{scripts, Config, Registry};
 
@@ -157,17 +158,14 @@ impl AppState {
         Ok(reg.get(id).map(|c| json!(c)))
     }
 
-    pub async fn invoke(
-        &self,
-        id: String,
-        args: Vec<String>,
-        caller: &str,
-    ) -> Result<Value, String> {
-        let detail = json!({ "id": id, "args": args });
+    /// Run a capability. The input is an [`Invoke`], and the log holds it as it was asked.
+    pub async fn invoke(&self, input: &Value, caller: &str) -> Result<Value, String> {
+        let detail = Invoke::asked(input);
         self.may_orchestrate("invoke", caller, detail.clone())?;
+        let refused = |why: String| self.refuse("invoke", caller, detail.clone(), &why);
+        let Invoke { id, args } = Invoke::read(input).map_err(refused)?;
         let reg = self.registry().await;
-        reg.permitted(&self.cfg.modes, &id)
-            .map_err(|why| self.refuse("invoke", caller, detail.clone(), &why))?;
+        reg.permitted(&self.cfg.modes, &id).map_err(refused)?;
         self.audit
             .write("invoke", caller, detail)
             .map_err(message)?;
@@ -370,7 +368,7 @@ pub(crate) mod tests {
             },
             "",
         );
-        assert!(s.invoke("x".into(), vec![], "t").await.is_err());
+        assert!(s.invoke(&json!({ "id": "x" }), "t").await.is_err());
         assert!(s.rhai("count()".into(), "", "t").await.is_err());
     }
 
@@ -417,7 +415,7 @@ pub(crate) mod tests {
         assert!(out.result.parse::<i64>().unwrap() >= 1);
         assert!(s.describe_json("does-not-exist", "t").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
-        assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
+        assert!(s.invoke(&json!({ "id": "nope" }), "t").await.is_err());
     }
 
     #[tokio::test]
@@ -430,10 +428,12 @@ pub(crate) mod tests {
             root: dir,
             ..Config::default()
         });
-        let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
+        let counter = json!({ "id": "rhai-counter" });
+        let out = s.invoke(&counter, "t").await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
         assert_eq!(out["printed"], json!(["5"]));
-        let extra = s.invoke("rhai-counter".into(), vec!["x".into()], "t").await;
+        let more = json!({ "id": "rhai-counter", "args": ["x"] });
+        let extra = s.invoke(&more, "t").await;
         assert!(extra.unwrap_err().contains("no arguments"));
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
@@ -483,7 +483,7 @@ pub(crate) mod tests {
             let s = state_with(modes, "");
             let caps = serde_json::from_value(cap.clone()).unwrap();
             *s.reg.write().await = Arc::new(Registry::new(caps));
-            let told = s.invoke("h".into(), vec![], "t").await;
+            let told = s.invoke(&json!({ "id": "h" }), "t").await;
             assert_eq!(told.is_ok(), elevated, "{told:?}");
             assert_eq!(s.summary().await["modes"]["elevated"], elevated);
         }
@@ -498,10 +498,8 @@ pub(crate) mod tests {
             root: dir,
             ..Config::default()
         });
-        let out = s
-            .invoke("local-say-sh".into(), vec!["x".into()], "t")
-            .await
-            .unwrap();
+        let asked = json!({ "id": "local-say-sh", "args": ["x"] });
+        let out = s.invoke(&asked, "t").await.unwrap();
         assert_eq!(out["stdout"], "said x\n");
     }
 
@@ -530,8 +528,8 @@ pub(crate) mod tests {
             let s = state(true, "t");
             let id = s.registry().await.all()[0].id.clone();
             match case["in"].as_str().unwrap() {
-                "invoke" => drop(s.invoke(id, vec![], "http").await),
-                "unknown" => drop(s.invoke("no-such-id".into(), vec![], "http").await),
+                "invoke" => drop(s.invoke(&json!({ "id": id }), "http").await),
+                "unknown" => drop(s.invoke(&json!({ "id": "no-such-id" }), "http").await),
                 "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
                 "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
                 "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
@@ -553,5 +551,27 @@ pub(crate) mod tests {
             assert_eq!(json!({ "exec": exec, "sh": sh }), case["out"], "{case}");
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// What a caller mistypes, and the word of it that the answer names.
+    pub(crate) fn mistyped(id: &str) -> [(Value, &'static str); 7] {
+        [
+            (json!({ "id": id, "args": ["--ports", 80, "x"] }), "80"),
+            (json!({ "id": id, "args": "--dry-run" }), "--dry-run"),
+            (json!({ "id": id, "args": null }), "null"),
+            (json!({ "id": id, "arg": ["x"] }), "`arg`"),
+            (json!({ "id": 7 }), "7"),
+            (json!({ "args": ["x"] }), "`id`"),
+            (json!([id, ["x"]]), "object"),
+        ]
+    }
+
+    /// The last line of a log, which must be the refusal of `asked`.
+    pub(crate) fn last_refusal(state: &AppState, asked: &str) -> Value {
+        let log = std::fs::read_to_string(&state.cfg.audit_log).unwrap();
+        let last: Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+        assert_eq!(last["action"], "refused", "{last}");
+        assert_eq!(last["detail"]["asked"], asked, "{last}");
+        last["detail"]["request"].clone()
     }
 }
