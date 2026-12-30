@@ -571,8 +571,8 @@ impl Weapon {
     }
 
     fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let map = input.to_string().replace('{', "#{");
-        let script = format!("#{{ told: operate(\"{name}\", {map}) }}.to_json()");
+        let asked = format!("parse_json(`{input}`)");
+        let script = format!("#{{ told: operate(\"{name}\", {asked}) }}.to_json()");
         let answer = self.http("rhai", &json!({ "script": script }))?;
         let text = answer["result"].as_str().unwrap();
         let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
