@@ -164,7 +164,7 @@ The permit speaks about what was asked. [fig:protocol] adds what was understood.
 4. The intent, with the plan and the reference of the letter, is written to the [audit log](topic:audit-log). If the line cannot be written, nothing is started.
 5. The scanner is asked to start. Its answer contains the plan of the job it created, and that has to equal the plan of step 2. Otherwise weapon asks for the job to be cancelled.
 
-A start whose answer is lost is not repeated. weapon looks for the job in the scanner's list by the label it gave it, three times within a few seconds, and compares it with the plan as in step 5. If no job is found, the error says that the scan may still start and names the label.
+A start whose answer is lost is not repeated. weapon looks for the job in the scanner's list by the label it gave it, three times at most, and compares it with the plan as in step 5. If no job is found, the error says that the scan may still start and names the label.
 
 The path is closed from the side as well. Under the [Model Context Protocol](topic:mcp-federation) a tool can declare whether it only reads and whether it reaches beyond its server; the specification lets a client assume the worst of a tool that declares nothing [@mcp-tools]. weapon refuses every tool that may reach the network on its ordinary call path, including those that stay silent, and tells the caller to use the scan path.
 '''
@@ -177,7 +177,7 @@ Povolení mluví o tom, co se žádalo. [fig:protocol] doplňuje, co bylo pochop
 4. Záměr se spolu s plánem a odkazem na dopis zapíše do [auditního logu](topic:audit-log). Nejde-li řádek zapsat, nic se nespustí.
 5. Skener dostane pokyn ke spuštění. V odpovědi je plán úlohy, kterou vytvořil, a ten se musí rovnat plánu z kroku 2. Jinak weapon požádá o její zrušení.
 
-Spuštění, na něž se ztratila odpověď, se neopakuje. weapon úlohu hledá v seznamu skeneru podle označení, které jí dal, třikrát během několika sekund, a porovná ji s plánem jako v kroku 5. Když ji nenajde, chyba řekne, že sken ještě může začít, a označení uvede.
+Spuštění, na něž se ztratila odpověď, se neopakuje. weapon úlohu hledá v seznamu skeneru podle označení, které jí dal, nejvýš třikrát, a porovná ji s plánem jako v kroku 5. Když ji nenajde, chyba řekne, že sken ještě může začít, a označení uvede.
 
 Cesta je uzavřená i ze strany. V [Model Context Protocolu](topic:mcp-federation) může nástroj ohlásit, zda jen čte a zda sahá mimo svůj server; o nástroji, který neohlásí nic, smí klient podle specifikace předpokládat to nejhorší [@mcp-tools]. Na běžné cestě volání weapon odmítne každý nástroj, který může sáhnout do sítě, včetně těch, které mlčí, a odkáže volajícího na cestu pro skeny.
 '''
