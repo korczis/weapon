@@ -844,6 +844,11 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     for place in ["ip", "port", "proto", "status"] {
         has(&records[0], &places["record"][place]);
     }
+    // masscan tells no ports without an answer.
+    assert_eq!(
+        (&places["record"]["ports"], &places["unanswered"]),
+        (&Value::Null, &json!([]))
+    );
     for place in ["state", "reason", "partial"] {
         has(data("state").last().unwrap(), &places[place]);
     }

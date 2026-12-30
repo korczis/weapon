@@ -167,7 +167,7 @@ pub struct JobRecords {
     /// that tell them.
     #[serde(default)]
     pub unanswered: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ports: Option<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
@@ -248,7 +248,9 @@ impl ScanTools {
     /// Where a page finds what it shows of an event. What the table does not name is null.
     pub fn places(&self) -> Value {
         let (events, records) = (json!(self.events), json!(self.records));
-        let fields = ["ip", "port", "proto", "status", "service", "banner"];
+        let fields = [
+            "ip", "port", "ports", "proto", "status", "service", "banner",
+        ];
         let record: Map<_, _> = fields
             .iter()
             .map(|f| ((*f).into(), records[f].clone()))
@@ -259,6 +261,7 @@ impl ScanTools {
             "kinds": kinds.unwrap_or_default(),
             "record": record,
             "open": records["open"],
+            "unanswered": records["unanswered"],
             "state": events["state"],
             "reason": events["reason"],
             "partial": events["partial"],
@@ -319,7 +322,7 @@ pub struct ScanAnswer {
     pub refusal: String,
     /// Where a scanner that hands the work to others lists them, each with its `scanner`, `ports` and
     /// `rate`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<String>,
 }
 
@@ -997,13 +1000,21 @@ mod tests {
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let place = |f: &str| (f.to_string(), json!(format!("/{f}")));
         let all = |names: &[&str]| -> Map<_, _> { names.iter().map(|n| place(n)).collect() };
-        let told = json!({
+        let mut told = json!({
             "kinds": { "record": "record", "state": "state", "progress": "progress" },
             "record": all(&["ip", "port", "proto", "status", "service", "banner"]),
-            "open": ["open", "up"], "state": "/state", "reason": "/reason", "partial": "/partial",
+            "open": ["open", "up"], "unanswered": [], "state": "/state", "reason": "/reason", "partial": "/partial",
             "progress": all(&["percent", "sent", "total", "found"]),
         });
+        told["record"]["ports"] = Value::Null;
         assert_eq!(scan.places(), told);
+        let nmap: ScanTools =
+            toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
+        let silent = nmap.places();
+        assert_eq!(
+            (&silent["record"]["ports"], &silent["unanswered"]),
+            (&json!("/ports"), &json!(["filtered"]))
+        );
         (scan.events, scan.records) = (None, None);
         let none = scan.places();
         assert_eq!(none["kinds"]["record"], Value::Null);

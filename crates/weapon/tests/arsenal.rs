@@ -1749,8 +1749,20 @@ fn ports_without_an_answer_are_counted_and_not_taken_for_closed() {
         json!({ "job": job["id"] }),
     )
     .unwrap();
-    let silent = json!({ "ports": 1 });
     let events = events["events"].as_array().unwrap();
+    // A page that follows the job finds the ports where the table says.
+    let scan: weapon_core::config::ScanTools =
+        toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
+    let places = scan.places();
+    let data = events
+        .iter()
+        .find(|e| e["type"] == places["kinds"]["record"])
+        .unwrap();
+    let at = |place: &Value| data["data"].pointer(place.as_str().unwrap()).unwrap();
+    assert_eq!(at(&places["record"]["ports"]), "80");
+    let words = places["unanswered"].as_array().unwrap();
+    assert!(words.contains(at(&places["record"]["status"])));
+    let silent = json!({ "ports": 1 });
     assert!(
         events
             .iter()
