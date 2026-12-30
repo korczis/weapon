@@ -442,7 +442,7 @@ async function modes(r, l) {
       assert.equal(await entry(name).locator('form').count(), 0);
     }
     await entry('library').locator('summary').first().click();
-    assert.equal(await entry('library').locator('form').count(), 1, 'what shows no neighbour is offered');
+    await entry('library').locator('form').waitFor(); // what shows no neighbour is offered
     assert.deepEqual(asked, [], 'nothing is asked that would be refused');
   } finally { blind.end(); }
   const open = await whole();
@@ -1514,7 +1514,7 @@ async function strange(r, l, { scan, server }) {
   let lost = false;
   let other = () => {};
   const odd = { type: 'object', required: ['x'], properties: { x: { type: 'string' }, y: { type: 'integer', description: 'A number' }, z: { type: 'object' } }, examples: [{ z: { deep: 1 } }] };
-  const extra = [{ name: 'mystery', about: 'Nobody described it', effect: 'odd', input: odd }, { name: 'bare', about: 'It asks for nothing', effect: 'read', input: { type: 'object' } }];
+  const extra = [{ name: 'mystery', about: 'Nobody described it', effect: 'odd', needs: [], input: odd }, { name: 'bare', about: 'It asks for nothing', effect: 'read', needs: [], input: { type: 'object' } }];
   await page.routeWebSocket(/\/live$/, (route) => {
     ws = route;
     const to = route.connectToServer();

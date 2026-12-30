@@ -323,11 +323,17 @@ async function moved(page, was) {
   }, was);
   return at(page);
 }
-/** Where a node is on the screen: one with a page of its own, or the free corner of the box. */
+/** Where a node is on the screen: one with a page of its own, or the free corner of the box, below the
+    bar of the page, which can lie over a tall one. */
 const spot = (page, name) => page.evaluate((what) => {
   const box = document.getElementById('tools-graph');
   const rect = box.getBoundingClientRect();
-  if (what === 'corner') return { x: rect.left + 4, y: rect.top + 4 };
+  if (what === 'corner') {
+    const x = rect.left + 4;
+    let y = rect.top + 4;
+    while (!box.contains(document.elementFromPoint(x, y))) if ((y += 4) > rect.bottom) throw new Error('something lies over the whole graph');
+    return { x, y };
+  }
   const node = box._cy.nodes().filter((n) => n.data('href')).first();
   const { x, y } = node.renderedPosition();
   return { x: rect.left + x, y: rect.top + y };

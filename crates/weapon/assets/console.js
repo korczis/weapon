@@ -1186,6 +1186,7 @@
       const el = make('details', { className: 'well min-w-0', hidden: true, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls));
       agent.here.then(() => {
         const tool = link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
+        if (!tool) return; // no agent is offered it, so there are no calls to show
         el.append(...Object.entries(window.weaponTools.samples(name, tool.name, value)).map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } },
           make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
         el.hidden = false;
