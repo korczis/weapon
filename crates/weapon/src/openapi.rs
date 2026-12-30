@@ -277,7 +277,13 @@ mod tests {
     #[test]
     fn the_endpoints_are_the_documented_ones() {
         let told = endpoints();
-        for path in ["/discover", "/healthz", "/console", "/openapi.json"] {
+        for path in [
+            "/discover",
+            "/healthz",
+            "/editor",
+            "/console",
+            "/openapi.json",
+        ] {
             assert!(told.iter().any(|t| t == path), "{path}: {told:?}");
         }
         assert!(!told.iter().any(|t| t == "/scan"));

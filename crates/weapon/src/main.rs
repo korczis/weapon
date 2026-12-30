@@ -63,7 +63,19 @@ enum Command {
         /// Filter by substring over id/name/description.
         #[arg(long)]
         query: Option<String>,
+        /// Only one kind, such as just_recipe or script.
+        #[arg(long, value_parser = CapabilityKind::parse)]
+        kind: Option<CapabilityKind>,
+        /// Only what carries this tag.
+        #[arg(long)]
+        tag: Option<String>,
     },
+    /// Describe one capability as JSON.
+    Describe { id: String },
+    /// The active modes and, in introspect mode, how many capabilities of each kind there are.
+    Summary,
+    /// The functions weapon gives to a Rhai script, as JSON.
+    Functions,
     /// Invoke a capability by id.
     Invoke {
         id: String,
@@ -304,8 +316,11 @@ async fn main() -> anyhow::Result<()> {
     let cfg = load_config(&cli)?;
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
-        Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
-        Command::Openapi | Command::Rhai { check: true, .. } => true,
+        Command::Discover | Command::List { .. } | Command::Describe { .. } => {
+            cfg.may_look().is_ok()
+        }
+        Command::Openapi | Command::Summary | Command::Functions => true,
+        Command::Rhai { check: true, .. } => true,
         Command::Arsenal {
             what: Arsenal::Tools,
         } => true,
@@ -314,8 +329,13 @@ async fn main() -> anyhow::Result<()> {
     if !silent {
         cfg.log_stays().map_err(anyhow::Error::msg)?;
     }
-    if let Command::Discover | Command::List { .. } = &cli.command {
-        let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
+    let look = match &cli.command {
+        Command::Discover | Command::List { .. } => Some("list"),
+        Command::Describe { .. } => Some("describe"),
+        _ => None,
+    };
+    if let Some(asked) = look {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
         if !cfg.root.is_dir() {
             let root = cfg.root.display();
@@ -334,9 +354,13 @@ async fn main() -> anyhow::Result<()> {
     }
 
     match (cfg.has_root(), &cli.command) {
-        (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
-            anyhow::bail!(why)
-        }
+        (
+            Err(why),
+            Command::Discover
+            | Command::List { .. }
+            | Command::Describe { .. }
+            | Command::Invoke { .. },
+        ) => anyhow::bail!(why),
         (Err(why), Command::Rhai { check: false, .. } | Command::Serve | Command::Mcp) => {
             tracing::warn!("{why}")
         }
@@ -352,12 +376,22 @@ async fn main() -> anyhow::Result<()> {
             let doc = openapi::document(env!("CARGO_PKG_VERSION"));
             println!("{}", serde_json::to_string_pretty(&doc)?);
         }
-        Command::List { query } => {
+        Command::Describe { id } => {
             let reg = Registry::discover(&cfg);
-            let filter = weapon_core::registry::Filter {
-                query,
-                ..Default::default()
-            };
+            let found = reg.get(&id);
+            let found = found.ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
+            println!("{}", serde_json::to_string_pretty(found)?);
+        }
+        Command::Summary => {
+            let told = app::AppState::new(cfg).summary().await;
+            println!("{}", serde_json::to_string_pretty(&told)?);
+        }
+        Command::Functions => {
+            println!("{}", serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?);
+        }
+        Command::List { query, kind, tag } => {
+            let reg = Registry::discover(&cfg);
+            let filter = weapon_core::registry::Filter { kind, tag, query };
             for c in reg.list(&filter) {
                 println!("{:<40}  {:<12}  {}", c.id, format!("{:?}", c.kind), c.name);
             }
