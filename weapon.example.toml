@@ -66,6 +66,7 @@ reaction_operations = 1000000
 text_bytes = 1048576     # the most text in one value, with everything inside it
 items = 100000           # the most entries of lists, and of maps, in one value
 variables = 64           # the most variables of the script, and of each function that runs
+memory_mib = 1024        # the most memory of the script, with everything in it
 
 # Federated MCP endpoints advertised alongside local capabilities. The `url` is shown to callers, so one
 # with a user or a password in it is refused; `token_env` names the variable that holds a token.

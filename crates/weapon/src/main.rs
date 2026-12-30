@@ -30,6 +30,7 @@ use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::registry::Call;
 use weapon_core::remote::Hub;
 use weapon_core::rhai_engine;
+use weapon_core::rhai_room::with_room;
 use weapon_core::{Config, Registry};
 
 #[derive(Parser, Debug)]
@@ -532,7 +533,9 @@ async fn main() -> anyhow::Result<()> {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
             };
-            tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
+            let react = || react(&cfg, &script, remote, job.as_deref(), live);
+            let room = || with_room(cfg.script.items.get(), react);
+            tokio::task::block_in_place(room).map_err(anyhow::Error::msg)??;
         }
         Command::Arsenal { what } => match what {
             Arsenal::Tools => print!("{}", weapon_arsenal::catalog::table()),

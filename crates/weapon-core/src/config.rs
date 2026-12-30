@@ -73,6 +73,8 @@ pub struct ScriptLimits {
     pub items: NonZeroUsize,
     /// The most variables of the script, and of each function that runs, at a time.
     pub variables: NonZeroUsize,
+    /// The most memory of the script, with everything in it, in MiB.
+    pub memory_mib: NonZeroUsize,
 }
 
 impl Default for ScriptLimits {
@@ -87,6 +89,7 @@ impl Default for ScriptLimits {
             text_bytes: size(1 << 20),
             items: size(100_000),
             variables: size(64),
+            memory_mib: size(1024),
         }
     }
 }
@@ -810,10 +813,8 @@ mod tests {
             "user:pw9@127.0.0.1",
         ] {
             let why = read(url).unwrap_err();
-            assert!(
-                why.contains("server m") && why.contains("token_env"),
-                "{why}"
-            );
+            let named = why.contains("server m") && why.contains("token_env");
+            assert!(named, "{why}");
             assert!(!why.contains("pw9"), "{why}");
         }
         for url in [

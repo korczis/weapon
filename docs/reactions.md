@@ -61,6 +61,7 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
 - `script.reaction_seconds` and `script.reaction_operations` change these two bounds. The size of a value
   and the number of variables are bounded as in every script (`script.text_bytes`, `script.items`,
   `script.variables`).
+- `script.memory_mib` bounds the memory of a firing, and of loading the script.
 - A handler has no shell, file or network access, no `import` and no `eval`.
 - What a handler prints, with `print` or `debug`, stands in `printed` of its firing and never on a line
   of its own, so a banner with a line break cannot pass for a firing. A firing keeps a bounded part of it

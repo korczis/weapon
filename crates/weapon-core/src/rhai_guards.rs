@@ -6,6 +6,10 @@
 //! script about each entry and gathers what it says, or lets it change the entry through `this`.
 //! These here know the size first, or measure after each entry.
 //!
+//! Comparing is here for its time. Rhai copies all that is left of both values at each level, and what it
+//! looks for in a list at each entry: one `a == b` took minutes, and no bound looks into one call. Writing a value as a text is here for the
+//! same reason: Rhai copies the text of the inside once more at each level.
+//!
 //! `no_function_of_rhai_is_unjudged` in `rhai_engine.rs` holds a list of all the others.
 
 use rhai::{Array, Blob, Dynamic, Engine, EvalAltResult, FnPtr, ImmutableString, Map};
@@ -197,6 +201,84 @@ fn find_map(ctx: &Context, mut list: Array, asked: &FnPtr, start: i64) -> Fallib
     Ok(Dynamic::UNIT)
 }
 
+/// Whether two values are the same, looking at each part of them once.
+fn same(ctx: &Context, a: &mut Dynamic, b: &mut Dynamic) -> Fallible<bool> {
+    if let (Some(mut a), Some(mut b)) = (a.write_lock::<Array>(), b.write_lock::<Array>()) {
+        return same_lists(ctx, &mut a, &mut b);
+    }
+    if let (Some(mut a), Some(mut b)) = (a.write_lock::<Map>(), b.write_lock::<Map>()) {
+        return same_maps(ctx, &mut a, &mut b);
+    }
+    let alike = a.type_id() == b.type_id();
+    match ctx.call_native_fn_raw("==", true, &mut [a, b]) {
+        Err(why) if !alike && unknown(&why, "==") => Ok(false),
+        told => told.map(says),
+    }
+}
+
+fn same_lists(ctx: &Context, a: &mut Array, b: &mut Array) -> Fallible<bool> {
+    let mut same = a.len() == b.len();
+    let mut pairs = a.iter_mut().zip(b.iter_mut());
+    while let (true, Some((a, b))) = (same, pairs.next()) {
+        same = self::same(ctx, a, b)?;
+    }
+    Ok(same)
+}
+
+fn same_maps(ctx: &Context, a: &mut Map, b: &mut Map) -> Fallible<bool> {
+    let mut same = a.len() == b.len() && a.keys().eq(b.keys());
+    let mut pairs = a.values_mut().zip(b.values_mut());
+    while let (true, Some((a, b))) = (same, pairs.next()) {
+        same = self::same(ctx, a, b)?;
+    }
+    Ok(same)
+}
+
+/// Write a value into one text, as Rhai writes what is inside another.
+fn write(ctx: &Context, value: &mut Dynamic, into: &mut String) -> Fallible<()> {
+    if let Some(mut list) = value.write_lock::<Array>() {
+        return write_list(ctx, &mut list, into);
+    }
+    if let Some(mut map) = value.write_lock::<Map>() {
+        return write_map(ctx, &mut map, into);
+    }
+    let told = ctx.call_native_fn_raw("to_debug", true, &mut [value])?;
+    into.push_str(&told.into_immutable_string().unwrap_or_default());
+    within(into.len(), ctx)
+}
+
+fn write_list(ctx: &Context, list: &mut Array, into: &mut String) -> Fallible<()> {
+    into.push('[');
+    for (i, entry) in list.iter_mut().enumerate() {
+        into.push_str(if i > 0 { ", " } else { "" });
+        write(ctx, entry, into)?;
+    }
+    into.push(']');
+    Ok(())
+}
+
+fn write_map(ctx: &Context, map: &mut Map, into: &mut String) -> Fallible<()> {
+    into.push_str("#{");
+    for (i, (name, value)) in map.iter_mut().enumerate() {
+        into.push_str(if i > 0 { ", " } else { "" });
+        into.push_str(&format!("{name:?}: "));
+        write(ctx, value, into)?;
+    }
+    into.push('}');
+    Ok(())
+}
+
+/// The place of a value in a list.
+fn place(ctx: &Context, mut list: Array, mut value: Dynamic, start: i64) -> Fallible<i64> {
+    let start = from(list.len(), start);
+    for (i, entry) in list.iter_mut().enumerate().skip(start) {
+        if same(ctx, entry, &mut value)? {
+            return Ok(i as i64);
+        }
+    }
+    Ok(-1)
+}
+
 /// The place of a text in a list. Rhai takes the text for the name of a function first.
 fn index_of_text(ctx: &Context, list: Array, text: &str, start: i64) -> Fallible<i64> {
     if let Ok(asked) = named(text) {
@@ -305,6 +387,56 @@ pub(crate) fn guard(engine: &mut Engine) {
     text(engine);
     lists(engine);
     maps(engine);
+    compares(engine);
+    writes(engine);
+}
+
+fn list_text(ctx: Context, mut list: Array) -> Fallible<String> {
+    let mut text = String::new();
+    write_list(&ctx, &mut list, &mut text)?;
+    Ok(text)
+}
+
+fn map_text(ctx: Context, mut map: Map) -> Fallible<String> {
+    let mut text = String::new();
+    write_map(&ctx, &mut map, &mut text)?;
+    Ok(text)
+}
+
+fn writes(engine: &mut Engine) {
+    engine.register_fn("print", list_text);
+    engine.register_fn("debug", list_text);
+    engine.register_fn("to_string", list_text);
+    engine.register_fn("to_debug", list_text);
+    engine.register_fn("print", map_text);
+    engine.register_fn("debug", map_text);
+    engine.register_fn("to_string", map_text);
+    engine.register_fn("to_debug", map_text);
+}
+
+fn compares(engine: &mut Engine) {
+    engine.register_fn("==", |c: Context, mut a: Array, mut b: Array| {
+        same_lists(&c, &mut a, &mut b)
+    });
+    engine.register_fn("!=", |c: Context, mut a: Array, mut b: Array| {
+        same_lists(&c, &mut a, &mut b).map(|same| !same)
+    });
+    engine.register_fn("==", |c: Context, mut a: Map, mut b: Map| {
+        same_maps(&c, &mut a, &mut b)
+    });
+    engine.register_fn("!=", |c: Context, mut a: Map, mut b: Map| {
+        same_maps(&c, &mut a, &mut b).map(|same| !same)
+    });
+    engine.register_fn("contains", |c: Context, l: Array, v: Dynamic| {
+        place(&c, l, v, 0).map(|at| at >= 0)
+    });
+    engine.register_fn("index_of", |c: Context, l: Array, v: Dynamic| {
+        place(&c, l, v, 0)
+    });
+    engine.register_fn(
+        "index_of",
+        |c: Context, l: Array, v: Dynamic, start: i64| place(&c, l, v, start),
+    );
 }
 
 fn text(engine: &mut Engine) {

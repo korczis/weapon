@@ -42,9 +42,10 @@ says = [
 [[claim]]
 file = "docs/settings.md"
 says = [
-  "each of its functions that runs, {script/CALLS} deep at most",
-  "With the defaults that is {script/mib} MiB of text",
-  "a call takes at most {script/ARGUMENTS} of them",
+  "Its functions call each other {script/CALLS} deep at most",
+  "a call takes at most {script/ARGUMENTS} arguments",
+  "`script.memory_mib`, {script/mib} MiB by default",
+  "nests more than {script/OUT} deep",
 ]
 
 [[claim]]

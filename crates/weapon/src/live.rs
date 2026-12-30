@@ -462,8 +462,10 @@ pub(crate) mod tests {
         client.send(Frame::text(frame.to_string())).await.unwrap();
     }
 
+    /// The next frame. A server that says nothing more fails the test, which would wait for ever.
     pub async fn next(client: &mut Client) -> Value {
-        let frame = client.next().await.unwrap().unwrap();
+        let frame = timeout(Duration::from_secs(60), client.next()).await;
+        let frame = frame.expect("the server says nothing").unwrap().unwrap();
         serde_json::from_str(frame.to_text().unwrap()).unwrap()
     }
 

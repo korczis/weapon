@@ -29,6 +29,7 @@ use crate::config::ScriptLimits;
 use crate::guard::{Guard, Verdict};
 use crate::remote::{Caller, Effect};
 use crate::rhai_engine::{self, none, Bounds, End, Said};
+use crate::rhai_room::out;
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -181,7 +182,8 @@ fn options(options: &Map, limits: &Limits) -> Fallible<(Vec<String>, usize)> {
 }
 
 impl Reactor {
-    /// Compile a script and let it register its handlers.
+    /// Compile a script and let it register its handlers. On a thread without
+    /// [`with_room`](crate::rhai_room::with_room) a value of it has a few entries only.
     pub fn load(
         script: &str,
         caller: Rc<RefCell<dyn Caller>>,
@@ -327,9 +329,7 @@ fn register_emit(engine: &mut Engine, shared: &Rc<RefCell<Shared>>, limits: &Lim
         if state.loading || state.emitted.len() >= most {
             return Err("`emit` works in a handler, a bounded number of times".into());
         }
-        state
-            .emitted
-            .push((kind.into(), rhai::serde::from_dynamic(&data)?));
+        state.emitted.push((kind.into(), out(&data)?));
         Ok(())
     });
 }
@@ -346,7 +346,7 @@ fn register_call(
         if state.borrow().loading || state.borrow().calls.len() >= most {
             return Err("`tool` works in a handler, a bounded number of times".into());
         }
-        let args: Value = rhai::serde::from_dynamic(&args.into())?;
+        let args: Value = out(&args.into())?;
         let reads = caller.borrow_mut().check(remote, tool)? == (Effect::Read, Danger::Low);
         let made = live || reads;
         let (remote, tool) = (remote.to_string(), tool.to_string());
@@ -619,10 +619,8 @@ mod tests {
                 let took = begun.elapsed();
                 assert!((500..2500).contains(&took.as_millis()), "{body}: {took:?}");
                 let error = firings[0].error.clone().unwrap_or_default();
-                assert!(
-                    error.contains("(script.reaction_seconds)"),
-                    "{body}: {error}"
-                );
+                let named = error.contains("(script.reaction_seconds)");
+                assert!(named, "{body}: {error}");
             }
         }
     }

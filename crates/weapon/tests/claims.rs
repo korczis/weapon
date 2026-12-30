@@ -123,10 +123,9 @@ fn facts() -> Value {
     for name in ["CALLS", "ARGUMENTS"] {
         all["script"][name] = constant(&engine, name).into();
     }
-    // The script itself and each function that runs have variables of their own.
-    let usual = ScriptLimits::default();
-    let values = usual.variables.get() as u64 * (constant(&engine, "CALLS") + 1);
-    all["script"]["mib"] = (values * usual.text_bytes.get() as u64 / (1 << 20)).into();
+    all["script"]["mib"] = ScriptLimits::default().memory_mib.get().into();
+    let room = read("crates/weapon-core/src/rhai_room.rs");
+    all["script"]["OUT"] = constant(&room, "OUT").into();
     let live = read("crates/weapon/src/live.rs");
     all["live"]["READS"] = constant(&live, "READS").into();
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
