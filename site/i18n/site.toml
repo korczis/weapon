@@ -626,6 +626,7 @@ weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en 
 title = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }
 description = { en = "The rules weapon is built by. Beside each stand the gates that refuse a change against it, and the tests they run.", cs = "Pravidla, podle kterých weapon vzniká. U každého jsou kontroly, které odmítnou změnu proti němu, a testy, které kontroly spouštějí." }
 limit = { en = "A gate checks that these tests exist and run. Whether each would fail when its rule is broken is judged by the person who reviews the change.", cs = "Kontrola ověřuje, že tyto testy existují a běží. Zda by každý z nich při porušení pravidla opravdu selhal, posuzuje člověk, který změnu kontroluje." }
+english = { en = "The rules are kept in English.", cs = "Pravidla se vedou anglicky." }
 gates = { en = "Gates", cs = "Kontroly" }
 tests = { en = "Tests and programs", cs = "Testy a programy" }
 source = { en = "The whole rule", cs = "Celé znění pravidla" }
