@@ -24,7 +24,10 @@
   var DASHED = { surface: 1, peer: 1 };
   var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
   var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
-  var READABLE = 0.85; // under this scale the other direction is tried
+  var READABLE = 0.85; // under this scale another layout is tried
+  // From left to right, from top to bottom, then with two nodes side by side and with one: a wide
+  // layer on a phone would shrink every label with it.
+  var WAYS = [['RIGHT'], ['DOWN'], ['DOWN', 2], ['DOWN', 1]];
   var PAD = 12;
   var STEP = 1.25; // of one press of a button or a key
   var PAN = 60;
@@ -37,11 +40,14 @@
     return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
 
-  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN'.
-  function layout(ELK, proj, dir, size) {
+  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN', `beside` the most nodes of a layer.
+  function layout(ELK, proj, dir, size, beside) {
     return new ELK().layout({
       id: 'root',
-      layoutOptions: {
+      layoutOptions: Object.assign(beside ? {
+        'elk.layered.layering.strategy': 'COFFMAN_GRAHAM',
+        'elk.layered.layering.coffmanGraham.layerBound': String(beside),
+      } : {}, {
         'elk.algorithm': 'layered',
         'elk.direction': dir,
         'elk.edgeRouting': 'ORTHOGONAL',
@@ -49,12 +55,20 @@
         'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
         'elk.layered.spacing.nodeNodeBetweenLayers': String(size.gap),
         'elk.spacing.nodeNode': '20',
-      },
+      }),
       children: proj.nodes.map(function (n) { return { id: n.id, width: size.w, height: size.h }; }),
       edges: proj.edges.map(function (e, i) {
         return { id: 'e' + i, sources: [e.source], targets: [e.target] };
       }),
     }).then(function (laid) { laid.dir = dir; return laid; });
+  }
+
+  // The first way that reads in this width; where none does, the last, a single column.
+  function readable(ELK, proj, size, width, ways) {
+    return layout(ELK, proj, ways[0][0], size, ways[0][1]).then(function (laid) {
+      if (ways.length === 1 || width / laid.width >= READABLE) return laid;
+      return readable(ELK, proj, size, width, ways.slice(1));
+    });
   }
 
   // Cytoscape's weights and distances of the bend points, relative to the line between the ends.
@@ -214,10 +228,8 @@
     var touch = coarsePointer();
     if (!el._wired) wire(el);
 
-    return layout(ELK, proj, opts.dir || 'RIGHT', size).then(function (laid) {
-      if (opts.dir || width / laid.width >= READABLE) return laid;
-      return layout(ELK, proj, 'DOWN', size).then(function (down) { return [laid, down].sort(function (a, b) { return a.width - b.width; })[0]; });
-    }).then(function (laid) {
+    var ways = WAYS.filter(function (way) { return !opts.dir || way[0] === opts.dir; });
+    return readable(ELK, proj, size, width, ways).then(function (laid) {
       el.textContent = '';
       el.removeAttribute('data-graph-fallback');
       var scale = Math.min(1, (width - 2 * PAD) / laid.width);
@@ -245,8 +257,14 @@
         node.connectedEdges().removeClass('dim').addClass('lit');
       }
       function clearLight() { active = null; cy.elements().removeClass('dim lit'); }
-      cy.on('mouseover', 'node', function (e) { lightUp(e.target); });
-      cy.on('mouseout', 'node', function () { if (!touch) clearLight(); });
+      cy.on('mouseover', 'node', function (e) {
+        lightUp(e.target);
+        el.style.cursor = e.target.data('href') ? 'pointer' : '';
+      });
+      cy.on('mouseout', 'node', function () {
+        el.style.cursor = '';
+        if (!touch) clearLight();
+      });
       // Tapping the background clears a stuck highlight (the only way to reset on touch).
       cy.on('tap', function (e) { if (e.target === cy) clearLight(); });
       // Tap a node: light it; a node with a page opens it (second tap on an
@@ -257,7 +275,6 @@
         if (touch && active !== node) { lightUp(node); return; }
         window.location.href = href;
       });
-      cy.nodes('[href]').forEach(function (n) { n.style('cursor', 'pointer'); });
 
       el._cy = cy;
       el._dir = laid.dir;

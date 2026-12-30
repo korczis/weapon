@@ -369,8 +369,19 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
     assert_eq!(same, ["Rhai", "Shell", "desk@example.org", "peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
-    assert_eq!(search.as_array().unwrap().len(), 11);
-    assert_eq!(search[1]["kind"], "Služba");
+    let found = |url: &str| -> Vec<&Value> {
+        let rows = search.as_array().unwrap().iter();
+        rows.filter(|r| r["url"] == url).collect()
+    };
+    for url in [
+        "/weapon/cs/api/",
+        "/weapon/cs/services/#contact",
+        "/weapon/cs/services/vet/",
+    ] {
+        assert_eq!(found(url).len(), 1, "{url}: {search}");
+    }
+    assert_eq!(found("/weapon/cs/services/vet/")[0]["kind"], "Služba");
+    assert_eq!(search.as_array().unwrap().len(), 13);
     assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
     assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");

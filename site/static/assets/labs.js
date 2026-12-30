@@ -125,10 +125,14 @@
     return first === null || last === null || last < first ? null : [first, last];
   }
 
+  // A rate, a time and a count are whole and never below zero: u64 in Rust.
+  const whole = (value) => Number.isSafeInteger(value) && value >= 0;
+
   // egress.rs, authorize: the first condition that fails, in its order.
   function scope(asked) {
     const [granted, target] = [range(asked.granted), range(asked.target)];
     if (!granted || !target) return 'invalid';
+    if (![asked.rate_max, asked.rate, asked.time_max, asked.time].every(whole)) return 'invalid';
     if (asked.expired) return 'is_expired';
     if (asked.other) return 'nonce_mismatch';
     if (asked.rate > asked.rate_max) return 'rate_exceeded';
@@ -268,7 +272,7 @@
       granted: '192.0.2.0/24', target: '192.0.2.128/25', rate_max: 1000, rate: 100, time_max: 600, time: 60,
       ports: 100, expired: false, other: false,
     }, {
-      get answer() { return scope(this); },
+      get answer() { return whole(this.ports) ? scope(this) : 'invalid'; },
       get addresses() {
         const target = range(this.target);
         return target ? target[1] - target[0] + 1 : 0;

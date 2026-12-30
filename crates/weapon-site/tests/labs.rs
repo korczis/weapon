@@ -53,22 +53,30 @@ fn recipes_are_what_discovery_reads() {
 }
 
 fn scope(asked: &Value) -> &'static str {
-    let number = |key: &str, or: u64| asked[key].as_u64().unwrap_or(or);
+    let number = |key: &str, or: u64| asked.get(key).map_or(Some(or), Value::as_u64);
     let range = |key: &str| Ipv4Range::parse(asked[key].as_str().unwrap());
     let (Ok(granted), Ok(target)) = (range("granted"), range("target")) else {
         return "invalid";
     };
+    let (Some(rate_max), Some(rate), Some(time_max), Some(time)) = (
+        number("rate_max", 1000),
+        number("rate", 100),
+        number("time_max", 600),
+        number("time", 60),
+    ) else {
+        return "invalid";
+    };
     let token = ScopeToken {
         ranges: vec![granted],
-        rate_pps: number("rate_max", 1000),
-        deadline_s: number("time_max", 600),
+        rate_pps: rate_max,
+        deadline_s: time_max,
         expires_at_s: if asked["expired"] == true { 0 } else { 1 },
         nonce: "this".into(),
     };
     let request = Request {
         ranges: vec![target],
-        rate_pps: number("rate", 100),
-        deadline_s: number("time", 60),
+        rate_pps: rate,
+        deadline_s: time,
         nonce: if asked["other"] == true {
             "other"
         } else {
