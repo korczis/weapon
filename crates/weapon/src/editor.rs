@@ -128,6 +128,7 @@ mod tests {
             ..Config::default()
         };
         let reg = std::sync::Arc::new(Registry::discover(&cfg));
+        // What each of them says is asked in tests/examples.rs, on the command line.
         for example in examples {
             let audit = Audit::new(root.join("audit.jsonl"));
             let script = example["script"].as_str().unwrap();

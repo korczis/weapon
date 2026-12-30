@@ -470,6 +470,11 @@ impl Weapon {
         let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
                      rate = 100\nseconds = 30\nexpires = '2999-01-01T00:00:00Z'";
         std::fs::write(dir.join("engagement.toml"), grant).unwrap();
+        Self::serve(dir, &free.to_string())
+    }
+
+    /// Start the server whose configuration stands in `dir`.
+    fn serve(dir: PathBuf, free: &str) -> Self {
         let config = dir.join("weapon.toml");
         let mut serve = Self::command(&config);
         serve
@@ -651,4 +656,330 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     let emits: Vec<_> = lines.filter(|l| l["action"] == "remote.emit").collect();
     assert_eq!(emits.len(), 4, "{log}");
     assert!(emits.iter().all(|l| l.to_string().contains("letter 7")));
+}
+
+/// A program that stands in for masscan and sends nothing: it answers what masscand asks before a
+/// scan, and as a scan it prints records until it is interrupted, or five when it scans port 443.
+#[cfg(unix)]
+fn scripted(dir: &std::path::Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let line = r#"{"ip":"192.0.2.N","timestamp":"1700000000","port":80,"proto":"tcp","rec_type":"status","data":{"status":"open","reason":"syn-ack","ttl":64}}"#;
+    let script = format!(
+        r#"#!/bin/sh
+for last; do :; done
+ports=$(grep -h '^ports' "$2" 2>/dev/null)
+case "$last" in
+--version) echo "Masscan version 0.0-fixture ( x )"; exit 1;;
+--echo) echo "range = 192.0.2.0/28"; echo "${{ports:-ports = 80}}"; echo "rate = 100"; grep offline "$2"; exit 0;;
+--echo-cidr) echo "192.0.2.0/28"; exit 0;;
+esac
+trap 'exit 0' INT TERM
+n=0
+while :; do
+  n=$((n + 1)); echo '{line}' | sed "s/N/$((n % 14 + 1))/"
+  case "$ports" in *443*) [ $n -ge 5 ] && exit 0;; esac
+  sleep 0.05
+done
+"#
+    );
+    let path = dir.join("scripted-masscan");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+type Socket =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+#[cfg(unix)]
+async fn say(socket: &mut Socket, frame: Value) {
+    use futures_util::SinkExt;
+    let frame = tokio_tungstenite::tungstenite::Message::text(frame.to_string());
+    socket.send(frame).await.unwrap();
+}
+
+#[cfg(unix)]
+async fn hear(socket: &mut Socket) -> Value {
+    use futures_util::StreamExt;
+    let frame = tokio::time::timeout(Duration::from_secs(60), socket.next()).await;
+    serde_json::from_str(frame.unwrap().unwrap().unwrap().to_text().unwrap()).unwrap()
+}
+
+/// The frames of a follow until `enough`, or to its end.
+#[cfg(unix)]
+async fn heard(socket: &mut Socket, enough: impl Fn(&[Value]) -> bool) -> Vec<Value> {
+    let mut frames = Vec::new();
+    while !enough(&frames) {
+        let frame = hear(socket).await;
+        let over = ["followed", "error", "refused"].contains(&frame["type"].as_str().unwrap());
+        frames.push(frame);
+        if over {
+            break;
+        }
+    }
+    frames
+}
+
+/// The real masscand over a scripted program: records while the scan runs, a stop in the middle of
+/// it, a restart of the server, and every place that the table names for a page.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
+    let run = |c: &mut Command, port: &str, dir: &PathBuf| {
+        let port = format!("--listen=127.0.0.1:{port}");
+        c.args(["--mcp", "--allow", "192.0.2.0/24", &port, "--state-dir"]);
+        c.arg(dir).arg("--masscan").arg(scripted(dir));
+    };
+    let mut scanner = start("WEAPON_MASSCAND", "scripted", |c, port, dir| {
+        run(c, port, dir)
+    });
+    let both = ["masscan_scan_start", "masscan_jobs_cancel"];
+    let entry = |allow: &[&str]| RemoteMcp {
+        name: "masscan".into(),
+        url: scanner.url.clone(),
+        allow: allow.iter().map(|t| t.to_string()).collect(),
+        scan: Some(tools()),
+        ..RemoteMcp::default()
+    };
+    scanner.hub(entry(&[]));
+    let dir = scanner.dir.join("weapon");
+    std::fs::create_dir_all(dir.join("root")).unwrap();
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let bind = free.local_addr().unwrap().to_string();
+    drop(free);
+    let write = |allow: &[&str]| {
+        let config = json!({ "root": dir.join("root"), "bind": bind, "local_token": "local",
+            "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
+            "federation": [entry(allow)] });
+        std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
+    };
+    write(&both);
+    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
+                 rate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'";
+    std::fs::write(dir.join("engagement.toml"), grant).unwrap();
+    let weapon = Weapon::serve(dir.clone(), &bind);
+    for told in weapon.everywhere("engagement", &json!({}), &["engagement"]) {
+        assert_eq!(told.unwrap()["state"], "valid");
+    }
+    let scan = |ports: &str| {
+        let action =
+            json!({ "targets": ["192.0.2.0/28"], "ports": ports, "rate": 100, "seconds": 50 });
+        let job = weapon
+            .http("scan", &json!({ "remote": "masscan", "action": action }))
+            .unwrap();
+        job["id"].as_str().unwrap().to_string()
+    };
+    let socket = || async {
+        let url = format!("{}/live", weapon.url.replace("http", "ws"));
+        let mut socket = tokio_tungstenite::connect_async(url).await.unwrap().0;
+        (hear(&mut socket).await, socket)
+    };
+    let follow = |job: &str, after: u64| json!({ "type": "follow", "id": 1, "local": "local", "remote": "masscan", "job": job, "after": after });
+    let (hello, mut c) = socket().await;
+    let told = &hello["scanners"][0];
+    assert_eq!(
+        (&told["start"], &told["stop"]),
+        (&Value::Null, &Value::Null)
+    );
+    let places = &told["places"];
+
+    // Every place of the table is in what masscan really says.
+    let short = scan("443");
+    say(&mut c, follow(&short, 0)).await;
+    let whole = heard(&mut c, |_| false).await;
+    let end = whole.last().unwrap();
+    assert_eq!(
+        (&end["state"], &end["records"], &end["stopped"]),
+        (&json!("succeeded"), &json!(5), &json!(false)),
+        "{end}"
+    );
+    assert_eq!(end["partial"], false);
+    let data = |kind: &str| {
+        let name = format!("masscan.{}", places["kinds"][kind].as_str().unwrap());
+        let of: Vec<_> = whole.iter().filter(|f| f["name"] == *name).collect();
+        assert!(!of.is_empty(), "no {name}");
+        of.iter().map(|f| f["data"].clone()).collect::<Vec<_>>()
+    };
+    let has = |data: &Value, place: &Value| {
+        assert!(
+            data.pointer(place.as_str().unwrap()).is_some(),
+            "{place} in {data}"
+        );
+    };
+    let records = data("record");
+    assert_eq!(records.len(), 5);
+    for place in ["ip", "port", "proto", "status"] {
+        has(&records[0], &places["record"][place]);
+    }
+    for place in ["state", "reason", "partial"] {
+        has(data("state").last().unwrap(), &places[place]);
+    }
+    let job = weapon
+        .http(
+            "call",
+            &json!({ "remote": "masscan", "tool": "masscan_jobs_get", "args": { "job": short } }),
+        )
+        .unwrap();
+    for place in ["percent", "sent", "total", "found"] {
+        has(&job["progress"], &places["progress"][place]);
+    }
+
+    // Cut in the middle and gone on: the same as without the cut.
+    let events = |frames: &[Value]| {
+        frames
+            .iter()
+            .filter(|f| f["type"] == "event")
+            .map(|f| f["data"].clone())
+            .collect::<Vec<_>>()
+    };
+    let job = scan("443");
+    let (_, mut lost) = socket().await;
+    say(&mut lost, follow(&job, 0)).await;
+    let mut part = heard(&mut lost, |f| events(f).len() >= 3).await;
+    drop(lost);
+    let last = part.iter().rposition(|f| f["type"] == "at");
+    part.truncate(last.map_or(0, |n| n + 1));
+    let cursor = part.last().map_or(0, |f| f["cursor"].as_u64().unwrap());
+    say(&mut c, follow(&job, cursor)).await;
+    let rest = heard(&mut c, |_| false).await;
+    let joined = [events(&part), events(&rest)].concat();
+    say(&mut c, follow(&job, 0)).await;
+    assert_eq!(joined, events(&heard(&mut c, |_| false).await));
+
+    // Records come while it runs. It is stopped through every door; only the job says it is over.
+    let id = scan("80");
+    say(&mut c, follow(&id, 0)).await;
+    let record = |f: &[Value]| f.iter().any(|f| f["name"] == "masscan.record");
+    heard(&mut c, record).await;
+    let listed = weapon.everywhere(
+        "jobs",
+        &json!({ "remote": "masscan" }),
+        &["jobs", "masscan"],
+    );
+    for told in listed {
+        let told = told.unwrap();
+        let job = &told["jobs"][0];
+        assert_eq!(
+            (&job["id"], &job["open"], &told["more"]),
+            (&json!(id), &json!(true), &json!(false))
+        );
+        assert_eq!(
+            (&job["ranges"], &job["transmits"]),
+            (&json!(["192.0.2.0/28"]), &json!(true))
+        );
+        assert!(job["created"].is_u64() && job["records"].is_u64() && job["ports"].is_string());
+    }
+    let input = json!({ "remote": "masscan", "job": id });
+    for told in weapon.everywhere("stop", &input, &["stop", "masscan", &id]) {
+        let told = told.unwrap();
+        assert!(told["state"].is_string() && told["job"] == *id, "{told}");
+    }
+    let end = heard(&mut c, |_| false).await.pop().unwrap();
+    assert_eq!(
+        (&end["type"], &end["state"]),
+        (&json!("followed"), &json!("cancelled")),
+        "{end}"
+    );
+    let found = weapon.everywhere("records", &input, &["records", "masscan", &id]);
+    for told in found {
+        let told = told.unwrap();
+        assert_eq!(
+            (&told["total"], &told["next"]),
+            (&end["records"], &Value::Null),
+            "{told}"
+        );
+        assert_eq!(told["records"][0]["port"], 80);
+    }
+    // The command line follows to the end too, and a reaction runs on the same events.
+    let out = Weapon::command(&weapon.config)
+        .args(["events", "masscan", &short, "--follow"])
+        .output()
+        .unwrap();
+    let lines = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        lines
+            .lines()
+            .filter(|l| l.contains("masscan.record"))
+            .count(),
+        5,
+        "{lines}"
+    );
+    assert!(String::from_utf8(out.stderr)
+        .unwrap()
+        .contains("\"state\":\"succeeded\""));
+    let script = dir.join("react.rhai");
+    std::fs::write(
+        &script,
+        "on(\"masscan.record\", |e| { emit(\"seen\", #{ ip: e.data.ip }); });",
+    )
+    .unwrap();
+    let out = Weapon::command(&weapon.config)
+        .arg("react")
+        .arg(&script)
+        .args(["--job", &short])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let fired = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        fired
+            .lines()
+            .filter(|l| l.contains("local.seen") || l.contains("masscan.record"))
+            .count(),
+        5,
+        "{fired}"
+    );
+    // The example of the editor follows the newest job as well.
+    let example = include_str!("../../../examples/pipelines/follow-scan.rhai");
+    let told = weapon.http("rhai", &json!({ "script": example })).unwrap();
+    assert_eq!(told["result"], end["records"].to_string(), "{told}");
+
+    // A server that dies ends the follow with an error. Started again, it no longer has the events
+    // and would call the job finished; the job itself says that it was cut short.
+    let id = scan("80");
+    say(&mut c, follow(&id, 0)).await;
+    let before = heard(&mut c, |f| record(f) && f.last().unwrap()["type"] == "at").await;
+    let cursor = before.last().unwrap()["cursor"].as_u64().unwrap();
+    scanner.child.kill().unwrap();
+    scanner.child.wait().unwrap();
+    let end = heard(&mut c, |_| false).await.pop().unwrap();
+    assert_eq!(end["type"], "error", "{end}");
+    let port = scanner
+        .url
+        .trim_end_matches("/mcp")
+        .rsplit(':')
+        .next()
+        .unwrap()
+        .to_string();
+    let mut again = Command::new(std::env::var("WEAPON_MASSCAND").unwrap());
+    run(&mut again, &port, &scanner.dir);
+    scanner.child = again
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    scanner.hub(entry(&[]));
+    say(&mut c, follow(&id, cursor)).await;
+    let end = heard(&mut c, |_| false).await.pop().unwrap();
+    assert_eq!(
+        (&end["type"], &end["state"]),
+        (&json!("followed"), &json!("interrupted")),
+        "{end}"
+    );
+    let kept = weapon
+        .http("records", &json!({ "remote": "masscan", "job": id }))
+        .unwrap();
+    assert!(kept["total"].as_u64().unwrap() > 0, "{kept}");
+
+    // Without the operator's word nothing is stopped, and the refusal is logged.
+    write(&["masscan_scan_start"]);
+    let why = weapon.cli(&["stop", "masscan", &id]).unwrap_err();
+    assert!(why.contains("masscan_jobs_cancel"), "{why}");
+    let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+    assert!(log.contains("\"asked\":\"stop\"") && log.contains("\"follow.end\""));
 }

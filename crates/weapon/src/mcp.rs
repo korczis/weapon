@@ -121,7 +121,7 @@ pub(crate) fn tool_defs() -> Vec<Value> {
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
-        { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
+        { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
@@ -199,7 +199,7 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
         "weapon_rhai" => {
             let token = str_arg(args, "token");
             match state.rhai(str_arg(args, "script"), &token, "mcp").await {
-                Ok(out) => (out, false),
+                Ok(said) => (pretty(&json!(said)), false),
                 Err(e) => (e, true),
             }
         }
@@ -291,6 +291,9 @@ mod tests {
             names.split_off(5),
             [
                 "weapon_tools",
+                "weapon_jobs",
+                "weapon_records",
+                "weapon_engagement",
                 "weapon_events",
                 "weapon_compare",
                 "weapon_library"
@@ -381,7 +384,8 @@ mod tests {
         assert!(e);
         let (out, e) = call_tool(&s, "weapon_rhai", &json!({"script":"count()"})).await;
         assert!(!e);
-        assert!(out.parse::<i64>().unwrap() >= 1);
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert!(said["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
         let (_t, e) = call_tool(&s, "weapon_rhai", &json!({"script":"this is not rhai @@"})).await;
         assert!(e);
     }

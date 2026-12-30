@@ -76,7 +76,7 @@ pub fn document(version: &str) -> Value {
                         "required": ["script"],
                         "properties": { "script": { "type": "string" } }
                     } } } },
-                    "responses": { "200": { "description": "script result" }, "400": { "description": "disabled or failed" } }
+                    "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
                 }
             },
             "/rhai/check": {

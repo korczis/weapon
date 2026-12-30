@@ -47,6 +47,9 @@ For your **own** systems, or ones you are contracted to test.
   by itself is outside this path. What a federated tool does is read from its server's contract. The
   ordinary path runs a tool that only reads, runs one that changes its own server when it stands in
   `allow`, and refuses every other. The decision is proven on a model (`lean/Weapon/Egress.lean`).
+- **A scan followed while it runs (ADR 0007).** `weapon events masscan <job> --follow` prints each event
+  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor.
+  `weapon jobs`, `weapon records` and `weapon stop` list the jobs, read what one found and ask to end one.
 - **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
   ports opened and closed, and which hosts answered alike: the same certificate, or the same open
   ports. Scans that weapon starts ask for no certificates, so their hosts are grouped by ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
@@ -89,6 +92,8 @@ weapon --root ~/dev serve             # HTTP + Swagger UI at /swagger
 weapon --root ~/dev mcp               # MCP over stdio
 ```
 
+The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
+
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know.
@@ -114,9 +119,9 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `compare`, `react`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_events`, `weapon_compare`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
 <!-- /derived -->
 
@@ -128,7 +133,7 @@ The address is printed only in a terminal. Otherwise open `/editor#local=<token>
 the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
 run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
-is at the top of `crates/weapon/src/live.rs`. The server accepts its own page only. Name others in
+is at the top of `crates/weapon/src/live.rs`. The same socket [follows a scan](docs/federation.md#following-a-scan) while it runs. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
 exec mode and the caller's token.
 
@@ -146,12 +151,17 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, events, compare or library |
-| `log(message)` | Write a line to the audit log |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library |
+| `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
 
-The examples in `examples/pipelines/` are the editor's own. `node scripts/editor-build.mjs` derives
+What a script prints goes to standard error while it runs, and its value to standard output. Over HTTP
+and MCP the answer holds both, as `printed` and `result`, and a printed text beyond 1 MiB is left out and
+counted. A saved script that is called by its id answers the same, takes no arguments and gets no shell.
+
+The examples in `examples/pipelines/` are the editor's own, and each runs in
+`crates/weapon/tests/examples.rs`. `plan-scan.rhai`, `follow-scan.rhai` and `compare-scans.rhai` ask a scanner. `node scripts/editor-build.mjs` derives
 the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 
 ## Website
@@ -226,6 +236,10 @@ they are listed and not run.
 
 ## Quality bar (enforced from day one)
 
+`just verify` runs every gate below except the benchmarks. It needs, beside the pinned Rust: just 1.36, Majordomus,
+`cargo install cargo-llvm-cov`, Lean through [elan](https://github.com/leanprover/elan) (`lean/lean-toolchain` pins it),
+Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for the browser tests. The site build fetches the Zola that `.zola-version` pins.
+
 - **Line-coverage gate (target 100%)** — `just coverage` / CI gate (`cargo
   llvm-cov --fail-under-lines 100`). Documented exemptions: `crates/weapon/src/main.rs`
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
@@ -242,7 +256,8 @@ they are listed and not run.
   server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
-  how often reactions fire, and `Live.lean` proves that a foreign web page is refused.
+  how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
+  event once, and `Live.lean` proves that a foreign web page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
 - **End-to-end demo, tested** — `just demo` runs the full flow against a

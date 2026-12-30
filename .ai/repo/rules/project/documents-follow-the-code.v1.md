@@ -25,6 +25,8 @@ cover. Each had been true once.
 - A list that the program can print stands between `<!-- derived:NAME -->` and `<!-- /derived -->`.
   `just docs` writes it; a hand never does.
 - A sentence about safety says what enforces it and where it ends (`docs/register.md`, rules 3 and 4).
+- An example under `examples/` starts nothing the reader did not name, says what came of it, and is run by a
+  test the way a reader runs it. One that asks a neighbour is also run against the real one.
 - A decision record in `docs/adr/` keeps its history. What became of it goes in a dated note.
 - A document is deleted only when nothing links to it and its content stands elsewhere.
 
@@ -37,6 +39,9 @@ a TOML example the program refuses, a stale derived list, and a crate, submodule
 function or workflow that its document leaves out. The hooks run it before each commit and push, and CI
 runs it with the tests, so a clone without the hooks is judged too. Decision records are held to their links only.
 
+`crates/weapon/tests/examples.rs` fails when a script under `examples/` is run by no test, when one says
+something else than its table, and when the page about Rhai leaves out a function in either language.
+
 Commands are read in code marks and in blocks marked `sh`, `bash`, `zsh`, `shell`, `console` or not
 marked at all; a drawing is marked `text`. A setting named in a sentence is not checked, only one in a
 TOML example. The hook reads the working tree, not the staged one; CI reads the commit. No check can
@@ -48,4 +53,5 @@ for it.
 ```sh
 just hooks        # once per clone
 just docs-check
+cargo test -p weapon --test examples
 ```

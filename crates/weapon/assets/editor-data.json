@@ -17,7 +17,7 @@
    "invoke": "Runs a capability; answers its result as JSON text",
    "list": "The ids of all capabilities",
    "log": "Writes a line to the audit log",
-   "operate": "Runs an operation of weapon: tools, call, scan, events, compare, library",
+   "operate": "Runs an operation of weapon, such as scan, jobs, events or compare",
    "print": "Shows a value in the output",
    "sh": "Runs a shell command; exec mode and the token only"
   },
@@ -57,7 +57,7 @@
    "invoke": "Spustí schopnost a vrátí výsledek jako text JSON",
    "list": "Identifikátory všech schopností",
    "log": "Zapíše řádek do auditního logu",
-   "operate": "Spustí operaci weaponu: tools, call, scan, events, compare, library",
+   "operate": "Provede operaci weaponu, například scan, jobs, events nebo compare",
    "print": "Ukáže hodnotu ve výstupu",
    "sh": "Spustí příkaz shellu, jen s režimem exec a tokenem"
   },
@@ -82,7 +82,11 @@
  "examples": [
   {
    "name": "careful.rhai",
-   "script": "// Try what may fail, and leave a note in the audit log either way.\nfn attempt(id) {\n    try {\n        invoke(id);\n        \"ran\"\n    } catch (why) {\n        `refused: ${why}`\n    }\n}\n\nlet outcome = attempt(\"no-such-capability\");\nlog(`careful: ${outcome}`);\noutcome\n"
+   "script": "// Try what may fail, and leave a note in the audit log either way.\nfn attempt(id) {\n    try {\n        invoke(id);\n        return \"ran\";\n    } catch (why) {\n        return `refused: ${why}`;\n    }\n}\n\nlet outcome = attempt(\"no-such-capability\");\nlog(`careful: ${outcome}`);\nprint(outcome);\noutcome\n"
+  },
+  {
+   "name": "compare-scans.rhai",
+   "script": "// What changed between the last two scans that ended? Reads only.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet ended = [];\ntry {\n    ended = operate(\"jobs\", #{ remote: remote }).jobs.filter(|job| !job.open);\n} catch (why) {\n    print(`no scanner to ask: ${why}`);\n}\nif ended.len() < 2 {\n    print(\"two scans that ended are needed; run them one after the other\");\n    return \"nothing to compare\";\n}\nended.sort(|a, b| b.created - a.created);\nlet after = ended[0].id;\nlet before = ended[1].id;\nlet change = operate(\"compare\", #{ remote: remote, before: before, after: after });\n\nprint(`${before} compared with ${after}`);\nfor port in change.opened { print(`opened ${port.ip} ${port.port}/${port.proto}`); }\nfor port in change.closed { print(`closed ${port.ip} ${port.port}/${port.proto}`); }\nfor group in change.groups { print(`answered alike: ${group.hosts}`); }\nif change.not_grouped != () { print(`not grouped: ${change.not_grouped}`); }\nfor caveat in change.caveats { print(`mind: ${caveat}`); }\nchange.to_json()\n"
   },
   {
    "name": "count.rhai",
@@ -90,7 +94,15 @@
   },
   {
    "name": "first-script.rhai",
-   "script": "// Run the first script capability and read its answer.\nlet scripts = list().filter(|id| id.ends_with(\"-sh\"));\n\nif scripts.is_empty() {\n    print(\"This workspace has no shell script\");\n} else {\n    let answer = parse_json(invoke(scripts[0]));\n    print(`exit ${answer.exit} after ${answer.duration_ms} ms`);\n    print(answer.stdout);\n}\n"
+   "script": "// Run one script of the workspace and read its answer. Name it here; until then this only lists them.\nlet wanted = \"\";\n\nif wanted == \"\" {\n    let scripts = list().filter(|id| id.ends_with(\"-sh\"));\n    print(`shell scripts: ${scripts.len()}; put the id of one into wanted to run it`);\n    for id in scripts { print(id); }\n    return ();\n}\nlet answer = parse_json(invoke(wanted));\nprint(`exit ${answer.exit} after ${answer.duration_ms} ms`);\nprint(answer.stdout);\nanswer.exit\n"
+  },
+  {
+   "name": "follow-scan.rhai",
+   "script": "// Follow the newest scan of a scanner to its end. Reads only: it starts and stops nothing.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet jobs = [];\ntry {\n    jobs = operate(\"jobs\", #{ remote: remote }).jobs;\n} catch (why) {\n    print(`no scanner to follow: ${why}`);\n}\nif jobs.is_empty() {\n    print(\"no job to follow; start a scan and run this again\");\n    return 0;\n}\nlet job = jobs[0].id;\nlet after = 0;\nlet found = 0;\nloop {\n    let page = operate(\"events\", #{ remote: remote, job: job, after: after });\n    for event in page.events {\n        let data = event.data;\n        if event.name == `${remote}.record` {\n            found += 1;\n            print(`${data.ip} ${data.port}/${data.proto} ${data.status}`);\n        } else if event.name == `${remote}.missed` {\n            print(`${data.count} events came before this and are gone; ask for the records`);\n        }\n    }\n    after = page.cursor;\n    if page.finished { break; }\n}\nfor told in operate(\"jobs\", #{ remote: remote }).jobs {\n    if told.id == job { print(`${job}: ${told.state}, ${found} records heard`); }\n}\nfound\n"
+  },
+  {
+   "name": "plan-scan.rhai",
+   "script": "// Ask a scanner what a scan of your whole engagement would do. Nothing is started or sent.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet agreed = operate(\"engagement\", #{});\nif agreed.state != \"valid\" {\n    print(`no engagement to scan in: ${agreed.why}`);\n    return \"not planned\";\n}\nlet action = #{\n    targets: agreed.targets,\n    exclude: agreed.exclude,\n    ports: agreed.ports,\n    rate: agreed.rate,\n    seconds: agreed.seconds,\n};\ntry {\n    let plan = operate(\"scan\", #{ remote: remote, plan: true, action: action });\n    print(`would scan ${plan.ranges}`);\n    print(`ports ${plan.ports} at ${plan.rate} packets a second`);\n    return \"planned\";\n} catch (why) {\n    print(`the plan was refused: ${why}`);\n    return \"refused\";\n}\n"
   },
   {
    "name": "surface-map.rhai",

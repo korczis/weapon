@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use tokio::sync::RwLock;
+use tokio::sync::{RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
 use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
-use weapon_core::rhai_engine::{self, Event, Fault};
+use weapon_core::rhai_engine::{self, Event, Fault, Said};
 use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
@@ -23,7 +23,9 @@ use crate::token;
 pub struct AppState {
     pub cfg: Arc<Config>,
     reg: Arc<RwLock<Arc<Registry>>>,
-    audit: Audit,
+    pub audit: Audit,
+    /// The jobs that all sockets together may still follow.
+    pub follows: Arc<Semaphore>,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     began: Instant,
@@ -37,6 +39,7 @@ impl AppState {
             cfg: Arc::new(cfg),
             reg: Arc::new(RwLock::new(reg)),
             audit,
+            follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             knocks: Arc::default(),
             began: Instant::now(),
         }
@@ -86,7 +89,7 @@ impl AppState {
         })
     }
 
-    fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
+    pub fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
         let ran = self.cfg.may_run();
         ran.map_err(|why| self.refuse(asked, caller, detail, &why))
     }
@@ -173,9 +176,14 @@ impl AppState {
         // than spawning a process.
         if let Some(cap) = reg.get(&id) {
             if cap.kind == CapabilityKind::RhaiPipeline {
-                let script = std::fs::read_to_string(&cap.source).map_err(message)?;
-                let out = self.rhai(script, "", caller).await?;
-                return Ok(json!({ "kind": "rhai_pipeline", "result": out }));
+                let (cfg, audit, saved) = (self.cfg.clone(), self.audit.clone(), cap.clone());
+                let (reg, caller) = (reg.clone(), caller.to_string());
+                return tokio::task::spawn_blocking(move || {
+                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, &caller)
+                })
+                .await
+                .map_err(message)?
+                .map_err(message);
             }
         }
 
@@ -196,14 +204,14 @@ impl AppState {
     }
 
     /// Run a script to its end. Its `sh()` works only for a caller that knows the exec token.
-    pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<String, String> {
+    pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<Said, String> {
         self.may_orchestrate("rhai", caller, json!({}))?;
         let reg = self.registry().await;
         let cfg = self.cfg_for(token);
         let audit = self.audit.clone();
         let caller = caller.to_string();
         tokio::task::spawn_blocking(move || {
-            weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, &caller)
+            rhai_engine::run_script(&cfg, reg, audit, &script, &caller)
         })
         .await
         .map_err(message)?
@@ -311,7 +319,7 @@ pub(crate) mod tests {
     async fn a_script_runs_an_operation() {
         let ask = "operate(\"library\", #{ name: \"l\", questions: [1, 2] })[1]";
         let told = with_library().rhai(ask.into(), "", "t").await;
-        assert_eq!(told, Ok("7".into()));
+        assert_eq!(told.unwrap().result, "7");
     }
 
     fn empty_root() -> std::path::PathBuf {
@@ -406,7 +414,7 @@ pub(crate) mod tests {
         let n = s.rediscover().await;
         assert!(n >= 1);
         let out = s.rhai("count()".into(), "", "t").await.unwrap();
-        assert!(out.parse::<i64>().unwrap() >= 1);
+        assert!(out.result.parse::<i64>().unwrap() >= 1);
         assert!(s.describe_json("does-not-exist", "t").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
         assert!(s.invoke("nope".into(), vec![], "t").await.is_err());
@@ -417,13 +425,16 @@ pub(crate) mod tests {
         let dir = empty_root();
         let scripts = dir.join(".weapon/scripts");
         std::fs::create_dir_all(&scripts).unwrap();
-        std::fs::write(scripts.join("counter.rhai"), "count()").unwrap();
+        std::fs::write(scripts.join("counter.rhai"), "print(5); count()").unwrap();
         let s = AppState::new(Config {
             root: dir,
             ..Config::default()
         });
         let out = s.invoke("rhai-counter".into(), vec![], "t").await.unwrap();
         assert_eq!(out["kind"], "rhai_pipeline");
+        assert_eq!(out["printed"], json!(["5"]));
+        let extra = s.invoke("rhai-counter".into(), vec!["x".into()], "t").await;
+        assert!(extra.unwrap_err().contains("no arguments"));
         assert!(out["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
 

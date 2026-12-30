@@ -195,7 +195,7 @@ async fn rhai(
         );
     }
     match state.rhai(script, token(&headers), "http").await {
-        Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
+        Ok(said) => (StatusCode::OK, Json(json!(said))),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
 }
@@ -358,9 +358,11 @@ mod tests {
                 .unwrap()
                 .contains(&json!(path)));
             let input = (o.input)()["examples"][0].clone();
+            // What asks for nothing is answered; the others miss what the example names.
+            let answers = input == json!({});
             let (status, told) = post(test_state(), &path, input, None).await;
-            assert_eq!(status, StatusCode::BAD_REQUEST);
-            assert!(told["error"].is_string(), "{told}");
+            assert_eq!(status == StatusCode::OK, answers, "{path}: {told}");
+            assert!(answers || told["error"].is_string(), "{told}");
         }
     }
 
@@ -494,8 +496,14 @@ mod tests {
         let (st, _b) = post(test_state(), "/rhai", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         // valid rhai pipeline runs
-        let (st, b) = post(test_state(), "/rhai", json!({"script":"count()"}), None).await;
-        assert_eq!(st, StatusCode::OK);
+        let (st, b) = post(
+            test_state(),
+            "/rhai",
+            json!({"script":"print(5); count()"}),
+            None,
+        )
+        .await;
+        assert_eq!((st, &b["printed"]), (StatusCode::OK, &json!(["5"])));
         assert!(b["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
 

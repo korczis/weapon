@@ -16,10 +16,12 @@ title = { en = "What a script can do", cs = "Co skript umí" }
 en = '''
 - `list()` returns the identifiers in the [registry](topic:capability-contract), `count()` their number;
 - `invoke(id)` and `invoke(id, args)` run a capability and return its result as JSON text;
-- `log(message)` writes to the [audit log](topic:audit-log);
+- `operate(name, input)` runs an operation of weapon: it asks [joined servers and libraries](topic:mcp-federation), lists jobs, compares scans, and `operate("scan", …)` starts a scan, which can send packets, but only [inside the engagement](topic:scoped-recon);
+- `print(value)` shows a value: on the command line at once on standard error, over HTTP and MCP in the field `printed` of the answer;
+- `log(value)` writes to the [audit log](topic:audit-log);
 - `sh(command)` runs a shell command when exec is allowed, and otherwise fails.
 
-```
+```rhai
 let failed = [];
 for id in list() {
     if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {
@@ -34,10 +36,12 @@ The value of the last expression is the result. A `.rhai` file in `.weapon/scrip
 cs = '''
 - `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
 - `invoke(id)` a `invoke(id, args)` spustí schopnost a výsledek vrátí jako text JSON;
-- `log(message)` zapíše do [auditního logu](topic:audit-log);
+- `operate(name, input)` provede operaci weaponu: ptá se [propojených serverů a knihoven](topic:mcp-federation), vypisuje úlohy, porovnává skeny a `operate("scan", …)` spustí sken, který může vysílat pakety, ale jen [v rozsahu zakázky](topic:scoped-recon);
+- `print(value)` ukáže hodnotu: na příkazové řádce hned na chybovém výstupu, přes HTTP a MCP v poli `printed` odpovědi;
+- `log(value)` zapíše do [auditního logu](topic:audit-log);
 - `sh(command)` spustí příkaz shellu, když je exec povolený, jinak selže.
 
-```
+```rhai
 let failed = [];
 for id in list() {
     if id.ends_with("just-test") && !invoke(id).contains(`"exit":0`) {
@@ -54,14 +58,14 @@ id = "embedding"
 title = { en = "Power by gift", cs = "Pravomoc darem" }
 [sections.text]
 en = '''
-An embedded language begins with no files, no network and no processes. What a script can do is the list above and nothing more, and the list is short enough to audit. Compare a shell script, which begins with everything its user has. This is least privilege [@saltzer] by construction.
+An embedded language begins with no files, no network and no processes. Beyond computing, a script can do what the list above gives it and nothing more. The list is compared with the program on every change. Compare a shell script, which begins with everything its user has. This is least privilege [@saltzer] by construction.
 
-It is not isolation. `invoke` starts real programs with the full rights of the user, and a recipe does whatever its author wrote.
+It is not isolation. `invoke` starts real programs with the full rights of the user, and a recipe does whatever its author wrote. `operate` reaches the servers named in the configuration.
 '''
 cs = '''
-Vestavěný jazyk začíná bez souborů, bez sítě a bez procesů. Skript umí to, co je v seznamu výše, a nic víc, a seznam je dost krátký na to, aby se dal zkontrolovat. Srovnejte to se shellovým skriptem, který začíná se vším, co má jeho uživatel. Je to zásada nejmenších oprávnění [@saltzer] daná konstrukcí.
+Vestavěný jazyk začíná bez souborů, bez sítě a bez procesů. Kromě počítání umí skript to, co mu dává seznam výše, a nic víc. Seznam se při každé změně porovnává s programem. Srovnejte to se shellovým skriptem, který začíná se vším, co má jeho uživatel. Je to zásada nejmenších oprávnění [@saltzer] daná konstrukcí.
 
-Není to ale izolace. `invoke` spouští skutečné programy s plnými právy uživatele a recept udělá, cokoli do něj jeho autor napsal.
+Není to ale izolace. `invoke` spouští skutečné programy s plnými právy uživatele a recept udělá, cokoli do něj jeho autor napsal. `operate` dosáhne na servery uvedené v konfiguraci.
 '''
 [[sections]]
 id = "engines"

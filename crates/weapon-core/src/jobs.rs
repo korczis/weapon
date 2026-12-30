@@ -34,14 +34,19 @@ pub fn page(
     let answer = caller.read(remote, &at.tool, &args)?;
     let number = |place: &str| answer.pointer(place).and_then(Value::as_u64);
     let next = number(&at.cursor).ok_or_else(|| format!("{remote} answered no cursor"))?;
+    // Read on without them, a scan that lost records would look like one that found less.
+    let lacks = |what: &str| format!("{remote} answered no `{what}` for {job}");
+    let missed = number(&at.missed).ok_or_else(|| lacks(&at.missed))?;
+    let told = answer.pointer(&at.events).and_then(Value::as_array);
+    let told = told.ok_or_else(|| lacks(&at.events))?;
+    let finished = answer.pointer(&at.finished).and_then(Value::as_bool);
+    let finished = finished.ok_or_else(|| lacks(&at.finished))?;
     let mut events = Vec::new();
-    let missed = number(&at.missed).unwrap_or(0);
     if missed > 0 {
         let data = json!({ "job": job, "count": missed });
         events.push(Event::new(remote, "missed", data));
     }
-    let told = answer.pointer(&at.events).and_then(Value::as_array);
-    for event in told.into_iter().flatten() {
+    for event in told {
         let kind = event.pointer(&at.kind).and_then(Value::as_str);
         let mut data = event.pointer(&at.data).cloned().unwrap_or_default();
         if let Value::Object(fields) = &mut data {
@@ -52,7 +57,7 @@ pub fn page(
     Ok(Page {
         events,
         cursor: next,
-        finished: answer.pointer(&at.finished) == Some(&Value::Bool(true)),
+        finished,
     })
 }
 
@@ -60,21 +65,62 @@ pub fn page(
 pub fn follow(
     remote: &str,
     job: &str,
-    mut read: impl FnMut(u64) -> Result<Page, String>,
+    read: impl FnMut(u64) -> Result<Page, String>,
     mut each: impl FnMut(Event),
 ) -> Result<(), String> {
-    let mut cursor = 0;
+    let all = |events: Vec<Event>, _| {
+        events.into_iter().for_each(&mut each);
+        true
+    };
+    follow_from(remote, job, &mut 0, read, all).map(|_| ())
+}
+
+/// Follow a job from `cursor` until `tell` takes no page any more, and say whether the end was
+/// reached. `tell` gets the events of a page and the cursor behind them. The cursor moves only past
+/// a page that was taken, so whoever goes on from it hears every event once.
+pub fn follow_from(
+    remote: &str,
+    job: &str,
+    cursor: &mut u64,
+    mut read: impl FnMut(u64) -> Result<Page, String>,
+    mut tell: impl FnMut(Vec<Event>, u64) -> bool,
+) -> Result<bool, String> {
     loop {
-        let page = read(cursor)?;
-        if page.cursor < cursor {
+        let page = read(*cursor)?;
+        if page.cursor < *cursor {
             return Err(format!("{remote} moved the cursor of {job} backwards"));
         }
-        cursor = page.cursor;
-        page.events.into_iter().for_each(&mut each);
+        if !tell(page.events, page.cursor) {
+            return Ok(false);
+        }
+        *cursor = page.cursor;
         if page.finished {
-            return Ok(());
+            return Ok(true);
         }
     }
+}
+
+/// What a scanner says of one job, asked when a follow of it ends: a finished list of events does
+/// not tell a scan that ran to its end from one that was cut short.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct End {
+    pub state: String,
+    pub records: Value,
+    pub partial: Value,
+}
+
+pub fn end(caller: &mut dyn Caller, cfg: &Config, remote: &str, job: &str) -> Result<End, String> {
+    let (_, at) = cfg.job_records(remote)?;
+    let told = caller.read(remote, &at.job_tool, &json!({ &at.job: job }))?;
+    let state = told.pointer(&at.state).and_then(Value::as_str);
+    let state = state.ok_or_else(|| format!("{remote} does not tell the state of {job}"))?;
+    let part = |place: Option<&String>| place.and_then(|p| told.pointer(p)).cloned();
+    let partial = cfg.job_events(remote)?.partial.as_ref();
+    Ok(End {
+        state: state.into(),
+        records: part(Some(&at.count)).unwrap_or_default(),
+        partial: part(partial).unwrap_or_default(),
+    })
 }
 
 /// The most pages of the job list that are read at one look, so a repeated cursor ends.
@@ -84,6 +130,68 @@ const MOST_FAILURES: u32 = 10;
 /// Reads in a row that may fail before one job is left alone.
 const MOST_READS: u32 = 3;
 const LONGEST_PAUSE: Duration = Duration::from_secs(60);
+
+/// A job as its scanner lists it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Listed {
+    pub id: String,
+    /// The scanner's own word for it, null when it says none.
+    pub state: Option<String>,
+    /// Whether the configuration counts that state as not over.
+    pub open: bool,
+}
+
+const TOO_MANY: &str = " lists too many jobs";
+
+/// Give the list page by page to `each`, until it says that it has seen enough.
+fn search(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
+) -> Result<(), String> {
+    let mut args = json!({ &list.limit: list.page });
+    for _ in 0..MAX_PAGES {
+        let answer = caller.read(remote, &list.tool, &args)?;
+        let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
+        if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
+            return Ok(());
+        }
+        match answer.pointer(&list.next).and_then(Value::as_str) {
+            Some(next) => args[&list.after] = next.into(),
+            None => return Ok(()),
+        }
+    }
+    Err(format!("{remote}{TOO_MANY}"))
+}
+
+fn listed(remote: &str, list: &JobList, job: &Value) -> Result<Listed, String> {
+    let text = |place: &str| job.pointer(place)?.as_str().map(String::from);
+    let id = text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
+    let state = text(&list.state);
+    let open = state.as_ref().is_some_and(|s| list.open.contains(s));
+    Ok(Listed { id, state, open })
+}
+
+/// Hand every job to `each` as the scanner told it, in its order, and say whether there are more
+/// than were read. The last page that may be read only answers that.
+pub fn list(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    each: &mut dyn FnMut(Listed, &Value),
+) -> Result<bool, String> {
+    let (mut left, mut more) = (MAX_PAGES, false);
+    search(caller, remote, list, &mut |jobs| {
+        left -= 1;
+        more = left == 0 && !jobs.is_empty();
+        for job in jobs.iter().filter(|_| left > 0) {
+            each(listed(remote, list, job)?, job);
+        }
+        Ok(left == 0)
+    })?;
+    Ok(more)
+}
 
 /// What the watch remembers of a job, for as long as the scanner lists it.
 #[derive(Debug, Default)]
@@ -179,24 +287,19 @@ impl Watch {
     /// Every job of the scanner, and whether it is open.
     fn listed(&self, caller: &mut dyn Caller) -> Result<BTreeMap<String, bool>, String> {
         let (list, remote) = (&self.list, &self.remote);
-        let mut args = json!({ &list.limit: list.page });
         let mut all = BTreeMap::new();
-        for _ in 0..MAX_PAGES {
-            let answer = caller.read(remote, &list.tool, &args)?;
-            let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
-            for job in jobs.ok_or_else(|| format!("{remote} listed no jobs"))? {
-                let text = |place: &str| job.pointer(place).and_then(Value::as_str);
-                let id =
-                    text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
-                let open = text(&list.state).is_some_and(|s| list.open.iter().any(|o| o == s));
-                all.insert(id.to_string(), open);
+        search(caller, remote, list, &mut |jobs| {
+            for job in jobs {
+                let job = listed(remote, list, job)?;
+                all.insert(job.id, job.open);
             }
-            match answer.pointer(&list.next).and_then(Value::as_str) {
-                Some(next) => args[&list.after] = next.into(),
-                None => return Ok(all),
-            }
-        }
-        Err(format!("{remote} lists too many jobs; name one with --job"))
+            Ok(false)
+        })
+        .map_err(|why| match why.ends_with(TOO_MANY) {
+            true => format!("{why}; name one with --job"),
+            false => why,
+        })?;
+        Ok(all)
     }
 
     fn look(&mut self, caller: &mut dyn Caller) -> Result<(), String> {
@@ -317,7 +420,7 @@ mod tests {
             json!({ "cursor": 4, "missed": 2, "finished": false,
                     "events": [{ "seq": 4, "type": "record", "data": record }] }),
             json!({ "cursor": 4, "missed": 0, "finished": false, "events": [] }),
-            json!({ "cursor": 5, "finished": true, "events": [{ "data": null }] }),
+            json!({ "cursor": 5, "missed": 0, "finished": true, "events": [{ "data": null }] }),
         ]);
         assert_eq!(end, Ok(()));
         assert_eq!(cursors, [json!(0), json!(4), json!(4)]);
@@ -335,8 +438,73 @@ mod tests {
     #[test]
     fn a_broken_cursor_is_an_error() {
         assert!(all(vec![json!({})]).0.unwrap_err().contains("no cursor"));
-        let back = vec![json!({ "cursor": 5 }), json!({ "cursor": 4 })];
+        let back = vec![quiet(5).unwrap(), quiet(4).unwrap()];
         assert!(all(back).0.unwrap_err().contains("backwards"));
+    }
+
+    /// An answer that leaves something out would look like a scan that found less.
+    #[test]
+    fn an_answer_that_lacks_a_part_is_an_error() {
+        for part in ["missed", "events", "finished"] {
+            let mut answer = quiet(1).unwrap();
+            answer.as_object_mut().unwrap().remove(part);
+            let why = all(vec![answer]).0.unwrap_err();
+            assert!(why.contains(&format!("no `/{part}` for j1")), "{why}");
+        }
+    }
+
+    /// Wherever a follow is cut, one that goes on from its cursor hears the rest and nothing twice.
+    #[test]
+    fn a_follow_goes_on_exactly_behind_its_cursor() {
+        let read = |cursor: u64| {
+            let events = (cursor..(cursor + 3).min(8)).map(|n| Event::new("m", "n", json!(n)));
+            let events: Vec<_> = events.collect();
+            let cursor = cursor + events.len() as u64;
+            Ok(Page {
+                events,
+                cursor,
+                finished: cursor == 8,
+            })
+        };
+        for pages in 0..4 {
+            let (mut cursor, mut heard, mut left) = (0, Vec::new(), pages);
+            let cut = follow_from("m", "j", &mut cursor, read, |events, _| {
+                left -= 1;
+                let taken = left >= 0;
+                heard.extend(events.into_iter().filter(|_| taken));
+                taken
+            });
+            assert_eq!(cut, Ok(pages == 3), "{pages}");
+            let rest = follow_from("m", "j", &mut cursor, read, |events, at| {
+                assert!(at <= 8);
+                heard.extend(events);
+                true
+            });
+            assert_eq!((rest, cursor), (Ok(true), 8));
+            let heard: Vec<_> = heard.iter().map(|e| e.data.as_u64().unwrap()).collect();
+            let wanted: Vec<_> = (0..8).collect();
+            assert_eq!(heard, wanted, "{pages}");
+        }
+    }
+
+    #[test]
+    fn the_end_of_a_job_is_read_from_the_job() {
+        let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+        let job = json!({ "state": "interrupted", "records": 3, "partial": true });
+        let ask = |cfg: &Config, answer| end(&mut Replies::new(vec![answer]), cfg, "masscan", "j");
+        let told = ask(&cfg, Ok(job.clone())).unwrap();
+        assert_eq!(json!(told), job);
+        let why = ask(&cfg, Ok(json!({}))).unwrap_err();
+        assert!(why.contains("the state of j"), "{why}");
+        assert!(ask(&cfg, Err("gone".into())).is_err());
+        let scan = cfg
+            .federation
+            .iter_mut()
+            .find_map(|r| r.scan.as_mut())
+            .unwrap();
+        scan.events.as_mut().unwrap().partial = None;
+        assert_eq!(ask(&cfg, Ok(job.clone())).unwrap().partial, Value::Null);
+        assert!(end(&mut Replies::new(vec![]), &cfg, "nobody", "j").is_err());
     }
 
     /// Answers each call with the next reply, and an error once there are none.
@@ -371,11 +539,11 @@ mod tests {
 
     fn told(cursor: u64, finished: bool) -> Result<Value, String> {
         let events = json!([{ "type": "record", "data": { "port": 80 } }]);
-        Ok(json!({ "cursor": cursor, "finished": finished, "events": events }))
+        Ok(json!({ "cursor": cursor, "missed": 0, "finished": finished, "events": events }))
     }
 
     fn quiet(cursor: u64) -> Result<Value, String> {
-        Ok(json!({ "cursor": cursor, "finished": false, "events": [] }))
+        Ok(json!({ "cursor": cursor, "missed": 0, "finished": false, "events": [] }))
     }
 
     const WAIT: Duration = Duration::from_secs(5);
