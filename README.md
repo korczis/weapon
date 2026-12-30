@@ -33,7 +33,8 @@ For your **own** systems, or ones you are contracted to test.
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a known operation is written to an append-only
   audit log. A read that succeeds is not, nor is a request that weapon cannot read or that names an
-  operation or a capability it does not know, and a flood of callers without a token is only counted after 60 a minute. The exec gate is proven in Lean4.
+  operation or a server it does not know. An unknown capability is logged like any other invocation, and a
+  flood of callers without a token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
