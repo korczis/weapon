@@ -61,10 +61,10 @@ id = "tone"
 title = { en = "What a tone score is worth", cs = "Co znamená skóre tónu" }
 [sections.text]
 en = '''
-Software can sort press mentions into positive, neutral and negative and draw the trend. The score is basic: it misses irony, and a neutral court report can hurt more than an angry comment. We use it to decide what a person reads first. It never stands in the report as a finding.
+Software can sort press mentions into positive, neutral and negative and draw the trend. The score is basic: it misses irony, and a neutral court report can hurt more than an angry comment. We use it to decide what a person reads first. In the report it appears only as a trend, marked as a machine's estimate, never as a finding.
 '''
 cs = '''
-Software umí roztřídit zmínky v tisku na pozitivní, neutrální a negativní a vykreslit vývoj. Skóre je jednoduché: nepozná ironii a neutrální zpráva ze soudu může uškodit víc než rozzlobený komentář. Určujeme podle něj, co bude člověk číst jako první. Ve zprávě nikdy nestojí jako zjištění.
+Software umí roztřídit zmínky v tisku na pozitivní, neutrální a negativní a vykreslit vývoj. Skóre je jednoduché: nepozná ironii a neutrální zpráva ze soudu může uškodit víc než rozzlobený komentář. Určujeme podle něj, co bude člověk číst jako první. Ve zprávě je jen jako vývoj v čase, označený jako strojový odhad, nikdy jako zjištění.
 '''
 [[sections]]
 id = "timing"

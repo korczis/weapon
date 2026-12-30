@@ -34,10 +34,10 @@ cs = '''
 
 [deliverable]
 en = '''
-A table that sets each requirement against what was found: met, not met, or not established. Every item has a capture, its address and its time. A second person can repeat the search from the record.
+A table that sets each requirement against what was found: met, not met, or not established. Every item has a capture, its address and its time. A second person can repeat the search from the record, as long as the source is still up.
 '''
 cs = '''
-Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nesplněno, nebo neprokázáno. Každá položka má pořízený záznam, adresu a čas. Hledání může podle záznamu zopakovat někdo další.
+Tabulka, která ke každému požadavku přiřadí zjištění: splněno, nesplněno, nebo neprokázáno. Každá položka má pořízený záznam, adresu a čas. Hledání může podle záznamu zopakovat někdo další, dokud zdroj existuje.
 '''
 
 [basis]
@@ -53,7 +53,7 @@ en = '''
 We do not watch a workforce, open private accounts or enter closed groups under a false name. We do not decide guilt, impose a sanction or certify that you comply. We take no mandate that serves to silence a critic or a whistleblower.
 '''
 cs = '''
-Nesledujeme zaměstnance plošně, neotevíráme soukromé účty a nevstupujeme do uzavřených skupin pod falešným jménem. Nerozhodujeme o vině, neukládáme sankce a neosvědčujeme, že pravidla plníte. Nebereme zakázku, která má umlčet kritika nebo oznamovatele.
+Nesledujeme zaměstnance, neotevíráme soukromé účty a nevstupujeme do uzavřených skupin pod falešným jménem. Nerozhodujeme o vině, neukládáme sankce a neosvědčujeme, že pravidla plníte. Nebereme zakázku, která má umlčet kritika nebo oznamovatele.
 '''
 
 [[sections]]
@@ -61,10 +61,10 @@ id = "record"
 title = { en = "How the record is kept", cs = "Jak se vede záznam" }
 [sections.text]
 en = '''
-Each call that weapon makes is written to its [audit log](topic:audit-log). The log shows what ran and when. It is not yet tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
+We save each capture with its address and its time. weapon captures no pages; where we use it, its [audit log](topic:audit-log) shows what ran and when, not what was found. Neither record is tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
 '''
 cs = '''
-Každé volání, které weapon provede, se zapíše do [auditního logu](topic:audit-log). Log ukazuje, co a kdy běželo. Zatím neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
+Každý pořízený záznam ukládáme s adresou a časem. weapon stránky nezachytává; kde ho použijeme, ukazuje jeho [auditní log](topic:audit-log), co a kdy běželo, ne co se našlo. Ani jeden z obou záznamů neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
 '''
 [[sections]]
 id = "timing"

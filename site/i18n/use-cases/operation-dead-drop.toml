@@ -76,7 +76,7 @@ en = '''
 **Law.** In *Bărbulescu v. Romania* the European Court of Human Rights listed what courts should weigh when an employer monitors communications. The list includes prior notice, the extent of the monitoring, legitimate reasons, less intrusive alternatives, consequences and safeguards. It separates the flow of communications from their content, which requires a weightier justification [@barbulescu]. The Article 29 Working Party adds that prevention should be given much more weight than detection [@wp249]. The GDPR requires a legal basis, purpose limitation and data minimisation [@gdpr]. In the Czech Republic, Section 316 of the Labour Code allows monitoring that intrudes on privacy only for a serious reason that lies in the special nature of the employer's activity, and requires the employer to inform employees of its extent and methods [@labour].
 '''
 cs = '''
-**Výzkum vnitřních hrozeb.** Homoliak a kol. podávají přehled oboru a třídí ho na incidenty a datové sady, analýzu, simulaci a obranu [@homoliak]. Skutečná data o lidech, kteří firmě škodí zevnitř, se získávají těžko. Glasser a Lindauer proto vytvářejí data syntetická a rozebírají, co u nich znamená věrnost [@glasser]. Publikované úspěšnosti detekce je tedy třeba číst opatrně, protože mnohé vycházejí z vytvořených dat. Hanley a Montelibano čerpají ze sbírky případů a uvádějí, že mnozí z těch, kdo odcizili duševní vlastnictví, vzali aspoň jeho část do 30 dnů od svého odchodu [@termination]. Toto zjištění pomáhá zvolit časové okno. Z člověka, který dal výpověď, podezřelého nedělá.
+**Výzkum vnitřních hrozeb.** Homoliak a kol. podávají přehled oboru a třídí ho na incidenty a datové sady, analýzu, simulaci a obranu [@homoliak]. Skutečná data o lidech, kteří firmě škodí zevnitř, se získávají těžko. Glasser a Lindauer proto vytvářejí data syntetická a rozebírají, co u nich znamená věrnost [@glasser]. Publikované úspěšnosti detekce je tedy třeba číst opatrně, protože mnohé vycházejí z vytvořených dat. Hanley a Montelibano čerpají ze sbírky případů a uvádějí, že mnozí z těch, kdo odcizili duševní vlastnictví, vzali aspoň jeho část v rozmezí 30 dnů kolem svého odchodu [@termination]. Toto zjištění pomáhá zvolit časové okno. Z člověka, který dal výpověď, podezřelého nedělá.
 
 **Vzácné jevy.** Axelsson ukázal, že u vzácných průniků rozhoduje o užitečnosti detektoru podíl planých poplachů [@axelsson]. Jediný původce úniku mezi mnoha zaměstnanci je vzácný jev přesně v tomto smyslu.
 
@@ -139,7 +139,7 @@ The stages of [fig:stages] go from data to people. Each has its own approval, an
 
 Two people carry out stages four and five together, one searching and one recording. Whatever was collected about people who turn out to be uninvolved is deleted on a date fixed in the mandate.
 
-weapon has a narrow part in this. On a workstation that the organisation owns and that is in the mandate, [discovery](topic:read-only-discovery) can list the scripts and recipes able to move data out, without running them. That answers a question about the act: was there a ready-made way? If weapon itself was used on the machine, its [audit log](topic:audit-log) shows started calls with their time.
+weapon has a narrow part in this. On a workstation that the organisation owns and that is in the mandate, [discovery](topic:read-only-discovery) can list recipes, Cargo programs and scripts in the usual folders without running them. A person has to read which of them could move data out. A hit shows a ready-made way; its absence shows nothing, since scripts in other languages and folders are not read. If weapon itself was used on the machine, its [audit log](topic:audit-log) shows started calls with their time.
 '''
 cs = '''
 Stupně na [fig:stages] postupují od dat k lidem. Každý má vlastní souhlas a každý může vyšetřování ukončit.
@@ -153,7 +153,7 @@ Stupně na [fig:stages] postupují od dat k lidem. Každý má vlastní souhlas 
 
 Čtvrtý a pátý stupeň provádějí dva lidé společně, jeden hledá a druhý zapisuje. Co se nasbíralo o lidech, kteří s věcí nemají nic společného, se smaže k datu určenému v mandátu.
 
-weapon tu má úzkou úlohu. Na pracovní stanici, která patří firmě a je v mandátu, umí [discovery](topic:read-only-discovery) vypsat skripty a recepty schopné přenést data ven, aniž by je spustila. Odpovídá tím na otázku o činu: existovala hotová cesta? Pokud se na stroji používal samotný weapon, jeho [auditní log](topic:audit-log) ukazuje spuštěná volání s časem.
+weapon tu má úzkou úlohu. Na pracovní stanici, která patří firmě a je v mandátu, umí [discovery](topic:read-only-discovery) vypsat recepty, programy Cargo a skripty v obvyklých složkách, aniž by je spustila. Které z nich mohly přenést data ven, musí posoudit člověk. Nález ukazuje hotovou cestu, prázdný výsledek nedokládá nic, protože skripty v jiných jazycích a složkách discovery nečte. Pokud se na stroji používal samotný weapon, jeho [auditní log](topic:audit-log) ukazuje spuštěná volání s časem.
 '''
 [sections.figure]
 caption = { en = "Stages of the investigation; each arrow to a wider view needs its own approval", cs = "Stupně vyšetřování; každá šipka k širšímu pohledu potřebuje vlastní souhlas" }

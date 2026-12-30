@@ -1,6 +1,6 @@
 # What the client agreed to, as weapon checks it. Name your copy in weapon.toml:
 #   engagement = "engagement.toml"
-# Without this file nothing is sent. An unknown field is an error.
+# Without this file no scan starts. An unknown field is an error.
 
 reference = "authorization letter 2027-001, signed by the owner of the network"
 targets = ["192.0.2.0/24"]        # IPv4 networks, ranges and addresses

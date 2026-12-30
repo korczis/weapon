@@ -6,7 +6,7 @@
 # The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"
 
-# Vendored submodules are scanned in addition to `root`.
+# Vendored submodules are read in addition to `root`. Override: WEAPON_MODULES_DIR
 modules_dir = "external"
 
 # HTTP bind address. Keep it on loopback. Override: WEAPON_BIND
@@ -28,7 +28,9 @@ rhai_dir = ".weapon/scripts"
 # Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
-# What the client agreed to (engagement.example.toml). Empty: nothing is ever sent.
+# What the client agreed to (engagement.example.toml). Empty: no scan starts,
+# neither through a joined scanner nor with nmap. Recipes, scripts and the passive programs of the arsenal
+# do not ask it.
 engagement = ""
 
 # Exec also needs a non-empty token, supplied out of band.
@@ -50,11 +52,12 @@ engagement = ""
 # tools, jobs, records and events, a comparison and a call of a tool that only reads are refused.
 introspect = true    # list, describe and discover again
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
-exec = false         # arbitrary command execution — off by default
-elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
+exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
+elevated = false     # start what is marked high danger: native plugins and nmap; WEAPON_ELEVATED=1 turns it on
 
 # When a script ends that does not end by itself, over every surface. These are the defaults. A
-# program or a call that the script waits for is not cut short: the script ends after it.
+# program or a call that the script waits for is not cut short: the script ends after it. The handlers
+# of `weapon react` have bounds of their own.
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
@@ -77,7 +80,8 @@ description = "Port scans as jobs with events; masscan judges scope and rate"
 # ["masscan_scan_start", "masscan_jobs_cancel"] lets it scan and stop a job, also one that
 # another client of the server started.
 allow = []
-# Its own programs are listed and not run, so a scan cannot go round the engagement.
+# Its own programs are listed and not run, so that none of them goes round the engagement. A recipe
+# elsewhere that starts a scanner is not covered.
 sources = ["external/masscan"]
 # contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token

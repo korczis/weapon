@@ -14,7 +14,7 @@ keywords = { en = "attack surface, static analysis, living off the land, capture
 
 [abstract]
 en = '''
-Whoever takes over a developer's account inherits the recipes, scripts and programs that the developer wrote for daily work. An assessment of a compromised host should therefore start with a list of them. Such a list can be made by parsing files, without running anything, but a static list is always incomplete and rarely says by how much. This paper describes the inventory that weapon produces, states its recognition rules as a model, and measures them on a constructed host with 24 known entry points. The first run reported 13 of them, or 54 %, and nothing false. Among the missed ones was the deployment recipe. We traced every miss to a rule and extended the rule that lost it; the second run reported 15. Combined with an independent second list, both runs give the same 17 entries. A capture-recapture estimate from the two lists gave 21 before the change and 18.6 after it, where the truth is 24: a better tool made the estimate worse. The host is synthetic and the ratios do not transfer to real ones.
+Whoever takes over a developer's account inherits the recipes, scripts and programs that the developer wrote for daily work. An assessment of a compromised host should therefore start with a list of them. Such a list can be made by parsing files, without running anything, but a static list is always incomplete and rarely says by how much. This paper describes the inventory that weapon produces, states its recognition rules as a model, and measures them on a constructed host with 24 known entry points. The first run reported 13 of them, or 54 %, and nothing false. Among the missed ones was the deployment recipe. We traced every miss to a rule and extended the one that had lost the deployment recipe; the second run reported 15. Combined with an independent second list, both runs give the same 17 entries. A capture-recapture estimate from the two lists gave 21 before the change and 18.6 after it, where the truth is 24: a better tool made the estimate worse. The host is synthetic and the ratios do not transfer to real ones.
 '''
 cs = '''
 Kdo ovládne účet vývojáře, zdědí i recepty, skripty a programy, které si vývojář napsal pro každodenní práci. Posouzení napadeného stroje má proto začít jejich seznamem. Lze ho sestavit rozborem souborů, aniž by se cokoli spustilo, jenže statický seznam je vždy neúplný a málokdy se u něj uvádí, jak moc. Text popisuje soupis, který pořizuje weapon, jeho rozpoznávací pravidla vyjadřuje jako model a měří je na sestaveném stroji s 24 známými vstupními body. První běh jich uvedl 13, tedy 54 %, a nic nepravdivého. Mezi chybějícími byl i recept pro nasazení. Každé přehlédnutí jsme přiřadili k pravidlu a pravidlo, které recept ztratilo, rozšířili; druhý běh jich uvedl 15. Spolu s nezávislým druhým seznamem dávají oba běhy stejných 17 položek. Odhad metodou opakovaného odchytu vyšel z obou seznamů před změnou 21 a po ní 18,6, zatímco správně je 24: lepší nástroj odhad zhoršil. Stroj je umělý a poměry na skutečné stroje přenášet nelze.
@@ -94,14 +94,14 @@ title = { en = "Entry points and recognition rules", cs = "Vstupní body a pravi
 en = '''
 The intruder has the rights of the developer's account and no more. An *entry point* is a named action that somebody prepared on the host and that this account can start: a recipe, a script, a binary target, a stored pipeline. The definition leaves out system programs, which the public catalogues cover, and commands an intruder would type from scratch.
 
-[tab:model] gives the rules of weapon's [discovery](topic:read-only-discovery), read from its [source](src:crates/weapon-core/src/discovery.rs). The walk goes to a depth of four levels unless configured otherwise, and leaves out folders such as `node_modules`, `vendor` and `target`. Each accepted entry becomes a [record](topic:capability-contract) with an identifier, a kind, a name, the source file and the command that would start it.
+[tab:model] gives the rules of weapon's [discovery](topic:read-only-discovery), read from its [source](src:crates/weapon-core/src/discovery.rs). The walk goes to a depth of four levels unless configured otherwise, and leaves out folders such as `node_modules`, `vendor` and `target`. Each accepted entry becomes a [record](topic:capability-contract) with an identifier, a kind, a name, the source file and, except for a pipeline, the command that would start it.
 
 The rules allow two kinds of error. An entry point can be missed, and a line can be reported that is none. For an inventory of an attack surface the first is worse, because what is absent from the list is also absent from the discussion about containment.
 '''
 cs = '''
 Vetřelec má práva vývojářova účtu a žádná další. *Vstupní bod* je pojmenovaná akce, kterou na stroji někdo připravil a kterou tento účet může spustit: recept, skript, binární cíl, uložená pipeline. Definice vynechává systémové programy, které pokrývají veřejné katalogy, i příkazy, které by si vetřelec napsal sám.
 
-[tab:model] uvádí pravidla, podle nichž weapon [zjišťuje schopnosti](topic:read-only-discovery), jak je popisuje jeho [zdrojový kód](src:crates/weapon-core/src/discovery.rs). Není-li nastaveno jinak, prochází se do hloubky čtyř úrovní a vynechávají se složky jako `node_modules`, `vendor` a `target`. Z každé přijaté položky vznikne [záznam](topic:capability-contract) s identifikátorem, druhem, názvem, zdrojovým souborem a příkazem, který by ji spustil.
+[tab:model] uvádí pravidla, podle nichž weapon [zjišťuje schopnosti](topic:read-only-discovery), jak je popisuje jeho [zdrojový kód](src:crates/weapon-core/src/discovery.rs). Není-li nastaveno jinak, prochází se do hloubky čtyř úrovní a vynechávají se složky jako `node_modules`, `vendor` a `target`. Z každé přijaté položky vznikne [záznam](topic:capability-contract) s identifikátorem, druhem, názvem, zdrojovým souborem a kromě pipeline i s příkazem, který by ji spustil.
 
 Pravidla připouštějí dva druhy chyb. Vstupní bod se může přehlédnout a může se ohlásit řádek, který jím není. U soupisu plochy útoku je horší první, protože co chybí v seznamu, chybí i v úvaze o izolaci.
 '''
@@ -111,8 +111,8 @@ caption = { en = "What is recognised, by which rule, and what the rule loses", c
 en = '''
 | Kind | Rule | Known loss |
 |---|---|---|
-| Recipe | a header line in a `justfile` | headers that span lines or come from an imported file |
-| Cargo binary | a `[[bin]]` entry, or `src/main.rs` | targets that Cargo infers from `src/bin` |
+| Recipe | a header line in a `justfile` | recipes of an imported file or a module, unless that file is itself named `justfile` |
+| Cargo binary | a `[[bin]]` entry, or `src/main.rs` | targets that Cargo infers from `src/bin`, and `src/main.rs` beside a `[[bin]]` |
 | Script | `.sh`, `.bash`, `.mjs` or `.js` under `scripts`, `bin` or `tools` | other languages, other folders, files without a suffix |
 | Pipeline | a `.rhai` file in the configured folder | files stored elsewhere |
 | Any of them | a unique identifier | a second entry with the same identifier |
@@ -120,8 +120,8 @@ en = '''
 cs = '''
 | Druh | Pravidlo | Známá ztráta |
 |---|---|---|
-| Recept | řádek hlavičky v souboru `justfile` | hlavičky na více řádcích nebo z importovaného souboru |
-| Binárka Cargo | položka `[[bin]]`, nebo `src/main.rs` | cíle, které Cargo odvodí ze `src/bin` |
+| Recept | řádek hlavičky v souboru `justfile` | recepty z importovaného souboru nebo modulu, pokud se ten soubor sám nejmenuje `justfile` |
+| Binárka Cargo | položka `[[bin]]`, nebo `src/main.rs` | cíle, které Cargo odvodí ze `src/bin`, a `src/main.rs` vedle položky `[[bin]]` |
 | Skript | `.sh`, `.bash`, `.mjs` nebo `.js` pod `scripts`, `bin` nebo `tools` | jiné jazyky, jiné složky, soubory bez přípony |
 | Uložená pipeline | soubor `.rhai` v nastavené složce | soubory uložené jinde |
 | Kterýkoli z nich | jedinečný identifikátor | druhá položka se stejným identifikátorem |
@@ -203,7 +203,7 @@ We built a tree of 18 files with 24 entry points, listed them by hand beforehand
 
 **First run, revision a7d9c1f.** weapon reported 13 entries, all real: precision is 13/13 and recall 13/24, or 54 %. [tab:lab] assigns the 11 misses to rules. The most serious was `deploy`. Its header is `deploy target="stage":`, and the rule for recipe headers did not accept a default value. A recipe that takes the name of an environment, with a harmless one as the default, is a natural way to write a deployment. The inventory lost it without a word.
 
-**Second run, corrected rule.** The header is now [read with its default values](src:crates/weapon-core/src/discovery.rs). [weapon reported 15 entries](test:experiments/host-inventory), again all real, and recall rose to 15/24, or 63 %. The nine that remain missed are the losses [tab:model] still names. Raising the depth to six levels recovered one of them and gave 16.
+**Second run, corrected rule.** The header is now [read with its default values](src:crates/weapon-core/src/discovery.rs). [weapon reported 15 entries](test:experiments/host-inventory), again all real, and recall rose to 15/24, or 63 %. Of the nine that remain missed, four are losses that [tab:model] names, one lies below the depth limit, and four are in `Makefile` and `package.json`, which weapon does not read. Raising the depth to six levels recovered one of them and gave 16.
 
 As a second list we asked `just --summary` in each of the six folders with recipes. It returned 10 names. The first run already knew 6 of them, the second 8. The union has 17 entries in both cases, 71 % of the truth, so the second list had made up for the faulty rule before anyone corrected it.
 
@@ -214,7 +214,7 @@ Sestavili jsme strom o 18 souborech s 24 vstupními body, předem je ručně vyp
 
 **První běh, revize a7d9c1f.** weapon uvedl 13 položek a všechny skutečné: přesnost je 13/13 a úplnost 13/24, tedy 54 %. [tab:lab] přiřazuje 11 přehlédnutých k pravidlům. Nejvážnější byl `deploy`. Jeho hlavička zní `deploy target="stage":` a pravidlo pro hlavičky receptů výchozí hodnotu nepřipouštělo. Recept, který bere název prostředí a jako výchozí má to neškodné, je přitom přirozený způsob, jak nasazení zapsat. Soupis ho ztratil bez jediného slova.
 
-**Druhý běh, opravené pravidlo.** Hlavička se teď [čte i s výchozími hodnotami](src:crates/weapon-core/src/discovery.rs). [weapon uvedl 15 položek](test:experiments/host-inventory), opět samé skutečné, a úplnost stoupla na 15/24, tedy 63 %. Devět stále chybějících patří ke ztrátám, které [tab:model] uvádí dál. Zvýšení hloubky na šest úrovní vrátilo jednu z nich a dalo 16.
+**Druhý běh, opravené pravidlo.** Hlavička se teď [čte i s výchozími hodnotami](src:crates/weapon-core/src/discovery.rs). [weapon uvedl 15 položek](test:experiments/host-inventory), opět samé skutečné, a úplnost stoupla na 15/24, tedy 63 %. Z devíti položek, které dál chybějí, patří čtyři ke ztrátám, které uvádí [tab:model], jedna leží pod mezí hloubky a čtyři jsou v souborech `Makefile` a `package.json`, které weapon nečte. Zvýšení hloubky na šest úrovní vrátilo jednu z nich a dalo 16.
 
 Jako druhý seznam jsme v každé ze šesti složek s recepty použili `just --summary`. Vrátil 10 názvů. První běh jich už znal 6, druhý 8. Sjednocení má v obou případech 17 položek, tedy 71 % skutečného počtu, takže druhý seznam vadu pravidla vyrovnal dřív, než ji někdo opravil.
 

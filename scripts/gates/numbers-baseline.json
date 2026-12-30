@@ -189,7 +189,7 @@
     },
     {
       "check": "site/i18n/use-cases/operation-gray-harbor.toml",
-      "finding": "83 %; 45 %; 32 %; 294 people; 30 %; 294 lidmi; 100 accounts; 100 vlastním; 25 out; 100 people; 1 %; 82.9 %; 44.7 %; 10 %; 32.2 %; 50.0 %; 83.9 %; 100 lidí; 82,9 %; 44,7 %; 32,2 %; 50,0 %; 83,9 %",
+      "finding": "83 %; 45 %; 32 %; 294 people; 30 %; 294 lidmi; 100 accounts; 100 vlastním; 100 people; 1 %; 82.9 %; 44.7 %; 10 %; 32.2 %; 50.0 %; 83.9 %; 100 lidí; 82,9 %; 44,7 %; 32,2 %; 50,0 %; 83,9 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
@@ -219,7 +219,7 @@
     },
     {
       "check": "site/i18n/use-cases/quiet-preassessment.toml",
-      "finding": "18 files; 20 directories; 18 souborech; 20 adresářích; 3227 asks; 3227 žádá; 10 milliseconds; 15 records; 10 milisekund; 15 záznamů; 8 včetně",
+      "finding": "18 files; 20 directories; 18 souborech; 20 adresářích; 3227 asks; 3227 žádá; 15 records; 15 záznamů; 8 včetně",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },

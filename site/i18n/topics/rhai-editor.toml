@@ -132,7 +132,7 @@ Running a script here runs real programs with your rights. The editor adds no is
 - `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; [the caller’s token is compared](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses), as on `/rhai` and `/exec`;
 - a file name consists of letters, digits, hyphens and underscores, so a save cannot leave the scripts folder. It replaces a script of the same name without asking.
 
-Every call, every save and every refusal is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute.
+Every call, every save and every refusal by a mode or a token is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute. A malformed request and a second script at the same time are only answered.
 '''
 cs = '''
 Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to čtyři věci:
@@ -142,5 +142,5 @@ Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co
 - `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. [Token volajícího se porovnává](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses) stejně jako na `/rhai` a `/exec`;
 - název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
 
-Každé volání, uložení i odmítnutí se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají.
+Každé volání, uložení i odmítnutí kvůli režimu nebo tokenu se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají. Na chybný požadavek nebo druhý skript najednou server jen odpoví.
 '''

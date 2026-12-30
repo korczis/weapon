@@ -24,7 +24,7 @@ en = '''
 ```rhai examples/pipelines/careful.rhai
 ```
 
-The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name. The [live editor](topic:rhai-editor) writes, checks and runs such files.
+The value of the last expression is the result. A `.rhai` file in `.weapon/scripts` becomes a capability itself, so an agent can call it by name. Another script cannot start it with `invoke`. The [live editor](topic:rhai-editor) writes, checks and runs such files.
 '''
 cs = '''
 - `list()` vrací identifikátory v [registru](topic:capability-contract), `count()` jejich počet;
@@ -37,7 +37,7 @@ cs = '''
 ```rhai examples/pipelines/careful.rhai
 ```
 
-Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem. Takové soubory píše, kontroluje a spouští [živý editor](topic:rhai-editor).
+Výsledkem je hodnota posledního výrazu. Soubor `.rhai` ve složce `.weapon/scripts` se sám stane schopností, takže ho agent může zavolat jménem. Jiný skript ho pomocí `invoke` nespustí. Takové soubory píše, kontroluje a spouští [živý editor](topic:rhai-editor).
 '''
 [[sections]]
 id = "embedding"
@@ -72,12 +72,12 @@ id = "shell"
 title = { en = "Two doors to one shell", cs = "Dvoje dveře k jednomu shellu" }
 [sections.text]
 en = '''
-The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name [gets no shell](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already.
+The lab compares `/exec` with `sh()`. Both need the flag, a token on the server and the same token from the caller. A script started over HTTP takes it from the header `x-weapon-token`, one started over MCP from the argument `token`. A saved script started by its name [gets no shell](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). In your own terminal `weapon rhai` needs no token from you, because whoever can run it has a shell already. Exec mode has to be on and a token set there as well.
 
-Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script gets a configuration that already knows whether this caller may use the shell, and tests [ask for the refusal through both doors](test:weapon/app::tests::the_audit_and_doors_labs_agree). Each refusal is [logged](topic:audit-log).
+Until December 2026 only the first door compared the token. The cause was ordinary: the [gate](topic:exec-gate) was written for a request, and the script runs later and deeper, where the request is no longer at hand. Now the script is started with the right to the shell as a value of its own, which exists only when this caller showed the token, and tests [ask for the refusal through both doors](test:weapon/app::tests::the_audit_and_doors_labs_agree). Each refusal is [logged](topic:audit-log).
 '''
 cs = '''
-Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem [shell nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má.
+Laboratoř porovnává `/exec` a `sh()`. Obojí potřebuje přepínač, token na serveru a tentýž token od volajícího. Skript spuštěný přes HTTP ho bere z hlavičky `x-weapon-token`, přes MCP z argumentu `token`. Uložený skript spuštěný jménem [shell nedostane](test:weapon-core/rhai_engine::tests::a_saved_script_gets_no_shell_and_no_arguments). Ve vlastním terminálu po vás `weapon rhai` token nechce, protože kdo ho může spustit, už shell má. Režim exec ale musí být zapnutý a token nastavený i tam.
 
-Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript dostane konfiguraci, která už ví, zda tento volající smí shell použít, a testy [zkoušejí odmítnutí oběma dveřmi](test:weapon/app::tests::the_audit_and_doors_labs_agree). Každé odmítnutí se [zapíše do logu](topic:audit-log).
+Do prosince 2026 porovnávaly token jen první dveře. Příčina byla všední: [brána](topic:exec-gate) vznikla pro požadavek, kdežto skript běží později a hlouběji, kde už požadavek není po ruce. Teď skript při spuštění dostane právo na shell jako samostatnou hodnotu, která vznikne, jen když tento volající předložil token, a testy [zkoušejí odmítnutí oběma dveřmi](test:weapon/app::tests::the_audit_and_doors_labs_agree). Každé odmítnutí se [zapíše do logu](topic:audit-log).
 '''

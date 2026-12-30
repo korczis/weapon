@@ -13,10 +13,11 @@ post-exploitation / living-off-the-land platform — and how to defend against i
 
 ## 0. TL;DR for the program committee
 
-`weapon` is a small, pure-Rust tool that indexes every runnable capability in a
-developer's workspace (`just` recipes, Cargo binaries, scripts, federated MCP
+`weapon` is a small, pure-Rust tool that indexes the runnable capabilities it recognizes in
+a developer's workspace (`just` recipes, Cargo binaries, scripts, federated MCP
 servers) and re-exposes them over MCP, an OpenAPI/Swagger API and a CLI, composed
-with Rhai pipelines. It was built as a *convenience* layer for an AI agent.
+with Rhai pipelines. It also starts a few installed programs, such as nmap, and scans only what an
+engagement file permits. It was built as a *convenience* layer for an AI agent.
 
 The talk uses it as a worked example of a broader thesis: **the developer machine
 is now a first-class attack surface, and the "AI agent orchestration" pattern
@@ -80,7 +81,7 @@ hands it over through one call.
                         ▼
                   Rhai pipelines           ── compose capabilities
                         ▼
-                   audit log (JSONL)        ── every invoke, exec, refusal
+                   audit log (JSONL)        ── every invoke, exec, call, arsenal run, refusal
                         ╎
                         ╌╌▶ federated MCP (masscan, waveglass, majordomus)
                         ╌╌▶ libraries, WebAssembly (algoglyph, waveglass's survey)
@@ -100,7 +101,7 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
-today those of native plugins.
+today those of native plugins and the active program of the arsenal, nmap.
 
 The exec gate (`execAllowed = modes.exec && token != ""`) is proven on a model in Lean 4 and
 unit-tested in `config.rs`. So are the scan scope, the bounds on reactions and the refusal of foreign
@@ -164,8 +165,8 @@ All five are fixed since; the table shows the tree at the time of the audit.
 | "`danger` level warns callers" | Field existed; nothing enforced it; every recipe was `Medium` | A destructive recipe looked like any other |
 | "Everything is audited" | Rejected exec attempts weren't logged; write failures were non-fatal | Probing left no trace |
 
-Say the limits aloud: recipes are still all `Medium`, whatever they do; a successful read leaves no
-line; a process of the same user can read the local token; the fixes are tested; only the
+Say the limits aloud: recipes are still all `Medium`, whatever they do; a successful read of weapon's own lists
+leaves no line; a process of the same user can read the local token; the fixes are tested; only the
 refusal of foreign pages is also proven on a model.
 
 Lesson for the audience: a security model expressed as *defaults and prose*
@@ -255,6 +256,7 @@ each risky call are not built yet.
 
 ## 10. Backlog for the talk repo
 
-- [ ] Run the detection rules in `demo/detect/` on Linux and Windows.
+- [ ] Run the detection rules in `demo/detect/` on Linux, and the Sysmon fragment with another
+      broker on Windows, since weapon needs a Unix system.
 - [ ] Two disposable VMs for the stage; `demo/gen-lab.sh` makes the lab folder.
 - [ ] Slides from this outline.

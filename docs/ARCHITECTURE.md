@@ -24,7 +24,7 @@ flowchart TB
 ## Two registries and a list of programs
 
 **Capabilities** are found, not declared. Discovery reads the tree and lists recipes, Cargo binaries,
-scripts and Rhai modules; a native plugin loads only from a folder the operator names outside the tree
+scripts and Rhai pipelines; a native plugin loads only from a folder the operator names outside the tree
 ([`discovery.rs`](../crates/weapon-core/src/discovery.rs),
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
