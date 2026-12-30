@@ -659,6 +659,39 @@ fn a_claim_and_its_test_lead_to_each_other() {
     assert!(said.contains("[tests.suites] lacks experiments"), "{said}");
 }
 
+/// The owner's order of 2026-12-30, in docs/register.md: the top of the home page speaks of the
+/// trouble we take on. The tools have their own section below it.
+#[test]
+fn the_top_of_the_home_page_names_no_tool() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/i18n/site.toml");
+    let words: toml::Value = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut tools: Vec<String> = ["scanner", "radio", "script", "skener", "rádio", "skript"]
+        .map(String::from)
+        .to_vec();
+    for item in words["tools"]["items"].as_array().unwrap() {
+        let name = item["name"]["same"].as_str().unwrap().to_lowercase();
+        if name != "weapon" {
+            tools.push(name);
+        }
+    }
+    assert!(tools.len() > 6, "the tools of the page are read: {tools:?}");
+    for (section, key) in [
+        ("hero", "badge"),
+        ("hero", "title"),
+        ("hero", "lead"),
+        ("hero", "note"),
+        ("meta", "title"),
+        ("meta", "description"),
+        ("meta", "og_alt"),
+    ] {
+        for lang in ["en", "cs"] {
+            let text = words[section][key][lang].as_str().unwrap().to_lowercase();
+            let named: Vec<_> = tools.iter().filter(|t| text.contains(*t)).collect();
+            assert!(named.is_empty(), "{section}.{key}.{lang} names {named:?}");
+        }
+    }
+}
+
 #[test]
 fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let files = files(&caps(), ABOUT).unwrap();

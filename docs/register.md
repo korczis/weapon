@@ -95,6 +95,18 @@ prismatic are tools they use for it. The claims above still bind what a page say
 - The contact is one address, written once in `site/i18n/site.toml` (`[services.contact]`); every
   page and its JSON-LD read it from there. It promises no reply time.
 
+## The home page
+
+The top of the home page speaks for the people, not for the software (owner, 2026-12-30: "delame
+veci, kdyz je pruser, umime, neptame se, nemluvime o tom"). It says that we take the problems
+others will not, that we know what to do, that we do not ask and that we do not talk.
+
+- It names no tool: no scanner, no radio, no scripts. They stand further down the page. A test
+  refuses their names in the title, the lead and the description of the page.
+- "We don't ask" is discretion about how the client got there. The signed mandate and the lawful
+  basis are always asked for, and the same block says so.
+- It names the kinds of trouble that the operations describe, and promises no outcome.
+
 ## A worked rewrite
 
 Before: "A CEH & purple-team toolkit for your dev workspace. Safe by default! 🔒"
