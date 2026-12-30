@@ -393,7 +393,7 @@ async fn main() -> anyhow::Result<()> {
             let reg = Registry::discover(&cfg);
             let filter = weapon_core::registry::Filter { kind, tag, query };
             for c in reg.list(&filter) {
-                println!("{:<40}  {:<12}  {}", c.id, format!("{:?}", c.kind), c.name);
+                println!("{:<40}  {:<13}  {}", c.id, c.kind.word(), c.name);
             }
         }
         Command::Invoke { id, args } => {

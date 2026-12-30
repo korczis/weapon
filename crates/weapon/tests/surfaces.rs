@@ -104,6 +104,49 @@ fn the_command_line_answers_what_mcp_does() {
 }
 
 #[test]
+fn a_kind_has_one_name_on_every_surface() {
+    let dir = workspace("kinds", true);
+    std::fs::create_dir_all(dir.join(".weapon/scripts")).unwrap();
+    std::fs::write(dir.join(".weapon/scripts/two.rhai"), "2").unwrap();
+    std::fs::create_dir_all(dir.join("tool/src")).unwrap();
+    std::fs::write(dir.join("tool/src/main.rs"), "").unwrap();
+    std::fs::write(dir.join("tool/Cargo.toml"), "[package]\nname = 'tool'\n").unwrap();
+    let mut config = std::fs::read_to_string(dir.join("weapon.toml")).unwrap();
+    config += "[[federation]]\nname = 'peer'\nurl = 'http://127.0.0.1:9/mcp'\n";
+    std::fs::write(dir.join("weapon.toml"), config).unwrap();
+
+    let told = cli(&dir, &["summary"]);
+    let mut names = Vec::new();
+    for one in told["kinds"].as_array().unwrap() {
+        let kind = one["kind"].as_str().unwrap();
+        names.push(kind);
+        let listed = text(weapon(&dir, &["list", "--kind", kind], ""));
+        assert_eq!(listed.lines().count() as u64, one["count"], "{listed}");
+        for line in listed.lines() {
+            let mut words = line.split_whitespace();
+            let id = words.next().unwrap();
+            assert_eq!(words.next(), Some(kind), "{line}");
+            assert_eq!(cli(&dir, &["describe", id])["kind"], kind);
+        }
+        for listed in mcp(&dir, "weapon_list", json!({ "kind": kind }))
+            .as_array()
+            .unwrap()
+        {
+            assert_eq!(listed["kind"], kind);
+        }
+    }
+    let all = [
+        "just_recipe",
+        "cargo_bin",
+        "script",
+        "mcp_server",
+        "rhai_pipeline",
+    ];
+    assert_eq!(names, all, "{told}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn with_introspection_off_only_the_modes_are_told() {
     let dir = workspace("closed", false);
     let told = cli(&dir, &["summary"]);

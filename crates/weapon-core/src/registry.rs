@@ -88,18 +88,11 @@ impl Registry {
 
     /// Count capabilities per kind, for dashboards and summaries.
     pub fn kind_counts(&self) -> Vec<(CapabilityKind, usize)> {
-        use CapabilityKind::*;
-        let kinds = [
-            JustRecipe,
-            CargoBin,
-            Script,
-            McpServer,
-            RhaiPipeline,
-            Plugin,
-            Exec,
-        ];
+        // A kind has short words too; it is counted under its own.
+        let own = |(word, kind): &(&str, CapabilityKind)| *word == kind.word();
+        let kinds = CapabilityKind::WORDS.into_iter().filter(own);
         kinds
-            .into_iter()
+            .map(|(_, k)| k)
             .map(|k| (k, self.caps.iter().filter(|c| c.kind == k).count()))
             .filter(|(_, n)| *n > 0)
             .collect()
