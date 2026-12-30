@@ -6,7 +6,7 @@ status = "research"
 use_cases = ["reproduce-a-finding", "verify-control-enforced", "purple-flip", "threat-synthetic-identity-assembly", "threat-ransomware-affiliate-kill-chain", "threat-networked-extortion"]
 
 title = { en = "Security research and teaching: economics and proof", cs = "Bezpečnostní výzkum a výuka: ekonomika a důkaz" }
-about = { en = "A CEH module or a DEFCON-style workshop where the lesson is not a new exploit but a shift in economics — a capable agent enumerates faster than a human can supervise — and where formal methods catch what prose misses. weapon is a small, readable artifact students reproduce.", cs = "Modul CEH nebo workshop ve stylu DEFCON, kde lekcí není nový exploit, ale posun v ekonomice — schopný agent enumeruje rychleji, než stačí člověk dohlížet — a kde formální metody chytí to, co próza mine. weapon je malý, čitelný artefakt, který studenti reprodukují." }
+about = { en = "A workshop or course module on how attack economics change: an agent maps a workspace faster than a person can supervise, and formal methods catch what prose misses. weapon is small and readable, so students can reproduce its results.", cs = "Workshop nebo část kurzu o měnící se ekonomice útoku: agent projde workspace rychleji, než člověk stačí dohlížet, a formální metody odhalí, co slovní popis nezachytí. weapon je malý a čitelný, takže studenti mohou jeho výsledky sami zopakovat." }
 
 [context]
 en = '''
