@@ -441,10 +441,8 @@ mod tests {
             );
             std::fs::remove_dir_all(root).unwrap();
         }
-        assert!(
-            told[0] > 2_000 && told[0] < told[1] && told[1] < told[2],
-            "{told:?}"
-        );
+        let grows = told[0] < told[1] && told[1] < told[2];
+        assert!(told[0] > 2_000 && grows, "{told:?}");
         // No longer than a follow waits itself, however patient the entry is.
         assert!(told[2] < 60_000, "{told:?}");
     }
