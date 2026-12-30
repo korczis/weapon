@@ -252,6 +252,7 @@ weapon compare masscan <earlier job> <later job>
 | Field | Says |
 | --- | --- |
 | `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, with one port of every host before a second one of any; a host that answered ARP or ICMP stands here as `arp` or `icmp` port 0 |
+| `unanswered` | the ports open in one scan that gave no answer in the other, so nobody knows whether they changed; `open_in` is `before` or `after`, the scan that saw the port open. The bound is that of `opened` |
 | `caveats` | why the difference may say less than it seems to |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
@@ -260,9 +261,12 @@ A caveat names a scan that did not end, that sent nothing or that tells no open 
 asked other addresses or ports or may have run with other options (a resumed scan covers only the rest), jobs given in the wrong order,
 records of a status the configuration does not know, and a list that was cut.
 
+Only a scanner whose table names `unanswered` tells which ports gave no answer: nmap does, masscan does
+not. With masscan a lost packet therefore still looks like a closed port.
+
 weapon reads the records page by page and answers an error, not a shorter difference, when a page is
 missing, when the count does not match the server's `total` or the job's own number, or when a job has more than 200,000
-records or 1,000 pages. Reading both scans may take ten minutes; a page already asked for is still
+records, 1,000 pages or a million ranges of ports without an answer. Reading both scans may take ten minutes; a page already asked for is still
 waited for.
 
 Two hosts are linked when they sent the same text for a service named in `steady`. For masscan that

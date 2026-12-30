@@ -7,6 +7,8 @@ Weapon.Findings.disjoint: none
 Weapon.Findings.read_counts: propext
 Weapon.Findings.read_whole: propext
 Weapon.Findings.rebuilds: Classical.choice, Quot.sound, propext
+Weapon.Findings.told_all: Classical.choice, Quot.sound, propext
+Weapon.Findings.told_once: none
 Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
 Weapon.after_sound: Classical.choice, Quot.sound, propext

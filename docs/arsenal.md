@@ -181,8 +181,9 @@ asked, whether a file, a variable or an option makes the difference. The guard a
   nothing: it names the group, and you decide.
 - **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.
 - **What differs from masscan.** No `offline`, since nmap cannot scan without sending. A job tells no closed
-  ports and no banners, so `compare` groups hosts by their ports. `unanswered` in its answer counts the
-  ports without an answer: nobody knows whether they are open. There is no progress in percent.
+  ports and no banners, so `compare` groups hosts by their ports. `unanswered` in the answer of a job counts
+  the ports without an answer: nobody knows whether they are open. When such a port is open in the other
+  scan, `compare` lists it under `unanswered`, neither opened nor closed. There is no progress in percent.
 - **Rate.** A second job of nmap is refused while one runs. A job of masscan beside it is not: together they
   can send twice the rate of the engagement.
 

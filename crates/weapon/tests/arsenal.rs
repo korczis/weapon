@@ -1235,11 +1235,10 @@ fn nmap_is_a_scanner_for_every_operation() {
 
     // The second time one of the hosts is silent.
     let script = std::fs::read_to_string(desk.0.join("bin/nmap")).unwrap();
-    let less: Vec<_> = script
-        .lines()
-        .filter(|l| !l.contains("192.0.2.2"))
-        .collect();
-    std::fs::write(desk.0.join("bin/nmap"), less.join("\n")).unwrap();
+    let open = r#"<port protocol="tcp" portid="80"><state state="open"/></port>"#;
+    let silent = r#"<extraports state="filtered" count="1"><extrareasons reason="no-response" count="1" proto="tcp" ports="80"/></extraports>"#;
+    assert_eq!(script.matches(open).count(), 1);
+    std::fs::write(desk.0.join("bin/nmap"), script.replace(open, silent)).unwrap();
     until("the turn", || {
         Turn::first(&desk.0.join("engagement.toml")).is_ok()
     });
@@ -1247,10 +1246,13 @@ fn nmap_is_a_scanner_for_every_operation() {
     over(&desk.store().job(&later).unwrap());
     let both = desk.ask(&["compare", "nmap", &id, &later]).unwrap();
     assert_eq!(
-        (&both["opened"], &both["caveats"]),
-        (&json!([]), &json!([]))
+        (&both["opened"], &both["closed"], &both["caveats"]),
+        (&json!([]), &json!([]), &json!([]))
     );
-    assert_eq!(both["closed"][0]["ip"], "192.0.2.2", "{both}");
+    let one = json!({ "ip": "192.0.2.2", "port": 80, "proto": "tcp", "open_in": "before" });
+    assert_eq!(both["unanswered"], json!([one]), "{both}");
+    let back = desk.ask(&["compare", "nmap", &later, &id]).unwrap();
+    assert_eq!(back["unanswered"][0]["open_in"], "after", "{back}");
     let log = desk.log();
     assert_eq!(log.matches("remote.emit").count(), 2, "{log}");
     assert_eq!(log.matches("arsenal.run").count(), 2, "{log}");

@@ -83,6 +83,18 @@ instance (before after : List Nat) (p : Nat) :
     Decidable (Findings.closed (· ∈ before) (· ∈ after) p) := by
   unfold Findings.closed; infer_instance
 
+instance (before after silent : List Nat) (p : Nat) :
+    Decidable (Findings.toldOpened (· ∈ before) (· ∈ after) (· ∈ silent) p) := by
+  unfold Findings.toldOpened; infer_instance
+
+instance (before after silent : List Nat) (p : Nat) :
+    Decidable (Findings.toldClosed (· ∈ before) (· ∈ after) (· ∈ silent) p) := by
+  unfold Findings.toldClosed; infer_instance
+
+instance (before after silentBefore silentAfter : List Nat) (p : Nat) :
+    Decidable (Findings.unanswered (· ∈ before) (· ∈ after) (· ∈ silentBefore) (· ∈ silentAfter) p) := by
+  unfold Findings.unanswered; infer_instance
+
 /-- A scanner with `job` records that tells `page` at a time, calls the total `total` and puts the
 next page `skew` too far. -/
 def scanner (job page total skew : Nat) (at_ : Nat) : Findings.Page Nat :=
@@ -186,6 +198,25 @@ def questions : List Question := [
       let opened := ports.filter fun p => decide (Findings.opened (· ∈ before) (· ∈ after) p)
       let closed := ports.filter fun p => decide (Findings.closed (· ∈ before) (· ∈ after) p)
       return json% { "opened": $(opened), "closed": $(closed) } },
+  { name := "unanswered"
+    cases :=
+      let scans : List (List Nat) := [[], [1], [1, 2]]
+      let silent : List (List Nat) := [[], [1], [2, 3], [0, 1, 2, 65535]]
+      scans.flatMap fun before => scans.flatMap fun after =>
+        silent.flatMap fun first => silent.map fun second =>
+          json% { "before": $(before), "after": $(after), "silent_before": $(first), "silent_after": $(second) }
+    answer := fun case => do
+      let (before, after) := (← field (List Nat) case "before", ← field (List Nat) case "after")
+      let first ← field (List Nat) case "silent_before"
+      let second ← field (List Nat) case "silent_after"
+      let ports := [0, 1, 2, 3, 65535]
+      let opened := ports.filter fun p =>
+        decide (Findings.toldOpened (· ∈ before) (· ∈ after) (· ∈ first) p)
+      let closed := ports.filter fun p =>
+        decide (Findings.toldClosed (· ∈ before) (· ∈ after) (· ∈ second) p)
+      let unknown := ports.filter fun p =>
+        decide (Findings.unanswered (· ∈ before) (· ∈ after) (· ∈ first) (· ∈ second) p)
+      return json% { "opened": $(opened), "closed": $(closed), "unanswered": $(unknown) } },
   { name := "read"
     cases := [
         -- the job's records, those of a page, what the job and the page call the total, the skew

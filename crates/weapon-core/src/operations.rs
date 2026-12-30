@@ -451,10 +451,22 @@ impl Desk<'_> {
         let mut hub = self.hub();
         let mut read = |job: &str| findings::read(&mut hub, &asked.remote, scan, at, job, until);
         let (before, after) = (read(&asked.before)?, read(&asked.after)?);
-        let (opened, closed) = findings::changes(&before, &after);
+        let (mut opened, mut closed) = findings::changes(&before, &after);
+        let unanswered = findings::unanswered(&before, &after, &mut opened, &mut closed);
         let mut caveats = findings::caveats(&before, &after);
         let opened = findings::first("opened", opened, &mut caveats);
         let closed = findings::first("closed", closed, &mut caveats);
+        let unanswered = findings::first("unanswered", unanswered, &mut caveats).into_iter();
+        let unanswered: Vec<_> = unanswered
+            .map(|port| findings::Unanswered {
+                open_in: if before.open.contains(&port) {
+                    "before"
+                } else {
+                    "after"
+                },
+                port,
+            })
+            .collect();
         let by = self.cfg.groups.as_ref();
         let by = by.ok_or_else(|| String::from("the configuration names no library for groups"));
         let groups = by.and_then(|by| {
@@ -468,7 +480,7 @@ impl Desk<'_> {
             Err(why) => (Vec::new(), Some(why)),
         };
         Ok(json!({
-            "opened": opened, "closed": closed, "caveats": caveats,
+            "opened": opened, "closed": closed, "unanswered": unanswered, "caveats": caveats,
             "groups": groups, "not_grouped": not_grouped,
         }))
     }
@@ -955,6 +967,7 @@ mod tests {
         let alone = run(&cfg, "compare", input.clone()).unwrap();
         assert_eq!(alone["opened"][0]["port"], 80);
         assert_eq!(alone["closed"][0]["port"], 22);
+        assert_eq!(alone["unanswered"], json!([]));
         assert_eq!(alone["caveats"], json!([]));
         let same = json!({ "remote": "m", "before": "a", "after": "a" });
         assert!(run(&cfg, "compare", same).unwrap_err().contains("same job"));

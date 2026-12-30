@@ -911,6 +911,7 @@ choose_both = { en = "choose an earlier and a later job first", cs = "nejdřív 
 compared = { en = "From job {before} to job {after} on {remote}", cs = "Od úlohy {before} k úloze {after}, skener {remote}" }
 opened = { en = "Opened", cs = "Otevřené" }
 closed = { en = "Closed", cs = "Zavřené" }
+unanswered = { en = "No answer in the other scan", cs = "Ve druhém skenu bez odpovědi" }
 none_changed = { en = "None.", cs = "Žádné." }
 caveats = { en = "Read with care", cs = "Čtěte s rezervou" }
 not_grouped = { en = "Not grouped", cs = "Bez skupin" }
