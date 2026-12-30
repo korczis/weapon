@@ -18,7 +18,11 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::turn;
+use crate::turn::{self, own_folder};
+
+/// The most events of one page, whatever is asked for, and about how many bytes it may have.
+const MOST: usize = 500;
+const LARGEST: u64 = 1 << 20;
 
 /// What became of a job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -77,6 +81,15 @@ fn private(path: &Path) -> io::Result<File> {
     how.write(true).create_new(true).mode(0o600).open(path)
 }
 
+/// Whether a text has the form of the ids that [`Store::create`] gives.
+fn is_id(text: &str) -> bool {
+    let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    let parts = text
+        .strip_prefix("n-")
+        .and_then(|rest| rest.split_once('-'));
+    parts.is_some_and(|(at, by)| number(at) && number(by))
+}
+
 fn folder(path: &Path) -> io::Result<()> {
     DirBuilder::new().mode(0o700).create(path)
 }
@@ -89,10 +102,7 @@ impl Store {
     /// Make a job. The process that calls this keeps the run.
     pub fn create(&self, request: &Request) -> Result<Kept, String> {
         let failed = |e: io::Error| format!("no job in {}: {e}", self.0.display());
-        match folder(&self.0) {
-            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(failed(e)),
-            _ => {}
-        }
+        own_folder(&self.0).map_err(failed)?;
         let created = request.created.timestamp_micros();
         let id = format!("n-{created:016}-{}", std::process::id());
         // It gets its name when it is complete and locked, so nobody takes it for a lost one.
@@ -117,11 +127,8 @@ impl Store {
     /// A job by its id. That may come from anybody, so only the form that weapon gives is looked
     /// for, and a link in its place is not followed.
     pub fn job(&self, id: &str) -> Result<Job, String> {
-        let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-        let parts = id.strip_prefix("n-").and_then(|rest| rest.split_once('-'));
         let folder = self.0.join(id);
-        let ours = parts.is_some_and(|(at, by)| number(at) && number(by));
-        if !ours || !std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir()) {
+        if !is_id(id) || !std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir()) {
             return Err(format!("no job `{id}`"));
         }
         Ok(Job {
@@ -131,13 +138,30 @@ impl Store {
     }
 
     /// Remove what ended before a time: the folders tell of somebody's network. One that is
-    /// running stays. Gives back the ids of the removed ones.
+    /// running stays, and so does one whose state cannot be told. Gives back the ids of the
+    /// removed ones.
     pub fn forget(&self, before: DateTime<Utc>) -> Result<Vec<String>, String> {
         let mut gone = Vec::new();
-        // The id begins with the time, so a folder that cannot be read is removed too.
+        // The id begins with the time, so a folder that cannot be read has one too.
         let limit = format!("n-{:016}", before.timestamp_micros());
-        for job in self.jobs()? {
-            if job.id < limit && job.state() != Ok(State::Running) {
+        // One with a dot was never finished: its keeper ended while it made it.
+        for name in self.names()? {
+            let id = name.strip_prefix('.').unwrap_or(&name);
+            if !is_id(id) || *id >= *limit {
+                continue;
+            }
+            let job = Job {
+                id: id.into(),
+                folder: self.0.join(&name),
+            };
+            let over = match job.state() {
+                Ok(state) => state != State::Running,
+                Err(_) => {
+                    let lock = std::fs::symlink_metadata(job.folder.join("lock"));
+                    lock.is_err_and(|e| e.kind() == ErrorKind::NotFound)
+                }
+            };
+            if over {
                 job.told(std::fs::remove_dir_all(&job.folder))?;
                 gone.push(job.id);
             }
@@ -145,18 +169,22 @@ impl Store {
         Ok(gone)
     }
 
-    /// Every job, the newest first.
-    pub fn jobs(&self) -> Result<Vec<Job>, String> {
-        let failed = |e: io::Error| format!("the jobs in {}: {e}", self.0.display());
+    fn names(&self) -> Result<Vec<String>, String> {
         let entries = match std::fs::read_dir(&self.0) {
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries.map_err(failed)?,
+            entries => entries,
         };
-        let mut jobs = Vec::new();
-        for entry in entries {
-            let name = entry.map_err(failed)?.file_name();
-            jobs.extend(name.to_str().and_then(|id| self.job(id).ok()));
-        }
+        let names = entries.and_then(|entries| {
+            let name = |e: io::Result<std::fs::DirEntry>| Ok(e?.file_name().into_string().ok());
+            entries.filter_map(|e| name(e).transpose()).collect()
+        });
+        names.map_err(|e| format!("the jobs in {}: {e}", self.0.display()))
+    }
+
+    /// Every job, the newest first.
+    pub fn jobs(&self) -> Result<Vec<Job>, String> {
+        let names = self.names()?;
+        let mut jobs: Vec<_> = names.iter().filter_map(|id| self.job(id).ok()).collect();
         jobs.sort_by(|a, b| b.id.cmp(&a.id));
         Ok(jobs)
     }
@@ -222,12 +250,16 @@ impl Job {
         })
     }
 
-    /// At most `limit` events after the cursor. A line that is still being written waits.
+    /// Events after the cursor, `limit` of them or fewer: a page has bounds of its own. A line that is still being written waits.
     pub fn page(&self, after: u64, limit: usize) -> Result<Page, String> {
         // Asked before the reading, so that an end that is written meanwhile is not missed.
+        let limit = limit.clamp(1, MOST);
         let (state, end) = (self.state()?, self.end()?);
         let read = || -> io::Result<Page> {
             let mut file = File::open(self.folder.join("events.jsonl"))?;
+            if after > file.metadata()?.len() {
+                return Err(io::Error::other("the cursor is past the last event"));
+            }
             if after > 0 {
                 let mut before = [0];
                 file.seek(SeekFrom::Start(after - 1))?;
@@ -240,7 +272,7 @@ impl Job {
             let mut line = Vec::new();
             let mut more = false;
             while from.read_until(b'\n', &mut line)? > 0 && line.ends_with(b"\n") {
-                if events.len() == limit {
+                if events.len() == limit || cursor - after >= LARGEST {
                     more = true;
                     break;
                 }
@@ -368,7 +400,21 @@ mod tests {
         let after = job.page(last.cursor, 2).unwrap();
         assert_eq!((after.events.len(), after.finished), (0, true));
         assert!(job.page(3, 2).unwrap_err().contains("inside an event"));
-        assert!(job.page(last.cursor + 9, 2).is_err());
+        let past = job.page(last.cursor + 9, 2).unwrap_err();
+        assert!(past.contains("past the last event"));
+    }
+
+    #[test]
+    fn a_page_has_bounds_whatever_is_asked_for() {
+        let (_desk, store) = Desk::new("bounds");
+        let kept = store.create(&request()).unwrap();
+        write(&kept.job, &"{}\n".repeat(MOST + 1));
+        assert_eq!(kept.job.page(0, 0).unwrap().events.len(), 1);
+        let page = kept.job.page(0, usize::MAX).unwrap();
+        assert_eq!(page.events.len(), MOST);
+        let long = format!("\"{}\"\n", "x".repeat(LARGEST as usize));
+        write(&kept.job, &long.repeat(2));
+        assert_eq!(kept.job.page(page.cursor, MOST).unwrap().events.len(), 2);
     }
 
     #[test]
@@ -394,7 +440,7 @@ mod tests {
 
     #[test]
     fn old_jobs_are_forgotten_and_a_running_one_is_not() {
-        let (_desk, store) = Desk::new("forget");
+        let (desk, store) = Desk::new("forget");
         let ago = |hours| Request {
             created: Utc::now() - TimeDelta::hours(hours),
             ..request()
@@ -403,10 +449,19 @@ mod tests {
         let running = store.create(&ago(47)).unwrap();
         let new = store.create(&ago(1)).unwrap().job;
         std::fs::write(old.folder.join("asked.json"), "{").unwrap();
+        // One that was never finished, one whose state cannot be told and something that is no job.
+        let half = format!(".n-{:016}-7", ago(46).created.timestamp_micros());
+        std::fs::create_dir(desk.0.join(&half)).unwrap();
+        let odd = store.create(&ago(45)).unwrap().job;
+        std::fs::write(odd.folder.join("end"), "{").unwrap();
+        std::fs::create_dir(desk.0.join("mine")).unwrap();
         let day = Utc::now() - TimeDelta::hours(24);
-        assert_eq!(store.forget(day), Ok(vec![old.id]));
+        let mut gone = store.forget(day).unwrap();
+        gone.sort();
+        assert_eq!(gone, [old.id, half[1..].to_string()]);
+        assert!(desk.0.join("mine").exists());
         let left: Vec<_> = store.jobs().unwrap().into_iter().map(|j| j.id).collect();
-        assert_eq!(left, [new.id, running.job.id.clone()]);
+        assert_eq!(left, [new.id, odd.id, running.job.id.clone()]);
     }
 
     #[test]
@@ -431,6 +486,9 @@ mod tests {
         std::fs::write(job.folder.join("end"), "{").unwrap();
         assert!(job.request().unwrap_err().contains(&job.id));
         assert!(job.end().unwrap_err().contains(&job.id));
+        std::fs::set_permissions(&desk.0, PermissionsExt::from_mode(0o770)).unwrap();
+        let why = store.create(&request()).unwrap_err();
+        assert!(why.contains("only you may write"), "{why}");
         std::fs::remove_dir_all(&desk.0).unwrap();
         assert!(job.stop().is_err() && job.state().is_err() && job.events().is_err());
         assert!(job.asked_to_stop() && job.finish(&json!(1)).is_err());

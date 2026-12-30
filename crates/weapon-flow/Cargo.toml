@@ -13,6 +13,7 @@ weapon-arsenal = { path = "../weapon-arsenal" }
 weapon-core = { path = "../weapon-core" }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 chrono.workspace = true
 tokio.workspace = true
 # Process groups, waiting without reaping, poll and locks, without unsafe code.
