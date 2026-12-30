@@ -38,10 +38,16 @@ async function prepare(context, errors) {
 
 /** The lines of a script that ran in no load: a byte counts when any load ran it. */
 function missed(coverage, name) {
-  const loads = coverage.filter((c) => new URL(c.url).pathname.endsWith(`/${name}`));
-  const { source } = loads[0];
+  const all = coverage.filter((c) => new URL(c.url).pathname.endsWith(`/${name}`));
+  // Playwright keeps no text of a script when the browser does not hand it over. Such a load is left
+  // out with its counts, so a line can only look less covered, never more.
+  const loads = all.filter((c) => c.source);
+  const without = `${all.length - loads.length} of ${all.length} loads of ${name} came without its text`;
+  if (!loads.length) throw new Error(without);
+  if (loads.length < all.length) console.log(`  note  ${without} and are not counted`);
+  const [source, ...others] = new Set(loads.map((c) => c.source));
   // The editor is served by the site and by the program; counts of two texts cannot be joined.
-  if (loads.some((c) => c.source !== source)) throw new Error(`${name} is served in two versions: build the site and weapon again`);
+  if (others.length) throw new Error(`${name} is served in ${others.length + 1} versions: build the site and weapon again`);
   const ran = new Uint8Array(source.length);
   for (const load of loads) {
     const now = new Uint8Array(source.length);
