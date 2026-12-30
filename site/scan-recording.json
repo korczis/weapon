@@ -361,6 +361,162 @@
     },
     "name": "library",
     "needs": "orchestrate"
+   },
+   {
+    "about": "Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "network": {
+        "at": 1006,
+        "clock_error": 1,
+        "model": "gate-9",
+        "simulated": true,
+        "source": "masscan",
+        "vendor": "acme"
+       },
+       "radio": {
+        "at": 1000,
+        "clock_error": 1,
+        "model": "gate-9",
+        "simulated": true,
+        "source": "waveglass",
+        "vendor": "acme"
+       },
+       "window": 30
+      }
+     ],
+     "properties": {
+      "network": {
+       "additionalProperties": false,
+       "description": "What a scan saw",
+       "properties": {
+        "at": {
+         "description": "When it was seen, in seconds; left out when nobody knows, as in a replay",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "clock_error": {
+         "description": "By how many seconds that clock may be wrong",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "model": {
+         "description": "Its model, if known",
+         "type": "string"
+        },
+        "simulated": {
+         "description": "It comes from a simulator",
+         "type": "boolean"
+        },
+        "source": {
+         "description": "Who saw it, such as waveglass",
+         "type": "string"
+        },
+        "vendor": {
+         "description": "The maker of the device, if known",
+         "type": "string"
+        }
+       },
+       "required": [
+        "source",
+        "simulated",
+        "clock_error"
+       ],
+       "type": "object"
+      },
+      "radio": {
+       "additionalProperties": false,
+       "description": "What a radio receiver saw",
+       "properties": {
+        "at": {
+         "description": "When it was seen, in seconds; left out when nobody knows, as in a replay",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "clock_error": {
+         "description": "By how many seconds that clock may be wrong",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "model": {
+         "description": "Its model, if known",
+         "type": "string"
+        },
+        "simulated": {
+         "description": "It comes from a simulator",
+         "type": "boolean"
+        },
+        "source": {
+         "description": "Who saw it, such as waveglass",
+         "type": "string"
+        },
+        "vendor": {
+         "description": "The maker of the device, if known",
+         "type": "string"
+        }
+       },
+       "required": [
+        "source",
+        "simulated",
+        "clock_error"
+       ],
+       "type": "object"
+      },
+      "window": {
+       "description": "The most seconds that may lie between the two",
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "radio",
+      "network",
+      "window"
+     ],
+     "type": "object"
+    },
+    "name": "correlate",
+    "needs": "introspect"
+   },
+   {
+    "about": "Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "job": "j-1",
+       "remote": "masscan",
+       "script": "on(\"masscan.record\", |event| log(event.data.ip));"
+      }
+     ],
+     "properties": {
+      "job": {
+       "description": "The job's id, from the answer of scan or jobs",
+       "type": "string"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      },
+      "script": {
+       "contentMediaType": "text/x-rhai",
+       "description": "The handlers, a Rhai script of on(name, handler)",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "job",
+      "script"
+     ],
+     "type": "object"
+    },
+    "name": "react",
+    "needs": "orchestrate"
    }
   ],
   "scanners": [
@@ -503,8 +659,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798664195360,
+      "id": "20261230205635-82f3c2915190",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -522,7 +678,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130627-83c37a2edc9e",
+    "job": "20261230205635-82f3c2915190",
     "offset": 0
    },
    "status": 200,
@@ -538,8 +694,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261230205635-82f3c2915190",
+    "after": "20261230205635-82f3c2915190"
    },
    "status": 400,
    "told": {
@@ -566,11 +722,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798635999819,
+    "created": 1798664207729,
     "events": 1,
     "finished": null,
-    "id": "20261230130639-a49821e84dff",
-    "label": "weapon-d6821d7561126ae0aaadf9d8284002a4",
+    "id": "20261230205647-e39295c6e1ab",
+    "label": "weapon-9c1f089c2712f2f8f831630190ae41c4",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -608,7 +764,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261230205647-e39295c6e1ab",
     "offset": 0
    },
    "status": 200,
@@ -625,8 +781,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205635-82f3c2915190",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 200,
    "told": {
@@ -648,8 +804,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205635-82f3c2915190"
    },
    "status": 200,
    "told": {
@@ -672,8 +828,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 400,
    "told": {
@@ -690,8 +846,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798664207729,
+      "id": "20261230205647-e39295c6e1ab",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -702,8 +858,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798664195360,
+      "id": "20261230205635-82f3c2915190",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -722,7 +878,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261230205647-e39295c6e1ab",
     "offset": 0
    },
    "status": 200,
@@ -739,8 +895,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205635-82f3c2915190",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 200,
    "told": {
@@ -761,8 +917,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205635-82f3c2915190"
    },
    "status": 200,
    "told": {
@@ -784,8 +940,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 400,
    "told": {
@@ -802,8 +958,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798664207729,
+      "id": "20261230205647-e39295c6e1ab",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -814,8 +970,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798664195360,
+      "id": "20261230205635-82f3c2915190",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -834,11 +990,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff"
+    "job": "20261230205647-e39295c6e1ab"
    },
    "status": 200,
    "told": {
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261230205647-e39295c6e1ab",
     "state": "cancelled"
    }
   },
@@ -847,7 +1003,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230130639-a49821e84dff",
+    "job": "20261230205647-e39295c6e1ab",
     "offset": 0
    },
    "status": 200,
@@ -864,8 +1020,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130627-83c37a2edc9e",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205635-82f3c2915190",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 200,
    "told": {
@@ -887,8 +1043,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130627-83c37a2edc9e"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205635-82f3c2915190"
    },
    "status": 200,
    "told": {
@@ -911,8 +1067,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230130639-a49821e84dff",
-    "after": "20261230130639-a49821e84dff"
+    "before": "20261230205647-e39295c6e1ab",
+    "after": "20261230205647-e39295c6e1ab"
    },
    "status": 400,
    "told": {
@@ -929,8 +1085,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798635999819,
-      "id": "20261230130639-a49821e84dff",
+      "created": 1798664207729,
+      "id": "20261230205647-e39295c6e1ab",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -941,8 +1097,8 @@
       "transmits": false
      },
      {
-      "created": 1798635987573,
-      "id": "20261230130627-83c37a2edc9e",
+      "created": 1798664195360,
+      "id": "20261230205635-82f3c2915190",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -959,12 +1115,12 @@
  ],
  "run": [
   {
-   "ms": 42,
-   "cursor": 2,
+   "ms": 79,
+   "cursor": 5,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -974,7 +1130,7 @@
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -983,26 +1139,16 @@
      "type": "event"
     },
     {
-     "cursor": 2,
-     "type": "at"
-    }
-   ]
-  },
-  {
-   "ms": 302,
-   "cursor": 6,
-   "frames": [
-    {
      "data": {
-      "job": "20261230130639-a49821e84dff",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 13:06:39 GMT"
+      "job": "20261230205647-e39295c6e1ab",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 20:56:47 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -1010,16 +1156,26 @@
     },
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
+     "cursor": 5,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 327,
+   "cursor": 6,
+   "frames": [
+    {
      "data": {
       "found": 0,
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -1036,13 +1192,13 @@
    ]
   },
   {
-   "ms": 1823,
+   "ms": 1833,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -1059,12 +1215,12 @@
    ]
   },
   {
-   "ms": 12982,
+   "ms": 12891,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -1079,12 +1235,12 @@
    ]
   },
   {
-   "ms": 12984,
+   "ms": 12891,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261230130639-a49821e84dff",
+     "job": "20261230205647-e39295c6e1ab",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -1098,7 +1254,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261230130639-a49821e84dff",
+  "job": "20261230205647-e39295c6e1ab",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -1109,12 +1265,12 @@
  },
  "stopped": [
   {
-   "ms": 1283,
+   "ms": 1280,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -1127,12 +1283,12 @@
    ]
   },
   {
-   "ms": 1673,
+   "ms": 1633,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261230130639-a49821e84dff",
+      "job": "20261230205647-e39295c6e1ab",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -1147,12 +1303,12 @@
    ]
   },
   {
-   "ms": 1674,
+   "ms": 1634,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261230130639-a49821e84dff",
+     "job": "20261230205647-e39295c6e1ab",
      "lost": false,
      "missed": 0,
      "partial": true,
