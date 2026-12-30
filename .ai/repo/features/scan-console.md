@@ -29,3 +29,4 @@ It cannot widen the engagement, and it does not delete a job. The public site pl
 - Topic: scan-console
 - mcp: not applicable, the console is a page for a person; an agent uses the operations behind it, such as weapon_scan and weapon_jobs
 - rhai: not applicable, a script calls the operations behind the page with operate
+- webmcp: not applicable, each operation it offers to the agent of a browser stands with the feature it is a tool of

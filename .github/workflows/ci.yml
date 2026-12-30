@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       replaces:
-        description: Only to publish over a site that is no ancestor of main. The full commit it serves now, or "unknown".
+        description: Only to publish over what the deploy refused to replace. The names its refusal prints, separated by commas.
         default: ''
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
       - name: Test + 100% coverage gate
-        shell: bash scripts/evidence.sh rust {0}
+        shell: bash scripts/evidence.sh rust -eo pipefail {0}
         run: bash scripts/coverage.sh --lcov --output-path lcov.info
       - name: Keep what the tests said, for the site
         uses: actions/upload-artifact@v4
@@ -103,7 +103,7 @@ jobs:
         with:
           node-version: 22
       - name: Both paths end to end, nothing transmitted
-        shell: bash scripts/evidence.sh neighbours {0}
+        shell: bash scripts/evidence.sh neighbours -eo pipefail {0}
         run: bash scripts/neighbours.sh
       - name: Keep what the tests said, for the site
         uses: actions/upload-artifact@v4
@@ -136,7 +136,7 @@ jobs:
           sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build proofs
-        shell: bash scripts/evidence.sh lean {0}
+        shell: bash scripts/evidence.sh lean -eo pipefail {0}
         run: |
           bash scripts/lean.sh
           bash scripts/lean-refusals.sh
@@ -172,7 +172,7 @@ jobs:
       - name: Build weapon, and fetch what the scope-gate experiment builds offline
         run: just --version && cargo fetch --locked && cargo build -p weapon
       - name: Every published result again
-        shell: /usr/local/bin/bash scripts/evidence.sh experiments {0}
+        shell: /usr/local/bin/bash scripts/evidence.sh experiments -eo pipefail {0}
         run: bash scripts/experiments.sh
       - name: Keep what the tests said, for the site
         uses: actions/upload-artifact@v4
@@ -191,6 +191,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: What the tests of this run said
         uses: actions/download-artifact@v4
         with:
@@ -208,7 +210,8 @@ jobs:
     needs: site
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The guard waits up to 10 minutes for an older deploy, and the deploy itself takes up to 10.
+    timeout-minutes: 25
     permissions:
       contents: read
       deployments: read
@@ -240,8 +243,8 @@ jobs:
     name: Verify production
     needs: deploy
     runs-on: ubuntu-latest
-    # Pages can take WAIT_SECONDS (1800) to serve a deploy; then come the suite and the audit.
-    timeout-minutes: 50
+    # No round of the check begins after 40 minutes, and a round can take 20.
+    timeout-minutes: 65
     defaults:
       run:
         shell: bash
@@ -252,19 +255,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Wait for production, and take the tree it serves
-        run: |
-          served="$(node scripts/gates/served.mjs holds)"
-          git checkout -q --detach "$served"
-          echo "SERVED=$served" >> "$GITHUB_ENV"
-      - name: Install the locked test dependencies and a browser
-        run: bash scripts/site-deps.sh --browser
       - name: Verify production in a real browser
         env:
           SHOTS: ${{ runner.temp }}/shots
-        run: node scripts/verify-production.mjs
-      - name: Audit production
-        run: node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/
+        run: node scripts/gates/production.mjs
       - name: Keep the production screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

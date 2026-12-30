@@ -221,6 +221,8 @@ pub fn discover(cfg: &Config) -> Vec<Capability> {
         Err(why) => tracing::warn!("no plugin was loaded: {why}"),
     }
 
+    // Before the copies are dropped: which one is kept must not decide whether it runs.
+    crate::federation::close_sources(&cfg.federation, &mut caps);
     dedupe(&mut caps);
     caps
 }

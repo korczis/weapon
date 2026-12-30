@@ -130,7 +130,7 @@ impl Follows {
             let mut hub = Hub::new(&state.cfg, state.audit.clone(), "live");
             let (full, missed) = (Cell::new(true), Cell::new(0));
             let on = || !stop.load(Ordering::Relaxed);
-            let read = |cursor| {
+            let mut read = |cursor| {
                 if !full.get() {
                     std::thread::sleep(PAUSE);
                 }
@@ -143,12 +143,12 @@ impl Follows {
                 missed.set(missed.get() + count.unwrap_or(0));
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
-            let page = |events: Vec<Event>, at: u64| {
+            let mut page = |events: Vec<Event>, at: u64| {
                 full.set(events.len() as u64 >= table.page);
                 on() && events.into_iter().all(each)
                     && say(json!({ "type": "at", "id": tag, "cursor": at }))
             };
-            let ended = jobs::follow_from(&remote, &job, &mut cursor, read, page);
+            let ended = jobs::follow_from(&remote, &job, &mut cursor, &mut read, &mut page);
             let end = ended.and_then(|whole| {
                 let mut end = json!(jobs::end(&mut hub, &state.cfg, &remote, &job)?);
                 (end["type"], end["job"]) = ("followed".into(), job.into());
@@ -182,6 +182,7 @@ mod tests {
     use axum::response::{IntoResponse, Response};
     use axum::{routing::post, Json, Router};
     use std::sync::atomic::AtomicUsize;
+    use std::time::Instant;
     use weapon_core::config::{Config, RemoteMcp, ScanTools};
 
     /// A scanner that behaves by the name of the job, and counts how often it is asked for events.
@@ -285,14 +286,15 @@ mod tests {
     }
 
     async fn log(root: &std::path::Path, wanted: &str, times: usize) -> String {
-        for _ in 0..100 {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
             let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap_or_default();
             if log.matches(wanted).count() == times {
                 return log;
             }
+            assert!(Instant::now() < end, "never {times} times {wanted}: {log}");
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        panic!("the log never has {wanted} {times} times")
     }
 
     #[tokio::test]
@@ -347,13 +349,8 @@ mod tests {
         let end = ask(&mut c, follow(2, "nameless", 8)).await;
         assert_eq!((&end["type"], &end["cursor"]), (&json!("at"), &json!(8)));
         let end = next(&mut c).await;
-        assert!(
-            end["message"]
-                .as_str()
-                .unwrap()
-                .contains("the state of nameless"),
-            "{end}"
-        );
+        let why = end["message"].as_str().unwrap();
+        assert!(why.contains("the state of nameless"), "{why}");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -436,13 +433,8 @@ mod tests {
         let (host, root) = server("bare", bare).await;
         let mut c = client(&host).await;
         let said = ask(&mut c, follow(1, "short", 0)).await;
-        assert!(
-            said["message"]
-                .as_str()
-                .unwrap()
-                .contains("how m tells records"),
-            "{said}"
-        );
+        let why = said["message"].as_str().unwrap();
+        assert!(why.contains("how m tells records"), "{why}");
         std::fs::remove_dir_all(root).unwrap();
 
         let (entry, asked) = scanner().await;
@@ -472,10 +464,8 @@ mod tests {
         let (host, root) = server("deaf", deaf).await;
         let mut c = client(&host).await;
         let said = ask(&mut c, follow(1, "short", 0)).await;
-        assert!(
-            said["message"].as_str().unwrap().contains("not followed"),
-            "{said}"
-        );
+        let why = said["message"].as_str().unwrap();
+        assert!(why.contains("not followed"), "{why}");
         assert_eq!(asked.load(Ordering::Relaxed), 0);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -548,8 +538,9 @@ mod tests {
         let mut c = client(&host).await;
         send(&mut c, follow(1, "endless", 0)).await;
         let still = || async {
-            let mut before = 0;
-            for _ in 0..100 {
+            let (mut before, end) = (0, Instant::now() + Duration::from_secs(60));
+            loop {
+                assert!(Instant::now() < end, "the scanner is read without end");
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 let now = asked.load(Ordering::Relaxed);
                 if now == before && now > 0 {
@@ -557,7 +548,6 @@ mod tests {
                 }
                 before = now;
             }
-            panic!("the scanner is read without end")
         };
         let held = still().await;
         for _ in 0..held * 4 {

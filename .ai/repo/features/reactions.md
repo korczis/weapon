@@ -27,3 +27,4 @@ It does not run inside the server. The command follows the scans until it is int
 - Commands: react
 - Topic: event-reactions
 - rhai: not applicable, the handlers are Rhai scripts already; the command loads them
+- webmcp: not applicable, only operations are offered to a page, and `react` is a command of its own

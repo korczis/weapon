@@ -35,6 +35,7 @@ pub fn prepare(cfg: &mut Config) -> anyhow::Result<Option<PathBuf>> {
     if !cfg.local_token.is_empty() {
         return Ok(None);
     }
+    cfg.log_stays().map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes).map_err(anyhow::Error::msg)?;
     cfg.local_token = bytes.iter().map(|b| format!("{b:02x}")).collect();
@@ -48,11 +49,6 @@ pub fn prepare(cfg: &mut Config) -> anyhow::Result<Option<PathBuf>> {
 fn keep(path: &Path, token: &str) -> std::io::Result<()> {
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
     let folder = folder.unwrap_or(Path::new("."));
-    // A relative folder lies in the examined tree, which may have put a link there.
-    if folder.is_relative() && folder.ancestors().any(Path::is_symlink) {
-        let why = "the folder of the audit log is a link; name another in `audit_log`";
-        return Err(std::io::Error::other(why));
-    }
     std::fs::create_dir_all(folder)?;
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
@@ -91,12 +87,17 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_linked_folder_in_the_tree_gets_no_token() {
-        let to = std::env::temp_dir();
+        let to = std::env::temp_dir().join(format!("weapon-loot-{}", std::process::id()));
+        std::fs::create_dir_all(&to).unwrap();
         let link = std::path::PathBuf::from(format!("linked-{}", std::process::id()));
         std::os::unix::fs::symlink(&to, &link).unwrap();
-        let kept = keep(&link.join("local-token"), "t");
+        let mut cfg = Config {
+            audit_log: link.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let kept = prepare(&mut cfg);
         std::fs::remove_file(&link).unwrap();
-        assert!(kept.unwrap_err().to_string().contains("is a link"));
+        assert!(kept.unwrap_err().to_string().contains("through the link"));
         assert!(!to.join("local-token").exists());
     }
 

@@ -103,10 +103,10 @@
       make('dt', {}, words.facts[name] || name),
       make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, TIMES.includes(name) ? when(one) : plain(one)),
     ]));
-  function code(value) {
+  function code(value, label = words.answer) {
     const el = make('pre', { className: PRE, tabIndex: 0 }, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
     el.setAttribute('role', 'region');
-    el.setAttribute('aria-label', words.answer);
+    el.setAttribute('aria-label', label);
     return el;
   }
 
@@ -270,12 +270,13 @@
   const token = status('token');
 
   /** One operation over HTTP. A refusal is an error with the server's own words. */
-  async function operate(name, input) {
+  async function operate(name, input, caller) {
     if (!key.value) {
       tell(token, 'missing', words.no_token);
       throw new Error(words.needs_token);
     }
     const headers = { 'content-type': 'application/json', authorization: `Bearer ${key.value}` };
+    if (caller) headers['x-weapon-caller'] = caller; // for the audit log
     const answer = await fetch(`/${name}`, { method: 'POST', headers, body: JSON.stringify(input) })
       .catch(() => { throw new Error(words.unreachable); });
     if (answer.status === 401) {
@@ -294,6 +295,7 @@
 
   function dial() {
     clearTimeout(link.timer);
+    agent.stop();
     link.live?.close();
     tell(state, 'busy', words.connecting);
     const live = connection(own(), (frame) => { if (link.live === live) hear(frame); });
@@ -306,16 +308,70 @@
       link.tries += 1;
       tell(state, 'error', say(words.lost, { n: pause(link.tries) }));
       link.timer = setTimeout(dial, pause(link.tries) * 1000);
+      agent.stop();
       watch.lost();
     } else if (frame.type === 'hello') {
       const first = !link.hello;
       link.tries = 0;
       link.hello = frame;
       tell(state, 'on', say(words.connected, { version: frame.version }));
+      agent.start();
       if (first) begin();
       else watch.again();
     } else watch.hear(frame);
   }
+
+  /* ---- The agent of the browser (webmcp.js): what is more than a read waits here for the person ---- */
+
+  const agent = (() => {
+    // The lab of the public site plays a recording: it has no server, so it offers no agent anything.
+    const { recorded } = window.weaponLive;
+    const ready = recorded ? Promise.resolve() : load('/editor/webmcp.js');
+    const said = status('agent');
+    const calls = make('div', { className: 'grid min-w-0 gap-4', data: { agent: '' } });
+    calls.setAttribute('aria-live', 'assertive');
+    let mine = new AbortController();
+
+    const consent = ({ tool, effect, input, planned, until }) => new Promise((done, refuse) => {
+      const [yes, no] = [button(words.agent_allow, 'agent-allow', 'btn btn-main'), button(words.agent_refuse, 'agent-refuse')];
+      const one = make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { asks: tool } }, under(say(words.agent_asks, { tool })),
+        make('p', { className: 'text-sm' }, words.effects[effect]), code(input, words.agent_input), ...(planned ? [facts(planned)] : []), row(yes, no));
+      const end = (how, why) => {
+        one.remove();
+        how(why && new Error(why));
+      };
+      // The panel comes unasked and moves the page: a press meant for what stood here must not allow it.
+      yes.disabled = true;
+      setTimeout(() => { yes.disabled = false; }, 1000);
+      // A press that a script makes is not the person's.
+      yes.onclick = (event) => event.isTrusted && end(done);
+      no.onclick = () => end(refuse, words.agent_refused);
+      until.addEventListener('abort', () => end(refuse, words.agent_gone), { once: true });
+      calls.append(one);
+      one.scrollIntoView({ block: 'nearest' });
+    });
+    const send = async (name, input) => {
+      const told = await operate(name, input, 'webmcp');
+      if (name === 'scan' && !input.plan) jobs.read();
+      return told;
+    };
+    const stop = () => mine.abort();
+    /** Offered while the page is connected, and to nobody else than this browser. */
+    async function start() {
+      if (recorded) return;
+      stop();
+      mine = new AbortController();
+      const { signal } = mine;
+      const { page_tools: tools, operations: all } = link.hello;
+      await ready;
+      const told = await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
+      if (signal.aborted) return;
+      if (!told) tell(said, 'none', words.agent_none);
+      else if (told.refused.length) tell(said, 'error', told.refused.join('; '));
+      else tell(said, 'on', say(words.agent_on, { n: number(tools.length), api: told.api }));
+    }
+    return { ready, said, calls, start, stop };
+  })();
 
   /* ---- A table that draws only the lines in view ---- */
 
@@ -845,14 +901,21 @@
       ? [form({ schema: tool.inputSchema, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
       : [note(words.not_permitted, 'closed')])));
     const [scanner] = link.hello.scanners;
-    return [make('p', { className: 'text-sm' }, words.operations_about), ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
+    /** The same call on every surface. */
+    function calls(name, value) {
+      const tool = window.weaponTools && link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
+      const every = tool ? Object.entries(window.weaponTools.samples(name, tool.name, value)) : [];
+      return make('details', { className: 'well min-w-0', hidden: !tool, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls),
+        ...every.map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } }, make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+    }
+    return [make('p', { className: 'text-sm' }, words.operations_about), agent.said, ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
       const { properties = {}, examples: [example] = [] } = one.input;
       const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
       return [form({
         schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
         show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
-      })];
+      }), calls(one.name, value)];
     }))];
   }
 
@@ -879,6 +942,7 @@
 
   /** The first `hello` says what there is; the page is made from it once. */
   async function begin() {
+    await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
     jobs.pick.replaceChildren(...scanners.map(({ name }) => make('option', { value: name }, name)));
@@ -901,7 +965,7 @@
   nav.setAttribute('aria-label', words.views);
   const chooser = make('div', { className: 'min-w-48 flex-1', hidden: true }, field(words.scanner, jobs.pick));
   root.append(make('section', { className: 'panel grid gap-3 p-4' },
-    make('div', { className: 'flex flex-wrap items-end gap-3' }, chooser, make('div', { className: 'min-w-48 flex-1' }, field(words.local, key)), connect), state, token), nav, ...Object.values(bodies));
+    make('div', { className: 'flex flex-wrap items-end gap-3' }, chooser, make('div', { className: 'min-w-48 flex-1' }, field(words.local, key)), connect), state, token), agent.calls, nav, ...Object.values(bodies));
   key.onchange = () => {
     sessionStorage.setItem('weapon-local', key.value);
     refresh();

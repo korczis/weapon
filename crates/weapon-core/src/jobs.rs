@@ -4,14 +4,15 @@
 //! itself. Which tool tells the events and where they stand in its answer is configuration
 //! ([`JobEvents`]), so this module knows no scanner by name.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::config::{Config, JobEvents, JobList};
-use crate::reactor::{Event, Firing};
+use crate::reactor::{Event, Firing, Reactor};
 use crate::remote::Caller;
 
 /// Events of a job after a cursor.
@@ -65,14 +66,14 @@ pub fn page(
 pub fn follow(
     remote: &str,
     job: &str,
-    read: impl FnMut(u64) -> Result<Page, String>,
-    mut each: impl FnMut(Event),
+    read: &mut dyn FnMut(u64) -> Result<Page, String>,
+    each: &mut dyn FnMut(Event),
 ) -> Result<(), String> {
-    let all = |events: Vec<Event>, _| {
-        events.into_iter().for_each(&mut each);
+    let mut all = |events: Vec<Event>, _| {
+        events.into_iter().for_each(&mut *each);
         true
     };
-    follow_from(remote, job, &mut 0, read, all).map(|_| ())
+    follow_from(remote, job, &mut 0, read, &mut all).map(|_| ())
 }
 
 /// Follow a job from `cursor` until `tell` takes no page any more, and say whether the end was
@@ -82,8 +83,8 @@ pub fn follow_from(
     remote: &str,
     job: &str,
     cursor: &mut u64,
-    mut read: impl FnMut(u64) -> Result<Page, String>,
-    mut tell: impl FnMut(Vec<Event>, u64) -> bool,
+    read: &mut dyn FnMut(u64) -> Result<Page, String>,
+    tell: &mut dyn FnMut(Vec<Event>, u64) -> bool,
 ) -> Result<bool, String> {
     loop {
         let page = read(*cursor)?;
@@ -141,30 +142,6 @@ pub struct Listed {
     pub open: bool,
 }
 
-const TOO_MANY: &str = " lists too many jobs";
-
-/// Give the list page by page to `each`, until it says that it has seen enough.
-fn search(
-    caller: &mut dyn Caller,
-    remote: &str,
-    list: &JobList,
-    each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
-) -> Result<(), String> {
-    let mut args = json!({ &list.limit: list.page });
-    for _ in 0..MAX_PAGES {
-        let answer = caller.read(remote, &list.tool, &args)?;
-        let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
-        if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
-            return Ok(());
-        }
-        match answer.pointer(&list.next).and_then(Value::as_str) {
-            Some(next) => args[&list.after] = next.into(),
-            None => return Ok(()),
-        }
-    }
-    Err(format!("{remote}{TOO_MANY}"))
-}
-
 fn listed(remote: &str, list: &JobList, job: &Value) -> Result<Listed, String> {
     let text = |place: &str| job.pointer(place)?.as_str().map(String::from);
     let id = text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
@@ -202,6 +179,47 @@ struct Job {
     failures: u32,
     /// Nothing more is read of it.
     over: bool,
+}
+
+const TOO_MANY: &str = " lists too many jobs";
+
+/// Give the list page by page to `each`, until it says that it has seen enough.
+fn search(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
+) -> Result<(), String> {
+    let mut args = json!({ &list.limit: list.page });
+    for _ in 0..MAX_PAGES {
+        let answer = caller.read(remote, &list.tool, &args)?;
+        let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
+        if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
+            return Ok(());
+        }
+        match answer.pointer(&list.next).and_then(Value::as_str) {
+            Some(next) => args[&list.after] = next.into(),
+            None => return Ok(()),
+        }
+    }
+    Err(format!("{remote}{TOO_MANY}"))
+}
+
+/// The jobs whose start was given `label`: all of the first page that lists one. The newest come
+/// first, so a second one stands beside it.
+pub fn labelled(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    label: &str,
+) -> Result<Vec<Value>, String> {
+    let ours = |job: &&Value| job.pointer(&list.label).and_then(Value::as_str) == Some(label);
+    let mut found = Vec::new();
+    search(caller, remote, list, &mut |jobs| {
+        found.extend(jobs.iter().filter(ours).cloned());
+        Ok(!found.is_empty())
+    })?;
+    Ok(found)
 }
 
 /// What one step brought, and how long to wait before the next one.
@@ -295,9 +313,9 @@ impl Watch {
             }
             Ok(false)
         })
-        .map_err(|why| match why.ends_with(TOO_MANY) {
-            true => format!("{why}; name one with --job"),
-            false => why,
+        .map_err(|why| match why.strip_suffix(TOO_MANY) {
+            Some(_) => format!("{why}; name one with --job"),
+            None => why,
         })?;
         Ok(all)
     }
@@ -359,6 +377,29 @@ impl Watch {
         }
     }
 
+    /// Give every event of the jobs to the reactions and each firing to `tell`, until `rest`, which
+    /// waits before the next step, says that it is over.
+    pub fn react(
+        &mut self,
+        caller: &RefCell<dyn Caller>,
+        reactor: &mut Reactor,
+        tell: &mut dyn FnMut(Firing),
+        rest: &mut dyn FnMut(Duration) -> bool,
+    ) -> Result<(), String> {
+        let started = Instant::now();
+        loop {
+            let step = self.step(&mut *caller.borrow_mut())?;
+            for event in step.events {
+                let firings = reactor.dispatch(event, started.elapsed().as_millis() as u64);
+                self.caused(&firings);
+                firings.into_iter().for_each(&mut *tell);
+            }
+            if !rest(step.pause) {
+                return Ok(());
+            }
+        }
+    }
+
     /// Learn which jobs the reactions to an event started. Their events are one deeper than that
     /// event, so a chain of jobs ends at the depth bound. A job that is known already keeps its
     /// place: the answer of a call that cancels a job names it too.
@@ -408,8 +449,8 @@ mod tests {
         let table: crate::config::ScanTools =
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let table = table.events.unwrap();
-        let read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
-        let end = follow("masscan", "j1", read, |e| events.push(e));
+        let mut read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
+        let end = follow("masscan", "j1", &mut read, &mut |e| events.push(e));
         (end, events, pages.1)
     }
 
@@ -456,7 +497,7 @@ mod tests {
     /// Wherever a follow is cut, one that goes on from its cursor hears the rest and nothing twice.
     #[test]
     fn a_follow_goes_on_exactly_behind_its_cursor() {
-        let read = |cursor: u64| {
+        let mut read = |cursor: u64| {
             let events = (cursor..(cursor + 3).min(8)).map(|n| Event::new("m", "n", json!(n)));
             let events: Vec<_> = events.collect();
             let cursor = cursor + events.len() as u64;
@@ -468,14 +509,14 @@ mod tests {
         };
         for pages in 0..4 {
             let (mut cursor, mut heard, mut left) = (0, Vec::new(), pages);
-            let cut = follow_from("m", "j", &mut cursor, read, |events, _| {
+            let cut = follow_from("m", "j", &mut cursor, &mut read, &mut |events, _| {
                 left -= 1;
                 let taken = left >= 0;
                 heard.extend(events.into_iter().filter(|_| taken));
                 taken
             });
             assert_eq!(cut, Ok(pages == 3), "{pages}");
-            let rest = follow_from("m", "j", &mut cursor, read, |events, at| {
+            let rest = follow_from("m", "j", &mut cursor, &mut read, &mut |events, at| {
                 assert!(at <= 8);
                 heard.extend(events);
                 true
@@ -737,20 +778,16 @@ mod tests {
         let audit = Audit::new(log);
         let limits = Limits::default();
         let mut reactor = Reactor::load(script, scanner.clone(), limits, live, audit).unwrap();
-        let (mut watch, mut all) = (watch(), Vec::new());
-        loop {
-            let step = watch.step(&mut *scanner.borrow_mut()).unwrap();
-            for event in step.events {
-                let firings = reactor.dispatch(event, 0);
-                watch.caused(&firings);
-                all.extend(firings);
-            }
-            if step.pause > Duration::ZERO {
-                let jobs = scanner.borrow().jobs.len();
-                return (all, jobs);
-            }
-            assert!(scanner.borrow().calls < 100, "the reaction feeds itself");
-        }
+        let (mut all, asked) = (Vec::new(), scanner.clone());
+        let mut rest = |pause| {
+            assert!(asked.borrow().calls < 100, "the reaction feeds itself");
+            pause == Duration::ZERO
+        };
+        let mut tell = |firing| all.push(firing);
+        let done = watch().react(&*scanner, &mut reactor, &mut tell, &mut rest);
+        done.unwrap();
+        let jobs = scanner.borrow().jobs.len();
+        (all, jobs)
     }
 
     #[test]

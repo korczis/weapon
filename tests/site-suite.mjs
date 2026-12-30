@@ -1814,8 +1814,8 @@ export async function suite(browser, env) {
 }
 
 /** A bundled Chromium, or the system's Chrome where this OS has none. */
-export async function launch(chromium) {
-  for (const options of [{}, { channel: 'chrome' }]) {
+export async function launch(chromium, args = []) {
+  for (const options of [{ args }, { args, channel: 'chrome' }]) {
     try { return await chromium.launch(options); } catch (e) { console.error(`  --    ${e.message.split('\n')[0]}`); }
   }
   throw new Error('no Chromium: run node node_modules/playwright-core/cli.js install chromium-headless-shell');

@@ -160,6 +160,32 @@ fn jobs(workflow: &str) -> Vec<(&str, Vec<&str>)> {
     all
 }
 
+/// Has a step that runs something a way not to run it, or to pass when it fails? Beside this,
+/// scripts/gates/ci-model.mjs looks at every line of a step that holds a gate; it runs in such a
+/// step itself.
+fn loose_step(text: &str) -> bool {
+    // What stands before the first step of a job belongs to none.
+    let mut steps: Vec<Vec<&str>> = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        let key = line.trim().strip_prefix("- ").filter(|l| l.contains(':'));
+        let job = line.starts_with("  ") && !line.starts_with("   ");
+        inside = key.is_some() || (inside && !job);
+        if key.is_some() {
+            steps.push(Vec::new());
+        }
+        if inside {
+            steps.last_mut().unwrap().push(key.unwrap_or(line.trim()));
+        }
+    }
+    let starts = |step: &Vec<&str>, all: &[&str]| {
+        step.iter()
+            .any(|line| all.iter().any(|start| line.starts_with(start)))
+    };
+    let mut runs = steps.iter().filter(|s| starts(s, &["run:", "uses: ./"]));
+    runs.any(|s| starts(s, &["if:", "continue-on-error:", "set +e", "run: set +e"]))
+}
+
 /// Where a workflow could publish what was not tested, or cancel a run of main.
 fn ways_around(workflow: &str) -> Vec<&'static str> {
     let jobs = jobs(workflow);
@@ -177,12 +203,15 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
         let skipped = |l: &&str| l.starts_with("    if:") || l.contains("continue-on-error");
         job(name).is_some_and(|lines| !lines.iter().any(skipped))
     };
-    let writes = |(_, lines): &&(&str, Vec<&str>)| lines.iter().any(|l| l.ends_with(": write"));
+    let writes = |(_, lines): &&(&str, Vec<&str>)| {
+        let own = |l: &&str| l.trim_start().starts_with("permissions:");
+        lines.iter().any(own)
+    };
     let writers: Vec<_> = jobs.iter().filter(writes).map(|(name, _)| *name).collect();
     // The site is built from what each of these jobs said, in this run.
     let kept = |name: &&str| {
         let (shell, artifact) = (
-            format!("scripts/evidence.sh {name} {{0}}"),
+            format!("scripts/evidence.sh {name} -eo pipefail {{0}}"),
             format!("name: evidence-{name}"),
         );
         place(name, &shell).is_some() && place(name, &artifact).is_some()
@@ -232,13 +261,16 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             "an older commit can replace a newer site",
         ),
         (
-            head.contains("\npermissions:\n  contents: read\n\n") && writers == ["deploy"],
+            head.contains("\npermissions:\n  contents: read\n\n")
+                && writers == ["deploy"]
+                && has("deploy", "    permissions:"),
             "another job than the deploy may write",
         ),
         (
             has("verify", "    name: Verify production") && has("verify", "    needs: deploy"),
             "production is not verified after the deploy",
         ),
+        (!loose_step(workflow), "a step may be skipped or may fail"),
     ];
     let broken = rules.iter().filter(|(holds, _)| !holds);
     broken.map(|(_, why)| *why).collect()
@@ -248,6 +280,25 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
 fn only_what_passed_the_tests_is_published() {
     let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
     assert_eq!(ways_around(&ci), Vec::<&str>::new());
+    let site = std::fs::read_to_string(root().join(".github/actions/site/action.yml")).unwrap();
+    assert!(!loose_step(&site));
+    for (from, to) in [
+        (
+            "    - name: Judge the",
+            "    - if: false\n      name: Judge the",
+        ),
+        (
+            "      run: node scripts/gates/site-audit.mjs\n",
+            "      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n",
+        ),
+        (
+            "    - name: Test both",
+            "    - continue-on-error: true\n      name: Test both",
+        ),
+    ] {
+        assert!(site.contains(from), "{from}");
+        assert!(loose_step(&site.replacen(from, to, 1)), "{to}");
+    }
     // Nothing publishes beside it.
     let publishes = |(file, text): &(String, String)| {
         file.starts_with(".github/") && text.contains("uses: actions/deploy-pages@")
@@ -263,7 +314,7 @@ fn only_what_passed_the_tests_is_published() {
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
     let guard = "        run: node scripts/gates/served.mjs may-publish\n";
-    let limit = "    timeout-minutes: 50\n";
+    let limit = "    timeout-minutes: 65\n";
     for (from, to, why) in [
         ("\nname: ci\n", "\nname: checks\n", "called ci"),
         ("  pull_request:\n", "", "for a pull request"),
@@ -278,7 +329,7 @@ fn only_what_passed_the_tests_is_published() {
             "cancel a run",
         ),
         (
-            "scripts/evidence.sh lean {0}",
+            "scripts/evidence.sh lean -eo pipefail {0}",
             "{0}",
             "without what a job said",
         ),
@@ -305,7 +356,7 @@ fn only_what_passed_the_tests_is_published() {
         ),
         (
             limit,
-            "    timeout-minutes: 50\n    continue-on-error: true\n",
+            "    timeout-minutes: 65\n    continue-on-error: true\n",
             "may fail",
         ),
         ("    needs: site\n", "", "wait for the site"),
@@ -317,6 +368,22 @@ fn only_what_passed_the_tests_is_published() {
             "may write",
         ),
         (limit, "    permissions:\n      pages: write\n", "may write"),
+        (limit, "    permissions: write-all\n", "may write"),
+        (
+            "    permissions:\n      contents: read\n      deployments",
+            "    permissions: write-all\n    env:\n      deployments",
+            "may write",
+        ),
+        (
+            "      - name: Test + 100% coverage gate\n",
+            "      - name: Test + 100% coverage gate\n        if: false\n",
+            "a step may be skipped",
+        ),
+        (
+            "      - uses: ./.github/actions/site\n",
+            "      - uses: ./.github/actions/site\n        continue-on-error: true\n",
+            "a step may be skipped",
+        ),
         ("name: Verify production", "name: check", "not verified"),
         ("    needs: deploy\n", "", "not verified"),
     ] {

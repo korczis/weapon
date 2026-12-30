@@ -10,6 +10,10 @@ capabilities.local.json
 # What the jobs of CI said, for the site (scripts/evidence.sh)
 /evidence/
 
+# your own configuration and what a client agreed to
+/weapon.toml
+/engagement.toml
+
 # Lean build
 /lean/.lake
 /lean/build

@@ -116,17 +116,8 @@ mod tests {
     ),
     (
         "crates/weapon/tests/scope.rs",
-        r#"mod common;
-
-#[test]
-#[ignore = "needs masscan"]
-fn the_real_one_refuses() {
-    common::start();
-}
-
-#[test]
-fn it_is_asked() {}
-"#,
+        "mod common;\n\n#[test]\n#[ignore = \"needs masscan\"]\nfn the_real_one_refuses() {\n    \
+         common::start();\n}\n\n#[test]\nfn it_is_asked() {}\n",
     ),
     ("crates/weapon/tests/common/mod.rs", "pub fn start() {}\n"),
     (

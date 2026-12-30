@@ -39,7 +39,7 @@ const CONSOLE: Page = Page {
 const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 8] = [
+const FILES: [(&str, &str, &str); 9] = [
     (
         "live.js",
         JS,
@@ -56,6 +56,7 @@ const FILES: [(&str, &str, &str); 8] = [
         include_str!("../../../site/static/assets/graph.js"),
     ),
     ("console.js", JS, include_str!("../assets/console.js")),
+    ("webmcp.js", JS, include_str!("../assets/webmcp.js")),
     ("codemirror.js", JS, include_str!("../assets/codemirror.js")),
     ("cytoscape.js", JS, include_str!("../assets/cytoscape.js")),
     ("elk.js", JS, include_str!("../assets/elk.js")),

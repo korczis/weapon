@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { accessible, open as browse, overflow, PHONE, WAIT } from './site-suite.mjs';
+import { accessible, launch, open as browse, overflow, PHONE, WAIT } from './site-suite.mjs';
 import { banner, log, open, progress, scanner } from './scanner.mjs';
-import { grant, joined, library, weapon } from './weapon-server.mjs';
+import { grant, joined, library, run, weapon } from './weapon-server.mjs';
 
 const LOCAL = 'e2elocal';
 const VALID = '2999-01-01T00:00:00Z';
@@ -374,6 +374,245 @@ async function compares(r, l, { scan, server }) {
   await until(async () => (await it('before').inputValue()).endsWith('000000000000'), 'a job older than the list');
 }
 
+/** The calls the page shows beside a form are sent as they stand; each has to answer. */
+async function sampled({ it }, server, name) {
+  const calls = it('entry', name).locator('[data-calls]');
+  await calls.locator('summary').click();
+  const text = (surface) => calls.locator(`[data-call=${surface}] pre`).textContent();
+  assert.deepEqual(await calls.locator('[data-call]').evaluateAll((all) => all.map((one) => one.dataset.call)), ['HTTP', 'MCP', 'Rhai', 'WebMCP']);
+  const stdout = await run('bash', ['-c', await text('HTTP')], { env: { ...process.env, WEAPON_LOCAL_TOKEN: LOCAL } });
+  assert.ok(!('error' in JSON.parse(stdout)), stdout);
+  const told = await server.mcp(JSON.parse(await text('MCP')));
+  assert.ok(!told.isError, JSON.stringify(told));
+  const script = await fetch(`${server.url}rhai`, { method: 'POST', headers: { authorization: `Bearer ${LOCAL}`, 'content-type': 'application/json' }, body: JSON.stringify({ script: await text('Rhai') }) });
+  assert.equal(script.status, 200, await script.text());
+}
+
+/**
+ * A stand-in for `window.toolManager`, which no browser had on 2026-12-30. It takes what the interface
+ * of the specification takes (https://webmachinelearning.github.io/webmcp/) and refuses the rest.
+ * The same questions go to the interface of a real browser, in `agents`.
+ */
+function toolManager() {
+  const tools = new Map();
+  const one = (value, ...all) => { if (!all.includes(value)) throw new TypeError(`not one of ${all}: ${value}`); };
+  window.toolManager = {
+    tools,
+    async registerTool({ name, naturalLanguageProperties: told, execute, signal, ...more }) {
+      if (Object.keys(more).length) throw new TypeError(`unknown: ${Object.keys(more)}`);
+      if (!/^[\w.-]{1,128}$/.test(name) || tools.has(name)) throw new DOMException(`the name ${name} is taken or invalid`, 'InvalidStateError');
+      const { title, description, inputSchema, outputSchema, annotations, ...rest } = told;
+      if (Object.keys(rest).length || title !== undefined) throw new TypeError('unknown property');
+      if (!description) throw new DOMException('no description', 'InvalidStateError');
+      [inputSchema, outputSchema].forEach((schema) => one(typeof schema, 'object'));
+      one(typeof execute, 'function');
+      one(annotations.effectHint, 'unknown', 'none', 'modifies', 'consequential');
+      one(annotations.outputTrustHint, 'unknown', 'trusted', 'untrusted');
+      one(annotations.audienceHint, 'unknown', 'user', 'developer');
+      signal.throwIfAborted();
+      tools.set(name, { name, description, inputSchema, reads: annotations.effectHint === 'none', untrusted: annotations.outputTrustHint === 'untrusted', execute });
+      signal.addEventListener('abort', () => tools.delete(name));
+      await new Promise((done) => { setTimeout(done, window.slow || 0); });
+    },
+  };
+}
+
+/** What an agent sees and does, in either shape of the interface. */
+const AGENT = {
+  list: () => (window.toolManager ? [...window.toolManager.tools.values()].map(({ execute, ...tool }) => tool)
+    : document.modelContext.getTools().then((all) => all.map(({ name, description, inputSchema, annotations }) => ({
+      name, description, inputSchema: typeof inputSchema === 'string' ? JSON.parse(inputSchema) : inputSchema, reads: annotations.readOnlyHint, untrusted: annotations.untrustedContentHint })))),
+  call: async ([name, input]) => {
+    window.cancel = new AbortController();
+    const { signal } = window.cancel;
+    if (window.toolManager) return window.toolManager.tools.get(name).execute(input, { signal });
+    const tool = (await document.modelContext.getTools()).find((one) => one.name === name);
+    // The browser CI pins (153) takes the input as JSON; from 155 on it is an object.
+    const old = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)[1]) < 155;
+    const told = await document.modelContext.executeTool(tool, old ? JSON.stringify(input || {}) : input, { signal });
+    return typeof told === 'string' ? JSON.parse(told) : told;
+  },
+};
+
+/** An agent reads at once, plans, and gets no further without the person at the page. */
+async function agents(r, l, { scan, server }) {
+  const { page, it, act, said } = r;
+  const list = () => page.evaluate(AGENT.list);
+  const answers = [];
+  const call = async (name, input) => {
+    const told = await page.evaluate(AGENT.call, [name, input]);
+    answers.push(told);
+    assert.equal(told.untrusted, true);
+    return told;
+  };
+  const asks = it('asks');
+  const log = () => readFileSync(join(server.dir, 'audit.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const job = scan.add({}, [banner('192.0.2.7', 80, 'http.title', HOSTILE)]);
+  scan.end(job);
+
+  // Without the token the tools are there, and every one is refused in the page's own words.
+  let w = await r.go(server, '&view=operations', '');
+  await said('agent', 'on');
+  assert.equal((await call('weapon_jobs', { remote: 'masscan' })).refused, w.needs_token);
+
+  w = await r.go(server, '&view=operations');
+  await said('agent', 'on', w.agent_on.split('{')[0]);
+  const { tools } = await server.mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  const shown = tools.filter((tool) => tool._meta).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, reads: annotations.readOnlyHint, untrusted: true }));
+  const by = (a, b) => a.name.localeCompare(b.name);
+  assert.deepEqual((await list()).sort(by), shown.sort(by));
+  assert.ok(!shown.some(({ name }) => /exec|rhai|invoke/.test(name)));
+
+  // A read runs at once. What a scanned host wrote stays text, in an answer that says what it is.
+  const read = await call('weapon_records', { remote: 'masscan', job: job.view.id });
+  assert.ok(JSON.stringify(read.answer).includes(JSON.stringify(HOSTILE).slice(1, -1)));
+  assert.equal(read.about, w.untrusted);
+  assert.match((await call('weapon_records', { remote: 'masscan', job: 'none' })).refused, /not_found/);
+  assert.ok((await call('weapon_engagement')).answer.state, 'nothing sent is an empty input');
+  assert.equal(await asks.count(), 0);
+
+  // A scan: refused unplanned, planned, refused when it is not what was planned.
+  const input = { remote: 'masscan', action: { targets: ['192.0.2.0/30'], ports: '80', rate: 10, seconds: 5 } };
+  const before = started(scan);
+  assert.equal((await call('weapon_scan', input)).refused, w.agent_plan_first);
+  assert.equal((await call('weapon_scan', { ...input, plan: false })).refused, w.agent_plan_first);
+  const plan = async () => assert.ok((await call('weapon_scan', { ...input, plan: true })).answer);
+  await plan();
+  assert.equal((await call('weapon_scan', { ...input, action: { ...input.action, rate: 11 } })).refused, w.agent_plan_first);
+  // The same in another order is the same. It waits for a person, and a script is none.
+  const { action, remote } = input;
+  let asked = call('weapon_scan', { action, remote });
+  await asks.waitFor();
+  assert.ok(await act('agent-allow').isDisabled(), 'nobody allows by a press meant for something else');
+  await page.locator('[data-act=agent-allow]:enabled').waitFor();
+  assert.ok((await asks.textContent()).includes('192.0.2.0/30'));
+  await accessible(page, `${l.lang} /console, an agent asks`);
+  await r.shot('agent', false);
+  await page.evaluate(() => document.querySelector('[data-act=agent-allow]').click());
+  assert.equal(await asks.count(), 1);
+  await act('agent-refuse').click();
+  assert.equal((await asked).refused, w.agent_refused);
+  assert.equal((await call('weapon_scan', input)).refused, w.agent_plan_first, 'a plan is used once');
+  assert.equal(started(scan), before, 'nothing has started');
+  await plan();
+  asked = call('weapon_scan', input);
+  await act('agent-allow').click();
+  assert.ok((await asked).answer.id);
+  assert.equal(started(scan), before + 1);
+
+  // What changes a job waits too, and the agent can take its call back.
+  const running = scan.add({}, []);
+  asked = page.evaluate(AGENT.call, ['weapon_stop', { remote: 'masscan', job: running.view.id }]).catch(() => null);
+  await asks.waitFor();
+  await page.evaluate(() => window.cancel.abort());
+  await asks.waitFor({ state: 'detached' });
+  await asked;
+  assert.ok(!scan.calls.includes(TOOLS.stop));
+  asked = call('weapon_stop', { remote: 'masscan', job: running.view.id });
+  await act('agent-allow').click();
+  assert.ok((await asked).answer);
+  assert.ok(scan.calls.includes(TOOLS.stop));
+  scan.jobs.forEach((one) => scan.end(one));
+
+  // The calls stand in the log under a name of their own; the token stands nowhere.
+  const lines = log();
+  assert.ok(lines.some((line) => line.caller === 'webmcp' && line.action !== 'refused'), 'a call of the agent');
+  assert.ok(!JSON.stringify([shown, answers, lines]).includes(LOCAL));
+  assert.equal(await page.evaluate(() => window.hit), undefined);
+
+  // The shown call works in this browser as it stands.
+  await it('entry', 'jobs').locator('summary').first().click();
+  await sampled(r, server, 'jobs');
+  if (await page.evaluate(() => !window.toolManager)) {
+    const text = await it('entry', 'jobs').locator('[data-call=WebMCP] pre').textContent();
+    const old = parseInt(page.context().browser().version(), 10) < 155;
+    const fits = old ? text.replace(/executeTool\(tool, ([^]*)\);$/, 'executeTool(tool, JSON.stringify($1));') : text;
+    const told = await page.evaluate((code) => (0, eval)(`(async () => { ${code.replace('await document.modelContext.exec', 'return document.modelContext.exec')} })()`), fits);
+    assert.ok(JSON.stringify(told).includes('untrusted'));
+  }
+  const odd = await page.evaluate(() => window.weaponTools.samples('x', 'weapon_x', { a: null, b: [true, 'it\'s'], c: { d: -1 } }));
+  assert.equal(odd.Rhai, 'operate("x", #{ "a": (), "b": [true, "it\'s"], "c": #{ "d": -1 } })');
+  assert.ok(odd.HTTP.endsWith(`-d '{"a":null,"b":[true,"it'\\''s"],"c":{"d":-1}}'`));
+
+  // The connection goes: what waits is refused and nothing is offered, until it is back.
+  asked = call('weapon_stop', { remote: 'masscan', job: running.view.id });
+  await asks.waitFor();
+  await server.restart();
+  assert.equal((await asked).refused, w.agent_gone);
+  await until(async () => (await list()).length === shown.length, 'offered again');
+
+  // One name is taken: said on the page, the others are offered.
+  await page.addInitScript(() => {
+    const execute = async () => ({});
+    const [description, inputSchema] = ['Another script', { type: 'object' }];
+    if (window.toolManager) window.toolManager.tools.set('weapon_stop', {});
+    else document.modelContext?.registerTool({ name: 'weapon_stop', description, inputSchema, execute, annotations: { readOnlyHint: true } });
+  });
+  await r.go(server, '&view=operations');
+  await said('agent', 'error');
+  assert.equal((await list()).length, shown.length);
+
+  // The lab of the public site plays a recording with this script: it offers nothing.
+  const asksFor = [];
+  page.on('request', (one) => asksFor.push(new URL(one.url()).pathname));
+  await page.addInitScript(() => {
+    let kept;
+    Object.defineProperty(window, 'weaponLive', { get: () => kept, set(live) { kept = { ...live, recorded: true }; } });
+  });
+  await r.go(server, '&view=operations');
+  await it('entry', 'jobs').locator('summary').first().click();
+  await it('entry', 'jobs').locator('form').waitFor();
+  assert.deepEqual((await list()).map(({ name }) => name).filter(Boolean), await page.evaluate(() => (window.toolManager ? [] : ['weapon_stop'])));
+  assert.equal(await it('calls').locator('visible=true').count(), 0);
+  assert.ok(asksFor.includes('/editor/console.js') && !asksFor.includes('/editor/webmcp.js'));
+}
+
+/** The same in the specification's own shape, by the stand-in. */
+async function manager(r, l, place) {
+  await r.page.addInitScript(toolManager);
+  await agents(r, l, place);
+}
+
+/** The public site plays a recording to the same script. An agent there finds no tool, at any time. */
+async function laboratory(r, l) {
+  const { page, it } = r;
+  const asked = [];
+  page.on('request', (one) => asked.push(new URL(one.url()).pathname));
+  await r.visit(`${l.prefix}topics/scan-console/`);
+  const none = async (when) => {
+    assert.ok(await page.evaluate(() => Boolean(document.modelContext)), 'this browser has the interface');
+    assert.deepEqual(await page.evaluate(AGENT.list), [], when);
+  };
+  const link = (kind) => page.locator(`[data-said=link][data-kind=${kind}]`).waitFor({ timeout: WAIT });
+  await link('on');
+  assert.equal(await page.evaluate(() => window.weaponLive.recorded), true);
+  await none('connected to the recording');
+  await page.locator('[data-cut]').click();
+  await link('error');
+  await none('cut off');
+  await link('on');
+  await none('connected again');
+  assert.equal(await page.locator('[data-said=agent]').allTextContents().then((all) => all.join('')), '');
+  assert.equal(await it('calls').locator('visible=true').count(), 0);
+  assert.ok(asked.some((path) => path.endsWith('/console.js')) && !asked.some((path) => path.endsWith('/webmcp.js')));
+}
+
+/** The connection is made anew while a slow browser still registers, and a call comes too late. */
+async function late(r, l, { server }) {
+  const { page, act, said } = r;
+  await page.addInitScript(toolManager);
+  await page.addInitScript(() => { window.slow = 1000; });
+  const w = await r.go(server, '&view=operations');
+  await until(() => page.evaluate(() => window.toolManager.tools.size > 0), 'registering');
+  await page.evaluate(() => { window.held = window.toolManager.tools.get('weapon_jobs').execute; window.slow = 0; });
+  await act('connect').click();
+  await said('agent', 'on');
+  assert.equal((await page.evaluate(() => window.held({ remote: 'masscan' }))).refused, w.agent_gone);
+  // The older registration ends now, and says nothing over the newer one.
+  await page.waitForTimeout(1200);
+  await said('agent', 'on');
+}
+
 /** Every operation is a form made from its schema, and so is every tool of a joined server. */
 async function operations(r, l, { scan, server }) {
   const { page, it, said } = r;
@@ -395,6 +634,11 @@ async function operations(r, l, { scan, server }) {
     assert.deepEqual(shown.sort(), wanted.sort(), `the form of ${name}`);
     assert.ok((await entry(name).locator('p').first().textContent()).startsWith(w.asks[name]));
   }
+  // This browser has no WebMCP: the page says so, and everything here works all the same.
+  assert.equal(await page.evaluate(() => Boolean(window.toolManager || document.modelContext)), false);
+  await said('agent', 'none', w.agent_none);
+  await sampled(r, server, 'engagement');
+  assert.match(await entry('engagement').locator('[data-call=WebMCP] pre').textContent(), /ToolSource[^]*weapon_engagement/);
   const send = (name, act = 'send') => entry(name).locator(`[data-act=${act}]`).first().click();
   const answer = (name, text) => entry(name).locator('pre', { hasText: text }).first().waitFor({ timeout: WAIT });
   await send('engagement');
@@ -609,16 +853,19 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, compares, operations, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
-    const place = part === closed ? null : await whole();
-    const r = await reader(browser, l, part === phone ? PHONE : {}, env);
+    const place = part === closed || part === laboratory ? null : await whole();
+    // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
+    const own = part === agents || part === laboratory ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
+    const r = await reader(own, l, part === phone ? PHONE : {}, env);
     try {
       await part(r, l, place);
       // A server that was killed, or one that refuses, makes the browser itself write a line.
       await r.close(`${l.lang} console ${part.name}`, /Failed to load resource|WebSocket connection to/);
     } finally {
+      if (own !== browser) await own.close();
       place?.end();
     }
   };

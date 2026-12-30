@@ -1,5 +1,5 @@
 lab = "rpc"
-sources = ["crates/weapon/src/mcp.rs", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
+sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
 about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }
 [abstract]
@@ -62,6 +62,40 @@ cs = '''
 Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení, které projde, žádný.
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
+'''
+[[sections]]
+id = "webmcp"
+title = { en = "The agent of a browser", cs = "Agent v prohlížeči" }
+[sections.text]
+en = '''
+WebMCP is a draft by which a page offers tools to an agent that runs in the reader's browser [@webmcp]. The console of `weapon serve` at `/console` offers the operations that way: the same `weapon_*` tools, with the names, descriptions and schemas that `tools/list` gives.
+
+Such an agent works with the token of the page and also reads what scanned hosts wrote. A banner could try to give it orders. Therefore:
+
+- What only reads runs at once. Its answer says that it may hold the words of strangers.
+- `weapon_call`, `weapon_stop` and the start of a scan wait on the page until you press **Allow this once**. A scan must first be planned by the same agent with the same values, and one plan allows one start.
+- `weapon_exec`, `weapon_rhai` and `weapon_invoke` are not offered. They start programs.
+- The tools go when the connection to the server does. Without the local token each call is refused.
+- The server treats the call like one from the form, with the [engagement](topic:scoped-recon) and the [audit log](topic:audit-log), where the caller is `webmcp`.
+
+An agent that can also click in your browser can press the button itself. Against that one stand only the engagement and the list `allow`.
+
+The draft names the interface `window.toolManager`. Chrome 153 to 161 have `document.modelContext` instead, behind a flag or an origin trial. The console knows both; in a browser without either it says so, and the forms work as before. This public site offers no agent anything.
+'''
+cs = '''
+WebMCP je návrh, podle kterého stránka nabízí nástroje agentovi běžícímu v prohlížeči čtenáře [@webmcp]. Konzole serveru `weapon serve` na adrese `/console` tak nabízí operace: tytéž nástroje `weapon_*` se jmény, popisy a schématy, které dává `tools/list`.
+
+Takový agent pracuje s tokenem stránky a zároveň čte, co napsaly skenované stroje. Banner by se mu mohl pokusit dávat příkazy. Proto platí:
+
+- Co jen čte, proběhne hned. Odpověď říká, že může obsahovat slova cizích lidí.
+- `weapon_call`, `weapon_stop` a spuštění skenu čekají na stránce, dokud nestisknete **Tentokrát povolit**. Sken musí tentýž agent nejdřív naplánovat se stejnými hodnotami a jeden plán dovolí jedno spuštění.
+- `weapon_exec`, `weapon_rhai` a `weapon_invoke` se nenabízejí. Spouštějí programy.
+- Nástroje zmizí, jakmile se přeruší spojení se serverem. Bez místního tokenu se každé volání odmítne.
+- Server s voláním zachází jako s voláním z formuláře, včetně [rozsahu zakázky](topic:scoped-recon) a [auditního logu](topic:audit-log), kde je volající `webmcp`.
+
+Agent, který umí ve vašem prohlížeči i klikat, může tlačítko stisknout sám. Proti němu stojí jen rozsah zakázky a seznam `allow`.
+
+Návrh pojmenovává rozhraní `window.toolManager`. Chrome 153 až 161 má místo něj `document.modelContext`, a to za přepínačem nebo ve zkušebním provozu. Konzole zná obojí. V prohlížeči, který nemá ani jedno, to řekne a formuláře fungují jako dřív. Tento veřejný web žádnému agentovi nic nenabízí.
 '''
 [[sections]]
 id = "gaps"

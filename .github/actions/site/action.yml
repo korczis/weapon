@@ -14,10 +14,11 @@ runs:
       shell: bash
       run: bash scripts/site-build.sh
     - name: Judge the features, the CI model and the gates themselves
-      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      shell: bash
+      env:
+        # The baselines may only shrink. After a push they are compared with main as it was before it.
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
       run: |
-        # The baselines may only shrink: main is what they are compared with.
-        git fetch -q --depth=2 origin +refs/heads/main:refs/remotes/origin/main
         node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
         node scripts/gates/existence.mjs
@@ -29,7 +30,9 @@ runs:
         bash scripts/site-deps.sh --browser
         node tests/site.e2e.mjs
     - name: Audit the build before it can be deployed
-      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      shell: bash
+      env:
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
       run: node scripts/gates/site-audit.mjs
     - name: Keep the screenshots
       if: ${{ !cancelled() }}

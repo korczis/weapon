@@ -24,18 +24,24 @@ job or a check that is added, renamed or dropped is changed there in the same co
 One workflow, `ci`. The jobs `rust`, `neighbours`, `lean` and `experiments` have to pass before `site`
 builds and audits the site; `bench` holds nothing up. On main `deploy` publishes that build and
 *Verify production* reads the live site as a reader does. A pull request stops after `site`. A new push
-replaces the older run of a pull request, never a run on main.
-`crates/weapon/tests/rules.rs` holds this order.
+replaces the older run of a pull request, never a run on main. The rule
+[`only-a-tested-commit-is-published`](../rules/project/only-a-tested-commit-is-published.v1.md) says
+what holds this and what no check sees.
 
 The four jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
 pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
 missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
 command itself stays the one `gates.yaml` names.
 
-`deploy` refuses a commit that does not descend from the live one, so an old run started again cannot
-replace a newer site. A live commit that this history does not know, or that cannot be read, is refused
-too: after a rewritten history a person starts the workflow on main and names the live commit in
-`replaces`.
+- **`site`** has the whole history, because its baselines are compared with main as it was before the
+  change. In a shallow clone they refuse to judge.
+- **`deploy`** asks `scripts/gates/served.mjs` what is live and what is being deployed. It refuses to go
+  over a newer commit, one beside this history or one nobody can name, and waits up to 10 minutes for an
+  older deploy that is still going on. After a rewritten history a person starts the workflow on main
+  and gives `replaces` the names the refusal printed.
+- ***Verify production*** runs `scripts/gates/production.mjs`: the browser suite and the site audit, from
+  the tree that is live. When the next deploy lands while they run, a failure does not count and they
+  start again on the new tree.
 
 ## When a task is done
 
@@ -44,7 +50,7 @@ answers
 
 | Exit | Means |
 | --- | --- |
-| 0 | the commit is on main, production serves a build that contains it, and *Verify production* passed on that build |
+| 0 | the commit, or the one its pull request was squashed into, is on main, production serves a build that contains it, and *Verify production* passed on that build |
 | 10 | one of the three does not hold yet |
 | 12 | one of them could not be read |
 
@@ -57,6 +63,7 @@ Another commit is asked about with `just done <commit>`.
 the built site before the deploy and on production after it. The existence matrix
 ([features](../features/README.md)) is judged between the build and the browser tests. Each has a
 baseline in `scripts/gates/`: an entry needs a reason and an issue, an entry that no longer fails has
-to go, and none may be added.
+to go, and none may be added. A baseline is one of the two files that `scripts/gates/baseline.mjs`
+names. What a feature file calls "not applicable" is in no baseline; every run prints the list.
 
 `just gates` runs what is judged without a browser, `just site-audit` the audit of a built site.

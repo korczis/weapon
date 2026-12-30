@@ -29,3 +29,4 @@ It is no sandbox. Loading a library runs its code with your rights, so no plugin
 - Tools: weapon_invoke
 - Functions: invoke
 - Topic: native-plugins
+- webmcp: not applicable, a plugin is invoked, and invoking is not offered to a page
