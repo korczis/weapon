@@ -21,7 +21,14 @@ pub struct Page {
     pub events: Vec<Event>,
     pub cursor: u64,
     pub finished: bool,
+    /// As many events as were asked for, so there may be more at once.
+    #[serde(skip)]
+    pub full: bool,
 }
+
+/// The pause of a follow after a page that was not full: a busy job then tells more at once, and
+/// a scanner that does not wait for news itself is not asked without end.
+const PAUSE: Duration = Duration::from_millis(250);
 
 /// Read one page of a job's events after `cursor`.
 pub fn page(
@@ -42,6 +49,14 @@ pub fn page(
     let told = told.ok_or_else(|| lacks(&at.events))?;
     let finished = answer.pointer(&at.finished).and_then(Value::as_bool);
     let finished = finished.ok_or_else(|| lacks(&at.finished))?;
+    if next < cursor {
+        return Err(format!("{remote} moved the cursor of {job} backwards"));
+    }
+    if next == cursor && !told.is_empty() {
+        // Read again from there, the same events would be told again.
+        let why = "told events and did not move the cursor of";
+        return Err(format!("{remote} {why} {job}"));
+    }
     let mut events = Vec::new();
     if missed > 0 {
         let data = json!({ "job": job, "count": missed });
@@ -59,13 +74,12 @@ pub fn page(
         events,
         cursor: next,
         finished,
+        full: told.len() as u64 >= at.page,
     })
 }
 
 /// Follow a job to its end.
 pub fn follow(
-    remote: &str,
-    job: &str,
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
     each: &mut dyn FnMut(Event),
 ) -> Result<(), String> {
@@ -73,30 +87,28 @@ pub fn follow(
         events.into_iter().for_each(&mut *each);
         true
     };
-    follow_from(remote, job, &mut 0, read, &mut all).map(|_| ())
+    follow_from(&mut 0, read, &mut all).map(|_| ())
 }
 
 /// Follow a job from `cursor` until `tell` takes no page any more, and say whether the end was
 /// reached. `tell` gets the events of a page and the cursor behind them. The cursor moves only past
 /// a page that was taken, so whoever goes on from it hears every event once.
 pub fn follow_from(
-    remote: &str,
-    job: &str,
     cursor: &mut u64,
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
     tell: &mut dyn FnMut(Vec<Event>, u64) -> bool,
 ) -> Result<bool, String> {
     loop {
         let page = read(*cursor)?;
-        if page.cursor < *cursor {
-            return Err(format!("{remote} moved the cursor of {job} backwards"));
-        }
         if !tell(page.events, page.cursor) {
             return Ok(false);
         }
         *cursor = page.cursor;
         if page.finished {
             return Ok(true);
+        }
+        if !page.full {
+            std::thread::sleep(PAUSE);
         }
     }
 }
@@ -124,7 +136,7 @@ pub fn end(caller: &mut dyn Caller, cfg: &Config, remote: &str, job: &str) -> Re
     })
 }
 
-/// The most pages of the job list that are read at one look, so a repeated cursor ends.
+/// The most pages of the job list that are read at one look, so a list without end ends.
 const MAX_PAGES: usize = 20;
 /// Looks in a row that may fail before the watch ends.
 const MOST_FAILURES: u32 = 10;
@@ -183,7 +195,8 @@ struct Job {
 
 const TOO_MANY: &str = " lists too many jobs";
 
-/// Give the list page by page to `each`, until it says that it has seen enough.
+/// Give the list page by page to `each`, until it says that it has seen enough. A list ends only
+/// where the scanner says so: taken as whole, one that was cut would hide the jobs behind it.
 fn search(
     caller: &mut dyn Caller,
     remote: &str,
@@ -191,16 +204,23 @@ fn search(
     each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
 ) -> Result<(), String> {
     let mut args = json!({ &list.limit: list.page });
+    let mut asked = Vec::new();
     for _ in 0..MAX_PAGES {
         let answer = caller.read(remote, &list.tool, &args)?;
         let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
         if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
             return Ok(());
         }
-        match answer.pointer(&list.next).and_then(Value::as_str) {
-            Some(next) => args[&list.after] = next.into(),
-            None => return Ok(()),
+        let next = match answer.pointer(&list.next) {
+            Some(Value::Null) => return Ok(()),
+            Some(Value::String(next)) => next.clone(),
+            _ => return Err(format!("{remote} does not say whether it lists more jobs")),
+        };
+        if asked.contains(&next) {
+            return Err(format!("{remote} told the same page of its jobs twice"));
         }
+        args[&list.after] = next.as_str().into();
+        asked.push(next);
     }
     Err(format!("{remote}{TOO_MANY}"))
 }
@@ -352,16 +372,7 @@ impl Watch {
             wait_ms: 0,
             ..self.at.clone()
         };
-        let page = page(caller, &self.remote, &at, id, job.cursor);
-        let page = page.and_then(|page| {
-            if page.cursor < job.cursor {
-                // Reading again from there would run the handlers again.
-                job.failures = MOST_READS;
-                return Err("the cursor moved backwards".into());
-            }
-            Ok(page)
-        });
-        match page {
+        match page(caller, &self.remote, &at, id, job.cursor) {
             Ok(page) => {
                 (job.cursor, job.failures, job.over) = (page.cursor, 0, page.finished);
                 let depth = job.depth;
@@ -450,7 +461,7 @@ mod tests {
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let table = table.events.unwrap();
         let mut read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
-        let end = follow("masscan", "j1", &mut read, &mut |e| events.push(e));
+        let end = follow(&mut read, &mut |e| events.push(e));
         (end, events, pages.1)
     }
 
@@ -481,6 +492,21 @@ mod tests {
         assert!(all(vec![json!({})]).0.unwrap_err().contains("no cursor"));
         let back = vec![quiet(5).unwrap(), quiet(4).unwrap()];
         assert!(all(back).0.unwrap_err().contains("backwards"));
+        // The same page again and again, which would run the reactions to it without end.
+        let stuck = vec![told(3, false).unwrap(), told(3, false).unwrap()];
+        let (end, events, _) = all(stuck);
+        assert!(end.unwrap_err().contains("did not move the cursor of j1"));
+        assert_eq!(events.len(), 1);
+    }
+
+    /// A scanner that answers at once and has nothing new is not asked without end.
+    #[test]
+    fn an_empty_page_is_followed_by_a_pause() {
+        let begun = Instant::now();
+        let quiet = || quiet(0).unwrap();
+        let pages = vec![quiet(), quiet(), told(1, true).unwrap()];
+        assert_eq!(all(pages).0, Ok(()));
+        assert!(begun.elapsed() >= Duration::from_millis(400));
     }
 
     /// An answer that leaves something out would look like a scan that found less.
@@ -505,18 +531,19 @@ mod tests {
                 events,
                 cursor,
                 finished: cursor == 8,
+                full: true,
             })
         };
         for pages in 0..4 {
             let (mut cursor, mut heard, mut left) = (0, Vec::new(), pages);
-            let cut = follow_from("m", "j", &mut cursor, &mut read, &mut |events, _| {
+            let cut = follow_from(&mut cursor, &mut read, &mut |events, _| {
                 left -= 1;
                 let taken = left >= 0;
                 heard.extend(events.into_iter().filter(|_| taken));
                 taken
             });
             assert_eq!(cut, Ok(pages == 3), "{pages}");
-            let rest = follow_from("m", "j", &mut cursor, &mut read, &mut |events, at| {
+            let rest = follow_from(&mut cursor, &mut read, &mut |events, at| {
                 assert!(at <= 8);
                 heard.extend(events);
                 true
@@ -663,11 +690,14 @@ mod tests {
         for n in 1..=3 {
             replies.extend([jobs(&open), Err("broken".into()), told(n, false)]);
         }
-        // From here only `good` is asked. Its cursor then moves backwards: it is left at once,
-        // because reading it from the start would run the handlers again.
-        replies.extend([jobs(&open), told(1, false), jobs(&open)]);
+        // From here only `good` is asked. Its cursor then stands still or moves backwards: no such
+        // page runs the handlers again, and in the end it is left too.
+        for n in [3, 3, 1] {
+            replies.extend([jobs(&open), told(n, false)]);
+        }
+        replies.push(jobs(&open));
         let mut replies = Replies::new(replies);
-        let seen: Vec<_> = (0..12)
+        let seen: Vec<_> = (0..16)
             .flat_map(|_| step(&mut watch, &mut replies).0)
             .collect();
         assert_eq!(seen, ["good"; 3]);
@@ -703,12 +733,26 @@ mod tests {
 
     #[test]
     fn a_first_look_that_fails_ends_the_watch() {
-        let endless = Ok(json!({ "jobs": [], "next": "again" }));
+        let page = |n: usize| Ok(json!({ "jobs": [], "next": format!("p{n}") }));
+        let endless = (0..MAX_PAGES).map(page).collect();
         for (replies, wanted) in [
             (vec![Err("refused".into())], "refused"),
             (vec![Ok(json!({}))], "listed no jobs"),
             (vec![Ok(json!({ "jobs": [{}] }))], "without id"),
-            (vec![endless; MAX_PAGES], "too many jobs"),
+            (endless, "too many jobs"),
+            // Read as whole, a list that was cut would hide the jobs behind it.
+            (
+                vec![Ok(json!({ "jobs": [] }))],
+                "whether it lists more jobs",
+            ),
+            (
+                vec![Ok(json!({ "jobs": [], "next": 7 }))],
+                "whether it lists more jobs",
+            ),
+            (
+                vec![page(1), page(2), page(1)],
+                "same page of its jobs twice",
+            ),
         ] {
             let why = watch().step(&mut Replies::new(replies)).unwrap_err();
             assert!(why.contains(wanted), "{why}");

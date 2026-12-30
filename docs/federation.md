@@ -67,11 +67,13 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   scanner that shows it in its list of jobs.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer. Its
   `kinds`, `state`, `reason`, `partial` and `progress` say what a page shows of an event; each may be
-  left out, and the page then leaves that part out.
+  left out, and the page then leaves that part out. A page that tells events has to move the cursor;
+  one that does not is an error, because the same events would be told again.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, which states mean that one is
   open, and where a job tells its `label`. `weapon jobs` and `weapon stop` need it, and
   `weapon react` to follow every job; without it, `--job` names one. `weapon scan` needs it to find a
-  job whose answer was lost.
+  job whose answer was lost. `next` leads to the text that asks for the next page, or to null after
+  the last one. A list that says neither, or that names the same page twice, is an error.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
   address, port and banner. It also names the statuses that mean open and closed, the services that
   send a text that stays the same (`steady`), and the protocols that say only that a host is up and

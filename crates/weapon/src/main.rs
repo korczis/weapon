@@ -226,7 +226,7 @@ fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Resu
         let mut out = std::io::stdout().lock();
         events.iter().all(|e| writeln!(out, "{}", json!(e)).is_ok())
     };
-    let told = jobs::follow_from(remote, job, &mut after, &mut read, &mut tell);
+    let told = jobs::follow_from(&mut after, &mut read, &mut tell);
     let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
     let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
     if whole {
@@ -260,7 +260,7 @@ fn react(
         return done.map_err(anyhow::Error::msg);
     };
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
-    jobs::follow(remote, job, &mut read, &mut |event| {
+    jobs::follow(&mut read, &mut |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
             println!("{}", json!(firing));
         }

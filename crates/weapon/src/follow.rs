@@ -15,7 +15,6 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde::de::IgnoredAny;
 use serde::Deserialize;
@@ -35,9 +34,6 @@ const MOST_PER_SOCKET: usize = 4;
 /// The longest a scanner may keep a question, in milliseconds, so that a follow that is ended
 /// soon notices.
 const LONGEST_WAIT: u64 = 1000;
-/// The pause after a page that was not full: a busy job then tells more at once, and a scanner
-/// that does not wait is not asked without end.
-const PAUSE: Duration = Duration::from_millis(250);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -128,14 +124,9 @@ impl Follows {
         let read = move || {
             let _permit = permit;
             let mut hub = Hub::new(&state.cfg, state.audit.clone(), "live");
-            let (full, missed) = (Cell::new(true), Cell::new(0));
+            let missed = Cell::new(0);
             let on = || !stop.load(Ordering::Relaxed);
-            let mut read = |cursor| {
-                if !full.get() {
-                    std::thread::sleep(PAUSE);
-                }
-                jobs::page(&mut hub, &remote, &table, &job, cursor)
-            };
+            let mut read = |cursor| jobs::page(&mut hub, &remote, &table, &job, cursor);
             let lost = format!("{remote}.missed");
             let say = |frame: Value| out.blocking_send(frame).is_ok();
             let each = |e: Event| {
@@ -144,11 +135,10 @@ impl Follows {
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
             let mut page = |events: Vec<Event>, at: u64| {
-                full.set(events.len() as u64 >= table.page);
                 on() && events.into_iter().all(each)
                     && say(json!({ "type": "at", "id": tag, "cursor": at }))
             };
-            let ended = jobs::follow_from(&remote, &job, &mut cursor, &mut read, &mut page);
+            let ended = jobs::follow_from(&mut cursor, &mut read, &mut page);
             let end = ended.and_then(|whole| {
                 let mut end = json!(jobs::end(&mut hub, &state.cfg, &remote, &job)?);
                 (end["type"], end["job"]) = ("followed".into(), job.into());
@@ -182,7 +172,7 @@ mod tests {
     use axum::response::{IntoResponse, Response};
     use axum::{routing::post, Json, Router};
     use std::sync::atomic::AtomicUsize;
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
     use weapon_core::config::{Config, RemoteMcp, ScanTools};
 
     /// A scanner that behaves by the name of the job, and counts how often it is asked for events.
@@ -255,7 +245,7 @@ mod tests {
         };
         let event = |n| json!({ "type": "record", "data": { "n": n, "text": text } });
         json!({ "events": (after..end).map(event).collect::<Vec<_>>(), "cursor": end,
-            "missed": if after == 0 { 2 } else { 0 }, "finished": job != "quiet" && end == last })
+            "missed": if after == 0 && end > 0 { 2 } else { 0 }, "finished": job != "quiet" && end == last })
     }
 
     async fn all(name: &str) -> (String, std::path::PathBuf, Arc<AtomicUsize>) {
@@ -333,7 +323,6 @@ mod tests {
         assert_eq!(log.matches("\"follow\"").count(), 1, "{log}");
         // The id is free again, and a job without news is told as such until it is let go.
         send(&mut c, follow(1, "quiet", 0)).await;
-        assert_eq!(next(&mut c).await["name"], "m.missed");
         assert_eq!(
             next(&mut c).await,
             json!({ "type": "at", "id": 1, "cursor": 0 })

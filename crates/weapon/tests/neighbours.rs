@@ -108,7 +108,7 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     let mut events = Vec::new();
     let table = tools().events.unwrap();
     let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
-    jobs::follow("masscan", &id, &mut read, &mut |e| events.push(e)).unwrap();
+    jobs::follow(&mut read, &mut |e| events.push(e)).unwrap();
     assert!(!events.is_empty());
     let end = hub
         .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
@@ -183,7 +183,7 @@ fn a_watch_follows_a_scan_that_starts_later_and_not_the_one_before() {
     let table = tools().events.unwrap();
     let before = scan(&mut hub);
     let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
-    jobs::follow("masscan", &before, &mut read, &mut |_| ()).unwrap();
+    jobs::follow(&mut read, &mut |_| ()).unwrap();
 
     let cfg = Config {
         federation: vec![RemoteMcp {
@@ -422,13 +422,7 @@ fn the_recorded_runs_are_what_happens() {
                     let id = job["id"].as_str().unwrap();
                     jobs::page(&mut hub, "masscan", &table, id, cursor)
                 };
-                jobs::follow(
-                    "masscan",
-                    job["id"].as_str().unwrap(),
-                    &mut read,
-                    &mut |_| (),
-                )
-                .unwrap();
+                jobs::follow(&mut read, &mut |_| ()).unwrap();
                 let end = hub
                     .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
                     .unwrap();

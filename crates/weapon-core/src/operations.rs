@@ -689,8 +689,8 @@ mod tests {
         assert_eq!(told["jobs"][1], bare);
         assert_eq!(told["jobs"][2]["state"], Value::Null);
 
-        let page = json!({ "jobs": [{ "id": "a" }], "next": "again" });
-        let mut cfg = scanner(&dir, vec![page; 20]);
+        let page = |n| json!({ "jobs": [{ "id": "a" }], "next": format!("p{n}") });
+        let mut cfg = scanner(&dir, (0..20).map(page).collect());
         cfg.federation[0].scan.as_mut().unwrap().records = None;
         let told = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap();
         assert_eq!(
