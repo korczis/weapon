@@ -603,9 +603,21 @@ async function fingers(browser, l, env) {
   await page.mouse.move(rest.x - 300, rest.y);
   await page.mouse.move(rest.x + 2, rest.y + 2, { steps: 5 });
   await lit(true);
+    // What the page heard is kept over the load of another one, to be told if it comes to that.
+  await page.evaluate(() => {
+    const heard = [matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'];
+    for (const type of ['touchstart', 'touchend', 'touchcancel', 'mousedown', 'mouseup', 'click']) addEventListener(type, (e) => {
+      heard.push(`${type}${e.cancelable ? '' : ', fixed'}`);
+      sessionStorage.setItem('heard', heard.join(' | '));
+    }, true);
+  });
   await tap('node');
+  // The click that some browsers send after a touch is that touch.
+  await box.locator('canvas').last().evaluate((canvas, { x, y }) => {
+    for (const type of ['mousedown', 'mouseup']) canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }));
+  }, rest);
   await page.waitForTimeout(300);
-  assert.equal(page.url(), env.base + l.prefix, 'the first tap opened a page');
+  assert.equal(page.url(), env.base + l.prefix, `the first tap opened a page: ${await page.evaluate(() => sessionStorage.getItem('heard'))}`);
   await lit(true);
   await tap('corner');
   await lit(false);
