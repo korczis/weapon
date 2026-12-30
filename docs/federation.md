@@ -245,7 +245,7 @@ weapon compare masscan <earlier job> <later job>
 | Field | Says |
 | --- | --- |
 | `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, with one port of every host before a second one of any; a host that answered ARP or ICMP stands here as `arp` or `icmp` port 0 |
-| `caveats` | why the difference may say less than it seems to |
+| `caveats` | why the difference may say less than it seems to: each a `code`, its `values` and, in `says`, the same in English |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |
 

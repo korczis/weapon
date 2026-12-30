@@ -10,25 +10,23 @@
 (function () {
   'use strict';
 
-  const { make, field, connection, given, load, own: server } = window.weaponLive;
+  const { make, field, link, given, load, own: server } = window.weaponLive;
 
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';
   const FIELD = 'control';
   const UNNAMED = 'scratch.rhai';
+  const DRAFT = 'weapon-editor'; // of this tab: what is written outlives a reload, the other language and another page
 
-  function mount(root, { words, examples, url, key }) {
+  function mount(root, { words, examples, own }) {
     const cm = window.weaponCodeMirror;
     const button = (name, look) => make('button', { type: 'button', className: look, data: { act: name } }, words[name]);
     const run = button('run', BRAND);
     const stop = button('stop', PLAIN);
     const save = button('save', PLAIN);
     const full = button('full', PLAIN);
-    const connect = button('connect', PLAIN);
     const pick = make('select', { className: FIELD, data: { pick: '' } });
     const name = make('input', { className: FIELD, value: UNNAMED, spellcheck: false, autocomplete: 'off', data: { name: '' } });
-    const address = make('input', { className: FIELD, value: url || `${words.server.replace('http', 'ws')}/live`, spellcheck: false, data: { address: '' } });
-    const local = make('input', { className: FIELD, type: 'password', autocomplete: 'off', value: key, data: { local: '' } });
     const token = make('input', { className: FIELD, type: 'password', autocomplete: 'off', data: { token: '' } });
     const state = make('p', { className: 'text-sm', data: { state: 'off' } });
     state.setAttribute('role', 'status');
@@ -37,29 +35,34 @@
     out.setAttribute('role', 'log');
     out.setAttribute('aria-label', words.output);
     const bar = 'flex flex-wrap items-end gap-3';
+    const { el: connect, local, live, dial } = link({
+      words: words.connection, own, url: own ? server() : `${words.server.replace('http', 'ws')}/live`, key: own ? given() : '', after: [field(words.token, token)], hear,
+    });
+    connect.classList.add('border-b', 'border-default', 'pb-4');
     const question = make('div', { className: 'flex flex-wrap items-center gap-3', hidden: true, data: { question: '' } });
     question.setAttribute('role', 'group');
     question.setAttribute('aria-label', words.unsaved);
     root.className = 'editor panel grid gap-4 p-4';
     root.replaceChildren(
+      connect,
       make('div', { className: 'grid gap-3' }, make('div', { className: bar }, field(words.script, pick), field(words.name, name), run, stop, save, full), question),
       code,
       state,
       make('div', {}, make('h3', { className: 'mb-1 text-sm font-medium text-heading' }, words.output), out),
-      make('div', { className: bar }, field(words.address, address), field(words.local, local), field(words.token, token), connect),
       make('p', { className: 'text-sm' }, words.keys),
     );
 
     // An address may name one of the shipped examples, never a script of its own.
     const wanted = new URLSearchParams(location.search).get('example');
     const first = examples.find((e) => e.name === wanted);
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
 
     const greeted = cm.StateEffect.define();
-    let live = null;
     let hello = { functions: Object.keys(words.functions).map((n) => ({ name: n, signature: n })), capabilities: [], files: [] };
     let running = 0;
     let kept = ''; // the text as it was last filled in or saved
     let file = ''; // the script of the server the name stands for
+    const note = () => sessionStorage.setItem(DRAFT, JSON.stringify({ script: text(), kept, file, name: name.value, wanted }));
 
     function show(kind, text) {
       state.dataset.state = kind;
@@ -68,7 +71,6 @@
       run.disabled = !on || kind === 'running' || !hello.orchestrate;
       save.disabled = !on || !hello.orchestrate;
       stop.disabled = kind !== 'running';
-      connect.textContent = on ? words.disconnect : words.connect;
     }
     const ready = () => show('on', words.ready.replace('{n}', hello.capabilities.length));
 
@@ -111,15 +113,15 @@
     }
 
     async function faults(view) {
-      if (!live?.open()) return []; // none, or still connecting; hello checks the text again
-      const { items = [] } = await live.ask({ type: 'check', script: view.state.doc.toString() });
+      if (!live()?.open()) return []; // none, or still connecting; hello checks the text again
+      const { items = [] } = await live().ask({ type: 'check', script: view.state.doc.toString() });
       return items.map((fault) => mark(view.state.doc, fault));
     }
 
     function start() {
       if (run.disabled) return;
       out.replaceChildren();
-      running = live.send({ type: 'run', script: text(), local: local.value, token: token.value });
+      running = live().send({ type: 'run', script: text(), local: local.value, token: token.value });
       show('running', words.running);
       view.focus(); // a disabled button would keep the focus and hear no key
     }
@@ -127,12 +129,13 @@
     async function store() {
       if (save.disabled) return;
       const script = text();
-      const said = await live.ask({ type: 'save', local: local.value, name: name.value, script });
+      const said = await live().ask({ type: 'save', local: local.value, name: name.value, script });
       if (said.type !== 'saved') {
-        line('error', said.message || words.closed);
+        line('error', said.message || words.connection.closed);
         return;
       }
       [kept, file] = [script, said.name];
+      note();
       Object.assign(hello, { files: said.names, capabilities: said.capabilities });
       choices();
       line('log', words.saved.replace('{name}', said.name));
@@ -150,9 +153,8 @@
 
     function hear(frame) {
       if (frame.type === 'closed') {
-        live = null;
         running = 0;
-        show('off', words.closed);
+        show('off', words.offline);
         return;
       }
       if (frame.type === 'hello') {
@@ -174,19 +176,6 @@
       }
     }
 
-    function toggle() {
-      if (live) {
-        live.close();
-        return;
-      }
-      show('off', words.connecting);
-      try {
-        live = connection(address.value, hear);
-      } catch (e) {
-        show('off', e.message);
-      }
-    }
-
     /** An example brings no name: Save must not write it over a script of the server. */
     function fill(script, as) {
       question.hidden = true;
@@ -194,6 +183,7 @@
       kept = text();
       if (as || name.value === file) name.value = as || UNNAMED;
       file = as;
+      note();
     }
 
     /** Text that is nowhere else is replaced only when the reader says so. */
@@ -233,15 +223,15 @@
       if (kind === 'example') replace(examples.find((e) => e.name === wanted).script, '', wanted);
       if (kind === 'file') {
         // The list outlives the connection it came by.
-        const said = live?.open() ? await live.ask({ type: 'open', name: wanted }) : {};
-        if (said.type !== 'file') line('error', said.message || words.closed);
+        const said = live()?.open() ? await live().ask({ type: 'open', name: wanted }) : {};
+        if (said.type !== 'file') line('error', said.message || words.connection.closed);
         else if (pick.value === chosen) replace(said.script, wanted, wanted);
       }
     }
 
     const view = new cm.EditorView({
       parent: code,
-      doc: (first || examples[0]).script,
+      doc: draft ? draft.script : (first || examples[0]).script,
       extensions: [
         cm.keymap.of([cm.indentWithTab]),
         cm.basicSetup,
@@ -253,12 +243,20 @@
           delay: 250, needsRefresh: (u) => u.transactions.some((t) => t.effects.some((e) => e.is(greeted))),
         }),
         cm.lintGutter(),
+        cm.EditorView.updateListener.of((u) => { if (u.docChanged) note(); }),
         cm.EditorView.lineWrapping,
         cm.EditorView.contentAttributes.of({ 'aria-label': words.editing, tabindex: '0' }),
       ],
     });
     const text = () => view.state.doc.toString();
     kept = text();
+    if (draft) {
+      ({ kept, file } = draft);
+      name.value = draft.name;
+      // An address that asks for an example asks once: a reload asks for what stood here.
+      if (first && draft.wanted !== wanted) replace(first.script, '', first.name);
+    }
+    name.oninput = note;
 
     const grow = (on) => {
       root.classList.toggle('editor-full', on);
@@ -266,7 +264,7 @@
     };
     run.onclick = start;
     save.onclick = store;
-    stop.onclick = () => live.send({ type: 'stop' });
+    stop.onclick = () => live().send({ type: 'stop' });
     full.onclick = () => grow(!root.classList.contains('editor-full'));
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) grow(false); });
     // Ahead of CodeMirror, whose Ctrl/⌘ Enter opens a line, and wherever in the editor the focus is.
@@ -277,11 +275,10 @@
       e.stopPropagation();
       act();
     }, true);
-    connect.onclick = toggle;
     pick.onchange = choose;
     choices();
     show('off', words.offline);
-    if (url) toggle();
+    if (own) dial();
     root.editor = view;
   }
 
@@ -289,13 +286,11 @@
     const root = document.querySelector('[data-rhai-editor]');
     const own = root.dataset.own !== undefined;
     const { words, examples } = JSON.parse(document.querySelector('[data-page-data]').textContent);
-    const url = own ? server() : '';
-    const key = own ? given() : '';
     const near = new IntersectionObserver(async (seen) => {
       if (seen.some((s) => s.isIntersecting)) {
         near.disconnect();
         await load(root.dataset.codemirror);
-        mount(root, { words, examples, url, key });
+        mount(root, { words, examples, own });
       }
     }, { rootMargin: '400px' });
     near.observe(root);

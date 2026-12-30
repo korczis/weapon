@@ -78,7 +78,7 @@
     const found = recording.answers.find((one) => one.name === name && fits(one) && plain(one.input) === plain(input));
     if (!found) {
       const { targets, ports } = asked.action;
-      return [400, { error: refusal.replace('{targets}', targets.join(', ')).replace('{ports}', ports) }];
+      return [400, { page: true, error: refusal.replace('{targets}', targets.join(', ')).replace('{ports}', ports) }];
     }
     if (found.when === 'idle') job = { begun: performance.now(), stopped: null };
     if (name === 'stop') {
@@ -95,7 +95,7 @@
     return new Response(JSON.stringify(told), { status });
   };
   // `recorded` tells the console that no server stands behind it.
-  window.weaponLive = { ...live, recorded: true, connection, given: () => 'recording' };
+  window.weaponLive = { ...live, recorded: true, connection, own: () => '', given: () => 'recording' };
 
   await live.load(root.dataset.console);
   root.querySelector('[data-local]').readOnly = true;

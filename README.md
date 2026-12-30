@@ -155,7 +155,9 @@ that sends nothing.
 
 - **Scan** shows the engagement, plans a scan and starts it only from a plan of exactly the values you
   see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the
-  records of an old one, and asks before it stops one. When the connection drops, it goes on where it was.
+  records of an old one, and asks before it stops one. When the connection drops, it goes on where it was;
+  when the scanner does not answer for a few seconds, it says so. What you typed stays in the tab, also
+  in the other language.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool

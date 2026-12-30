@@ -148,6 +148,8 @@
   display: block; min-height: 2.75rem; width: 100%; padding-inline: 0.75rem; border: 1px solid var(--color-default-medium); border-radius: var(--radius-base);
   font-size: 1rem; color: var(--color-heading); background-color: var(--color-neutral-secondary-medium);
   &::placeholder { color: var(--color-body); }
+  /* The arrow of a list stands in the padding; a long name ends before it. */
+  &:is(select) { padding-inline-end: 2.5rem; text-overflow: ellipsis; }
 }
 /* What is chosen in a menu or a list: a filled ground and heavier type, never a frame. */
 @utility pickable {

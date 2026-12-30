@@ -46,6 +46,15 @@ graph.zoom_out = { en = "Zoom out", cs = "Oddálit" }
 graph.fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
 graph.text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
+connection.address = { en = "Address of the server", cs = "Adresa serveru" }
+connection.local = { en = "Local token of the server", cs = "Místní token serveru" }
+connection.connect = { en = "Connect", cs = "Připojit" }
+connection.disconnect = { en = "Disconnect", cs = "Odpojit" }
+connection.connecting = { en = "Connecting…", cs = "Připojuji…" }
+connection.connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
+connection.offline = { en = "Not connected.", cs = "Nepřipojeno." }
+connection.closed = { en = "The connection is closed. Is the server running, and does it allow this page?", cs = "Spojení je zavřené. Běží server a povoluje tuto stránku?" }
+connection.lost = { en = "The connection is closed; trying again in {n} s.", cs = "Spojení je zavřené; nový pokus za {n} s." }
 built = { en = "Built from commit", cs = "Sestaveno z commitu" }
 data_api = { en = "The OpenAPI document of the HTTP server, with every route and its input.", cs = "Dokument OpenAPI serveru HTTP se všemi cestami a jejich vstupem." }
 data_list = { en = "The capabilities weapon finds in its own repository, as JSON.", cs = "Schopnosti, které weapon najde ve vlastním repozitáři, jako JSON." }
@@ -792,15 +801,9 @@ full = { en = "Fill the screen", cs = "Na celou obrazovku" }
 back = { en = "Back to the page", cs = "Zpět na stránku" }
 editing = { en = "Rhai script", cs = "Skript v Rhai" }
 output = { en = "Output", cs = "Výstup" }
-address = { en = "Address of the server", cs = "Adresa serveru" }
-local = { en = "Local token of the server", cs = "Místní token serveru" }
 token = { en = "Exec token, only for sh()", cs = "Token exec, jen pro sh()" }
-connect = { en = "Connect", cs = "Připojit" }
-disconnect = { en = "Disconnect", cs = "Odpojit" }
-connecting = { en = "Connecting…", cs = "Připojuji…" }
-offline = { en = "Not connected: you can write, nothing runs.", cs = "Nepřipojeno: psát můžete, nic se nespouští." }
-closed = { en = "The connection is closed. Is the server running, and does it allow this page?", cs = "Spojení je zavřené. Běží server a povoluje tuto stránku?" }
-ready = { en = "Connected, {n} capabilities.", cs = "Připojeno, schopností: {n}." }
+offline = { en = "You can write; nothing runs until a server is connected.", cs = "Psát můžete; spouštět půjde, až se připojí server." }
+ready = { en = "Ready. Capabilities to call: {n}.", cs = "Připraveno. Schopností k volání: {n}." }
 running = { en = "Running…", cs = "Běží…" }
 saved = { en = "saved as {name}, now a capability", cs = "uloženo jako {name}, nově také schopnost" }
 keys = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab." }
@@ -822,18 +825,13 @@ link = { en = "Console", cs = "Konzole" }
 home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
 title = { en = "Console", cs = "Konzole" }
-about = { en = "Ask every operation of this server, plan and follow a scan, and see what changed between two.", cs = "Zavolejte každou operaci tohoto serveru, naplánujte a sledujte sken a podívejte se, co se mezi dvěma skeny změnilo." }
+about = { en = "Plan and follow a scan, see what changed between two, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, a ptejte se programů, které má tento server připojené." }
 views = { en = "Parts of the console", cs = "Části konzole" }
 scan = { en = "Scan", cs = "Sken" }
 compare = { en = "Compare", cs = "Porovnat" }
 operations = { en = "Operations", cs = "Operace" }
-operations_title = { en = "Every operation", cs = "Všechny operace" }
+operations_title = { en = "Operations with joined programs", cs = "Operace s připojenými programy" }
 scanner = { en = "Scanner", cs = "Skener" }
-local = { en = "Local token of the server", cs = "Místní token serveru" }
-reconnect = { en = "Connect again", cs = "Připojit znovu" }
-connecting = { en = "Connecting…", cs = "Připojuji…" }
-connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
-lost = { en = "the connection is closed; trying again in {n} s", cs = "spojení je zavřené; nový pokus za {n} s" }
 failed = { en = "Failed", cs = "Nepovedlo se" }
 refused = { en = "Failed, in the server's words", cs = "Nepovedlo se, slovy serveru" }
 unreachable = { en = "the server does not answer", cs = "server neodpovídá" }
@@ -862,6 +860,7 @@ planned = { en = "This is what it would do. Nothing was sent.", cs = "Toto by ud
 changed = { en = "The values changed: plan again.", cs = "Hodnoty se změnily: naplánujte znovu." }
 start = { en = "Start this plan", cs = "Spustit tento plán" }
 started = { en = "Started as {job}.", cs = "Spuštěno jako {job}." }
+not_taken = { en = "This form does not take what you wrote before in: {values}. It was left out.", cs = "Tento formulář nebere, co jste dřív vyplnili: {values}. Je to vynechané." }
 start_closed = { en = "It can be planned here, not started:", cs = "Tady ho lze naplánovat, ne spustit:" }
 new_scan = { en = "New scan", cs = "Nový sken" }
 scan_about = { en = "The plan says what would be sent, and to whom. A scan starts only from a plan of exactly these values.", cs = "Plán říká, co by se odeslalo a komu. Sken se spustí jen z plánu přesně těchto hodnot." }
@@ -899,6 +898,9 @@ end_nothing = { en = "Nothing was found.", cs = "Nic se nenašlo." }
 end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
 end_lost = { en = "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.", cs = "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů." }
+no_word = { en = "The scanner has not answered for more than {n} s. The scan may still be running; this page keeps asking.", cs = "Skener neodpovídá déle než {n} s. Sken možná pořád běží; stránka se ptá dál." }
+stop_no_word = { en = "The scanner has not answered the request to stop for more than {n} s. The scan may still be running.", cs = "Skener na žádost o zastavení neodpovídá déle než {n} s. Sken možná pořád běží." }
+followed = { en = "Followed below", cs = "Sleduje se níže" }
 last_known = { en = "Last known: {state}.", cs = "Poslední známý stav: {state}." }
 end_missed = { en = "The scanner had already dropped {n} events, so the table was read from its records.", cs = "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů." }
 filter = { en = "Show only what contains", cs = "Ukázat jen to, co obsahuje" }
@@ -916,6 +918,14 @@ opened = { en = "Opened", cs = "Otevřené" }
 closed = { en = "Closed", cs = "Zavřené" }
 none_changed = { en = "None.", cs = "Žádné." }
 caveats = { en = "Read with care", cs = "Čtěte s rezervou" }
+caveat.unfinished = { en = "{job}: it did not run to its end.", cs = "{job}: nedoběhla do konce." }
+caveat.sent_nothing = { en = "{job}: it sent nothing, so it found nothing.", cs = "{job}: nic neodeslala, takže nic nenašla." }
+caveat.no_open_port = { en = "{job}: it tells no open port. None was open, or its results went elsewhere.", cs = "{job}: neuvádí žádný otevřený port. Buď žádný otevřený nebyl, nebo výsledky šly jinam." }
+caveat.unknown_status = { en = "{job}: records of an unknown status, left out: {records}.", cs = "{job}: vynechané záznamy s neznámým stavem: {records}." }
+caveat.swapped = { en = "The job chosen as “{before}” was made after the one chosen as “{after}”: opened and closed are swapped.", cs = "Úloha v poli „{before}“ vznikla až po úloze v poli „{after}“: otevřené a zavřené porty jsou prohozené." }
+caveat.other_targets = { en = "The two scans asked different addresses or ports.", cs = "Oba skeny se ptaly jiných adres nebo portů." }
+caveat.other_options = { en = "The scans may have run with different options, so one may cover only a part.", cs = "Skeny možná běžely s jinými volbami, takže jeden mohl pokrýt jen část." }
+caveat.cut = { en = "{list}: the list has {told} of {all} ports, on {hosts} of {all_hosts} hosts.", cs = "{list}: v seznamu je {told} portů z {all}, na {hosts} strojích z {all_hosts}." }
 not_grouped = { en = "Not grouped", cs = "Bez skupin" }
 groups = { en = "Hosts that answered alike", cs = "Stroje, které odpověděly stejně" }
 groups_about = { en = "Each group shares what stands beside it. Alike does not mean that they are the same machine.", cs = "Každá skupina má společné to, co stojí vedle ní. Stejně neznamená, že jde o týž stroj." }
@@ -924,7 +934,8 @@ hosts = { en = "Hosts", cs = "Stroje" }
 share = { en = "What they share", cs = "Co mají společné" }
 graph_about = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
 too_many = { en = "{n} cards would be too many to read in a drawing; the table has them all.", cs = "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny." }
-operations_about = { en = "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
+operations_every = { en = "Every call of the server", cs = "Všechna volání serveru" }
+operations_about = { en = "These {n} operations work with the scanners, servers and libraries in this server's configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Operací pro práci se skenery, servery a knihovnami z konfigurace tohoto serveru: {n}. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }

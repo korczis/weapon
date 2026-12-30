@@ -1255,7 +1255,7 @@ async function live(browser, l, env) {
   // The connection ends before the answer: the reader is told, nothing waits for ever.
   await page.evaluate(() => ['save', 'connect'].forEach((name) => document.querySelector(`[data-act=${name}]`).click()));
   await shows(page, 'off');
-  await printed(page, 'error', await page.locator('[data-state]').innerText());
+  await printed(page, 'error', await page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words.connection.closed));
   await act('connect').click();
   await shows(page, 'on');
   await replacing(page, `answer-${l.lang}.rhai`);
@@ -1316,6 +1316,9 @@ const LABS = {
     await target.fill('192.0.2.7');
     await act('plan');
     await wait('[data-new] [data-said=answer][data-kind=error]', '192.0.2.0/28');
+    // The page says this itself, and does not call it the server's words.
+    const own = await at('[data-new] [data-said=answer]').innerText();
+    assert.ok(own.startsWith(`${say.failed}: `) && !own.includes(say.refused), own);
     await target.fill('192.0.2.0/28');
 
     // Planned, started, followed. The connection goes, and the page is there again by itself.
@@ -1334,6 +1337,8 @@ const LABS = {
     await said('follow', 'left');
     await act('follow');
     await said('follow', 'following');
+    await act('connect');
+    await said('link', 'off');
     await act('connect');
     await said('link', 'on');
     await wait('[data-end]', say.end_offline);
@@ -1355,7 +1360,7 @@ const LABS = {
     await at('[data-before]').selectOption(jobs[1]);
     await at('[data-after]').selectOption(jobs[0]);
     await act('compare');
-    await wait('[data-caveats]', 'did not run to its end');
+    await wait('[data-caveats]', say.caveat.unfinished.replace('{job}', say.after));
     // The rest of the page still loads what it needs.
     assert.equal(await page.evaluate(() => fetch(location.href).then((answer) => answer.status)), 200);
     await accessible(page, 'the console lab');

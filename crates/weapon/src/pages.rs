@@ -40,7 +40,7 @@ const CONSOLE: Page = Page {
     path: "/console",
     about: "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
     words: "console",
-    mount: "data-console class=\"grid min-w-0 gap-4\"",
+    mount: "data-console data-api=\"/swagger\" class=\"grid min-w-0 gap-4\"",
     script: "console.js",
 };
 pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
@@ -294,6 +294,30 @@ mod tests {
             over.iter().for_each(|s| lacks("ends", s));
             let names = facts.iter().flat_map(|f| f.as_object().unwrap().keys());
             names.for_each(|name| lacks("facts", name));
+        }
+    }
+
+    /// The page says a caveat in its own words, and each of them uses only what the caveat tells.
+    #[tokio::test]
+    async fn caveats_have_words_that_use_their_values() {
+        use weapon_core::findings::{Caveat, Reason};
+        for lang in ["en", "cs"] {
+            let (_, data) = shown(&CONSOLE, lang).await;
+            for reason in Reason::every() {
+                let told = json!(Caveat::from(reason));
+                let code = told["code"].as_str().unwrap();
+                let words = data["words"]["caveat"][code].as_str();
+                let words = words.unwrap_or_else(|| panic!("{lang}: no words for {code}"));
+                let named: Vec<_> = words.split('{').skip(1).collect();
+                let named = named.iter().map(|rest| rest.split('}').next().unwrap());
+                let named: Vec<_> = named.collect();
+                let values = told["values"].as_object().unwrap();
+                for name in &named {
+                    let field = ["before", "after"].contains(name);
+                    assert!(field || values.contains_key(*name), "{lang} {code}: {name}");
+                }
+                assert!(values.keys().all(|name| named.contains(&name.as_str())));
+            }
         }
     }
 
