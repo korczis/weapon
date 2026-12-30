@@ -752,6 +752,16 @@ impl Lang<'_> {
             self.word("meta", "description"),
             self.word("ui", "footer_note"),
         );
+        // The same content for a program: what the site serves as data.
+        for (file, name) in [
+            ("openapi.json", "data_api"),
+            ("data/capabilities.json", "data_list"),
+        ] {
+            out.push_str(&format!(
+                "- [{file}]({ORIGIN}{ROOT}{file}): {}\n",
+                self.word("ui", name)
+            ));
+        }
         let served = cases.services.iter().chain(&cases.use_cases);
         for e in served.chain(&cases.applications) {
             let (name, about) = (s(e, "title"), s(e, "about"));

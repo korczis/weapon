@@ -31,7 +31,8 @@ For your **own** systems, or ones you are contracted to test.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a gate is written to an append-only audit log;
-  a malformed request, an unknown name and a read that succeeds are not, and a flood of callers without a token is only counted after 60 a
+  a malformed request, an unknown name and a successful read of weapon's own registry are not, though every call
+  to a joined server or library is. A flood of callers without a token is only counted after 60 a
   minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
@@ -135,10 +136,10 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 | HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
-| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |
+| Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
 | WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 <!-- /derived -->
 
@@ -154,7 +155,7 @@ that sends nothing.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
-  of a joined server. It shows the same call over HTTP, MCP, Rhai and WebMCP.
+  of a joined server that weapon is permitted to call. It shows the same call over HTTP, MCP, Rhai and WebMCP.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has

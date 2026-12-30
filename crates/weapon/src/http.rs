@@ -87,7 +87,7 @@ async fn root() -> Json<Value> {
         "operations": operations,
         "name": "weapon",
         "version": env!("CARGO_PKG_VERSION"),
-        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/console", "/openapi.json", "/swagger"],
+        "endpoints": openapi::endpoints(),
         "mcp": "run `weapon mcp` for the stdio MCP surface",
     }))
 }
@@ -419,6 +419,7 @@ mod tests {
         let (st, body) = get(test_state(), "/").await;
         assert_eq!(st, StatusCode::OK);
         assert_eq!(body["name"], "weapon");
+        assert_eq!(body["endpoints"], json!(openapi::endpoints()));
 
         let resp = router(test_state())
             .oneshot(

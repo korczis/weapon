@@ -130,7 +130,7 @@ impl AppState {
         let kinds: Vec<Value> = reg
             .kind_counts()
             .into_iter()
-            .map(|(k, n)| json!({ "kind": format!("{k:?}"), "count": n }))
+            .map(|(k, n)| json!({ "kind": k, "count": n }))
             .collect();
         told["root"] = json!(self.cfg.root);
         told["capabilities"] = json!(reg.len());

@@ -44,6 +44,37 @@ const turned = (state, reason, partial) => {
   return one;
 };
 
+/**
+ * The addresses a scan covers, as the scanner tells them: sorted, joined, without the exclusions, a
+ * whole block as a network and one address alone. tests/scanner-record.mjs compares it with the real one.
+ */
+export function covered(targets, exclude = []) {
+  const number = (ip) => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
+  const address = (n) => [24, 16, 8, 0].map((by) => Math.floor(n / 2 ** by) % 256).join('.');
+  const read = (text) => {
+    const [first, bits] = text.split('/');
+    const [from, to = from] = first.split('-').map(number);
+    if (bits === undefined) return [from, to];
+    const size = 2 ** (32 - bits);
+    const start = Math.floor(from / size) * size;
+    return [start, start + size - 1];
+  };
+  const joined = [];
+  for (const [from, to] of targets.map(read).sort(([a], [b]) => a - b)) {
+    const last = joined.at(-1);
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else joined.push([from, to]);
+  }
+  const parts = ([a, b], [from, to]) => [[a, Math.min(b, from - 1)], [Math.max(a, to + 1), b]].filter(([x, y]) => x <= y);
+  const rest = exclude.map(read).reduce((left, cut) => left.flatMap((one) => parts(one, cut)), joined);
+  return rest.map(([from, to]) => {
+    const size = to - from + 1;
+    if (size === 1) return address(from);
+    const bits = Math.log2(size);
+    return Number.isInteger(bits) && from % size === 0 ? `${address(from)}/${32 - bits}` : `${address(from)}-${address(to)}`;
+  });
+}
+
 export async function scanner() {
   const jobs = [];
   const calls = [];
@@ -64,7 +95,7 @@ export async function scanner() {
   }
   function plan(told, input) {
     const names = at.arguments;
-    put(told, at.answer.ranges, input[names.targets] || told.ranges);
+    if (input[names.targets]) put(told, at.answer.ranges, covered(input[names.targets], input[names.exclude]));
     put(told, at.answer.ports, input[names.ports] || told.ports);
     put(told, at.answer.rate, input[names.rate] || told.rate);
     return put(told, at.answer.transmits, !input[names.offline]);

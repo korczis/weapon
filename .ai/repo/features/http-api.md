@@ -29,5 +29,5 @@ The token does not keep out a program that runs as you.
 - Topic: http-openapi
 - mcp: not applicable, an agent has tools/list, which describes the MCP tools in the same way
 - rhai: not applicable, a script runs inside weapon and needs no HTTP
-- lab: not applicable, a static site has no server to ask; a request is tried on /swagger of a running weapon
+- lab: not applicable, the API page of the site already shows each route with its summary, and a recording would add one fixed answer to it; a real request needs a running weapon, which refuses every foreign page, so it is tried on its own /swagger
 - webmcp: not applicable, WebMCP calls these routes; it is not one of them
