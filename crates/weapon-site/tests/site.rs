@@ -671,6 +671,52 @@ fn the_top_of_the_home_page_names_no_tool() {
     }
 }
 
+/// The trouble the owner named on 2026-12-27, discretion and the mandate stand together at the top
+/// of the home page, in both languages: rule project.home-page-speaks-for-the-cell.
+#[test]
+fn the_top_of_the_home_page_names_the_trouble_and_the_mandate() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/i18n/site.toml");
+    let words: toml::Value = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for (key, lang, wanted) in [
+        ("title", "en", ["we don’t ask", "we don’t talk"].as_slice()),
+        ("title", "cs", &["neptáme se", "nemluvíme o tom"]),
+        (
+            "lead",
+            "en",
+            &[
+                "others will not",
+                "identity theft",
+                "ransomware",
+                "extortion",
+                "signed mandate",
+                "between us",
+            ],
+        ),
+        (
+            "lead",
+            "cs",
+            &[
+                "jiní řešit nechtějí",
+                "krádež identity",
+                "ransomware",
+                "vydírání",
+                "podepsaný mandát",
+                "mezi námi",
+            ],
+        ),
+        ("note", "en", &["legal", "agreed in writing"]),
+        ("note", "cs", &["legální", "písemně dohodnuté"]),
+    ] {
+        let text = words["hero"][key][lang].as_str().unwrap().to_lowercase();
+        for part in wanted {
+            assert!(
+                text.contains(part),
+                "hero.{key}.{lang} does not say {part:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let files = files(&caps(), ABOUT).unwrap();

@@ -176,6 +176,10 @@ async function landing(browser, l, env) {
   assert.equal(await page.getAttribute('html', 'lang'), l.lang);
   for (const id of SECTIONS) assert.equal(await page.locator(`section#${id}, div#${id}`).count(), 1, `#${id}`);
 
+  // Who we are and what we take on come first: rule project.home-page-speaks-for-the-cell.
+  const order = await page.locator('main section[id]').evaluateAll((all) => all.map((one) => one.id));
+  assert.deepEqual(order.slice(0, 3), ['top', 'use-cases', 'services'], 'the home page starts with something else');
+
   // The reader's language is offered, never forced; a dismissal is remembered.
   const hint = page.locator('[data-language-hint]');
   await shown(hint);
