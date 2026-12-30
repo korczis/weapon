@@ -55,6 +55,7 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   can be given with commas between them, `192.0.2.4,192.0.2.6`. Each address is scanned once, and one
   outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them;
   a part of the list, as it was written, that is excluded as a whole refuses the list.
+  A URL is a target alone: an address behind it and a comma refuses it too.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
