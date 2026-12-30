@@ -75,7 +75,7 @@ cargo test --locked -p weapon --test neighbours -- --ignored "$@"
 cargo test --locked -p weapon --test majordomus -- --ignored "$@"
 cargo test --locked -p weapon --test algoglyph -- --ignored "$@"
 cargo test --locked -p weapon --test arsenal -- --ignored "$@"
-cargo test --locked -p weapon --test flow -- --ignored the_real_nmap
+cargo test --locked -p weapon --test flow -- --ignored the_real_nmap_is
 # The real masscan and nmap as one flow. Both send, inside a network that this machine makes for them and
 # that has no way out; only Linux can make one.
 if [ "$(uname)" = Linux ]; then
