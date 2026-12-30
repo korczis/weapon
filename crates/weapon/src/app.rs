@@ -620,14 +620,13 @@ pub(crate) mod tests {
     pub(crate) async fn rests(state: &AppState) -> bool {
         let size = || std::fs::metadata(&state.cfg.audit_log).map_or(0, |m| m.len());
         let pause = || tokio::time::sleep(std::time::Duration::from_millis(400));
-        for _ in 0..5 {
-            let before = size();
+        let (mut before, mut rests, mut looks) = (size(), false, 0);
+        while !rests && looks < 5 {
             pause().await;
-            if before == size() && before > 0 {
-                return true;
-            }
+            let now = size();
+            (rests, before, looks) = (now == before && now > 0, now, looks + 1);
         }
-        false
+        rests
     }
 
     /// Writes to the log for ten seconds, unless something ends it.

@@ -584,6 +584,9 @@ mod tests {
         assert_eq!(b["diagnostics"][0]["line"], 1);
         let (_, b) = post(test_state(), "/rhai/check", json!({"script":"1"}), None).await;
         assert_eq!(b, json!({ "ok": true, "diagnostics": [] }));
+        let (st, b) = post(test_state(), "/rhai/check", json!({"scirpt":"1"}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        assert!(b["error"].as_str().unwrap().contains("`scirpt`"), "{b}");
         let (_, b) = get(test_state(), "/rhai/functions").await;
         assert_eq!(b[2]["name"], "invoke");
     }
