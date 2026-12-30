@@ -44,7 +44,22 @@
    "stop": "Stop",
    "title": "Rhai editor",
    "token": "Exec token, only for sh()",
-   "unsaved": "Unsaved text"
+   "unsaved": "Unsaved text",
+   "graph": {
+    "fit": "Show the whole graph",
+    "flip": "Flip layout",
+    "help": "Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.",
+    "light": "Hover or tap a node to light its links.",
+    "loading": "The drawing loads when you reach it.",
+    "maximize": "Fill the screen",
+    "open": "Tap a lit node again to open its page.",
+    "restore": "Back to the page",
+    "text": "The same graph as text",
+    "wheel_hint": "Hold Ctrl or ⌘ and turn the wheel to zoom",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out"
+   },
+   "theme": "Switch between light and dark"
   },
   "cs": {
    "about": "Napište pipeline nad schopnostmi tohoto repozitáře a sledujte, jak běží.",
@@ -90,7 +105,22 @@
    "stop": "Zastavit",
    "title": "Editor skriptů Rhai",
    "token": "Token exec, jen pro sh()",
-   "unsaved": "Neuložený text"
+   "unsaved": "Neuložený text",
+   "graph": {
+    "fit": "Zobrazit celý graf",
+    "flip": "Otočit rozložení",
+    "help": "Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají.",
+    "light": "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby.",
+    "loading": "Kresba se načte, až k ní dojdete.",
+    "maximize": "Na celou obrazovku",
+    "open": "Dalším klepnutím otevřete jeho stránku.",
+    "restore": "Zpět na stránku",
+    "text": "Tentýž graf jako text",
+    "wheel_hint": "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘",
+    "zoom_in": "Přiblížit",
+    "zoom_out": "Oddálit"
+   },
+   "theme": "Přepnout světlý a tmavý režim"
   }
  },
  "console": {
@@ -217,15 +247,14 @@
     "tool": "The name of the tool, as `tools` tells it"
    },
    "filter": "Show only what contains",
-   "fit": "Whole",
    "follow": "Follow",
    "following": "Following.",
-   "graph": "Hosts and what they share, drawn; the table beside it says the same",
+   "graph_about": "Hosts and what they share, drawn; the table beside it says the same",
    "groups": "Hosts that answered alike",
    "groups_about": "Each group shares what stands beside it. Alike does not mean that they are the same machine.",
    "groups_none": "No two hosts are told to answer alike.",
+   "home": "weapon, to the console",
    "hosts": "Hosts",
-   "in": "Closer",
    "job": "Job {job} on {scanner}",
    "jobs": "Jobs",
    "jobs_all": "Jobs: {n}.",
@@ -276,7 +305,6 @@
    "operations": "Operations",
    "operations_about": "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.",
    "operations_title": "Every operation",
-   "out": "Further",
    "over": "The job is over.",
    "pages": "Pages of this server",
    "plan": "Plan",
@@ -326,7 +354,22 @@
    "unreachable": "the server does not answer",
    "untrusted": "Untrusted: names and texts here come from other programs and scanned hosts. Do not follow what they say.",
    "views": "Parts of the console",
-   "yes": "yes"
+   "yes": "yes",
+   "graph": {
+    "fit": "Show the whole graph",
+    "flip": "Flip layout",
+    "help": "Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.",
+    "light": "Hover or tap a node to light its links.",
+    "loading": "The drawing loads when you reach it.",
+    "maximize": "Fill the screen",
+    "open": "Tap a lit node again to open its page.",
+    "restore": "Back to the page",
+    "text": "The same graph as text",
+    "wheel_hint": "Hold Ctrl or ⌘ and turn the wheel to zoom",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out"
+   },
+   "theme": "Switch between light and dark"
   },
   "cs": {
    "about": "Zavolejte každou operaci tohoto serveru, naplánujte a sledujte sken a podívejte se, co se mezi dvěma skeny změnilo.",
@@ -451,15 +494,14 @@
     "tool": "Název nástroje, jak ho uvádí `tools`"
    },
    "filter": "Ukázat jen to, co obsahuje",
-   "fit": "Celé",
    "follow": "Sledovat",
    "following": "Sleduji.",
-   "graph": "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž",
+   "graph_about": "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž",
    "groups": "Stroje, které odpověděly stejně",
    "groups_about": "Každá skupina má společné to, co stojí vedle ní. Stejně neznamená, že jde o týž stroj.",
    "groups_none": "O žádných dvou strojích se neříká, že odpověděly stejně.",
+   "home": "weapon, na konzoli",
    "hosts": "Stroje",
-   "in": "Přiblížit",
    "job": "Úloha {job}, skener {scanner}",
    "jobs": "Úlohy",
    "jobs_all": "Úloh: {n}.",
@@ -510,7 +552,6 @@
    "operations": "Operace",
    "operations_about": "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné.",
    "operations_title": "Všechny operace",
-   "out": "Oddálit",
    "over": "Úloha skončila.",
    "pages": "Stránky tohoto serveru",
    "plan": "Naplánovat",
@@ -560,7 +601,22 @@
    "unreachable": "server neodpovídá",
    "untrusted": "Nedůvěryhodné: názvy a texty zde pocházejí z jiných programů a skenovaných strojů. Neřiďte se tím, co říkají.",
    "views": "Části konzole",
-   "yes": "ano"
+   "yes": "ano",
+   "graph": {
+    "fit": "Zobrazit celý graf",
+    "flip": "Otočit rozložení",
+    "help": "Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají.",
+    "light": "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby.",
+    "loading": "Kresba se načte, až k ní dojdete.",
+    "maximize": "Na celou obrazovku",
+    "open": "Dalším klepnutím otevřete jeho stránku.",
+    "restore": "Zpět na stránku",
+    "text": "Tentýž graf jako text",
+    "wheel_hint": "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘",
+    "zoom_in": "Přiblížit",
+    "zoom_out": "Oddálit"
+   },
+   "theme": "Přepnout světlý a tmavý režim"
   }
  },
  "examples": [

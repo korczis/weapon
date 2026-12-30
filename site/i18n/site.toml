@@ -33,16 +33,18 @@ search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipk
 close = { en = "Close", cs = "Zavřít okno" }
 from_commit = { en = "commit", cs = "revize" }
 breadcrumb = { en = "Breadcrumb", cs = "Drobečková navigace" }
-flip = { en = "Flip layout", cs = "Otočit rozložení" }
-maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
-restore = { en = "Back to the page", cs = "Zpět na stránku" }
-loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
-graph_help = { en = "Hover or tap a node to light its links, tap again to open it. Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby, dalším klepnutím ho otevřete. Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
-wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
-zoom_in = { en = "Zoom in", cs = "Přiblížit" }
-zoom_out = { en = "Zoom out", cs = "Oddálit" }
-fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
-graph_text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
+graph.flip = { en = "Flip layout", cs = "Otočit rozložení" }
+graph.maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
+graph.restore = { en = "Back to the page", cs = "Zpět na stránku" }
+graph.loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
+graph.light = { en = "Hover or tap a node to light its links.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby." }
+graph.open = { en = "Tap a lit node again to open its page.", cs = "Dalším klepnutím otevřete jeho stránku." }
+graph.help = { en = "Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
+graph.wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
+graph.zoom_in = { en = "Zoom in", cs = "Přiblížit" }
+graph.zoom_out = { en = "Zoom out", cs = "Oddálit" }
+graph.fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
+graph.text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
 built = { en = "Built from commit", cs = "Sestaveno z commitu" }
 data_api = { en = "The OpenAPI document of the HTTP server, with every route and its input.", cs = "Dokument OpenAPI serveru HTTP se všemi cestami a jejich vstupem." }
@@ -817,6 +819,7 @@ print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu"
 
 [labs.console]
 link = { en = "Console", cs = "Konzole" }
+home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
 title = { en = "Console", cs = "Konzole" }
 about = { en = "Ask every operation of this server, plan and follow a scan, and see what changed between two.", cs = "Zavolejte každou operaci tohoto serveru, naplánujte a sledujte sken a podívejte se, co se mezi dvěma skeny změnilo." }
@@ -919,11 +922,8 @@ groups_about = { en = "Each group shares what stands beside it. Alike does not m
 groups_none = { en = "No two hosts are told to answer alike.", cs = "O žádných dvou strojích se neříká, že odpověděly stejně." }
 hosts = { en = "Hosts", cs = "Stroje" }
 share = { en = "What they share", cs = "Co mají společné" }
-graph = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
+graph_about = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
 too_many = { en = "{n} cards would be too many to read in a drawing; the table has them all.", cs = "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny." }
-in = { en = "Closer", cs = "Přiblížit" }
-out = { en = "Further", cs = "Oddálit" }
-fit = { en = "Whole", cs = "Celé" }
 operations_about = { en = "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }

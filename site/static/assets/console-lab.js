@@ -94,8 +94,8 @@
     const [status, told] = answer(url.slice(1), JSON.parse(options.body));
     return new Response(JSON.stringify(told), { status });
   };
-  // `recorded` tells the console that no server stands behind it. The page keeps its own light or dark.
-  window.weaponLive = { ...live, recorded: true, connection, given: () => 'recording', theme: () => {} };
+  // `recorded` tells the console that no server stands behind it.
+  window.weaponLive = { ...live, recorded: true, connection, given: () => 'recording' };
 
   await live.load(root.dataset.console);
   root.querySelector('[data-local]').readOnly = true;

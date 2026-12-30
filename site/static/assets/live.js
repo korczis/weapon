@@ -60,9 +60,7 @@
     document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: fail }));
   });
 
-  /** A page of the server follows the light or dark of the system. */
-  const theme = () => document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
   const own = () => `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
 
-  window.weaponLive = { make, field, connection, given, load, theme, own };
+  window.weaponLive = { make, field, connection, given, load, own };
 })();

@@ -14,6 +14,9 @@ use serde_json::{json, Value};
 
 const SHELL: &str = include_str!("../assets/page.html");
 const DATA: &str = include_str!("../assets/editor-data.json");
+/// The name of the product and the switch of light and dark, as the site's own header has them.
+const BRAND: &str = include_str!("../../../site/templates/partials/brand.html");
+const THEME: &str = include_str!("../../../site/templates/partials/theme-button.html");
 
 pub(crate) struct Page {
     pub path: &'static str,
@@ -43,7 +46,17 @@ const CONSOLE: Page = Page {
 pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 10] = [
+const FILES: [(&str, &str, &str); 12] = [
+    (
+        "parts.js",
+        JS,
+        include_str!("../../../site/static/assets/parts.js"),
+    ),
+    (
+        "icon.svg",
+        "image/svg+xml",
+        include_str!("../../../site/static/assets/icon.svg"),
+    ),
     (
         "shared.js",
         JS,
@@ -108,6 +121,12 @@ fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
     let words = &data[page.words][lang];
     let own = json!({ "lang": lang, "words": words, "examples": data["examples"] });
     let html = SHELL
+        .replace("{brand}", BRAND.trim_end())
+        .replace("{theme_button}", THEME.trim_end())
+        .replace("{home}", &format!("{}?lang={lang}", CONSOLE.path))
+        .replace("{home_label}", &text("console", "home"))
+        .replace("{icon}", "/editor/icon.svg")
+        .replace("{theme}", &text("console", "theme"))
         .replace("{lang}", lang)
         .replace("{other}", other)
         .replace("{path}", page.path)
@@ -169,7 +188,14 @@ mod tests {
             assert_eq!(html.matches("aria-current").count(), 1);
             let shell = html.split("data-page-data>").next().unwrap();
             assert!(!shell.contains(['{', '}']), "{shell}");
-            assert!(!shell.contains("\"\"") && !shell.contains("></a>"));
+            // The logo stands beside the name it shows, so its own text is empty on purpose.
+            assert!(!shell.replace(" alt=\"\"", "").contains("\"\""), "{shell}");
+            for link in shell.split("<a ").skip(1) {
+                let mut parts = link.split("</a>").next().unwrap().split('<');
+                let said =
+                    parts.any(|part| part.split('>').nth(1).is_some_and(|text| !text.is_empty()));
+                assert!(said, "a link without a text: {link}");
+            }
             assert_eq!(data["lang"], lang);
         }
     }
@@ -276,7 +302,7 @@ mod tests {
         for (name, kind, _) in FILES {
             let answer = file(Path(name.into())).await;
             assert_eq!(answer.headers()[header::CONTENT_TYPE], kind);
-            assert!(text(answer).await.len() > 500, "{name}");
+            assert!(text(answer).await.len() > 200, "{name}");
         }
         let answer = file(Path("../app.rs".into())).await;
         assert_eq!(answer.status(), StatusCode::NOT_FOUND);

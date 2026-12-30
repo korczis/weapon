@@ -13,7 +13,7 @@
 (function () {
   'use strict';
 
-  const { field, connection, given, load, theme, own } = window.weaponLive;
+  const { field, connection, given, load, own } = window.weaponLive;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
@@ -942,24 +942,30 @@
     return { nodes, edges };
   }
 
+  /** What draws, brought once and only when something is to be drawn. */
+  let brought = null;
+  const library = () => {
+    brought ??= Promise.all(['elk.js', 'cytoscape.js', 'graph.js'].map((file) => load(`/editor/${file}`)));
+    return brought;
+  };
+
   /** The drawing stands beside the table, never in its place; too many cards say nothing. */
-  async function drawing(groups, out) {
+  function drawing(groups, out) {
     const drawn = projection(groups);
     if (drawn.nodes.length > DRAWN) {
       out.append(note(say(words.too_many, { n: number(drawn.nodes.length) }), 'crowded'));
       return;
     }
-    const box = make('div', { className: 'well min-w-0', tabIndex: 0, data: { graph: '' } });
-    box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', words.graph);
-    const acts = ['in', 'out', 'fit'].map((name) => {
-      const el = button(words[name], name);
-      el.onclick = () => window.weaponGraph.act(box, name);
-      return el;
-    });
-    out.append(make('figure', { className: 'grid min-w-0 content-start gap-3' }, box, row(...acts)));
-    if (!window.weaponGraph) for (const file of ['elk.js', 'cytoscape.js', 'graph.js']) await load(`/editor/${file}`);
-    await window.weaponGraph.render(window.ELK, window.cytoscape, box, drawn, {});
+    const id = fresh();
+    const box = make('div', { className: 'h-96 w-full touch-pan-y overflow-hidden rounded-base bg-neutral-primary', tabIndex: 0, data: { graph: '' } });
+    for (const [name, value] of Object.entries({ role: 'application', 'aria-label': words.graph_about, 'aria-describedby': id })) box.setAttribute(name, value);
+    const figure = make('figure', { className: 'panel p-4' },
+      make('div', { className: 'flex flex-wrap justify-end gap-2', data: { graphTools: '' } }),
+      make('div', { className: 'relative mt-3', data: { graphFrame: '' } }, box),
+      make('p', { id, className: 'mt-2 text-sm' }, `${words.graph.light} ${words.graph.help}`));
+    // It fills the screen, so the place beside the table is its parent's.
+    out.append(make('div', { className: 'min-w-0 self-start' }, figure));
+    window.weaponParts.graph().mount(figure, { box, data: drawn, words: words.graph, load: library });
   }
 
   function groups(all) {
@@ -1028,7 +1034,7 @@
         if (answer.groups.length) {
           if (answer.groups.some((group) => group.shared.some((one) => one.banner))) both.before(strangers());
           both.append(groups(answer.groups));
-          await drawing(answer.groups, both);
+          drawing(answer.groups, both);
         }
       } catch (e) {
         if (mine === turn) tell(said, 'error', e);
@@ -1142,7 +1148,6 @@
     refresh();
   });
   connect.onclick = dial;
-  theme();
   turn(VIEWS.includes(asked.get('view')) ? asked.get('view') : 'scan');
   dial();
 })();

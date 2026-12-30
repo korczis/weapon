@@ -656,6 +656,58 @@ async function switched(r, l) {
   }
 }
 
+/** A graph of the console is moved by the same controls as one of the site (site/static/assets/parts.js). */
+async function moves({ page, it, act }, w) {
+  const { zoom_out: out, zoom_in: near, fit, flip, maximize, restore } = w.graph;
+  const controls = page.locator('figure:has([data-graph]) button');
+  const box = () => it('graph').evaluate((el) => [el.clientWidth, el.clientHeight, el._dir, el._full]);
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    await until(async () => (await box())[0] < viewport.width && await act('fit').isEnabled(), 'drawn for this width');
+    const names = await controls.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') || one.textContent));
+    assert.deepEqual(names, [out, near, fit, flip, maximize], `the controls at ${viewport.width}`);
+    const small = await controls.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).filter((one) => one.height < 44 || one.width < 44).length);
+    assert.equal(small, 0, 'a control too small for a finger');
+    for (const name of ['in', 'out', 'fit']) await act(name).click();
+    const [, , was] = await box();
+    await controls.nth(3).click();
+    await until(async () => (await box())[2] !== was, 'the layout is flipped');
+    await controls.nth(4).click();
+    await until(async () => (await box())[3], 'it fills the screen');
+    const frame = await page.locator('figure:has([data-graph])').boundingBox();
+    assert.deepEqual([frame.x, frame.y, frame.width, frame.height], [0, 0, viewport.width, viewport.height]);
+    assert.equal(await controls.nth(4).textContent(), restore);
+    await page.keyboard.press('Escape');
+    await until(async () => !(await box())[3], 'the page is back');
+    assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
+  }
+  await page.setViewportSize(DESK);
+}
+
+/** The console and the editor carry the head of the site: the mark that leads home, and light or dark. */
+async function heads(r, l, { server }) {
+  const { page, it } = r;
+  const mark = page.locator('header a:has(img)');
+  const seen = [];
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    for (const name of ['console', 'editor']) {
+      await r.visitOwn(`${server.url}${name}?lang=${l.lang}`);
+      const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+      const was = await dark();
+      if (seen.length) assert.equal(was, seen.at(-1).dark, `${name} forgot what the reader chose`);
+      await it('theme-toggle').click();
+      assert.equal(await dark(), !was, `${name}: the switch does nothing`);
+      assert.equal(new URL(await mark.getAttribute('href'), page.url()).pathname, '/console');
+      assert.ok(await mark.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0), 'the mark has no picture');
+      for (const part of [mark, it('theme-toggle')]) assert.ok((await part.boundingBox()).height >= 44);
+      assert.ok(await overflow(page) <= 0, `${name} scrolls sideways`);
+      seen.push({ dark: !was, head: [await mark.evaluate((el) => el.outerHTML), await it('theme-toggle').evaluate((el) => el.outerHTML)] });
+    }
+  }
+  assert.equal(new Set(seen.map((one) => String(one.head))).size, 1, 'two pages, two heads');
+}
+
 /** Two jobs beside each other: what changed, and who answered alike. */
 async function compares(r, l, { scan, server }) {
   const { page, it, act, said } = r;
@@ -678,6 +730,7 @@ async function compares(r, l, { scan, server }) {
   await choose('after', after);
   const drawn = async () => {
     await act('compare').click();
+    await it('graph').scrollIntoViewIfNeeded(); // it is drawn when the reader comes near
     await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 6, null, { timeout: WAIT });
   };
   await drawn();
@@ -687,7 +740,7 @@ async function compares(r, l, { scan, server }) {
   assert.equal(await groups.count(), 2);
   assert.ok((await groups.first().textContent()).includes(SHOWN));
   assert.equal(await page.locator('[data-console] img, [data-console] b').count(), 0);
-  for (const name of ['in', 'out', 'fit']) await act(name).click();
+  await moves(r, w);
   assert.equal(await r.warnings(), 1, 'one warning above the groups');
   await accessible(page, `${l.lang} /console, compared`);
   await r.shot('compare', true, drawn);
@@ -701,6 +754,7 @@ async function compares(r, l, { scan, server }) {
   const [{ hosts, shared: [one] }] = real.groups;
   await told({ groups: [{ hosts, shared: [{ banner: { ...one.banner, service: 'x\u202Ey\u0007' } }] }] });
   await act('compare').click();
+  await it('graph').scrollIntoViewIfNeeded();
   const label = await (await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes('[role=\'surface\']').map((node) => node.data('label'))[0])).jsonValue();
   // On a plain screen the drawing is made finer than the screen: at 1 the labels lose their strokes.
   const fine = await page.evaluate(() => [...document.querySelectorAll('[data-graph] canvas')].map((one) => one.width / one.clientWidth));
@@ -1288,7 +1342,7 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, heads, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();

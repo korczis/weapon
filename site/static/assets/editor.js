@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const { make, field, connection, given, load, theme, own: server } = window.weaponLive;
+  const { make, field, connection, given, load, own: server } = window.weaponLive;
 
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';
@@ -288,7 +288,6 @@
   function begin() {
     const root = document.querySelector('[data-rhai-editor]');
     const own = root.dataset.own !== undefined;
-    if (own) theme();
     const { words, examples } = JSON.parse(document.querySelector('[data-page-data]').textContent);
     const url = own ? server() : '';
     const key = own ? given() : '';
