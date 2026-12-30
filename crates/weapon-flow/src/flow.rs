@@ -177,15 +177,15 @@ pub fn guard(
     audit.record("flow.left", caller, json!({ "job": flow.id }));
     let open: Vec<_> = open.0.into_values().collect();
     let until = limit + PATIENCE;
-    let mut ended = end_all(cfg, caller, &open, limit);
-    while ended.is_err() && Utc::now() < until {
+    let ended = loop {
+        let ended = end_all(cfg, caller, &open, limit);
+        // A keeper that is alive writes its end first.
+        let over = ended.is_ok() && flow.state() != Ok(State::Running);
+        if over || Utc::now() >= until {
+            break ended;
+        }
         thread::sleep(AGAIN);
-        ended = end_all(cfg, caller, &open, limit);
-    }
-    // One that is alive writes its end first.
-    while flow.state() == Ok(State::Running) && Utc::now() < until {
-        thread::sleep(PAUSE);
-    }
+    };
     if ended.is_ok() {
         flow.settle();
     }

@@ -223,8 +223,12 @@ pub(crate) fn end_left(engagement: &Path, group: Option<i64>) -> Result<bool, St
 
 /// The same file by another name is the same engagement.
 fn real(engagement: &Path) -> Result<PathBuf, String> {
-    let path = std::fs::canonicalize(engagement);
-    path.map_err(|e| format!("{}: {e}", engagement.display()))
+    of(engagement, std::fs::canonicalize(engagement))
+}
+
+/// What was asked of a file, or its name and why not.
+fn of<T>(file: &Path, asked: io::Result<T>) -> Result<T, String> {
+    asked.map_err(|e| format!("{}: {e}", file.display()))
 }
 
 fn by_path(engagement: &Path) -> String {
@@ -232,8 +236,7 @@ fn by_path(engagement: &Path) -> String {
 }
 
 fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
-    let file = std::fs::metadata(engagement);
-    let file = file.map_err(|e| format!("{}: {e}", engagement.display()))?;
+    let file = of(engagement, std::fs::metadata(engagement))?;
     let number = Sha256::digest(format!("{}:{}", file.dev(), file.ino()));
     hold_all(locks, &[by_path(engagement), format!("{number:x}")], whose)
 }

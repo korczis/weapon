@@ -742,7 +742,15 @@ fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
     for scanner in ["wide", "deep"] {
         assert_eq!(desk.jobs(scanner, 1)[0].state, "cancelled");
     }
+    // One whose scan came to its end by itself holds nobody back either, and is not asked for again.
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 2);
+    desk.wrote(&id, "\"began\"");
+    desk.kill(&id, true);
+    assert_eq!(desk.over(&id)["state"], "lost");
+    desk.set("wide", 1, vec![], "succeeded");
     let next = desk.scan(action()).unwrap();
+    assert!(desk.events(&id).with_file_name("settled").exists());
     desk.ask(&["stop", "look", &next]).unwrap();
     desk.over(&next);
 }
