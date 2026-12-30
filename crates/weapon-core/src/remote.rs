@@ -357,7 +357,7 @@ struct Looking<'a> {
 
 impl Caller for Looking<'_> {
     fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
-        // The scan is weapon's own, so it is looked for with introspect mode off as well.
+        // Whoever starts a scan needs introspect mode, so it is not asked for once more.
         let known = self.hub.judge(remote, tool, Ok(()))?;
         if known.0 == Effect::Read {
             return Ok(known);
