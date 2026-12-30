@@ -13,6 +13,7 @@ import * as ci from '../scripts/gates/ci-model.mjs';
 import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
+import * as proofs from '../scripts/gates/proofs.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -540,6 +541,32 @@ function altered(change) {
   change(root);
   return heard(() => ci.main(root));
 }
+
+test('proofs: every model shares cases with the code, or its reason is listed', async () => {
+  assert.equal((await heard(() => proofs.main(ROOT))).code, 0);
+  const put = (unasked, name) => ({
+    'tests/proof-cases.json': JSON.stringify({ about: 'x', unasked, [name]: [{ in: {}, out: 1 }] }),
+    'scripts/gates/proofs-baseline.json': JSON.stringify({ entries: [{ check: 'Weapon.holds', finding: 'no question of lean/Check.lean reaches it', reason: 'r', issue: 'i' }] }),
+    // The name alone, away from the file with the cases, is no test of them.
+    'crates/a/src/a.rs': 'include_str!("tests/proof-cases.json"); asked("score", x); all["depth"]',
+    'crates/a/src/b.rs': 'asked("covers", x)',
+  });
+  const root = folder(put(['Weapon.holds'], 'score'));
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  for (const [unasked, name, refused] of [
+    [['Weapon.holds'], 'score', null], [['Weapon.holds'], 'depth', null],
+    [['Weapon.holds', 'Weapon.covers'], 'score', /not listed: Weapon\.covers: no question of lean\/Check\.lean reaches it/],
+    [['Weapon.holds'], 'covers', /not listed: covers: no Rust test takes its cases from tests\/proof-cases\.json/],
+    [[], 'score', /no longer fails, take it out of scripts\/gates\/proofs-baseline\.json: Weapon\.holds/],
+  ]) {
+    write(root, put(unasked, name));
+    const { code, said } = await heard(() => proofs.main(root));
+    assert.equal(code, refused ? 1 : 0, said);
+    if (refused) assert.match(said, refused);
+  }
+});
 
 test('ci model: this repository agrees with itself', async () => {
   assert.equal((await heard(() => ci.main())).code, 0);

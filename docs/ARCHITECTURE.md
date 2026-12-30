@@ -112,11 +112,10 @@ Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the 
 (`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
 (`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
 a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
-cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are put to the models of `Basic`,
-`Correlation`, `Guard` and `Live` and to their Rust code, so a constant or a comparison that changes on
-one side fails. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md) runs the Rust
-code against plain sets of addresses. `Findings` and
-`Follow` have unit tests of the same facts, and nobody but a reader compares their models.
+cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of
+them, and put to their Rust code, so a constant or a comparison that changes on one side fails. A model
+that shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
+also runs the Rust code against plain sets of addresses. What no case touches is compared by a reader.
 
 ## From a sentence to its test
 

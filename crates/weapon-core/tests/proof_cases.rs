@@ -1,15 +1,190 @@
-//! The exec gate answers the cases that `lean/Check.lean` puts to its model.
+//! The code answers the cases that `lean/Check.lean` puts to the models: the exec gate, the scope of
+//! a scan, the scanner's plan, the difference of two scans, the reading of their records and the
+//! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
+use std::net::Ipv4Addr;
+use std::time::Instant;
+
+use serde_json::{json, Value};
+use weapon_core::capability::Danger;
+use weapon_core::config::ScanTools;
+use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
+use weapon_core::engagement::{Action, Engagement, Planned};
+use weapon_core::findings::{changes, read, Port, Seen, MOST_TIME};
+use weapon_core::jobs::{follow_from, Page};
+use weapon_core::reactor::Event;
+use weapon_core::remote::Caller;
 use weapon_core::Config;
+
+/// Put every case of one question to `answer`.
+fn asked(question: &str, answer: impl Fn(&Value) -> Value) {
+    let all = include_str!("../../../tests/proof-cases.json");
+    let all: Value = serde_json::from_str(all).unwrap();
+    for case in all[question].as_array().unwrap() {
+        assert_eq!(case["out"], answer(&case["in"]), "{question}: {case}");
+    }
+}
+
+fn number(case: &Value, name: &str) -> u64 {
+    case[name].as_u64().unwrap()
+}
+
+fn ranges(case: &Value, name: &str) -> Vec<Ipv4Range> {
+    let all: Vec<(u32, u32)> = serde_json::from_value(case[name].clone()).unwrap();
+    let range = |&(start, end): &(u32, u32)| Ipv4Range { start, end };
+    all.iter().map(range).collect()
+}
+
+fn texts(case: &Value, name: &str) -> Vec<String> {
+    let text = |r: &Ipv4Range| format!("{}-{}", Ipv4Addr::from(r.start), Ipv4Addr::from(r.end));
+    ranges(case, name).iter().map(text).collect()
+}
 
 #[test]
 fn the_exec_gate_answers_as_its_model() {
-    let all = include_str!("../../../tests/proof-cases.json");
-    let all: serde_json::Value = serde_json::from_str(all).unwrap();
-    for case in all["exec"].as_array().unwrap() {
+    asked("exec", |case| {
         let mut cfg = Config::default();
-        cfg.modes.exec = case["in"]["on"].as_bool().unwrap();
-        cfg.exec_token = case["in"]["token"].as_str().unwrap().into();
-        assert_eq!(case["out"], cfg.exec_allowed(), "{case}");
+        cfg.modes.exec = case["on"].as_bool().unwrap();
+        cfg.exec_token = case["token"].as_str().unwrap().into();
+        cfg.exec_allowed().into()
+    });
+}
+
+#[test]
+fn the_scope_gate_answers_as_its_model() {
+    asked("permits", |case| {
+        let token = ScopeToken {
+            ranges: ranges(case, "granted"),
+            rate_pps: 100,
+            deadline_s: 60,
+            expires_at_s: 1000,
+            nonce: "7".into(),
+        };
+        let request = Request {
+            ranges: ranges(case, "asked"),
+            rate_pps: number(case, "rate"),
+            deadline_s: number(case, "deadline"),
+            nonce: if case["same"] == true { "7" } else { "8" }.into(),
+        };
+        authorize(&token, &request, number(case, "now"))
+            .is_ok()
+            .into()
+    });
+}
+
+#[test]
+fn a_plan_is_compared_as_in_the_model() {
+    asked("covers", |case| {
+        let engagement: Engagement = serde_json::from_value(json!({
+            "reference": "r", "targets": texts(case, "scope"), "ports": "80", "rate": 1,
+            "seconds": 1, "expires": "2030-01-02T00:00:00Z",
+        }))
+        .unwrap();
+        let action = Action {
+            targets: texts(case, "scope"),
+            exclude: texts(case, "excluded"),
+            ports: "80".into(),
+            rate: 1,
+            seconds: 1,
+            offline: false,
+        };
+        let now = "2030-01-01T00:00:00Z".parse().unwrap();
+        let plan = Planned {
+            ranges: texts(case, "planned"),
+            ports: "80".into(),
+            rate: 1.0,
+            transmits: true,
+            fingerprint: "f".into(),
+        };
+        let permit = engagement.permit(action, now).unwrap();
+        permit.covers(&plan).is_ok().into()
+    });
+}
+
+#[test]
+fn two_scans_differ_as_in_the_model() {
+    asked("changes", |case| {
+        let seen = |name: &str| {
+            let ports: Vec<u16> = serde_json::from_value(case[name].clone()).unwrap();
+            let open = |port| Port {
+                ip: Ipv4Addr::LOCALHOST.into(),
+                port,
+                proto: "tcp".into(),
+            };
+            Seen {
+                open: ports.into_iter().map(open).collect(),
+                ..Seen::default()
+            }
+        };
+        let (opened, closed) = changes(&seen("before"), &seen("after"));
+        let ports = |all: Vec<Port>| all.iter().map(|p| p.port).collect::<Vec<_>>();
+        json!({ "opened": ports(opened), "closed": ports(closed) })
+    });
+}
+
+/// The scanner of a case, with the names of federation/masscan.toml.
+struct Scanner<'a>(&'a Value);
+
+impl Caller for Scanner<'_> {
+    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
+        Ok(Danger::Low)
     }
+
+    fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        self.check(remote, tool)?;
+        let of = |name: &str| number(self.0, name);
+        let Some(from) = args["offset"].as_u64() else {
+            return Ok(
+                json!({ "state": "succeeded", "created": 5, "records": of("count"),
+                "plan": { "ranges": [], "ports": "80", "transmits": true, "fingerprint": "f" } }),
+            );
+        };
+        let behind = of("job").min(from + of("page"));
+        let record = |n| json!({ "ip": Ipv4Addr::from(n as u32).to_string(), "port": 80, "proto": "tcp", "status": "open" });
+        let next = (behind < of("job")).then(|| behind + of("skew"));
+        let records: Vec<_> = (from..behind).map(record).collect();
+        Ok(json!({ "records": records, "next": next, "total": of("total") }))
+    }
+}
+
+#[test]
+fn records_are_read_as_in_the_model() {
+    let table = include_str!("../../../federation/masscan.toml");
+    let scan: ScanTools = toml::from_str(table).unwrap();
+    let at = scan.records.clone().unwrap();
+    asked("read", |case| {
+        let until = Instant::now() + MOST_TIME;
+        let seen = read(&mut Scanner(case), "masscan", &scan, &at, "j", until);
+        seen.ok().map(|seen| seen.open.len()).into()
+    });
+}
+
+#[test]
+fn a_job_is_followed_as_in_the_model() {
+    asked("follow", |case| {
+        let pages = case["pages"].as_array().unwrap();
+        let (mut taken, mut kept, mut cursor) = (0, Vec::new(), number(case, "cursor"));
+        // One page more than the reader takes: the last one is lost with the socket.
+        let mut sizes = pages.iter().map(|n| n.as_u64().unwrap()).chain([1]);
+        let mut read = |from: u64| {
+            let end = number(case, "log").min(from + sizes.next().unwrap());
+            let told = from..end.max(from);
+            Ok(Page {
+                cursor: told.end,
+                events: told
+                    .map(|n| Event::new("scan", "record", json!(n)))
+                    .collect(),
+                finished: false,
+            })
+        };
+        let mut tell = |events: Vec<Event>, _| {
+            taken += 1;
+            let whole = taken <= pages.len();
+            kept.extend(events.into_iter().filter(|_| whole).map(|e| e.data));
+            whole
+        };
+        let ended = follow_from("masscan", "j", &mut cursor, &mut read, &mut tell);
+        assert_eq!(ended, Ok(false));
+        json!({ "kept": kept, "cursor": cursor })
+    });
 }

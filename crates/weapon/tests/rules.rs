@@ -291,6 +291,7 @@ const JUDGE: &str = "
         node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
 --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
+        node scripts/gates/proofs.mjs
         node scripts/gates/existence.mjs
     - name: ";
 

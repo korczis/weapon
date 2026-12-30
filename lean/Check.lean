@@ -3,8 +3,11 @@
 
   * Every theorem of `Weapon` rests on Lean's own three axioms and nothing else. A `sorry`, an
     `axiom` of ours and `native_decide` all show here. The list it prints is `lean/theorems.txt`.
-  * The models answer the cases of `tests/proof-cases.json`. Rust tests put the same cases to the
-    code, so a constant or a comparison that changes on one side only fails on the other.
+  * The models answer the questions below, borders included. The answers are `tests/proof-cases.json`,
+    and Rust tests put the same cases to the code: a constant or a comparison that changes on one side
+    only fails on the other.
+  * A definition of the library that no question reaches is named there too, under `unasked`.
+    `scripts/gates/proofs.mjs` refuses one that is not agreed.
 -/
 import Lean
 import Weapon
@@ -45,42 +48,196 @@ def fired (g : Guard) (every count : Nat) : List Bool := Id.run do
     recent := step g 0 (i * every) recent
   return out
 
-/-- What the model answers to a case. -/
-def answer (model : String) (case : Json) : Except String Json := do
-  match model with
-  | "score" =>
-    let b := Correlation.base (← field Bool case "model")
-    return toJson (Correlation.score (← field Nat case "gap") b (← field Nat case "window"))
-  | "exec" =>
-    let modes := { defaultModes with exec := ← field Bool case "on" }
-    return toJson (execAllowed { modes, execToken := ← field String case "token" })
-  | "guard" =>
-    let g : Guard := ⟨0, ← field Nat case "limit", ← field Nat case "window"⟩
-    return toJson (fired g (← field Nat case "every") (← field Nat case "count"))
-  | "depth" =>
-    let g : Guard := ⟨← field Nat case "most", 1, 1⟩
-    return toJson (decide (admits g (← field Nat case "depth") 0 []))
-  | "door" =>
-    let own ← field Bool case "own"
-    let loopback ← field Bool case "loopback"
-    let origin := (field String case "origin").toOption
-    let listed ← field (List String) case "listed"
-    let host ← field String case "host"
-    return toJson (welcome (fun _ _ => own) (fun _ => loopback) listed ⟨origin, host⟩)
-  | other => throw s!"no model answers `{other}`"
+/-- One question to a model: the cases it gets, and how it answers one. -/
+structure Question where
+  name : String
+  cases : List Json
+  answer : Json → Except String Json
 
-def cases (text : String) : Except String Nat := do
-  let all ← (← Json.parse text).getObj?
-  let mut asked := 0
-  for (model, list) in all.toList do
-    if model == "about" then continue
-    for case in (← list.getArr?) do
-      let told ← answer model (← case.getObjVal? "in")
-      let wanted ← case.getObjVal? "out"
-      unless told == wanted do
-        throw s!"{model}: the model answers {told.compress} to {case.compress}"
-      asked := asked + 1
-  return asked
+def most64 : Nat := 2 ^ 64 - 1
+def most32 : Nat := 2 ^ 32 - 1
+
+abbrev Ranges := List (Nat × Nat)
+
+def ranges (case : Json) (name : String) : Except String Ranges := do
+  let all ← field (List (List Nat)) case name
+  all.mapM fun
+    | [low, high] => .ok (low, high)
+    | other => .error s!"no range: {other}"
+
+def pairs (all : Ranges) : Json := toJson (all.map fun r => [r.1, r.2])
+
+/-- A request against a grant of 100 packets a second for 60 seconds that ends at 1000. -/
+def request (granted asked : Ranges) (rate deadline now : Nat) (same : Bool) : Json :=
+  json% { "granted": $(pairs granted), "asked": $(pairs asked), "rate": $(rate),
+    "deadline": $(deadline), "now": $(now), "same": $(same) }
+
+instance (scope excluded planned : List Weapon.Range) : Decidable (covers scope excluded planned) := by
+  unfold covers meets; infer_instance
+
+instance (before after : List Nat) (p : Nat) :
+    Decidable (Findings.opened (· ∈ before) (· ∈ after) p) := by
+  unfold Findings.opened; infer_instance
+
+instance (before after : List Nat) (p : Nat) :
+    Decidable (Findings.closed (· ∈ before) (· ∈ after) p) := by
+  unfold Findings.closed; infer_instance
+
+/-- A scanner with `job` records that tells `page` at a time, calls the total `total` and puts the
+next page `skew` too far. -/
+def scanner (job page total skew : Nat) (at_ : Nat) : Findings.Page Nat :=
+  let records := ((List.range job).drop at_).take page
+  let behind := at_ + records.length
+  ⟨records, if behind < job then some (behind + skew) else none, total⟩
+
+/-- Every question. A border stands beside what lies on either side of it. -/
+def questions : List Question := [
+  { name := "score"
+    cases := [0, 1, 100, 299, 300, 301, most64 - 1000].flatMap fun gap =>
+      [0, 1, 300, most64].flatMap fun window => [true, false].map fun model =>
+        json% { "gap": $(gap), "window": $(window), "model": $(model) }
+    answer := fun case => do
+      let b := Correlation.base (← field Bool case "model")
+      return toJson (Correlation.score (← field Nat case "gap") b (← field Nat case "window")) },
+  { name := "exec"
+    cases := [true, false].flatMap fun on => ["", " ", "secret"].map fun token =>
+      json% { "on": $(on), "token": $(token) }
+    answer := fun case => do
+      let modes := { defaultModes with exec := ← field Bool case "on" }
+      return toJson (execAllowed { modes, execToken := ← field String case "token" }) },
+  { name := "guard"
+    cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
+      [0, 4, 5, 6].map fun every =>
+        json% { "limit": $(limit), "window": $(window), "every": $(every), "count": 7 }
+    answer := fun case => do
+      let g : Guard := ⟨0, ← field Nat case "limit", ← field Nat case "window"⟩
+      return toJson (fired g (← field Nat case "every") (← field Nat case "count")) },
+  { name := "depth"
+    cases := [0, 4, most32].flatMap fun most => [0, 1, 4, 5, most32].map fun depth =>
+      json% { "most": $(most), "depth": $(depth) }
+    answer := fun case => do
+      let g : Guard := ⟨← field Nat case "most", 1, 1⟩
+      return toJson (decide (admits g (← field Nat case "depth") 0 [])) },
+  { name := "door"
+    cases := [
+        ("", "x", false, false),
+        ("http://127.0.0.1:8787", "127.0.0.1:8787", true, true),
+        ("https://127.0.0.1:8787", "127.0.0.1:8787", true, false),
+        ("http://127.0.0.1:9999", "127.0.0.1:8787", true, false),
+        ("https://a.example", "127.0.0.1:8787", true, false),
+        ("https://b.example", "127.0.0.1:8787", true, false),
+        ("null", "127.0.0.1:8787", true, false),
+        ("http://evil.example:8787", "evil.example:8787", false, true)
+      ].flatMap fun (origin, host, loopback, own) =>
+        [[], ["https://a.example"]].map fun (listed : List String) =>
+          let page := if origin.isEmpty then Json.null else toJson origin
+          json% { "origin": $(page), "host": $(host), "loopback": $(loopback), "own": $(own),
+            "listed": $(listed) }
+    answer := fun case => do
+      let own ← field Bool case "own"
+      let loopback ← field Bool case "loopback"
+      let origin := (field String case "origin").toOption
+      let listed ← field (List String) case "listed"
+      let host ← field String case "host"
+      return toJson (welcome (fun _ _ => own) (fun _ => loopback) listed ⟨origin, host⟩) },
+  { name := "permits"
+    cases :=
+      let one := [(10, 20)]
+      let scopes : List (Ranges × Ranges) := [
+        (one, one), (one, [(9, 20)]), (one, [(10, 21)]), (one, [(15, 15)]), (one, []), ([], one),
+        ([], []), (one, [(12, 13), (40, 41)]), ([(10, 20), (30, 40)], [(12, 13), (30, 40)]),
+        ([(10, 20), (30, 40)], [(20, 30)]), ([(0, most32)], [(0, most32)]),
+        ([(0, most32 - 1)], [(most32, most32)])]
+      scopes.map (fun (granted, asked) => request granted asked 100 60 0 true)
+        ++ [0, 99, 101, most64].map (request one one · 60 0 true)
+        ++ [0, 59, 61, most64].map (request one one 100 · 0 true)
+        ++ [999, 1000, 1001, most64].map (request one one 100 60 · true)
+        ++ [request one one 100 60 0 false]
+    answer := fun case => do
+      let token : Token := ⟨← ranges case "granted", 100, 60, 1000, 7⟩
+      let nonce := if ← field Bool case "same" then 7 else 8
+      let asked : Request :=
+        ⟨← ranges case "asked", ← field Nat case "rate", ← field Nat case "deadline", nonce⟩
+      return toJson (decide (permits token asked (← field Nat case "now"))) },
+  { name := "covers"
+    cases := ([
+        ([(10, 20)], [], [(10, 20)]), ([(10, 20)], [], []), ([(10, 20)], [], [(9, 20)]),
+        ([(10, 20)], [], [(10, 21)]), ([(10, 20)], [(15, 16)], [(10, 14), (17, 20)]),
+        ([(10, 20)], [(15, 16)], [(10, 15)]), ([(10, 20)], [(15, 16)], [(16, 20)]),
+        ([(10, 20)], [(12, 12)], [(11, 13)]), ([(10, 20)], [(0, 9), (21, 30)], [(10, 20)]),
+        ([(10, 20), (30, 40)], [], [(11, 12), (30, 40)]), ([(10, 20), (30, 40)], [], [(20, 30)]),
+        ([(0, most32)], [], [(0, most32)]), ([(0, most32)], [(most32, most32)], [(0, most32)])
+      ] : List (Ranges × Ranges × Ranges)).map fun (scope, excluded, planned) =>
+        json% { "scope": $(pairs scope), "excluded": $(pairs excluded), "planned": $(pairs planned) }
+    answer := fun case => do
+      let (scope, excluded) := (← ranges case "scope", ← ranges case "excluded")
+      return toJson (decide (covers scope excluded (← ranges case "planned"))) },
+  { name := "changes"
+    cases :=
+      let scans : List (List Nat) := [[], [1], [1, 2], [2, 3], [0, 65535]]
+      scans.flatMap fun before => scans.map fun after =>
+        json% { "before": $(before), "after": $(after) }
+    answer := fun case => do
+      let (before, after) := (← field (List Nat) case "before", ← field (List Nat) case "after")
+      let ports := [0, 1, 2, 3, 65535]
+      let opened := ports.filter fun p => decide (Findings.opened (· ∈ before) (· ∈ after) p)
+      let closed := ports.filter fun p => decide (Findings.closed (· ∈ before) (· ∈ after) p)
+      return json% { "opened": $(opened), "closed": $(closed) } },
+  { name := "read"
+    cases := [
+        -- the job's records, those of a page, what the job and the page call the total, the skew
+        (0, 5, 0, 0, 0), (1, 5, 1, 1, 0), (5, 5, 5, 5, 0), (6, 5, 6, 6, 0), (10, 5, 10, 10, 0),
+        (6, 5, 7, 6, 0), (6, 5, 5, 6, 0), (6, 5, 6, 7, 0), (6, 5, 6, 5, 0), (6, 5, 6, 6, 1),
+        (6, 0, 6, 6, 0), (1000, 1, 1000, 1000, 0), (1001, 1, 1001, 1001, 0)
+      ].map fun (job, page, count, total, skew) =>
+        json% { "job": $(job), "page": $(page), "count": $(count), "total": $(total),
+          "skew": $(skew), "pages": 1000 }
+    answer := fun case => do
+      let ask := scanner (← field Nat case "job") (← field Nat case "page")
+        (← field Nat case "total") (← field Nat case "skew")
+      let got := Findings.read ask (← field Nat case "count") (← field Nat case "pages") []
+      return toJson (got.map (·.length)) },
+  { name := "follow"
+    cases := [0, 1, 5].flatMap fun log => [0, 2].flatMap fun cursor =>
+      ([[], [0], [1], [2, 2], [2, 0, 2, 2], [5], [9]] : List (List Nat)).map fun pages =>
+        json% { "log": $(log), "cursor": $(cursor), "pages": $(pages) }
+    answer := fun case => do
+      let log := List.range (← field Nat case "log")
+      let (kept, cursor) := Follow.follow log (← field Nat case "cursor") (← field (List Nat) case "pages")
+      return json% { "kept": $(kept), "cursor": $(cursor) } }]
+
+/-- What a definition is made of, through the library and this file, and no further. -/
+partial def reach (env : Environment) (seen : NameSet) (name : Name) : NameSet :=
+  if seen.contains name || !(ours env name || (env.getModuleIdxFor? name).isNone) then seen
+  else match env.find? name with
+    | some info => info.getUsedConstantsAsSet.toList.foldl (reach env) (seen.insert name)
+    | none => seen
+
+/-- Whether Lean made it for a structure or for `deriving`, or it is an instance. -/
+def made (env : Environment) (name : Name) : Bool :=
+  isAuxRecursor env name || (name matches .str _ "noConfusion") || env.isProjectionFn name
+    || Meta.isInstanceCore env name || Meta.isInstanceCore env name.getPrefix
+
+/-- The definitions of the library that no question reaches. -/
+def unasked : CoreM (List String) := do
+  let env ← getEnv
+  let asked := reach env {} ``questions
+  let mut out := []
+  for (name, info) in env.constants.map₁.toList do
+    let stated := match info with
+      | .defnInfo _ => !made env name
+      | _ => false
+    if ours env name && stated && (← findDeclarationRanges? name).isSome && !asked.contains name then
+      out := name.toString :: out
+  return out.mergeSort (· ≤ ·)
+
+/-- The answers of one question, a case to a line. -/
+def answers (q : Question) : Except String String := do
+  let told ← q.cases.mapM fun case => return (case, ← q.answer case)
+  if (told.map (·.2.compress)).eraseDups.length < 2 then
+    throw s!"{q.name}: every case has the same answer"
+  let lines := told.map fun (case, out) => "    " ++ (json% { "in": $(case), "out": $(out) }).compress
+  return s!"  {(toJson q.name).compress}: [\n{",\n".intercalate lines}\n  ]"
 
 #eval show CoreM Unit from do
   let mut bad := []
@@ -89,7 +246,11 @@ def cases (text : String) : Except String Nat := do
     unless axs.all [``propext, ``Classical.choice, ``Quot.sound].contains do
       bad := name :: bad
   unless bad.isEmpty do throwError "not proven from Lean's own axioms: {bad}"
-  let path := (← IO.getEnv "WEAPON_CASES").getD "../tests/proof-cases.json"
-  match cases (← IO.FS.readFile path) with
-  | .ok asked => if asked < 20 then throwError "only {asked} cases"
+  let about := "Written by scripts/lean.sh --write: what the models of lean/Weapon answer to the \
+    questions of lean/Check.lean. Rust tests put the same cases to the code."
+  let head := [s!"  \"about\": {(toJson about).compress}", s!"  \"unasked\": {(toJson (← unasked)).compress}"]
+  match questions.mapM answers with
   | .error why => throwError why
+  | .ok all =>
+    let some path ← IO.getEnv "WEAPON_CASES" | throwError "WEAPON_CASES names the file to write"
+    IO.FS.writeFile path s!"\{\n{",\n".intercalate (head ++ all)}\n}\n"

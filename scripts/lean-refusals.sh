@@ -39,4 +39,10 @@ echo 'theorem planted : 1 = 1 := rfl' >> "$copy/lean/Weapon/Basic.lean"
 refused "a theorem that the list lacks" "theorems.txt is not what"
 fresh
 sed 's/def cap : Nat := 25/def cap : Nat := 60/' lean/Weapon/Correlation.lean > "$copy/lean/Weapon/Correlation.lean"
-refused "a cap changed in the model alone" "the model answers"
+refused "a cap changed in the model alone" "proof-cases.json is not what the models answer"
+fresh
+echo 'def Weapon.planted : Nat := 1' >> "$copy/lean/Weapon/Basic.lean"
+refused "a model that no question reaches" "proof-cases.json is not what the models answer"
+fresh
+sed 's/\[true, false\].flatMap fun on/[false].flatMap fun on/' lean/Check.lean > "$copy/lean/Check.lean"
+refused "a question that every case answers alike" "exec: every case has the same answer"

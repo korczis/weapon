@@ -35,7 +35,7 @@ gates:
   - id: lean
     job: lean
     runs: bash scripts/lean.sh && bash scripts/lean-refusals.sh
-    summary: the Lean proofs build and rest on Lean's own axioms, the models answer the shared cases, and a gap is refused
+    summary: the Lean proofs build and rest on Lean's own axioms, the shared cases are what the models answer, and a gap is refused
   - id: experiments
     job: experiments
     runs: bash scripts/experiments.sh
@@ -52,6 +52,10 @@ gates:
     job: site
     runs: node scripts/gates/ci-model.mjs
     summary: this file names what CI and the hooks run, finish asks for the publication, and no gate can be skipped or ignored
+  - id: proofs
+    job: site
+    runs: node scripts/gates/proofs.mjs
+    summary: every model in Lean shares cases with the Rust code, but for a list that only shrinks
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs
