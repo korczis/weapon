@@ -15,7 +15,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::audit::Audit;
+use crate::audit::{After, Audit};
 use crate::capability::Danger;
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
@@ -585,8 +585,7 @@ impl Hub {
                 .unwrap_or_else(|e| format!("it may still be running, its key is {key}: {e}"));
             let detail = json!({ "remote": remote, "job": id, "why": why, "end": end,
                 "engagement": self.engagement });
-            self.audit
-                .record("remote.emit.differs", &self.caller, detail);
+            self.audit.after(After::ScanDiffers, &self.caller, detail);
             faults.push(format!("{why}; {end}"));
         }
         if let Some(id) = goes_on.filter(|_| !faults.is_empty()) {
@@ -599,8 +598,7 @@ impl Hub {
         let (id, job) = jobs.remove(0);
         let detail = json!({ "remote": remote, "job": id, "key": key,
             "engagement": self.engagement });
-        self.audit
-            .record("remote.emit.started", &self.caller, detail);
+        self.audit.after(After::ScanStarted, &self.caller, detail);
         Ok(job)
     }
 
@@ -647,7 +645,7 @@ impl Hub {
                 let names: Vec<&Value> = jobs.iter().map(|(id, _)| id).collect();
                 let detail = json!({ "remote": remote, "jobs": names, "why": why,
                     "engagement": self.engagement });
-                self.audit.record("remote.emit.found", &self.caller, detail);
+                self.audit.after(After::ScanFound, &self.caller, detail);
                 return Ok(jobs);
             }
             Some((_, Ok(_))) if looks == 1 => "the scanner lists no such job".into(),
@@ -657,7 +655,7 @@ impl Hub {
         };
         let detail = json!({ "remote": remote, "key": key, "why": why, "end": nothing,
             "engagement": self.engagement });
-        self.audit.record("remote.emit.lost", &self.caller, detail);
+        self.audit.after(After::ScanLost, &self.caller, detail);
         Err(format!("{why}; {nothing}; its key is {key}"))
     }
 

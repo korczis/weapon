@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+use weapon_core::audit::After;
 use weapon_core::config::Config;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::FUNCTIONS;
@@ -640,6 +641,10 @@ fn topics_are_whole(known: &Known) -> Vec<String> {
         ("command-line", known.commands.keys().cloned().collect()),
         ("http-openapi", keys(&api["paths"])),
         ("mcp-server", words(&api["x-mcp-tools"])),
+        (
+            "audit-log",
+            After::ALL.iter().map(|a| a.action().into()).collect(),
+        ),
         (
             "rhai-editor",
             words(&api["paths"]["/live"]["get"]["x-requests"]),
