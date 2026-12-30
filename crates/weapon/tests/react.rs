@@ -17,7 +17,7 @@ fn answer(asked: &Value) -> Value {
             "serverInfo": { "name": "recording", "version": "1" } }),
         "tools/list" => json!({ "tools": [{ "name": "masscan_jobs_events", "annotations": read,
             "inputSchema": { "type": "object" } }] }),
-        "tools/call" => json!({ "structuredContent": { "cursor": 1, "finished": true,
+        "tools/call" => json!({ "structuredContent": { "cursor": 1, "missed": 0, "finished": true,
             "events": [{ "type": "record", "data": { "ip": "192.0.2.7", "port": 443 } }] },
             "content": [] }),
         _ => Value::Null,

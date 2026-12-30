@@ -223,12 +223,12 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
 fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
-    let tell = |events: Vec<Event>, _| {
+    let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
+    let mut tell = |events: Vec<Event>, _| {
         let mut out = std::io::stdout().lock();
         events.iter().all(|e| writeln!(out, "{}", json!(e)).is_ok())
     };
-    let told = jobs::follow_from(remote, job, &mut after, read, tell);
+    let told = jobs::follow_from(remote, job, &mut after, &mut read, &mut tell);
     let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
     let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
     if whole {
@@ -251,27 +251,28 @@ fn react(
     let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
     let started = Instant::now();
     let Some(job) = job else {
+        eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
-        loop {
-            let step = watch.step(&mut *hub.borrow_mut());
-            let step = step.map_err(anyhow::Error::msg)?;
-            for event in step.events {
-                let firings = reactor.dispatch(event, started.elapsed().as_millis() as u64);
-                watch.caused(&firings);
-                for firing in firings {
-                    println!("{}", json!(firing));
-                }
-            }
-            std::thread::sleep(step.pause);
-        }
+        let mut tell = |firing| println!("{}", json!(firing));
+        let mut rest = |pause| {
+            std::thread::sleep(pause);
+            true
+        };
+        let done = watch.react(&*hub, &mut reactor, &mut tell, &mut rest);
+        return done.map_err(anyhow::Error::msg);
     };
-    let read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
-    jobs::follow(remote, job, read, |event| {
+    let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
+    jobs::follow(remote, job, &mut read, &mut |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
             println!("{}", json!(firing));
         }
     })
     .map_err(anyhow::Error::msg)
+}
+
+/// A script, or an error that names it.
+fn script(file: &std::path::Path) -> anyhow::Result<String> {
+    std::fs::read_to_string(file).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))
 }
 
 /// `Value` also converts from any text, so clap has to be told to parse it.
@@ -301,6 +302,18 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = load_config(&cli)?;
+    // What writes nothing to the log needs no safe place for it. A refusal is written.
+    let silent = match &cli.command {
+        Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
+        Command::Openapi | Command::Rhai { check: true, .. } => true,
+        Command::Arsenal {
+            what: Arsenal::Tools,
+        } => true,
+        _ => false,
+    };
+    if !silent {
+        cfg.log_stays().map_err(anyhow::Error::msg)?;
+    }
     if let Command::Discover | Command::List { .. } = &cli.command {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
@@ -318,6 +331,16 @@ async fn main() -> anyhow::Result<()> {
     if let Some((asked, detail)) = runs {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", detail, why);
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
+    }
+
+    match (cfg.has_root(), &cli.command) {
+        (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
+            anyhow::bail!(why)
+        }
+        (Err(why), Command::Rhai { check: false, .. } | Command::Serve | Command::Mcp) => {
+            tracing::warn!("{why}")
+        }
+        _ => {}
     }
 
     match cli.command {
@@ -365,7 +388,7 @@ async fn main() -> anyhow::Result<()> {
             }
         }
         Command::Rhai { file, check } => {
-            let script = std::fs::read_to_string(&file)?;
+            let script = script(&file)?;
             if check {
                 let fault = rhai_engine::check(&script);
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
@@ -440,7 +463,7 @@ async fn main() -> anyhow::Result<()> {
             remote,
             live,
         } => {
-            let script = std::fs::read_to_string(&script)?;
+            let script = self::script(&script)?;
             let remote = match &remote {
                 Some(named) => named,
                 None => cfg.only_scanner().map_err(anyhow::Error::msg)?,
@@ -474,7 +497,10 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         Command::Serve => {
-            let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
+            let listener = tokio::net::TcpListener::bind(&cfg.bind).await;
+            let listener = listener.map_err(|e| {
+                anyhow::anyhow!("{}: {e}; WEAPON_BIND names another address", cfg.bind)
+            })?;
             http::serve_on(cfg, listener, std::future::pending::<()>()).await?;
         }
         Command::Mcp => {

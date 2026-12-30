@@ -10,6 +10,7 @@ use std::io::Write;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -24,7 +25,7 @@ use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
-use common::{start, Neighbour};
+use common::{cutting, start, Cut, Neighbour};
 
 /// How weapon asks masscan: the table a user copies.
 fn tools() -> ScanTools {
@@ -108,8 +109,8 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     let id = job["id"].as_str().unwrap().to_string();
     let mut events = Vec::new();
     let table = tools().events.unwrap();
-    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
-    jobs::follow("masscan", &id, read, |e| events.push(e)).unwrap();
+    let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
+    jobs::follow("masscan", &id, &mut read, &mut |e| events.push(e)).unwrap();
     assert!(!events.is_empty());
     let end = hub
         .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
@@ -117,6 +118,58 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     assert_eq!(end["state"], "succeeded", "{end}");
     assert_eq!(end["progress"]["sent"], 36, "12 addresses, 3 ports: {end}");
     assert_eq!(server.audit().matches("remote.emit").count(), 1);
+}
+
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn a_scan_whose_answer_is_lost_is_found_and_never_started_twice() {
+    for cut in [Cut::After, Cut::Before] {
+        let (mut server, mut direct) = masscan();
+        let own = server.url.clone();
+        // The name of the start tool stands in the call that is lost, and in no other request.
+        let (url, lost) = cutting(&own, "\"name\":\"masscan_scan_start\"", cut);
+        server.url = url;
+        let mut hub = server.hub(RemoteMcp {
+            name: "masscan".into(),
+            allow: vec!["masscan_scan_start".into()],
+            scan: Some(tools()),
+            ..RemoteMcp::default()
+        });
+        let asked = action("192.0.2.0/28");
+        let permit = engagement().permit(asked, Utc::now()).unwrap();
+        let key = permit.key().to_string();
+        let out = hub.scan("masscan", permit);
+        assert_eq!(lost.load(Ordering::SeqCst), 1, "a start is sent once");
+        let list = direct.call("masscan", "masscan_jobs_list", &json!({}));
+        let jobs = list.unwrap()["jobs"].as_array().unwrap().clone();
+        assert_eq!(server.audit().matches("\"remote.emit\"").count(), 1);
+        if cut == Cut::Before {
+            let why = out.unwrap_err();
+            assert!(
+                why.contains("no such job yet") && why.contains(&key),
+                "{why}"
+            );
+            assert!(jobs.is_empty(), "{jobs:?}");
+            continue;
+        }
+        let job = out.unwrap();
+        assert_eq!((jobs.len(), &jobs[0]["id"]), (1, &job["id"]));
+        assert_eq!(
+            (&job["label"], &job["plan"]["transmits"]),
+            (&json!(key), &json!(false))
+        );
+        assert!(server.audit().contains("remote.emit.found"));
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            let asked = json!({ "job": job["id"] });
+            let now = direct.call("masscan", "masscan_jobs_get", &asked).unwrap();
+            if now["state"] == "succeeded" {
+                break;
+            }
+            assert!(Instant::now() < end, "{now}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
 }
 
 #[test]
@@ -131,8 +184,8 @@ fn a_watch_follows_a_scan_that_starts_later_and_not_the_one_before() {
     };
     let table = tools().events.unwrap();
     let before = scan(&mut hub);
-    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
-    jobs::follow("masscan", &before, read, |_| ()).unwrap();
+    let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
+    jobs::follow("masscan", &before, &mut read, &mut |_| ()).unwrap();
 
     let cfg = Config {
         federation: vec![RemoteMcp {
@@ -392,11 +445,17 @@ fn the_recorded_runs_are_what_happens() {
                 run["plan"] = json!({ "ranges": job["plan"]["ranges"], "ports": job["plan"]["ports"],
                     "probes": job["plan"]["probes"] });
                 let table = tools().events.unwrap();
-                let read = |cursor| {
+                let mut read = |cursor| {
                     let id = job["id"].as_str().unwrap();
                     jobs::page(&mut hub, "masscan", &table, id, cursor)
                 };
-                jobs::follow("masscan", job["id"].as_str().unwrap(), read, |_| ()).unwrap();
+                jobs::follow(
+                    "masscan",
+                    job["id"].as_str().unwrap(),
+                    &mut read,
+                    &mut |_| (),
+                )
+                .unwrap();
                 let end = hub
                     .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
                     .unwrap();
@@ -934,10 +993,21 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         5,
         "{fired}"
     );
+    // Without a job it watches for one that starts later.
+    let mut watch = Weapon::command(&weapon.config);
+    watch.arg("react").arg(&script);
+    let mut watch = watch.stdout(Stdio::piped()).spawn().unwrap();
+    let lines = std::io::BufReader::new(watch.stdout.take().unwrap());
+    std::thread::sleep(Duration::from_secs(2));
+    let later = scan("443");
+    let fired = std::io::BufRead::lines(lines).next().unwrap().unwrap();
+    assert!(fired.contains(&later), "{fired}");
+    watch.kill().unwrap();
+    watch.wait().unwrap();
     // The example of the editor follows the newest job as well.
     let example = include_str!("../../../examples/pipelines/follow-scan.rhai");
     let told = weapon.http("rhai", &json!({ "script": example })).unwrap();
-    assert_eq!(told["result"], end["records"].to_string(), "{told}");
+    assert_eq!(told["result"], "5", "{told}");
 
     // A server that dies ends the follow with an error. Started again, it no longer has the events
     // and would call the job finished; the job itself says that it was cut short.

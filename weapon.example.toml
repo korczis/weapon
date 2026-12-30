@@ -1,6 +1,7 @@
 # weapon configuration — copy to weapon.toml and adjust.
 # weapon reads it when you name it: --config weapon.toml, or WEAPON_CONFIG. Some values can be
-# overridden by an environment variable; each says which.
+# overridden by an environment variable; each says which. A relative path starts at the folder of
+# this file (not of a link to it), wherever weapon is started; `modules_dir` and `rhai_dir` start at `root`.
 
 # The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"
@@ -14,7 +15,8 @@ bind = "127.0.0.1:8787"
 # Maximum directory depth for discovery. Override: WEAPON_MAX_DEPTH
 max_depth = 4
 
-# Append-only audit log for every invocation and exec.
+# Append-only audit log for every invocation and exec. weapon does not write through a link that lies
+# in `root` or beside this file: when a folder on the way is a link, give the real path.
 audit_log = ".weapon/audit.jsonl"
 
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
@@ -89,6 +91,7 @@ rate = "rate"
 seconds = "deadline-seconds"
 offline = "offline"
 key = "idempotency-key"
+label = "label"
 
 [federation.scan.answer]
 ranges = "/ranges"
@@ -135,6 +138,7 @@ jobs = "/jobs"
 next = "/next"
 id = "/id"
 state = "/state"
+label = "/label"
 open = ["queued", "running"]
 page = 500
 
@@ -160,6 +164,7 @@ banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
 steady = ["X509"]
+presence = ["arp", "icmp"]
 page = 500
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
