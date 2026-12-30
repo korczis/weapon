@@ -272,7 +272,7 @@ permits(t, r, now) ≜ now < t.expiresAt ∧ r.nonce = t.nonce ∧ r.ranges ≠ 
                      (∀ range ∈ r.ranges, ∃ g ∈ t.ranges, range ⊆ g)
 ```
 
-i.e. a scan is permitted only within the scope of the operator's engagement file, under its
+i.e. a scan asked of weapon is permitted only within the scope of the operator's engagement file, under its
 packet-rate and deadline budget, unexpired, and bound to this request by a nonce.
 Lean 4 proves:
 

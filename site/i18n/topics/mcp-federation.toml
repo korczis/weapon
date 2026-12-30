@@ -91,12 +91,12 @@ title = { en = "A console in your browser", cs = "Konzole v prohlížeči" }
 en = '''
 `weapon serve` carries a page for all of this. It plans a scan, follows it live, stops it and compares two, and it talks only to that server. [Its own page](topic:scan-console) explains it and lets you try it on a recorded scan.
 
-Every operation of weapon has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason.
+Under *Operations with joined programs* each operation that needs a joined program has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason. The other operations of weapon are on its page `/swagger`, which the console links.
 '''
 cs = '''
 Na tohle všechno má `weapon serve` stránku. Sken naplánuje, živě sleduje, zastaví a dva porovná a mluví jen s tímto serverem. Vysvětluje ji [samostatný výklad](topic:scan-console), kde si ji vyzkoušíte na zaznamenaném skenu.
 
-Každá operace weaponu tam má formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod.
+V oddílu *Operace s připojenými programy* tam má každá operace, která připojený program potřebuje, formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod. Zbylé operace weaponu najdete na jeho stránce `/swagger`, na kterou konzole odkazuje.
 '''
 [[sections]]
 id = "client"

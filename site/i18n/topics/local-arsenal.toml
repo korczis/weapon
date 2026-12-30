@@ -3,10 +3,10 @@ title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: prog
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
 [abstract]
 en = '''
-Much of a tester’s work is done by programs that are already installed. `weapon arsenal` starts them one at a time, judges each run before it begins and reports what the program finds while it is still running. Programs that only ask public sources run freely. Those that send packets to the target run only inside the engagement, the same file that governs a scan. The page shows the difference and names the limits.
+Much of a tester’s work is done by programs that are already installed. `weapon arsenal` starts them one at a time, judges each run before it begins and reports what the program finds while it is still running. Programs that only ask public sources run freely. The arsenal runs those that send packets to the target only inside the engagement, the same file that governs a scan. The page shows the difference and names the limits.
 '''
 cs = '''
-Velkou část práce testera udělají programy, které už má nainstalované. `weapon arsenal` je spouští po jednom, každý běh předem posoudí a nálezy hlásí ještě za běhu. Programy, které se jen ptají veřejných zdrojů, běží volně. Ty, které posílají pakety na cíl, běží jen v rozsahu zakázky, tedy podle téhož souboru, který řídí skeny. Stránka ukazuje rozdíl mezi nimi a uvádí meze.
+Velkou část práce testera udělají programy, které už má nainstalované. `weapon arsenal` je spouští po jednom, každý běh předem posoudí a nálezy hlásí ještě za běhu. Programy, které se jen ptají veřejných zdrojů, běží volně. Ty, které posílají pakety na cíl, spustí arzenál jen v rozsahu zakázky, tedy podle téhož souboru, který řídí skeny. Stránka ukazuje rozdíl mezi nimi a uvádí meze.
 '''
 [[sections]]
 id = "kinds"
@@ -73,7 +73,7 @@ id = "limits"
 title = { en = "Where the control ends", cs = "Kde kontrola končí" }
 [sections.text]
 en = '''
-- The program itself has to hold the rate. [weapon hands it over](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit) and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
+- The program itself has to hold the rate. [weapon hands it over](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted) and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
 - The rate holds for one run. Two runs at once may each use all of it.
 - weapon trusts the program that `PATH` finds under that name.
 - A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
@@ -81,7 +81,7 @@ en = '''
 - The arsenal exists on the [command line](topic:command-line) only.
 '''
 cs = '''
-- Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
+- Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
 - Rychlost platí pro jeden běh. Dva současné běhy ji mohou využít každý celou.
 - weapon věří programu, který pod daným jménem najde `PATH`.
 - Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.
