@@ -6,6 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { held } from './held.mjs';
 
 /** `federation/masscan.toml`: tables of names, numbers and lists, which JSON reads as well. */
 export const TABLE = readFileSync(new URL('../federation/masscan.toml', import.meta.url), 'utf8');
@@ -51,7 +52,7 @@ echo '{"state":"waiting","rate":{"pps":0.0},"progress":{"found":3,"syn":{"sent":
 `);
   chmodSync(played, 0o755);
   const port = await free();
-  const child = spawn(program, ['--mcp', `--listen=127.0.0.1:${port}`, '--state-dir', join(dir, 'state'), '--allow', '192.0.2.0/24', '--masscan', played], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = held(spawn(program, ['--mcp', `--listen=127.0.0.1:${port}`, '--state-dir', join(dir, 'state'), '--allow', '192.0.2.0/24', '--masscan', played], { stdio: ['ignore', 'ignore', 'pipe'] }));
   let said = '';
   child.stderr.on('data', (text) => { said += text; });
   const url = `http://127.0.0.1:${port}/mcp`;
