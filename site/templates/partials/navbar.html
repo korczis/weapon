@@ -9,7 +9,7 @@
           <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4" stroke-linecap="round"/></svg>
           <span class="sr-only xl:not-sr-only xl:ms-2">{{ d.ui.search }}</span><kbd class="ms-2 hidden well px-1.5 text-sm text-body xl:inline">Ctrl K</kbd>
         </button>
-        {% for a in x.alternates %}{% if a.lang != lang %}<a href="{{ a.path }}" hreflang="{{ a.lang }}" lang="{{ a.lang }}" x-data="language" @click="choose('{{ a.lang }}')" class="{{ icon }} font-medium" data-language-switch>{{ d.ui.other_lang }}</a>{% endif %}{% endfor %}
+        {% for a in x.alternates %}{% if a.lang != lang %}<a href="{{ a.path }}" hreflang="{{ a.lang }}" lang="{{ a.lang }}" x-data="language" @click="choose('{{ a.lang }}'); carry($el)" class="{{ icon }} font-medium" data-language-switch>{{ d.ui.other_lang }}</a>{% endif %}{% endfor %}
         <button type="button" x-data="theme" @click="toggle()" class="{{ icon }}" aria-label="{{ d.ui.theme }}" data-theme-toggle>
           <svg class="h-5 w-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.500 10.500z" stroke-linejoin="round"/></svg>
           <svg class="hidden h-5 w-5 dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.400-6.400L17 7M7 17l-1.400 1.400m12.800 0L17 17M7 7 5.600 5.600" stroke-linecap="round"/></svg>
