@@ -62,6 +62,7 @@ every page of it. After a change run `node scripts/gates/existence.mjs --write`.
 <!-- matrix -->
 | Feature | command | http | mcp | rhai | webmcp | tested | documented | enforced | explained | landing | lab | production |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Arsenal](arsenal.md) | yes | gap | gap | gap | n/a | yes | yes | yes | yes | yes | gap | yes |
 | [Audit log](audit-log.md) | n/a | n/a | n/a | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Correlation](correlation.md) | gap | gap | gap | gap | n/a | yes | yes | yes | gap | gap | gap | gap |
 | [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
@@ -75,5 +76,6 @@ every page of it. After a change run `node scripts/gates/existence.mjs --write`.
 | [Reactions](reactions.md) | yes | gap | gap | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai editor](rhai-editor.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai pipelines](rhai-pipelines.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Console](scan-console.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Scoped scan](scoped-scan.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 <!-- /matrix -->

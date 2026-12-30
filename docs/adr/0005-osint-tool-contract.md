@@ -18,7 +18,8 @@ provenance:
 # ADR 0005: the OSINT tool contract
 
 **Proposed, not decided, and nothing of it is built.** It was drafted on 2026-12-27 and checked
-against the code on 2026-12-29. The owner has not accepted it.
+against the code on 2026-12-29. Asked on 2026-12-30 whether to accept it, the owner chose to keep it as
+a proposal and to decide when lookups in open sources are really built.
 
 ## Context
 

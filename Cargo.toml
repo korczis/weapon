@@ -2,7 +2,7 @@
 # The submodules are projects of their own.
 exclude = ["external"]
 resolver = "2"
-members = ["crates/weapon-core", "crates/weapon", "crates/weapon-site"]
+members = ["crates/weapon-core", "crates/weapon", "crates/weapon-site", "crates/weapon-arsenal", "crates/weapon-flow"]
 
 [workspace.package]
 version = "0.1.0"

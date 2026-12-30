@@ -14,10 +14,13 @@
 @plugin "flowbite/plugin";
 @plugin "@tailwindcss/typography";
 @import "./rhai.css";
+@import "./console.css";
 @source "../site/templates";
 @source "../site/static/assets/app.js";
 @source "../site/static/assets/labs.js";
 @source "../site/static/assets/editor.js";
+@source "../site/static/assets/live.js";
+@source "../crates/weapon/assets/console.js";
 @source "../node_modules/flowbite/lib/esm/components";
 
 @custom-variant dark (&:where(.dark, .dark *));

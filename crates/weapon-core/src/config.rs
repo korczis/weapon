@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::remote::Effect;
 
@@ -34,6 +35,19 @@ impl Default for Modes {
             exec: false,
             elevated: false,
         }
+    }
+}
+
+impl Modes {
+    /// Refuses to run what is marked `high` while elevated mode is off. Every path that runs
+    /// something with a danger asks here.
+    pub fn permit(&self, id: &str, danger: Danger) -> Result<(), String> {
+        if danger == Danger::High && !self.elevated {
+            return Err(format!(
+                "capability `{id}` is marked high danger and needs elevated mode (modes.elevated)"
+            ));
+        }
+        Ok(())
     }
 }
 

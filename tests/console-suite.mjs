@@ -466,6 +466,7 @@ async function agents(r, l, { scan, server }) {
   assert.ok(JSON.stringify(read.answer).includes(JSON.stringify(HOSTILE).slice(1, -1)));
   assert.equal(read.about, w.untrusted);
   assert.match((await call('weapon_records', { remote: 'masscan', job: 'none' })).refused, /not_found/);
+  assert.ok((await call('weapon_engagement')).answer.state, 'nothing sent is an empty input');
   assert.equal(await asks.count(), 0);
 
   // A scan: refused unplanned, planned, refused when it is not what was planned.
@@ -505,6 +506,10 @@ async function agents(r, l, { scan, server }) {
   await asks.waitFor({ state: 'detached' });
   await asked;
   assert.ok(!scan.calls.includes(TOOLS.stop));
+  asked = call('weapon_stop', { remote: 'masscan', job: running.view.id });
+  await act('agent-allow').click();
+  assert.ok((await asked).answer);
+  assert.ok(scan.calls.includes(TOOLS.stop));
   scan.jobs.forEach((one) => scan.end(one));
 
   // The calls stand in the log under a name of their own; the token stands nowhere.
@@ -564,17 +569,44 @@ async function manager(r, l, place) {
   await agents(r, l, place);
 }
 
+/** The public site plays a recording to the same script. An agent there finds no tool, at any time. */
+async function laboratory(r, l) {
+  const { page, it } = r;
+  const asked = [];
+  page.on('request', (one) => asked.push(new URL(one.url()).pathname));
+  await r.visit(`${l.prefix}topics/scan-console/`);
+  const none = async (when) => {
+    assert.ok(await page.evaluate(() => Boolean(document.modelContext)), 'this browser has the interface');
+    assert.deepEqual(await page.evaluate(AGENT.list), [], when);
+  };
+  const link = (kind) => page.locator(`[data-said=link][data-kind=${kind}]`).waitFor({ timeout: WAIT });
+  await link('on');
+  assert.equal(await page.evaluate(() => window.weaponLive.recorded), true);
+  await none('connected to the recording');
+  await page.locator('[data-cut]').click();
+  await link('error');
+  await none('cut off');
+  await link('on');
+  await none('connected again');
+  assert.equal(await page.locator('[data-said=agent]').allTextContents().then((all) => all.join('')), '');
+  assert.equal(await it('calls').locator('visible=true').count(), 0);
+  assert.ok(asked.some((path) => path.endsWith('/console.js')) && !asked.some((path) => path.endsWith('/webmcp.js')));
+}
+
 /** The connection is made anew while a slow browser still registers, and a call comes too late. */
 async function late(r, l, { server }) {
   const { page, act, said } = r;
   await page.addInitScript(toolManager);
-  await page.addInitScript(() => { window.slow = 1500; });
+  await page.addInitScript(() => { window.slow = 1000; });
   const w = await r.go(server, '&view=operations');
   await until(() => page.evaluate(() => window.toolManager.tools.size > 0), 'registering');
   await page.evaluate(() => { window.held = window.toolManager.tools.get('weapon_jobs').execute; window.slow = 0; });
   await act('connect').click();
   await said('agent', 'on');
   assert.equal((await page.evaluate(() => window.held({ remote: 'masscan' }))).refused, w.agent_gone);
+  // The older registration ends now, and says nothing over the newer one.
+  await page.waitForTimeout(1200);
+  await said('agent', 'on');
 }
 
 /** Every operation is a form made from its schema, and so is every tool of a joined server. */
@@ -817,12 +849,12 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, compares, operations, agents, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
-    const place = part === closed ? null : await whole();
+    const place = part === closed || part === laboratory ? null : await whole();
     // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
-    const own = part === agents ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
+    const own = part === agents || part === laboratory ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
     const r = await reader(own, l, part === phone ? PHONE : {}, env);
     try {
       await part(r, l, place);

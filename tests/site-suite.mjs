@@ -981,6 +981,44 @@ async function labs(browser, l, env) {
   await view.close(`${l.lang} labs`);
 }
 
+/** The console's page on a phone, by the keyboard alone. */
+async function rehearsal(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}topics/scan-console/`);
+  const { sent, at, wait, said, words } = recorded(page);
+  const say = await words();
+  await said('engagement', 'valid');
+  /** Tab until the focus is there: what the keyboard does not reach, this does not find. */
+  const reach = async (selector) => {
+    for (let i = 0; i < 80; i++) {
+      if (await page.evaluate((wanted) => document.activeElement.matches(wanted), selector)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`the keyboard does not reach ${selector}`);
+  };
+  await page.locator('[data-cut]').focus();
+  await reach('[data-new] [data-act=plan]');
+  await page.keyboard.press('Enter');
+  await wait('[data-new] [data-fact=transmits]', say.no);
+  await reach('[data-act=start]');
+  await page.keyboard.press('Enter');
+  await reach('[data-act=stop]');
+  await page.keyboard.press('Enter');
+  // The question stands on the harmless answer; the other one is a step back.
+  assert.ok(await page.evaluate(() => document.activeElement.matches('[data-act=stop-no]')));
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await wait('[data-end]', say.ends.cancelled);
+  assert.equal(await overflow(page), 0, 'the page scrolls sideways');
+  const small = await page.$$eval('#lab :is(button, input:not([type=checkbox]), select, textarea)', (all) => all.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 44).map((el) => el.outerHTML.slice(0, 90)));
+  assert.deepEqual(small, [], 'too small for a finger');
+  await accessible(page, `${l.lang} console lab, phone`);
+  assert.deepEqual(sent, [], 'the lab sends nothing');
+  if (env.shots) await page.locator('#lab').screenshot({ path: join(env.shots, `lab-recorded-${l.lang}-phone.png`) });
+  await view.close(`${l.lang} rehearsal`);
+}
+
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
   [selector, wanted], { timeout: WAIT });
@@ -1185,8 +1223,84 @@ async function live(browser, l, env) {
   await view.close(`${l.lang} editor live`);
 }
 
+/** The console over the recorded scan (site/scan-recording.json), and what the page asked of anyone. */
+function recorded(page) {
+  const sent = [];
+  page.on('request', (r) => { if (r.method() !== 'GET' || /\/live$/.test(r.url())) sent.push(`${r.method()} ${r.url()}`); });
+  page.on('websocket', (socket) => sent.push(socket.url()));
+  const at = (selector) => page.locator(`[data-console] ${selector}`);
+  const wait = (selector, text) => at(selector).filter({ hasText: text }).first().waitFor({ timeout: WAIT });
+  const said = (name, kind) => at(`[data-said=${name}][data-kind=${kind}]`).waitFor({ timeout: WAIT });
+  const words = () => page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words);
+  return { sent, at, wait, said, words };
+}
+
 /** What a reader does in each lab. */
 const LABS = {
+  async recorded(page) {
+    const { sent, at, wait, said, words } = recorded(page);
+    const act = (name) => at(`[data-act=${name}]`).first().click();
+    const say = await words();
+    await said('engagement', 'valid');
+    await wait('[data-engagement] [data-fact=targets]', '192.0.2.0/24');
+    assert.equal(await at('[data-jobs] li').count(), 1, 'one job is over already');
+    assert.ok(await at('[data-local]').evaluate((el) => el.readOnly), 'nobody shall type a real token here');
+
+    // Outside the engagement: the server's own words, and nothing to start.
+    const target = at('[data-new] [data-field=targets]');
+    await target.fill('198.51.100.0/28');
+    await act('plan');
+    await wait('[data-new] [data-said=answer][data-kind=error]', 'outside the granted scope');
+    assert.equal(await at('[data-act=start]').count(), 0);
+    // What nobody recorded is not made up.
+    await target.fill('192.0.2.7');
+    await act('plan');
+    await wait('[data-new] [data-said=answer][data-kind=error]', '192.0.2.0/28');
+    await target.fill('192.0.2.0/28');
+
+    // Planned, started, followed. The connection goes, and the page is there again by itself.
+    await act('plan');
+    await wait('[data-new] [data-fact=ranges]', '192.0.2.0/28');
+    await act('start');
+    await said('follow', 'following');
+    await page.locator('[data-cut]').click();
+    await said('link', 'error');
+    await said('follow', 'waiting');
+    await said('link', 'on');
+    await wait('[data-progress] [data-fact=percent]', '100');
+    // Left, and taken up again from the list; a second dial changes nothing.
+    await act('unfollow');
+    await said('follow', 'left');
+    await act('follow');
+    await said('follow', 'following');
+    await act('connect');
+    await said('link', 'on');
+    await wait('[data-end]', say.end_offline);
+    await wait('[data-end]', say.ends.succeeded);
+    assert.equal(await at('[data-table=records] tbody tr[data-at]').count(), 0, 'an offline scan finds nothing');
+
+    // The same again, stopped after a question.
+    await act('plan');
+    await act('start');
+    await wait('[data-watch] [data-act=stop]', say.stop);
+    await act('stop');
+    await act('stop-yes');
+    await wait('[data-end]', say.ends.cancelled);
+    await wait('[data-end]', say.end_partial);
+
+    await at('[data-tab=compare]').click();
+    const jobs = await at('[data-after] option').evaluateAll((all) => all.map((one) => one.value).filter(Boolean));
+    assert.equal(jobs.length, 2);
+    await at('[data-before]').selectOption(jobs[1]);
+    await at('[data-after]').selectOption(jobs[0]);
+    await act('compare');
+    await wait('[data-caveats]', 'did not run to its end');
+    // The rest of the page still loads what it needs.
+    assert.equal(await page.evaluate(() => fetch(location.href).then((answer) => answer.status)), 200);
+    await accessible(page, 'the console lab');
+    assert.deepEqual(sent, [], 'the lab sends nothing');
+    await at('[data-tab=scan]').click();
+  },
   async editor(page) {
     await page.locator('#lab').scrollIntoViewIfNeeded();
     await shows(page, 'off');
@@ -1570,7 +1684,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

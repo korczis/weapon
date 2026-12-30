@@ -1,0 +1,138 @@
+# The arsenal: programs weapon runs on this machine
+
+`weapon scan` asks a scanner that is a server ([`federation.md`](federation.md)). `weapon arsenal`
+runs a program that is installed here, such as nmap, and tells what it does while it does it.
+
+```sh
+weapon arsenal tools                       # the table below
+weapon arsenal run whois example.com       # a passive program
+weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
+```
+
+With `--plan` the run is judged and its command line is printed. Without it the program starts, and
+every event is one JSON object on a line: `started`, `finding`, `line`, and at the end `exited` or
+`failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
+an error, also with `--plan`.
+
+## The programs
+
+| Tool | Mode | What it tells | Command |
+| --- | --- | --- | --- |
+| `whois` | passive | Who registered a domain or an address, from the registry | `whois TARGET` |
+| `dig` | passive | The addresses of a name, from the configured name server | `dig +short NAME` |
+| `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
+| `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
+| `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
+| `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn -p PORTS --max-rate RATE -oX - NETWORKS` |
+
+The table is derived from `TOOLS` in
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), and a test refuses this page when it differs.
+
+- **Passive** programs ask registries, web archives or a name server, and those learn what was
+  asked. The target may be asked too, in two cases: a name server on this machine that resolves by itself
+  asks the name servers of the target, and `whois` follows a registry's referral to the server that has
+  the record, which the holder of the addresses can run. The second follows from how whois works; it was
+  not tried.
+- **Active** programs send packets to the target.
+
+## What a run needs
+
+| Check | Passive | Active |
+| --- | --- | --- |
+| `modes.orchestrate` is on | yes | yes |
+| `modes.elevated` is on, because the program is marked `high` | no | yes |
+| Ports, rate and duration are given, and with the addresses lie inside the engagement | no | yes |
+| The start can be written to the audit log | yes | yes |
+
+The engagement is the file that `weapon.toml` names, the same one `weapon scan` uses
+([`engagement.example.toml`](../engagement.example.toml)). No option of `arsenal` names another.
+
+- **Addresses.** An active program takes IPv4 addresses and no host name: an engagement names
+  addresses, and whoever holds a name decides where it leads. Excluded addresses are cut out of the
+  target before the program sees it.
+- **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
+- **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
+  probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
+  does not see those packets. So there are more packets on the wire than the rate says, most of all
+  towards silent ports. The rate also holds for one run: two runs at once may each use all of it.
+- **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
+  whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
+  second. A run may not outlast the engagement, and this is asked again at the start.
+- **Log.** `arsenal.run` holds the command line with the full path of the program and the reference of
+  the engagement, `arsenal.end` how the run ended, `refused` what was turned down and why.
+
+## What the program gets
+
+A program reads more than its command line: `NMAP_ARGS` in the environment adds targets and options to
+nmap, and a configuration file can do the same. So it starts with
+
+- `PATH` without its relative entries, `LANG`, `LC_*` and `TMPDIR`, and no other variable of yours (`/bin/sh`,
+  which holds the program back until it may start, adds `PWD`, `SHLVL` and `_`);
+- an empty folder as its home, its configuration folder and its working directory, which is removed
+  after the run.
+
+**Your own configuration and API keys are not used**, by the passive programs either: subfinder and
+gau ask only the sources that need no key. A proxy set in the environment is not used.
+
+weapon takes the first program of that name in an absolute folder of `PATH`. It refuses one that runs
+as another user (setuid or setgid), since it could not stop it. It does not check what the program is.
+nmap finds the home of the account without `HOME` and may read its tables of names in `~/.nmap`; they
+name ports in the output. A file that was open in the shell without close-on-exec stays open for the program
+too, as for any other command.
+
+## Who stops it
+
+`weapon arsenal run` is two processes. The one you start only passes the output on. It starts weapon
+again as the guard, which judges the run, owns the process group of the program and kills that group
+
+- when the time is over, also while nobody reads the output,
+- when the program ends, since its children may go on,
+- when the first process ends or gets HUP, INT, QUIT, USR1, USR2, PIPE or TERM. A socket between the two
+  closes with it, so this covers SIGKILL too.
+
+A first process that is suspended, with Ctrl-Z or SIGSTOP, changes nothing for the guard: the limit
+holds. The first process stands in for the guard: when that is killed, or does not answer within three
+seconds of a signal, the first process kills it and the program. The program starts only after the first
+process knows its group, so this holds from the first moment. The empty home folder of a killed guard
+stays in the temporary folder.
+
+The end is told last and is in the log before that. A slow reader still gets it, and all output of the
+program before it, up to what the program could write. Only after a signal weapon gives the reader one
+second and then leaves; what was not read by then is lost, and the log has the end.
+
+**What gets away:**
+
+- A process that starts a session of its own (`setsid`) leaves the group. Nothing stops it. Whether
+  one of the programs above does it was not examined.
+- When both processes of weapon are killed with SIGKILL at the same moment, as by `killall -KILL weapon`,
+  the program goes on.
+- A guard that is stopped with SIGSTOP does not count the time. Ctrl-C still ends the run.
+- A program that weapon failed to kill is named in the end of the run.
+- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, and
+  the group can be killed twice. The second kill could meet a new group with the same number, but only
+  one of the same user.
+
+The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
+how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
+
+## How it is built
+
+- `weapon-arsenal` decides. `clear` gives a `Cleared`, which cannot be built elsewhere or copied; it
+  holds the `Permit` of `weapon-core`, whose decision is proven on a model in
+  [`Egress.lean`](../lean/Weapon/Egress.lean). The crate starts nothing.
+- `weapon-flow` runs. `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
+  in front of it. The guard is started with the same arguments and judges them itself, so starting it by
+  hand is no way around the engagement.
+
+## Not built
+
+- **naabu.** It was here and was taken out. It merges the configuration file in the home of the user
+  into its options, also when `-config` names another file, so extra ports, hosts and a command to run
+  came from there. And it sends in bursts: at a rate of 20 it opened 39 connections in a second.
+- **httpx, nuclei, katana, nikto.** Their limits count requests and not packets, or they open
+  connections to ports and hosts that nobody named. An engagement cannot bound them today.
+- **Host names in an engagement**, which web tools need.
+- **masscan** as a local program: `weapon scan` runs it through its server.
+- **amass** 5 works through a separate engine process that weapon could not stop.
+- **HTTP, MCP, Rhai and the editor.** The arsenal is on the command line only.
+- Everything [ADR 0002](adr/0002-composable-streaming-box-engine.md) lists as planned.

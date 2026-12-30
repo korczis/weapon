@@ -99,6 +99,8 @@ fn documents() -> Vec<String> {
 
 /// What exists: the commands with their options, the recipes, the variables.
 struct Known {
+    /// The commands of a command, such as `arsenal run`.
+    below: BTreeMap<String, String>,
     help: String,
     commands: BTreeMap<String, String>,
     recipes: BTreeSet<String>,
@@ -111,16 +113,25 @@ fn variables(text: &str) -> BTreeSet<String> {
     text.split(word).filter(named).map(String::from).collect()
 }
 
-fn known() -> Known {
-    let help = weapon(&["--help"]);
-    let listed = help.split("Commands:").nth(1).expect("commands");
+/// The commands that a help text lists, each with its own help.
+fn helps(before: &[&str]) -> BTreeMap<String, String> {
+    let help = |more: &[&str]| weapon(&[before, more, &["--help"]].concat());
+    let all = help(&[]);
+    let listed = all.split("Commands:").nth(1).unwrap_or("");
     let listed = listed.split("Options:").next().expect("their end");
     let first = |l: &str| l.strip_prefix("  ")?.split(' ').next().map(String::from);
     let names = listed.lines().filter_map(first);
     let names = names.filter(|n| !n.is_empty() && n != "help");
-    let commands = names
-        .map(|n| (n.clone(), weapon(&[&n, "--help"])))
-        .collect();
+    names.map(|n| (n.clone(), help(&[&n]))).collect()
+}
+
+fn known() -> Known {
+    let help = weapon(&["--help"]);
+    let commands = helps(&[]);
+    let below = commands.keys().flat_map(|c| {
+        let named = move |(n, help)| (format!("{c} {n}"), help);
+        helps(&[c]).into_iter().map(named)
+    });
     let recipe = |l: &str| {
         let head = l.split(':').next()?.split(' ').next()?.to_string();
         let plain = head.starts_with(|c: char| c.is_ascii_lowercase());
@@ -134,6 +145,7 @@ fn known() -> Known {
     };
     let text = |f: &String| std::fs::read(root().join(f)).unwrap_or_default();
     Known {
+        below: below.collect(),
         commands,
         recipes: read("justfile").lines().filter_map(recipe).collect(),
         variables: tracked()
@@ -401,10 +413,14 @@ fn unknown_words(line: &str, known: &Known) -> Vec<String> {
         if !is_name(name) || name == "help" {
             continue;
         }
-        let Some(help) = known.commands.get(name) else {
+        let Some(mut help) = known.commands.get(name) else {
             faults.push(format!("there is no command `weapon {name}`"));
             continue;
         };
+        let nested = rest.peek().map(|w| format!("{name} {}", plain(w)));
+        if let Some(more) = nested.and_then(|n| known.below.get(&n)) {
+            help = more;
+        }
         let options = rest.take_while(|w| *w != "--").map(plain);
         for option in options.filter(|w| w.starts_with("--")) {
             let option = option.split('=').next().expect("a name");
@@ -629,6 +645,9 @@ fn what_is_wrong_is_refused() {
     assert_eq!(names("`weapon conquer`").len(), 1);
     assert_eq!(names("```sh\nweapon --root . conquer x\n```").len(), 1);
     assert_eq!(names("`weapon scan masscan --plam`").len(), 1);
+    assert_eq!(names("`weapon arsenal run nmap --plam`").len(), 1);
+    assert_eq!(names("`weapon arsenal tools --plan`").len(), 1);
+    assert_eq!(names("`weapon arsenal run nmap 192.0.2.1 --plan`").len(), 0);
     assert_eq!(names("`just conquer`").len(), 1);
     assert_eq!(names(concat!("Set WEAPON_", "CONQUER to one.")).len(), 1);
     assert_eq!(

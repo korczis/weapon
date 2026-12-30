@@ -1,0 +1,90 @@
+sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md"]
+title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
+about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }
+[abstract]
+en = '''
+Much of a tester’s work is done by programs that are already installed. `weapon arsenal` starts them one at a time, judges each run before it begins and reports what the program finds while it is still running. Programs that only ask public sources run freely. Those that send packets to the target run only inside the engagement, the same file that governs a scan. The page shows the difference and names the limits.
+'''
+cs = '''
+Velkou část práce testera udělají programy, které už má nainstalované. `weapon arsenal` je spouští po jednom, každý běh předem posoudí a nálezy hlásí ještě za běhu. Programy, které se jen ptají veřejných zdrojů, běží volně. Ty, které posílají pakety na cíl, běží jen v rozsahu zakázky, tedy podle téhož souboru, který řídí skeny. Stránka ukazuje rozdíl mezi nimi a uvádí meze.
+'''
+[[sections]]
+id = "kinds"
+title = { en = "Two kinds of program", cs = "Dva druhy programů" }
+[sections.text]
+en = '''
+**Passive** programs ask registries, web archives or a name server: `whois`, `dig`, `subfinder`, `gau` and `dnstwist`. The target may still notice them in two cases. A name server on your own machine that resolves by itself asks the target’s name servers. And `whois` follows a registry’s referral to the server that has the record, which the holder of the addresses can run; that follows from how whois works, and we have not tried it. Passive does not mean unseen, because whoever is asked learns the question.
+
+**Active** programs open connections to the target. Today there is one, `nmap`. A run of it has to state its ports, its rate and its longest duration. Finding which services answer is a technique that attackers use as well [@t1046], so it needs permission.
+'''
+cs = '''
+**Pasivní** programy se ptají registrů, webových archivů nebo jmenného serveru: `whois`, `dig`, `subfinder`, `gau` a `dnstwist`. Cíl si jich přesto může všimnout ve dvou případech. Jmenný server na vašem stroji, který překládá sám, se ptá jmenných serverů cíle. A `whois` jde za odkazem registru na server, který záznam má, a ten může provozovat držitel adres; plyne to z toho, jak whois funguje, a nezkoušeli jsme to. Pasivní neznamená nepozorovaný, protože ten, koho se ptáte, se dozví, na co.
+
+**Aktivní** programy otevírají spojení na cíl. Dnes je tu jeden, `nmap`. Jeho běh musí uvést porty, rychlost a nejdelší dobu trvání. Zjišťování, které služby odpovídají, používají i útočníci [@t1046], a proto k němu patří povolení.
+'''
+[[sections]]
+id = "run"
+title = { en = "One run", cs = "Jeden běh" }
+[sections.text]
+en = '''
+Start with `--plan`. It judges the run and prints the exact command line, and nothing starts:
+
+```sh
+weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
+```
+
+Without `--plan` the program starts, and every event is one JSON object on a line: that it started, each finding, each line it wrote, and how it ended. weapon does not install the programs; `weapon arsenal tools` lists those it knows.
+'''
+cs = '''
+Začněte s `--plan`. Běh se posoudí, vypíše se přesný příkaz a nic se nespustí:
+
+```sh
+weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
+```
+
+Bez `--plan` se program spustí a každá událost je jeden objekt JSON na řádku: že začal, každý nález, každý řádek, který vypsal, a jak skončil. Programy weapon neinstaluje; ty, které zná, vypíše `weapon arsenal tools`.
+'''
+[[sections]]
+id = "checks"
+title = { en = "What an active run has to pass", cs = "Čím musí aktivní běh projít" }
+[sections.text]
+en = '''
+1. **The switches.** Orchestration must be on, and so must elevated mode, because these programs are [marked `high`](topic:capability-contract).
+2. **The engagement.** Addresses, ports, rate and duration must lie inside it. The [decision](topic:scoped-recon) is the same as for `weapon scan`, and no option names another file.
+3. **Addresses only.** A host name is refused, since whoever holds the name decides where it leads. Excluded addresses are cut out before the program sees the target.
+4. **The log.** The start is written to the [audit log](topic:audit-log) first. If that fails, nothing starts. Refusals and ends are written too.
+
+The program then starts without your environment, your configuration files and your API keys, because any of them could add a target or an option. subfinder and gau therefore ask only sources that need no key.
+
+A second process of weapon guards the run. It kills the program and what the program started when the time is over, when the program ends and when weapon itself ends, even by force. It also does so while nobody reads the output.
+'''
+cs = '''
+1. **Přepínače.** Musí být zapnuté řízení schopností a také režim `elevated`, protože tyto programy mají [stupeň `high`](topic:capability-contract).
+2. **Zakázka.** Adresy, porty, rychlost i doba musí ležet v jejím rozsahu. [Rozhoduje se](topic:scoped-recon) stejně jako u `weapon scan` a žádná volba neukáže na jiný soubor.
+3. **Jen adresy.** Jméno stroje weapon odmítne, protože o tom, kam vede, rozhoduje jeho držitel. Vyloučené adresy se z cíle odečtou dřív, než ho program uvidí.
+4. **Záznam.** Začátek se nejdřív zapíše do [auditního logu](topic:audit-log). Když to nejde, nic se nespustí. Zapisují se i odmítnutí a konce.
+
+Program se pak spustí bez vašeho prostředí, konfiguračních souborů a klíčů k API, protože kterákoli z těch věcí by mohla přidat cíl nebo volbu. subfinder a gau se proto ptají jen zdrojů, které klíč nechtějí.
+
+Běh hlídá druhý proces weaponu. Program i s tím, co spustil, ukončí, když vyprší čas, když program skončí a když skončí sám weapon, třeba i násilně. Udělá to i tehdy, když výstup nikdo nečte.
+'''
+[[sections]]
+id = "limits"
+title = { en = "Where the control ends", cs = "Kde kontrola končí" }
+[sections.text]
+en = '''
+- The program itself has to hold the rate. weapon hands it over and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
+- The rate holds for one run. Two runs at once may each use all of it.
+- weapon trusts the program that `PATH` finds under that name.
+- A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
+- Scanners of web applications are not included. The engagement speaks of addresses, ports and packets, and it cannot bound what they do.
+- The arsenal exists on the [command line](topic:command-line) only.
+'''
+cs = '''
+- Rychlost musí dodržet sám program. weapon mu ji předá, ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
+- Rychlost platí pro jeden běh. Dva současné běhy ji mohou využít každý celou.
+- weapon věří programu, který pod daným jménem najde `PATH`.
+- Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.
+- Skenery webových aplikací tu nejsou. Zakázka mluví o adresách, portech a paketech a jejich činnost omezit neumí.
+- Arzenál je jen na [příkazové řádce](topic:command-line).
+'''
