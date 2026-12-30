@@ -274,8 +274,8 @@
       cy.on('tap', 'node', function (e) {
         var node = e.target, href = node.data('href');
         if (!href) { lightUp(node); return; }
-        var finger = touch && /^touch/.test((e.originalEvent || {}).type);
-        if (finger && tapped !== node) { lightUp(node); tapped = node; return; }
+        // The event says that it was a finger: a device with a mouse may not call itself a touch device.
+        if (/^touch/.test(e.originalEvent.type) && tapped !== node) { lightUp(node); tapped = node; return; }
         window.location.href = href;
       });
 

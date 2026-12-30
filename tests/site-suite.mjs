@@ -312,7 +312,9 @@ const spot = (page, name) => page.evaluate((what) => {
   const { x, y } = node.renderedPosition();
   return { x: rect.left + x, y: rect.top + y };
 }, name);
-const shot = async (env, target, name) => { if (env.shots) await target.screenshot({ path: join(env.shots, `${name}.png`) }); };
+/** A picture, kept where the run asks for them. It is always taken: one of a figure taller than the window
+    changes what the browser says of its pointer, and a run without pictures would not see that. */
+const shot = (env, target, name) => target.screenshot(env.shots ? { path: join(env.shots, `${name}.png`) } : {});
 
 /** Every graph is moved by buttons, by keys while it has the focus, and by the wheel with Ctrl; the
     page keeps its plain wheel, its keys and its Tab; and the drawing follows the size of its box. */
@@ -1076,6 +1078,8 @@ async function rehearsal(browser, l, env) {
   await wait('[data-new] [data-fact=transmits]', say.no);
   await reach('[data-act=start]');
   await page.keyboard.press('Enter');
+  // It is drawn once the scan runs. Who goes on before that passes the place where it will be.
+  await page.locator('[data-act=stop]').waitFor();
   await reach('[data-act=stop]');
   await page.keyboard.press('Enter');
   // The question stands on the harmless answer; the other one is a step back.

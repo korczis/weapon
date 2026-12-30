@@ -154,8 +154,8 @@ pub(crate) fn started(pid: Pid) -> io::Result<Option<String>> {
 }
 
 /// The start in what `ps` told. It says nothing of a process that is gone, and one that failed says why
-/// or was killed.
-#[cfg(not(target_os = "linux"))]
+/// or was killed. Its test runs everywhere, so a build for tests has it everywhere.
+#[cfg(any(test, not(target_os = "linux")))]
 fn start_told(told: &std::process::Output) -> io::Result<Option<String>> {
     let text = |bytes| String::from_utf8_lossy(bytes).trim().to_string();
     if told.status.code().is_none() || !told.stderr.is_empty() {
@@ -555,7 +555,6 @@ mod tests {
         assert!(why.to_string().contains("again and again"));
     }
 
-    #[cfg(not(target_os = "linux"))]
     #[test]
     fn a_ps_that_failed_does_not_say_that_a_process_is_gone() {
         let told = |script: &str| {
@@ -566,6 +565,7 @@ mod tests {
         assert_eq!(told("exit 1").unwrap(), None);
         let why = told("echo no room >&2; exit 1").unwrap_err().to_string();
         assert!(why.contains("no room"), "{why}");
-        assert!(told("kill -9 $").is_err());
+        let why = told("kill -9 $$").unwrap_err().to_string();
+        assert!(why.contains("signal: 9"), "{why}");
     }
 }

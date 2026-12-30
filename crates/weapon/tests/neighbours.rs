@@ -898,11 +898,10 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     );
     for told in listed {
         let told = told.unwrap();
-        let job = &told["jobs"][0];
-        assert_eq!(
-            (&job["id"], &job["open"], &told["more"]),
-            (&json!(id), &json!(true), &json!(false))
-        );
+        // masscan puts jobs of the same second in any order, so the first one may be another.
+        let mut jobs = told["jobs"].as_array().unwrap().iter();
+        let job = jobs.find(|job| job["id"] == *id).unwrap();
+        assert_eq!((&job["open"], &told["more"]), (&json!(true), &json!(false)));
         assert_eq!(
             (&job["ranges"], &job["transmits"]),
             (&json!(["192.0.2.0/28"]), &json!(true))

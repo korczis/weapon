@@ -108,13 +108,13 @@
     if (kind !== 'error') write(el, message);
     else write(el, `${server ? words.refused : words.failed}: `, server ? quoted(message) : message, more);
   }
-  /** No second press while the first is answered. The focus stays where the reader had it. */
+  /** No second press while the first is answered. The focus comes back, unless the reader went on. */
   function hold(el, within = el) {
     const had = within.contains(document.activeElement);
     el.disabled = true;
     return () => {
       el.disabled = false;
-      if (had) el.focus();
+      if (had && [document.body, el].includes(document.activeElement)) el.focus();
     };
   }
   /** Name and value, side by side. What nobody told is left out. */
