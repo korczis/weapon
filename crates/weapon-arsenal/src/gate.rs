@@ -116,6 +116,7 @@ fn judge(
         rate: permit.action().rate as f64,
         transmits: true,
         fingerprint: String::new(),
+        steps: vec![],
     })?;
     Ok((plan, Some(permit)))
 }

@@ -89,7 +89,8 @@ pub const OPERATIONS: [Operation; 10] = [
                 json!({
                     "remote": text("The scanner's name in the configuration"),
                     "action": action,
-                    "plan": { "type": "boolean", "description": "Only say what it would do" },
+                    "plan": { "type": "boolean", "description":
+                        "Only say what it would do; a flow also names its `steps`, each with its `scanner`, `ports` and `rate`" },
                 }),
                 json!({ "remote": "masscan", "plan": true, "action": {
                     "targets": ["192.0.2.0/28"], "ports": "80,443", "rate": 100, "seconds": 60 } }),

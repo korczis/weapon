@@ -166,8 +166,9 @@ asked, whether a file, a variable or an option makes the difference. The guard a
 - **Stop.** `weapon stop` waits three seconds for the end and tells the state after that. The log has
   `arsenal.stop`.
 - **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.
-- **What differs from masscan.** One range a job. No `offline`, since nmap cannot scan without sending. Only open
-  ports are told, without banners, so `compare` groups hosts by their ports. There is no progress in percent.
+- **What differs from masscan.** No `offline`, since nmap cannot scan without sending. A job tells no closed
+  ports and no banners, so `compare` groups hosts by their ports. `unanswered` in its answer counts the
+  ports without an answer: nobody knows whether they are open. There is no progress in percent.
 - **Rate.** A second job of nmap is refused while one runs. A job of masscan beside it is not: together they
   can send twice the rate of the engagement.
 

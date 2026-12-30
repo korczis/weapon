@@ -27,7 +27,7 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 use weapon_core::config::{JobEvents, JobRecords, RemoteMcp, Step};
-use weapon_core::engagement::{Action, Engagement, Planned};
+use weapon_core::engagement::{Action, Engagement, Planned, PlannedStep};
 use weapon_core::remote::{Caller, Hub};
 use weapon_core::{findings, jobs, Config, Ipv4Range};
 
@@ -103,7 +103,11 @@ pub(crate) fn plan(
             ports.push(action.ports.clone());
         }
         rate += action.rate;
-        told.push(json!({ "scanner": scanner, "ports": action.ports, "rate": action.rate }));
+        told.push(PlannedStep {
+            scanner: scanner.clone(),
+            ports: action.ports,
+            rate: action.rate as f64,
+        });
     }
     // A step may look at no more than the flow was asked for.
     let whole = Planned {
@@ -112,6 +116,7 @@ pub(crate) fn plan(
         rate: rate as f64,
         transmits: true,
         fingerprint: String::new(),
+        steps: vec![],
     };
     engagement
         .permit(action.clone(), Utc::now())?
@@ -905,7 +910,8 @@ impl Flow<'_> {
         let status = record["status"].as_str();
         let among = |words: &[String]| words.iter().any(|word| Some(&**word) == status);
         let (is_open, is_closed) = (among(&at.open), among(&at.closed));
-        if !is_open && !is_closed {
+        let is_silent = among(&at.unanswered);
+        if !is_open && !is_closed && !is_silent {
             // A banner has none.
             let odd = |status| format!("the status `{status}` is not in the configuration");
             open.odd = open.odd.take().or(status.map(odd));
@@ -931,8 +937,14 @@ impl Flow<'_> {
             return Ok(());
         }
         let mut record = record.clone();
-        if is_open || is_closed {
-            record["status"] = if is_open { "open" } else { "closed" }.into();
+        // In the words of a flow, whatever the scanner calls them.
+        let words = [
+            (is_open, "open"),
+            (is_closed, "closed"),
+            (is_silent, "filtered"),
+        ];
+        if let Some((_, word)) = words.iter().find(|(is, _)| *is) {
+            record["status"] = (*word).into();
         }
         record["banner"] = record["untrusted_text"].take();
         self.say(&json!({ "event": "finding", "finding": { "record": record } }))
@@ -983,9 +995,12 @@ impl Flow<'_> {
         let end = match why.or(some) {
             None => json!({ "event": "exited", "code": 0 }),
             Some(why) => {
+                // The numbers of the last `step`, in its words.
                 let rest = match failed + waiting {
                     0 => String::new(),
-                    hosts => format!("; hosts that were found and not scanned: {hosts}"),
+                    _ => format!(
+                        "; hosts in a job that did not end well: {failed}, given to no job: {waiting}"
+                    ),
                 };
                 json!({ "event": "failed", "why": format!("{why}{rest}") })
             }

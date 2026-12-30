@@ -162,7 +162,11 @@ fn start(
             let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
             results(out, &mut parser)?;
             short.store(!parser.whole(), Ordering::SeqCst);
-            remarks.join().unwrap_or(Ok(()))
+            remarks.join().unwrap_or(Ok(()))?;
+            match parser.unanswered() {
+                0 => Ok(()),
+                ports => tell(&BoxEvent::Unanswered { ports }),
+            }
         });
         let _ = to.send(match told {
             Ok(()) => Word::Told,

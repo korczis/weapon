@@ -75,12 +75,15 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
   `weapon react` to follow every job; without it, `--job` names one. `weapon scan` needs it to find a
   job whose answer was lost.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
-  address, port and banner. It also names the statuses that mean open and closed, the services that
+  address, port and banner. It also names the statuses that mean open and closed and, for a scanner that
+  tells them, those of ports without an answer (`unanswered`, with `ports` for the place of their
+  list), the services that
   send a text that stays the same (`steady`), and the protocols that say only that a host is up and
-  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it.
+  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it, except `unanswered` and `ports`.
   `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
-  and refusal stand, as JSON pointers.
+  and refusal stand, as JSON pointers. `steps` is for a scanner that hands the work to others, as a flow
+  does: the place of a list with the `scanner`, `ports` and `rate` of each.
 
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool

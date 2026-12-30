@@ -27,6 +27,7 @@ rate = "/rate"
 transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
+steps = "/steps"
 
 [events]
 tool = "flow_jobs_events"
@@ -83,6 +84,8 @@ service = "/service"
 banner = "/banner"
 open = ["open"]
 closed = ["closed"]
+unanswered = ["filtered"]
+ports = "/ports"
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500

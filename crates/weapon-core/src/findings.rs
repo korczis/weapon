@@ -170,11 +170,17 @@ pub fn page(
         return Err(format!("{remote} answered no page of records of {job}"));
     };
     let record = |r: &Value| {
-        json!({
+        let mut record = json!({
             "ip": short(r, &at.ip), "port": short(r, &at.port), "proto": short(r, &at.proto),
             "status": short(r, &at.status), "service": short(r, &at.service),
             "untrusted_text": short(r, &at.banner),
-        })
+        });
+        // Whole, and only where they are: a list that is cut would name fewer ports than were silent.
+        let ports = at.ports.as_ref().and_then(|place| r.pointer(place));
+        if let Some(ports) = ports.filter(|ports| ports.is_string()) {
+            record["ports"] = ports.clone();
+        }
+        record
     };
     let records: Vec<Value> = records.iter().map(record).collect();
     // Null when the scanner does not say it here. The records of a job that failed look like all.

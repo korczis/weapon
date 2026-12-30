@@ -105,23 +105,17 @@ struct Scan {
 }
 
 impl Scan {
-    fn asked(&self, id: &str) -> Result<Asked, String> {
-        let [target] = &self.range[..] else {
-            let n = self.range.len();
-            return Err(format!(
-                "`{id}` takes one range a job, and {n} were asked for"
-            ));
-        };
-        Ok(Asked {
+    fn asked(&self, id: &str) -> Asked {
+        Asked {
             tool: id.into(),
-            target: target.clone(),
+            target: self.range.join(","),
             limits: Some(Limits {
                 ports: self.ports.clone(),
                 rate: self.rate,
                 seconds: self.deadline_seconds,
                 exclude: self.exclude.clone(),
             }),
-        })
+        }
     }
 
     fn action(&self) -> Action {
@@ -384,7 +378,7 @@ impl Server {
                 return flow::plan(&self.cfg, &self.caller, name, steps, &scan.action())
             }
         };
-        let asked = scan.asked(tool.id)?;
+        let asked = scan.asked(tool.id);
         let (audit, vars) = (Audit::new(&self.cfg.audit_log), self.again.vars.clone());
         let cleared = clear(&self.cfg, audit, &self.caller, &asked, Utc::now(), vars)?;
         Ok(planned(cleared.plan(), asked.limits.as_ref()))
@@ -392,21 +386,21 @@ impl Server {
 
     /// What the keeper is asked for. All of it was read as what it is, so nothing is taken for an
     /// option.
-    fn again(&self, scan: &Scan) -> Result<Vec<String>, String> {
+    fn again(&self, scan: &Scan) -> Vec<String> {
         let tool = match &self.what {
             What::Program(tool) => tool,
             What::Flow { name, .. } => {
                 let action = json!(scan.action()).to_string();
-                return Ok(vec!["scan".into(), "--".into(), name.clone(), action]);
+                return vec!["scan".into(), "--".into(), name.clone(), action];
             }
         };
-        let asked = scan.asked(tool.id)?;
+        let asked = scan.asked(tool.id);
         let mut args = vec!["arsenal".into(), "run".into(), asked.tool, asked.target];
         args.push(format!("--ports={}", scan.ports));
         args.push(format!("--rate={}", scan.rate));
         args.push(format!("--seconds={}", scan.deadline_seconds));
         args.extend(scan.exclude.iter().map(|e| format!("--exclude={e}")));
-        Ok(args)
+        args
     }
 
     fn start(&self, scan: &Scan) -> Result<Value, String> {
@@ -431,7 +425,7 @@ impl Server {
         keeper.env_clear().envs(self.again.vars.iter().cloned());
         keeper.args(&self.again.args);
         keeper.args(["--kept", &json!(keeping).to_string()]);
-        keeper.args(self.again(scan)?);
+        keeper.args(self.again(scan));
         self.told(&self.job(&ask(keeper)?)?)
     }
 
@@ -470,6 +464,7 @@ impl Server {
             "label": request.label,
             "plan": request.plan,
             "records": found,
+            "unanswered": end["unanswered"],
         }))
     }
 
@@ -651,6 +646,7 @@ fn event(told: &Value) -> Value {
         Some("line") => json!({ "type": "line", "data": {
             "channel": told["channel"], "untrusted_text": told["text"],
         }}),
+        Some("unanswered") => json!({ "type": "unanswered", "data": { "ports": told["ports"] } }),
         Some(name @ ("batch" | "began" | "ended" | "step")) => {
             let mut data = told.clone();
             // For the next flow only: which server it was.
@@ -661,7 +657,8 @@ fn event(told: &Value) -> Value {
     }
 }
 
-/// An open port. Its title is `80/tcp http`, as [`weapon_arsenal::Parser`] writes it.
+/// An open port, or ports that gave no answer. The title is `80/tcp http` or `1-21,23/tcp`, as
+/// [`weapon_arsenal::Parser`] writes it.
 /// A flow passes on what its last scanner told.
 fn record(finding: &Value) -> Value {
     if finding["record"].is_object() {
@@ -670,6 +667,12 @@ fn record(finding: &Value) -> Value {
     let title = finding["title"].as_str().unwrap_or_default();
     let (place, service) = title.split_once(' ').unwrap_or((title, ""));
     let (port, proto) = place.split_once('/').unwrap_or_default();
+    if finding["kind"] == "no-answer" {
+        return json!({
+            "ip": finding["target"], "port": null, "ports": port, "proto": proto,
+            "status": "filtered", "service": "", "banner": "",
+        });
+    }
     json!({
         "ip": finding["target"], "port": port.parse::<u16>().ok(), "proto": proto,
         "status": "open", "service": service, "banner": "",

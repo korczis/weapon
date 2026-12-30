@@ -72,6 +72,9 @@ pub enum BoxEvent {
     Finding { finding: Finding },
     /// One line as the program wrote it. It is untrusted text.
     Line { channel: Channel, text: String },
+    /// How many ports gave no answer, so that nobody knows whether they are open. Told once, after
+    /// all lines, when there are any.
+    Unanswered { ports: u64 },
     /// The program ended. A signal leaves no code.
     Exited { code: Option<i32> },
     /// The program was not started, or was stopped.

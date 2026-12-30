@@ -351,7 +351,7 @@
       "data": {
         "job": "FLOW",
         "partial": true,
-        "reason": "a job did not end well; hosts that were found and not scanned: 2",
+        "reason": "a job did not end well; hosts in a job that did not end well: 2, given to no job: 0",
         "state": "failed"
       },
       "depth": 0,
@@ -516,6 +516,258 @@
     },
     {
       "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scan": "wide-1",
+        "scanner": "wide",
+        "state": "succeeded",
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 3,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 1,
+        "scan": null,
+        "scanner": "wide",
+        "state": "succeeded",
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 3,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 2,
+        "scan": "deep-2",
+        "scanner": "deep",
+        "state": "running",
+        "waiting": 2,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "ended",
+        "job": "FLOW",
+        "key": "KEY-2",
+        "place": 2,
+        "scan": "deep-2",
+        "scanner": "deep",
+        "state": "cancelled",
+        "why": "the job ended as cancelled"
+      },
+      "depth": 0,
+      "name": "look.ended"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 1,
+        "found": 0,
+        "hosts": 3,
+        "job": "FLOW",
+        "not_scanned": 2,
+        "place": 2,
+        "scan": null,
+        "scanner": "deep",
+        "state": "cancelled",
+        "waiting": 2,
+        "why": "the job ended as cancelled"
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "job": "FLOW",
+        "partial": true,
+        "reason": "stopped, as it was asked to; hosts in a job that did not end well: 1, given to no job: 2",
+        "state": "cancelled"
+      },
+      "depth": 0,
+      "name": "look.state"
+    }
+  ],
+  "succeeded": [
+    {
+      "data": {
+        "job": "FLOW",
+        "state": "running"
+      },
+      "depth": 0,
+      "name": "look.state"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scanner": "wide",
+        "targets": [
+          "192.0.2.0/28"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-1",
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide",
+        "state": "running",
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 0,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 2,
+        "scan": null,
+        "scanner": "deep",
+        "state": "waiting",
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 1,
+        "hosts": null,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 1,
+        "scan": "wide-2",
+        "scanner": "wide",
+        "state": "running",
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 1,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 2,
+        "scan": null,
+        "scanner": "deep",
+        "state": "waiting",
+        "waiting": 1,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
+        "event": "batch",
+        "job": "FLOW",
+        "key": "KEY-2",
+        "place": 2,
+        "scanner": "deep",
+        "targets": [
+          "192.0.2.1"
+        ]
+      },
+      "depth": 0,
+      "name": "look.batch"
+    },
+    {
+      "data": {
+        "event": "began",
+        "job": "FLOW",
+        "key": "KEY-2",
+        "place": 2,
+        "scan": "deep-3",
+        "scanner": "deep"
+      },
+      "depth": 0,
+      "name": "look.began"
+    },
+    {
+      "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 1,
+        "job": "FLOW",
+        "not_scanned": 0,
+        "place": 2,
+        "scan": "deep-3",
+        "scanner": "deep",
+        "state": "running",
+        "waiting": 0,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
         "banner": "",
         "ip": "192.0.2.1",
         "job": "FLOW",
@@ -530,11 +782,26 @@
     },
     {
       "data": {
+        "banner": "",
+        "ip": "192.0.2.1",
+        "job": "FLOW",
+        "port": null,
+        "ports": "80,443",
+        "proto": "tcp",
+        "service": "",
+        "status": "filtered",
+        "untrusted_text": null
+      },
+      "depth": 0,
+      "name": "look.record"
+    },
+    {
+      "data": {
         "event": "ended",
         "job": "FLOW",
         "key": "KEY-2",
         "place": 2,
-        "scan": "deep-2",
+        "scan": "deep-3",
         "scanner": "deep",
         "state": "succeeded",
         "why": null
@@ -567,10 +834,10 @@
         "job": "FLOW",
         "key": "KEY-1",
         "place": 1,
-        "scan": "wide-1",
+        "scan": "wide-2",
         "scanner": "wide",
-        "state": "cancelled",
-        "why": "the job ended as cancelled"
+        "state": "succeeded",
+        "why": null
       },
       "depth": 0,
       "name": "look.ended"
@@ -587,9 +854,9 @@
         "place": 1,
         "scan": null,
         "scanner": "wide",
-        "state": "cancelled",
+        "state": "succeeded",
         "waiting": 0,
-        "why": "the job ended as cancelled"
+        "why": null
       },
       "depth": 0,
       "name": "look.step"
@@ -597,9 +864,9 @@
     {
       "data": {
         "job": "FLOW",
-        "partial": true,
-        "reason": "stopped, as it was asked to",
-        "state": "cancelled"
+        "partial": false,
+        "reason": null,
+        "state": "succeeded"
       },
       "depth": 0,
       "name": "look.state"

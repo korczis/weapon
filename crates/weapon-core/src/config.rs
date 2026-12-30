@@ -162,6 +162,13 @@ pub struct JobRecords {
     /// The statuses of a port that answered as open, or of a host that is up, and of a closed one.
     pub open: Vec<String>,
     pub closed: Vec<String>,
+    /// The statuses of ports that gave no answer, so that nobody knows whether they are open, and the
+    /// pointer to them: such a record can name many, `1-21,23`, and then has no port. For scanners
+    /// that tell them.
+    #[serde(default)]
+    pub unanswered: Vec<String>,
+    #[serde(default)]
+    pub ports: Option<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
     /// The protocols of a record that says only that a host is up. That links no hosts.
@@ -310,6 +317,10 @@ pub struct ScanAnswer {
     pub fingerprint: String,
     /// Why the server itself would refuse, or null.
     pub refusal: String,
+    /// Where a scanner that hands the work to others lists them, each with its `scanner`, `ports` and
+    /// `rate`.
+    #[serde(default)]
+    pub steps: Option<String>,
 }
 
 fn default_timeout() -> u64 {

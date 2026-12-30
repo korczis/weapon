@@ -27,6 +27,9 @@ weapon records look-closer JOB
 weapon stop look-closer JOB
 ```
 
+The answer to `--plan`, or to `"plan": true`, names the `steps`: for each its `scanner`, its `ports` and its
+share of the `rate`.
+
 ## What it may do
 
 - **A person permits, a finding narrows.** What a scanner answers is untrusted. Only an IPv4 address
@@ -58,10 +61,14 @@ The records of a flow are those of its last step. Beside them its events have fo
 on. `why` is null while nothing went wrong in that step. `state` has the scanner's own word for its last
 job, or `waiting` before the first one, `failed` when a job could not be started, and `unknown` when the
 scanner no longer tells what became of it. [`tests/flow-events.json`](../tests/flow-events.json) holds all
-events of a flow with a failed step and of one that was stopped.
+events of a flow with a failed step, of one that was stopped and of one that succeeded.
 
 A flow has succeeded only when its first step ended well and every host it found is in a job that ended
-well. Otherwise it has failed, and says how many hosts were found and not scanned.
+well. Otherwise it has failed, and says how many hosts are in a job that did not end well and how many
+were given to no job.
+
+A port without an answer opens nothing: its host is not found. The last step passes such ports on as
+records with the status `filtered`, when its scanner tells them.
 
 ## When something ends early
 

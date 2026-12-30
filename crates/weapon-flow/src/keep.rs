@@ -24,6 +24,8 @@ const LARGEST: u64 = 64 << 20;
 
 /// How the line of a finding begins.
 const FINDING: &[u8] = b"{\"event\":\"finding\"";
+/// How the line of the ports without an answer begins. Their number follows.
+const UNANSWERED: &[u8] = b"{\"event\":\"unanswered\",\"ports\":";
 
 /// The events of a job, up to a size. Nothing is written after the first failure, so that no event
 /// follows a part of another on the same line.
@@ -31,6 +33,7 @@ pub(crate) struct Events {
     to: Box<dyn Write + Send>,
     left: u64,
     found: Arc<AtomicU64>,
+    unanswered: Arc<AtomicU64>,
 }
 
 impl Sink for Events {
@@ -40,6 +43,13 @@ impl Sink for Events {
         self.to.write_all(line).inspect_err(|_| self.left = 0)?;
         if line.starts_with(FINDING) {
             self.found.fetch_add(1, Ordering::SeqCst);
+        }
+        if let Some(rest) = line.strip_prefix(UNANSWERED) {
+            let digits = rest.iter().take_while(|b| b.is_ascii_digit());
+            let ports = digits.fold(0, |n: u64, b| {
+                n.saturating_mul(10).saturating_add(u64::from(b - b'0'))
+            });
+            self.unanswered.store(ports, Ordering::SeqCst);
         }
         Ok(())
     }
@@ -78,11 +88,12 @@ pub(crate) fn hold(
     let Kept { job, events, _lock } = store.create(request)?;
     let answered = answer(&json!({ "job": job.id }));
     let asked = job.clone();
-    let found = Arc::default();
+    let (found, unanswered) = (Arc::default(), Arc::default());
     let sink = Events {
         to: Box::new(events),
         left: LARGEST,
         found: Arc::clone(&found),
+        unanswered: Arc::clone(&unanswered),
     };
     let mut end = match answered {
         Ok(()) => run(sink, asked),
@@ -90,6 +101,7 @@ pub(crate) fn hold(
     };
     // So that nobody has to read all events to count them.
     end["found"] = found.load(Ordering::SeqCst).into();
+    end["unanswered"] = unanswered.load(Ordering::SeqCst).into();
     job.finish(&end)
 }
 
@@ -177,7 +189,16 @@ mod tests {
     fn events(room: usize, left: u64) -> (Events, Disk) {
         let disk = Disk(Arc::default(), room);
         let (to, found) = (Box::new(disk.clone()), Arc::default());
-        (Events { to, left, found }, disk)
+        let unanswered = Arc::default();
+        (
+            Events {
+                to,
+                left,
+                found,
+                unanswered,
+            },
+            disk,
+        )
     }
 
     #[test]

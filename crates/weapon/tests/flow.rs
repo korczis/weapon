@@ -290,6 +290,9 @@ impl Desk {
             text.replace("\n[", "\n[federation.scan.")
         };
         let masscan = include_str!("../../../federation/masscan.toml");
+        // The second one also tells which ports gave no answer.
+        let silent = "closed = [\"closed\"]\nunanswered = [\"filtered\"]\nports = \"/ports\"";
+        let deep = masscan.replace("closed = [\"closed\"]", silent);
         let flow = include_str!("../../../federation/flow.toml");
         let mut text = String::from(
             "engagement = 'engagement.toml'\naudit_log = 'audit.jsonl'\n[modes]\nelevated = true\n",
@@ -305,7 +308,7 @@ impl Desk {
                 "deep",
                 format!("http://{at}/deep"),
                 "",
-                table("deep", masscan),
+                table("deep", &deep),
             ),
             (
                 "look",
@@ -547,7 +550,7 @@ fn a_stop_ends_every_scanner_and_starts_no_other() {
     assert_eq!(end["state"], "cancelled", "{end}");
     let why = end["end"]["why"].as_str().unwrap();
     assert!(
-        why.contains("asked to") && why.contains("not scanned: 2"),
+        why.contains("asked to") && why.contains("well: 1, given to no job: 1"),
         "{why}"
     );
     for scanner in ["wide", "deep"] {
@@ -570,7 +573,7 @@ fn a_flow_says_what_it_did_not_look_at() {
         end["end"]["why"]
             .as_str()
             .unwrap()
-            .contains("not scanned: 1"),
+            .contains("well: 1, given to no job: 0"),
         "{end}"
     );
     // The first step did not end well, so what it did not find is not known.
@@ -701,7 +704,7 @@ fn the_time_of_a_flow_is_that_of_all_its_steps() {
     let end = desk.end(&id);
     let why = end["end"]["why"].as_str().unwrap();
     assert!(
-        why.contains("too short") && why.contains("not scanned: 1"),
+        why.contains("too short") && why.contains("well: 0, given to no job: 1"),
         "{why}"
     );
     let mut asked = action();
@@ -1103,16 +1106,181 @@ fn the_recording_for_the_page_is_what_a_flow_tells() {
     wrote(&stopped, idle);
     desk.set("wide", 1, vec![record(&ip(1), 22)], "running");
     runs(&stopped, "deep-2", "deep");
-    // Ends before the stop, so that only one job is told.
-    desk.set("deep", 2, vec![record(&ip(1), 22)], "succeeded");
-    wrote(&stopped, "\"done\":1");
+    // The first scanner ends before the stop, so that only one job is told. Two hosts wait.
+    let two = vec![record(&ip(4), 80), record(&ip(6), 80)];
+    desk.set("wide", 1, two, "succeeded");
+    wrote(
+        &stopped,
+        r#""scan":"wide-1","scanner":"wide","state":"succeeded""#,
+    );
+    wrote(&stopped, r#""state":"running","waiting":2"#);
     desk.ask(&["stop", "look", &stopped]).unwrap();
     desk.over(&stopped);
-    let now = json!({ "failed": events(&desk, &failed), "stopped": events(&desk, &stopped) });
+    let succeeded = desk.scan(action()).unwrap();
+    runs(&succeeded, "wide-2", "wide");
+    wrote(&succeeded, idle);
+    desk.set("wide", 2, vec![record(&ip(1), 22)], "running");
+    runs(&succeeded, "deep-3", "deep");
+    // One port is open, and some gave no answer.
+    let mut silent = record(&ip(1), 0);
+    (silent["port"], silent["ports"], silent["status"]) =
+        (Value::Null, "80,443".into(), "filtered".into());
+    desk.set("deep", 3, vec![record(&ip(1), 22), silent], "succeeded");
+    wrote(&succeeded, "\"done\":1");
+    desk.set("wide", 2, vec![], "succeeded");
+    assert_eq!(desk.end(&succeeded)["state"], "succeeded");
+    let now = json!({ "failed": events(&desk, &failed), "stopped": events(&desk, &stopped),
+        "succeeded": events(&desk, &succeeded) });
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/flow-events.json");
     if std::env::var_os("WEAPON_RECORD").is_some() {
         std::fs::write(file, serde_json::to_string_pretty(&now).unwrap() + "\n").unwrap();
     }
     let then: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     assert_eq!(then, now, "WEAPON_RECORD=1 records it anew");
+}
+
+impl Desk {
+    /// The second scanner is weapon's own server of nmap.
+    fn with_nmap(name: &str, engagement: &str) -> Self {
+        let desk = Self::new(name);
+        desk.write("engagement.toml", engagement);
+        let mut cfg: toml::Table =
+            toml::from_str(&std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap())
+                .unwrap();
+        let nmap = include_str!("../../../federation/nmap.toml");
+        let deep = cfg["federation"][1].as_table_mut().unwrap();
+        deep.insert("url".into(), "local:nmap".into());
+        deep.insert("scan".into(), toml::from_str(nmap).unwrap());
+        deep.insert(
+            "allow".into(),
+            vec!["nmap_scan_start", "nmap_jobs_cancel"].into(),
+        );
+        cfg["modes"]
+            .as_table_mut()
+            .unwrap()
+            .insert("orchestrate".into(), true.into());
+        desk.write("weapon.toml", &toml::to_string(&cfg).unwrap());
+        desk
+    }
+
+    /// The first scanner finds hosts one after another, and the flow goes on to its end.
+    fn found_one_by_one(&self, path: &str, hosts: &[(String, u16)], action: &Value) -> Vec<Value> {
+        let mut command = self.command(&["scan", "look", &action.to_string()]);
+        let out = command.env("PATH", path).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let id = serde_json::from_slice::<Value>(&out.stdout).unwrap()["id"].clone();
+        let id = id.as_str().unwrap();
+        self.jobs("wide", 1);
+        for (n, (host, port)) in hosts.iter().enumerate() {
+            self.set("wide", 0, vec![record(host, *port)], "running");
+            // nmap looks at this host while the first scan still runs.
+            let done = format!("\"done\":{}", n + 1);
+            let file = self
+                .dir
+                .join("audit.jsonl.jobs")
+                .join(id)
+                .join("events.jsonl");
+            until(&done, || {
+                std::fs::read_to_string(&file).unwrap().contains(&done)
+            });
+        }
+        self.set("wide", 0, vec![], "succeeded");
+        let end = self.end(id);
+        assert_eq!(end["state"], "succeeded", "{end}");
+        let told = self.ask(&["records", "look", id]).unwrap();
+        told["records"].as_array().unwrap().clone()
+    }
+}
+
+#[test]
+fn nmap_looks_at_each_host_while_the_first_scan_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let engagement = "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '1-1000'\n\
+        rate = 1000\nseconds = 600\nexpires = '2999-01-01T00:00:00Z'";
+    let desk = Desk::with_nmap("nmap", engagement);
+    std::fs::create_dir(desk.dir.join("bin")).unwrap();
+    // Each run of nmap answers for the address that it was given.
+    let nmap = r#"#!/bin/sh
+for last; do :; done
+echo "<host><address addr=\"${last%%[-/]*}\"/><ports><extraports state=\"filtered\" count=\"3\"/>"
+echo '<port protocol="tcp" portid="80"><state state="open"/><service name="http"/></port></ports></host>'
+echo '<runstats><finished exit="success"/></runstats>'
+"#;
+    desk.write("bin/nmap", nmap);
+    let file = desk.dir.join("bin/nmap");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}/bin:/usr/bin:/bin", desk.dir.display());
+    let hosts = [(ip(1), 80), (ip(3), 80)];
+    let records = desk.found_one_by_one(&path, &hosts, &action());
+    let found: Vec<_> = records.iter().map(|r| (&r["ip"], &r["service"])).collect();
+    let http = json!("http");
+    assert_eq!(found, [(&json!(ip(1)), &http), (&json!(ip(3)), &http)]);
+}
+
+/// Sends to this machine only.
+#[test]
+#[ignore = "runs the real nmap"]
+fn the_real_nmap_is_the_second_step_of_a_flow() {
+    let open = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = open.local_addr().unwrap().port();
+    let engagement = format!(
+        "reference = 'this machine'\ntargets = ['127.0.0.1']\nports = '{port}'\nrate = 100\n\
+        seconds = 60\nexpires = '2999-01-01T00:00:00Z'"
+    );
+    let desk = Desk::with_nmap("real", &engagement);
+    desk.change("weapon.toml", "22,80", &port.to_string());
+    let action = json!({ "targets": ["127.0.0.1"], "ports": port.to_string(), "rate": 100,
+        "seconds": 60 });
+    let path = std::env::var("PATH").unwrap();
+    let records = desk.found_one_by_one(&path, &[("127.0.0.1".into(), port)], &action);
+    assert_eq!((records.len(), &records[0]["port"]), (1, &port.into()));
+}
+
+#[test]
+fn a_plan_over_http_names_the_steps() {
+    let desk = Desk::new("http");
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = free.local_addr().unwrap().to_string();
+    drop(free);
+    let text = std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap();
+    desk.write(
+        "weapon.toml",
+        &format!("bind = '{at}'\nlocal_token = 'local'\n{text}"),
+    );
+    let mut serve = desk.command(&["serve"]);
+    let mut server = serve
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    until("the server", || {
+        ureq::get(&format!("http://{at}")).call().is_ok()
+    });
+    let scan = |plan: bool| {
+        let asked = ureq::post(&format!("http://{at}/scan")).set("authorization", "Bearer local");
+        let input = json!({ "remote": "look", "action": action(), "plan": plan });
+        asked
+            .send_json(input)
+            .unwrap()
+            .into_json::<Value>()
+            .unwrap()
+    };
+    let plan = scan(true);
+    let steps = json!([{ "scanner": "wide", "ports": "22,80", "rate": 50.0 },
+        { "scanner": "deep", "ports": "1-1000", "rate": 50.0 }]);
+    assert_eq!(plan["steps"], steps, "{plan}");
+    assert!(desk.play().jobs.get("wide").is_none_or(Vec::is_empty));
+    // The job is held to the same plan.
+    let job = scan(false);
+    assert_eq!(job["plan"]["steps"], steps, "{job}");
+    let id = job["id"].as_str().unwrap();
+    desk.jobs("wide", 1);
+    desk.ask(&["stop", "look", id]).unwrap();
+    assert_eq!(desk.end(id)["state"], "cancelled");
+    server.kill().unwrap();
+    server.wait().unwrap();
 }

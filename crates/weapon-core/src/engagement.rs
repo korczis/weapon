@@ -60,6 +60,31 @@ pub struct Planned {
     /// Whether it will send anything.
     pub transmits: bool,
     pub fingerprint: String,
+    /// What each scanner does, when this one hands the work to others.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<PlannedStep>,
+}
+
+/// The part of one scanner in a plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlannedStep {
+    pub scanner: String,
+    pub ports: String,
+    pub rate: f64,
+}
+
+impl Planned {
+    /// Whether a job that names this plan is the one that was planned. It need not repeat the steps.
+    pub(crate) fn is(&self, planned: &Planned) -> bool {
+        let steps = match self.steps.is_empty() {
+            true => planned.steps.clone(),
+            false => self.steps.clone(),
+        };
+        Planned {
+            steps,
+            ..self.clone()
+        } == *planned
+    }
 }
 
 /// The right to run one action once.
@@ -379,6 +404,7 @@ mod tests {
             rate,
             transmits: true,
             fingerprint: "f".into(),
+            steps: vec![],
         };
         let good = ["192.0.2.2-192.0.2.7", "192.0.2.16/28"];
         permit.covers(&plan(&good, "80,443", 100.0)).unwrap();

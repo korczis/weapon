@@ -286,6 +286,10 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
         value.ok_or_else(|| format!("the scanner's answer has no text at `{place}`"))
     };
     let ranges = read(&at.ranges)?.clone();
+    let steps = at.steps.as_ref().and_then(|place| answer.pointer(place));
+    let steps = steps
+        .cloned()
+        .map_or(Ok(Vec::new()), serde_json::from_value);
     Ok(Planned {
         ranges: serde_json::from_value(ranges).map_err(|e| format!("the planned ranges: {e}"))?,
         ports: text(&at.ports)?,
@@ -296,6 +300,7 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
             .as_bool()
             .ok_or("the scanner does not say whether it transmits")?,
         fingerprint: text(&at.fingerprint)?,
+        steps: steps.map_err(|e| format!("the planned steps: {e}"))?,
     })
 }
 
@@ -557,7 +562,7 @@ impl Hub {
             let same = job.pointer(&tools.job_plan);
             let same = same.ok_or_else(|| "the job names no plan".to_string());
             let why = match same.and_then(|p| planned(p, &tools.answer)) {
-                Ok(p) if p == plan => continue,
+                Ok(p) if p.is(&plan) => continue,
                 Ok(_) => "the job is not what was planned".into(),
                 Err(why) => why,
             };
@@ -1304,6 +1309,31 @@ pub(crate) mod tests {
             let line = audit.lines().last().unwrap();
             assert!(line.contains("\"refused\""), "{audit}");
             assert!(line.contains("\"engagement\":\"letter\""), "{audit}");
+        }
+    }
+
+    #[test]
+    fn a_plan_names_the_steps_and_a_job_may_leave_them_out() {
+        let scan: ScanTools =
+            toml::from_str(include_str!("../../../federation/flow.toml")).unwrap();
+        let said = |steps: Value| {
+            let mut plan = plan("192.0.2.0/25", "f");
+            plan["steps"] = steps;
+            planned(&plan, &scan.answer)
+        };
+        let step = |rate: u64| json!([{ "scanner": "a", "ports": "80", "rate": rate }]);
+        let two = said(step(25)).unwrap();
+        assert_eq!(
+            json!(two)["steps"],
+            json!([{ "scanner": "a", "ports": "80", "rate": 25.0 }])
+        );
+        let none = planned(&plan("192.0.2.0/25", "f"), &scan.answer).unwrap();
+        assert_eq!(json!(none).get("steps"), None);
+        assert!(two.is(&two) && none.is(&two));
+        // One that names steps nobody planned is another plan.
+        assert!(!said(step(26)).unwrap().is(&two) && !two.is(&none));
+        for odd in [json!("a"), json!([{ "scanner": "a" }]), Value::Null] {
+            assert!(said(odd).unwrap_err().contains("the planned steps"));
         }
     }
 

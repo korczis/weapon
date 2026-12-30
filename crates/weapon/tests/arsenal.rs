@@ -1254,10 +1254,9 @@ fn the_server_answers_as_a_scanner_does() {
     let mut scan = json!({ "range": ["192.0.2.0/28"], "ports": "80", "rate": 10,
         "deadline-seconds": 30, "idempotency-key": "k" });
     let mut two = scan.clone();
-    two["range"] = json!(["192.0.2.0/28", "192.0.2.64/28"]);
-    assert!(call(&mut server, "scan_plan", two)
-        .unwrap_err()
-        .contains("one range"));
+    two["range"] = json!(["192.0.2.0/30", "192.0.2.8/30"]);
+    let plan = call(&mut server, "scan_plan", two).unwrap();
+    assert_eq!(plan["ranges"], json!(["192.0.2.0/30", "192.0.2.8/30"]));
     assert!(call(&mut server, "scan_start", json!({ "x": 1 }))
         .unwrap_err()
         .contains("arguments"));
@@ -1611,5 +1610,36 @@ fn the_real_nmap_reads_the_plan_as_it_is_meant() {
     assert!(
         !output.contains("127.0.0.2") && !output.contains("127.0.0.3"),
         "{output}"
+    );
+}
+
+#[test]
+fn ports_without_an_answer_are_counted_and_not_taken_for_closed() {
+    let silent = r#"echo '<host><address addr="192.0.2.1"/><ports><extraports state="filtered" count="1"/></ports></host>'
+    echo '<finished exit="success"/>'"#;
+    let desk = Desk::new("silent", silent);
+    desk.federate();
+    let job = desk.scan(30).unwrap();
+    let kept = desk.store().job(job["id"].as_str().unwrap()).unwrap();
+    over(&kept);
+    let told = call(&mut desk.server(), "jobs_get", json!({ "job": job["id"] })).unwrap();
+    assert_eq!(
+        (&told["state"], &told["unanswered"]),
+        (&"succeeded".into(), &1.into()),
+        "{told}"
+    );
+    let events = call(
+        &mut desk.server(),
+        "jobs_events",
+        json!({ "job": job["id"] }),
+    )
+    .unwrap();
+    let silent = json!({ "ports": 1 });
+    let events = events["events"].as_array().unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| e["type"] == "unanswered" && e["data"] == silent),
+        "{events:?}"
     );
 }
