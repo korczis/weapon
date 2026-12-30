@@ -31,26 +31,16 @@ env:
 
 defaults:
   run:
-    shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+    shell: bash
 
 jobs:
   rust:
     name: rust gates
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
-        run: |
-          # The asdf rust shim and the ~/.cargo/bin rustup proxies are both broken
-          # on this self-hosted runner, which is what makes dtolnay/rust-toolchain
-          # flake (exit 1 at the install step). Use the real toolchain bin directly;
-          # it already carries rustfmt, clippy and llvm-tools (llvm-cov/llvm-profdata).
-          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
-          LLVM="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/lib/rustlib/x86_64-apple-darwin/bin"
-          for b in "$TC/cargo" "$TC/rustfmt" "$TC/cargo-clippy" "$LLVM/llvm-cov" "$LLVM/llvm-profdata"; do
-            test -x "$b" || { echo "missing toolchain component: $b"; exit 1; }
-          done
-          echo "$TC" >> "$GITHUB_PATH"
+      - name: Rust as rust-toolchain.toml pins it
+        run: rustup toolchain install
       - name: Show toolchain
         run: cargo --version && rustc --version && cargo clippy --version
       - uses: Swatinem/rust-cache@v2
@@ -109,21 +99,18 @@ jobs:
 
   bench:
     name: benchmarks compile + run (short)
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Use the runner's pre-installed Rust 1.90.0 (no network install)
-        run: |
-          TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"
-          test -x "$TC/cargo" || { echo "toolchain 1.90.0 not installed at $TC"; exit 1; }
-          echo "$TC" >> "$GITHUB_PATH"
+      - name: Rust as rust-toolchain.toml pins it
+        run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - name: Run criterion (short)
         run: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10
 
   lean:
     name: lean4 proofs
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install elan (Lean toolchain manager)
@@ -144,6 +131,9 @@ jobs:
     name: the papers' experiments
     runs-on: [self-hosted, weapon]
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
     steps:
       - uses: actions/checkout@v4
       - name: Use the runner's pre-installed Rust 1.90.0 and Homebrew node (no network install)
@@ -165,7 +155,7 @@ jobs:
   site:
     name: site in both languages
     needs: [rust, neighbours, lean, experiments]
-    runs-on: [self-hosted, weapon]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -176,7 +166,6 @@ jobs:
         with:
           path: site/public
 
-  # The last two jobs run on GitHub's machines: on the only runner of our own each would wait again.
   deploy:
     needs: site
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

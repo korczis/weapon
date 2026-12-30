@@ -1,0 +1,25 @@
+[package]
+name = "weapon-arsenal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "The programs weapon runs on this machine, as data, and the gate each run passes."
+
+[dependencies]
+weapon-core = { path = "../weapon-core" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[lib]
+bench = false
+
+[[bench]]
+name = "arsenal"
+harness = false
