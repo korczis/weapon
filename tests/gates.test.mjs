@@ -481,7 +481,7 @@ test('ci model: this repository agrees with itself', async () => {
   assert.match((await heard(() => ci.main(TMP))).said, /gates\.yaml is missing/);
 });
 
-const SITE_CHECKOUT = '          fetch-depth: 0\n      - uses: ./.github/actions/site\n';
+const SITE_CHECKOUT = '          fetch-depth: 0\n      - name: What the tests of this run said\n';
 
 test('ci model: each way out is refused', async () => {
   const [model, policy, action, flow, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/ci.yml', '.githooks/pre-push'];
