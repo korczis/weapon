@@ -51,8 +51,9 @@ while [ -e "${dir}/hold" ]; do sleep 0.1; done
 echo '{"state":"waiting","rate":{"pps":0.0},"progress":{"found":3,"syn":{"sent":8,"total":8}}}' >&2
 `);
   chmodSync(played, 0o755);
+  const hold = (on) => (on ? writeFileSync(join(dir, 'hold'), '') : rmSync(join(dir, 'hold'), { force: true }));
   const port = await free();
-  const child = held(spawn(program, ['--mcp', `--listen=127.0.0.1:${port}`, '--state-dir', join(dir, 'state'), '--allow', '192.0.2.0/24', '--masscan', played], { stdio: ['ignore', 'ignore', 'pipe'] }));
+  const child = held(spawn(program, ['--mcp', `--listen=127.0.0.1:${port}`, '--state-dir', join(dir, 'state'), '--allow', '192.0.2.0/24', '--masscan', played], { stdio: ['ignore', 'ignore', 'pipe'] }), () => hold(false));
   let said = '';
   child.stderr.on('data', (text) => { said += text; });
   const url = `http://127.0.0.1:${port}/mcp`;
@@ -80,7 +81,7 @@ echo '{"state":"waiting","rate":{"pps":0.0},"progress":{"found":3,"syn":{"sent":
     ask,
     call: (name, args) => ask('tools/call', { name, arguments: args }),
     finds: (lines) => writeFileSync(join(dir, 'found'), lines.map((line) => `${JSON.stringify({ timestamp: '1700000000', ...line })}\n`).join('')),
-    hold: (on) => (on ? writeFileSync(join(dir, 'hold'), '') : rmSync(join(dir, 'hold'), { force: true })),
+    hold,
     end() {
       child.kill();
       rmSync(dir, { recursive: true, force: true });

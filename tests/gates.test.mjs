@@ -58,17 +58,24 @@ const list = (...entries) => JSON.stringify({ entries });
 
 test('a test that is ended from outside leaves none of its programs running', async () => {
   const held = join(import.meta.dirname, 'held.mjs');
+  const hold = join(mkdtempSync(join(tmpdir(), 'held-')), 'hold');
+  // It starts one more, as masscand starts its scanner, that nobody tells of a killed parent.
   const script = `import { spawn } from 'node:child_process';
+    import { rmSync, writeFileSync } from 'node:fs';
     import { held } from ${JSON.stringify(held)};
-    const child = held(spawn('sleep', ['600'], { stdio: 'ignore' }));
-    console.log(child.pid); setInterval(() => {}, 1000);`;
+    const hold = ${JSON.stringify(hold)};
+    writeFileSync(hold, '');
+    const more = 'while [ -e "$0" ]; do sleep 0.1; done & echo $$ $!; wait';
+    held(spawn('sh', ['-c', more, hold], { stdio: ['ignore', 'inherit', 'ignore'] }), () => rmSync(hold));
+    setInterval(() => {}, 1000);`;
   for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
     const runner = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
-    const pid = Number(await new Promise((told) => { runner.stdout.once('data', told); }));
+    const pids = String(await new Promise((told) => { runner.stdout.once('data', told); })).trim().split(' ').map(Number);
+    assert.equal(pids.length, 2);
     const over = new Promise((told) => { runner.once('exit', told); });
     runner.kill(signal);
     assert.equal(await over, code);
-    const runs = () => { try { return process.kill(pid, 0); } catch { return false; } };
+    const runs = () => pids.some((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
     for (let i = 0; runs() && i < 100; i++) await new Promise((done) => { setTimeout(done, 50); });
     assert.equal(runs(), false, `${signal} left it running`);
   }

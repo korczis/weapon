@@ -458,7 +458,8 @@
     };
     function stop() {
       mine.abort();
-      gap.leave();
+      if (gap.leave()) said.focus();
+      if (said.dataset.kind !== 'off') tell(said, 'off', words.agent_off);
     }
     /** Offered while the page is connected, and to nobody else than this browser. */
     async function start() {

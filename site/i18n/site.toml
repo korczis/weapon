@@ -1004,6 +1004,7 @@ agent_none = { en = "This browser has no WebMCP, so no agent in it is offered th
 agent_missing = { en = "The script for WebMCP could not be loaded, so no agent of this browser is offered these operations. Everything else on this page works without it.", cs = "Skript pro WebMCP se nepodařilo načíst, takže se tyto operace žádnému agentovi v prohlížeči nenabízejí. Všechno ostatní na této stránce funguje i bez něj." }
 agent_bringing = { en = "Loading the script for WebMCP…", cs = "Načítám skript pro WebMCP…" }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
+agent_off = { en = "Without a connection to the server no agent of this browser is offered these operations.", cs = "Bez spojení se serverem se tyto operace žádnému agentovi v prohlížeči nenabízejí." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
 agent_input = { en = "What the agent sends", cs = "Co agent posílá" }
 agent_allow = { en = "Allow this once", cs = "Tentokrát povolit" }
