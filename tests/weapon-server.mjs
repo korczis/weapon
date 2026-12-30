@@ -48,6 +48,17 @@ export async function run(program, args, { input = '', ...options } = {}) {
   return text(child.stdout);
 }
 
+/** A `weapon serve` that listens, and its address. */
+export async function serving(args, options) {
+  const child = spawn(PROGRAM, [...args, 'serve'], { ...options, stdio: ['ignore', 'pipe', 'inherit'] });
+  const url = await new Promise((done, fail) => {
+    child.on('error', fail);
+    child.on('exit', () => fail(new Error('weapon serve ended')));
+    child.stdout.on('data', (text) => { const at = /http:\/\/[\d.:]+/.exec(text); if (at) done(`${at[0]}/`); });
+  });
+  return { child, url };
+}
+
 /** Start one. `config(dir)` gives the text of its configuration. */
 export async function weapon({ local, origins = '', config = () => '', introspect = true }) {
   const dir = mkdtempSync(join(tmpdir(), 'weapon-e2e-'));
@@ -57,13 +68,10 @@ export async function weapon({ local, origins = '', config = () => '', introspec
   writeFileSync(file, `audit_log = '${join(dir, 'audit.jsonl')}'\n${config(dir)}\n[modes]\nintrospect = ${introspect}\norchestrate = true\n`);
   let child;
   async function start(bind) {
-    child = spawn(PROGRAM, ['--config', file, '--root', dir, 'serve'], { cwd: dir,
-      env: { ...process.env, WEAPON_BIND: bind, WEAPON_LOCAL_TOKEN: local, RUST_LOG: 'warn', WEAPON_LIVE_ORIGINS: origins }, stdio: ['ignore', 'pipe', 'inherit'] });
-    return new Promise((done, fail) => {
-      child.on('error', fail);
-      child.on('exit', () => fail(new Error('weapon serve ended')));
-      child.stdout.on('data', (text) => { const at = /http:\/\/[\d.:]+/.exec(text); if (at) done(`${at[0]}/`); });
-    });
+    const now = await serving(['--config', file, '--root', dir], { cwd: dir,
+      env: { ...process.env, WEAPON_BIND: bind, WEAPON_LOCAL_TOKEN: local, RUST_LOG: 'warn', WEAPON_LIVE_ORIGINS: origins } });
+    child = now.child;
+    return now.url;
   }
   const url = await start('127.0.0.1:0');
   return {

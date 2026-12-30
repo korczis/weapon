@@ -43,7 +43,12 @@ const CONSOLE: Page = Page {
 pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 9] = [
+const FILES: [(&str, &str, &str); 10] = [
+    (
+        "shared.js",
+        JS,
+        include_str!("../../../site/static/assets/shared.js"),
+    ),
     (
         "live.js",
         JS,
