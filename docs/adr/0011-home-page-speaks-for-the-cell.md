@@ -1,6 +1,6 @@
 ---
 schema: adr/v1
-id: adr-0009
+id: adr-0011
 kind: adr
 title: "The home page speaks for the cell, not for the tools"
 status: accepted
@@ -12,7 +12,7 @@ provenance:
   origin: authored
 ---
 
-# ADR 0009: the home page speaks for the cell, not for the tools
+# ADR 0011: the home page speaks for the cell, not for the tools
 
 ## Context
 
