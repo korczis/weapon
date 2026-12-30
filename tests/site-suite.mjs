@@ -318,6 +318,16 @@ async function graphs(browser, l, env) {
   await drawn(page);
   await page.waitForFunction(() => !document.querySelector('[data-act=in]').disabled);
   const home = await at(page);
+  // The legend shows each kind as the drawing draws it.
+  const kinds = await figure.evaluate((el) => {
+    const edges = el.querySelector('#tools-graph')._cy.edges();
+    return [...el.querySelectorAll('.edge')].map((line) => {
+      const kind = [...line.classList].map((name) => name.replace(/^edge-?/, '')).find(Boolean) || '';
+      return [kind, getComputedStyle(line).borderTopStyle, ...new Set(edges.filter((e) => (e.data('kind') || '') === kind).map((e) => e.style('line-style')))];
+    });
+  });
+  assert.ok(kinds.some(([, legend]) => legend === 'dashed') && kinds.some(([, legend]) => legend === 'solid'), JSON.stringify(kinds));
+  for (const [kind, legend, ...drawnAs] of kinds) assert.deepEqual(drawnAs, [legend], `the edge ${kind}`);
 
   for (const name of ['out', 'in', 'fit']) {
     const { width, height } = await button(name).boundingBox();

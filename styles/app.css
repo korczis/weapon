@@ -23,8 +23,6 @@
 @source "../crates/weapon/assets/console.js";
 @source "../node_modules/flowbite/lib/esm/components";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @layer base {
   [x-cloak] { display: none !important; }
   html { scroll-padding-top: 5rem; scroll-behavior: smooth; }
@@ -53,16 +51,13 @@
 .edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
 .edge-offense { border-color: var(--color-line-offense); }
 .edge-defense { border-color: var(--color-line-defense); }
-.edge-surface { border-color: var(--color-line-surface); border-top-style: dashed; }
-.edge-peer { border-color: var(--color-line-peer); border-top-style: dashed; }
+.edge-surface { border-color: var(--color-line-surface); border-top-style: var(--line-surface); }
+.edge-peer { border-color: var(--color-line-peer); border-top-style: var(--line-peer); }
 
 /* The sections of the landing are numbered by their order. */
 main { counter-reset: part; }
 .part { counter-increment: part; border-top: 1px solid var(--color-default-medium); padding-top: 0.75rem; }
 .part .mark::before { content: counter(part, decimal-leading-zero) " / "; color: var(--color-fg-brand); }
-
-/* A target as tall as a finger is as wide as one, however short its word. */
-.min-h-11 { min-width: 2.75rem; }
 
 /* The test an address names stands out in its suite. */
 .test:target { background: var(--color-brand-softer); }
