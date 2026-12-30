@@ -54,7 +54,7 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   addresses, and whoever holds a name decides where it leads. Up to 256 addresses, networks and ranges
   can be given with commas between them, `192.0.2.4,192.0.2.6`. Each address is scanned once, and one
   outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them;
-  a part of the list that is excluded as a whole refuses the list.
+  a part of the list, as it was written, that is excluded as a whole refuses the list.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
@@ -141,7 +141,7 @@ ones. `--disable-arp-ping` turns that off, so every address is probed on every p
 
 Most tests start weapon with a shell script in the place of nmap. It speaks like the record of a real run,
 `crates/weapon-arsenal/tests/nmap.xml`. `just neighbours` starts the real nmap against this machine
-and refuses an output without an element or attribute that weapon reads; it names those that the record does not have.
+and refuses an output without an element or attribute that weapon reads in an ordinary scan; it names those that the record does not have.
 
 ## nmap as a scanner
 

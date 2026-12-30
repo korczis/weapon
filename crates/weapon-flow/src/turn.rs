@@ -125,7 +125,7 @@ fn hold(path: &Path, open: &dyn Fn(&Path) -> io::Result<File>) -> io::Result<Opt
 /// When a process started, in the words of the system; nothing when there is none. A number is given
 /// to another process later, but not with the same start.
 #[cfg(target_os = "linux")]
-fn started(pid: Pid) -> io::Result<Option<String>> {
+pub(crate) fn started(pid: Pid) -> io::Result<Option<String>> {
     match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         // The name stands in brackets and may hold anything. The start is the 20th field after it.
@@ -138,7 +138,7 @@ fn started(pid: Pid) -> io::Result<Option<String>> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn started(pid: Pid) -> io::Result<Option<String>> {
+pub(crate) fn started(pid: Pid) -> io::Result<Option<String>> {
     let mut ps = std::process::Command::new("/bin/ps");
     ps.env_clear().env("TZ", "UTC").env("LC_ALL", "C");
     let told = ps

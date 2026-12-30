@@ -14,7 +14,7 @@ use weapon_core::audit::Audit;
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
-use crate::catalog::{get, Mode, Plan, Tool};
+use crate::catalog::{get, none_excluded, Mode, Plan, Tool};
 use crate::surroundings::{find, passed};
 use crate::target::{written, Target};
 
@@ -66,17 +66,17 @@ pub struct Run {
 fn judge(
     cfg: &Config,
     tool: &Tool,
-    target: &Target,
+    parts: Target,
     limits: Option<&Limits>,
     now: DateTime<Utc>,
 ) -> Result<(Plan, Option<Permit>), String> {
     cfg.may_run()?;
     cfg.modes.permit(tool.id, tool.danger())?;
     let limits = match (tool.mode, limits) {
-        (Mode::Passive, None) if matches!(target, Target::Ranges(r) if r.len() > 1) => {
+        (Mode::Passive, None) if matches!(&parts, Target::Ranges(r) if r.len() > 1) => {
             return Err(format!("`{}` takes one target", tool.id))
         }
-        (Mode::Passive, None) => return Ok((tool.plan(target, None)?, None)),
+        (Mode::Passive, None) => return Ok((tool.plan(&parts, None)?, None)),
         (Mode::Passive, Some(_)) => {
             return Err(format!(
                 "`{}` sends its target nothing and takes no limits",
@@ -89,7 +89,8 @@ fn judge(
         (Mode::Active, Some(limits)) => limits,
     };
     // An engagement names addresses. Where a name leads is decided later, by somebody else.
-    let Target::Ranges(ranges) = target else {
+    let target = parts.clone().joined();
+    let (Target::Ranges(parts), Target::Ranges(ranges)) = (&parts, &target) else {
         return Err(format!("`{}` takes IPv4 addresses, not a name", tool.id));
     };
     // `U:53,80` means other ports to these programs than to an engagement.
@@ -109,7 +110,8 @@ fn judge(
         offline: false,
     };
     let permit = Engagement::load(&cfg.engagement)?.permit(action, now)?;
-    let plan = tool.plan(target, Some(permit.action()))?;
+    none_excluded(parts, permit.action())?;
+    let plan = tool.plan(&target, Some(permit.action()))?;
     permit.covers(&Planned {
         ranges: plan.networks.clone(),
         ports: permit.action().ports.clone(),
@@ -132,8 +134,8 @@ pub fn clear(
     now: DateTime<Utc>,
     vars: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<Cleared, String> {
-    let (tool, target) = (get(&asked.tool)?, Target::list(&asked.target)?);
-    let (mut plan, permit) = judge(cfg, tool, &target, asked.limits.as_ref(), now)
+    let (tool, target) = (get(&asked.tool)?, Target::parts(&asked.target)?);
+    let (mut plan, permit) = judge(cfg, tool, target, asked.limits.as_ref(), now)
         .map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
     let env = passed(vars);
     plan.program = find(tool.program, &env)?;
@@ -288,6 +290,18 @@ mod tests {
             (
                 scan(|a, _| a.target = "192.0.2.9,192.0.2.1".into()),
                 "every address of 192.0.2.1 is excluded",
+            ),
+            // Not hidden in its neighbour.
+            (
+                scan(|a, _| a.target = "192.0.2.0,192.0.2.1".into()),
+                "every address of 192.0.2.1 is excluded",
+            ),
+            (
+                Asked {
+                    target: "192.0.2.8,192.0.2.9".into(),
+                    ..whois()
+                },
+                "takes one target",
             ),
             // One address outside refuses the whole list; none is dropped.
             (

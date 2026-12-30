@@ -474,6 +474,8 @@ fn a_run_has_one_end() {
     assert_eq!(ends(&mut weapon).code(), Some(1));
     let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
     assert_eq!(log.matches("arsenal.end").count(), 1, "{log}");
+    // The end in the log says 0, so what is missing stands there too.
+    assert_eq!(log.matches("arsenal.cut").count(), 1, "{log}");
 }
 
 #[test]
@@ -1020,7 +1022,8 @@ fn a_scan_that_does_not_say_that_it_is_done_has_failed() {
 
 #[test]
 fn a_job_with_more_events_than_it_may_keep_has_failed() {
-    let desk = Desk::new("joblarge", r"head -c 80000000 /dev/zero | tr '\0' a");
+    // An event spells each of these bytes with the six letters \u0000, so 72 MB are kept or refused.
+    let desk = Desk::new("joblarge", "head -c 12000000 /dev/zero");
     let job = desk.job(60).unwrap();
     assert_eq!(over(&job), State::Failed);
     let end = job.end().unwrap().unwrap().to_string();
@@ -1613,10 +1616,11 @@ fn the_real_nmap_reads_the_plan_as_it_is_meant() {
     let (open, silent): (Vec<_>, Vec<_>) = records.iter().partition(|r| r["status"] == "open");
     let found: Vec<_> = open.iter().map(|r| (&r["ip"], &r["port"])).collect();
     assert_eq!(found, [(&json!("127.0.0.1"), &json!(port))], "{records:?}");
-    // The other address answers nothing, and nobody reads that as closed.
+    // On macOS the other address answers nothing, and nobody reads that as closed. Linux refuses there.
     let told =
         |r: &&Value| r["status"] == "filtered" && r["ports"].is_string() && r["port"].is_null();
-    assert!(!silent.is_empty() && silent.iter().all(told), "{records:?}");
+    assert!(silent.iter().all(told), "{records:?}");
+    assert_eq!(silent.is_empty(), !cfg!(target_os = "macos"), "{records:?}");
     // What nmap itself says it scanned: two addresses, neither of them an excluded one.
     let text = |e: &Value| e["text"].as_str().map(String::from);
     let lines: Vec<_> = events.events.iter().filter_map(text).collect();
@@ -1649,6 +1653,8 @@ fn the_real_nmap_reads_the_plan_as_it_is_meant() {
         "host",
         "address@addr",
         "port@portid",
+        "port@protocol",
+        "service@name",
         "state@state",
         "finished@exit",
         "hosts@total",

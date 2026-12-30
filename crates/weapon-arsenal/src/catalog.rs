@@ -190,17 +190,26 @@ impl Tool {
 /// The most bytes of networks on a command line. macOS takes 1 MiB with the environment.
 const LONGEST: usize = 1 << 19;
 
+/// Refuse a range that is excluded as a whole: left out, it would look like one where nothing was
+/// found.
+pub(crate) fn none_excluded(ranges: &[Ipv4Range], action: &Action) -> Result<(), String> {
+    let excluded = excluded(action)?;
+    let gone = ranges
+        .iter()
+        .find(|r| without(&[**r], &excluded).is_empty());
+    gone.map_or(Ok(()), |range| {
+        Err(format!("every address of {} is excluded", written(range)))
+    })
+}
+
+fn excluded(action: &Action) -> Result<Vec<Ipv4Range>, String> {
+    action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect()
+}
+
 /// The networks an action leaves of its target.
 fn networks(ranges: &[Ipv4Range], action: &Action) -> Result<Vec<String>, String> {
-    let excluded: Result<Vec<_>, _> = action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect();
-    let excluded = excluded?;
-    // One that is left out as a whole would look like one where nothing was found.
-    if let Some(range) = ranges
-        .iter()
-        .find(|r| without(&[**r], &excluded).is_empty())
-    {
-        return Err(format!("every address of {} is excluded", written(range)));
-    }
+    none_excluded(ranges, action)?;
+    let excluded = excluded(action)?;
     let networks: Vec<_> = without(ranges, &excluded).iter().flat_map(blocks).collect();
     let length: usize = networks.iter().map(|n| n.len() + 1).sum();
     if length > LONGEST {
