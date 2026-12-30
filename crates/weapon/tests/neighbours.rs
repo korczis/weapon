@@ -930,8 +930,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     }
     let end = heard(&mut c, |_| false).await.pop().unwrap();
     assert_eq!(
-        (&end["type"], &end["state"]),
-        (&json!("followed"), &json!("cancelled")),
+        (&end["type"], &end["state"], &end["lost"]),
+        (&json!("followed"), &json!("cancelled"), &json!(false)),
         "{end}"
     );
     let found = weapon.everywhere("records", &input, &["records", "masscan", &id]);
@@ -958,9 +958,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         5,
         "{lines}"
     );
-    assert!(String::from_utf8(out.stderr)
-        .unwrap()
-        .contains("\"state\":\"succeeded\""));
+    let told = String::from_utf8(out.stderr).unwrap();
+    assert!(told.contains("\"state\":\"succeeded\"") && told.contains("\"lost\":false"));
     let script = dir.join("react.rhai");
     std::fs::write(
         &script,
@@ -1004,10 +1003,13 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     assert_eq!(told["result"], "5", "{told}");
 
     // A server that dies ends the follow with an error. Started again, it no longer has the events
-    // and would call the job finished; the job itself says that it was cut short.
+    // and calls the job finished; the job itself says that it was cut short, and the end of the
+    // follow that events were lost.
     let id = scan("80");
     say(&mut c, follow(&id, 0)).await;
-    let before = heard(&mut c, |f| record(f) && f.last().unwrap()["type"] == "at").await;
+    // Longer than the log that the server begins again with.
+    let many = |f: &[Value]| events(f).len() > 12 && f.last().unwrap()["type"] == "at";
+    let before = heard(&mut c, many).await;
     let cursor = before.last().unwrap()["cursor"].as_u64().unwrap();
     scanner.child.kill().unwrap();
     scanner.child.wait().unwrap();
@@ -1031,10 +1033,21 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     say(&mut c, follow(&id, cursor)).await;
     let end = heard(&mut c, |_| false).await.pop().unwrap();
     assert_eq!(
-        (&end["type"], &end["state"]),
-        (&json!("followed"), &json!("interrupted")),
+        (&end["type"], &end["state"], &end["lost"]),
+        (&json!("followed"), &json!("interrupted"), &json!(true)),
         "{end}"
     );
+    for after in ["0", &cursor.to_string()] {
+        let out = Weapon::command(&weapon.config)
+            .args(["events", "masscan", &id, "--follow", "--after", after])
+            .output()
+            .unwrap();
+        let told = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            told.contains(&format!("`weapon records masscan {id}`")),
+            "{told}"
+        );
+    }
     let kept = weapon
         .http("records", &json!({ "remote": "masscan", "job": id }))
         .unwrap();

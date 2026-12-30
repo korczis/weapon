@@ -183,12 +183,16 @@ Over the WebSocket `/live` a program sends the server's local token and gets the
 | --- | --- |
 | `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
 | `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
-| `followed` {job, cursor, state, records, partial, missed, stopped} | the end; `state` is asked from the job itself |
+| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end; `state` is asked from the job itself, and `lost` is true when events are gone that `missed` does not count |
 | `error` {message, cursor} | the scanner was lost or answered something incomplete |
 | `refused` {message} | the follow never began |
 
 Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
-last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice.
+last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice, as
+long as the scanner's log keeps its numbers. masscan numbers the events of a job anew when it is started
+again. The end then says `lost`: weapon was told fewer records than the job counts, or the log ends
+before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
+events --follow` says the same on stderr and names the command that reads the records.
 `{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
 One socket follows 4 jobs at most, and the server 16. masscan keeps the last 10,000 events of a job in
 memory only; after its restart `records` still has what was found. ADR

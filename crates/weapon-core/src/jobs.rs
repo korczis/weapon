@@ -24,6 +24,11 @@ pub struct Page {
     /// As many events as were asked for, so there may be more at once.
     #[serde(skip)]
     pub full: bool,
+    /// How many of its events tell a record, and how many the scanner no longer has.
+    #[serde(skip)]
+    pub records: u64,
+    #[serde(skip)]
+    pub missed: u64,
 }
 
 /// The pause of a follow after a page that was not full: a busy job then tells more at once, and
@@ -57,13 +62,14 @@ pub fn page(
         let why = "told events and did not move the cursor of";
         return Err(format!("{remote} {why} {job}"));
     }
-    let mut events = Vec::new();
+    let (mut events, mut records) = (Vec::new(), 0);
     if missed > 0 {
         let data = json!({ "job": job, "count": missed });
         events.push(Event::new(remote, "missed", data));
     }
     for event in told {
         let kind = event.pointer(&at.kind).and_then(Value::as_str);
+        records += u64::from(kind.is_some() && kind == at.kinds.record.as_deref());
         let mut data = event.pointer(&at.data).cloned().unwrap_or_default();
         if let Value::Object(fields) = &mut data {
             fields.insert("job".into(), job.into());
@@ -75,37 +81,70 @@ pub fn page(
         cursor: next,
         finished,
         full: told.len() as u64 >= at.page,
+        records,
+        missed,
     })
+}
+
+/// How far a follow came, and what it heard on the way.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Heard {
+    /// Everything before it was told, so whoever goes on from it hears every event once. That holds
+    /// while the scanner's log keeps its numbers; [`end`] says when it did not.
+    pub cursor: u64,
+    /// The events that the scanner said it no longer has.
+    pub missed: u64,
+    /// The scanner said that the job has no more events.
+    pub whole: bool,
+    from: u64,
+    records: u64,
+    /// The last page was empty, so nothing shows that the log still reaches the cursor.
+    silent: bool,
+}
+
+impl Heard {
+    pub fn after(cursor: u64) -> Self {
+        Self {
+            cursor,
+            from: cursor,
+            ..Self::default()
+        }
+    }
 }
 
 /// Follow a job to its end.
 pub fn follow(
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
     each: &mut dyn FnMut(Event),
-) -> Result<(), String> {
+) -> Result<Heard, String> {
     let mut all = |events: Vec<Event>, _| {
         events.into_iter().for_each(&mut *each);
         true
     };
-    follow_from(&mut 0, read, &mut all).map(|_| ())
+    let mut heard = Heard::default();
+    follow_from(&mut heard, read, &mut all)?;
+    Ok(heard)
 }
 
-/// Follow a job from `cursor` until `tell` takes no page any more, and say whether the end was
-/// reached. `tell` gets the events of a page and the cursor behind them. The cursor moves only past
-/// a page that was taken, so whoever goes on from it hears every event once.
+/// Follow a job from where `heard` is to its end, or until `tell` takes no page any more. `tell`
+/// gets the events of a page and the cursor behind them. Only a page that was taken counts.
 pub fn follow_from(
-    cursor: &mut u64,
+    heard: &mut Heard,
     read: &mut dyn FnMut(u64) -> Result<Page, String>,
     tell: &mut dyn FnMut(Vec<Event>, u64) -> bool,
-) -> Result<bool, String> {
+) -> Result<(), String> {
     loop {
-        let page = read(*cursor)?;
+        let page = read(heard.cursor)?;
+        let silent = page.events.is_empty();
         if !tell(page.events, page.cursor) {
-            return Ok(false);
+            return Ok(());
         }
-        *cursor = page.cursor;
+        heard.cursor = page.cursor;
+        heard.missed += page.missed;
+        heard.records += page.records;
+        (heard.silent, heard.whole) = (silent, page.finished);
         if page.finished {
-            return Ok(true);
+            return Ok(());
         }
         if !page.full {
             std::thread::sleep(PAUSE);
@@ -120,19 +159,52 @@ pub struct End {
     pub state: String,
     pub records: Value,
     pub partial: Value,
+    /// The events that the scanner said it no longer has.
+    pub missed: u64,
+    /// More events were lost than `missed` counts: a scanner that is started again numbers the
+    /// events of a job anew. What the job found is still in its records. A follow that was ended
+    /// before the job was does not judge this.
+    pub lost: bool,
 }
 
-pub fn end(caller: &mut dyn Caller, cfg: &Config, remote: &str, job: &str) -> Result<End, String> {
+/// Whether the scanner's log still reaches `cursor`: it then has the event right before it.
+fn reaches(
+    caller: &mut dyn Caller,
+    remote: &str,
+    at: &JobEvents,
+    job: &str,
+    cursor: u64,
+) -> Result<bool, String> {
+    match cursor.checked_sub(1) {
+        Some(before) => Ok(page(caller, remote, at, job, before)?.cursor >= cursor),
+        None => Ok(true),
+    }
+}
+
+pub fn end(
+    caller: &mut dyn Caller,
+    cfg: &Config,
+    remote: &str,
+    job: &str,
+    heard: &Heard,
+) -> Result<End, String> {
     let (_, at) = cfg.job_records(remote)?;
     let told = caller.read(remote, &at.job_tool, &json!({ &at.job: job }))?;
     let state = told.pointer(&at.state).and_then(Value::as_str);
     let state = state.ok_or_else(|| format!("{remote} does not tell the state of {job}"))?;
     let part = |place: Option<&String>| place.and_then(|p| told.pointer(p)).cloned();
-    let partial = cfg.job_events(remote)?.partial.as_ref();
+    let events = cfg.job_events(remote)?;
+    let records = part(Some(&at.count)).unwrap_or_default();
+    // Each event before the first one heard may have told a record.
+    let most = heard.from.saturating_add(heard.records + heard.missed);
+    let few = events.kinds.record.is_some() && records.as_u64().is_some_and(|n| most < n);
+    let gone = heard.silent && !few && !reaches(caller, remote, events, job, heard.cursor)?;
     Ok(End {
         state: state.into(),
-        records: part(Some(&at.count)).unwrap_or_default(),
-        partial: part(partial).unwrap_or_default(),
+        records,
+        partial: part(events.partial.as_ref()).unwrap_or_default(),
+        missed: heard.missed,
+        lost: heard.whole && (few || gone),
     })
 }
 
@@ -461,7 +533,7 @@ mod tests {
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let table = table.events.unwrap();
         let mut read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
-        let end = follow(&mut read, &mut |e| events.push(e));
+        let end = follow(&mut read, &mut |e| events.push(e)).map(|_| ());
         (end, events, pages.1)
     }
 
@@ -532,23 +604,26 @@ mod tests {
                 cursor,
                 finished: cursor == 8,
                 full: true,
+                records: 0,
+                missed: 0,
             })
         };
         for pages in 0..4 {
-            let (mut cursor, mut heard, mut left) = (0, Vec::new(), pages);
-            let cut = follow_from(&mut cursor, &mut read, &mut |events, _| {
+            let (mut at, mut heard, mut left) = (Heard::default(), Vec::new(), pages);
+            let cut = follow_from(&mut at, &mut read, &mut |events, _| {
                 left -= 1;
                 let taken = left >= 0;
                 heard.extend(events.into_iter().filter(|_| taken));
                 taken
             });
-            assert_eq!(cut, Ok(pages == 3), "{pages}");
-            let rest = follow_from(&mut cursor, &mut read, &mut |events, at| {
+            assert_eq!((cut, at.whole), (Ok(()), pages == 3), "{pages}");
+            let mut at = Heard::after(at.cursor);
+            let rest = follow_from(&mut at, &mut read, &mut |events, at| {
                 assert!(at <= 8);
                 heard.extend(events);
                 true
             });
-            assert_eq!((rest, cursor), (Ok(true), 8));
+            assert_eq!((rest, at.whole, at.cursor), (Ok(()), true, 8));
             let heard: Vec<_> = heard.iter().map(|e| e.data.as_u64().unwrap()).collect();
             let wanted: Vec<_> = (0..8).collect();
             assert_eq!(heard, wanted, "{pages}");
@@ -559,9 +634,14 @@ mod tests {
     fn the_end_of_a_job_is_read_from_the_job() {
         let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
         let job = json!({ "state": "interrupted", "records": 3, "partial": true });
-        let ask = |cfg: &Config, answer| end(&mut Replies::new(vec![answer]), cfg, "masscan", "j");
+        let cut = Heard::default();
+        let ask =
+            |cfg: &Config, answer| end(&mut Replies::new(vec![answer]), cfg, "masscan", "j", &cut);
         let told = ask(&cfg, Ok(job.clone())).unwrap();
-        assert_eq!(json!(told), job);
+        let mut wanted = job.clone();
+        // It was let go before the job ended, so nothing is said to be lost.
+        (wanted["missed"], wanted["lost"]) = (json!(0), json!(false));
+        assert_eq!(json!(told), wanted);
         let why = ask(&cfg, Ok(json!({}))).unwrap_err();
         assert!(why.contains("the state of j"), "{why}");
         assert!(ask(&cfg, Err("gone".into())).is_err());
@@ -572,7 +652,67 @@ mod tests {
             .unwrap();
         scan.events.as_mut().unwrap().partial = None;
         assert_eq!(ask(&cfg, Ok(job.clone())).unwrap().partial, Value::Null);
-        assert!(end(&mut Replies::new(vec![]), &cfg, "nobody", "j").is_err());
+        assert!(end(&mut Replies::new(vec![]), &cfg, "nobody", "j", &cut).is_err());
+    }
+
+    /// A scanner's log of one job: the kinds of its events, those it forgot, and the records that
+    /// the job counts.
+    struct Log(Vec<&'static str>, u64, u64);
+
+    impl Caller for Log {
+        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
+            Ok(Danger::Low)
+        }
+        fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
+            self.check(remote, tool)?;
+            let Some(after) = args["after"].as_u64() else {
+                return Ok(json!({ "state": "succeeded", "records": self.2 }));
+            };
+            let end = self.0.len() as u64;
+            let from = after.max(self.1).min(end) as usize;
+            let events: Vec<_> = self.0[from..]
+                .iter()
+                .map(|k| json!({ "type": k }))
+                .collect();
+            Ok(
+                json!({ "cursor": end.max(after), "missed": self.1.saturating_sub(after),
+                "finished": true, "events": events }),
+            )
+        }
+    }
+
+    #[test]
+    fn events_that_nobody_counts_as_missing_are_told_as_lost() {
+        let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+        let ended = |cfg: &Config, mut log: Log, after| {
+            let table = cfg.job_events("masscan").unwrap().clone();
+            let mut heard = Heard::after(after);
+            let mut read = |cursor| page(&mut log, "masscan", &table, "j", cursor);
+            follow_from(&mut heard, &mut read, &mut |_, _| true).unwrap();
+            let end = end(&mut log, cfg, "masscan", "j", &heard).unwrap();
+            (end.missed, end.lost)
+        };
+        let all = ["state", "record", "record", "record", "state"];
+        for (kinds, forgotten, records, after, wanted) in [
+            // Nothing is lost: from the start, from the middle, and from behind the last event.
+            (&all[..], 0, 3, 0, (0, false)),
+            (&all[..], 0, 3, 2, (0, false)),
+            (&all[..], 0, 3, 5, (0, false)),
+            (&all[..0], 0, 0, 0, (0, false)),
+            // The scanner itself says what it forgot.
+            (&all[..], 2, 3, 0, (2, false)),
+            // Started again: fewer records than the job counts, or a log that ends too early.
+            (&all[..1], 0, 30, 0, (0, true)),
+            (&all[..1], 0, 30, 5, (0, true)),
+            (&all[..1], 0, 3, 5, (0, true)),
+        ] {
+            let log = Log(kinds.to_vec(), forgotten, records);
+            assert_eq!(ended(&cfg, log, after), wanted, "{records} after {after}");
+        }
+        // Without the name of the event that tells a record, there is nothing to count.
+        let scan = cfg.federation.iter_mut().find_map(|r| r.scan.as_mut());
+        scan.unwrap().events.as_mut().unwrap().kinds.record = None;
+        assert_eq!(ended(&cfg, Log(vec!["state"], 0, 30), 0), (0, false));
     }
 
     /// Answers each call with the next reply, and an error once there are none.

@@ -52,7 +52,8 @@ For your **own** systems, or ones you are contracted to test.
   is the check of a scan's addresses, rate, length and expiry, and of the planned addresses. Ports, the
   rate in the plan and `offline` are held by tests.
 - **A scan followed while it runs (ADR 0007).** `weapon events masscan <job> --follow` prints each event
-  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor.
+  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor,
+  and when a restart of the scanner lost events, the end says so.
   `weapon jobs`, `weapon records` and `weapon stop` list the jobs, read what one found and ask to end one.
 - **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
   ports opened and closed, and which hosts answered alike: the same certificate, or the same open
@@ -306,7 +307,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
-  event once, and `Live.lean` proves that a request which names
+  event once while the scanner's log keeps its numbers, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.

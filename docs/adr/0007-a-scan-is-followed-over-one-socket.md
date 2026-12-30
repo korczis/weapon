@@ -54,5 +54,9 @@ not see which jobs there are, and could not stop one. The owner asked for the wh
   waits for the scanner. A reader that does not read holds its follow back; nothing piles up.
 - A follow notices that it is to end after the page it is at, about a second when there is no news.
 - What a scanner forgot is told as a number in `missed`. The records themselves are in `records`.
+- Going on from a cursor assumes that the scanner's log keeps its numbers. masscan's does not over a
+  restart: its new log is short, and it calls the job finished with nothing missed. So the end of a follow
+  compares the records it was told with those the job counts, and asks whether the log still reaches the
+  cursor. When either fails, `lost` is true, and `records` has what was found.
 - The page of the scanner's events that is being told is told whole. Only a lost socket cuts one, and
   the reader then drops the events after the last cursor.
