@@ -17,6 +17,9 @@ namespace Weapon
 /-- An address lies in one of these ranges. -/
 def among (rs : List Range) (x : Nat) : Prop := ∃ r ∈ rs, holds r x
 
+instance (rs : List Range) (x : Nat) : Decidable (among rs x) := by
+  unfold among holds; infer_instance
+
 /-- What one excluded range `h` leaves of `r`: nothing, one piece or two. -/
 def cut (r h : Range) : List Range :=
   if h.2 < r.1 ∨ r.2 < h.1 then [r]
@@ -128,18 +131,14 @@ def joined : List Range → List Range
     if b.1 ≤ a.2 + 1 then joined ((a.1, max a.2 b.2) :: more) else a :: joined (b :: more)
 termination_by rs => rs.length
 
-/-- In order of the first address. -/
-def ordered (rs : List Range) : Prop := rs.Pairwise fun a b => a.1 ≤ b.1
-
 /-- One that swallows its neighbour keeps the order. -/
-theorem ordered_step {a b : Range} {more : List Range} (h : ordered (a :: b :: more)) :
-    ordered ((a.1, max a.2 b.2) :: more) := by
-  unfold ordered at *
+theorem ordered_step {a b : Range} {more : List Range} (h : (a :: b :: more).Pairwise (·.1 ≤ ·.1)) :
+    ((a.1, max a.2 b.2) :: more).Pairwise (·.1 ≤ ·.1) := by
   simp only [List.pairwise_cons, List.mem_cons] at *
   exact ⟨fun r hr => h.1 r (Or.inr hr), h.2.2⟩
 
 /-- Joined ranges hold the same addresses. -/
-theorem joined_exact (rs : List Range) (h : ordered rs) (x : Nat) :
+theorem joined_exact (rs : List Range) (h : rs.Pairwise (·.1 ≤ ·.1)) (x : Nat) :
     among (joined rs) x ↔ among rs x := by
   induction rs using joined.induct with
   | case1 => simp [joined]
@@ -157,7 +156,7 @@ theorem joined_exact (rs : List Range) (h : ordered rs) (x : Nat) :
     rw [this]
 
 /-- No joined range starts before the first one did. -/
-theorem joined_first (rs : List Range) (h : ordered rs) (n : Nat) (hn : ∀ r ∈ rs, n ≤ r.1) :
+theorem joined_first (rs : List Range) (h : rs.Pairwise (·.1 ≤ ·.1)) (n : Nat) (hn : ∀ r ∈ rs, n ≤ r.1) :
     ∀ r ∈ joined rs, n ≤ r.1 := by
   induction rs using joined.induct with
   | case1 => simp [joined]
@@ -177,7 +176,7 @@ theorem joined_first (rs : List Range) (h : ordered rs) (n : Nat) (hn : ∀ r �
     · exact ih (List.pairwise_cons.mp h).2 (fun s hs => hn s (List.mem_cons_of_mem a hs)) r hr
 
 /-- Between two joined ranges lies an address of neither, so none is scanned twice. -/
-theorem joined_apart (rs : List Range) (h : ordered rs) :
+theorem joined_apart (rs : List Range) (h : rs.Pairwise (·.1 ≤ ·.1)) :
     (joined rs).Pairwise fun a b => a.2 + 1 < b.1 := by
   induction rs using joined.induct with
   | case1 => simp [joined]

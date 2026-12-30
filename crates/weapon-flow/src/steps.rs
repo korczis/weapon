@@ -91,6 +91,8 @@ pub fn share(rate: u64, steps: usize) -> Result<u64, String> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{json, Value};
+
     use super::*;
 
     fn ranges(texts: &[&str]) -> Vec<Ipv4Range> {
@@ -164,6 +166,36 @@ mod tests {
             let once: BTreeSet<_> = taken.iter().copied().collect();
             assert_eq!(once.len(), taken.len());
             assert_eq!(once, wanted);
+        }
+    }
+
+    /// The histories of `lean/Check.lean` end as its model says.
+    #[test]
+    fn a_history_ends_as_in_the_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: Value = serde_json::from_str(all).unwrap();
+        for case in all["flow"].as_array().unwrap() {
+            let given = |name: &str| -> Vec<Ipv4Range> {
+                let all: Vec<(u32, u32)> =
+                    serde_json::from_value(case["in"][name].clone()).unwrap();
+                all.into_iter()
+                    .map(|(start, end)| Ipv4Range { start, end })
+                    .collect()
+            };
+            let mut line = Line::new(given("of"), given("without"));
+            let mut begun: Vec<Vec<u32>> = Vec::new();
+            for one in case["in"]["all"].as_array().unwrap() {
+                match one.as_u64() {
+                    Some(host) => drop(line.found((host as u32).into())),
+                    None => {
+                        let batch = line.next(one[0].as_u64().unwrap() as usize);
+                        let batch: Vec<u32> = batch.iter().flat_map(|r| r.start..=r.end).collect();
+                        begun.extend((!batch.is_empty()).then_some(batch));
+                    }
+                }
+            }
+            let ended = json!({ "begun": begun, "waiting": line.waiting(), "known": line.known() });
+            assert_eq!(ended, case["out"], "{case}");
         }
     }
 

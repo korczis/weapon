@@ -305,6 +305,32 @@ mod tests {
 
     /// What `joined_exact` and `joined_apart` prove of the model, asked of this code: for every
     /// three ranges of six addresses, at both ends of the address space.
+    /// The cases of `lean/Check.lean` are answered as its models answer them.
+    #[test]
+    fn targets_are_cut_and_joined_as_in_the_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let ranges = |all: &serde_json::Value| -> Vec<Ipv4Range> {
+            let all: Vec<(u32, u32)> = serde_json::from_value(all.clone()).unwrap();
+            all.into_iter()
+                .map(|(start, end)| Ipv4Range { start, end })
+                .collect()
+        };
+        for case in all["joined"].as_array().unwrap() {
+            assert_eq!(
+                joined(ranges(&case["in"]["of"])),
+                ranges(&case["out"]),
+                "{case}"
+            );
+        }
+        for case in all["handed"].as_array().unwrap() {
+            let left = without(&ranges(&case["in"]["of"]), &ranges(&case["in"]["without"]));
+            let networks = left.iter().flat_map(blocks);
+            let handed: Vec<_> = networks.map(|n| Ipv4Range::parse(&n).unwrap()).collect();
+            assert_eq!(handed, ranges(&case["out"]), "{case}");
+        }
+    }
+
     #[test]
     fn joined_ranges_hold_the_same_addresses_and_do_not_touch() {
         for base in [0, u32::MAX - 5] {

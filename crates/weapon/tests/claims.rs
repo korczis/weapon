@@ -69,15 +69,17 @@ const CS: [&str; 21] = [
     "dvacet",
 ];
 
-/// `const NAME: type = 10_000;` in a source file.
+/// `const NAME: type = 10_000;` in a source file, and of `64 << 20` the 64.
 fn constant(source: &str, name: &str) -> u64 {
     let line = source
         .lines()
         .find(|l| l.contains(&format!("const {name}:")));
     let line = line.unwrap_or_else(|| panic!("no constant {name}"));
     let digits = |c: &char| c.is_ascii_digit();
-    line.split(" = ")
-        .nth(1)
+    let value = line.split(" = ").nth(1).unwrap();
+    value
+        .split(" << ")
+        .next()
         .unwrap()
         .chars()
         .filter(digits)
@@ -114,6 +116,20 @@ fn facts() -> Value {
         all["findings"][name] = constant(&findings, name).into();
     }
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
+    let (keep, flow) = (
+        read("crates/weapon-flow/src/keep.rs"),
+        read("crates/weapon-flow/src/flow.rs"),
+    );
+    let parse = read("crates/weapon-arsenal/src/parse.rs");
+    let version = parse
+        .split("no answer; nmap ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next());
+    all["arsenal"] = json!({ "version": version.expect("the version nmap needs"),
+        "targets": constant(&read("crates/weapon-arsenal/src/target.rs"), "MOST"),
+        "mib": constant(&keep, "LARGEST") });
+    all["flows"] = json!({ "hosts": constant(&flow, "MOST_HOSTS"),
+        "patience": constant(&flow, "PATIENCE") });
     let egress = read("lean/Weapon/Egress.lean");
     let scope = egress
         .lines()
