@@ -427,7 +427,9 @@ const AGENT = {
     const { signal } = window.cancel;
     if (window.toolManager) return window.toolManager.tools.get(name).execute(input, { signal });
     const tool = (await document.modelContext.getTools()).find((one) => one.name === name);
-    const told = await document.modelContext.executeTool(tool, input, { signal });
+    // The browser CI pins (153) takes the input as JSON; from 155 on it is an object.
+    const old = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)[1]) < 155;
+    const told = await document.modelContext.executeTool(tool, old ? JSON.stringify(input || {}) : input, { signal });
     return typeof told === 'string' ? JSON.parse(told) : told;
   },
 };
@@ -523,7 +525,9 @@ async function agents(r, l, { scan, server }) {
   await sampled(r, server, 'jobs');
   if (await page.evaluate(() => !window.toolManager)) {
     const text = await it('entry', 'jobs').locator('[data-call=WebMCP] pre').textContent();
-    const told = await page.evaluate((code) => (0, eval)(`(async () => { ${code.replace('await document.modelContext.exec', 'return document.modelContext.exec')} })()`), text);
+    const old = parseInt(page.context().browser().version(), 10) < 155;
+    const fits = old ? text.replace(/executeTool\(tool, ([^]*)\);$/, 'executeTool(tool, JSON.stringify($1));') : text;
+    const told = await page.evaluate((code) => (0, eval)(`(async () => { ${code.replace('await document.modelContext.exec', 'return document.modelContext.exec')} })()`), fits);
     assert.ok(JSON.stringify(told).includes('untrusted'));
   }
   const odd = await page.evaluate(() => window.weaponTools.samples('x', 'weapon_x', { a: null, b: [true, 'it\'s'], c: { d: -1 } }));
