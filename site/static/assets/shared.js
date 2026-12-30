@@ -5,6 +5,12 @@
 (function () {
   'use strict';
 
+  /** A text without case and accents, as a reader types it in a hurry. */
+  const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+  /** Whether `text` holds every word of `query`, in any order. Nothing asked finds everything. */
+  const matches = (query, text) => plain(query).split(/\s+/).every((word) => plain(text).includes(word));
+
   /** Where `weapon serve` listens unless it is told otherwise. */
   const SERVER = 'http://127.0.0.1:8787';
   const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
@@ -26,5 +32,5 @@
     return { cli: ['weapon invoke', id, ...(args.length ? ['--', ...args.map(word)] : [])].join(' '), mcp: JSON.stringify(mcp), http };
   }
 
-  window.weaponShared = { calls, invocation };
+  window.weaponShared = { matches, calls, invocation };
 })();
