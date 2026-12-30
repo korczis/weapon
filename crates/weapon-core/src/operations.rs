@@ -85,7 +85,9 @@ pub const OPERATIONS: [Operation; 10] = [
         effect: Effect::Emit,
         needs: Needs::Orchestrate,
         input: || {
-            let list = |about: &str| json!({ "type": "array", "items": { "type": "string" }, "description": about });
+            // One address or network holds no comma, so a form may take a list with commas.
+            let one = json!({ "type": "string", "pattern": r"^[^,\s]+$" });
+            let list = |about: &str| json!({ "type": "array", "items": one, "description": about });
             let action = json!({
                 "type": "object",
                 "additionalProperties": false,

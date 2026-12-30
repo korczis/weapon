@@ -139,10 +139,11 @@ async function scans(r, l, { scan, server }) {
   await act('start').waitFor();
   assert.equal(await it('answer').locator('[data-fact=ranges]:visible').textContent(), '192.0.2.0/28');
   // The plan is whole: who scans, for how long, and what is left out by the engagement and by the form.
-  await r.set('exclude', '192.0.2.99');
+  // A list may be written with commas, as the page itself shows one.
+  await r.set('exclude', '192.0.2.97, 192.0.2.99');
   await act('plan').click();
   await act('start').waitFor();
-  for (const [name, text] of [['remote', 'masscan'], ['seconds', '60'], ['exclude', '192.0.2.250, 192.0.2.99']]) assert.equal(await it('new').locator(`[data-fact=${name}]`).textContent(), text);
+  for (const [name, text] of [['remote', 'masscan'], ['seconds', '60'], ['exclude', '192.0.2.250, 192.0.2.97, 192.0.2.99']]) assert.equal(await it('new').locator(`[data-fact=${name}]`).textContent(), text);
   // Half a number is not a missing one, and a field is called by one name.
   await r.set('rate', '');
   await page.locator('[data-view=scan] [data-field=rate]').pressSequentially('1e');

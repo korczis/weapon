@@ -145,7 +145,10 @@
     },
     lines(schema, value) {
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 2, value: (value || []).join('\n') });
-      return [el, () => el.value.split(/\s+/).filter(Boolean)];
+      // A comma parts the values too where the schema says that no value holds one.
+      const { pattern } = schema.items;
+      const apart = pattern && !new RegExp(pattern).test('a,b') ? /[\s,]+/ : /\s+/;
+      return [el, () => el.value.split(apart).filter(Boolean)];
     },
     number(schema, value, name) {
       const el = make('input', { type: 'number', className: 'control', value: value ?? '', step: schema.type === 'integer' ? 1 : 'any' });
