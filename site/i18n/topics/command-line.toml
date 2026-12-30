@@ -13,9 +13,10 @@ id = "commands"
 title = { en = "The commands", cs = "Příkazy" }
 [sections.text]
 en = '''
-- `discover` prints the whole [registry](topic:capability-contract) as JSON; `list` prints it as a table and filters it with `--query`.
+- `discover` prints the whole [registry](topic:capability-contract) as JSON; `list` prints it as a table and filters it with `--query`, `--kind` and `--tag`. `describe` prints one entry.
+- `summary` tells the active modes and how many capabilities of each kind there are.
 - `invoke` runs one capability and passes further arguments on to it.
-- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error.
+- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error. `functions` lists what a script may call.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
@@ -27,12 +28,13 @@ en = '''
 - `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
 - `openapi` prints the description of the HTTP surface without starting it.
 
-The two filters differ: `list` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything. With introspection off, both are refused.
+The two lists differ: `--query` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything. With introspection off, `discover`, `list` and `describe` are refused, and `summary` tells the modes alone.
 '''
 cs = '''
-- `discover` vypíše celý [registr](topic:capability-contract) jako JSON, `list` ho vypíše jako tabulku a filtruje pomocí `--query`.
+- `discover` vypíše celý [registr](topic:capability-contract) jako JSON, `list` ho vypíše jako tabulku a filtruje pomocí `--query`, `--kind` a `--tag`. `describe` vypíše jeden záznam.
+- `summary` řekne, které režimy jsou zapnuté a kolik schopností kterého druhu existuje.
 - `invoke` spustí jednu schopnost a předá jí další argumenty.
-- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru. Její hodnota jde na standardní výstup, to, co vypisuje, na chybový.
+- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru. Její hodnota jde na standardní výstup, to, co vypisuje, na chybový. `functions` vypíše, co smí skript volat.
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
@@ -44,7 +46,7 @@ cs = '''
 - `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.
 
-Oba výpisy se liší: `list` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším. S vypnutou introspekcí se obojí odmítne.
+Oba výpisy se liší: `--query` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším. S vypnutou introspekcí se `discover`, `list` i `describe` odmítnou a `summary` řekne jen režimy.
 '''
 [[sections]]
 id = "precedence"

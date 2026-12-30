@@ -16,12 +16,12 @@
   'use strict';
 
   // Every colour is a token of styles/theme.css, so the drawing follows the theme of the page.
-  function token(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue('--color-' + name).trim();
+  function set(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
   }
-  // The stripe of a card says its role; the edge of a kind is dashed when it is optional.
+  function token(name) { return set('color-' + name); }
+  // The stripe of a card says its role. A kind's edge has a colour and, if it is optional, dashes.
   var EDGE = { offense: 1, defense: 1, surface: 1, peer: 1 };
-  var DASHED = { surface: 1, peer: 1 };
   var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
   var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
   var READABLE = 0.85; // under this scale the other direction is tried
@@ -118,7 +118,7 @@
           width: 1.5, 'curve-style': 'straight',
           'source-endpoint': 'data(from)', 'target-endpoint': 'data(to)',
           'line-color': line, 'target-arrow-color': line,
-          'line-style': function (e) { return DASHED[e.data('kind')] ? 'dashed' : 'solid'; },
+          'line-style': function (e) { return set('line-' + e.data('kind')) || 'solid'; },
           'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
           'transition-property': 'opacity', 'transition-duration': dur,
         },
@@ -226,6 +226,7 @@
       var cy = cytoscape({
         container: el,
         elements: elements(proj, laid, size),
+        pixelRatio: Math.max(2, window.devicePixelRatio), // at 1 the small labels lose their last lines
         layout: { name: 'preset', fit: true, padding: PAD },
         style: styles(),
         minZoom: 0.3,

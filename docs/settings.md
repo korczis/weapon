@@ -129,4 +129,6 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `plugins_dir` | none |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
+| `script.operations` | `100000000` |
+| `script.seconds` | `3600` |
 <!-- /settings -->

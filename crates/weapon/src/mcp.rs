@@ -1,42 +1,111 @@
 //! MCP surface over stdio (newline-delimited JSON-RPC 2.0).
 //!
 //! The dispatch ([`handle`], [`call_tool`]) is independent of stdio so it can be
-//! unit-tested directly; [`serve`] only wires it to stdin/stdout.
+//! unit-tested directly; [`run`] gives each call a task of its own, so that a long one holds up
+//! nothing else, and writes the answers itself, one whole line at a time.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::sync::Semaphore;
+use tokio::task::{AbortHandle, JoinError, JoinSet};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::remote::Effect;
+use weapon_core::request::{take_token, with_token, Exec, Invoke, Request, Script};
 
 use crate::app::AppState;
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
 
+/// How many calls run at once. The others wait for their turn, in their order.
+const MOST_CALLS: usize = 16;
+
+/// How long a script may go on after its client closed the input. A client that sent its calls and
+/// then closed still gets the answers of the short ones.
+const GRACE: Duration = Duration::from_secs(5);
+
+/// The id of a call, as text, and the answer to it.
+type Answered = (String, Option<Value>);
+
+/// The answer of a call that ended. One that was cancelled has none.
+fn answered(
+    done: Result<Answered, JoinError>,
+    running: &mut HashMap<String, AbortHandle>,
+) -> Option<Value> {
+    match done.map_err(JoinError::try_into_panic) {
+        Ok((id, answer)) => {
+            running.remove(&id);
+            answer
+        }
+        Err(Ok(panic)) => std::panic::resume_unwind(panic),
+        Err(Err(_)) => None,
+    }
+}
+
 /// The transport-agnostic MCP loop: read newline-delimited JSON-RPC from
 /// `input`, write responses to `output`. Stdio wiring lives in `main.rs`.
+///
+/// It ends when the input does and every call has its answer. A script gets [`GRACE`] for that.
 pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     let mut reader = BufReader::new(input).lines();
-    while let Some(line) = reader.next_line().await? {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        match serde_json::from_str::<Value>(line) {
-            Ok(req) => {
-                if let Some(resp) = handle(&state, &req).await {
-                    write_line(&mut output, &resp).await?;
+    // Dropped on an error of the output, they end every call.
+    let mut calls = JoinSet::new();
+    let mut running = HashMap::new();
+    let turns = Arc::new(Semaphore::new(MOST_CALLS));
+    loop {
+        let answer = tokio::select! {
+            Some(done) = calls.join_next() => answered(done, &mut running),
+            line = reader.next_line() => {
+                let Some(line) = line? else { break };
+                match serde_json::from_str::<Value>(&line) {
+                    _ if line.trim().is_empty() => None,
+                    Err(e) => Some(err(Value::Null, -32700, &format!("parse error: {e}"))),
+                    Ok(asked) if asked["method"] == "notifications/cancelled" => {
+                        let id = asked["params"]["requestId"].to_string();
+                        if let Some(call) = running.remove(&id) {
+                            call.abort();
+                        }
+                        None
+                    }
+                    Ok(asked) if asked["method"] == "tools/call" => {
+                        let id = asked["id"].to_string();
+                        let (state, turns, key) = (state.clone(), turns.clone(), id.clone());
+                        let call = calls.spawn(async move {
+                            let _turn = turns.acquire().await;
+                            (key, handle(&state, &asked).await)
+                        });
+                        running.insert(id, call);
+                        None
+                    }
+                    Ok(asked) => handle(&state, &asked).await,
                 }
             }
-            Err(e) => {
-                let err = json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":format!("parse error: {e}")}});
-                write_line(&mut output, &err).await?;
-            }
-        }
+        };
+        tell(&mut output, answer).await?;
+    }
+    let ending = tokio::spawn(async move {
+        tokio::time::sleep(GRACE).await;
+        state.stop_scripts();
+    });
+    while let Some(done) = calls.join_next().await {
+        tell(&mut output, answered(done, &mut running)).await?;
+    }
+    ending.abort();
+    Ok(())
+}
+
+/// Write an answer, where there is one.
+async fn tell<W: AsyncWrite + Unpin>(out: &mut W, answer: Option<Value>) -> std::io::Result<()> {
+    if let Some(answer) = answer {
+        write_line(out, &answer).await?;
     }
     Ok(())
 }
@@ -73,7 +142,8 @@ pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
                 .get("name")
                 .and_then(|n| n.as_str())
                 .unwrap_or_default();
-            let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+            let given = params.get("arguments").filter(|a| !a.is_null());
+            let args = given.cloned().unwrap_or_else(|| json!({}));
             let (text, is_error) = call_tool(state, name, &args).await;
             Some(ok(
                 id,
@@ -120,15 +190,15 @@ pub(crate) fn tool_defs() -> Vec<Value> {
         { "name": "weapon_describe", "description": "Describe one capability by id",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
-          "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
+          "inputSchema": Invoke::schema() },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
-          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
+          "inputSchema": with_token(Script::schema(), "Exec token, only for sh()") },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
-          "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
+          "inputSchema": Script::schema() },
         { "name": "weapon_rhai_functions", "description": "The functions weapon gives to a Rhai script",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "weapon_exec", "description": "Run a raw command (exec mode; requires token)",
-          "inputSchema": { "type": "object", "required": ["command"], "properties": { "command": {"type":"string"}, "token": {"type":"string"} } } }
+          "inputSchema": with_token(Exec::schema(), "Exec token") }
     ]);
     let mut own = own.as_array().cloned().unwrap_or_default();
     for tool in &mut own {
@@ -193,37 +263,35 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             Ok(None) => ("unknown capability".into(), true),
             Err(e) => (e, true),
         },
-        "weapon_invoke" => {
-            let id = str_arg(args, "id");
-            let extra = args
-                .get("args")
-                .and_then(|v| v.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|x| x.as_str().map(String::from))
-                        .collect()
-                })
-                .unwrap_or_default();
-            match state.invoke(id, extra, "mcp").await {
-                Ok(v) => (pretty(&v), false),
-                Err(e) => (e, true),
-            }
-        }
+        "weapon_invoke" => match state.invoke(args, "mcp").await {
+            Ok(v) => (pretty(&v), false),
+            Err(e) => (e, true),
+        },
         "weapon_rhai" => {
-            let token = str_arg(args, "token");
-            match state.rhai(str_arg(args, "script"), &token, "mcp").await {
+            let mut args = args.clone();
+            let token = take_token(&mut args);
+            let asked = match Script::read(&args) {
+                Ok(asked) => asked,
+                Err(e) => return (e, true),
+            };
+            match state.rhai(asked.script, &token, "mcp").await {
                 Ok(said) => (pretty(&json!(said)), false),
                 Err(e) => (e, true),
             }
         }
-        "weapon_rhai_check" => {
-            let said = crate::openapi::checked(&str_arg(args, "script"));
-            (said.to_string(), false)
-        }
+        "weapon_rhai_check" => match Script::read(args) {
+            Ok(asked) => (crate::openapi::checked(&asked.script).to_string(), false),
+            Err(e) => (e, true),
+        },
         "weapon_rhai_functions" => (pretty(&json!(weapon_core::rhai_engine::FUNCTIONS)), false),
         "weapon_exec" => {
-            let token = str_arg(args, "token");
-            match state.exec(str_arg(args, "command"), &token, "mcp").await {
+            let mut args = args.clone();
+            let token = take_token(&mut args);
+            let asked = match Exec::read(&args) {
+                Ok(asked) => asked,
+                Err(e) => return (e, true),
+            };
+            match state.exec(asked.command, &token, "mcp").await {
                 Ok(v) => (pretty(&v), false),
                 Err(e) => (e, true),
             }
@@ -399,6 +467,8 @@ mod tests {
         let s = state();
         let (_t, is_err) = call_tool(&s, "weapon_exec", &json!({"command":"echo x"})).await;
         assert!(is_err, "exec must be blocked without exec mode + token");
+        let (said, is_err) = call_tool(&s, "weapon_exec", &json!({})).await;
+        assert!(is_err && said.contains("`command`"), "{said}");
     }
 
     #[tokio::test]
@@ -529,5 +599,160 @@ mod tests {
         assert!(!failed && said.contains("\"ok\":false"), "{said}");
         let (said, _) = call_tool(&state, "weapon_rhai_functions", &Value::Null).await;
         assert!(said.contains("invoke(id, args = []) -> string"), "{said}");
+    }
+
+    /// The same state, with a log of its own.
+    fn logged() -> AppState {
+        let mut cfg = (*state().cfg).clone();
+        cfg.audit_log = cfg.root.join("audit.jsonl");
+        AppState::new(cfg)
+    }
+
+    #[tokio::test]
+    async fn an_invocation_that_is_mistyped_runs_nothing() {
+        let s = logged();
+        for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
+            let (said, failed) = call_tool(&s, "weapon_invoke", &wrong).await;
+            assert!(failed && said.contains(word), "{wrong}: {said}");
+            let kept = crate::app::tests::last_refusal(&s, "invoke");
+            assert_eq!(kept, Invoke::asked(&wrong));
+        }
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "a fault of weapon")]
+    async fn a_call_that_panics_is_not_lost_in_silence() {
+        let call: Result<Answered, _> = tokio::spawn(async { panic!("a fault of weapon") }).await;
+        answered(call, &mut HashMap::new());
+    }
+
+    /// Wait until the script has begun.
+    async fn writes(state: &AppState) {
+        while !state.cfg.audit_log.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// A client of `run`: it writes lines and reads the answers one by one.
+    struct Client {
+        to: tokio::io::WriteHalf<tokio::io::DuplexStream>,
+        from: tokio::io::Lines<BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>>,
+        server: tokio::task::JoinHandle<anyhow::Result<()>>,
+    }
+
+    impl Client {
+        fn new(state: AppState) -> Self {
+            let (client, server) = tokio::io::duplex(1 << 16);
+            let (from, to) = tokio::io::split(client);
+            let (input, output) = tokio::io::split(server);
+            Self {
+                to,
+                from: BufReader::new(from).lines(),
+                server: tokio::spawn(run(state, input, output)),
+            }
+        }
+
+        async fn send(&mut self, message: Value) {
+            write_line(&mut self.to, &message).await.unwrap();
+        }
+
+        async fn script(&mut self, id: i64, script: &str) {
+            let params = json!({ "name": "weapon_rhai", "arguments": { "script": script } });
+            self.send(json!({ "id": id, "method": "tools/call", "params": params }))
+                .await;
+        }
+
+        /// The next answer. The limit is longer than [`GRACE`] and than a busy script.
+        async fn answer(&mut self) -> Option<Value> {
+            let limit = std::time::Duration::from_secs(20);
+            let line = tokio::time::timeout(limit, self.from.next_line()).await;
+            let line = line.ok()?.unwrap()?;
+            Some(serde_json::from_str(&line).unwrap())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends() {
+        let s = logged();
+        let mut client = Client::new(s.clone());
+        client.script(1, crate::app::tests::BUSY).await;
+        client.send(json!({ "id": 2, "method": "ping" })).await;
+        let first = client
+            .answer()
+            .await
+            .expect("an answer while the script runs");
+        assert_eq!(first["id"], 2);
+        writes(&s).await;
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
+            .await;
+        assert!(crate::app::tests::rests(&s).await, "the script goes on");
+        // It gets no answer, and the next call gets its own.
+        client.script(3, "41 + 1").await;
+        let told = client.answer().await.unwrap();
+        assert_eq!(told["id"], 3);
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("42"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn answers_come_whole_however_many_calls_run() {
+        let mut client = Client::new(logged());
+        let most = 3 * MOST_CALLS as i64;
+        for id in 0..most {
+            client
+                .script(id, r#"let s = "x"; s.pad(9000, 'x'); s"#)
+                .await;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..most {
+            let told = client.answer().await.unwrap();
+            let text = told["result"]["content"][0]["text"].as_str().unwrap();
+            assert!(text.len() > 9000);
+            seen.insert(told["id"].as_i64().unwrap());
+        }
+        assert!(seen.into_iter().eq(0..most));
+    }
+
+    #[tokio::test]
+    async fn a_script_ends_after_its_client_closed_the_input() {
+        let s = logged();
+        let mut client = Client::new(s.clone());
+        client.script(1, crate::app::tests::BUSY).await;
+        writes(&s).await;
+        client.to.shutdown().await.unwrap();
+        let told = client
+            .answer()
+            .await
+            .expect("an answer before the script's own end");
+        let text = told["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("terminated"), "{text}");
+        client.server.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_call_without_arguments_has_none() {
+        for params in [
+            json!({ "name": "weapon_engagement" }),
+            json!({ "name": "weapon_engagement", "arguments": null }),
+        ] {
+            let asked = json!({ "id": 1, "method": "tools/call", "params": params });
+            let told = handle(&logged(), &asked).await.unwrap();
+            assert_eq!(told["result"]["isError"], false, "{told}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_script_that_is_missing_or_mistyped_is_an_error() {
+        for tool in ["weapon_rhai", "weapon_rhai_check"] {
+            for (wrong, word) in [
+                (json!({}), "`script`"),
+                (json!({ "script": 7 }), "7"),
+                (json!({ "script": "1", "scirpt": "2" }), "`scirpt`"),
+            ] {
+                let (said, failed) = call_tool(&logged(), tool, &wrong).await;
+                assert!(failed && said.contains(word), "{tool} {wrong}: {said}");
+            }
+        }
     }
 }

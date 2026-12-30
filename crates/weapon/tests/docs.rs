@@ -483,7 +483,18 @@ fn derived(name: &str) -> String {
                 .iter()
                 .map(|t| t["name"].as_str().expect("a name").into());
             let api: serde_json::Value = serde_json::from_str(&weapon(&["openapi"])).expect("JSON");
-            let routes = api["paths"].as_object().expect("paths").keys().cloned();
+            let paths = api["paths"].as_object().expect("paths");
+            let page_of = |(path, how): (&String, &serde_json::Value)| {
+                let page = how["get"]["x-page"].is_boolean();
+                page.then(|| {
+                    format!(
+                        "`{path}` ({})",
+                        how["get"]["summary"].as_str().expect("words")
+                    )
+                })
+            };
+            let pages: Vec<String> = paths.iter().filter_map(page_of).collect();
+            let routes = paths.keys().cloned();
             [
                 "| Surface | How | Entry points |".into(),
                 "| --- | --- | --- |".into(),
@@ -493,7 +504,7 @@ fn derived(name: &str) -> String {
                     "| HTTP + Swagger | `weapon serve` | {}; the page is `/swagger`, and `weapon openapi` prints the document |",
                     marked(routes.collect())
                 ),
-                "| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |".into(),
+                format!("| Browser | `weapon serve` | {} |", pages.join("; ")),
                 format!("| WebMCP | `/console` in a browser that has it | {page} |"),
             ]
             .join("\n")
@@ -588,11 +599,77 @@ fn complete() -> Vec<String> {
     faults
 }
 
+/// What a topic of the site says in one language, all its texts together.
+fn told_in(topic: &toml::Value, lang: &str) -> String {
+    match topic {
+        toml::Value::Table(all) => {
+            let own = all.get(lang).and_then(|text| text.as_str());
+            let below = all.values().map(|v| told_in(v, lang));
+            own.map(String::from).into_iter().chain(below).collect()
+        }
+        toml::Value::Array(all) => all.iter().map(|v| told_in(v, lang)).collect(),
+        _ => String::new(),
+    }
+}
+
+/// Names that one language of a topic leaves out. A name ends its code mark or an argument follows.
+fn left_out(file: &str, topic: &toml::Value, names: &[String]) -> Vec<String> {
+    let of = |lang: &str| {
+        let spans: Vec<String> = spans(&told_in(topic, lang));
+        let says = |name: &str| spans.iter().any(|s| s.split(' ').any(|word| word == name));
+        let missing = names.iter().filter(|n| !says(n));
+        missing
+            .map(|n| format!("{file}: `{n}` is not named in {lang}"))
+            .collect::<Vec<_>>()
+    };
+    ["en", "cs"].into_iter().flat_map(of).collect()
+}
+
+/// The topics that list a surface name every part of it, in both languages.
+fn topics_are_whole(known: &Known) -> Vec<String> {
+    let api: serde_json::Value = serde_json::from_str(&weapon(&["openapi"])).expect("JSON");
+    let keys = |of: &serde_json::Value| -> Vec<String> {
+        let paths = of.as_object().expect("paths");
+        paths.keys().cloned().collect()
+    };
+    let words = |of: &serde_json::Value| -> Vec<String> {
+        let all = of.as_array().expect("a list").iter();
+        all.map(|w| w.as_str().expect("a word").into()).collect()
+    };
+    let lists = [
+        ("command-line", known.commands.keys().cloned().collect()),
+        ("http-openapi", keys(&api["paths"])),
+        ("mcp-server", words(&api["x-mcp-tools"])),
+        (
+            "rhai-editor",
+            words(&api["paths"]["/live"]["get"]["x-requests"]),
+        ),
+    ];
+    let judge = |(topic, names): (&str, Vec<String>)| {
+        let file = format!("site/i18n/topics/{topic}.toml");
+        assert!(names.len() > 5, "{file}: only {names:?}");
+        left_out(&file, &read(&file).parse().expect("TOML"), &names)
+    };
+    lists.into_iter().flat_map(judge).collect()
+}
+
+#[test]
+fn a_name_left_out_of_a_topic_is_told_with_its_language() {
+    let topic = "a = [{ en = 'see `GET /a` and `/bc`', cs = 'viz `/a`' }]\n[s.text]\nen = 'x `/b`'\ncs = '/b'";
+    let topic = topic.parse().unwrap();
+    let names = ["/a", "/b"].map(String::from);
+    assert_eq!(
+        left_out("t", &topic, &names),
+        ["t: `/b` is not named in cs"]
+    );
+}
+
 #[test]
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
     let mut faults = complete();
+    faults.extend(topics_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));
     let documents = documents();

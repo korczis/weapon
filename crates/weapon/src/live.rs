@@ -14,51 +14,169 @@
 //! | `follow` {local, remote, job, after?} | see `follow.rs` |
 //! | `unfollow` | the `followed` of the follow with that id, or nothing |
 //!
-//! A request that is turned down is answered with `refused` {message}.
+//! A request that is turned down is answered with `refused` {message}, and so is one with a key it does
+//! not take or without one it needs.
 //!
 //! A web page may open a socket to any address, and the same-origin policy does not stop it. So
 //! the server itself refuses an origin that is neither its own loopback page nor configured
 //! (`door.rs`). `run`, `save` and `follow` also carry the server's local token in `local`.
+//!
+//! Anybody who passes the door may open a socket, so there are at most [`MOST`], and one that never
+//! showed the token is closed when nothing was said on it for [`IDLE`].
 
+use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
-use axum::response::Response;
-use serde_json::{json, Value};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
+use serde_json::{json, Map, Value};
 use tokio::sync::mpsc::{channel, Receiver, Sender};
+use tokio::sync::OwnedSemaphorePermit;
 use tokio::task::JoinError;
+use tokio::time::timeout;
 use weapon_core::config::RemoteMcp;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::{check, Fault, FUNCTIONS};
 use weapon_core::scripts;
+use weapon_core::secret::{Known, Shown};
 
 use crate::app::AppState;
-use crate::follow::Follows;
+use crate::follow::{self, Follow, Follows};
 
 /// The largest frame a client may send, and so the largest script.
 const MAX_FRAME: usize = 256 * 1024;
 /// Events a run or a follow may be ahead of its reader; then it waits.
 const AHEAD: usize = 256;
+/// The sockets that a server keeps open at a time.
+pub const MOST: usize = 64;
+/// How long a socket stays that shows no token and says nothing.
+pub const IDLE: Duration = Duration::from_secs(600);
 
-pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
-    socket
-        .max_message_size(MAX_FRAME)
-        .on_upgrade(|socket| serve(state, socket))
+/// The requests, once: the word on the wire, and what stands beside it. The list of the document
+/// comes from here, and the compiler asks for an answer to each.
+macro_rules! requests {
+    ($($word:literal => $name:ident($takes:ty),)*) => {
+        #[derive(Deserialize)]
+        #[serde(tag = "type")]
+        enum Ask {
+            $(#[serde(rename = $word)] $name($takes),)*
+        }
+
+        /// What a client may ask.
+        pub(crate) const REQUESTS: &[&str] = &[$($word),*];
+    };
 }
 
-async fn serve(state: AppState, mut socket: WebSocket) {
+requests! {
+    "check" => Check(Check),
+    "run" => Run(Locked<Run>),
+    "stop" => Stop(Nothing),
+    "files" => Files(Nothing),
+    "open" => Open(Open),
+    "save" => Save(Locked<Save>),
+    "follow" => Follow(Locked<Follow>),
+    "unfollow" => Unfollow(Nothing),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Nothing {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Check {
+    script: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Run {
+    script: String,
+    /// The exec token, only for `sh()`.
+    token: Option<Shown>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Open {
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Save {
+    name: String,
+    script: String,
+}
+
+/// A request that needs the server's local token. What it asks can be read only by showing it.
+struct Locked<T> {
+    shown: Shown,
+    asked: Map<String, Value>,
+    takes: PhantomData<T>,
+}
+
+impl<'de, T> Deserialize<'de> for Locked<T> {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let mut asked = Map::deserialize(from)?;
+        let shown = asked.remove("local");
+        let shown = shown.as_ref().and_then(Value::as_str).unwrap_or_default();
+        Ok(Self {
+            shown: shown.into(),
+            asked,
+            takes: PhantomData,
+        })
+    }
+}
+
+impl<T: DeserializeOwned> Locked<T> {
+    fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
+        let known = session.state.knows(&self.shown, kind, "live")?;
+        session.known = true;
+        let asked = serde_json::from_value(self.asked.into());
+        Ok((known, asked.map_err(|e| e.to_string())?))
+    }
+}
+
+pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
+    let Ok(place) = state.sockets.clone().try_acquire_owned() else {
+        let why = format!("a server keeps at most {MOST} sockets open");
+        state.turn_away("GET /live", "live", &why);
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": why })),
+        )
+            .into_response();
+    };
+    let socket = socket.max_message_size(MAX_FRAME);
+    socket.on_upgrade(|socket| serve(state, socket, place))
+}
+
+async fn serve(state: AppState, mut socket: WebSocket, _place: OwnedSemaphorePermit) {
     let (tell, mut told) = channel(AHEAD);
     let mut session = Session {
         state,
         tell,
+        known: false,
         running: None,
         follows: Follows::default(),
     };
     let mut frame = Some(session.hello().await);
-    while let Some(next) = turn(&mut socket, &mut told, &mut session, frame).await {
+    loop {
+        let (known, idle) = (session.known, session.state.idle);
+        let turn = turn(&mut socket, &mut told, &mut session, frame);
+        let next = match known {
+            true => turn.await,
+            false => timeout(idle, turn).await.ok().flatten(),
+        };
+        let Some(next) = next else { break };
         frame = next;
     }
 }
@@ -94,6 +212,8 @@ fn ended(run: Result<Result<String, Fault>, JoinError>) -> Result<String, Fault>
 struct Session {
     state: AppState,
     tell: Sender<Value>,
+    /// Its client has shown the local token.
+    known: bool,
     running: Option<Running>,
     follows: Follows,
 }
@@ -128,7 +248,8 @@ impl Session {
     }
 
     /// The scanners, none when introspect mode is off: why weapon may not start or stop a job
-    /// there (null when it may), and where a page finds what it shows of an event.
+    /// there (null when it may), where a page finds what it shows of an event, and after how many
+    /// milliseconds without a frame a follow is dead.
     fn scanners(&self) -> Vec<Value> {
         let cfg = &self.state.cfg;
         let told = |r: &RemoteMcp| {
@@ -136,6 +257,7 @@ impl Session {
             let not = |tool: &str| cfg.may_change(&r.name, tool).err();
             Some(
                 json!({ "name": r.name, "start": not(&scan.start), "stop": not(&scan.cancel),
+                "silence_ms": follow::silence(r),
                 "places": scan.places() }),
             )
         };
@@ -186,9 +308,9 @@ impl Session {
 
     /// The answer to one frame. A run answers later, through `tell`.
     async fn answer(&mut self, frame: &str) -> Option<Value> {
-        let asked: Value = serde_json::from_str(frame).unwrap_or_default();
-        let id = asked["id"].clone();
-        match self.act(&asked, &id).await {
+        let mut asked: Map<_, _> = serde_json::from_str(frame).unwrap_or_default();
+        let id = asked.remove("id").unwrap_or_default();
+        match self.act(asked, &id).await {
             Ok(Value::Null) => None,
             Ok(mut answer) => {
                 answer["id"] = id;
@@ -198,65 +320,64 @@ impl Session {
         }
     }
 
-    async fn act(&mut self, asked: &Value, id: &Value) -> Result<Value, String> {
-        let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
-        let cfg = self.state.cfg.clone();
-        let kind = asked["type"].as_str().unwrap_or_default();
-        if ["run", "save", "follow"].contains(&kind) {
-            self.state.knows(&text("local"), kind, "live")?;
-        }
-        match kind {
-            "check" => {
-                let items: Vec<_> = check(&text("script")).into_iter().collect();
+    async fn act(&mut self, asked: Map<String, Value>, id: &Value) -> Result<Value, String> {
+        let asked = serde_json::from_value(asked.into()).map_err(|e| e.to_string())?;
+        match asked {
+            Ask::Check(Check { script }) => {
+                let items: Vec<_> = check(&script).into_iter().collect();
                 Ok(json!({ "type": "diagnostics", "items": items }))
             }
-            "run" if self.running.is_some() => Err("a script is already running".into()),
-            "run" => {
-                self.run(id.clone(), text("script"), text("token")).await?;
+            Ask::Run(locked) => {
+                let (known, asked) = locked.open(self, "run")?;
+                self.run(&known, id.clone(), asked).await?;
                 Ok(Value::Null)
             }
-            "stop" => {
+            Ask::Stop(Nothing {}) => {
                 self.stop();
                 Ok(Value::Null)
             }
-            "follow" => {
+            Ask::Follow(locked) => {
+                let (known, asked) = locked.open(self, "follow")?;
                 self.unused(id)?;
-                self.follows.begin(&self.state, &self.tell, asked)?;
+                self.follows
+                    .begin(&known, &self.state, &self.tell, id, asked)?;
                 Ok(Value::Null)
             }
-            "unfollow" => {
+            Ask::Unfollow(Nothing {}) => {
                 self.follows.end(id);
                 Ok(Value::Null)
             }
-            "files" => {
+            Ask::Files(Nothing {}) => {
                 self.state.may_look("files", "live")?;
                 Ok(json!({ "type": "files", "names": self.files() }))
             }
-            "open" => {
+            Ask::Open(Open { name }) => {
                 self.state.may_look("open", "live")?;
-                let name = text("name");
-                let script = scripts::open(&cfg, &name).map_err(|e| e.to_string())?;
+                let script = scripts::open(&self.state.cfg, &name).map_err(|e| e.to_string())?;
                 Ok(json!({ "type": "file", "name": name, "script": script }))
             }
-            "save" => {
-                let name = text("name");
-                self.state.save_script(&name, &text("script")).await?;
+            Ask::Save(locked) => {
+                let (known, Save { name, script }) = locked.open(self, "save")?;
+                self.state.save_script(&known, &name, &script).await?;
                 let names = self.files();
                 let ids = self.ids().await;
                 Ok(json!({ "type": "saved", "name": name, "names": names, "capabilities": ids }))
             }
-            other => Err(format!("unknown request: {other}")),
         }
     }
 
-    async fn run(&mut self, id: Value, script: String, token: String) -> Result<(), String> {
+    async fn run(&mut self, known: &Known, id: Value, asked: Run) -> Result<(), String> {
+        if self.running.is_some() {
+            return Err("a script is already running".into());
+        }
         self.unused(&id)?;
+        let token = asked.token.unwrap_or_default();
         let (stop, tell) = (Arc::new(AtomicBool::new(false)), self.tell.clone());
         let (events, tag) = (tell.clone(), id.clone());
         let began = Instant::now();
         let run = self
             .state
-            .rhai_run(script, &token, "live", stop.clone(), move |event| {
+            .rhai_run(known, asked.script, &token, stop.clone(), move |event| {
                 let mut frame = json!(event);
                 frame["id"] = tag.clone();
                 let _ = events.blocking_send(frame);
@@ -318,9 +439,12 @@ pub(crate) mod tests {
         connect_async(request).await.ok().map(|(client, _)| client)
     }
 
-    /// Send a frame with the server's token, unless it brings its own.
+    /// Send a frame, one that needs the server's token with it, unless it brings its own.
     pub async fn send(client: &mut Client, mut frame: Value) {
-        if frame.is_object() && frame["local"].is_null() {
+        let locked = ["run", "save", "follow"]
+            .iter()
+            .any(|t| frame["type"] == *t);
+        if locked && frame["local"].is_null() {
             frame["local"] = json!("local");
         }
         client.send(Frame::text(frame.to_string())).await.unwrap();
@@ -334,6 +458,58 @@ pub(crate) mod tests {
     pub async fn ask(client: &mut Client, frame: Value) -> Value {
         send(client, frame).await;
         next(client).await
+    }
+
+    #[tokio::test]
+    async fn a_server_keeps_a_bounded_number_of_sockets() {
+        let (host, root) = server("full", |_| ()).await;
+        let mut all = Vec::new();
+        for _ in 0..64 {
+            all.push(join(&host, None).await.unwrap());
+        }
+        assert!(join(&host, None).await.is_none());
+        // One that goes makes room.
+        drop(all.pop());
+        let end = Instant::now() + std::time::Duration::from_secs(20);
+        while join(&host, None).await.is_none() {
+            assert!(Instant::now() < end, "the place is not given back");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap();
+        assert!(log.contains("at most 64 sockets"), "{log}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_socket_without_a_token_does_not_stay_in_silence() {
+        let root = std::env::temp_dir().join(format!("weapon-live-idle-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let cfg = Config {
+            root: root.clone(),
+            audit_log: root.join("audit.jsonl"),
+            local_token: "local".into(),
+            ..Config::default()
+        };
+        let mut state = AppState::new(cfg);
+        state.idle = Duration::from_millis(500);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = listener.local_addr().unwrap().to_string();
+        let app = crate::http::router(state);
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let (mut quiet, mut known) = (join(&host, None).await, join(&host, None).await);
+        let (quiet, known) = (quiet.as_mut().unwrap(), known.as_mut().unwrap());
+        next(quiet).await;
+        next(known).await;
+        let said = ask(known, json!({ "type": "run", "id": 1, "script": "1" })).await;
+        assert_eq!(said["type"], "result", "{said}");
+        let ended = quiet.next().await;
+        assert!(!matches!(ended, Some(Ok(Frame::Text(_)))), "{ended:?}");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(
+            ask(known, json!({ "type": "files", "id": 2 })).await["type"],
+            "files"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]
@@ -397,7 +573,7 @@ pub(crate) mod tests {
         assert_eq!(said["names"], json!(["x.rhai"]));
         for refused in [
             json!({ "type": "open", "id": 8, "name": "../x.rhai" }),
-            json!({ "type": "save", "id": 8, "name": "../x.rhai" }),
+            json!({ "type": "save", "id": 8, "name": "../x.rhai", "script": "1" }),
             json!({ "type": "dance", "id": 8 }),
         ] {
             assert_eq!(ask(&mut c, refused).await["type"], "refused");
@@ -425,6 +601,66 @@ pub(crate) mod tests {
         }
         let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap();
         assert_eq!(log.matches("\"refused\"").count(), 2, "{log}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Each request as it has to be, with everything it takes.
+    fn right() -> [Value; 8] {
+        let follow =
+            json!({ "type": "follow", "local": "local", "remote": "m", "job": "j", "after": 0 });
+        [
+            json!({ "type": "check", "script": "1" }),
+            json!({ "type": "run", "local": "local", "script": "1", "token": "" }),
+            json!({ "type": "stop" }),
+            json!({ "type": "files" }),
+            json!({ "type": "open", "name": "x.rhai" }),
+            json!({ "type": "save", "local": "local", "name": "x.rhai", "script": "1" }),
+            follow,
+            json!({ "type": "unfollow" }),
+        ]
+    }
+
+    #[test]
+    fn every_request_has_its_right_form() {
+        let words = right().map(|r| r["type"].as_str().unwrap().to_string());
+        assert_eq!(words.as_slice(), REQUESTS);
+        for whole in right() {
+            assert!(serde_json::from_value::<Ask>(whole).is_ok());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_request_that_is_mistyped_is_refused_and_changes_nothing() {
+        let (host, root) = server("mistyped", |_| {}).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let save = json!({ "type": "save", "id": 1, "name": "x.rhai", "script": "40 + 2" });
+        assert_eq!(ask(&mut c, save).await["type"], "saved");
+        let saved = root.join(".weapon/scripts/x.rhai");
+
+        let limit = std::time::Duration::from_secs(2);
+        for whole in right() {
+            // One key too many, then each that it needs left out, or put in as a list.
+            let mut wrong = vec![(whole.clone(), "scirpt")];
+            wrong[0].0["scirpt"] = json!("1");
+            for key in ["script", "name", "remote", "job"] {
+                if whole[key].is_string() {
+                    let (mut less, mut list) = (whole.clone(), whole.clone());
+                    less.as_object_mut().unwrap().remove(key);
+                    list[key] = json!(["1"]);
+                    wrong.extend([(less, key), (list, "sequence")]);
+                }
+            }
+            for (frame, word) in wrong {
+                c.send(Frame::text(frame.to_string())).await.unwrap();
+                let said = tokio::time::timeout(limit, next(&mut c)).await;
+                let said = said.expect("each frame is answered");
+                assert_eq!(said["type"], "refused", "{frame}: {said}");
+                let why = said["message"].as_str().unwrap();
+                assert!(why.contains(word), "{frame}: {why}");
+                assert_eq!(std::fs::read_to_string(&saved).unwrap(), "40 + 2");
+            }
+        }
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -503,8 +739,11 @@ pub(crate) mod tests {
         let (host, root) = server("closed", |cfg| cfg.modes.orchestrate = false).await;
         let mut c = join(&host, None).await.unwrap();
         next(&mut c).await;
-        for kind in ["run", "save"] {
-            let said = ask(&mut c, json!({ "type": kind, "id": 1, "name": "a.rhai" })).await;
+        for asked in [
+            json!({ "type": "run", "id": 1, "script": "1" }),
+            json!({ "type": "save", "id": 1, "name": "a.rhai", "script": "1" }),
+        ] {
+            let said = ask(&mut c, asked).await;
             assert_eq!(said["message"], "orchestrate mode is disabled");
         }
         std::fs::remove_dir_all(root).unwrap();

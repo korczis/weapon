@@ -149,7 +149,7 @@ test remote::tests::a_name_is_read ... ok
 2026-12-30T02:22:33Z  INFO weapon: a program that a test started
 test jobs::tests::it_follows has been running for over 60 seconds
 test jobs::tests::it_follows ... ok
-test jobs::tests::inner::it_ends ... ok
+test jobs::tests::inner::it_ends - should panic ... ok
 test plugin::tests::it_loads ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 61.05s
@@ -194,7 +194,10 @@ fn repository(name: &str) -> PathBuf {
 }
 
 fn log(job: &str, said: &str) -> String {
-    format!("evidence: {job} of {COMMIT}\n{said}evidence: {job} is whole\n")
+    format!(
+        "evidence: {job} of {COMMIT}\n{said}evidence: {job} is whole on 2026-12-3{}\n",
+        (job == "lean") as u8
+    )
 }
 
 fn write(path: &Path, text: &str) {
@@ -259,7 +262,7 @@ fn every_kind_of_test_is_found_with_what_it_proves() {
         ),
         (
             "weapon-core/doc::Right::2",
-            "A copy does not compile:",
+            "A copy does not compile",
             11,
             State::Code,
         ),
@@ -329,7 +332,7 @@ fn a_result_comes_from_the_log_and_from_nowhere_else() {
     let mut tests = found(&root).unwrap();
     // A workstation without logs says so. Where they are demanded, it is refused.
     let none = root.join("none");
-    assert_eq!(join(&mut tests, &none, COMMIT, false), Ok(false));
+    assert_eq!(join(&mut tests, &none, COMMIT, false), Ok(None));
     assert!(tests.iter().all(|t| t.state == State::Unknown));
     let said = join(&mut tests, &none, COMMIT, true).unwrap_err();
     for job in JOBS {
@@ -337,7 +340,8 @@ fn a_result_comes_from_the_log_and_from_nowhere_else() {
     }
     assert_eq!(
         join(&mut tests, &root.join("evidence"), COMMIT, true),
-        Ok(true)
+        Ok(Some("2026-12-31".into())),
+        "the day the last of them ended"
     );
     assert!(tests.iter().all(|t| t.state == t.kind), "{tests:?}");
     let took = |id: &str| named(&tests, id).took.clone();
@@ -374,7 +378,18 @@ fn a_log_that_does_not_hold_is_refused() {
             "evidence: lean of",
             "not with this job",
         ),
-        ("lean", "evidence: lean is whole\n", "", "cut short"),
+        (
+            "lean",
+            "evidence: lean is whole on 2026-12-31\n",
+            "",
+            "cut short",
+        ),
+        (
+            "lean",
+            "whole on 2026-12-31",
+            "whole on 2026-12-",
+            "cut short",
+        ),
         // The counts.
         (
             "rust",
@@ -487,7 +502,10 @@ fn a_log_that_does_not_hold_is_refused() {
     );
     write(&dir.join("neighbours.log"), &log("neighbours", &other));
     let mut tests = tests;
-    assert_eq!(join(&mut tests, &dir, COMMIT, true), Ok(true));
+    assert_eq!(
+        join(&mut tests, &dir, COMMIT, true),
+        Ok(Some("2026-12-31".into()))
+    );
     let test = named(&tests, "neighbours/scope::the_real_one_refuses");
     assert_eq!(
         (test.state, test.why.as_deref()),
@@ -502,7 +520,7 @@ fn a_text_leads_to_the_tests_it_names() {
     let root = repository("linked");
     let evidence = Evidence {
         tests: found(&root).unwrap(),
-        known: false,
+        known: None,
     };
     let url = |path: &str| format!("/w/{path}");
     let text = "It is [closed](test:proofs/Gate.closed), [asked](test:weapon/scope::it_is_asked), \

@@ -3,7 +3,7 @@ schema: adr/v1
 id: adr-0003
 kind: adr
 title: "One federation path: neighbours are data, one grant, nothing emits without it"
-status: proposed
+status: accepted
 date: 2026-12-27
 tags:
   - federation
@@ -105,6 +105,17 @@ This replaces the list above, which claimed too much.
   targets, ports, rate and exclusions, since the plan is asked of another tool.
 - **Built in part:** the proxy. It loses a request or an answer; it does not stall, garble, oversize or
   repeat. The benchmarks are not built.
+
+**Accepted on 2026-12-30**, because the code follows it: the scan path, the effects, the single engagement
+and the comparison before and after the start are in force. These parts of the decision are not built:
+
+- a folder of neighbour records that is searched, and records in `.rhai` (1);
+- `weapon federation pin` and `federation.lock`, so an unpinned server is used and not refused (4);
+- the seed in the permit, and the engagement for `change` calls (5);
+- tools as records of the registry taken from the pin (7);
+- separate limits for connecting and calling, and the retry for `read` (8);
+- the benchmarks of the handshake, a call and the pin check, and a proxy that stalls, garbles, oversizes
+  or repeats.
 
 ## Proof and tests
 

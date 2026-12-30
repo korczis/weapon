@@ -115,7 +115,10 @@ fn every_file_the_site_names_is_in_the_repository() {
         files.push((id, read(&path)));
     }
     let topics = topics::load(&read(&root.join("site/i18n/references.toml")), &files).unwrap();
-    let words = model::load(&read(&root.join("site/i18n/site.toml"))).unwrap();
+    // The words of the operations and routes are whole only with the code's English (model.rs).
+    let mut words: toml::Table = read(&root.join("site/i18n/site.toml")).parse().unwrap();
+    words.retain(|name, _| name != "labs" && name != "api");
+    let words = model::load(&words.to_string()).unwrap();
     assert_eq!(topics.order(&words.by_lang[0]).unwrap().len(), files.len());
     let gone: Vec<String> = topics
         .sources()

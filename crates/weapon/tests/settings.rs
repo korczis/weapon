@@ -108,6 +108,14 @@ impl<'de> Deserializer<'de> for Asked<'_> {
         visitor.visit_some(self)
     }
 
+    fn deserialize_newtype_struct<V: Visitor<'de>>(
+        self,
+        _: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, Error> {
+        visitor.visit_newtype_struct(self)
+    }
+
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.note();
         visitor.visit_seq(Each {
@@ -141,7 +149,7 @@ impl<'de> Deserializer<'de> for Asked<'_> {
     }
 
     serde::forward_to_deserialize_any! {
-        i8 i16 i32 i128 u8 u16 u128 f32 char bytes byte_buf unit unit_struct newtype_struct tuple
+        i8 i16 i32 i128 u8 u16 u128 f32 char bytes byte_buf unit unit_struct tuple
         tuple_struct enum identifier ignored_any
     }
 }
@@ -396,4 +404,24 @@ fn a_setting_that_is_missing_wrong_or_made_up_is_refused() {
     assert!(changed("# exec_token = ", "# exec_tokn = ").contains("refused"));
     let marks = "`modes.exec`, `[federation.scan]`, `library.rs`, `federation.effects.x`, `a.b`, `[modes.exce]` and `modes.elevate = true`";
     assert_eq!(unknown(marks, &keys), ["modes.exce", "modes.elevate"]);
+}
+
+/// The comparison of the defaults sees only what the configuration writes as data. The two tokens
+/// stay out of it and are asked here; another key that does is refused.
+#[test]
+fn no_setting_stays_out_of_the_comparison() {
+    let own = Config::default();
+    let data = serde_json::to_value(&own).expect("the configuration is data");
+    let hidden = |key: &String| {
+        let (table, name) = key.rsplit_once('.').unwrap_or(("", key));
+        let table = if table.is_empty() {
+            Some(&data)
+        } else {
+            at(&data, table)
+        };
+        table.is_some_and(|t| t.is_object() && t.get(name).is_none())
+    };
+    let hidden: Vec<String> = keys().into_iter().filter(hidden).collect();
+    assert_eq!(hidden, ["exec_token", "local_token"]);
+    assert!(!own.exec_token.is_set() && !own.local_token.is_set());
 }

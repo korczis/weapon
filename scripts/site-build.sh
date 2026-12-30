@@ -17,6 +17,7 @@ cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$C
 cargo run -q -p weapon -- --config site/weapon.site.toml --root . openapi > "$OPENAPI"
 cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI" \
     evidence ${CI:+demanded}
+node scripts/calls.mjs
 
 node scripts/editor-build.mjs ${CI:+--check}
 node scripts/cards.mjs --check

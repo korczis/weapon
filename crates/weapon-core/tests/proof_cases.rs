@@ -11,7 +11,7 @@ use weapon_core::config::ScanTools;
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, Port, Seen, MOST_TIME};
-use weapon_core::jobs::{follow_from, Page};
+use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::reactor::Event;
 use weapon_core::remote::Caller;
 use weapon_core::Config;
@@ -163,7 +163,8 @@ fn records_are_read_as_in_the_model() {
 fn a_job_is_followed_as_in_the_model() {
     asked("follow", |case| {
         let pages = case["pages"].as_array().unwrap();
-        let (mut taken, mut kept, mut cursor) = (0, Vec::new(), number(case, "cursor"));
+        let (mut taken, mut kept) = (0, Vec::new());
+        let mut heard = Heard::after(number(case, "cursor"));
         // One page more than the reader takes: the last one is lost with the socket.
         let mut sizes = pages.iter().map(|n| n.as_u64().unwrap()).chain([1]);
         let mut read = |from: u64| {
@@ -175,6 +176,9 @@ fn a_job_is_followed_as_in_the_model() {
                     .map(|n| Event::new("scan", "record", json!(n)))
                     .collect(),
                 finished: false,
+                full: true,
+                records: 0,
+                missed: 0,
             })
         };
         let mut tell = |events: Vec<Event>, _| {
@@ -183,8 +187,8 @@ fn a_job_is_followed_as_in_the_model() {
             kept.extend(events.into_iter().filter(|_| whole).map(|e| e.data));
             whole
         };
-        let ended = follow_from("masscan", "j", &mut cursor, &mut read, &mut tell);
-        assert_eq!(ended, Ok(false));
-        json!({ "kept": kept, "cursor": cursor })
+        let ended = follow_from(&mut heard, &mut read, &mut tell);
+        assert_eq!((ended, heard.whole), (Ok(()), false));
+        json!({ "kept": kept, "cursor": heard.cursor })
     });
 }

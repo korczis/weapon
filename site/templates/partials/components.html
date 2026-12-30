@@ -17,13 +17,16 @@
 </figure>{% endcomponent Code %}
 
 {# What the results stand for, or that there are none. #}
-{% component Results(known, d) %}<p class="mt-4 max-w-3xl border-s-4 border-default-strong ps-4" data-known="{{ known }}">{% if known %}{{ d.tests.known }}{% else %}{{ d.tests.unknown }}{% endif %} {{ d.tests.english }}</p>{% endcomponent Results %}
+{% component Results(r, d) %}<div class="mt-4 max-w-3xl border-s-4 border-default-strong ps-4" data-known="{{ r.known }}"><p class="text-lg font-semibold text-heading" data-ended>{{ r.ended }}</p>{% if r.known %}<p class="flex flex-wrap items-center gap-x-2"><span>{{ d.tests.ran }} <time datetime="{{ r.date }}">{{ r.date }}</time> {{ d.tests.of }}</span><a class="inline-flex min-h-11 items-center font-mono text-fg-brand hover:underline" href="{{ r.commit_url }}" translate="no">{{ r.commit }}</a></p>{% endif %}<p>{% if r.known %}{{ d.tests.known }}{% else %}{{ d.tests.unknown }}{% endif %} {{ d.tests.english }}</p></div>{% endcomponent Results %}
 
 {# The choice of how a test was run, for the filters of `table` and `suite`. #}
 {% component Ways(states, d) %}<div><label for="state" class="sr-only">{{ d.tests.state }}</label><select id="state" x-model="state" class="control"><option value="">{{ d.tests.any }}</option>{% for w in states %}<option value="{{ w.id }}">{{ d.tests.states[w.id].label }} ({{ w.count }})</option>{% endfor %}</select></div>{% endcomponent Ways %}
 
 {# The tests a section rests on, from the links in its text. #}
-{% component Rests(rests, d) %}{% if rests | length > 0 %}<div class="mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span><span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
+{% component Rests(s, d) %}{% if s.rests | length > 0 %}<div id="{{ s.id }}-rests" class="scroll-mt-24 mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in s.rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span><span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
+
+{# That list among the contents of a page, below its section. #}
+{% component RestsLink(s, look, d) %}{% if s.rests | length > 0 %}<ul class="ps-4"><li><a class="{{ look }} text-sm" href="#{{ s.id }}-rests" data-to-rests>{{ d.tests.rests }}<span class="sr-only">: {{ s.title }}</span></a></li></ul>{% endif %}{% endcomponent RestsLink %}
 
 {# Running text with the code between its paragraphs. #}
 {% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
@@ -112,8 +115,8 @@
     <label for="registry-kind" class="sr-only">{{ d.list.kind_filter }}</label><select id="registry-kind" x-model="kind" class="control sm:w-48"><option value="">{{ r.every }}</option>{% for k in d.kinds %}<option value="{{ k.id }}">{{ k.label }}</option>{% endfor %}</select></div>
   <ul class="h-72 overflow-y-auto" tabindex="0" aria-labelledby="registry-title" x-ref="rows">{% for e in d.items %}<li x-show="shows($el)" data-kind-id="{{ e.kind }}" data-text="{{ e.name }} {{ e.about }}"><a href="{{ e.url }}" @click.prevent="pick('{{ e.id }}')" :aria-current="at === '{{ e.id }}'" data-pick="{{ e.id }}" class="pickable grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 -outline-offset-2"><span class="min-w-0"><span class="block truncate font-mono text-sm" translate="no">{{ e.name }}</span><span class="block truncate text-base font-normal sm:text-sm">{{ e.about }}</span></span>{{<Risk danger={e.danger} label={e.danger_label} />}}</a></li>{% endfor %}</ul>
   <p x-show="!found" x-cloak class="px-4 py-3" role="status">{{ d.list.none }}</p>
-  <div class="mt-auto border-t border-default bg-neutral-secondary-soft p-4" aria-live="polite">{% for e in d.items %}<div x-show="at === '{{ e.id }}'"{% if not loop.first %} x-cloak{% endif %} data-entry="{{ e.id }}"><p class="font-semibold text-heading">{{ e.about }}</p>
-    {% if e.runs %}<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">{% for k in ["cli", "mcp", "http"] %}<dt class="mark">{{ r[k] }}</dt><dd class="font-mono text-sm text-heading [overflow-wrap:anywhere]" translate="no">{{ e.calls[k] }}</dd>{% endfor %}</dl>{% else %}<p class="mt-2">{{ d.capability.endpoint }}</p>{% endif %}
+  <div class="mt-auto border-t border-default bg-neutral-secondary-soft p-4" aria-live="polite">{% for e in d.items %}<div x-show="at === '{{ e.id }}'"{% if not loop.first %} x-cloak{% endif %} data-entry="{{ e.id }}" data-file="{{ e.file }}"><p class="font-semibold text-heading">{{ e.about }}</p>
+    {% if e.runs %}<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">{% for k in ["cli", "mcp", "http"] %}<dt class="mark">{{ r[k] }}</dt><dd class="whitespace-pre-wrap font-mono text-sm text-heading [overflow-wrap:anywhere]" translate="no" data-call="{{ k }}">{{ e.calls[k] }}</dd>{% endfor %}</dl>{% else %}<p class="mt-2">{{ d.capability.endpoint }}</p>{% endif %}
     <p class="mt-1">{{<More url={e.url} about="" label={r.open} />}}</p></div>{% endfor %}</div>
   <p class="border-t border-default px-4 py-3 text-sm">{{ r.risk }}</p>
 </div>{% endcomponent Registry %}

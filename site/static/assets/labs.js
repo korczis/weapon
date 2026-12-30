@@ -239,16 +239,7 @@
       get found() { return recipes(this.text); },
     }),
     callsLab: lab({ id: 'local-root-just-test', args: '' }, {
-      get calls() {
-        const args = this.args.split(/\s+/).filter(Boolean);
-        const body = { id: this.id, args };
-        const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'weapon_invoke', arguments: body } };
-        return {
-          cli: ['weapon invoke', this.id, ...args].join(' '),
-          mcp: JSON.stringify(call),
-          http: `POST /invoke\ncontent-type: application/json\n\n${JSON.stringify(body)}`,
-        };
-      },
+      get calls() { return window.weaponShared.invocation(this.id, this.args.split(/\s+/).filter(Boolean)); },
     }),
     permissionLab: lab({ read_only: '', destructive: '', open_world: '', allowed: false }, {
       get answer() { return permission(this); },

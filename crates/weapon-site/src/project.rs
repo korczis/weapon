@@ -98,7 +98,7 @@ pub fn files(
         out.push(site.api_page(&operations));
         out.extend(site.rules_page());
         let suites = site.suites(evidence, &told, &cases)?;
-        out.extend(site.test_pages(&suites, evidence.known));
+        out.extend(site.test_pages(&suites, evidence.known.as_deref()));
         results.get_or_insert_with(|| published(&suites, evidence, commit));
         out.push((
             format!("static/data/search.{lang}.json"),
@@ -114,7 +114,8 @@ pub fn files(
     out.push(("static/openapi.json".into(), pretty(openapi)));
     out.push((
         "static/data/build.json".into(),
-        json!({ "commit": commit, "built_at": built_at, "results": evidence.known }).to_string(),
+        json!({ "commit": commit, "built_at": built_at, "results": evidence.known.is_some() })
+            .to_string(),
     ));
     out.push(("static/data/tests.json".into(), results.unwrap_or_default()));
     out.push(("static/llms.txt".into(), llms));
@@ -200,11 +201,6 @@ impl Lang<'_> {
             "call": self.code("sh", "", &format!("weapon invoke {id}")),
             "command": self.code("sh", "", &runs.join(" ")),
             "url": self.url(&format!("c/{id}/")),
-            "calls": {
-                "cli": format!("weapon invoke {id}"),
-                "mcp": json!({ "name": "weapon_invoke", "arguments": { "id": id } }).to_string(),
-                "http": format!("POST /invoke {}", json!({ "id": id })),
-            },
         })
     }
 
@@ -590,8 +586,33 @@ impl Lang<'_> {
         Ok(out)
     }
 
+    /// How many tests there are, and with results how they ended: `185 tests, all passed`.
+    fn ended(&self, id: &str, tests: &[Value], known: bool) -> String {
+        let counts = &self.words["tests"]["counts"];
+        let words = &counts[if counts[id].is_null() { "tests" } else { id }];
+        let n = tests.len();
+        let form = match n {
+            1 => "one",
+            2..=4 => "few",
+            _ => "many",
+        };
+        let mut out = s(words, form).replace("{n}", &n.to_string());
+        if known {
+            let left = State::LeftOut.key();
+            let left = tests.iter().filter(|t| t["state"] == left).count();
+            let end = if left == 0 {
+                s(words, "passed")
+            } else {
+                s(counts, "left")
+            };
+            let end = end.replace("{passed}", &(n - left).to_string());
+            out.push_str(&format!(", {}", end.replace("{left}", &left.to_string())));
+        }
+        out
+    }
+
     /// The table of all tests, and a page for each suite, where every test has its row.
-    fn test_pages(&self, suites: &[Value], known: bool) -> Vec<(String, String)> {
+    fn test_pages(&self, suites: &[Value], known: Option<&str>) -> Vec<(String, String)> {
         let list = (self.word("tests", "title"), "tests/".to_string());
         let states = |tests: &[&Value]| -> Value {
             let all = [
@@ -617,11 +638,16 @@ impl Lang<'_> {
             suite["tests"].as_array().cloned().unwrap_or_default()
         };
         let every: Vec<Value> = suites.iter().flat_map(of).collect();
+        let results = |id: &str, tests: &[Value]| {
+            json!({ "known": known.is_some(), "ended": self.ended(id, tests, known.is_some()),
+                    "date": known.unwrap_or_default(), "commit": &self.commit[..self.commit.len().min(7)],
+                    "commit_url": format!("{REPO}/commit/{}", self.commit) })
+        };
         let short: Vec<Value> = suites
             .iter()
             .map(|x| {
                 json!({ "id": x["id"], "label": x["label"], "about": x["about"], "url": x["url"],
-                             "count": of(x).len() })
+                             "count": of(x).len(), "ended": self.ended(s(x, "id"), &of(x), known.is_some()) })
             })
             .collect();
         let mut out = vec![self.page(
@@ -631,7 +657,7 @@ impl Lang<'_> {
             list.0,
             self.word("tests", "description"),
             &[],
-            json!({ "tests": every, "suites": short, "known": known,
+            json!({ "tests": every, "suites": short, "results": results("all", &every),
                     "states": states(&every.iter().collect::<Vec<_>>()) }),
             json!([]),
         )];
@@ -645,7 +671,7 @@ impl Lang<'_> {
                 &format!("{}: {}", self.word("tests", "one"), s(suite, "label")),
                 s(suite, "about"),
                 std::slice::from_ref(&list),
-                json!({ "suite": suite, "known": known, "states": states(&tests.iter().collect::<Vec<_>>()) }),
+                json!({ "suite": suite, "results": results(id, &tests), "states": states(&tests.iter().collect::<Vec<_>>()) }),
                 json!([]),
             ));
         }
@@ -925,6 +951,16 @@ impl Lang<'_> {
             self.word("meta", "description"),
             self.word("ui", "footer_note"),
         );
+        // The same content for a program: what the site serves as data.
+        for (file, name) in [
+            ("openapi.json", "data_api"),
+            ("data/capabilities.json", "data_list"),
+        ] {
+            out.push_str(&format!(
+                "- [{file}]({ORIGIN}{ROOT}{file}): {}\n",
+                self.word("ui", name)
+            ));
+        }
         let served = cases.services.iter().chain(&cases.use_cases);
         for e in served.chain(&cases.applications) {
             let (name, about) = (s(e, "title"), s(e, "about"));
@@ -956,7 +992,9 @@ impl Lang<'_> {
 
 /// The results as data, in the default language.
 fn published(suites: &[Value], evidence: &Evidence, commit: &str) -> String {
-    pretty(&json!({ "commit": commit, "results": evidence.known, "suites": suites }))
+    pretty(
+        &json!({ "commit": commit, "results": evidence.known.is_some(), "ran_on": evidence.known, "suites": suites }),
+    )
 }
 
 fn edge(source: &str, target: &str, kind: &str) -> Value {

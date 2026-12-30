@@ -419,7 +419,8 @@ fn stem(file: &str) -> String {
 fn said(doc: &str, name: &str) -> String {
     let text = doc.replace(['`', '[', ']'], "");
     if !text.trim().is_empty() {
-        return text.trim().into();
+        // The colon led to the example below it.
+        return text.trim().trim_end_matches(':').into();
     }
     let words = name.replace('_', " ");
     let mut letters = words.chars();
@@ -562,11 +563,11 @@ fn experiment(file: &str, text: &str) -> Option<Test> {
     })
 }
 
-/// The tests and whether this build knows how they ended.
+/// The tests, and the date of their run when this build knows how they ended.
 #[derive(Debug, Default)]
 pub struct Evidence {
     pub tests: Vec<Test>,
-    pub known: bool,
+    pub known: Option<String>,
 }
 
 impl Evidence {
