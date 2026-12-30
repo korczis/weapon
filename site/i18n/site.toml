@@ -316,14 +316,14 @@ topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
 text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. It can start a scan only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken spustí jen v rozsahu, který jste zapsali." }
 lang = "sh"
-code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
 text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages. Anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá. Kromě čtení všechno vyžaduje token, který si server při startu vytvoří." }
 lang = "sh"
-code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
+code = "# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon --root . serve\n\n# in another terminal, in the same folder\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
 id = "rhai"
 topic = "rhai-pipelines"
@@ -397,7 +397,7 @@ eyebrow = { en = "Install", cs = "Instalace" }
 title = { en = "Run it on your own repository", cs = "Spusťte ho na vlastním repozitáři" }
 lead = { en = "The first two commands build it from source. The third lists your tools and runs none of them.", cs = "První dva příkazy ho přeloží ze zdrojového kódu. Třetí vypíše vaše nástroje a žádný nespustí." }
 lang = "sh"
-code = "git clone https://github.com/korczis/weapon\ncargo install --path weapon/crates/weapon\nweapon --root ~/project list"
+code = "git clone https://github.com/korczis/weapon\ncargo install --locked --path weapon/crates/weapon\nweapon --root ~/project list"
 primary = { en = "Get the source", cs = "Získat zdrojový kód" }
 [[start.more]]
 topic = "command-line"

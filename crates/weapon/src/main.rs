@@ -23,9 +23,11 @@ use weapon_arsenal::{catalog, Asked, Mode};
 use weapon_core::audit::Audit;
 use weapon_core::capability::CapabilityKind;
 use weapon_core::config::RemoteMcp;
+use weapon_core::engagement::Engagement;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
+use weapon_core::registry::unknown;
 use weapon_core::remote::Hub;
 use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
@@ -45,7 +47,8 @@ struct Cli {
     #[arg(long, global = true, env = "WEAPON_CONFIG")]
     config: Option<PathBuf>,
 
-    /// The folder whose scripts and recipes become tools.
+    /// The folder whose scripts and recipes become tools. The id of a recipe
+    /// that lies in it says `root` when the folder is given as `.`, else the folder's name.
     #[arg(long, global = true, env = "WEAPON_ROOT")]
     root: Option<PathBuf>,
 
@@ -80,29 +83,39 @@ enum Command {
         tag: Option<String>,
     },
     /// Describe one capability as JSON.
-    Describe { id: String },
+    Describe {
+        /// The capability's id, as `weapon list` shows it.
+        id: String,
+    },
     /// The active modes and, in introspect mode, how many capabilities of each kind there are.
     Summary,
     /// The functions weapon gives to a Rhai script, as JSON.
     Functions,
     /// Invoke a capability by id.
     Invoke {
+        /// The capability's id, as `weapon list` shows it.
         id: String,
         /// Extra arguments passed through to the capability.
         args: Vec<String>,
     },
     /// Run a Rhai pipeline script from a file.
     Rhai {
+        /// The file that holds the script.
         file: PathBuf,
         /// Only say whether the script parses; exit 1 with the place when it does not.
         #[arg(long)]
         check: bool,
     },
     /// List the tools of a federated MCP server.
-    Tools { remote: String },
+    Tools {
+        /// The server's name in the configuration.
+        remote: String,
+    },
     /// Call a tool of a federated MCP server.
     Call {
+        /// The server's name in the configuration.
         remote: String,
+        /// The tool's name, as `weapon tools` shows it.
         tool: String,
         /// The tool's arguments, as a JSON object.
         #[arg(default_value = "{}", value_parser = object)]
@@ -110,6 +123,7 @@ enum Command {
     },
     /// Run one scan through a federated scanner, inside the engagement of the configuration.
     Scan {
+        /// The scanner's name in the configuration.
         remote: String,
         /// {"targets":[..],"ports":"80,443","rate":100,"seconds":60,"exclude":[..],"offline":true}
         #[arg(value_parser = object)]
@@ -120,17 +134,25 @@ enum Command {
     },
     /// Ask a library of the configuration, in JSON. Each question given is asked in turn.
     Library {
+        /// The library's name in the configuration.
         name: String,
+        /// The questions, each a JSON object.
         #[arg(value_parser = object)]
         questions: Vec<serde_json::Value>,
     },
     /// The jobs a scanner lists, in its order, and which of them are not over.
-    Jobs { remote: String },
+    Jobs {
+        /// The scanner's name in the configuration.
+        remote: String,
+    },
     /// One page of what a job found, also of an old job whose events the scanner forgot (its texts
     /// are untrusted).
     Records {
+        /// The scanner's name in the configuration.
         remote: String,
+        /// The job's id, from the answer of `scan` or `jobs`.
         job: String,
+        /// How many records to skip: `next` of the page before.
         #[arg(long, default_value_t = 0)]
         offset: u64,
     },
@@ -138,20 +160,30 @@ enum Command {
     Engagement,
     /// Ask a scanner to cancel a job, and tell the state it then says; the job is over only when
     /// it says so.
-    Stop { remote: String, job: String },
+    Stop {
+        /// The scanner's name in the configuration.
+        remote: String,
+        /// The job's id, from the answer of `scan` or `jobs`.
+        job: String,
+    },
     /// One page of what a scan found, after a cursor; with --follow every event until the job is
     /// over, one line of JSON each.
     Events {
+        /// The scanner's name in the configuration.
         remote: String,
+        /// The job's id, from the answer of `scan` or `jobs`.
         job: String,
+        /// Tell only what comes after this cursor, the `cursor` of the page before.
         #[arg(long, default_value_t = 0)]
         after: u64,
+        /// Go on until the job is over.
         #[arg(long)]
         follow: bool,
     },
     /// What opened, closed or gave no answer between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
     Compare {
+        /// The scanner's name in the configuration.
         remote: String,
         /// The id of the earlier job.
         before: String,
@@ -160,6 +192,7 @@ enum Command {
     },
     /// Follow the scans of a scanner, or one of them, and run Rhai handlers on their events.
     React {
+        /// The file that holds the handlers.
         script: PathBuf,
         /// Follow this job to its end. Without it, every job that is open or starts later, until
         /// interrupted.
@@ -190,6 +223,7 @@ enum Arsenal {
     /// Run one and print what happens, one JSON object a line. An active one runs only inside
     /// the engagement of the configuration, in elevated mode, and needs all three limits.
     Run {
+        /// The program's name, as `weapon arsenal tools` shows it.
         tool: String,
         /// IPv4 addresses, for an active program also several with commas between them; for a passive
         /// one also a host name.
@@ -225,7 +259,12 @@ fn arsenal(
     let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
-        weapon_arsenal::clear(cfg, audit.clone(), caller, asked, now, vars)
+        let cleared = weapon_arsenal::clear(cfg, audit.clone(), caller, asked, now, vars);
+        // What a job's keeper says goes to the one who asked, who may be a caller of the server.
+        cleared.map_err(|why| match kept {
+            Some(_) => why,
+            None => with_file(cfg, why),
+        })
     };
     let refuse = |why: &str| audit.refuse("arsenal", caller, json!(asked), why);
     if only_plan {
@@ -282,11 +321,17 @@ fn say(json: &str) {
     print!("{}", weapon_flow::line(json));
 }
 
+/// A refusal, for the operator at this command line, with the file of an engagement that has ended.
+fn with_file(cfg: &Config, why: String) -> String {
+    Engagement::ended_in(&cfg.engagement, &why).unwrap_or(why)
+}
+
 /// Run an operation of weapon and print its answer.
 fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
     let run = || Desk { cfg, audit, caller }.run(name, input);
-    let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
+    let answer = tokio::task::block_in_place(run).map_err(|why| with_file(cfg, why));
+    let answer = answer.map_err(anyhow::Error::msg)?;
     say(&serde_json::to_string_pretty(&answer)?);
     Ok(())
 }
@@ -492,7 +537,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Describe { id } => {
             let reg = Registry::discover(&cfg);
             let found = reg.get(&id);
-            let found = found.ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
+            let found = found.ok_or_else(|| anyhow::Error::msg(unknown(&id)))?;
             println!("{}", serde_json::to_string_pretty(found)?);
         }
         Command::Summary => {
@@ -682,4 +727,26 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    /// The commands and arguments, at every depth, whose help says nothing.
+    fn silent(command: &clap::Command, path: &str) -> Vec<String> {
+        let path = format!("{path} {}", command.get_name());
+        let own = command.get_about().is_none().then(|| path.clone());
+        let open = command.get_arguments().filter(|a| !a.is_hide_set());
+        let open = open.filter(|a| a.get_help().is_none());
+        let open = open.map(|a| format!("{path} {}", a.get_id()));
+        let below = command.get_subcommands().flat_map(|c| silent(c, &path));
+        own.into_iter().chain(open).chain(below).collect()
+    }
+
+    #[test]
+    fn every_command_and_argument_says_what_it_is() {
+        assert_eq!(silent(&Cli::command(), ""), Vec::<String>::new());
+    }
 }

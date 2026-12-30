@@ -6,6 +6,31 @@ runs a program that is installed here, such as nmap, and tells what it does whil
 ```sh
 weapon arsenal tools                       # the table below
 weapon arsenal run whois example.com       # a passive program
+```
+
+An active program, one that sends packets to its target, needs two things of you first: elevated mode, and
+an engagement that says what the client agreed to. Copy the example from your clone of weapon and write
+into it the addresses, ports, rate, longest time and end:
+
+```sh
+cp engagement.example.toml engagement.toml
+```
+
+Name it in a `weapon.toml` beside it, and turn the mode on there (`WEAPON_ELEVATED=1` does that for one
+shell):
+
+```toml
+engagement = "engagement.toml"
+
+[modes]
+elevated = true
+```
+
+Then ask what is granted, and what nmap would do. The plan needs an installed nmap and sends nothing:
+
+```sh
+export WEAPON_CONFIG="$PWD/weapon.toml"
+weapon engagement
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 

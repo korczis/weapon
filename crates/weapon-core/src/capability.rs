@@ -1,6 +1,7 @@
 //! The capability model and the single execution path.
 
-use std::path::PathBuf;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
@@ -171,16 +172,17 @@ fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult>
         command.env_remove(name);
     }
     let started = Instant::now();
-    let output = command
-        .output()
-        .map_err(|why| match command.get_current_dir() {
-            // The system says the same of a program and of a folder that is not there.
+    let output = command.output().map_err(|why| {
+        // The system says the same of a program and of a folder that is not there.
+        let text = match command.get_current_dir() {
             Some(folder) if !folder.is_dir() => {
-                let text = format!("the folder {} does not exist", folder.display());
-                std::io::Error::new(why.kind(), text)
+                format!("the folder {} does not exist", folder.display())
             }
-            _ => why,
-        })?;
+            _ if why.kind() == std::io::ErrorKind::NotFound => not_there(command.get_program()),
+            _ => return why,
+        };
+        std::io::Error::new(why.kind(), text)
+    })?;
     Ok(InvokeResult {
         exit: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -189,8 +191,27 @@ fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult>
     })
 }
 
+/// Which program is missing. One that was named with its folder is not looked up on `PATH`, and the
+/// folder is not told, because a caller of the server may read this.
+fn not_there(program: &OsStr) -> String {
+    let path = Path::new(program);
+    let name = path.file_name().unwrap_or(program).to_string_lossy();
+    match path == Path::new(&*name) {
+        true => {
+            format!("the program `{name}` is not on PATH; install it, or add its folder to PATH")
+        }
+        false => {
+            format!("the program `{name}`, or the interpreter it names, is not where it should be")
+        }
+    }
+}
+
 /// Run a raw command line through the system shell, without the variables named in `hidden`.
-/// Exec mode only; callers must enforce the gate before calling this.
+///
+/// The gate is the [`Shell`]: `Config` gives one only while exec mode is on and a token is set, to a
+/// server's caller only for that token. What is left to the callers is the audit log: `exec` of the
+/// servers and `sh()` of a script write their line before they call this, and log a refusal when there
+/// is no `Shell`.
 pub fn execute_raw(
     _: &Shell,
     line: &str,
@@ -275,7 +296,21 @@ mod tests {
             max_extra: None,
         };
         let why = execute(&inv, &[], &[]).unwrap_err().to_string();
-        assert!(!why.contains("folder"), "{why}");
+        assert_eq!(
+            why,
+            "the program `weapon-no-such-program` is not on PATH; install it, or add its folder to PATH"
+        );
+        assert_eq!(
+            not_there("/secret/place/tool".as_ref()),
+            "the program `tool`, or the interpreter it names, is not where it should be"
+        );
+        // Another failure keeps the system's own words: a folder cannot be run.
+        let folder = Invocation {
+            program: std::env::temp_dir().display().to_string(),
+            ..inv
+        };
+        let why = execute(&folder, &[], &[]).unwrap_err();
+        assert_eq!(why.kind(), std::io::ErrorKind::PermissionDenied);
     }
 
     #[test]

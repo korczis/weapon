@@ -60,7 +60,9 @@ pub fn find(program: &str, env: &[(String, String)]) -> Result<String, String> {
         }
         return Ok(file.to_string());
     }
-    Err(format!("`{program}` is in no absolute folder of PATH"))
+    Err(format!(
+        "`{program}` is in no absolute folder of PATH; install it, or add its folder to PATH"
+    ))
 }
 
 #[cfg(test)]

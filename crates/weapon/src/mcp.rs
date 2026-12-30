@@ -14,6 +14,7 @@ use tokio::sync::Semaphore;
 use tokio::task::{AbortHandle, JoinError, JoinSet};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
+use weapon_core::registry::unknown;
 use weapon_core::remote::Effect;
 use weapon_core::request::{take_token, with_token, Exec, Invoke, Request, Script};
 
@@ -162,13 +163,6 @@ fn err(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-fn str_arg(args: &Value, key: &str) -> String {
-    args.get(key)
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string()
-}
-
 /// Those of the hand-written tools that only read.
 const READS: [&str; 5] = [
     "weapon_summary",
@@ -258,11 +252,16 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
                 Err(e) => (e, true),
             }
         }
-        "weapon_describe" => match state.describe_json(&str_arg(args, "id"), "mcp").await {
-            Ok(Some(v)) => (pretty(&v), false),
-            Ok(None) => ("unknown capability".into(), true),
-            Err(e) => (e, true),
-        },
+        "weapon_describe" => {
+            let Some(id) = args.get("id").and_then(Value::as_str) else {
+                return ("`id` is missing or is not a text".into(), true);
+            };
+            match state.describe_json(id, "mcp").await {
+                Ok(Some(v)) => (pretty(&v), false),
+                Ok(None) => (unknown(id), true),
+                Err(e) => (e, true),
+            }
+        }
         "weapon_invoke" => match state.invoke(args, "mcp").await {
             Ok(v) => (pretty(&v), false),
             Err(e) => (e, true),
@@ -491,8 +490,12 @@ mod tests {
         let s = state();
         let (_t, e) = call_tool(&s, "weapon_discover", &json!({})).await;
         assert!(!e);
-        let (_t, e) = call_tool(&s, "weapon_describe", &json!({"id":"nope"})).await;
-        assert!(e);
+        for tool in ["weapon_describe", "weapon_invoke"] {
+            let told = call_tool(&s, tool, &json!({"id":"nope"})).await;
+            assert_eq!(told, (unknown("nope"), true), "{tool}");
+            let (said, e) = call_tool(&s, tool, &json!({})).await;
+            assert!(e && said.contains("`id`"), "{tool}: {said}");
+        }
         let (out, e) = call_tool(&s, "weapon_rhai", &json!({"script":"count()"})).await;
         assert!(!e);
         let said: Value = serde_json::from_str(&out).unwrap();

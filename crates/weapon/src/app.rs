@@ -11,6 +11,7 @@ use tokio::sync::{RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
+use weapon_core::config::NO_EXEC;
 use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
 use weapon_core::request::{Invoke, Request};
@@ -326,8 +327,7 @@ impl AppState {
     ) -> Result<Value, String> {
         let detail = json!({ "command": command });
         if !self.cfg.exec_allowed() {
-            let why = "exec mode is disabled (set modes.exec and an exec token)";
-            return Err(self.refuse("exec", caller, detail, why));
+            return Err(self.refuse("exec", caller, detail, NO_EXEC));
         }
         let Some(shell) = self.cfg.shell(token) else {
             return Err(self.refuse("exec", caller, detail, "invalid or missing exec token"));
@@ -447,7 +447,11 @@ pub(crate) mod tests {
             },
             "",
         );
-        assert!(s.exec("echo x".into(), &"".into(), "t").await.is_err());
+        let why = s.exec("echo x".into(), &"".into(), "t").await;
+        assert_eq!(
+            why.unwrap_err(),
+            "exec mode is disabled; it takes `exec = true` under `[modes]` of the configuration or WEAPON_EXEC=1, and a token in WEAPON_EXEC_TOKEN"
+        );
         // enabled but wrong token
         let s = state_with(
             Modes {

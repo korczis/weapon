@@ -11,6 +11,7 @@ use axum::routing::{get, post, MethodRouter};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
+use weapon_core::registry::unknown;
 use weapon_core::request::{Exec, Request as _, Script};
 use weapon_core::secret::Shown;
 use weapon_core::Config;
@@ -160,7 +161,7 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
         Ok(Some(v)) => (StatusCode::OK, Json(v)),
         Ok(None) => (
             StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("unknown capability: {id}") })),
+            Json(json!({ "error": unknown(&id) })),
         ),
         Err(e) => refused(&state, e),
     }
@@ -446,8 +447,9 @@ mod tests {
         assert_eq!(st, StatusCode::OK);
         assert_eq!(cap["id"], id);
 
-        let (st, _e) = get(test_state(), "/capabilities/does-not-exist").await;
+        let (st, e) = get(test_state(), "/capabilities/gone").await;
         assert_eq!(st, StatusCode::NOT_FOUND);
+        assert_eq!(e["error"], unknown("gone"));
     }
 
     #[tokio::test]

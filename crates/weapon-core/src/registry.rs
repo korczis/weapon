@@ -25,6 +25,11 @@ impl Filter {
     }
 }
 
+/// What anybody hears, on every surface, who asks for a capability that is not there.
+pub fn unknown(id: &str) -> String {
+    format!("unknown capability: {id}; `weapon list` shows those there are")
+}
+
 /// Holds every discovered capability plus the federated endpoints.
 #[derive(Debug, Default, Clone)]
 pub struct Registry {
@@ -124,7 +129,7 @@ impl Registry {
         self.permitted(modes, id).map_err(anyhow::Error::msg)?;
         let cap = self
             .get(id)
-            .ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
+            .ok_or_else(|| anyhow::Error::msg(unknown(id)))?;
         let inv = cap.invocation.as_ref().ok_or_else(|| {
             anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
         })?;
@@ -216,7 +221,10 @@ mod tests {
         c.danger = Danger::High;
         let r = Registry::new(vec![c]);
         let why = r.invoke(&modes, "echo", &[]).unwrap_err().to_string();
-        assert!(why.contains("elevated mode"), "{why}");
+        assert_eq!(
+            why,
+            "capability `echo` is marked high danger and needs elevated mode; `elevated = true` under `[modes]` of the configuration or WEAPON_ELEVATED=1 turns it on"
+        );
         let elevated = Modes {
             elevated: true,
             ..modes
@@ -228,7 +236,11 @@ mod tests {
     fn invoke_descriptive_only_fails() {
         let r = registry();
         assert!(r.invoke(&Modes::default(), "a-just", &[]).is_err());
-        assert!(r.invoke(&Modes::default(), "does-not-exist", &[]).is_err());
+        let gone = r.invoke(&Modes::default(), "gone", &[]).unwrap_err();
+        assert_eq!(
+            gone.to_string(),
+            "unknown capability: gone; `weapon list` shows those there are"
+        );
     }
 
     #[test]
