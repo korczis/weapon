@@ -65,12 +65,12 @@ id = "types"
 title = { en = "A type in place of a rule", cs = "Typ místo pravidla" }
 [sections.text]
 en = '''
-“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::2). The compiler then does what a reviewer would have to.
+“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::4). The compiler then does what a reviewer would have to.
 
 The [exec gate](topic:exec-gate) works the same way now: the function that starts a shell demands a value of the type `Shell`, and only the check of the gate hands one out. Before that the check was a function that returned true or false, and a path that forgot to call it still compiled.
 '''
 cs = '''
-„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::2). Překladač pak odvede práci, kterou by jinak musel recenzent.
+„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::4). Překladač pak odvede práci, kterou by jinak musel recenzent.
 
 [Brána exec](topic:exec-gate) dnes funguje stejně: funkce, která spouští shell, vyžaduje hodnotu typu `Shell` a tu vydá jen kontrola brány. Dřív byla kontrolou funkce, která vracela ano nebo ne, a cesta, která ji zapomněla zavolat, se přesto přeložila.
 '''

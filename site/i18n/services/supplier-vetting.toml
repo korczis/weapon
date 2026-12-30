@@ -50,10 +50,10 @@ Povinnosti plynou ze [směrnice NIS2](https://eur-lex.europa.eu/eli/dir/2022/255
 
 [does_not_fit]
 en = '''
-It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting.
+It is not a certificate, and a supplier is not struck off by a score. It does not screen the supplier's employees. We do not test a supplier's systems: that needs the supplier's own written agreement and is a [scoped scan](topic:scoped-recon), not vetting. With that agreement in place, weapon [refuses a scan outside the agreed addresses, ports and rate](test:weapon-core/engagement::tests::every_limit_is_asked).
 '''
 cs = '''
-Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka.
+Není to certifikát a dodavatele nevyřazuje skóre. Neprověřuje zaměstnance dodavatele. Systémy dodavatele netestujeme: k tomu je potřeba jeho vlastní písemný souhlas a je to [cílený sken](topic:scoped-recon), ne prověrka. Když dodavatel souhlasí, weapon [odmítne sken mimo dohodnuté adresy, porty a rychlost](test:weapon-core/engagement::tests::every_limit_is_asked).
 '''
 
 [[sections]]

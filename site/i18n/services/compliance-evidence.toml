@@ -61,10 +61,10 @@ id = "record"
 title = { en = "How the record is kept", cs = "Jak se vede záznam" }
 [sections.text]
 en = '''
-We save each capture with its address and its time. weapon captures no pages; where we use it, its [audit log](topic:audit-log) shows what ran and when, not what was found. Neither record is tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
+We save each capture with its address and its time. weapon captures no pages; where we use it, its [audit log](topic:audit-log) shows [what it started](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log) and when, not what was found. Neither record is tamper-evident, so if the evidence may go to court, agree with your lawyer before collection how to secure it, for example by a notary's record.
 '''
 cs = '''
-Každý pořízený záznam ukládáme s adresou a časem. weapon stránky nezachytává; kde ho použijeme, ukazuje jeho [auditní log](topic:audit-log), co a kdy běželo, ne co se našlo. Ani jeden z obou záznamů neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
+Každý pořízený záznam ukládáme s adresou a časem. weapon stránky nezachytává; kde ho použijeme, ukazuje jeho [auditní log](topic:audit-log), [co spustil](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log) a kdy, ne co se našlo. Ani jeden z obou záznamů neprokáže, že ho nikdo nezměnil, takže pokud může důkaz skončit u soudu, domluvte se s právníkem ještě před sběrem, jak ho zajistit, třeba notářským zápisem.
 '''
 [[sections]]
 id = "timing"

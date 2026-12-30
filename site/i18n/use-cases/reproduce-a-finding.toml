@@ -234,14 +234,14 @@ role = "evaluation"
 title = { en = "What the comparison notices", cs = "Čeho si porovnání všimne" }
 [sections.text]
 en = '''
-Agreement of twenty equal inputs says that the normalization is not too strict. To see whether it is too lenient, we changed the lab in four ways and compared each artifact with that of an unchanged lab. [tab:seeded] gives the result.
+Agreement of twenty equal inputs says that the normalization is not too strict. To see whether it is too lenient, we changed the lab in four ways and [compared each artifact](test:experiments/reproduce-finding) with that of an unchanged lab. [tab:seeded] gives the result.
 
 An added script alters the catalog and also the log, because the first pipeline logs how many capabilities it counted. A script of the same name in an earlier folder leaves that number alone and alters only the catalog. A renamed recipe alters the catalog and stops the pipeline, which shortens the log. An edited recipe is the instructive case. Its name, its kind and its command stay the same, so the catalog is equal; the call is made with the same arguments, so the log is equal. Only the result shows a different output.
 
 The consequence for the protocol is that catalog and log are not enough. The log records which calls were made, and it [does not contain their results](src:crates/weapon-core/src/audit.rs). A reviewer has to keep the results of the calls as well, or compare hashes of the lab files, which reveal all four changes at once.
 '''
 cs = '''
-Shoda dvaceti stejných vstupů říká, že normalizace není příliš přísná. Abychom viděli, zda není příliš mírná, změnili jsme laboratoř čtyřmi způsoby a každý artefakt porovnali s artefaktem z nezměněné laboratoře. Výsledek uvádí [tab:seeded].
+Shoda dvaceti stejných vstupů říká, že normalizace není příliš přísná. Abychom viděli, zda není příliš mírná, změnili jsme laboratoř čtyřmi způsoby a [každý artefakt porovnali](test:experiments/reproduce-finding) s artefaktem z nezměněné laboratoře. Výsledek uvádí [tab:seeded].
 
 Přidaný skript změní katalog a také log, protože první pipeline zapisuje, kolik schopností napočítala. Stejnojmenný skript v dřívější složce tento počet nezmění a projeví se jen v katalogu. Přejmenovaný recept změní katalog a zastaví pipeline, takže se zkrátí i log. Nejpoučnější je upravený recept. Jeho jméno, druh i příkaz zůstávají, katalog se tedy rovná. Volá se se stejnými argumenty, rovná se tedy i log. Odlišný výstup ukáže teprve výsledek.
 
@@ -293,12 +293,12 @@ cs = '''
 
 [boundary]
 en = '''
-The status of this case is *research*. weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper the comparison was done with ordinary text tools, and a reviewer has to do the same.
+weapon provides the generator, the discovery, the pipelines, the log and the proofs. It has no command that normalizes or compares artifacts; for this paper the comparison was done with ordinary text tools, and a reviewer has to do the same.
 
 The protocol covers a workspace that is enumerated offline. It does not reproduce a network scan: the answers of a network depend on its state at the time, and the demo sends nothing. It does not claim that two builds of weapon are identical bit for bit, which we did not test. The log holds the calls that were admitted and [the requests that were refused](topic:audit-log), but of the malformed ones only a mistyped `invoke`, so a difference among the others would stay unnoticed. All secrets in the lab are inert strings, and the protocol must not be pointed at a workspace whose recipes do real work, because step 4 runs them.
 '''
 cs = '''
-Stav tohoto případu je *výzkum*. weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text jsme porovnávali běžnými textovými nástroji a posuzovatel musí udělat totéž.
+weapon poskytuje generátor, objevování, pipeline, log a důkazy. Příkaz, který by artefakty normalizoval nebo porovnal, nemá. Pro tento text jsme porovnávali běžnými textovými nástroji a posuzovatel musí udělat totéž.
 
 Postup se týká pracovního prostoru, který se vypisuje bez připojení. Síťový sken nereprodukuje: odpovědi sítě závisejí na jejím okamžitém stavu a ukázka nic neposílá. Netvrdíme, že dvě sestavení weaponu jsou shodná do posledního bitu, to jsme nezkoušeli. Log obsahuje volání, která prošla, i [odmítnuté žádosti](topic:audit-log), z chybně zadaných ale jen chybné `invoke`, rozdíl mezi ostatními by tedy zůstal bez povšimnutí. Všechna tajemství v laboratoři jsou neškodné řetězce. Postup se nesmí namířit na pracovní prostor, jehož recepty dělají skutečnou práci, protože čtvrtý krok je spouští.
 '''
