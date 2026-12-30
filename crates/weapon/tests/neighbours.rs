@@ -106,8 +106,8 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     let id = job["id"].as_str().unwrap().to_string();
     let mut events = Vec::new();
     let table = tools().events.unwrap();
-    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
-    jobs::follow("masscan", &id, read, |e| events.push(e)).unwrap();
+    let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
+    jobs::follow("masscan", &id, &mut read, &mut |e| events.push(e)).unwrap();
     assert!(!events.is_empty());
     let end = hub
         .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
@@ -129,8 +129,8 @@ fn a_watch_follows_a_scan_that_starts_later_and_not_the_one_before() {
     };
     let table = tools().events.unwrap();
     let before = scan(&mut hub);
-    let read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
-    jobs::follow("masscan", &before, read, |_| ()).unwrap();
+    let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
+    jobs::follow("masscan", &before, &mut read, &mut |_| ()).unwrap();
 
     let cfg = Config {
         federation: vec![RemoteMcp {
@@ -365,11 +365,17 @@ fn the_recorded_runs_are_what_happens() {
                 run["plan"] = json!({ "ranges": job["plan"]["ranges"], "ports": job["plan"]["ports"],
                     "probes": job["plan"]["probes"] });
                 let table = tools().events.unwrap();
-                let read = |cursor| {
+                let mut read = |cursor| {
                     let id = job["id"].as_str().unwrap();
                     jobs::page(&mut hub, "masscan", &table, id, cursor)
                 };
-                jobs::follow("masscan", job["id"].as_str().unwrap(), read, |_| ()).unwrap();
+                jobs::follow(
+                    "masscan",
+                    job["id"].as_str().unwrap(),
+                    &mut read,
+                    &mut |_| (),
+                )
+                .unwrap();
                 let end = hub
                     .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
                     .unwrap();

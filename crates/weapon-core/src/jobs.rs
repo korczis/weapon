@@ -66,14 +66,14 @@ pub fn page(
 pub fn follow(
     remote: &str,
     job: &str,
-    read: impl FnMut(u64) -> Result<Page, String>,
-    mut each: impl FnMut(Event),
+    read: &mut dyn FnMut(u64) -> Result<Page, String>,
+    each: &mut dyn FnMut(Event),
 ) -> Result<(), String> {
-    let all = |events: Vec<Event>, _| {
-        events.into_iter().for_each(&mut each);
+    let mut all = |events: Vec<Event>, _| {
+        events.into_iter().for_each(&mut *each);
         true
     };
-    follow_from(remote, job, &mut 0, read, all).map(|_| ())
+    follow_from(remote, job, &mut 0, read, &mut all).map(|_| ())
 }
 
 /// Follow a job from `cursor` until `tell` takes no page any more, and say whether the end was
@@ -83,8 +83,8 @@ pub fn follow_from(
     remote: &str,
     job: &str,
     cursor: &mut u64,
-    mut read: impl FnMut(u64) -> Result<Page, String>,
-    mut tell: impl FnMut(Vec<Event>, u64) -> bool,
+    read: &mut dyn FnMut(u64) -> Result<Page, String>,
+    tell: &mut dyn FnMut(Vec<Event>, u64) -> bool,
 ) -> Result<bool, String> {
     loop {
         let page = read(*cursor)?;
@@ -432,8 +432,8 @@ mod tests {
         let table: crate::config::ScanTools =
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
         let table = table.events.unwrap();
-        let read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
-        let end = follow("masscan", "j1", read, |e| events.push(e));
+        let mut read = |cursor| page(&mut pages, "masscan", &table, "j1", cursor);
+        let end = follow("masscan", "j1", &mut read, &mut |e| events.push(e));
         (end, events, pages.1)
     }
 
@@ -480,7 +480,7 @@ mod tests {
     /// Wherever a follow is cut, one that goes on from its cursor hears the rest and nothing twice.
     #[test]
     fn a_follow_goes_on_exactly_behind_its_cursor() {
-        let read = |cursor: u64| {
+        let mut read = |cursor: u64| {
             let events = (cursor..(cursor + 3).min(8)).map(|n| Event::new("m", "n", json!(n)));
             let events: Vec<_> = events.collect();
             let cursor = cursor + events.len() as u64;
@@ -492,14 +492,14 @@ mod tests {
         };
         for pages in 0..4 {
             let (mut cursor, mut heard, mut left) = (0, Vec::new(), pages);
-            let cut = follow_from("m", "j", &mut cursor, read, |events, _| {
+            let cut = follow_from("m", "j", &mut cursor, &mut read, &mut |events, _| {
                 left -= 1;
                 let taken = left >= 0;
                 heard.extend(events.into_iter().filter(|_| taken));
                 taken
             });
             assert_eq!(cut, Ok(pages == 3), "{pages}");
-            let rest = follow_from("m", "j", &mut cursor, read, |events, at| {
+            let rest = follow_from("m", "j", &mut cursor, &mut read, &mut |events, at| {
                 assert!(at <= 8);
                 heard.extend(events);
                 true

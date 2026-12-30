@@ -130,7 +130,7 @@ impl Follows {
             let mut hub = Hub::new(&state.cfg, state.audit.clone(), "live");
             let (full, missed) = (Cell::new(true), Cell::new(0));
             let on = || !stop.load(Ordering::Relaxed);
-            let read = |cursor| {
+            let mut read = |cursor| {
                 if !full.get() {
                     std::thread::sleep(PAUSE);
                 }
@@ -143,12 +143,12 @@ impl Follows {
                 missed.set(missed.get() + count.unwrap_or(0));
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
-            let page = |events: Vec<Event>, at: u64| {
+            let mut page = |events: Vec<Event>, at: u64| {
                 full.set(events.len() as u64 >= table.page);
                 on() && events.into_iter().all(each)
                     && say(json!({ "type": "at", "id": tag, "cursor": at }))
             };
-            let ended = jobs::follow_from(&remote, &job, &mut cursor, read, page);
+            let ended = jobs::follow_from(&remote, &job, &mut cursor, &mut read, &mut page);
             let end = ended.and_then(|whole| {
                 let mut end = json!(jobs::end(&mut hub, &state.cfg, &remote, &job)?);
                 (end["type"], end["job"]) = ("followed".into(), job.into());
