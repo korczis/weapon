@@ -56,9 +56,12 @@
   --color-line-peer: #52525b;
   --color-line-kind: #6b7280;
   --color-line-plain: #71717a;
-  /* The edge of a kind that is optional; one that is not named here is solid. */
-  --line-surface: dashed;
-  --line-peer: dashed;
+  /* The line of each kind of edge: no two are the same without their colours. */
+  --line-offense: solid;  --width-offense: 3px;
+  --line-defense: dashed; --width-defense: 3px;
+  --line-surface: dashed; --width-surface: 1.5px;
+  --line-peer: dotted;    --width-peer: 2.5px;
+  --line-plain: solid;    --width-plain: 1.5px;
   --color-tok-keyword: #cc0a1e;
   --color-tok-string: #3f3f46;
   --color-tok-number: #990713;
