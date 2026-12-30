@@ -66,7 +66,7 @@
       if (until.aborted) throw new Error(words.agent_gone);
       if (effect === 'read') return send(name, input);
       const { plan, ...asked } = input;
-      const plannable = 'plan' in (schema.properties || {});
+      const plannable = 'plan' in schema.properties;
       if (plannable && plan === true) {
         const told = await send(name, input);
         plans.set(same(asked), told);
@@ -77,7 +77,7 @@
       // One plan starts one scan, also when two calls wait for the person at once.
       plans.delete(same(asked));
       await consent({ tool, effect, input: asked, planned, until });
-      return send(name, plannable ? { ...asked, plan: false } : input);
+      return send(name, asked); // what the person saw, and nothing else
     }
 
     const each = tools.map((tool) => {

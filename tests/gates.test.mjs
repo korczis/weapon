@@ -262,10 +262,10 @@ test('existence: every missing surface is a gap of its own', () => {
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
-  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans`;
-  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [] } });
+  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans\n- webmcp: not applicable, no page either\n`;
+  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [], webmcp: [] } });
   assert.deepEqual(said, []);
-  assert.match(table, /yes \| yes \| n\/a \| yes/);
+  assert.match(table, /yes \| yes \| n\/a \| yes \| n\/a \| yes/);
   assert.deepEqual(matrix({ scan: `${SCAN}- mcp: not applicable, no agent scans` }).said, ['scan.mcp: is there, and the file says it does not apply: no agent scans']);
   assert.throws(() => existence.feature('scan', '- fax: not applicable, x'), /no such surface: fax/);
 });
