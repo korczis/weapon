@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { start } from './scanner-real.mjs';
 import { grant, joined, weapon } from './weapon-server.mjs';
+import { form } from './form.mjs';
 
 const FILE = new URL('../site/scan-recording.json', import.meta.url);
 const ENDS = '2999-01-01T00:00:00Z';
@@ -117,12 +118,6 @@ const { answers, unfollowed, stopped } = JSON.parse(ending);
 const { type, version, introspect, operations, scanners } = whole.hello;
 const out = { hello: { type, version, introspect, operations, scanners }, answers: [...whole.answers, ...answers], ...whole.told, unfollowed, stopped };
 
-/** The form of a value: its fields and their kinds, whatever stands in them. */
-function form(value) {
-  if (Array.isArray(value)) return [...new Set(value.map((one) => JSON.stringify(form(one))))].sort();
-  if (value === null || typeof value !== 'object') return typeof value;
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, form(value[key])]));
-}
 /** What must stay: the operations word for word, and of an answer its status and its form. */
 const forms = ({ hello, answers, run, unfollowed, stopped }) => ({
   hello: JSON.stringify([hello.operations, hello.scanners]),

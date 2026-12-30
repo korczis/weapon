@@ -510,9 +510,11 @@ pub(crate) mod tests {
     async fn the_audit_and_doors_labs_agree() {
         let all: Value =
             serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
-        let root = empty_root();
+        // The id of a recipe carries the name of its folder, and the lab shows it as `root`.
+        let root = empty_root().join("root");
+        std::fs::create_dir_all(&root).unwrap();
         let log = root.join("lab-audit.jsonl");
-        std::fs::write(root.join("justfile"), "ok:\n\ttrue\n").unwrap();
+        std::fs::write(root.join("justfile"), "test:\n\ttrue\n").unwrap();
         let state = |exec: bool, token: &str| {
             AppState::new(Config {
                 root: root.clone(),
@@ -533,14 +535,15 @@ pub(crate) mod tests {
                 "invoke" => drop(s.invoke(id, vec![], "http").await),
                 "unknown" => drop(s.invoke("no-such-id".into(), vec![], "http").await),
                 "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
-                "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
-                "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
+                "exec_ok" => drop(s.exec("uname".into(), "t", "http").await),
+                "exec_bad" => drop(s.exec("uname".into(), "x", "http").await),
                 _ => drop(s.list_json(|_| None, "http").await),
             }
             let lines = std::fs::read_to_string(&log).unwrap_or_default();
             let actions: Vec<Value> = lines
                 .lines()
-                .map(|l| serde_json::from_str::<Value>(l).unwrap()["action"].clone())
+                .map(|l| serde_json::from_str::<Value>(l).unwrap())
+                .map(|l| json!([l["action"], l["detail"]]))
                 .collect();
             assert_eq!(json!(actions), case["out"], "{case}");
         }

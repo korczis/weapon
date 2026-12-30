@@ -8,8 +8,8 @@ import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { launch, suite } from './site-suite.mjs';
 import { weapon } from './weapon-server.mjs';
+import { SITE as BASE } from '../scripts/gates/address.mjs';
 
-const BASE = 'https://korczis.github.io/weapon/';
 const PUBLIC = join(import.meta.dirname, '../site/public');
 const LOCAL = 'e2elocal';
 const SCRIPTS = ['app.js', 'graph.js', 'labs.js', 'live.js', 'editor.js', 'console.js', 'console-lab.js', 'webmcp.js'];

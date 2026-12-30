@@ -14,9 +14,9 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { verdict } from './baseline.mjs';
+import { SITE } from './address.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
-const SITE = 'https://korczis.github.io/weapon/';
 const PATH = new URL(SITE).pathname;
 const BASELINE = 'scripts/gates/site-audit-baseline.json';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

@@ -58,7 +58,8 @@ below a table of the configuration that does not exist.
 does not run, and what the list leaves out: a marked region, a file that says it is generated, a script
 that takes `--write` or `--check`. It does not find a generated file without a mark whose program takes
 neither option. The list says which entries need Lean or the real neighbours: `just generate` names them
-and leaves them to CI. The hook refuses a generated file with changes that are not staged.
+and leaves them to CI. The hook refuses a generated file with changes that are not staged, and one that it
+wrote from a listed source with such changes, because the commit would not hold what the file says.
 
 Commands are read in code marks and in blocks marked `sh`, `bash`, `zsh`, `shell`, `console` or not
 marked at all; a drawing is marked `text`. A setting named without its table, such as

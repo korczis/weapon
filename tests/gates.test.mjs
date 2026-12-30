@@ -8,6 +8,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import * as address from '../scripts/gates/address.mjs';
 import * as baseline from '../scripts/gates/baseline.mjs';
 import * as ci from '../scripts/gates/ci-model.mjs';
 import * as done from '../scripts/gates/done.mjs';
@@ -209,6 +210,7 @@ test('done: the program answers with the exit code finish reads', async () => {
   // Without a network and a remote nothing can be read, which is 12 and never 0.
   const root = folder({});
   cpSync(join(ROOT, 'scripts/gates'), join(root, 'scripts/gates'), { recursive: true });
+  cpSync(join(ROOT, 'site/config.toml'), join(root, 'site/config.toml'));
   git(root, 'init', '-q', '-b', 'main');
   const run = spawnSync(process.execPath, ['scripts/gates/done.mjs'], { cwd: root, encoding: 'utf8' });
   assert.deepEqual([run.status, run.stdout], [12, 'could not tell: git could not fetch origin/main\n']);
@@ -689,8 +691,26 @@ test('generated: the list names everything a program writes, writes it again and
   assert.equal(mixed.code, 1);
   assert.match(mixed.said, /b\.json is generated and holds changes that are not staged/);
   assert.equal(git(root, 'show', ':b.json'), 'two');
+  // The author stages one state of the source and works on: the file must not tell the later one.
+  git(root, 'add', 'b.json');
+  write(root, { 'src/one.txt': 'four\n' });
+  const ahead = await asked('--staged');
+  assert.equal(ahead.code, 1);
+  assert.match(ahead.said, /b\.json was written from src\/one\.txt, which this commit leaves out/);
+  assert.equal(git(root, 'show', ':b.json'), 'three');
+  assert.equal(readFileSync(join(root, 'b.json'), 'utf8'), 'three\n');
+  // A source that is staged whole again passes, and so does one whose change alters nothing.
+  git(root, 'add', 'src/one.txt');
+  assert.equal((await asked('--staged')).code, 0);
+  assert.equal(git(root, 'show', ':b.json'), 'four');
   write(root, { 'make.sh': 'exit 3\n' });
   assert.match((await asked('--staged')).said, /bash make\.sh --write failed/);
+});
+
+test('address: the site has one, and a configuration without it is refused', () => {
+  assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
+  assert.throws(() => address.address('title = "x"'), /names no base_url/);
+  assert.ok(address.SITE.endsWith('/weapon/'));
 });
 
 test('ci model: this repository agrees with itself', async () => {

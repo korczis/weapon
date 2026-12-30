@@ -219,7 +219,7 @@ mod tests {
         sections[0]["text"] = json!(format!("{cited} {}", "word ".repeat(WORDS / 5)));
         sections[1]["text"] = json!(
             "See [fig:model], [tab:method], [tab:evaluation], [eq:model]. ".to_string()
-                + &"word ".repeat(WORDS / 5)
+                + "word ".repeat(WORDS / 5).as_str()
         );
         sections[1]["formula"] = json!("a = b");
         sections[1]["figure"] = json!({ "caption": "A flow", "nodes": [{ "id": "a" }, { "id": "b" }], "edges": [["a", "b", "default"]] });

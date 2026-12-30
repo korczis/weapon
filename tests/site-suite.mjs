@@ -588,7 +588,7 @@ async function models(page) {
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
-      audit: (x) => labs.audit(x).map(([action]) => action),
+      audit: labs.audit,
       doors: labs.doors,
       plugin: labs.plugin,
     };

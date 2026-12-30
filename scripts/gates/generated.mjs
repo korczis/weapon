@@ -103,16 +103,24 @@ function staged(entries, root) {
   const own = (e) => [...new Set(e.files.flatMap((one) => all.filter(shape(one))).map((name) => name.split('#')[0]))];
   const due = entries.filter((e) => e.hook && (own(e).some((file) => now.includes(file)) || e.from.some((p) => now.some(shape(p)))));
   const files = [...new Set(due.flatMap(own))];
-  // Staging a file whole would also take what its author left out of this commit.
-  const open = files.length ? git('diff', '--name-only', '--', ...files) : [];
+  // What this commit leaves out. Staging a file whole would take its author's part along, and a file
+  // written from such a source would say what the commit's own sources do not.
+  const open = [...git('diff', '--name-only'), ...git('ls-files', '--others', '--exclude-standard')];
   const failed = each(due.map((e) => e.write), root);
   if (failed.length) return failed.map((c) => `${c} failed`);
   const changed = files.length ? git('diff', '--name-only', '--', ...files) : [];
   const mixed = changed.filter((f) => open.includes(f));
-  const fresh = changed.filter((f) => !open.includes(f));
+  const loose = (file) => due.filter((e) => own(e).includes(file)).flatMap((e) => open.filter((f) => e.from.some((p) => shape(p)(f))));
+  const ahead = changed.filter((f) => !mixed.includes(f) && loose(f).length);
+  const fresh = changed.filter((f) => !mixed.includes(f) && !ahead.includes(f));
   if (fresh.length) execFileSync('git', ['add', '--', ...fresh], { cwd: root });
+  // These had no change of their own before, so they go back to what is staged and the next try starts clean.
+  if (ahead.length) execFileSync('git', ['checkout', '--quiet', '--', ...ahead], { cwd: root });
   for (const file of fresh) console.log(`generated: ${file} written again and staged`);
-  return mixed.map((f) => `${f} is generated and holds changes that are not staged: stage or put away the whole file`);
+  return [
+    ...mixed.map((f) => `${f} is generated and holds changes that are not staged: stage or put away the whole file`),
+    ...ahead.map((f) => `${f} was written from ${[...new Set(loose(f))].join(', ')}, which this commit leaves out: stage the source or put it away`),
+  ];
 }
 
 export function main(options, root = resolve(import.meta.dirname, '../..')) {

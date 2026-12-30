@@ -23,6 +23,7 @@ use std::path::Path;
 /// The languages, the default first. A language's pages live under its prefix.
 pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
 /// Where production serves the site.
+/// With `ROOT` it is the `base_url` of site/config.toml, which a test compares.
 pub const ORIGIN: &str = "https://korczis.github.io";
 /// The path of the site under its origin.
 pub const ROOT: &str = "/weapon/";

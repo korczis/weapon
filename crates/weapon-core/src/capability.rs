@@ -42,6 +42,19 @@ impl CapabilityKind {
         ("exec", Self::Exec),
     ];
 
+    /// The name of every kind, in the order people are shown them: the first word of each.
+    pub fn names() -> Vec<&'static str> {
+        let mut seen = Vec::new();
+        let mut first = |kind: &Self| {
+            !seen.contains(kind) && {
+                seen.push(*kind);
+                true
+            }
+        };
+        let words = Self::WORDS.iter().filter(|(_, kind)| first(kind));
+        words.map(|(word, _)| *word).collect()
+    }
+
     /// The kind a word stands for. An unknown word is an error and never "every kind".
     pub fn parse(word: &str) -> Result<Self, String> {
         let asked = word.to_lowercase();
