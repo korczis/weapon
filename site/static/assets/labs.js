@@ -178,6 +178,19 @@
     });
   }
 
+  // correlation.rs, correlate and score: a number, or why the pair has none.
+  const MOST = 25;
+  function correlate({ radio_vendor, network_vendor, radio_model, network_model, gap, window, error, replay, mixed }) {
+    if (![gap, window, error].every(whole)) return 'invalid';
+    if (mixed) return 'mixed';
+    if (replay) return 'replay';
+    if (error > window) return 'clock';
+    const match = (one, other) => one.trim() !== '' && one === other;
+    if (gap > window || !match(radio_vendor, network_vendor)) return 'none';
+    const base = match(radio_model, network_model) ? MOST : Math.floor(MOST / 2);
+    return base - Math.floor((gap * base) / Math.max(window, 1));
+  }
+
   // guard.rs, Guard::admit without keys: which of `count` events run.
   function guard({ limit, window, every, count }) {
     let recent = [];
@@ -239,7 +252,7 @@
     }
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, flow, guard, reactions, audit, detect, odds, doors, plugin };
+  window.weaponLabs = { recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -301,6 +314,14 @@
         return target ? target[1] - target[0] + 1 : 0;
       },
       get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
+    }),
+    correlateLab: lab({
+      radio_vendor: 'acme', network_vendor: 'acme', radio_model: 'gate-9', network_model: 'gate-9',
+      gap: 6, window: 30, error: 2, replay: false, mixed: false,
+    }, {
+      most: MOST,
+      get answer() { return correlate(this); },
+      get joined() { return typeof this.answer === 'number'; },
     }),
     flowLab: lab({ targets: '192.0.2.0/27', excluded: '192.0.2.20', most: 256, found: '' }, {
       preset: (found) => ({ found }),

@@ -29,8 +29,9 @@ scripts and Rhai pipelines; a native plugin loads only from a folder the operato
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
-reach the joined servers and the libraries: `tools`, `call`, `scan`, `jobs`, `records`, `engagement`,
-`stop`, `events`, `compare` and `library`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
+`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `correlate` and `react`. Each
+has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
 page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
@@ -154,9 +155,8 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 ## Not built
 
-- A surface for joining a radio observation with a network one. The function exists in
-  [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
-  calls it.
+- A way for a neighbour to pass a radio observation in. `weapon correlate` judges a pair that a person or a
+  script wrote ([`correlation.rs`](../crates/weapon-core/src/correlation.rs)).
 - Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
   and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
