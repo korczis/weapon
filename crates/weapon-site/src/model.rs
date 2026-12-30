@@ -269,10 +269,8 @@ mod tests {
         ] {
             assert!(said.contains(part), "{part} in {said}");
         }
-        assert!(
-            said.contains(&format!("of = \"{}\"", mark("Call one tool"))),
-            "{said}"
-        );
+        let right = format!("of = \"{}\"", mark("Call one tool"));
+        assert!(said.contains(&right), "{said}");
 
         for (asks, routes, why) in [
             (

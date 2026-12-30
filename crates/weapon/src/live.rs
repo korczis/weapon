@@ -471,9 +471,11 @@ pub(crate) mod tests {
         // One that goes makes room.
         drop(all.pop());
         let end = Instant::now() + std::time::Duration::from_secs(20);
-        while join(&host, None).await.is_none() {
+        let mut back = false;
+        while !back {
             assert!(Instant::now() < end, "the place is not given back");
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            back = join(&host, None).await.is_some();
         }
         let log = std::fs::read_to_string(root.join("audit.jsonl")).unwrap();
         assert!(log.contains("at most 64 sockets"), "{log}");
