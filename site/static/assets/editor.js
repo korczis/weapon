@@ -4,91 +4,13 @@
  * One component for two pages: `/editor` of `weapon serve`, which talks to its own server, and
  * the site's topic, where the reader connects it to a server on their machine. It speaks the
  * protocol of crates/weapon/src/live.rs. CodeMirror loads when the editor comes near the view.
- * live.js, which holds the socket, is loaded before it.
+ * The grammar of Rhai comes with it (site/editor/rhai.mjs). live.js, which holds the socket, is
+ * loaded before this file.
  */
 (function () {
   'use strict';
 
   const { make, field, connection, given, load, theme, own: server } = window.weaponLive;
-
-  const set = (text) => new Set(text.split(' '));
-  const KEYWORDS = set('let const if else switch do while until loop for in continue break return throw try catch fn private import export as');
-  const ATOMS = set('true false this global');
-  const OPERATOR = /[+\-*/%=<>!&|^~?:.]/;
-
-  // Rhai for CodeMirror's stream parser. `stack` holds what is open: a nested comment, a
-  // backtick string, or the code of a `${…}` in one, with the depth of its braces.
-  const RHAI = {
-    name: 'rhai',
-    startState: () => ({ stack: [] }),
-    copyState: (s) => ({ stack: structuredClone(s.stack) }),
-    languageData: { commentTokens: { line: '//', block: { open: '/*', close: '*/' } }, closeBrackets: { brackets: ['(', '[', '{', '"', '`'] } },
-    indent(state, after, cx) {
-      const above = cx.state.doc.lineAt(Math.max(0, cx.pos - 1)).text;
-      const deeper = Number(/[{([]\s*$/.test(above));
-      const closing = Number(/^[})\]]/.test(after));
-      return Math.max(0, /^\s*/.exec(above)[0].length + (deeper - closing) * cx.unit);
-    },
-    token(stream, state) {
-      const open = state.stack.at(-1);
-      if (open?.kind === 'comment') return comment(stream, state, open);
-      if (open?.kind === 'text') return template(stream, state);
-      if (stream.eatSpace()) return null;
-      if (stream.match('//')) {
-        stream.skipToEnd();
-        return 'comment';
-      }
-      if (stream.match('/*')) {
-        state.stack.push({ kind: 'comment', depth: 1 });
-        return comment(stream, state, state.stack.at(-1));
-      }
-      if (stream.match('`')) {
-        state.stack.push({ kind: 'text' });
-        return template(stream, state);
-      }
-      if (stream.match(/^"(?:[^"\\]|\\.)*(?:"|\\?$)/) || stream.match(/^'(?:[^'\\]|\\.[^']*)'/)) return 'string';
-      if (stream.match(/^(?:0x[\da-f_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:e[+-]?\d+)?)/i)) return 'number';
-      if (stream.match(/^[\p{L}_][\p{L}\p{N}_]*/u)) return word(stream);
-      const c = stream.next();
-      if (open && c === '{') open.depth += 1;
-      if (open && c === '}') {
-        open.depth -= 1;
-        if (!open.depth) state.stack.pop();
-      }
-      return OPERATOR.test(c) ? 'operator' : 'punctuation';
-    },
-  };
-
-  function word(stream) {
-    const text = stream.current();
-    if (KEYWORDS.has(text)) return 'keyword';
-    if (ATOMS.has(text)) return 'atom';
-    return stream.match(/^\s*\(/, false) ? 'macroName' : 'variableName';
-  }
-
-  function comment(stream, state, open) {
-    while (!stream.eol() && open.depth) {
-      if (stream.match('/*')) open.depth += 1;
-      else if (stream.match('*/')) open.depth -= 1;
-      else stream.next();
-    }
-    if (!open.depth) state.stack.pop();
-    return 'comment';
-  }
-
-  function template(stream, state) {
-    while (!stream.eol()) {
-      if (stream.match('${')) {
-        state.stack.push({ kind: 'code', depth: 1 });
-        return 'string';
-      }
-      if (stream.next() === '`') {
-        state.stack.pop();
-        return 'string';
-      }
-    }
-    return 'string';
-  }
 
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';
@@ -123,6 +45,10 @@
       make('div', { className: bar }, field(words.address, address), field(words.local, local), field(words.token, token), connect),
       make('p', { className: 'text-sm' }, words.keys),
     );
+
+    // An address may name one of the shipped examples, never a script of its own.
+    const wanted = new URLSearchParams(location.search).get('example');
+    const first = examples.find((e) => e.name === wanted);
 
     const greeted = cm.StateEffect.define();
     let live = null;
@@ -166,7 +92,7 @@
       if (!before) return null;
       return { from: before.from, validFor: /^\w*$/, options: [
         ...hello.functions.map((f) => ({ label: f.name, type: 'function', detail: f.signature.slice(f.name.length), info: words.functions[f.name], apply: `${f.name}(`, boost: 1 })),
-        ...[...KEYWORDS, ...ATOMS].map((label) => ({ label, type: 'keyword' })),
+        ...[...cm.KEYWORDS, ...cm.ATOMS].map((label) => ({ label, type: 'keyword' })),
       ] };
     }
 
@@ -270,11 +196,11 @@
 
     const view = new cm.EditorView({
       parent: code,
-      doc: examples[0].script,
+      doc: (first || examples[0]).script,
       extensions: [
         cm.keymap.of([cm.indentWithTab]),
         cm.basicSetup,
-        cm.StreamLanguage.define(RHAI),
+        cm.StreamLanguage.define(cm.RHAI),
         cm.indentUnit.of('    '),
         cm.syntaxHighlighting(cm.classHighlighter),
         cm.autocompletion({ override: [complete] }),
@@ -283,7 +209,7 @@
         }),
         cm.lintGutter(),
         cm.EditorView.lineWrapping,
-        cm.EditorView.contentAttributes.of({ 'aria-label': words.editing }),
+        cm.EditorView.contentAttributes.of({ 'aria-label': words.editing, tabindex: '0' }),
       ],
     });
     const text = () => view.state.doc.toString();
