@@ -963,6 +963,31 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** A paper prints although the library of its figures does not come: the reader's theme returns, and
+    the next print asks for the library again. */
+async function printing(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const url = await page.locator('main ul li a.case').first().evaluate((a) => a.href);
+  const library = '**/vendor/elk.bundled.js*';
+  await page.route(library, (route) => route.abort());
+  await view.visit(url.slice(env.base.length));
+  await page.evaluate(() => {
+    window.print = () => { window.printed = { dark: document.documentElement.classList.contains('dark'), drawn: document.querySelectorAll('.figure .drawn').length }; };
+  });
+  const print = async () => {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: WAIT });
+    return page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+  };
+  assert.deepEqual(await print(), { dark: false, drawn: 0 }, 'without the library');
+  await page.unroute(library);
+  assert.deepEqual(await print(), { dark: false, drawn: await page.locator('.figure').count() }, 'the library is not asked for again');
+  await view.close(`${l.lang} printing`, /ERR_FAILED|did not load/);
+}
+
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
 async function contact(page, subject) {
   const link = page.locator('#contact a[href^="mailto:"]');
@@ -2014,7 +2039,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 
