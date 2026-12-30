@@ -45,6 +45,8 @@ fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
 graph_text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
 built = { en = "Built from commit", cs = "Sestaveno z commitu" }
+data_api = { en = "The OpenAPI document of the HTTP server, with every route and its input.", cs = "Dokument OpenAPI serveru HTTP se všemi cestami a jejich vstupem." }
+data_list = { en = "The capabilities weapon finds in its own repository, as JSON.", cs = "Schopnosti, které weapon najde ve vlastním repozitáři, jako JSON." }
 footer_note = { en = "For authorized targets only: your own systems, or ones you are contracted to test.", cs = "Jen pro autorizované cíle: vlastní systémy, nebo ty, které máte smluvně testovat." }
 footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
 

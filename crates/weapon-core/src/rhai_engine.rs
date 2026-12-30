@@ -2,13 +2,14 @@
 //!
 //! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
 //! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
-//! what it does while it runs and can be stopped, [`run_script`] answers its value with what it
+//! what it does while it runs, ends at the bounds of the configuration and can be stopped, [`run_script`] answers its value with what it
 //! printed, and [`run_saved`] does so for a script that is a capability.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use rhai::{Array, Engine, EvalAltResult, Map, Position};
 use serde::Serialize;
@@ -16,9 +17,10 @@ use serde_json::json;
 
 use crate::audit::Audit;
 use crate::capability::{execute_raw, Capability, InvokeResult};
-use crate::config::{Config, Modes};
+use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::Registry;
+use crate::request::{Invoke, Request};
 
 /// One function weapon gives to a script.
 #[derive(Debug, Clone, Serialize)]
@@ -190,13 +192,14 @@ impl Said {
     }
 }
 
-/// Run a Rhai pipeline to its end. Blocking; call from a blocking context.
+/// Run a Rhai pipeline to its end, or until `stop` is set. Blocking; call from a blocking context.
 pub fn run_script(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
     script: &str,
     caller: &str,
+    stop: Arc<AtomicBool>,
 ) -> anyhow::Result<Said> {
     let said = Rc::new(RefCell::new(Said::default()));
     let sink = said.clone();
@@ -205,7 +208,7 @@ pub fn run_script(
             sink.borrow_mut().print(text);
         }
     };
-    let value = run(cfg, reg, audit, script, caller, Arc::default(), hear);
+    let value = run(cfg, reg, audit, script, caller, stop, hear);
     let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
     let said = said.take();
     Ok(Said { result, ..said })
@@ -220,6 +223,7 @@ pub fn run_saved(
     saved: &Capability,
     args: &[String],
     caller: &str,
+    stop: Arc<AtomicBool>,
 ) -> anyhow::Result<serde_json::Value> {
     anyhow::ensure!(
         args.is_empty(),
@@ -229,24 +233,72 @@ pub fn run_saved(
     let script = std::fs::read_to_string(&saved.source)?;
     let mut cfg = cfg.clone();
     cfg.modes.exec = false;
-    let mut told = json!(run_script(&cfg, reg, audit, &script, caller)?);
+    let mut told = json!(run_script(&cfg, reg, audit, &script, caller, stop)?);
     told["kind"] = json!(saved.kind);
     Ok(told)
 }
+
+/// Why a run may not go on.
+#[derive(Clone)]
+struct End {
+    stop: Arc<AtomicBool>,
+    began: Instant,
+    limits: ScriptLimits,
+}
+
+impl End {
+    fn reached(&self) -> Option<String> {
+        if self.stop.load(Ordering::Relaxed) {
+            return Some("stopped".into());
+        }
+        let seconds = self.limits.seconds;
+        let over = self.began.elapsed() >= Duration::from_secs(seconds.get());
+        over.then(|| format!("it ran longer than {seconds} seconds (script.seconds)"))
+    }
+
+    /// The fault of a run. Rhai's own text of an end leaves out which one it was.
+    fn fault(&self, error: &EvalAltResult) -> Fault {
+        let why = match error.unwrap_inner() {
+            EvalAltResult::ErrorTerminated(why, _) => why.to_string(),
+            EvalAltResult::ErrorTooManyOperations(_) => {
+                let most = self.limits.operations;
+                format!("it took more than {most} steps (script.operations)")
+            }
+            _ => return Fault::new(error, error.position()),
+        };
+        let told = format!("Script terminated: {why}");
+        Fault::new(&told, error.position())
+    }
+}
+
+/// How many steps pass between two looks at the clock.
+const STEPS: u64 = 256;
 
 /// What the functions of one run share.
 struct Host {
     reg: Arc<Registry>,
     audit: Audit,
     caller: String,
-    stop: Arc<AtomicBool>,
+    end: End,
     tell: Box<dyn Fn(Event)>,
 }
 
 impl Host {
     fn goes_on(&self) -> Result<(), Box<EvalAltResult>> {
-        if self.stop.load(Ordering::Relaxed) {
-            return Err(EvalAltResult::ErrorTerminated("stopped".into(), Position::NONE).into());
+        let end = self.end.reached().map(rhai::Dynamic::from);
+        end.map_or(Ok(()), |why| {
+            Err(EvalAltResult::ErrorTerminated(why, Position::NONE).into())
+        })
+    }
+
+    /// Rhai's own `sleep` would wait past every end.
+    fn sleep(&self, seconds: f64) -> Result<(), Box<EvalAltResult>> {
+        const SLICE: Duration = Duration::from_millis(50);
+        let wanted = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX);
+        let began = Instant::now();
+        while let Some(left) = wanted.checked_sub(began.elapsed()) {
+            self.goes_on()?;
+            std::thread::sleep(left.min(SLICE));
         }
         Ok(())
     }
@@ -304,8 +356,8 @@ pub(crate) fn write_real_json(engine: &mut Engine) {
     });
 }
 
-/// Run a script and `tell` what it does. Setting `stop` ends it at its next step; a capability
-/// that already runs is waited for, never killed. Blocking.
+/// Run a script and `tell` what it does. Setting `stop` ends it at its next step, and so do the
+/// bounds of the configuration; a capability that already runs is waited for, never killed. Blocking.
 pub fn run(
     cfg: &Config,
     reg: Arc<Registry>,
@@ -317,14 +369,29 @@ pub fn run(
 ) -> Result<String, Fault> {
     let mut engine = engine();
     write_real_json(&mut engine);
+    let end = End {
+        stop,
+        began: Instant::now(),
+        limits: cfg.script.clone(),
+    };
     let host = Rc::new(Host {
         reg,
         audit,
         caller: caller.into(),
-        stop: stop.clone(),
+        end: end.clone(),
         tell: Box::new(tell),
     });
-    engine.on_progress(move |_| stop.load(Ordering::Relaxed).then(|| "stopped".into()));
+    engine.set_max_operations(end.limits.operations.get());
+    let at = end.clone();
+    engine.on_progress(move |step| {
+        let looks = step % STEPS == 0 || at.stop.load(Ordering::Relaxed);
+        looks.then(|| at.reached()).flatten().map(Into::into)
+    });
+
+    let h = host.clone();
+    engine.register_fn("sleep", move |seconds: i64| h.sleep(seconds as f64));
+    let h = host.clone();
+    engine.register_fn("sleep", move |seconds: f64| h.sleep(seconds));
 
     let h = host.clone();
     engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
@@ -353,8 +420,11 @@ pub fn run(
 
     let h = host.clone();
     engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
-        let args: Vec<String> = args.into_iter().map(|d| d.to_string()).collect();
-        h.invoke(&modes, id, &args)
+        let args: serde_json::Value = rhai::serde::from_dynamic(&args.into())?;
+        let input = json!({ "id": id, "args": args });
+        let read = Invoke::read(&input);
+        let asked = read.map_err(|why| h.refuse("rhai.invoke", input, why))?;
+        h.invoke(&modes, &asked.id, &asked.args)
     });
 
     let exec_allowed = cfg.exec_allowed();
@@ -396,9 +466,7 @@ pub fn run(
     });
 
     let value = engine.eval::<rhai::Dynamic>(script);
-    value
-        .map(|v| v.to_string())
-        .map_err(|e| Fault::new(&e, e.position()))
+    value.map(|v| v.to_string()).map_err(|e| end.fault(&e))
 }
 
 #[cfg(test)]
@@ -407,6 +475,17 @@ mod tests {
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
     use std::path::PathBuf;
     use std::sync::Mutex;
+
+    /// Nobody stops these.
+    fn run_script(
+        cfg: &Config,
+        reg: Arc<Registry>,
+        audit: Audit,
+        script: &str,
+        caller: &str,
+    ) -> anyhow::Result<Said> {
+        super::run_script(cfg, reg, audit, script, caller, Arc::default())
+    }
 
     fn echo_registry() -> Arc<Registry> {
         Arc::new(Registry::new(vec![Capability {
@@ -483,7 +562,10 @@ mod tests {
         let mut cfg = Config::default();
         cfg.modes.exec = true;
         cfg.exec_token = "t".into();
-        let ask = |args: &[String]| run_saved(&cfg, echo_registry(), audit(), &saved, args, "test");
+        let stop = Arc::default;
+        let ask = |args: &[String]| {
+            run_saved(&cfg, echo_registry(), audit(), &saved, args, "test", stop())
+        };
         let told = ask(&[]).unwrap();
         assert_eq!(
             (&told["kind"], &told["printed"]),
@@ -658,7 +740,11 @@ mod tests {
             reg: echo_registry(),
             audit: audit(),
             caller: "test".into(),
-            stop: Arc::new(AtomicBool::new(true)),
+            end: End {
+                stop: Arc::new(AtomicBool::new(true)),
+                began: Instant::now(),
+                limits: ScriptLimits::default(),
+            },
             tell: Box::new(|_| {}),
         };
         (host.tell)(Event::Print { text: "".into() });
@@ -705,5 +791,54 @@ mod tests {
             assert!(!refused, "{}", f.name);
             assert!(f.signature.starts_with(f.name) && !f.about.is_empty());
         }
+    }
+
+    #[test]
+    fn an_argument_that_is_no_text_is_refused_and_logged_as_it_was_asked() {
+        let path = std::env::temp_dir().join(format!("weapon-rhai-args-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let ask = r#"invoke("echo", ["--ports", 80, "x"])"#;
+        let cfg = Config::default();
+        let end = run_script(&cfg, echo_registry(), Audit::new(&path), ask, "test");
+        let why = end.unwrap_err().to_string();
+        assert!(why.contains("80"), "{why}");
+        let log = std::fs::read_to_string(&path).unwrap();
+        let line: serde_json::Value = serde_json::from_str(&log).unwrap();
+        assert_eq!(line["action"], "refused");
+        let asked = json!({ "id": "echo", "args": ["--ports", 80, "x"] });
+        assert_eq!(line["detail"]["request"], asked);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_script_has_an_end_by_time_and_by_steps() {
+        let ends = |bounds: &str, script: &str| {
+            let cfg: Config = toml::from_str(&format!("[script]\n{bounds}")).unwrap();
+            let end = run_script(&cfg, echo_registry(), audit(), script, "test");
+            end.unwrap_err().to_string()
+        };
+        let long = "seconds = 1\noperations = 1000000000000";
+        for script in [
+            "loop {}",
+            "sleep(60)",
+            "sleep(60.5)",
+            r#"loop { sleep(0.01); invoke("echo") }"#,
+        ] {
+            let why = ends(long, script);
+            assert!(
+                why.contains("1 seconds (script.seconds)"),
+                "{script}: {why}"
+            );
+        }
+        let why = ends("operations = 1000", "try { loop {} } catch { 1 }");
+        assert!(why.contains("1000 steps (script.operations)"), "{why}");
+        // A bound of nothing would be none for the engine, so the configuration refuses it.
+        for none in ["seconds = 0", "operations = 0"] {
+            let read = toml::from_str::<Config>(&format!("[script]\n{none}"));
+            assert!(read.unwrap_err().to_string().contains("nonzero"));
+        }
+        let short = "sleep(0); sleep(-1); sleep(0.001); 7";
+        let end = run_script(&Config::default(), echo_registry(), audit(), short, "test");
+        assert_eq!(end.unwrap().result, "7");
     }
 }

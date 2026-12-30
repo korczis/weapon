@@ -162,16 +162,16 @@ Discovery walks the workspace to a configurable depth (default 4), skipping VCS
 and build directories. It recognizes three capability sources by file:
 
 - **`justfile`** — each non-assignment, non-reserved recipe becomes a
-  `JustRecipe` with invocation `just --one <name>` in the recipe's directory.
+  `just_recipe` with invocation `just --one <name>` in the recipe's directory.
 - **`Cargo.toml`** — each `[[bin]]` entry, or the package itself when it has none and
-  `src/main.rs` exists, becomes a `CargoBin`. Files in `src/bin/` are not found.
+  `src/main.rs` exists, becomes a `cargo_bin`. Files in `src/bin/` are not found.
 - **scripts** (`*.sh`, `*.bash`, `*.mjs`, `*.js`) under `scripts/`, `bin/` or
-  `tools/` become `Script`s.
+  `tools/` become a `script` each.
 
-Two further sources: **Rhai** pipelines in the scripts directory (`RhaiPipeline`, by default
+Two further sources: **Rhai** pipelines in the scripts directory (`rhai_pipeline`, by default
 `.weapon/scripts`) and, only when the operator names a folder, **native plugins**
-(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`Plugin`). Federated MCP endpoints are advertised
-as informational `McpServer` capabilities.
+(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`plugin`). Federated MCP endpoints are advertised
+as informational `mcp_server` capabilities.
 
 A design claim — "discovery parses files, it never executes anything" — holds for
 the file sources but **not** for native plugins, which are `dlopen`ed during the

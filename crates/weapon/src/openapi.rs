@@ -5,6 +5,14 @@
 
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
+use weapon_core::request::{Exec, Invoke, Request, Script};
+
+use crate::pages::PAGES;
+
+/// What a client may ask over `/live`; the answers stand in `live.rs`.
+const REQUESTS: [&str; 8] = [
+    "check", "run", "stop", "files", "open", "save", "follow", "unfollow",
+];
 
 pub fn document(version: &str) -> Value {
     let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
@@ -61,37 +69,22 @@ pub fn document(version: &str) -> Value {
             "/invoke": {
                 "post": {
                     "summary": "Invoke a capability (orchestrate mode)",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["id"],
-                        "properties": {
-                            "id": { "type": "string" },
-                            "args": { "type": "array", "items": { "type": "string" } }
-                        }
-                    } } } },
-                    "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled or failed" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
+                    "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
                 }
             },
             "/rhai": {
                 "post": {
-                    "summary": "Run a Rhai pipeline (orchestrate mode); its sh() needs the header x-weapon-token",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["script"],
-                        "properties": { "script": { "type": "string" } }
-                    } } } },
+                    "summary": "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token",
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
                     "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
                 }
             },
             "/rhai/check": {
                 "post": {
                     "summary": "Say whether a Rhai script parses, without running it",
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["script"],
-                        "properties": { "script": { "type": "string" } }
-                    } } } },
-                    "responses": { "200": { "description": "ok and diagnostics with message, line and column" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+                    "responses": { "200": { "description": "ok and diagnostics with message, line and column" }, "400": { "description": "not understood; `error` says why" } }
                 }
             },
             "/rhai/functions": {
@@ -102,44 +95,35 @@ pub fn document(version: &str) -> Value {
             },
             "/live": {
                 "get": {
-                    "summary": "WebSocket of the Rhai editor: check, run, stop, files, open, save; one JSON object per text frame",
+                    "summary": format!("WebSocket of the editor and the console: {}; one JSON object per text frame", REQUESTS.join(", ")),
+                    "x-requests": REQUESTS,
                     "responses": { "101": { "description": "switched to WebSocket" }, "403": { "description": "origin not in live_origins" } }
-                }
-            },
-            "/editor": {
-                "get": {
-                    "summary": "The Rhai editor, a page that talks to /live",
-                    "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
-                    "responses": { "200": { "description": "HTML" } }
-                }
-            },
-            "/console": {
-                "get": {
-                    "summary": "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
-                    "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
-                    "responses": { "200": { "description": "HTML" } }
                 }
             },
             "/exec": {
                 "post": {
                     "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
                     "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
-                    "requestBody": { "required": true, "content": { "application/json": { "schema": {
-                        "type": "object",
-                        "required": ["command"],
-                        "properties": { "command": { "type": "string" } }
-                    } } } },
-                    "responses": { "200": { "description": "exec result" }, "403": { "description": "disabled or bad token" } }
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": Exec::schema() } } },
+                    "responses": { "200": { "description": "exec result" }, "400": { "description": "not understood; `error` says why" }, "403": { "description": "disabled or bad token" } }
                 }
             }
         }
     });
+    for page in &PAGES {
+        document["paths"][page.path] = json!({ "get": {
+            "summary": page.about,
+            "x-page": true,
+            "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
+            "responses": { "200": { "description": "HTML" } }
+        } });
+    }
     for o in &OPERATIONS {
         document["paths"][format!("/{}", o.name)] = json!({ "post": {
             "summary": o.about,
             "x-effect": o.effect,
             "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
-            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" }, "403": { "description": "introspect mode is off, for an operation that shows what there is" } }
         } });
     }
     // What the door asks of every route: `door.rs` refuses all but a read without the token.
@@ -149,6 +133,17 @@ pub fn document(version: &str) -> Value {
         post["responses"]["401"] = json!({ "description": "the local token is missing or wrong" });
     }
     document
+}
+
+/// Every address of the API but the operations, which a caller lists by themselves.
+pub fn endpoints() -> Vec<String> {
+    let document = document("");
+    let paths = document["paths"].as_object().into_iter().flatten();
+    let own = |path: &String| OPERATIONS.iter().any(|o| path[1..] == *o.name);
+    let paths = paths.map(|(path, _)| path.clone()).filter(|p| !own(p));
+    paths
+        .chain(["/openapi.json", "/swagger"].map(String::from))
+        .collect()
 }
 
 /// The answer of `/rhai/check` and of the MCP tool.
@@ -241,6 +236,42 @@ mod tests {
             told(how.trim().split('(').next().unwrap(), &path)
         };
         written.map(route).collect()
+    }
+
+    /// The requests the socket's source answers: the arms of the match on their kind.
+    #[test]
+    fn every_request_of_live_is_named() {
+        let source = include_str!("live.rs");
+        let arms = source.split("match kind {").nth(1).unwrap();
+        let arms = arms.split("other =>").next().unwrap();
+        let word = |line: &str| {
+            let word = line.strip_prefix("            \"")?.split('"').next()?;
+            Some(word.to_string())
+        };
+        let answered: BTreeSet<String> = arms.lines().filter_map(word).collect();
+        assert_eq!(answered, REQUESTS.map(String::from).into());
+        let doc = document("0.1.0");
+        let live = &doc["paths"]["/live"]["get"];
+        assert_eq!(live["x-requests"], json!(REQUESTS));
+        assert!(live["summary"].as_str().unwrap().contains("save, follow"));
+    }
+
+    #[test]
+    fn the_endpoints_are_the_documented_ones() {
+        let told = endpoints();
+        for path in [
+            "/discover",
+            "/healthz",
+            "/editor",
+            "/console",
+            "/openapi.json",
+        ] {
+            assert!(told.iter().any(|t| t == path), "{path}: {told:?}");
+        }
+        assert!(!told.iter().any(|t| t == "/scan"));
+        let doc = document("0.1.0");
+        let all = doc["paths"].as_object().unwrap().len();
+        assert_eq!(told.len(), all - OPERATIONS.len() + 2);
     }
 
     #[test]

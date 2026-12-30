@@ -132,7 +132,8 @@ and weapon has the engagement. A scan runs only where both agree.
    masscand --api --mcp --allow 192.0.2.0/24 --max-rate 100
    ```
 
-2. Copy the two example files, and write into them what was agreed:
+2. In your clone of weapon, whose folder `external/masscan` the example names, copy the two example files,
+   and write into them what was agreed:
 
    ```bash
    cp weapon.example.toml weapon.toml
@@ -142,9 +143,10 @@ and weapon has the engagement. A scan runs only where both agree.
 
    In `engagement.toml`: the addresses, ports, rate, longest time and end. In `weapon.toml`:
    `engagement = "engagement.toml"`, and at masscan
-   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without them weapon only plans.
+   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without `allow` weapon only plans;
+   without an engagement it refuses the plan too.
 
-3. Ask first, then scan. The answer of the second command holds the job's `id`:
+3. Ask first, then scan. The answer of the third command holds the job's `id`:
 
    ```bash
    weapon engagement
