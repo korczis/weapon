@@ -63,12 +63,12 @@ id = "types"
 title = { en = "A type in place of a rule", cs = "Typ místo pravidla" }
 [sections.text]
 en = '''
-“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and only the check creates one. The compiler then does what a reviewer would have to.
+“Check the scope before you scan” is a rule that someone will forget. The [scope gate](topic:scoped-recon) turns it into a type: the function that emits takes a permit, the permit has a private field, and [only the check creates one](test:weapon-core/doc::engagement::Permit::2). The compiler then does what a reviewer would have to.
 
 The [exec gate](topic:exec-gate) does not work this way. There the check is a function that returns true or false, each path has to call it, and one path asks for less than the others. The two gates in one code base make a useful comparison.
 '''
 cs = '''
-„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a vytváří ho jen kontrola. Překladač pak odvede práci, kterou by jinak musel recenzent.
+„Před skenem zkontroluj rozsah“ je pravidlo, na které jednou někdo zapomene. [Brána rozsahu](topic:scoped-recon) z něj dělá typ: funkce, která vysílá, přijímá povolení, povolení má soukromé pole a [vytváří ho jen kontrola](test:weapon-core/doc::engagement::Permit::2). Překladač pak odvede práci, kterou by jinak musel recenzent.
 
 [Brána exec](topic:exec-gate) takhle nefunguje. Kontrolou je tam funkce, která vrací ano nebo ne, každá cesta ji musí zavolat a jedna z nich žádá méně než ostatní. Dvě brány v jednom kódu tak nabízejí užitečné srovnání.
 '''

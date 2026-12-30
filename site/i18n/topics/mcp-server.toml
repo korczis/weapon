@@ -14,12 +14,12 @@ id = "framing"
 title = { en = "One line, one message", cs = "Jeden řádek, jedna zpráva" }
 [sections.text]
 en = '''
-MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output each message takes one line, so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and gets none.
+MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output [each message takes one line](test:weapon/mcp::tests::run_loop_over_pipe), so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and [gets none](test:weapon/mcp::tests::notification_has_no_response).
 
 Because standard output carries the protocol, everything else has to stay away from it: weapon writes its own log to standard error. The process inherits the rights of whoever started it, and no port is opened. The [local token](topic:http-openapi) of the HTTP server is therefore not asked for here: only the program that started the process can write to it.
 '''
 cs = '''
-Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup zabírá každá zpráva jeden řádek, takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a nedostane žádnou.
+Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup [zabírá každá zpráva jeden řádek](test:weapon/mcp::tests::run_loop_over_pipe), takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a [nedostane žádnou](test:weapon/mcp::tests::notification_has_no_response).
 
 Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní hlášení píše weapon na chybový výstup. Proces dědí práva toho, kdo ho spustil, a neotevírá žádný port. [Místní token](topic:http-openapi) serveru HTTP se tu proto nežádá: psát procesu může jen program, který ho spustil.
 '''
@@ -28,12 +28,12 @@ id = "failures"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
-The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON has the code -32700, an unknown method -32601. A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command and an unknown tool end this way.
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors).
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
 '''
 cs = '''
-Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON má kód -32700, neznámá metoda -32601. **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz i neznámý nástroj.
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors).
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
 '''

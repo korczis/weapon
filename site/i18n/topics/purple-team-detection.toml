@@ -16,12 +16,12 @@ title = { en = "Who started it", cs = "Kdo to spustil" }
 en = '''
 A developer starts `just` from a shell in a terminal or from an editor. An agent starts it through a server process. The program is the same; its parent differs. The repository contains the [probe for Linux](src:demo/detect/weapon-lotl.bt) that the lab models: it reports a program start when the calling process is `weapon`, `node`, `python3` or `sh`.
 
-Its weakness is visible in the list. Build tools start `sh` and `node` all day, so honest work matches as well. And whoever renames the server is not in the list at all. The rule is a starting point to be fitted to one environment, and the repository says so.
+Its weakness is visible in the list. Build tools start `sh` and `node` all day, so [honest work matches as well](test:experiments/parent-process-callers). And whoever renames the server is not in the list at all. The rule is a starting point to be fitted to one environment, and the repository says so.
 '''
 cs = '''
 Vývojář spouští `just` ze shellu v terminálu nebo z editoru. Agent ho spouští přes proces serveru. Program je týž, liší se jeho rodič. Repozitář obsahuje [sondu pro Linux](src:demo/detect/weapon-lotl.bt), kterou laboratoř modeluje: ohlásí spuštění programu, když je volajícím procesem `weapon`, `node`, `python3` nebo `sh`.
 
-Slabina je vidět v tom seznamu. Sestavovací nástroje spouštějí `sh` a `node` celý den, takže vyhoví i poctivá práce. A kdo server přejmenuje, v seznamu vůbec není. Pravidlo je výchozí bod, který se musí přizpůsobit konkrétnímu prostředí, a repozitář to říká.
+Slabina je vidět v tom seznamu. Sestavovací nástroje spouštějí `sh` a `node` celý den, takže [vyhoví i poctivá práce](test:experiments/parent-process-callers). A kdo server přejmenuje, v seznamu vůbec není. Pravidlo je výchozí bod, který se musí přizpůsobit konkrétnímu prostředí, a repozitář to říká.
 '''
 [[sections]]
 id = "base-rate"

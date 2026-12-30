@@ -60,12 +60,12 @@ id = "gap"
 title = { en = "A true theorem and a false expectation", cs = "Pravdivá věta a mylné očekávání" }
 [sections.text]
 en = '''
-The exec gate was proven, its code was fully covered, and until December 2026 a [script](topic:rhai-pipelines) could still run a command for a caller without the token. None of the methods failed. The proof is about the condition, the tests cover the lines that exist, and the missing comparison was a line that did not exist. It exists now, held by a test and not by the proof.
+The exec gate was proven, its code was fully covered, and until December 2026 a [script](topic:rhai-pipelines) could still run a command for a caller without the token. None of the methods failed. The proof is about the condition, the tests cover the lines that exist, and the missing comparison was a line that did not exist. It exists now, [held by a test](test:weapon/app::tests::the_audit_and_doors_labs_agree) and not by the proof.
 
 What found it was a fourth kind of work: asking which paths lead to the shell and what each of them checks. The lesson the paper draws is practical. State a security property about **paths**, write the test that tries to break it, and record the attempt. Where possible make the wrong path impossible to write, as the [type of the scope gate](topic:rust-architecture) does.
 '''
 cs = '''
-Brána exec byla dokázaná, její kód byl plně pokrytý, a [skript](topic:rhai-pipelines) do prosince 2026 přesto spustil příkaz volajícímu, který neměl token. Žádná z metod neselhala. Důkaz je o podmínce, testy pokrývají řádky, které existují, a chybějící porovnání byl řádek, který neexistoval. Dnes existuje a drží ho test, ne důkaz.
+Brána exec byla dokázaná, její kód byl plně pokrytý, a [skript](topic:rhai-pipelines) do prosince 2026 přesto spustil příkaz volajícímu, který neměl token. Žádná z metod neselhala. Důkaz je o podmínce, testy pokrývají řádky, které existují, a chybějící porovnání byl řádek, který neexistoval. Dnes existuje a [drží ho test](test:weapon/app::tests::the_audit_and_doors_labs_agree), ne důkaz.
 
 Našla to až práce čtvrtého druhu: otázka, které cesty vedou k shellu a co která z nich kontroluje. Poučení, které z toho článek vyvozuje, je praktické. Bezpečnostní vlastnost formulujte o **cestách**, napište test, který se ji pokusí porušit, a pokus zaznamenejte. A kde to jde, zařiďte, aby se špatná cesta nedala ani napsat, jako to dělá [typ brány rozsahu](topic:rust-architecture).
 '''

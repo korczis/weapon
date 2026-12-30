@@ -192,14 +192,14 @@ The [demo pipeline](src:demo/pipelines/pivot-map.rhai) invokes four capabilities
 
 The message is the weakest signal. It appeared after a step had failed with exit code 3, because the script ignores the results of its calls. The log did not help, since it [records a call before it starts](src:crates/weapon-core/src/rhai_engine.rs) and does not record how it ended. Only the renamed recipe stopped the run, with an unknown capability as the reason.
 
-An edited body passed three of the four signals. The recipe printed a different action, and the message, the log and the catalog were those of the original. The hash of the files noticed all five changes, including the added script, which the pipeline never calls. That is a false alarm for this pipeline. Hashing only the files behind the names in the script avoids it, and then misses a second file that claims one of the names, unless the catalog is compared too.
+An edited body passed three of the four signals. The recipe printed a different action, and the message, the log and the catalog were those of the original. The hash of the files [noticed all five changes](test:experiments/pipeline-drift), including the added script, which the pipeline never calls. That is a false alarm for this pipeline. Hashing only the files behind the names in the script avoids it, and then misses a second file that claims one of the names, unless the catalog is compared too.
 '''
 cs = '''
 [Pipeline z ukázky](src:demo/pipelines/pivot-map.rhai) volá čtyři schopnosti [vygenerovaného pracovního prostoru](src:demo/gen-lab.sh) a končí závěrečným hlášením. Spustili jsme ji nad nezměněným prostorem a nad pěti změněnými a s nezměněným během jsme porovnali čtyři signály: hlášení, log bez časových razítek, katalog s přejmenovanou složkou a otisk souborů s recepty a skripty. [tab:drift] ukazuje, který signál se lišil.
 
 Nejslabším signálem je hlášení. Objevilo se i poté, co jeden krok selhal s návratovým kódem 3, protože skript výsledky svých volání nečte. Log nepomohl, neboť [zapisuje volání před jeho zahájením](src:crates/weapon-core/src/rhai_engine.rs) a nezaznamenává, jak skončilo. Běh zastavil jen přejmenovaný recept, a to s odůvodněním, že schopnost není známá.
 
-Upravené tělo prošlo třemi signály ze čtyř. Recept vypsal jinou akci, ale hlášení, log i katalog byly stejné jako u původního. Otisk souborů zachytil všech pět změn včetně přidaného skriptu, který pipeline vůbec nevolá. Pro tuto pipeline je to planý poplach. Vyhne se mu ten, kdo počítá otisk jen ze souborů za jmény ve skriptu. Pak mu ale unikne druhý soubor, který se hlásí o některé z těchto jmen, pokud neporovná i katalog.
+Upravené tělo prošlo třemi signály ze čtyř. Recept vypsal jinou akci, ale hlášení, log i katalog byly stejné jako u původního. Otisk souborů [zachytil všech pět změn](test:experiments/pipeline-drift) včetně přidaného skriptu, který pipeline vůbec nevolá. Pro tuto pipeline je to planý poplach. Vyhne se mu ten, kdo počítá otisk jen ze souborů za jmény ve skriptu. Pak mu ale unikne druhý soubor, který se hlásí o některé z těchto jmen, pokud neporovná i katalog.
 '''
 [sections.table]
 caption = { en = "Which signal differs from the unchanged run", cs = "Který signál se liší od nezměněného běhu" }

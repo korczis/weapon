@@ -1340,6 +1340,108 @@ async function table(browser, l, env) {
   await view.close(`${l.lang} table`);
 }
 
+/** From a sentence to the test it rests on and back, the filters of both pages, and what is left
+    of them without scripts. A build without results says so and offers no filter by them. */
+async function evidence(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}topics/exec-gate/`);
+  const { results } = await page.evaluate(async (url) => (await fetch(url)).json(), `${env.base}data/build.json`);
+  const rests = page.locator('[data-rests] a');
+  assert.ok(await rests.count() > 8, 'the sections of a topic name what they rest on');
+  await shot(env, page.locator('[data-rests]').first(), `rests-${l.lang}-desktop`);
+  // The sentence and the list below its section lead to the same row.
+  const target = await rests.first().getAttribute('href');
+  await view.leave();
+  await page.locator(`.prose a[href="${target}"], section a[href="${target}"]`).first().click();
+  await page.waitForURL(`**${target}`);
+  const row = page.locator('li:target');
+  await shown(row);
+  assert.equal(await row.locator('[data-state-label]').count(), 1);
+  assert.match(await row.locator('a[href*="/blob/"]').getAttribute('href'), /\/blob\/[0-9a-f]{40}\/crates\/.*#L\d+$/);
+  await view.leave();
+  await row.locator(`[data-claims] a[href*="${l.prefix}topics/exec-gate/#"]`).first().click();
+  await page.waitForURL(`**/${l.prefix}topics/exec-gate/#*`);
+
+  // A suite: an address that names a test shows it whatever its filter says.
+  const name = target.split('#')[1];
+  await view.visit(`${l.prefix}tests/weapon/?q=zzzz&state=none#${name}`);
+  await shown(page.locator('li:target'));
+  await page.waitForFunction(() => !location.search && location.hash);
+  const rows = page.locator('li.test:visible');
+  const all = await rows.count();
+  assert.ok(all > 50, `${all} tests of weapon`);
+  await page.locator('#filter').fill('TOKEN');
+  await page.waitForFunction(() => location.search === '?q=TOKEN');
+  const some = await rows.count();
+  assert.ok(some > 3 && some < all, `${some} of ${all}`);
+  await view.visit(`${l.prefix}tests/weapon/?q=TOKEN`);
+  await count(rows, some);
+  await page.locator('#filter').fill('zzzz');
+  await shown(page.locator('section p[role=status]'));
+  await page.locator('#filter').fill('');
+  await count(rows, all);
+  await view.visit(`${l.prefix}tests/weapon/?state=none`);
+  await count(rows, 0);
+  assert.equal(await page.locator('#state').count(), results ? 1 : 0);
+  assert.equal(await page.locator('[data-known]').getAttribute('data-known'), String(results));
+  if (results) {
+    await page.locator('#state').selectOption('stand_in');
+    await page.waitForFunction(() => location.search === '?state=stand_in');
+    for (const state of await rows.evaluateAll((found) => found.map((r) => r.dataset.state))) assert.equal(state, 'stand_in');
+    assert.ok(await rows.count() > 0);
+  }
+
+  // The table of all tests, with the keyboard.
+  await view.visit(`${l.prefix}tests/`);
+  const found = async () => Number(await page.locator('[data-found]').innerText());
+  const total = await found();
+  assert.ok(total > 300, `${total} tests`);
+  await page.locator('#kind-button').focus();
+  await page.keyboard.press('Enter');
+  await solid(page.locator('#kind-menu'), 'suite menu');
+  await page.locator('#kind-menu input[value=proofs]').focus();
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => location.search === '?kind=proofs');
+  assert.ok(await found() < total);
+  await page.keyboard.press('Escape');
+  await page.locator('#filter').fill('exec');
+  await page.waitForFunction(() => location.search.includes('q=exec'));
+  await page.locator('tbody th a').first().focus();
+  await view.leave();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/tests\/proofs\/#/);
+  await shown(page.locator('li:target'));
+  await view.visit(`${l.prefix}tests/?state=none`);
+  await shown(page.locator('section p[role=status]'));
+  await page.locator('[data-clear]').click();
+  await page.waitForFunction(() => !location.search);
+  assert.equal(await found(), total);
+  await view.close(`${l.lang} evidence`);
+
+  for (const [size, options] of [['phone', PHONE], ['desktop', { viewport: { width: 1280, height: 900 } }]]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const small = await open(browser, { ...options, locale: l.lang, colorScheme }, { ...env, coverage: null });
+      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/']]) {
+        await small.visit(l.prefix + path);
+        assert.ok(await overflow(small.page) <= 0, `${path} scrolls sideways`);
+        await accessible(small.page, `${l.lang} ${path} ${size} ${colorScheme}`);
+        await shot(env, small.page, `${id}-${l.lang}-${size}-${colorScheme}`);
+      }
+      await small.close(`${l.lang} evidence ${size}`);
+    }
+  }
+
+  const bare = await browser.newContext({ ...PHONE, locale: l.lang, javaScriptEnabled: false });
+  await env.prepare?.(bare, []);
+  const still = await bare.newPage();
+  await still.goto(`${env.base}${l.prefix}tests/weapon/#${name}`);
+  assert.equal(await still.locator('li.test:visible').count(), all, 'without scripts a test is missing');
+  await still.goto(`${env.base}${l.prefix}tests/`);
+  assert.equal(await still.locator('tbody tr:visible').count(), total);
+  await bare.close();
+}
+
 /** Every page of the language, found by its links, on a phone. */
 async function crawl(browser, l, env) {
   const view = await open(browser, { ...PHONE, locale: l.lang }, { ...env, coverage: null });
@@ -1570,7 +1672,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
