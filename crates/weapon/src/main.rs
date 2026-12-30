@@ -220,21 +220,31 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
-fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Result<()> {
+fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
+    let mut heard = jobs::Heard::after(after);
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
     let mut tell = |events: Vec<Event>, _| {
         let mut out = std::io::stdout().lock();
         events.iter().all(|e| writeln!(out, "{}", json!(e)).is_ok())
     };
-    let told = jobs::follow_from(remote, job, &mut after, &mut read, &mut tell);
-    let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
-    let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
-    if whole {
-        eprintln!("{}", json!(end));
+    let told = jobs::follow_from(&mut heard, &mut read, &mut tell);
+    let told = told.and_then(|()| jobs::end(&mut hub, cfg, remote, job, &heard));
+    let after = heard.cursor;
+    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    if heard.whole {
+        say_end(remote, job, &end);
     }
     Ok(())
+}
+
+/// How a job ended, on stderr, and where to read what its events did not tell.
+fn say_end(remote: &str, job: &str, end: &jobs::End) {
+    eprintln!("{}", json!(end));
+    if end.lost || end.missed > 0 {
+        eprintln!("events were lost; `weapon records {remote} {job}` has what the job found");
+    }
 }
 
 /// Print each firing as a line of JSON while the job runs, or while any job does.
@@ -262,12 +272,14 @@ fn react(
         return done.map_err(anyhow::Error::msg);
     };
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
-    jobs::follow(remote, job, &mut read, &mut |event| {
+    let heard = jobs::follow(&mut read, &mut |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
             println!("{}", json!(firing));
         }
-    })
-    .map_err(anyhow::Error::msg)
+    });
+    let end = heard.and_then(|h| jobs::end(&mut *hub.borrow_mut(), cfg, remote, job, &h));
+    say_end(remote, job, &end.map_err(anyhow::Error::msg)?);
+    Ok(())
 }
 
 /// A script, or an error that names it.

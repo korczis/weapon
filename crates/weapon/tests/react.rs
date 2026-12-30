@@ -15,8 +15,14 @@ fn answer(asked: &Value) -> Value {
     match asked["method"].as_str().unwrap() {
         "initialize" => json!({ "protocolVersion": "2025-06-18", "capabilities": {},
             "serverInfo": { "name": "recording", "version": "1" } }),
-        "tools/list" => json!({ "tools": [{ "name": "masscan_jobs_events", "annotations": read,
-            "inputSchema": { "type": "object" } }] }),
+        "tools/list" => {
+            let tool = |name: &str| json!({ "name": name, "annotations": read, "inputSchema": {} });
+            let tools = ["masscan_jobs_events", "masscan_jobs_get"].map(tool);
+            json!({ "tools": tools })
+        }
+        // The scanner was started again: the job was cut short, and most of its events are gone.
+        "tools/call" if asked["params"]["name"] == "masscan_jobs_get" => json!({ "content": [],
+            "structuredContent": { "state": "interrupted", "records": 30, "partial": true } }),
         "tools/call" => json!({ "structuredContent": { "cursor": 1, "missed": 0, "finished": true,
             "events": [{ "type": "record", "data": { "ip": "192.0.2.7", "port": 443 } }] },
             "content": [] }),
@@ -80,6 +86,9 @@ fn the_command_follows_a_job_and_says_what_it_did() {
     let firing: Value = serde_json::from_str(&told).expect("one line for one firing");
     assert_eq!(firing["event"]["name"], "masscan.record");
     assert_eq!(firing["event"]["data"]["ip"], "192.0.2.7");
+    for wanted in ["\"state\":\"interrupted\"", "`weapon records masscan j1`"] {
+        assert!(said.contains(wanted), "{said}");
+    }
     let log = std::fs::read_to_string(log).unwrap();
     assert!(log.contains("port 443"), "{log}");
 

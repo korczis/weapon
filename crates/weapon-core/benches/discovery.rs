@@ -12,7 +12,7 @@ use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
-use weapon_core::remote::Caller;
+use weapon_core::remote::{Caller, Effect};
 use weapon_core::rhai_engine::{check, run};
 use weapon_core::{Config, Registry};
 
@@ -149,8 +149,8 @@ fn bench_changes(c: &mut Criterion) {
 struct Job(Vec<serde_json::Value>);
 
 impl Caller for Job {
-    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-        Ok(Danger::Low)
+    fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+        Ok((Effect::Read, Danger::Low))
     }
     fn call(
         &mut self,

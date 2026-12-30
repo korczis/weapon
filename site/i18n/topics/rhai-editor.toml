@@ -62,7 +62,7 @@ A WebSocket is one lasting connection in which either side may speak first [@web
 - `files`, `open` and `save` work with the scripts of the workspace;
 - `follow` tells the events of a scan as they come, each page closed by `at` with a cursor, and ends with `followed` or `error`; `unfollow` ends it earlier.
 
-After a lost connection a new `follow` goes on from the last cursor, so no event is missing and none comes twice. A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone. The [console](topic:scan-console) follows a scan this way.
+After a lost connection a new `follow` goes on from the last cursor, so no event is missing and none comes twice. A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone. When it is started again, it numbers the events anew; `followed` then carries `lost`, and the records still hold what was found. The [console](topic:scan-console) follows a scan this way.
 
 `run`, `save` and `follow` carry the local token in the field `local`. With introspection off, the server names no capabilities and no scripts and refuses `open`.
 
@@ -79,7 +79,7 @@ WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kte
 - `files`, `open` a `save` pracují se skripty ve workspace;
 - `follow` sděluje události skenu, jak přicházejí, každou stránku uzavře `at` s kurzorem a končí `followed` nebo `error`; `unfollow` ho ukončí dřív.
 
-Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže žádná událost nechybí a žádná nepřijde dvakrát. [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Takto sleduje sken [konzole](topic:scan-console).
+Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže žádná událost nechybí a žádná nepřijde dvakrát. [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
 
 `run`, `save` a `follow` nesou místní token v poli `local`. S vypnutou introspekcí server neprozradí názvy schopností ani skriptů a `open` odmítne.
 
