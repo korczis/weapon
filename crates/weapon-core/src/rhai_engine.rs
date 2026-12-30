@@ -1067,11 +1067,8 @@ mod tests {
         let begun = Instant::now();
         let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
         assert_eq!(bounded("seconds = 60", &nested).unwrap(), "1");
-        assert!(
-            begun.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
     }
 
     /// Folding constants made a gigabyte of 459 bytes, before the first step of the script.
@@ -1091,10 +1088,8 @@ mod tests {
             "let b = blob(2000000); 1",
         ] {
             let why = bounded("", script).unwrap_err();
-            assert!(
-                why.contains("script.text_bytes") && why.contains("script.items"),
-                "{why}"
-            );
+            assert!(why.contains("script.text_bytes"), "{why}");
+            assert!(why.contains("script.items"), "{why}");
         }
         for script in [
             "[1, 2, 3, 4, [5, 6]]",
@@ -1104,6 +1099,16 @@ mod tests {
             let why = bounded("items = 5", script).unwrap_err();
             assert!(why.contains("5 entries (script.items)"), "{script}: {why}");
         }
+        // What a map holds counts, and its names as well.
+        let maps = |bounds: &str, map: &str| {
+            bounded(bounds, &format!("let l = []; l.pad(10, #{map}); l.len()"))
+        };
+        assert_eq!(maps("items = 50", "{ a: 1 }").unwrap(), "10");
+        let why = maps("items = 50", "{ a: [1, 2, 3, 4, 5, 6] }").unwrap_err();
+        assert!(why.contains("script.items"), "{why}");
+        let name = "n".repeat(30);
+        let why = maps("text_bytes = 200", &format!("{{ {name}: 1 }}")).unwrap_err();
+        assert!(why.contains("script.text_bytes"), "{why}");
         let wide = r#"let s = "x"; s.pad(2000000, "x"); s.len()"#;
         assert_eq!(bounded("text_bytes = 4000000", wide).unwrap(), "2000000");
     }
@@ -1184,11 +1189,8 @@ mod tests {
             let why = bounded("", script).unwrap_err();
             assert!(why.contains("script.text_bytes"), "{why}");
         }
-        assert!(
-            begun.elapsed() < Duration::from_secs(1),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(1), "{took:?}");
         for (old, new) in [(r#""x""#, "'č'"), ("'x'", r#""yy""#), ("'x'", "'č'")] {
             let script = format!(r#"let s = "xxxxxx"; s.replace({old}, {new}); s"#);
             let why = bounded("text_bytes = 11", &script).unwrap_err();
@@ -1500,20 +1502,17 @@ mod tests {
             root,
             ..Config::default()
         };
-        let mut ran = Vec::new();
         for place in [folder.display().to_string(), inside, relative] {
             let import = format!("import \"{place}/other\" as o; o::told()");
             let text = format!("`${{{import}}}`");
             for script in [format!("eval({import:?})"), import, text] {
                 let end = run_script(&cfg, echo_registry(), audit(), &script, "test");
                 let told = end.map_or_else(|e| e.to_string(), |s| s.result);
-                if !told.contains("a script runs no other file") {
-                    ran.push((script, told));
-                }
+                let refused = told.contains("a script runs no other file");
+                assert!(refused, "{script}: {told}");
             }
         }
         std::fs::remove_dir_all(folder).unwrap();
-        assert!(ran.is_empty(), "{ran:#?}");
     }
 
     #[test]

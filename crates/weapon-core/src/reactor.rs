@@ -618,11 +618,9 @@ mod tests {
                 let firings = reactor.dispatch(open(port), 0);
                 let took = begun.elapsed();
                 assert!((500..2500).contains(&took.as_millis()), "{body}: {took:?}");
-                let error = firings[0].error.clone().unwrap_or_default();
-                assert!(
-                    error.contains("(script.reaction_seconds)"),
-                    "{body}: {error}"
-                );
+                let why = firings[0].error.clone().unwrap_or_default();
+                let its = why.contains("(script.reaction_seconds)");
+                assert!(its, "{body}: {why}");
             }
         }
     }
