@@ -750,4 +750,26 @@ mod tests {
         let (st, _) = post(test_state(), "/tools", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
     }
+
+    #[tokio::test]
+    async fn introspect_off_names_no_library_of_the_configuration() {
+        let entry = json!({ "name": "kept-quiet", "path": "l.wasm", "sha256": "0" });
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.libraries = vec![serde_json::from_value(entry).unwrap()];
+        for (introspect, wanted) in [
+            (
+                true,
+                "no library `x`; the configuration has kept-quiet in `[[library]]`",
+            ),
+            (false, "no library `x`"),
+        ] {
+            cfg.modes.introspect = introspect;
+            let ask = json!({ "name": "x", "questions": [] });
+            let (st, told) = post(AppState::new(cfg.clone()), "/library", ask, None).await;
+            assert_eq!(
+                (st, &told["error"]),
+                (StatusCode::BAD_REQUEST, &json!(wanted))
+            );
+        }
+    }
 }

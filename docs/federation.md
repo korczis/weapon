@@ -93,7 +93,8 @@ in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon eng
 granted and until when, or why there is nothing. Every operation needs `orchestrate`. All but
 `library` answer with something of a neighbour or of the engagement, so they need `introspect` as well, on
 every surface: a plan names the addresses that the engagement leaves out, and a refused `call` names the
-servers. A follow and `weapon react` need both too.
+servers. Asked for a library that is not there, `library` names those of the configuration only with
+`introspect` on. A follow and `weapon react` need both too.
 
 `tools` leaves its line in the audit log before the server is asked, and a call before the tool is called.
 
