@@ -149,7 +149,7 @@ enum Command {
         #[arg(long)]
         follow: bool,
     },
-    /// What opened and closed between two scans, and which hosts of the later answered alike
+    /// What opened, closed or gave no answer between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
     Compare {
         remote: String,
@@ -411,8 +411,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
     let mut cfg = Config::load(cli.config.as_deref())?;
     if let Some(root) = &cli.root {
-        // A process that weapon starts from another folder has to mean the same one.
-        cfg.root = std::path::absolute(weapon_core::config::expand_tilde(root))?;
+        cfg.root = weapon_core::config::expand_tilde(root);
     }
     Ok(cfg)
 }

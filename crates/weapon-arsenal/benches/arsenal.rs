@@ -8,7 +8,7 @@ use weapon_core::Ipv4Range;
 fn bench_exclusions(c: &mut Criterion) {
     let range = |text: &str| Ipv4Range::parse(text).unwrap();
     let holes: Vec<_> = (0..100).map(|i| range(&format!("198.18.{i}.9"))).collect();
-    c.bench_function("cut_100_addresses_out_of_a_slash_8", |b| {
+    c.bench_function("cut_100_addresses_out_of_a_slash_15", |b| {
         b.iter(|| {
             without(&[range("198.18.0.0/15")], &holes)
                 .iter()

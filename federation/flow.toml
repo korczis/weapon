@@ -86,6 +86,7 @@ open = ["open"]
 closed = ["closed"]
 unanswered = ["filtered"]
 ports = "/ports"
+silent = "/unanswered"
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500

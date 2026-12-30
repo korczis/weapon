@@ -112,7 +112,7 @@ fn facts() -> Value {
     all["limits"] = json!({ "depth": limits.depth, "per_minute": limits.per_minute, "burst": burst,
         "calls": limits.calls, "steps": limits.operations, "seconds": limits.deadline.as_secs() });
     let findings = read("crates/weapon-core/src/findings.rs");
-    for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES"] {
+    for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES", "MOST_RANGES"] {
         all["findings"][name] = constant(&findings, name).into();
     }
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();

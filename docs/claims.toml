@@ -50,6 +50,7 @@ file = "docs/federation.md"
 says = [
   "at most {findings/MOST_PORTS} of each",
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
+  "more than {findings/MOST_RANGES} ranges of ports without an answer",
   "may take {findings/minutes:w} minutes",
 ]
 

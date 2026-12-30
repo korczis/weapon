@@ -24,8 +24,10 @@ const MOST_PAGES: usize = 1_000;
 pub const MOST_TIME: Duration = Duration::from_secs(600);
 /// The most ports that `opened` and `closed` tell, each.
 const MOST_PORTS: usize = 10_000;
-/// The most ranges of ports without an answer that are kept of one scan.
-const MOST_RANGES: usize = 1_000_000;
+/// The most ranges of ports without an answer that are kept of one scan, 80 MB. No job of weapon's own nmap
+/// can tell so many: it keeps 64 MiB of events. A host chooses what it answers, so a bound that a few
+/// hosts could reach would let them stop the comparison of all.
+const MOST_RANGES: usize = 20_000_000;
 /// The longest name of a protocol.
 const LONGEST_PROTO: usize = 16;
 /// How much of a text of a scanned host is told.
@@ -70,6 +72,8 @@ pub struct Unanswered {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Seen {
     pub open: BTreeSet<Port>,
+    /// Whether the job tells the ports that gave no answer.
+    pub tells_silence: bool,
     /// The ports without an answer by host and protocol, as ranges in order and apart. Only some
     /// scanners tell them.
     pub silent: BTreeMap<(IpAddr, String), Vec<(u16, u16)>>,
@@ -129,6 +133,11 @@ pub fn read(
             .as_u64()
             .ok_or_else(|| odd(&at.created))?,
         done: part(&at.state)? == at.done.as_str(),
+        tells_silence: !at.unanswered.is_empty()
+            && at
+                .silent
+                .as_ref()
+                .is_none_or(|place| told.pointer(place).is_some_and(Value::is_u64)),
         presence: at.presence.clone(),
         ..Seen::default()
     };
@@ -149,15 +158,15 @@ pub fn read(
             return Err(format!("{job} has more than {MOST_RECORDS} records"));
         }
         for record in records {
+            ranges += seen.take(at, record).ok_or_else(|| {
+                format!("{remote} answered a record without address, port or readable list of ports, or status and \
+                     banner, or with an overlong protocol")
+            })?;
             if ranges > MOST_RANGES {
                 return Err(format!(
                     "{job} has more than {MOST_RANGES} ranges of ports without an answer"
                 ));
             }
-            ranges += seen.take(at, record).ok_or_else(|| {
-                format!("{remote} answered a record without address, port, or status and banner, or with an \
-                     overlong protocol")
-            })?;
         }
         let place = |place: &str| page.pointer(place).cloned();
         match (place(&at.next), place(&at.total)) {
@@ -239,7 +248,12 @@ fn apart(ranges: &mut Vec<(u16, u16)>) {
 /// A port, or a range of ports such as `23-60`.
 fn range(text: &str) -> Option<(u16, u16)> {
     let (low, high) = text.split_once('-').unwrap_or((text, text));
-    let (low, high) = (low.parse().ok()?, high.parse().ok()?);
+    // A number may otherwise begin with a plus sign.
+    let port = |text: &str| {
+        let digits = text.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| text.parse().ok()).flatten()
+    };
+    let (low, high) = (port(low)?, port(high)?);
     (low <= high).then_some((low, high))
 }
 
@@ -383,6 +397,10 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
         }
         if !scan.transmits {
             all.push(format!("`{name}` sent nothing, so it found nothing"));
+        } else if scan.open.is_empty() && !scan.silent.is_empty() {
+            all.push(format!(
+                "`{name}` tells no open port, and some ports gave no answer"
+            ));
         } else if scan.open.is_empty() {
             all.push(format!(
                 "`{name}` tells no open port: none was open, or its results went elsewhere"
@@ -406,6 +424,14 @@ pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
         all.push(
             "the scans may have run with different options, so one may cover only a part".into(),
         );
+    }
+    for (name, scan, other) in [("before", before, after), ("after", after, before)] {
+        if !scan.tells_silence && !other.open.is_subset(&scan.open) {
+            all.push(format!(
+                "`{name}` does not tell which ports gave no answer, so a port that it lacks may only be a \
+                 lost packet"
+            ));
+        }
     }
     all
 }
@@ -583,7 +609,9 @@ mod tests {
             toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
         let at = scan.records.clone().unwrap();
         let page = page(json!(records), Value::Null, records.len());
-        let mut pages = Pages(vec![job("succeeded"), page], Vec::new());
+        let mut job = job("succeeded");
+        job["unanswered"] = 0.into();
+        let mut pages = Pages(vec![job, page], Vec::new());
         read(
             &mut pages,
             "nmap",
@@ -604,7 +632,9 @@ mod tests {
         let mut other = silent("61");
         other["ip"] = "192.0.2.2".into();
         let part = of_nmap(vec![silent("1-21,23-60"), one, other]).unwrap();
-        assert!(caveats(&whole, &part)[0].contains("no open port"));
+        let told = caveats(&whole, &part);
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert!(told[0].contains("some ports gave no answer"));
         let told = |before: &Seen, after: &Seen| {
             let (mut opened, mut closed) = changes(before, after);
             let unknown = unanswered(before, after, &mut opened, &mut closed);
@@ -622,6 +652,24 @@ mod tests {
         let mixed = of_nmap(vec![silent("50-60,23-55,30"), silent("80,1-21")]).unwrap();
         let ranges: Vec<_> = mixed.silent.into_values().flatten().collect();
         assert_eq!(ranges, [(1, 21), (23, 60), (80, 80)]);
+        // A flow with a scanner that does not tell them has no count, and says so.
+        let scan: ScanTools =
+            toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
+        for (count, wanted) in [(json!(3), true), (Value::Null, false)] {
+            let mut job = job("succeeded");
+            job["unanswered"] = count;
+            let mut pages = Pages(vec![job, page(json!([]), Value::Null, 0)], Vec::new());
+            let at = scan.records.clone().unwrap();
+            let until = Instant::now() + MOST_TIME;
+            let got = read(&mut pages, "nmap", &scan, &at, "j", until).unwrap();
+            assert_eq!(got.tells_silence, wanted);
+            let told = caveats(&whole, &got);
+            assert_eq!(
+                told.iter().any(|c| c.contains("lost packet")),
+                !wanted,
+                "{told:?}"
+            );
+        }
         // Of another protocol it says nothing.
         let mut udp = silent("1-65535");
         udp["proto"] = "udp".into();
@@ -631,9 +679,9 @@ mod tests {
 
     #[test]
     fn a_list_of_silent_ports_that_cannot_be_read_is_an_error() {
-        for ports in ["", "1-", "60-23", "65536", "1,,2", "a"] {
+        for ports in ["", "1-", "60-23", "65536", "1,,2", "a", "+80", "1-+5"] {
             let why = of_nmap(vec![silent(ports)]).unwrap_err();
-            assert!(why.contains("without address, port"), "{ports}: {why}");
+            assert!(why.contains("readable list of ports"), "{ports}: {why}");
         }
         let mut none = silent("");
         none["ports"] = Value::Null;
@@ -641,8 +689,12 @@ mod tests {
         let mut long = silent("1");
         long["proto"] = "x".repeat(17).into();
         assert!(of_nmap(vec![long]).is_err());
-        let many = vec!["1"; 65_536].join(",");
-        let why = of_nmap(vec![silent(&many); 17]).unwrap_err();
+        // The bound holds also when it is the last record that goes over it.
+        let many = vec!["1"; MOST_RANGES / 4].join(",");
+        assert!(of_nmap(vec![silent(&many); 4]).is_ok());
+        let mut all = vec![silent(&many); 4];
+        all.push(silent("1"));
+        let why = of_nmap(all).unwrap_err();
         assert!(why.contains("ranges of ports without an answer"), "{why}");
     }
 
@@ -763,14 +815,18 @@ mod tests {
             json!(closed),
             json!([{ "ip": "192.0.2.9", "port": 80, "proto": "tcp" }])
         );
-        assert!(caveats(&before, &after).is_empty());
+        // masscan does not say which ports were silent, and each scan lacks a port of the other.
+        let told = caveats(&before, &after);
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert!(told[0].contains("`before` does not tell") && told[1].contains("`after` does not"));
+        assert!(caveats(&before, &before).is_empty());
         // Resumed, or written elsewhere: the same plan with another fingerprint.
         after.fingerprint = "g".into();
         assert!(caveats(&before, &after)[0].contains("only a part"));
         after.ports = "443".into();
         (after.done, after.transmits, after.created) = (false, false, 1);
         let told = caveats(&before, &after);
-        assert_eq!(told.len(), 4, "{told:?}");
+        assert_eq!(told.len(), 6, "{told:?}");
         assert!(told[0].contains("`after`") && told[2].contains("swapped"));
         assert!(told[3].contains("different addresses"));
     }

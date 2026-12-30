@@ -85,6 +85,7 @@ open = ["open"]
 closed = []
 unanswered = ["filtered"]
 ports = "/ports"
+silent = "/unanswered"
 steady = []
 presence = []
 page = 500

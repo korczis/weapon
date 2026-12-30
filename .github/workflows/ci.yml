@@ -108,7 +108,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Both paths end to end, nothing transmitted
+      - name: Both paths end to end, no packet of a scan leaves the machine
         shell: bash scripts/evidence.sh neighbours -eo pipefail {0}
         run: bash scripts/neighbours.sh
       - name: Keep what the tests said, for the site

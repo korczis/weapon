@@ -192,6 +192,10 @@ pub struct JobRecords {
     pub unanswered: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ports: Option<String>,
+    /// Pointer to a job's own count of such ports, null when it cannot tell them. Without the pointer
+    /// every job of the scanner tells them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
     /// The protocols of a record that says only that a host is up. That links no hosts.

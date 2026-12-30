@@ -92,6 +92,7 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `federation.scan.records.proto` | has to be there |
 | `federation.scan.records.records` | has to be there |
 | `federation.scan.records.service` | has to be there |
+| `federation.scan.records.silent` | none |
 | `federation.scan.records.state` | has to be there |
 | `federation.scan.records.status` | has to be there |
 | `federation.scan.records.steady` | has to be there |

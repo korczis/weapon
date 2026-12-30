@@ -1024,7 +1024,7 @@
         // Only some scanners tell that a port gave no answer.
         for (const name of ['opened', 'closed', ...(answer.unanswered.length ? ['unanswered'] : [])]) {
           const ports = table(name, words[name]);
-          ports.add(answer[name]);
+          ports.add(name === 'unanswered' ? answer[name].map((one) => ({ ...one, open_in: words[one.open_in] })) : answer[name]);
           parts.push(under(`${words[name]}: ${number(answer[name].length)}`), answer[name].length ? ports.el : note(words.none_changed, 'none'));
         }
         const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });

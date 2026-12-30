@@ -197,7 +197,7 @@ pub const OPERATIONS: [Operation; 10] = [
     Operation {
         name: "compare",
         about:
-            "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
+            "What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted)",
         effect: Effect::Read,
         needs: Needs::Introspect,
         input: || {
@@ -968,7 +968,9 @@ mod tests {
         assert_eq!(alone["opened"][0]["port"], 80);
         assert_eq!(alone["closed"][0]["port"], 22);
         assert_eq!(alone["unanswered"], json!([]));
-        assert_eq!(alone["caveats"], json!([]));
+        let caveats = alone["caveats"].as_array().unwrap();
+        assert_eq!(caveats.len(), 2, "{alone}");
+        assert!(caveats[0].as_str().unwrap().contains("lost packet"));
         let same = json!({ "remote": "m", "before": "a", "after": "a" });
         assert!(run(&cfg, "compare", same).unwrap_err().contains("same job"));
         assert!(alone["not_grouped"]

@@ -250,7 +250,7 @@ mod tests {
         // The rest of the list would run, and nothing would say that this one did not.
         let why = networks(&ranges("192.0.2.6,192.0.2.0/30"), &action()).unwrap_err();
         assert_eq!(why, "every address of 192.0.2.0/30 is excluded");
-        let holes = |n: u32| (0..n).map(|i| Ipv4Addr::from(0x0a00_0001 + 2 * i).to_string());
+        let holes = |n: u32| (0..n).map(|i| Ipv4Addr::from(0xC612_0001 + 2 * i).to_string());
         let with = |n| Action {
             exclude: holes(n).collect(),
             ..action()

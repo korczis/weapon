@@ -262,11 +262,11 @@ asked other addresses or ports or may have run with other options (a resumed sca
 records of a status the configuration does not know, and a list that was cut.
 
 Only a scanner whose table names `unanswered` tells which ports gave no answer: nmap does, masscan does
-not. With masscan a lost packet therefore still looks like a closed port.
+not. `silent` points to the count of them in a job; null there means that this job cannot tell them. With masscan a lost packet therefore still looks like a closed port, and a caveat says so.
 
 weapon reads the records page by page and answers an error, not a shorter difference, when a page is
 missing, when the count does not match the server's `total` or the job's own number, or when a job has more than 200,000
-records, 1,000 pages or a million ranges of ports without an answer. Reading both scans may take ten minutes; a page already asked for is still
+records or 1,000 pages. A job with more than 20,000,000 ranges of ports without an answer is an error too. Reading both scans may take ten minutes; a page already asked for is still
 waited for.
 
 Two hosts are linked when they sent the same text for a service named in `steady`. For masscan that
@@ -294,7 +294,8 @@ counts itself. A graph over the limits is not grouped; the difference is
 answered all the same.
 
 A group says that hosts answered alike, not that they have one owner, and a host can copy the
-certificate of another to join its group. A lost packet looks like a closed port.
+certificate of another to join its group. A lost packet looks like a closed port, unless the scanner tells
+the ports without an answer.
 Two scans that run at the same time from one machine lose answers and still succeed: on a real network
 4 of 8 were short, and none of 6 that ran alone (2026-12-30). Run them one after the other, or start
 masscan's server with `--max-jobs 1`. Compare no shards, and no scans with `resume-count`, that ran
@@ -356,7 +357,7 @@ four pass the same checks.
 | The engagement in force: what it grants and until when, or why there is none | `weapon engagement` | `POST /engagement` | `weapon_engagement` | `operate("engagement", #{…})` |
 | Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so | `weapon stop` | `POST /stop` | `weapon_stop` | `operate("stop", #{…})` |
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` |
-| What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
+| What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 <!-- /derived -->
 
