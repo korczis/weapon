@@ -9,6 +9,9 @@ weapon arsenal run whois example.com       # a passive program
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
+An active program is also a scanner, for everything weapon does with one: see
+[nmap as a scanner](#nmap-as-a-scanner).
+
 With `--plan` the run is judged and its command line is printed. Without it the program starts, and
 every event is one JSON object on a line: `started`, `finding`, `line`, and at the end `exited` or
 `failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
@@ -120,12 +123,50 @@ second and then leaves; what was not read by then is lost, and the log has the e
 The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
 how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
 
+## nmap as a scanner
+
+The server `local:nmap` is a part of weapon. With the entry below, nmap is asked as masscan is: `weapon scan
+nmap`, `jobs`, `events`, `records`, `compare`, `stop` and `react`, and the same operations over HTTP, MCP and
+Rhai ([`federation.md`](federation.md)).
+
+```toml
+[[federation]]
+name = "nmap"
+url = "local:nmap"
+allow = ["nmap_scan_start", "nmap_jobs_cancel"]
+```
+
+Below it come the lines of [`federation/nmap.toml`](../federation/nmap.toml) as `[federation.scan]`.
+
+A scan is a job of its own. weapon starts itself again as its keeper, in a session of its own, and the
+keeper starts the guard. So a job goes on when the server or the terminal that asked for it ends, until
+its time is over or somebody stops it. The gate judges it four times: for the plan, for the start, in the
+keeper and in the guard. The keeper refuses when its configuration is not the one of the process that
+asked, whether a file, a variable or an option makes the difference.
+
+- **Where.** Each job is a folder in `jobs/` beside the audit log, readable by you only: who asked for what,
+  every event, and the end. Nothing removes them yet.
+- **States.** `running`, `succeeded`, `failed`, `cancelled` and `lost`. A job with missing events has failed,
+  whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end;
+  its program may still run, until its limit, when the guard was killed too.
+- **Stop.** `weapon stop` waits three seconds for the end and tells the state after that. The log has
+  `arsenal.stop`.
+- **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.
+- **What differs from masscan.** One range a job. No `offline`, since nmap cannot scan without sending. Only open
+  ports are told, without banners, so `compare` groups hosts by their ports. There is no progress in percent.
+- **Rate.** A second job of nmap is refused while one runs. A job of masscan beside it is not: together they
+  can send twice the rate of the engagement.
+
+weapon computes the plan itself: nmap is not asked what it would do. What is judged is the command line that
+nmap gets.
+
 ## How it is built
 
 - `weapon-arsenal` decides. `clear` gives a `Cleared`, which cannot be built elsewhere or copied; it
   holds the `Permit` of `weapon-core`, whose decision is proven on a model in
   [`Egress.lean`](../lean/Weapon/Egress.lean). The crate starts nothing.
-- `weapon-flow` runs. `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
+- `weapon-flow` runs. `server.rs` answers as a scanner does, `keep.rs` keeps a job, `store.rs` is its folder.
+  `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
   in front of it. The guard is started with the same arguments and judges them itself, so starting it by
   hand is no way around the engagement.
 
@@ -139,5 +180,5 @@ how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
 - **Host names in an engagement**, which web tools need.
 - **masscan** as a local program: `weapon scan` runs it through its server.
 - **amass** 5 works through a separate engine process that weapon could not stop.
-- **HTTP, MCP, Rhai and the editor.** The arsenal is on the command line only.
+- **Passive programs over HTTP, MCP and Rhai.** They are on the command line only.
 - Everything [ADR 0002](adr/0002-composable-streaming-box-engine.md) lists as planned.

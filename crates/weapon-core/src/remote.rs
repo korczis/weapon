@@ -112,9 +112,9 @@ struct Remote {
 }
 
 impl Remote {
-    fn connect(cfg: &RemoteMcp, locals: &Locals) -> Result<Self, String> {
+    fn connect(cfg: &RemoteMcp, locals: &Locals, caller: &str) -> Result<Self, String> {
         let mut remote = Self {
-            way: open(cfg, locals).map_err(|e| format!("{}: {e}", cfg.name))?,
+            way: open(cfg, locals, caller).map_err(|e| format!("{}: {e}", cfg.name))?,
             cfg: cfg.clone(),
             tools: BTreeMap::new(),
             contract: String::new(),
@@ -408,7 +408,7 @@ impl Hub {
             let starts = scanners.map(|s| (s.start.clone(), Effect::Emit));
             let mut endpoint = endpoint.clone();
             endpoint.effects.extend(starts);
-            let remote = Remote::connect(&endpoint, &self.locals)?;
+            let remote = Remote::connect(&endpoint, &self.locals, &self.caller)?;
             self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);
         }
@@ -1074,7 +1074,7 @@ pub(crate) mod tests {
             Arc::<Mutex<Vec<_>>>::default(),
         );
         let (mut locals, asked) = (Locals::default(), Arc::clone(&seen));
-        let open = move |_: &RemoteMcp| -> Result<Box<dyn Transport>, String> {
+        let open = move |_: &RemoteMcp, _: &str| -> Result<Box<dyn Transport>, String> {
             Ok(Box::new(Inside(
                 answers.clone(),
                 asked.clone(),

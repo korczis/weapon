@@ -61,9 +61,10 @@ For your **own** systems, or ones you are contracted to test.
 - **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
   --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
   permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
-  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. Programs
+  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. As
+  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
-  engagement. Command line only, limits included: [`docs/arsenal.md`](docs/arsenal.md).
+  engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).

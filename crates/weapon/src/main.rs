@@ -21,12 +21,15 @@ use clap::{Parser, Subcommand};
 use serde_json::json;
 use weapon_arsenal::{catalog, Asked, Mode};
 use weapon_core::audit::Audit;
+use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
+use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
-use weapon_flow::store::{Request, Store};
+use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server};
+use weapon_flow::store::Request;
 use weapon_flow::turn::Turn;
 
 #[derive(Parser, Debug)]
@@ -47,10 +50,10 @@ struct Cli {
     /// Set by weapon when it starts itself to guard a program of the arsenal.
     #[arg(long, hide = true)]
     guarded: bool,
-    /// Set by weapon itself: this process keeps a job of the arsenal for the caller named here, and
+    /// Set by weapon itself: this process keeps a job of the arsenal for the caller told here, and
     /// answers its id.
-    #[arg(long, global = true, hide = true, value_name = "CALLER")]
-    kept: Option<String>,
+    #[arg(long, global = true, hide = true, value_name = "JSON", value_parser = keeping)]
+    kept: Option<Keeping>,
 
     #[command(subcommand)]
     command: Command,
@@ -201,15 +204,15 @@ fn arsenal(
     asked: &Asked,
     only_plan: bool,
     guarded: bool,
-    kept: Option<&str>,
+    kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
-    let caller = kept.unwrap_or("cli");
+    let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
         weapon_arsenal::clear(cfg, audit.clone(), caller, asked, now, vars)
     };
-    let refuse = |why| audit.refuse("arsenal", caller, json!(asked), why);
+    let refuse = |why: &str| audit.refuse("arsenal", caller, json!(asked), why);
     if only_plan {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         println!("{}", serde_json::to_string_pretty(cleared.plan())?);
@@ -219,7 +222,7 @@ fn arsenal(
     let sends = catalog::get(&asked.tool).is_ok_and(|t| t.mode == Mode::Active);
     let turn = |take: fn(&Path) -> Result<Turn, String>| {
         let turn = sends.then(|| take(&cfg.engagement)).transpose();
-        turn.map_err(refuse).map_err(anyhow::Error::msg)
+        turn.map_err(|why| refuse(&why)).map_err(anyhow::Error::msg)
     };
     if guarded {
         let cleared = judge().map_err(anyhow::Error::msg)?;
@@ -230,14 +233,21 @@ fn arsenal(
     guard.arg("--guarded").args(std::env::args_os().skip(1));
     // Judged here too, so that a refusal is told before a turn is taken or a job is made. The guard
     // does not take this word for it.
-    if kept.is_some() {
-        judge().map_err(anyhow::Error::msg)?;
+    if let Some(keeping) = kept {
+        // A setting that is lost on the way, or one gained, would make it another run.
+        if keeping.config != fingerprint(cfg) {
+            let why = refuse("the job was asked for with another configuration");
+            return Err(anyhow::Error::msg(why));
+        }
+        let cleared = judge().map_err(anyhow::Error::msg)?;
         let request = Request {
             created: chrono::Utc::now(),
             caller: caller.into(),
             asked: json!(asked),
+            label: keeping.label.clone(),
+            plan: planned(cleared.plan(), asked.limits.as_ref()),
         };
-        let store = Store::new(cfg.audit_log.with_file_name("jobs"));
+        let store = server::jobs(cfg);
         let kept = weapon_flow::keep(guard, &audit, &store, &request, turn(Turn::first)?);
         return kept.map_err(anyhow::Error::msg);
     }
@@ -320,6 +330,34 @@ fn object(text: &str) -> Result<serde_json::Value, serde_json::Error> {
     serde_json::from_str::<serde_json::Map<_, _>>(text).map(serde_json::Value::Object)
 }
 
+fn keeping(text: &str) -> Result<Keeping, serde_json::Error> {
+    serde_json::from_str(text)
+}
+
+/// Every active program of the arsenal is a server that a `[[federation]]` entry may name.
+fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
+    let mut args = Vec::new();
+    for (name, path) in [("--config", &cli.config), ("--root", &cli.root)] {
+        if let Some(path) = path {
+            args.extend([name.into(), std::path::absolute(path)?.into_os_string()]);
+        }
+    }
+    let again = Again {
+        program: std::env::current_exe()?,
+        args,
+        vars: std::env::vars_os().collect(),
+    };
+    for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
+        let (own, again) = (cfg.clone(), again.clone());
+        let open = move |_: &RemoteMcp, caller: &str| {
+            let server = Server::new(tool, own.clone(), caller, again.clone());
+            Ok(Box::new(server) as Box<dyn Transport>)
+        };
+        cfg.locals.add(tool.id, Arc::new(open));
+    }
+    Ok(())
+}
+
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
     let mut cfg = Config::load(cli.config.as_deref())?;
     if let Some(root) = &cli.root {
@@ -341,7 +379,8 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let cfg = load_config(&cli)?;
+    let mut cfg = load_config(&cli)?;
+    add_locals(&mut cfg, &cli)?;
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
         Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
@@ -511,7 +550,7 @@ async fn main() -> anyhow::Result<()> {
                     target,
                     limits,
                 };
-                arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_deref())?;
+                arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_ref())?;
             }
         },
         Command::Serve => {

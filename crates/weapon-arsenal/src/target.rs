@@ -226,11 +226,8 @@ mod tests {
                             let holds = |r: &Ipv4Range| r.start <= x && x <= r.end;
                             let wanted = holds(target) && !holds(one) && !holds(two);
                             let times = handed.iter().filter(|r| holds(r)).count();
-                            assert_eq!(
-                                times,
-                                usize::from(wanted),
-                                "{x} {target:?} {one:?} {two:?}"
-                            );
+                            let all = [target, one, two];
+                            assert_eq!(times, usize::from(wanted), "{x} {all:?}");
                         }
                         for network in &handed {
                             let size = network.end - network.start + 1;

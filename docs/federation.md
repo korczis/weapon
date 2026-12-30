@@ -28,7 +28,7 @@ weapon call waveglass spectrum '{"points":128}'
 A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
 address, with the name under which the program holds it (`Locals` in
 [`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
-at the first question, and today it holds none. Everything else stays in the entry and works the same:
+at the first question. Today it holds `local:nmap` ([`arsenal.md`](arsenal.md#nmap-as-a-scanner)). Everything else stays in the entry and works the same:
 `allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
 question reaches the server, however it is reached. Only `token_env` has no meaning there.
 
@@ -50,7 +50,8 @@ The tools that weapon reads a scanner with, named in `[federation.scan.events]`,
 ## A scanner
 
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
-[`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`.
+[`federation/masscan.toml`](../federation/masscan.toml) and in `weapon.example.toml`, those
+for nmap in [`federation/nmap.toml`](../federation/nmap.toml).
 
 - `plan`, `start`, `cancel`: the names of the tools. weapon scans only when `start` stands in `allow`, and
   `weapon stop` works only when `cancel` does. A job that is not what was planned is cancelled without

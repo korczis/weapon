@@ -7,31 +7,41 @@
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use rustix::process::setsid;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 
 use crate::front::{watch, Sink, Went};
-use crate::store::{Request, Store};
+use crate::store::{Kept, Request, Store};
 use crate::turn::Turn;
 use crate::{apart, line};
 
 /// The most bytes the events of one job may take. The run is stopped at that.
 const LARGEST: u64 = 64 << 20;
 
+/// How the line of a finding begins.
+const FINDING: &[u8] = b"{\"event\":\"finding\"";
+
 /// The events of a job, up to a size. Nothing is written after the first failure, so that no event
 /// follows a part of another on the same line.
 struct Events<W> {
     to: W,
     left: u64,
+    found: Arc<AtomicU64>,
 }
 
 impl<W: Write + Send + 'static> Sink for Events<W> {
     fn event(&mut self, line: &[u8]) -> io::Result<()> {
         let left = self.left.checked_sub(line.len() as u64);
         self.left = left.ok_or_else(|| io::Error::other("the job has too many events"))?;
-        self.to.write_all(line).inspect_err(|_| self.left = 0)
+        self.to.write_all(line).inspect_err(|_| self.left = 0)?;
+        if line.starts_with(FINDING) {
+            self.found.fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(())
     }
 
     /// The end has a place of its own, see [`crate::store::Job::finish`].
@@ -52,22 +62,25 @@ pub fn keep(
 ) -> Result<(), String> {
     // A signal of the terminal, or the end of the server, is not meant for the job.
     setsid().map_err(|e| format!("no session for the job: {e}"))?;
-    let kept = store.create(request)?;
-    let job = &kept.job;
-    let to = job.events().inspect_err(|why| {
-        // Nobody has the id yet, and the one who asked is told.
-        let _ = job.finish(&failed(why));
-    })?;
+    let Kept { job, events, _lock } = store.create(request)?;
     let answered = answer(&json!({ "job": job.id }));
     let asked = job.clone();
-    let sink = Events { to, left: LARGEST };
+    let found = Arc::default();
+    let sink = Events {
+        to: events,
+        left: LARGEST,
+        found: Arc::clone(&found),
+    };
     let went = answered.map_err(|e| format!("nobody waits for the job: {e}"));
     let went = went.and_then(|()| {
         let stop = move || asked.asked_to_stop();
         watch(guard, audit, &request.caller, turn, sink, stop)
     });
     // The end of the program is in the log already. Without room for it here the job counts as lost.
-    job.finish(&end(went))
+    let mut end = end(went);
+    // So that nobody has to read all events to count them.
+    end["found"] = found.load(Ordering::SeqCst).into();
+    job.finish(&end)
 }
 
 fn failed(why: &str) -> Value {
@@ -151,9 +164,14 @@ mod tests {
     #[test]
     fn nothing_follows_a_part_of_an_event() {
         let to = Disk(Vec::new());
-        let mut events = Events { to, left: 100 };
+        let mut events = Events {
+            to,
+            left: 100,
+            found: Arc::default(),
+        };
         events.event(b"one\n").unwrap();
         assert!(events.event(b"two\n").is_err());
+        events.to.flush().unwrap();
         events.to.0.clear();
         assert!(events.event(b"three\n").is_err());
         assert!(events.to.0.is_empty());
@@ -162,7 +180,11 @@ mod tests {
     #[test]
     fn a_job_has_a_largest_size() {
         let to = Vec::new();
-        let mut events = Events { to, left: 5 };
+        let mut events = Events {
+            to,
+            left: 5,
+            found: Arc::default(),
+        };
         events.event(b"one\n").unwrap();
         let why = events.event(b"two\n").unwrap_err();
         assert!(why.to_string().contains("too many events"));
@@ -179,10 +201,8 @@ mod tests {
         let mut keeper = Command::new("/bin/sh");
         keeper.args(["-c", "exit 7"]);
         let why = ask(keeper).unwrap_err();
-        assert!(
-            why.contains("before it answered") && why.contains('7'),
-            "{why}"
-        );
+        let told = why.contains("before it answered") && why.contains('7');
+        assert!(told, "{why}");
     }
 
     #[test]

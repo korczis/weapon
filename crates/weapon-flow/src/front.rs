@@ -74,7 +74,12 @@ pub fn follow(
     caller: &str,
     turn: Option<Turn>,
 ) -> Result<i32, String> {
-    Ok(watch(guard, audit, caller, turn, Terminal, || false)?.code)
+    let went = watch(guard, audit, caller, turn, Terminal, || false)?;
+    // The end that was printed can say otherwise, and a script reads the code.
+    Ok(match went.cut {
+        Some(_) => went.code.max(1),
+        None => went.code,
+    })
 }
 
 /// Run the guard and hand its output on until it ends, or until `stop` says so.
@@ -118,7 +123,7 @@ pub(crate) fn watch(
     let look = move || {
         for n in 1u32.. {
             std::thread::sleep(LOOK);
-            if n % LOOKS == 0 {
+            if n % LOOKS == 1 {
                 touch(&files);
             }
             if stop() && asked.send(Word::Stop("asked to stop".into())).is_ok() {
@@ -147,7 +152,7 @@ pub(crate) fn watch(
     apart(print).map_err(failed)?;
 
     let (mut group, mut killed, mut end) = (None, false, None);
-    let (mut ended, mut hung_up) = (false, false);
+    let (mut ended, mut hung_up, mut lost) = (false, false, None);
     let (mut stop, mut rest) = (None, Rest::Slow);
     while !(ended && hung_up) {
         let left = stop.map(|at: Instant| at.saturating_duration_since(Instant::now()));
@@ -170,6 +175,7 @@ pub(crate) fn watch(
             Ok(Word::End(told)) => end = Some(told),
             // Before the end is printed only when nobody reads.
             Ok(Word::Told) => rest = Rest::Done,
+            Ok(Word::Cut(why)) => lost = Some(why),
             Ok(Word::HungUp) => hung_up = true,
             Ok(Word::Ended) => ended = true,
             // It was told to stop and does not answer.
@@ -194,7 +200,7 @@ pub(crate) fn watch(
     drop(turn);
     let whole = settle(&inbox, rest);
     let given_up = || (!whole).then(|| "not all of the output was read".into());
-    let cut = cut.try_recv().ok().or_else(given_up);
+    let cut = cut.try_recv().ok().or(lost).or_else(given_up);
     // A run without an end was refused, and its guard says so with its own code.
     let code = end.as_ref();
     let code = code.map_or(status.code().map(i64::from), |end| end["code"].as_i64());
@@ -230,6 +236,7 @@ fn word(line: &str) -> Word {
     match line.split_once(' ') {
         Some(("group", id)) => Word::Group(id.parse().ok().and_then(Pid::from_raw)),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
+        None if line == "cut" => Word::Cut("not all of the output was read".into()),
         None => Word::Killed,
     }
 }
@@ -277,10 +284,16 @@ mod tests {
         let good = r#"echo 1; echo 2; echo 3; echo killed >&0; echo 'end {"event":"exited","code":0}' >&0"#;
         let all = went(good, 3).await;
         assert_eq!((all.code, all.cut), (0, None));
+        // A part of a line is no event.
+        let part = went(&good.replace("echo 3", "echo 3; printf 4"), 3).await;
+        assert_eq!(part.cut, None);
         for room in [0, 2] {
             let some = went(good, room).await;
             assert_eq!(some.cut.as_deref(), Some("no room"));
         }
+        // The guard gave up what this process never saw.
+        let guard = went(&format!("{good}; echo cut >&0"), 3).await;
+        assert_eq!(guard.cut.as_deref(), Some("not all of the output was read"));
     }
 
     #[tokio::test]

@@ -19,6 +19,7 @@ mod front;
 mod guard;
 mod keep;
 mod pipe;
+pub mod server;
 pub mod store;
 pub mod turn;
 
@@ -83,6 +84,8 @@ enum Word {
     Ended,
     /// All output is passed on.
     Told,
+    /// Not all of it is, for this reason, and no more will be.
+    Cut(String),
     /// From the first process: it knows the group, so the program may start.
     Go,
     /// From the guard: the process group of the program.
@@ -103,6 +106,10 @@ fn tell(event: &BoxEvent) -> io::Result<()> {
 /// A line of JSON. JSON escapes the control characters up to U+001F only, and a terminal obeys
 /// some of the others too.
 fn line(json: &str) -> String {
+    // The first byte of each of them in UTF-8. Most lines have none, and an output can be long.
+    if ![0x7f, 0xc2].iter().any(|b| json.as_bytes().contains(b)) {
+        return format!("{json}\n");
+    }
     let mut line = String::new();
     for c in json.chars() {
         match c {
@@ -195,6 +202,7 @@ fn settle(inbox: &Receiver<Word>, mut rest: Rest) -> bool {
         };
         rest = match word {
             Some(Word::Told) => Rest::Done,
+            Some(Word::Cut(_)) => return false,
             Some(Word::Stop(_)) => Rest::Hurry,
             Some(_) => rest,
             None => return false,

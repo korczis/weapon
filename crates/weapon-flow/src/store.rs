@@ -46,6 +46,10 @@ pub struct Request {
     pub created: DateTime<Utc>,
     pub caller: String,
     pub asked: Value,
+    /// The name that the one who asked gave the run, to know it again.
+    pub label: Option<String>,
+    /// What the run will do, as its keeper judged it.
+    pub plan: Value,
 }
 
 /// Events of a job after a cursor. The cursor is a place in the file: it only grows, and what is
@@ -76,7 +80,9 @@ pub struct Job {
 #[derive(Debug)]
 pub struct Kept {
     pub job: Job,
-    _lock: File,
+    /// Where the events go, each a whole line.
+    pub events: File,
+    pub(crate) _lock: File,
 }
 
 fn private(path: &Path) -> io::Result<File> {
@@ -110,21 +116,21 @@ impl Store {
         let id = format!("n-{created:016}-{}", std::process::id());
         // It gets its name when it is complete and locked, so nobody takes it for a lost one.
         let unnamed = self.0.join(format!(".{id}"));
-        let made = || -> io::Result<File> {
+        let made = || -> io::Result<(File, File)> {
             folder(&unnamed)?;
             private(&unnamed.join("asked.json"))?.write_all(&serde_json::to_vec(request)?)?;
-            private(&unnamed.join("events.jsonl"))?;
+            let events = private(&unnamed.join("events.jsonl"))?;
             let lock = private(&unnamed.join("lock"))?;
             turn::lock(&lock)?;
             std::fs::rename(&unnamed, self.0.join(&id))?;
-            Ok(lock)
+            Ok((events, lock))
         };
-        let lock = made().map_err(|e| {
+        let (events, _lock) = made().map_err(|e| {
             let _ = std::fs::remove_dir_all(&unnamed);
             failed(e)
         })?;
         let job = self.job(&id)?;
-        Ok(Kept { job, _lock: lock })
+        Ok(Kept { job, events, _lock })
     }
 
     /// A job by its id. That may come from anybody, so only the form that weapon gives is looked
@@ -201,12 +207,6 @@ impl Job {
     pub fn request(&self) -> Result<Request, String> {
         let text = self.told(std::fs::read(self.folder.join("asked.json")))?;
         serde_json::from_slice(&text).map_err(|e| format!("the job {}: {e}", self.id))
-    }
-
-    /// Where its keeper writes the events, each a whole line.
-    pub fn events(&self) -> Result<File, String> {
-        let path = self.folder.join("events.jsonl");
-        self.told(OpenOptions::new().append(true).open(path))
     }
 
     /// Ask for its end. A job that is over is left as it is.
@@ -331,11 +331,16 @@ mod tests {
             created: Utc::now(),
             caller: "test".into(),
             asked: json!({ "tool": "nmap" }),
+            label: None,
+            plan: Value::Null,
         }
     }
 
     fn write(job: &Job, text: &str) {
-        job.events().unwrap().write_all(text.as_bytes()).unwrap();
+        let file = OpenOptions::new()
+            .append(true)
+            .open(job.folder.join("events.jsonl"));
+        file.unwrap().write_all(text.as_bytes()).unwrap();
     }
 
     #[test]
@@ -353,7 +358,12 @@ mod tests {
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Running)));
         drop(kept);
-        assert_eq!(job.state(), Ok(State::Lost));
+        // A process that another test starts holds the lock too, until it becomes its program.
+        let lost = |_| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            job.state() == Ok(State::Lost)
+        };
+        assert!((0..100).any(lost));
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Lost)));
@@ -509,7 +519,7 @@ mod tests {
         let why = store.create(&request()).unwrap_err();
         assert!(why.contains("only you may write"), "{why}");
         std::fs::remove_dir_all(&desk.0).unwrap();
-        assert!(job.stop().is_err() && job.state().is_err() && job.events().is_err());
+        assert!(job.stop().is_err() && job.state().is_err());
         assert!(job.asked_to_stop() && job.finish(&json!(1)).is_err());
         std::fs::write(&desk.0, "").unwrap();
         assert!(store.jobs().is_err() && store.create(&request()).is_err());

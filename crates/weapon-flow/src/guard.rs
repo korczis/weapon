@@ -60,7 +60,10 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     run.audit.record("arsenal.end", &run.caller, detail);
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
-    settle(&inbox, rest);
+    if !settle(&inbox, rest) {
+        // The end is told already, so this is a word of its own.
+        say(&wire, "cut");
+    }
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
         _ => 1,
@@ -137,10 +140,10 @@ fn start(
             results(out, parser)?;
             remarks.join().unwrap_or(Ok(()))
         });
-        if let Err(e) = told {
-            let _ = to.send(Word::Stop(format!("stopped, nobody reads it: {e}")));
-        }
-        let _ = to.send(Word::Told);
+        let _ = to.send(match told {
+            Ok(()) => Word::Told,
+            Err(e) => Word::Cut(format!("stopped, nobody reads it: {e}")),
+        });
     })
 }
 
@@ -182,6 +185,7 @@ fn wait(
     while why.is_none() {
         match inbox.recv_timeout(TICK) {
             Ok(Word::Stop(asked)) => (why, rest) = (Some(asked), rest.min(Rest::Hurry)),
+            Ok(Word::Cut(asked)) => (why, rest) = (Some(asked), Rest::Done),
             Ok(Word::Ended) => break,
             Ok(Word::Told) => rest = Rest::Done,
             Ok(Word::Go) => drop(gate.take().map(|mut gate| gate.write_all(b"\n"))),

@@ -1,14 +1,20 @@
 //! `weapon arsenal run` from outside: the built program, with a shell script in the place of
 //! nmap. Nothing is sent anywhere.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
+use std::net::Shutdown;
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
-use weapon_flow::store::{Job, State, Store};
+use serde_json::{json, Value};
+use weapon_core::transport::Transport;
+use weapon_core::Config;
+use weapon_flow::server::{fingerprint, Again, Keeping, Server};
+use weapon_flow::store::{Job, Request, State, Store};
 use weapon_flow::turn::Turn;
 
 /// A folder of its own with an engagement, a configuration and a program called `nmap`.
@@ -608,7 +614,13 @@ impl Desk {
     /// Ask for a run that is kept as a job.
     fn job(&self, seconds: u64) -> Result<Job, String> {
         let mut command = self.command(seconds);
-        command.args(["--kept", "test"]);
+        let cfg = Config::load(Some(&self.0.join("weapon.toml"))).unwrap();
+        let keeping = Keeping {
+            caller: "test".into(),
+            label: None,
+            config: fingerprint(&cfg),
+        };
+        command.args(["--kept", &json!(keeping).to_string()]);
         self.store().job(&weapon_flow::ask(command)?)
     }
 
@@ -805,4 +817,515 @@ fn a_job_with_more_events_than_it_may_keep_has_failed() {
     assert_eq!(over(&job), State::Failed);
     let end = job.end().unwrap().unwrap().to_string();
     assert!(end.contains("too many events"), "{end}");
+}
+
+/// One open port on each of two hosts, as nmap writes them.
+const FOUND: &str = r#"echo '<address addr="192.0.2.1"/><port protocol="tcp" portid="80"><state state="open"/><service name="http"/></port>'
+    echo '<address addr="192.0.2.2"/><port protocol="tcp" portid="80"><state state="open"/></port>'"#;
+
+impl Desk {
+    /// Make nmap a scanner of the configuration, with the table that weapon ships.
+    fn federate(&self) {
+        let scan: toml::Value =
+            toml::from_str(include_str!("../../../federation/nmap.toml")).unwrap();
+        let mut entry = toml::toml! {
+            name = "nmap"
+            url = "local:nmap"
+            allow = ["nmap_scan_start", "nmap_jobs_cancel"]
+        };
+        entry.insert("scan".into(), scan);
+        let file = self.0.join("weapon.toml");
+        let mut cfg: toml::Table =
+            toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        cfg.insert("federation".into(), vec![entry].into());
+        std::fs::write(file, toml::to_string(&cfg).unwrap()).unwrap();
+    }
+
+    fn weapon(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
+        command.arg("--config").arg(self.0.join("weapon.toml"));
+        command.args(args).env("TMPDIR", self.0.join("tmp"));
+        command.env("PATH", format!("{}/bin:/usr/bin:/bin", self.0.display()));
+        command
+    }
+
+    /// The answer of an operation, or what it said on its error output.
+    fn ask(&self, args: &[&str]) -> Result<Value, String> {
+        answer(self.weapon(args))
+    }
+
+    fn scan(&self, seconds: u64) -> Result<Value, String> {
+        self.ask(&["scan", "nmap", &action(seconds)])
+    }
+
+    fn server(&self) -> Server {
+        let file = self.0.join("weapon.toml");
+        let var = |name: &str, value: String| (name.into(), value.into());
+        // Where a measured program writes what it ran.
+        let measured = std::env::var("LLVM_PROFILE_FILE").ok();
+        let again = Again {
+            program: env!("CARGO_BIN_EXE_weapon").into(),
+            args: vec!["--config".into(), file.clone().into()],
+            vars: [
+                var("PATH", format!("{}/bin:/usr/bin:/bin", self.0.display())),
+                var("TMPDIR", self.0.join("tmp").display().to_string()),
+                // The configuration takes the default of `root` from it.
+                var("HOME", std::env::var("HOME").unwrap()),
+            ]
+            .into_iter()
+            .chain(measured.map(|file| var("LLVM_PROFILE_FILE", file)))
+            .collect(),
+        };
+        let tool = weapon_arsenal::catalog::get("nmap").unwrap();
+        Server::new(tool, Config::load(Some(&file)).unwrap(), "test", again)
+    }
+}
+
+fn action(seconds: u64) -> String {
+    json!({ "targets": ["192.0.2.0/28"], "ports": "80", "rate": 10, "seconds": seconds,
+        "exclude": ["192.0.2.7"] })
+    .to_string()
+}
+
+fn answer(mut command: Command) -> Result<Value, String> {
+    let out = command.output().unwrap();
+    match out.status.success() {
+        true => Ok(serde_json::from_slice(&out.stdout).unwrap()),
+        false => Err(String::from_utf8(out.stderr).unwrap()),
+    }
+}
+
+fn call(server: &mut Server, tool: &str, arguments: Value) -> Result<Value, String> {
+    let params = json!({ "name": format!("nmap_{tool}"), "arguments": arguments });
+    let told = server.request("tools/call", params).unwrap();
+    match told["isError"] == true {
+        true => Err(told["content"][0]["text"].as_str().unwrap().into()),
+        false => Ok(told["structuredContent"].clone()),
+    }
+}
+
+#[test]
+fn nmap_is_a_scanner_for_every_operation() {
+    let desk = Desk::new("scanner", FOUND);
+    desk.federate();
+    let plan = desk.ask(&["scan", "nmap", &action(30), "--plan"]).unwrap();
+    assert!(!desk.0.join("jobs").exists(), "{plan}");
+    let job = desk.scan(30).unwrap();
+    let id = job["id"].as_str().unwrap().to_string();
+    assert_eq!(job["plan"]["ports"], "80");
+    let out = desk
+        .weapon(&["events", "nmap", &id, "--follow"])
+        .output()
+        .unwrap();
+    let told = String::from_utf8(out.stdout).unwrap();
+    let told: Vec<Value> = told
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        told.iter().filter(|e| e["name"] == "nmap.record").count(),
+        2,
+        "{told:?}"
+    );
+    let last = told.last().unwrap();
+    assert_eq!(
+        (&last["name"], &last["data"]["state"]),
+        (&"nmap.state".into(), &"succeeded".into())
+    );
+    let end: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(
+        end,
+        json!({ "state": "succeeded", "records": 2, "partial": false })
+    );
+    let records = desk.ask(&["records", "nmap", &id]).unwrap();
+    assert_eq!(records["records"][0]["ip"], "192.0.2.1", "{records}");
+    assert_eq!(records["records"][0]["port"], 80);
+    assert_eq!(records["records"][0]["service"], "http");
+    let jobs = desk.ask(&["jobs", "nmap"]).unwrap();
+    assert_eq!(
+        (&jobs["jobs"][0]["id"], &jobs["jobs"][0]["open"]),
+        (&json!(id), &json!(false))
+    );
+
+    // The second time one of the hosts is silent.
+    let script = std::fs::read_to_string(desk.0.join("bin/nmap")).unwrap();
+    let less: Vec<_> = script
+        .lines()
+        .filter(|l| !l.contains("192.0.2.2"))
+        .collect();
+    std::fs::write(desk.0.join("bin/nmap"), less.join("\n")).unwrap();
+    until("the turn", || {
+        Turn::first(&desk.0.join("engagement.toml")).is_ok()
+    });
+    let later = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    over(&desk.store().job(&later).unwrap());
+    let both = desk.ask(&["compare", "nmap", &id, &later]).unwrap();
+    assert_eq!(
+        (&both["opened"], &both["caveats"]),
+        (&json!([]), &json!([]))
+    );
+    assert_eq!(both["closed"][0]["ip"], "192.0.2.2", "{both}");
+    let log = desk.log();
+    assert_eq!(log.matches("remote.emit").count(), 2, "{log}");
+    assert_eq!(log.matches("arsenal.run").count(), 2, "{log}");
+}
+
+#[test]
+fn a_scan_is_stopped_and_refused_as_with_any_scanner() {
+    let desk = Desk::new("scanstop", LONG);
+    desk.federate();
+    let job = desk.scan(30).unwrap();
+    let pid = desk.number("pid");
+    let stopped = desk
+        .ask(&["stop", "nmap", job["id"].as_str().unwrap()])
+        .unwrap();
+    assert_eq!(stopped["state"], "cancelled");
+    dies(&pid);
+    assert!(desk.log().contains("arsenal.stop"));
+    let offline = action(30).replace('{', r#"{"offline":true,"#);
+    let why = desk.ask(&["scan", "nmap", &offline]).unwrap_err();
+    assert!(why.contains("without transmitting"), "{why}");
+    let why = desk.scan(61).unwrap_err();
+    assert!(why.contains("deadline"), "{why}");
+    // Elevated mode is asked for here too, and the way it is turned on reaches the keeper.
+    let file = desk.0.join("weapon.toml");
+    let calm = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("elevated = true", "elevated = false");
+    std::fs::write(&file, calm).unwrap();
+    let why = desk.scan(30).unwrap_err();
+    assert!(why.contains("elevated"), "{why}");
+    let mut by_environment = desk.weapon(&["scan", "nmap", &action(30)]);
+    by_environment
+        .env("WEAPON_ELEVATED", "1")
+        .arg("--root")
+        .arg(&desk.0);
+    let job = answer(by_environment).unwrap();
+    let job = desk.store().job(job["id"].as_str().unwrap()).unwrap();
+    job.stop().unwrap();
+    over(&job);
+}
+
+#[test]
+fn a_keeper_with_another_configuration_refuses() {
+    let desk = Desk::new("switch", LONG);
+    let mut command = desk.command(30);
+    let keeping = Keeping {
+        caller: "test".into(),
+        label: None,
+        config: "another".into(),
+    };
+    command.args(["--kept", &json!(keeping).to_string()]);
+    let why = weapon_flow::ask(command).unwrap_err();
+    assert!(why.contains("another configuration"), "{why}");
+    assert!(desk.log().contains("another configuration"));
+    assert!(!desk.0.join("jobs").exists());
+}
+
+#[test]
+fn the_server_answers_as_a_scanner_does() {
+    let desk = Desk::new("server", FOUND);
+    let mut server = desk.server();
+    let hello = server
+        .request("initialize", json!({ "protocolVersion": "1" }))
+        .unwrap();
+    assert_eq!(
+        (&hello["protocolVersion"], &hello["serverInfo"]["name"]),
+        (&"1".into(), &"nmap".into())
+    );
+    assert!(server.request("tools/none", json!({})).is_err());
+    assert!(server
+        .request("tools/call", json!({ "name": "nmap_none" }))
+        .is_err());
+    let listed = server.request("tools/list", json!({})).unwrap();
+    assert_eq!(listed["tools"].as_array().unwrap().len(), 7);
+
+    let mut scan = json!({ "range": ["192.0.2.0/28"], "ports": "80", "rate": 10,
+        "deadline-seconds": 30, "idempotency-key": "k" });
+    let mut two = scan.clone();
+    two["range"] = json!(["192.0.2.0/28", "192.0.2.64/28"]);
+    assert!(call(&mut server, "scan_plan", two)
+        .unwrap_err()
+        .contains("one range"));
+    assert!(call(&mut server, "scan_start", json!({ "x": 1 }))
+        .unwrap_err()
+        .contains("arguments"));
+    let plan = call(&mut server, "scan_plan", scan.clone()).unwrap();
+    let job = call(&mut server, "scan_start", scan.clone()).unwrap();
+    assert_eq!(
+        (&job["plan"], &job["label"], &job["caller"]),
+        (&plan, &"k".into(), &"test".into())
+    );
+    let id = job["id"].as_str().unwrap();
+    over(&desk.store().job(id).unwrap());
+    // Asked again with the same key it is the same job, and no other scan may have that key.
+    assert_eq!(
+        call(&mut server, "scan_start", scan.clone()).unwrap()["id"],
+        id
+    );
+    scan["rate"] = 9.into();
+    let why = call(&mut server, "scan_start", scan).unwrap_err();
+    assert!(why.contains("another plan"), "{why}");
+    assert_eq!(desk.store().jobs().unwrap().len(), 1);
+
+    let first = call(
+        &mut server,
+        "jobs_results",
+        json!({ "job": id, "limit": 1 }),
+    )
+    .unwrap();
+    assert_eq!((&first["next"], &first["total"]), (&1.into(), &2.into()));
+    assert_eq!(first["records"].as_array().unwrap().len(), 1);
+    let ask = json!({ "job": id, "offset": 1, "limit": 1 });
+    let second = call(&mut server, "jobs_results", ask.clone()).unwrap();
+    assert_eq!(
+        (&second["next"], &second["records"][0]["ip"]),
+        (&Value::Null, &"192.0.2.2".into())
+    );
+    // A server that has not read the first page finds the same.
+    assert_eq!(
+        call(&mut desk.server(), "jobs_results", ask).unwrap(),
+        second
+    );
+    let list = call(&mut server, "jobs_list", json!({ "after": id })).unwrap();
+    assert_eq!(list, json!({ "jobs": [], "next": null }));
+    // A job of another program is none of this one.
+    let request = Request {
+        created: chrono::Utc::now(),
+        caller: "test".into(),
+        asked: json!({ "tool": "whois" }),
+        label: None,
+        plan: Value::Null,
+    };
+    let other = desk.store().create(&request).unwrap();
+    let why = call(&mut server, "jobs_get", json!({ "job": other.job.id })).unwrap_err();
+    assert!(why.contains("no job of nmap"), "{why}");
+    let list = call(&mut server, "jobs_list", json!({ "limit": 1 })).unwrap();
+    assert_eq!(
+        (&list["jobs"][0]["id"], &list["next"]),
+        (&id.into(), &Value::Null)
+    );
+}
+
+#[test]
+fn a_job_that_failed_or_was_lost_says_why() {
+    let desk = Desk::new("reasons", "echo found; echo wrong >&2; exit 3");
+    let mut server = desk.server();
+    let scan =
+        json!({ "range": ["192.0.2.0/28"], "ports": "80", "rate": 10, "deadline-seconds": 30 });
+    let id = call(&mut server, "scan_start", scan).unwrap()["id"].clone();
+    over(&desk.store().job(id.as_str().unwrap()).unwrap());
+    let job = call(&mut server, "jobs_get", json!({ "job": id })).unwrap();
+    assert_eq!(
+        (&job["state"], &job["partial"]),
+        (&"failed".into(), &true.into())
+    );
+    assert!(
+        job["reason"].as_str().unwrap().contains("the code 3"),
+        "{job}"
+    );
+    let page = call(&mut server, "jobs_events", json!({ "job": id })).unwrap();
+    let lines: Vec<_> = page["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "line")
+        .collect();
+    assert_eq!(lines.len(), 2, "{page}");
+    // Kept by this process, which leaves no end.
+    let request = desk
+        .store()
+        .job(id.as_str().unwrap())
+        .unwrap()
+        .request()
+        .unwrap();
+    let mut kept = desk.store().create(&request).unwrap();
+    let id = kept.job.id.clone();
+    let ask = json!({ "job": id, "wait-ms": 300 });
+    let page = call(&mut server, "jobs_events", ask.clone()).unwrap();
+    assert_eq!(
+        (&page["events"], &page["finished"]),
+        (&json!([]), &false.into())
+    );
+    let job = call(&mut server, "jobs_cancel", json!({ "job": id })).unwrap();
+    assert_eq!(
+        (&job["state"], &job["stopping"]),
+        (&"running".into(), &true.into())
+    );
+    kept.events.write_all(b"{\"event\":\"new\"}\n").unwrap();
+    drop(kept);
+    let page = call(&mut server, "jobs_events", ask).unwrap();
+    assert_eq!(page["events"][0]["type"], "unknown");
+    let told = page["events"][1]["data"].to_string();
+    assert!(
+        told.contains("lost") && told.contains("may still run"),
+        "{told}"
+    );
+}
+
+/// The guard alone, with the test as the first process.
+struct Guard {
+    process: Child,
+    wire: UnixStream,
+    words: BufReader<UnixStream>,
+}
+
+impl Guard {
+    fn new(desk: &Desk) -> Self {
+        let (wire, theirs) = UnixStream::pair().unwrap();
+        let asked = "--guarded arsenal run nmap 192.0.2.0/28 --ports 80 --rate 10 --seconds 30";
+        let asked: Vec<_> = asked.split(' ').collect();
+        let mut command = desk.weapon(&asked);
+        command.stdin(OwnedFd::from(theirs)).stdout(Stdio::piped());
+        let process = command.spawn().unwrap();
+        let words = BufReader::new(wire.try_clone().unwrap());
+        let mut guard = Self {
+            process,
+            wire,
+            words,
+        };
+        assert!(guard.word().starts_with("group "));
+        guard.wire.write_all(b"\n").unwrap();
+        guard
+    }
+
+    fn word(&mut self) -> String {
+        let mut word = String::new();
+        self.words.read_line(&mut word).unwrap();
+        word.trim_end().into()
+    }
+}
+
+/// Lines that fit into the pipe of the program, while their events do not fit into the next one.
+const MANY: &str = r"head -c 10000 /dev/zero | tr '\0' '\n'";
+
+/// The end is told before the rest of the output, which a slow reader may never get.
+#[test]
+fn a_guard_that_gives_up_output_says_so_after_the_end() {
+    for hangs_up in [false, true] {
+        let desk = Desk::new(&format!("cut{hangs_up}"), MANY);
+        let mut guard = Guard::new(&desk);
+        assert_eq!(guard.word(), "killed");
+        assert!(guard.word().contains(r#""code":0"#));
+        match hangs_up {
+            true => drop(guard.process.stdout.take()),
+            false => guard.wire.shutdown(Shutdown::Write).unwrap(),
+        }
+        assert_eq!(guard.word(), "cut");
+        guard.process.wait().unwrap();
+    }
+}
+
+#[test]
+fn a_guard_whose_output_nobody_takes_stops_the_program() {
+    let desk = Desk::new("untaken", "while :; do echo on; sleep 0.05; done");
+    let mut guard = Guard::new(&desk);
+    drop(guard.process.stdout.take());
+    assert_eq!(guard.word(), "killed");
+    let end = guard.word();
+    assert!(end.contains("nobody reads it"), "{end}");
+    guard.process.wait().unwrap();
+}
+
+/// Whoever asks, the log of the guard names them, and elevated mode is asked for.
+#[test]
+fn a_script_and_a_model_start_nmap_through_the_same_gate() {
+    let desk = Desk::new("ways", FOUND);
+    desk.federate();
+    let engagement = desk.0.join("engagement.toml");
+    let action = action(30);
+    let script = desk.0.join("scan.rhai");
+    let asks =
+        format!("operate(\"scan\", #{{ remote: \"nmap\", action: parse_json(`{action}`) }})");
+    std::fs::write(&script, asks).unwrap();
+    let message = |id: u32, method: &str, params: Value| {
+        json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }).to_string() + "\n"
+    };
+    let action: Value = serde_json::from_str(&action).unwrap();
+    let call =
+        json!({ "name": "weapon_scan", "arguments": { "remote": "nmap", "action": action } });
+    let input = [
+        message(1, "initialize", json!({})),
+        message(2, "tools/call", call),
+    ]
+    .concat();
+    let run = |args: &[&str]| {
+        let mut command = desk.weapon(args);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut weapon = command.stderr(Stdio::piped()).spawn().unwrap();
+        let _ = weapon.stdin.take().unwrap().write_all(input.as_bytes());
+        let out = weapon.wait_with_output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let ways: [(&str, &[&str]); 2] = [
+        ("cli", &["rhai", script.to_str().unwrap()]),
+        ("mcp", &["mcp"]),
+    ];
+    for (n, (caller, args)) in ways.iter().enumerate() {
+        until("the turn", || Turn::first(&engagement).is_ok());
+        let told = run(args);
+        let jobs = desk.store().jobs().unwrap();
+        assert_eq!(jobs.len(), n + 1, "{told}");
+        assert_eq!(over(&jobs[0]), State::Succeeded);
+        assert_eq!(jobs[0].request().unwrap().caller, *caller);
+        let log = desk.log();
+        let started = |l: &&str| l.contains("arsenal.run") && l.contains(&format!("\"{caller}\""));
+        assert_eq!(log.lines().filter(started).count(), 1, "{log}");
+    }
+    let file = desk.0.join("weapon.toml");
+    let calm = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("elevated = true", "elevated = false");
+    std::fs::write(&file, calm).unwrap();
+    for (_, args) in ways {
+        let told = run(args);
+        assert!(told.contains("elevated"), "{told}");
+    }
+    assert_eq!(desk.store().jobs().unwrap().len(), 2);
+}
+
+/// The real nmap, asked for this machine only. It shows what the script in its place cannot: that nmap
+/// takes the plan as it is meant and that its answer is read.
+#[test]
+#[ignore = "needs nmap; it connects to this machine"]
+fn the_real_nmap_reads_the_plan_as_it_is_meant() {
+    let open = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = open.local_addr().unwrap().port();
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let silent = closed.local_addr().unwrap().port();
+    drop(closed);
+    let desk = Desk::new("real", "");
+    desk.federate();
+    std::fs::remove_file(desk.0.join("bin/nmap")).unwrap();
+    let grant = format!(
+        "reference = 'this machine'\ntargets = ['127.0.0.0/29']\nexclude = ['127.0.0.2']\n\
+         ports = '{port},{silent}'\nrate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'"
+    );
+    std::fs::write(desk.0.join("engagement.toml"), grant).unwrap();
+    let action = json!({ "targets": ["127.0.0.0/30"], "ports": format!("{port},{silent}"),
+        "rate": 100, "seconds": 60, "exclude": ["127.0.0.3"] });
+    let mut command = desk.weapon(&["scan", "nmap", &action.to_string()]);
+    command.env("PATH", std::env::var("PATH").unwrap());
+    let job = answer(command).unwrap();
+    assert_eq!(job["plan"]["ranges"], json!(["127.0.0.0/31"]));
+    let id = job["id"].as_str().unwrap();
+    let kept = desk.store().job(id).unwrap();
+    until("the end of nmap", || kept.state() != Ok(State::Running));
+    let events = kept.page(0, 500).unwrap();
+    assert_eq!(kept.state(), Ok(State::Succeeded), "{events:?}");
+    let records = desk.ask(&["records", "nmap", id]).unwrap();
+    assert_eq!(
+        (&records["total"], &records["records"][0]["port"]),
+        (&1.into(), &port.into())
+    );
+    assert_eq!(records["records"][0]["ip"], "127.0.0.1");
+    // What nmap itself says it scanned: two addresses, neither of them an excluded one.
+    let text = |e: &Value| e["text"].as_str().unwrap_or_default().to_string();
+    let output: String = events.events.iter().map(text).collect();
+    assert!(output.contains("total=\"2\""), "{output}");
+    assert!(output.contains("numservices=\"2\""), "{output}");
+    assert!(
+        !output.contains("127.0.0.2") && !output.contains("127.0.0.3"),
+        "{output}"
+    );
 }
