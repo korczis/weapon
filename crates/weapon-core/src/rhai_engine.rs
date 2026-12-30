@@ -825,10 +825,7 @@ mod tests {
             r#"loop { sleep(0.01); invoke("echo") }"#,
         ] {
             let why = ends(long, script);
-            assert!(
-                why.contains("1 seconds (script.seconds)"),
-                "{script}: {why}"
-            );
+            assert!(why.contains("1 seconds (script.seconds)"), "{why}");
         }
         let why = ends("operations = 1000", "try { loop {} } catch { 1 }");
         assert!(why.contains("1000 steps (script.operations)"), "{why}");

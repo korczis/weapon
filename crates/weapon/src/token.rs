@@ -24,6 +24,16 @@ pub fn same(shown: &str, kept: &str) -> bool {
     !kept.is_empty() && shown.len() == kept.len() && differ == 0
 }
 
+/// That a caller showed the local token. Only the comparison makes one, so what asks for it cannot
+/// be reached by a caller that did not.
+pub struct Known(());
+
+impl Known {
+    pub fn by(shown: &str, kept: &str) -> Option<Self> {
+        same(shown, kept).then_some(Self(()))
+    }
+}
+
 /// The file of the token, beside the audit log.
 fn file(cfg: &Config) -> PathBuf {
     cfg.audit_log.with_file_name("local-token")
