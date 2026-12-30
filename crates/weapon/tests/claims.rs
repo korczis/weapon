@@ -93,7 +93,12 @@ fn theorems() -> BTreeMap<String, usize> {
         let count = axioms.split(", ").filter(|a| *a != "none").count();
         (name.rsplit('.').next().unwrap().to_string(), count)
     };
-    read("lean/theorems.txt").lines().map(row).collect()
+    // What a theorem states stands below its name, moved in.
+    let text = read("lean/theorems.txt");
+    text.lines()
+        .filter(|l| !l.starts_with(' '))
+        .map(row)
+        .collect()
 }
 
 fn facts() -> Value {
