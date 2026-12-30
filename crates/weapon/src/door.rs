@@ -3,7 +3,8 @@
 //! The server listens on loopback, and a page open in the operator's browser reaches loopback
 //! too. The page's origin is therefore judged before any route runs: only the server's own page
 //! is let in, and on `/live` also the origins in `live_origins`. A client that is no browser
-//! sends no `Origin` and passes this rule. `lean/Weapon/Live.lean` proves it on a model.
+//! sends no `Origin` and passes this rule. So does a browser with a plain GET, such as for a picture
+//! on a foreign page: a GET only reads, and the browser keeps the answer from the page. `lean/Weapon/Live.lean` proves it on a model.
 //!
 //! Then every request that is more than a read shows the server's local token (`token.rs`), so
 //! another program or user of this machine cannot drive the server. `/live` opens with a GET;
@@ -106,6 +107,23 @@ fn bearer(headers: &HeaderMap) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// lean/Check.lean puts the same cases to the model.
+    #[test]
+    fn the_door_answers_as_its_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["door"].as_array().unwrap() {
+            let (origin, host) = (case["in"]["origin"].as_str(), case["in"]["host"].as_str());
+            let (host, listed) = (host.unwrap(), case["in"]["listed"].as_array().unwrap());
+            let listed: Vec<_> = listed.iter().map(|o| o.as_str().unwrap().into()).collect();
+            // What the model is told of the host and the page is what they are.
+            assert_eq!(case["in"]["loopback"], loopback(host), "{case}");
+            let own = origin == Some(&format!("http://{host}"));
+            assert_eq!(case["in"]["own"], own, "{case}");
+            assert_eq!(case["out"], welcome(origin, host, &listed), "{case}");
+        }
+    }
 
     #[test]
     fn only_its_own_page_and_listed_origins_are_welcome() {

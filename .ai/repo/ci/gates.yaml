@@ -30,8 +30,8 @@ gates:
     summary: the benchmarks compile and run
   - id: lean
     job: lean
-    runs: cd lean && lake build
-    summary: the Lean proofs build
+    runs: bash scripts/lean.sh && bash scripts/lean-refusals.sh
+    summary: the Lean proofs build and rest on Lean's own axioms, the models answer the shared cases, and a gap is refused
   - id: experiments
     job: experiments
     runs: bash scripts/experiments.sh

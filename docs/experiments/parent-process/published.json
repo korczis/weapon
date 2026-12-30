@@ -1,0 +1,19 @@
+{
+  "starts": 20,
+  "conditions": 15,
+  "through_weapon": 5,
+  "ordinary": 10,
+  "listed": {
+    "weapon": 5,
+    "ordinary": 5
+  },
+  "no_terminal": {
+    "weapon": 3,
+    "ordinary": 4
+  },
+  "both": {
+    "weapon": 3,
+    "ordinary": 2
+  },
+  "table": ["zsh yes", "bash yes", "zsh no", "make yes", "make no", "sh yes", "sh no", "node yes", "sh yes", "node no", "weapon yes", "weapon yes", "weapon no", "weapon no", "weapon no"]
+}

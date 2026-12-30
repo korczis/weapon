@@ -32,11 +32,7 @@ const REQUESTS = [
   ['scan, incomplete', 'weapon_scan', { remote: 'r', action: {}, plan: true }],
 ];
 
-/** Published: lines per request, requests refused with a writable log and with an unwritable one. */
-const LINES = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0];
-const REFUSED = [5, 9, 11, 12, 13, 14];
-const REFUSED_DEAF = [3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14];
-const CHAIN = [[3, 'match'], [3, 'differ'], [3, 'match'], ['nowhere', 'differ'], ['nowhere', 'differ']];
+const PUBLISHED = JSON.parse(readFileSync(new URL('published.json', import.meta.url), 'utf8'));
 const refused = (rows) => rows.flatMap((r, i) => (r.error ? [i] : []));
 
 const lines = (file) => {
@@ -86,12 +82,15 @@ try {
   console.log('Log can be written');
   const written = await session(log);
   console.table(written);
-  deepStrictEqual(written.map((r) => r.lines), LINES);
-  deepStrictEqual(refused(written), REFUSED);
+  deepStrictEqual(written.map((r) => r.lines), PUBLISHED.lines);
+  deepStrictEqual(refused(written), PUBLISHED.refused);
+  const leave = written.filter((r) => r.lines > 0).length;
+  deepStrictEqual([written.length, leave, written.length - leave],
+    [PUBLISHED.requests, PUBLISHED.leave_a_line, PUBLISHED.leave_none]);
   console.log('Log cannot be written (its path is a directory)');
   const deaf = await session(join(dir, 'ws'));
   console.table(deaf);
-  deepStrictEqual(refused(deaf), REFUSED_DEAF);
+  deepStrictEqual(refused(deaf), PUBLISHED.refused_without_a_log);
 
   const links = chain(lines(log));
   const end = links.at(-1).hash;
@@ -109,7 +108,7 @@ try {
     'last hash and count kept elsewhere': l.length === links.length && l.at(-1).hash === end ? 'match' : 'differ',
   }));
   console.table(told);
-  deepStrictEqual(told.map((r) => Object.values(r).slice(1)), CHAIN);
+  deepStrictEqual(told.map((r) => Object.values(r).slice(1)), PUBLISHED.chain);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

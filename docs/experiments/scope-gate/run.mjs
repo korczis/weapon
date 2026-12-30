@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../..');
@@ -43,10 +44,7 @@ const FAULTS = [
   ['offline mode, plan ports and rate', 'plan ports dropped', G, '!inside(&merged(ports(&plan.ports)?), &self.ports)', 'false'],
   ['offline mode, plan ports and rate', 'plan rate dropped', G, 'plan.rate > 0.0 && plan.rate <= self.action.rate as f64', 'true'],
 ];
-const PUBLISHED = {
-  comparison: 'requests=54000 denied=24208 granted=29792 plans=6703200 accepted=187904 disagreements=0',
-  faults: 'faults=25 unit=22 exhaustive=12 both_missed=1',
-};
+const PUBLISHED = JSON.parse(readFileSync(new URL('published.json', import.meta.url), 'utf8'));
 
 const MANIFEST = `[package]
 name = "gate"
@@ -123,11 +121,12 @@ try {
     console.log(`${r.part} | ${r.name} | unit ${word(r.unit)} | exhaustive ${word(r.exhaustive)}`);
   }
   const count = (test) => results.filter(test).length;
-  const faults = `faults=${results.length} unit=${count((r) => r.unit)} exhaustive=${count((r) => r.exhaustive)} `
-    + `both_missed=${count((r) => !r.unit && !r.exhaustive)}`;
-  console.log(faults);
+  const told = Object.fromEntries([...comparison.matchAll(/(\w+)=(\d+)/g)].map(([, name, n]) => [name, Number(n)]));
+  Object.assign(told, { decisions: told.requests + told.plans, faults: results.length, unit: count((r) => r.unit),
+    exhaustive: count((r) => r.exhaustive), both_missed: count((r) => !r.unit && !r.exhaustive) });
+  console.log(JSON.stringify(told));
 
-  const same = comparison === PUBLISHED.comparison && faults === PUBLISHED.faults;
+  const same = isDeepStrictEqual(told, PUBLISHED);
   console.log(same ? 'equal to the published result' : 'DIFFERS from the published result');
   process.exitCode = same ? 0 : 1;
 } finally {

@@ -26,9 +26,10 @@ coverage:
 bench:
     cargo bench -p weapon-core
 
-# Build the Lean4 proofs.
+# Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:
-    cd lean && lake build
+    bash scripts/lean.sh
+    bash scripts/lean-refusals.sh
 
 # Refuse any Cargo.lock entry outside the public registries.
 lockfile-public:

@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { build } from '../host-inventory/tree.mjs';
 
 if (!process.argv[2]) {
@@ -16,14 +17,13 @@ if (!process.argv[2]) {
 const weapon = resolve(process.argv[2]);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAC = process.platform === 'darwin';
-const PUBLISHED = [
-  'discover: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=15',
-  'serve: entries=38 content=0 size=0 mtime=0 ctime=0 atime=7 records=15 sockets=1 exec=refused',
-  'planted library: entries=40 content=0 size=0 mtime=0 ctime=0 atime=7 ran=no',
-  'planted folder named in the configuration: refused=yes ran=no',
-  "library in the operator's own folder: wrong version=yes ran=yes",
-  'sandbox: discover records=15, serve starts=no',
-];
+const PUBLISHED = JSON.parse(readFileSync(new URL('published.json', import.meta.url), 'utf8'));
+/** A reported line, `name: a=1 b=no`, as a name and its values. */
+const values = (line) => {
+  const [name, rest] = line.split(': ');
+  const told = [...rest.matchAll(/([a-z][a-z ]*)=(\w+)/g)];
+  return [name, Object.fromEntries(told.map(([, key, value]) => [key, /^\d+$/.test(value) ? Number(value) : value]))];
+};
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), 'quiet-reading-')));
 const root = join(temp, 'lab');
@@ -136,7 +136,8 @@ try {
     console.log('sandbox: skipped, it needs sandbox-exec of macOS');
   }
 
-  const same = lines.every((line, i) => line === PUBLISHED[i]);
+  const { sandbox, ...anywhere } = PUBLISHED;
+  const same = isDeepStrictEqual(Object.fromEntries(lines.map(values)), MAC ? PUBLISHED : anywhere);
   console.log(same ? 'equal to the published result' : 'DIFFERS from the published result');
   process.exitCode = same ? 0 : 1;
 } finally {

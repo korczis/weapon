@@ -1,0 +1,313 @@
+//! The gate of `project.a-proof-says-what-it-covers`: a text that states a number, names a theorem
+//! or says which axioms it needs is compared with where that comes from. `docs/claims.toml`
+//! lists the numbers.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use serde_json::{json, Value};
+use weapon_core::reactor::Limits;
+
+fn root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(file: &str) -> String {
+    std::fs::read_to_string(root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
+}
+
+fn names(folder: &str) -> Vec<String> {
+    let entries = std::fs::read_dir(root().join(folder)).expect(folder);
+    let name = |e: std::io::Result<std::fs::DirEntry>| e.unwrap().file_name();
+    entries.map(|e| name(e).into_string().unwrap()).collect()
+}
+
+const EN: [&str; 21] = [
+    "none",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+    "twenty",
+];
+const CS: [&str; 21] = [
+    "žádný",
+    "jeden",
+    "dvě",
+    "tři",
+    "čtyři",
+    "pět",
+    "šest",
+    "sedm",
+    "osm",
+    "devět",
+    "deset",
+    "jedenáct",
+    "dvanáct",
+    "třináct",
+    "čtrnáct",
+    "patnáct",
+    "šestnáct",
+    "sedmnáct",
+    "osmnáct",
+    "devatenáct",
+    "dvacet",
+];
+
+/// `const NAME: type = 10_000;` in a source file.
+fn constant(source: &str, name: &str) -> u64 {
+    let line = source
+        .lines()
+        .find(|l| l.contains(&format!("const {name}:")));
+    let line = line.unwrap_or_else(|| panic!("no constant {name}"));
+    let digits = |c: &char| c.is_ascii_digit();
+    line.split(" = ")
+        .nth(1)
+        .unwrap()
+        .chars()
+        .filter(digits)
+        .collect::<String>()
+        .parse()
+        .unwrap()
+}
+
+/// Every theorem with the axioms it rests on, as `lean/Check.lean` told it.
+fn theorems() -> BTreeMap<String, usize> {
+    let row = |l: &str| {
+        let (name, axioms) = l.split_once(": ").unwrap();
+        let count = axioms.split(", ").filter(|a| *a != "none").count();
+        (name.rsplit('.').next().unwrap().to_string(), count)
+    };
+    read("lean/theorems.txt").lines().map(row).collect()
+}
+
+fn facts() -> Value {
+    let mut all = json!({});
+    for name in names("docs/experiments") {
+        let file = format!("docs/experiments/{name}/published.json");
+        if root().join(&file).exists() {
+            all[&name] =
+                serde_json::from_str(&read(&file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        }
+    }
+    let limits = Limits::default();
+    let burst: usize = (0..=limits.depth).map(|d| limits.calls.pow(d)).sum();
+    all["limits"] = json!({ "depth": limits.depth, "per_minute": limits.per_minute, "burst": burst,
+        "calls": limits.calls, "steps": limits.operations, "seconds": limits.deadline.as_secs() });
+    let findings = read("crates/weapon-core/src/findings.rs");
+    for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES"] {
+        all["findings"][name] = constant(&findings, name).into();
+    }
+    all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
+    let egress = read("lean/Weapon/Egress.lean");
+    let scope = egress
+        .lines()
+        .filter_map(|l| l.strip_prefix("theorem ")?.split(' ').next());
+    let (scope, all_of_them) = (scope.collect::<Vec<_>>(), theorems());
+    let free = scope.iter().filter(|t| all_of_them[**t] == 0).count();
+    let pin = read("lean/lean-toolchain");
+    all["lean"] = json!({ "scope": scope.len(), "scope_no_axiom": free,
+        "version": pin.trim().rsplit(":v").next().unwrap() });
+    let benches = read("crates/weapon-core/benches/discovery.rs");
+    all["bench"] = json!({ "count": benches.matches(".bench_function(").count() });
+    let vectors: Value = serde_json::from_str(&read("tests/lab-vectors.json")).unwrap();
+    let tools = vectors["rpc"].as_array().unwrap().iter();
+    let tools = tools
+        .filter_map(|case| case["out"]["tools"].as_array())
+        .next();
+    all["mcp"] = json!({ "tools": tools.expect("a case that lists the tools").len() });
+    all
+}
+
+/// A fact as a text writes it: 6,703,200 in English, 6 703 200 in Czech.
+fn told(fact: &Value, words: bool, czech: bool) -> String {
+    if words {
+        let at = fact.as_u64().unwrap() as usize;
+        return (if czech { CS } else { EN })[at].to_string();
+    }
+    let plain = fact.as_str().map_or_else(|| fact.to_string(), String::from);
+    if !fact.is_u64() || plain.len() < 4 {
+        return if czech && fact.is_f64() {
+            plain.replace('.', ",")
+        } else {
+            plain
+        };
+    }
+    let mut out = String::new();
+    for (i, digit) in plain.chars().enumerate() {
+        if i > 0 && (plain.len() - i) % 3 == 0 {
+            out.push(if czech { ' ' } else { ',' });
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// The sentence with its facts, and the sources it used.
+fn filled(sentence: &str, facts: &Value, czech: bool, used: &mut BTreeSet<String>) -> String {
+    let mut parts = sentence.split('{');
+    let mut out = parts.next().unwrap().to_string();
+    for part in parts {
+        let (place, rest) = part.split_once('}').expect("a fact ends with }");
+        let (place, words) = place
+            .strip_suffix(":w")
+            .map_or((place, false), |p| (p, true));
+        let fact = facts.pointer(&format!("/{place}"));
+        let fact = fact.unwrap_or_else(|| panic!("there is no fact `{place}`"));
+        used.insert(place.split('/').next().unwrap().to_string());
+        out += &(told(fact, words, czech) + rest);
+    }
+    out
+}
+
+/// One line, small letters, plain spaces: how a sentence is looked for.
+fn plain(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
+/// The sentences a file does not hold.
+fn missing(text: &str, sentences: &[String]) -> Vec<String> {
+    let text = plain(text);
+    sentences
+        .iter()
+        .filter(|s| !text.contains(&plain(s)))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_text_states_the_numbers_the_repository_knows() {
+    let (facts, mut used, mut faults) = (facts(), BTreeSet::new(), Vec::new());
+    let claims: toml::Table = read("docs/claims.toml").parse().expect("TOML");
+    let claims = json!(claims["claim"]);
+    for claim in claims.as_array().unwrap() {
+        let file = claim["file"].as_str().unwrap();
+        let mut list = |key: &str| -> Vec<String> {
+            let all = claim[key].as_array().into_iter().flatten();
+            all.map(|s| filled(s.as_str().unwrap(), &facts, key == "cs", &mut used))
+                .collect()
+        };
+        let (says, en, cs) = (list("says"), list("en"), list("cs"));
+        let both =
+            file.starts_with("site/") == (says.is_empty() && !en.is_empty() && !cs.is_empty());
+        assert!(
+            both,
+            "{file}: a page of the site makes its claims in both languages"
+        );
+        let gone = missing(&read(file), &[says, en, cs].concat());
+        faults.extend(
+            gone.into_iter()
+                .map(|s| format!("{file} does not say: {s}")),
+        );
+    }
+    let unused = facts
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| !used.contains(*k));
+    faults.extend(unused.map(|k| format!("no text is compared with {k}")));
+    assert!(
+        faults.is_empty(),
+        "{} faults:\n{}",
+        faults.len(),
+        faults.join("\n")
+    );
+}
+
+#[test]
+fn a_wrong_number_is_refused() {
+    let facts = json!({ "a": { "many": 6703200, "share": 1.7, "few": 10, "name": "4.36.0" } });
+    let fill = |s: &str, czech| filled(s, &facts, czech, &mut BTreeSet::new());
+    assert_eq!(fill("{a/many} and {a/share}", false), "6,703,200 and 1.7");
+    assert_eq!(fill("{a/many} a {a/share}", true), "6 703 200 a 1,7");
+    assert_eq!(
+        fill("{a/few:w}, {a/few}, {a/name}", false),
+        "ten, 10, 4.36.0"
+    );
+    assert_eq!(fill("{a/few:w}", true), "deset");
+    let said = |text: &str| missing(text, &[fill("{a/few:w} theorems", false)]).len();
+    assert_eq!(
+        (
+            said("All Ten\n  theorems hold"),
+            said("All nine theorems hold")
+        ),
+        (0, 1)
+    );
+    assert_eq!(constant("pub const MOST: usize = 10_000;", "MOST"), 10_000);
+}
+
+/// Rows `| \`theorem\` | … | none |` of a table, whose last cell does not say what Lean says.
+fn wrong_rows(text: &str, theorems: &BTreeMap<String, usize>) -> Vec<String> {
+    let says = [
+        ("none", 0),
+        ("žádné", 0),
+        ("two standard", 2),
+        ("dva standardní", 2),
+    ];
+    let row = |line: &str| {
+        let cells: Vec<&str> = line
+            .trim()
+            .trim_matches('|')
+            .split('|')
+            .map(str::trim)
+            .collect();
+        let name = cells[0].strip_prefix('`')?.strip_suffix('`')?;
+        let count = says.iter().find(|(word, _)| cells.last() == Some(word))?.1;
+        (theorems.get(name) != Some(&count)).then(|| line.to_string())
+    };
+    text.lines().filter_map(row).collect()
+}
+
+#[test]
+fn a_theorem_that_a_text_names_exists_and_rests_on_what_it_says() {
+    let all = theorems();
+    let text = read("site/i18n/use-cases/prove-scope-containment.toml");
+    assert_eq!(wrong_rows(&text, &all), Vec::<String>::new());
+    let known = BTreeMap::from([("real".to_string(), 2)]);
+    assert_eq!(wrong_rows("| `real` | x | two standard |", &known).len(), 0);
+    assert_eq!(
+        wrong_rows("| `real` | x | none |\n| `made_up` | x | none |", &known).len(),
+        2
+    );
+
+    // A name in code marks with an underscore is a theorem, or it stands somewhere in the sources.
+    let folders = ["lean/Weapon", "crates/weapon-core/src", "crates/weapon/src"];
+    let sources = folders
+        .iter()
+        .flat_map(|f| names(f).into_iter().map(move |n| format!("{f}/{n}")));
+    let sources: String = sources.map(|f| read(&f)).collect();
+    let mut gone = Vec::new();
+    for file in [
+        "PAPER.md",
+        "site/i18n/topics/bounded-automation.toml",
+        "site/i18n/topics/proofs-and-measurements.toml",
+        "site/i18n/use-cases/prove-scope-containment.toml",
+    ] {
+        let text = read(file);
+        let named = text.split('`').skip(1).step_by(2);
+        let word = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+        let named = named.filter(|n| n.contains('_') && n.chars().all(word));
+        gone.extend(
+            named
+                .filter(|n| !sources.contains(*n))
+                .map(|n| format!("{file}: `{n}`")),
+        );
+    }
+    assert_eq!(gone, Vec::<String>::new(), "nothing has these names");
+}

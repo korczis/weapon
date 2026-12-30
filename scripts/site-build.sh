@@ -17,6 +17,8 @@ cargo run -q -p weapon -- --config site/weapon.site.toml --root . openapi > "$OP
 cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI"
 
 node scripts/editor-build.mjs ${CI:+--check}
+node scripts/cards.mjs --check
+node --test tests/cards.test.mjs
 rm -rf "$ASSETS/files"
 mkdir -p "$ASSETS/files"
 cp node_modules/@fontsource/ibm-plex-{sans-condensed,sans,mono}/files/ibm-plex-*-latin{,-ext}-{400,600,700}-normal.woff2 "$ASSETS/files/"
