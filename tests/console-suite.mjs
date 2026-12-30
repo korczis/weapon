@@ -664,6 +664,9 @@ async function compares(r, l, { scan, server }) {
   await told({ groups: [{ hosts, shared: [{ banner: { ...one.banner, service: 'x\u202Ey\u0007' } }] }] });
   await act('compare').click();
   const label = await (await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes('[role=\'surface\']').map((node) => node.data('label'))[0])).jsonValue();
+  // On a plain screen the drawing is made finer than the screen: at 1 the labels lose their strokes.
+  const fine = await page.evaluate(() => [...document.querySelectorAll('[data-graph] canvas')].map((one) => one.width / one.clientWidth));
+  assert.ok(fine.length && fine.every((times) => times >= 1.99), `the drawing is ${fine} times as fine as the screen`);
   assert.ok(label.startsWith('x\\u{202E}y\\u{7} '), label);
   await straight(page);
   await told({ groups: [], not_grouped: 'why' });
