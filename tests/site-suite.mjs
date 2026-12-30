@@ -1587,7 +1587,7 @@ const LABS = {
     assert.deepEqual(sent, [], 'the lab sends nothing');
     await at('[data-tab=scan]').click();
   },
-  async editor(page) {
+  async editor(page, view, path) {
     await page.locator('#lab').scrollIntoViewIfNeeded();
     await shows(page, 'off');
     await tokens(page);
@@ -1613,6 +1613,16 @@ const LABS = {
     await page.waitForSelector('.editor-full', { state: 'detached' });
     await page.locator('[data-address]').fill('ws://[');
     await page.locator('[data-act=connect]').click();
+    await shows(page, 'off');
+    // A server that never says hello is told once. Only one that has said it is dialled again.
+    await page.routeWebSocket('ws://nobody.invalid/live', (socket) => socket.close());
+    await view.visit(path);
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    await page.locator('[data-address]').fill('ws://nobody.invalid/live');
+    await page.locator('[data-act=connect]').click();
+    const closed = await page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words.connection.closed);
+    await page.locator('[data-said=link][data-kind=error]').filter({ hasText: closed }).waitFor({ timeout: WAIT });
     await shows(page, 'off');
   },
   async recipes(page) {
