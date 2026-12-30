@@ -17,6 +17,7 @@ import * as production from '../scripts/gates/production.mjs';
 import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
 import * as generated from '../scripts/gates/generated.mjs';
+import * as numbers from '../scripts/gates/numbers.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -711,6 +712,43 @@ test('address: the site has one, and a configuration without it is refused', () 
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
   assert.ok(address.SITE.endsWith('/weapon/'));
+});
+
+test('numbers: a number in a text has a claim, a program or a cited work behind it', async () => {
+  const judged = await heard(() => numbers.main([], ROOT));
+  assert.equal(judged.code, 0, judged.said);
+
+  const claims = numbers.claims('# file = "no.md"\n[[claim]]\nfile = "docs/a.md"\nsays = [\n  "takes {a/b} seconds and {a/c:w} pages of 7 files",\n  "ends with {a/d}",\n]\n');
+  const says = claims.get('docs/a.md');
+  assert.equal(says.length, 2);
+  const cases = [
+    ['It takes **10,000** seconds and four\npages of 7 files.', says, ['7 files']],
+    ['It takes [10](test:a/b) seconds and four pages of 7 files. It ends with 22 steps.', says, ['7 files']],
+    ['It takes 10 seconds.', says, ['10 seconds']],
+    ['Of 99.8 % and 10 000 lidí, 10 MiB.\n\n| 41 alerts |\n- 3 pages\n1. The first', [], ['99.8 %', '10 000 lidí', '10 MiB', '41 alerts', '3 pages']],
+    ['In 2026 nothing, 27 December, 1.59.0 with, 4 and 5, `12 files`, [x](a/9 b), port 80.', [], []],
+    ['They saw 31 % of them [@seen]. We saw 32 % of them.', [], ['32 %']],
+    ['<!-- derived:x -->\n5 tools\n<!-- /derived -->\n```sh\n6 tools\n```\n7 tools', [], ['7 tools']],
+  ];
+  for (const [text, held, found] of cases) assert.deepEqual(numbers.loose(text, 'docs/a.md', held), found, text);
+  assert.deepEqual(numbers.loose('rate = 80 # 80 packets\nen = "8 packets\\n9 hosts"\n', 'site/i18n/a.toml'), ['8 packets', '9 hosts']);
+
+  const LIST = 'scripts/gates/numbers-baseline.json';
+  const root = folder({ 'README.md': '3 tools and 4 doors.\n', 'docs/adr/1.md': '9 lives\n', 'docs/claims.toml': '', [LIST]: list(entry('README.md', '3 tools; 4 doors')) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  const asked = (...options) => heard(() => numbers.main(options, root));
+  assert.equal((await asked()).code, 0);
+  assert.match((await asked('--list')).said, /README\.md: 3 tools; 4 doors/);
+  write(root, { 'README.md': '3 tools and 5 doors.\n' });
+  const refused = await asked();
+  assert.equal(refused.code, 1);
+  assert.match(refused.said, /not listed: README\.md: 5 doors[\s\S]*no longer fails[^\n]*4 doors/);
+  write(root, { [LIST]: list(entry('README.md', '3 tools; 5 doors')) });
+  assert.match((await asked()).said, /only shrinks: README\.md: 5 doors/);
+  write(root, { 'README.md': '3 tools.\n', [LIST]: list(entry('README.md', '3 tools')) });
+  assert.equal((await asked()).code, 0);
 });
 
 test('ci model: this repository agrees with itself', async () => {

@@ -1,0 +1,98 @@
+// Every number a published text states has somebody who holds it. A number is written in digits and
+// followed by a unit or a word it counts. It is held when
+//
+//   - a sentence of docs/claims.toml fills it in from its source (crates/weapon/tests/claims.rs),
+//   - it stands in a list that the program writes (scripts/gates/generated.json),
+//   - the same sentence cites the work it is from, `[@key]`, or
+//   - numbers-baseline.json lists it. That list only shrinks, and holds each number once per file.
+//
+// Read are README.md, docs without the decision records, and the texts of the site in both languages.
+// Not found: a number in words, one without a word after it, one in code marks, a year, a date and a
+// version. A number beside a citation is taken for the cited work's own.
+//
+//   node scripts/gates/numbers.mjs [--list]     prints what no source holds, by file
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { entriesBefore, entriesOf, refusals, SEEDS } from './baseline.mjs';
+
+const CLAIMS = 'docs/claims.toml';
+const BASELINE = 'scripts/gates/numbers-baseline.json';
+const READ = ['README.md', 'docs/*.md', 'site/i18n/*.toml'];
+const LEFT = /^docs\/adr\/|^site\/i18n\/references\.toml$/;
+const NUMBER = /(?<![\p{L}\d.,:/#@^_-])(\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+)([.,]\d+)?(?![\d.]*\d)[\s\u00a0-]?(%|\p{L}+)/gu;
+const NO_NOUN = new Set(`and or of to in on at is are was were be by for from with without the a an that than then when where which who it its as if but not only
+  after before over under between because so while here there has have had can may must did does do
+  a i o u v z s k ve ze se ke na do od po za při pro nad pod před přes bez mezi je jsou byl byla bylo byly aby že když kde kdy jen ale nebo než jak tedy protože
+  january february march april may june july august september october november december
+  ledna února března dubna května června července srpna září října listopadu prosince`.split(/\s+/));
+
+/** The claims: each file with the sentences that name facts. */
+export function claims(toml) {
+  const all = new Map();
+  let file;
+  for (const line of toml.split('\n').filter((l) => !l.startsWith('#'))) {
+    const strings = [...line.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([s]) => JSON.parse(s));
+    if (line.startsWith('file = ')) [file] = strings;
+    else if (file) all.set(file, [...(all.get(file) ?? []), ...strings]);
+  }
+  return all;
+}
+
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const plain = (text) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ');
+
+/** The text with each number that a claim fills in taken out, and no other number of its sentence. */
+function unclaimed(text, sentences) {
+  let left = text;
+  for (const sentence of sentences) {
+    const [first, ...rest] = plain(sentence).split(/\{[^}]*\}/).map(literal);
+    const spot = new RegExp(`(${first})${rest.map((after) => `(?:\\d[\\d.,\\u00a0 ]*\\d|\\d|\\p{L}+)(${after})`).join('')}`, 'giu');
+    left = left.replace(spot, (...hit) => hit.slice(1, rest.length + 2).join('§'));
+  }
+  return left;
+}
+
+/** The numbers of a text that nothing holds, each once, as `41 alerts`. */
+export function loose(text, file, sentences = []) {
+  const bare = text
+    .replace(/<!-- ([a-z][\w-]*)(?::[\w-]+)? -->[\s\S]*?<!-- \/\1 -->/g, '\n\n')
+    .replace(/^```[\s\S]*?^```$/gm, '')
+    .replace(/^(?:(?:sources|links|code|id|href|date)\b|\w+ = [\d[]).*$/gm, (line) => (file.endsWith('.toml') ? '' : line))
+    .replace(/\\n/g, '\n')
+    .replace(/\[([^\]]*)\]\(test:[^)]*\)/g, '$1')
+    // A paragraph becomes one line; a row, an item, a heading and a key keep their own.
+    .replace(/\n(?=[^\n|#\-\d\w])|\n(?=[\p{L}\d][^\n=]*$)(?!\d+\. )/gmu, ' ');
+  const read = unclaimed(bare.split('\n').map(plain).join('\n'), sentences).replace(/\]\([^)\s]*\)/g, ']').replace(/`[^`\n]*`/g, '`');
+  const found = new Set();
+  for (const sentence of read.split(/(?<=[.!?])\s+(?=\p{Lu})|\n/u).filter((s) => !s.includes('[@'))) {
+    for (const [, whole, part = '', word] of sentence.matchAll(NUMBER)) {
+      const year = !part && /^(?:19|20)\d\d$/.test(whole);
+      if (!year && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
+    }
+  }
+  return [...found];
+}
+
+/** A baseline lists the numbers of one file in one entry, parted by `; `. */
+const single = (entries) => entries?.flatMap((e) => e.finding.split('; ').map((finding) => ({ ...e, finding }))) ?? null;
+
+export function main(options, root = resolve(import.meta.dirname, '../..')) {
+  const text = (file) => readFileSync(join(root, file), 'utf8');
+  const files = execFileSync('git', ['ls-files', ...READ], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !LEFT.test(f));
+  const held = claims(text(CLAIMS));
+  const all = files.map((file) => [file, loose(text(file), file, held.get(file))]).filter(([, found]) => found.length);
+  if (options.includes('--list')) {
+    for (const [file, found] of all) console.log(`${file}: ${found.join('; ')}`);
+    return 0;
+  }
+  const findings = all.flatMap(([check, found]) => found.map((finding) => ({ check, finding })));
+  const entries = single(entriesOf(text(BASELINE), BASELINE));
+  const refused = refusals({ findings, entries, before: single(entriesBefore(root, BASELINE)), file: BASELINE, seed: SEEDS[BASELINE] });
+  for (const why of refused) console.error(`numbers: refused, ${why}`);
+  console.log(`numbers: ${refused.length ? `FAIL, ${refused.length} refused` : 'OK'}, ${files.length} texts, ${entries.length} tolerated in ${BASELINE}`);
+  return refused.length ? 1 : 0;
+}
+
+if (process.argv[1]?.endsWith('/numbers.mjs')) process.exitCode = main(process.argv.slice(2));

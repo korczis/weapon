@@ -51,6 +51,13 @@ No check finds a number that has no line in `docs/claims.toml`, a second copy of
 a sentence that claims more than its theorem. Between two cases the code may still
 answer otherwise than the model, and a Rust test that takes the cases may compare too little. The reviewer reads the statement of the theorem beside the sentence.
 
+`scripts/gates/numbers.mjs` reads `README.md`, `docs/` without the decision records, and the texts of the
+site in both languages. It refuses a number with a unit or a counted word that no sentence of
+`docs/claims.toml` fills in, no program writes and no citation in its sentence carries.
+`scripts/gates/numbers-baseline.json` lists those from before the gate and only shrinks. It does not find a
+number in words, one in code marks, a year, a date, a version, and a wrong number beside a citation or one
+that repeats a listed number of the same file.
+
 # Verification
 
 ```sh
@@ -61,7 +68,7 @@ just experiments
 
 ```json
 {
-  "gates": ["lean", "proofs", "coverage", "experiments", "bench"],
+  "gates": ["lean", "proofs", "numbers", "coverage", "experiments", "bench"],
   "tests": [
     "scripts/lean-refusals.sh",
     "crates/weapon-core/tests/proof_cases.rs",
