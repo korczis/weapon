@@ -69,8 +69,12 @@ responsibility.
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
 (`Live`), the cap on a correlation's score (`Correlation`) and the difference of two scans
-(`Findings`). The proofs are about the models; tests
-tie them to the code.
+(`Findings`). The proofs are about the models. The
+cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are put to the models of `Basic`,
+`Correlation`, `Guard` and `Live` and to their Rust code, so a constant or a comparison that changes on
+one side fails. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md) runs the Rust
+code against plain sets of addresses. `Findings` has unit tests of the same facts, and nobody but a reader
+compares its model.
 
 ## Not built
 

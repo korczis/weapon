@@ -32,12 +32,12 @@ formula = "kept(now) = { t ∈ recent : now < t + window },     admit ⇔ |kept(
 en = '''
 Each handler remembers when it ran within the last minute and refuses once the count reaches its limit, 60 by default; a script may ask for less, never for more. This is a sliding window. A counter that is reset every full minute would let two full bursts meet at the boundary; here any minute contains at most the limit.
 
-The theorem `step_bounded` states it as an invariant: if the memory is within the limit before an event, it is within the limit after it, whatever the event. In the lab, shorten the interval between events and see the pattern of a burst followed by silence.
+What counts is when a handler runs, not when its event arrived: a handler may work for minutes, and what it emits runs after it. The theorem `firings_bounded` states the bound: at times that only go forward, no window holds more firings than the limit, wherever it ends. It needs a second theorem, `nothing_forgotten`, that no firing still inside the window has left the memory. In the lab, shorten the interval between events and see the pattern of a burst followed by silence.
 '''
 cs = '''
 Každá obsluha si pamatuje, kdy během poslední minuty běžela, a jakmile počet dosáhne jejího limitu, ve výchozím stavu 60, odmítá. Skript si může říct o méně, nikdy o více. Jde o klouzavé okno. Počítadlo nulované každou celou minutu by na hranici dovolilo dvě plné dávky za sebou, tady žádná minuta neobsahuje víc než limit.
 
-Věta `step_bounded` to vyjadřuje jako invariant: je-li paměť v mezích před událostí, je v mezích i po ní, ať je událost jakákoli. Zkraťte v laboratoři rozestup událostí a uvidíte dávku, po které následuje ticho.
+Rozhoduje, kdy obsluha běží, ne kdy přišla její událost: obsluha může pracovat i minuty a to, co vyvolá, běží až po ní. Mez vyjadřuje věta `firings_bounded`: v časech, které jdou jen dopředu, není v žádném okně víc spuštění než limit, ať končí kdekoli. Opírá se o druhou větu, `nothing_forgotten`, podle níž z paměti nezmizelo žádné spuštění, které je ještě v okně. Zkraťte v laboratoři rozestup událostí a uvidíte dávku, po které následuje ticho.
 '''
 [[sections]]
 id = "work"
@@ -58,8 +58,8 @@ id = "proof"
 title = { en = "What the proof covers", cs = "Co důkaz pokrývá" }
 [sections.text]
 en = '''
-The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events. It does not model the [memory of keys](topic:event-reactions), the clock or the script engine; those are covered by tests. The model is written by hand after the Rust code, so its worth depends on the two staying alike. [Proven and measured](topic:proofs-and-measurements) explains this gap.
+The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events. Of the clock it assumes only that it does not go back. It does not model the [memory of keys](topic:event-reactions) or the script engine; those are covered by tests. The model is written by hand after the Rust code. The [same cases](src:tests/proof-cases.json) are put to both, which catches a changed number and proves nothing about the rest. [Proven and measured](topic:proofs-and-measurements) explains this gap.
 '''
 cs = '''
-[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí. Nemodeluje [paměť klíčů](topic:event-reactions), hodiny ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu, takže jeho cena závisí na tom, že si oba zůstanou podobné. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
+[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí. O hodinách předpokládá jen to, že nejdou zpátky. Nemodeluje [paměť klíčů](topic:event-reactions) ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu. Oběma se zadávají [stejné případy](src:tests/proof-cases.json), což odhalí změněné číslo a o zbytku nedokazuje nic. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
 '''

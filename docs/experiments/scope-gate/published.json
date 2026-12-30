@@ -1,0 +1,13 @@
+{
+  "requests": 54000,
+  "denied": 24208,
+  "granted": 29792,
+  "plans": 6703200,
+  "accepted": 187904,
+  "disagreements": 0,
+  "decisions": 6757200,
+  "faults": 25,
+  "unit": 22,
+  "exhaustive": 12,
+  "both_missed": 1
+}

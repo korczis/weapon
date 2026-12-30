@@ -1,0 +1,18 @@
+{
+  "labs": 20,
+  "distinct": {
+    "files": [1, 1],
+    "catalog": [20, 1],
+    "log": [20, 1],
+    "output": [1, 1]
+  },
+  "result": 1,
+  "lines_differ": 18,
+  "lines": 126,
+  "seeds": {
+    "script added": "differs, differs, differs",
+    "same name found earlier": "differs, equal, differs",
+    "recipe renamed": "differs, differs, differs",
+    "recipe body edited": "equal, equal, differs"
+  }
+}

@@ -476,7 +476,7 @@ difference between a promise and an architecture.
 
 *Implementation status (honest, per §8.6).* Four controls are proven on a model in
 Lean: the exec gate, the scan scope with the comparison of the scanner's plan, the bounds on
-reactions, and the rule that refuses foreign web pages (`lean/Weapon/Live.lean`). The scan scope
+reactions, and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
 server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a

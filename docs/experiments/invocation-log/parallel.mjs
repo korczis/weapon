@@ -13,11 +13,8 @@ if (!process.argv[2]) throw new Error('usage: node parallel.mjs <weapon binary>'
 const weapon = resolve(process.argv[2]);
 const RUNS = 10;
 const CALLS = 200;
-/** Published for a build from before the fix, three repetitions added up. Shown, never compared. */
-const BEFORE = [
-  { clients: 1, calls: 6000, shared: 0 }, { clients: 4, calls: 6000, shared: 67 },
-  { clients: 8, calls: 6000, shared: 266 }, { clients: 16, calls: 6000, shared: 564 },
-];
+/** `before_the_fix` is an older build, three repetitions added up. It is shown, never compared. */
+const PUBLISHED = JSON.parse(readFileSync(new URL('published.json', import.meta.url), 'utf8'));
 const dir = mkdtempSync(join(tmpdir(), 'parallel-log-'));
 const log = join(dir, 'audit.jsonl');
 
@@ -86,7 +83,8 @@ try {
   }
   console.table(table);
   console.log('Published for the build from before the fix');
-  console.table(BEFORE);
+  console.table(PUBLISHED.before_the_fix);
+  strictEqual(RUNS * CALLS, PUBLISHED.calls);
   for (const row of table) {
     strictEqual(row.records, row.calls, `records at ${row.clients} clients`);
     strictEqual(row.shared, 0, `records sharing a line at ${row.clients} clients`);

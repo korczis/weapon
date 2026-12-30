@@ -1,0 +1,38 @@
+{
+  "requests": 15,
+  "leave_a_line": 9,
+  "leave_none": 6,
+  "lines": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
+  "refused": [5, 9, 11, 12, 13, 14],
+  "refused_without_a_log": [3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
+  "chain": [
+    [3, "match"],
+    [3, "differ"],
+    [3, "match"],
+    ["nowhere", "differ"],
+    ["nowhere", "differ"]
+  ],
+  "calls": 2000,
+  "before_the_fix": [
+    {
+      "clients": 1,
+      "calls": 6000,
+      "shared": 0
+    },
+    {
+      "clients": 4,
+      "calls": 6000,
+      "shared": 67
+    },
+    {
+      "clients": 8,
+      "calls": 6000,
+      "shared": 266
+    },
+    {
+      "clients": 16,
+      "calls": 6000,
+      "shared": 564
+    }
+  ]
+}

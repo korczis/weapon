@@ -51,11 +51,7 @@ fn data(
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let openapi: serde_json::Value =
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
-    let mut words = model::load(&read(&site.join("i18n/site.toml"))?)?;
-    let proofs = theorems(&site.join("../lean/Weapon"))?;
-    for lang in &mut words.by_lang {
-        lang["proofs"] = proofs.into();
-    }
+    let words = model::load(&read(&site.join("i18n/site.toml"))?)?;
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
     let references = read(&site.join("i18n/references.toml"))?;
     let topic_texts = texts(&site.join("i18n/topics"))?;
@@ -89,16 +85,6 @@ fn data(
         told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
-}
-
-/// How many theorems the Lean files of a folder state.
-fn theorems(dir: &Path) -> Result<usize, String> {
-    let mut found = 0;
-    for entry in told(dir, fs::read_dir(dir))?.flatten() {
-        let text = read(&entry.path())?;
-        found += text.lines().filter(|l| l.starts_with("theorem ")).count();
-    }
-    Ok(found)
 }
 
 /// The TOML files of an optional folder, or nothing when the folder is not there: use cases,
