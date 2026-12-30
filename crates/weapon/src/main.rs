@@ -241,11 +241,11 @@ fn arsenal(
         let kept = weapon_flow::keep(guard, &audit, &store, &request, turn(Turn::first)?);
         return kept.map_err(anyhow::Error::msg);
     }
-    // Without an engagement the guard says what is missing.
-    let turn = match cfg.engagement.is_file() {
-        true => turn(Turn::first)?,
-        false => None,
-    };
+    if sends && !cfg.engagement.is_file() {
+        // Judging says what is missing, where a turn could only say that there is no file.
+        judge().map_err(anyhow::Error::msg)?;
+    }
+    let turn = turn(Turn::first)?;
     let exit = weapon_flow::follow(guard, &audit, caller, turn).map_err(anyhow::Error::msg)?;
     std::process::exit(exit)
 }

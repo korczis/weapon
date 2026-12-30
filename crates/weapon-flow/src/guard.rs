@@ -32,7 +32,7 @@ const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 
 /// Run what was cleared and print what happens. The end is in the log before this returns the
 /// exit code. Must be called inside a tokio runtime with threads, and with the wire of
-/// [`crate::follow`] as its input. The turn of an active program is held until this returns, so until
+/// [`crate::follow`] as its input. The turn of an active program is held until
 /// the program is killed.
 pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
@@ -45,6 +45,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let early = started.err().as_ref().map(ToString::to_string);
     let (why, rest) = wait(&run, &inbox, gate, early);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
+    // The next run need not wait until somebody has read what is left of the output.
+    drop(turn);
     over.store(true, Ordering::SeqCst);
     let end = match (why, trouble) {
         (None, None) => BoxEvent::Exited { code },
@@ -59,7 +61,6 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     settle(&inbox, rest);
-    drop(turn);
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
         _ => 1,

@@ -186,17 +186,19 @@ enum Rest {
     Slow,
 }
 
-/// Wait until all output is passed on.
-fn settle(inbox: &Receiver<Word>, mut rest: Rest) {
+/// Wait until all output is passed on. False when it was given up before.
+fn settle(inbox: &Receiver<Word>, mut rest: Rest) -> bool {
     while rest != Rest::Done {
         let word = match rest {
             Rest::Hurry => inbox.recv_timeout(LAST_WORDS).ok(),
             _ => inbox.recv().ok(),
         };
         rest = match word {
-            Some(Word::Told) | None => Rest::Done,
+            Some(Word::Told) => Rest::Done,
             Some(Word::Stop(_)) => Rest::Hurry,
-            _ => rest,
+            Some(_) => rest,
+            None => return false,
         };
     }
+    true
 }

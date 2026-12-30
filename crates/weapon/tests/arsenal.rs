@@ -206,6 +206,9 @@ fn a_stalled_reader_costs_no_time_and_little_memory() {
     }
     dies(&pid);
     assert!(desk.end().to_string().contains("time is over"));
+    // The next run need not wait for that reader.
+    let engagement = desk.0.join("engagement.toml");
+    until("the turn", || Turn::first(&engagement).is_ok());
     // The reader comes back long after the end, and still gets all of it.
     std::thread::sleep(Duration::from_secs(2));
     let out = BufReader::new(weapon.stdout.take().unwrap());
@@ -793,4 +796,13 @@ fn many_jobs_of_many_engagements_end_as_they_should() {
             });
         }
     });
+}
+
+#[test]
+fn a_job_with_more_events_than_it_may_keep_has_failed() {
+    let desk = Desk::new("joblarge", r"head -c 80000000 /dev/zero | tr '\0' a");
+    let job = desk.job(60).unwrap();
+    assert_eq!(over(&job), State::Failed);
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(end.contains("too many events"), "{end}");
 }

@@ -58,11 +58,13 @@ pub(crate) struct Went {
     /// What the guard said on its error output.
     pub said: Vec<u8>,
     pub code: i32,
+    /// Why a part of the output did not reach the sink, whatever the end says.
+    pub cut: Option<String>,
 }
 
 /// Run the guard and pass on what it tells, until it ends. The exit code of the run is given
 /// back. Must be called inside a tokio runtime with threads. The turn of an active program is held
-/// until this returns.
+/// until its guard has killed it, or this process has.
 ///
 /// The output and the words of the guard come on two ways. A reader can hold up the first; the
 /// second says which process group to kill, that it is killed and that the end is logged.
@@ -80,7 +82,7 @@ pub(crate) fn watch(
     mut guard: Command,
     audit: &Audit,
     caller: &str,
-    turn: Option<Turn>,
+    mut turn: Option<Turn>,
     mut sink: impl Sink,
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
@@ -125,14 +127,19 @@ pub(crate) fn watch(
         }
     };
     apart(look).map_err(failed)?;
+    let (failed_with, cut) = channel();
     let print = move || {
         let done = out.map_or(Ok(()), |out| copy(out, &mut sink));
         let done = done.and_then(|()| {
             let (said, end) = end.recv().unwrap_or_default();
             sink.last(&said, &end)
         });
-        // Nobody reads any more.
-        let gone = done.err().map(|e| Word::Stop(e.to_string()));
+        // Nobody reads any more, or there is no room.
+        let gone = done.err().map(|e| e.to_string());
+        let _ = gone
+            .iter()
+            .try_for_each(|why| failed_with.send(why.clone()));
+        let gone = gone.map(Word::Stop);
         for word in gone.into_iter().chain([Word::Told]) {
             let _ = to.send(word);
         }
@@ -156,7 +163,10 @@ pub(crate) fn watch(
                 group = program;
                 let _ = (&wire).write_all(b"\n");
             }
-            Ok(Word::Killed) => killed = true,
+            Ok(Word::Killed) => {
+                killed = true;
+                turn = None;
+            }
             Ok(Word::End(told)) => end = Some(told),
             // Before the end is printed only when nobody reads.
             Ok(Word::Told) => rest = Rest::Done,
@@ -181,13 +191,20 @@ pub(crate) fn watch(
     let line = end.as_ref().map(|end| line(&end.to_string()));
     let said = said.join().unwrap_or_default();
     let _ = last.send((said.clone(), line.unwrap_or_default()));
-    settle(&inbox, rest);
+    drop(turn);
+    let whole = settle(&inbox, rest);
+    let given_up = || (!whole).then(|| "not all of the output was read".into());
+    let cut = cut.try_recv().ok().or_else(given_up);
     // A run without an end was refused, and its guard says so with its own code.
     let code = end.as_ref();
     let code = code.map_or(status.code().map(i64::from), |end| end["code"].as_i64());
     let code = code.unwrap_or(1) as i32;
-    drop(turn);
-    Ok(Went { end, said, code })
+    Ok(Went {
+        end,
+        said,
+        code,
+        cut,
+    })
 }
 
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
@@ -232,6 +249,39 @@ fn copy(mut from: BufReader<ChildStdout>, sink: &mut impl Sink) -> io::Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Takes so many events and has no room for the next.
+    struct Room(usize);
+
+    impl Sink for Room {
+        fn event(&mut self, _: &[u8]) -> io::Result<()> {
+            self.0 = self.0.checked_sub(1).ok_or(io::Error::other("no room"))?;
+            Ok(())
+        }
+
+        fn last(&mut self, _: &[u8], _: &str) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A shell in the place of the guard. Its input is the wire.
+    async fn went(script: &str, room: usize) -> Went {
+        let mut guard = Command::new("/bin/sh");
+        guard.args(["-c", script]);
+        let audit = Audit::new("/nowhere/audit");
+        watch(guard, &audit, "test", None, Room(room), || false).unwrap()
+    }
+
+    #[tokio::test]
+    async fn output_that_was_cut_is_told_whatever_the_end_says() {
+        let good = r#"echo 1; echo 2; echo 3; echo killed >&0; echo 'end {"event":"exited","code":0}' >&0"#;
+        let all = went(good, 3).await;
+        assert_eq!((all.code, all.cut), (0, None));
+        for room in [0, 2] {
+            let some = went(good, room).await;
+            assert_eq!(some.cut.as_deref(), Some("no room"));
+        }
+    }
 
     #[tokio::test]
     async fn a_guard_that_does_not_start_is_told() {

@@ -12,7 +12,7 @@ use rustix::process::setsid;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 
-use crate::front::{watch, Sink};
+use crate::front::{watch, Sink, Went};
 use crate::store::{Request, Store};
 use crate::turn::Turn;
 use crate::{apart, line};
@@ -54,8 +54,11 @@ pub fn keep(
     setsid().map_err(|e| format!("no session for the job: {e}"))?;
     let kept = store.create(request)?;
     let job = &kept.job;
+    let to = job.events().inspect_err(|why| {
+        // Nobody has the id yet, and the one who asked is told.
+        let _ = job.finish(&failed(why));
+    })?;
     let answered = answer(&json!({ "job": job.id }));
-    let to = job.events()?;
     let asked = job.clone();
     let sink = Events { to, left: LARGEST };
     let went = answered.map_err(|e| format!("nobody waits for the job: {e}"));
@@ -63,15 +66,23 @@ pub fn keep(
         let stop = move || asked.asked_to_stop();
         watch(guard, audit, &request.caller, turn, sink, stop)
     });
-    let end = match went {
-        Ok(went) => went.end.unwrap_or_else(|| {
-            let said = String::from_utf8_lossy(&went.said);
-            json!({ "event": "failed", "why": said.trim() })
-        }),
-        Err(why) => json!({ "event": "failed", "why": why }),
-    };
     // The end of the program is in the log already. Without room for it here the job counts as lost.
-    job.finish(&end)
+    job.finish(&end(went))
+}
+
+fn failed(why: &str) -> Value {
+    json!({ "event": "failed", "why": why })
+}
+
+/// The end of a job. One whose events are not all there has failed, whatever the program said:
+/// for a scan, what is missing would read as nothing found.
+fn end(went: Result<Went, String>) -> Value {
+    match went {
+        Err(why) => failed(&why),
+        Ok(Went { cut: Some(why), .. }) => failed(&format!("events are missing: {why}")),
+        Ok(Went { end: Some(end), .. }) => end,
+        Ok(Went { said, .. }) => failed(String::from_utf8_lossy(&said).trim()),
+    }
 }
 
 /// Say one line and close the output.
@@ -86,7 +97,7 @@ fn answer(told: &Value) -> io::Result<()> {
 }
 
 /// Start the keeper of a job and wait until the job is made. The answer is its id, or why it was
-/// refused.
+/// refused. Blocks until the run is judged.
 pub fn ask(mut keeper: Command) -> Result<String, String> {
     let failed = |e: io::Error| format!("the keeper of the job: {e}");
     keeper.stdin(Stdio::null());
@@ -97,14 +108,21 @@ pub fn ask(mut keeper: Command) -> Result<String, String> {
     let read = out.map_or(Ok(0), |mut out| out.read_line(&mut told));
     let job = serde_json::from_str::<Value>(&told).unwrap_or_default();
     if let (Ok(_), Some(id)) = (&read, job["job"].as_str()) {
-        // Somebody has to notice its end, or it stays as a zombie of a server that lives on.
-        apart(move || drop(child.wait())).map_err(failed)?;
+        // Somebody has to notice its end, or it stays as a zombie of a server that lives on. The job
+        // runs either way, so the answer is its id.
+        let _ = apart(move || drop(child.wait()));
         return Ok(id.into());
     }
     let out = child.wait_with_output().map_err(failed)?;
     let why = String::from_utf8_lossy(&out.stderr);
     let why = why.trim();
-    Err(why.strip_prefix("Error: ").unwrap_or(why).into())
+    Err(match why.strip_prefix("Error: ").unwrap_or(why) {
+        "" => format!(
+            "the keeper of the job ended before it answered: {}",
+            out.status
+        ),
+        why => why.into(),
+    })
 }
 
 #[cfg(test)]
@@ -158,5 +176,30 @@ mod tests {
         let mut keeper = Command::new("/bin/sh");
         keeper.args(["-c", "echo 'Error: not today' >&2; exit 1"]);
         assert_eq!(ask(keeper).unwrap_err(), "not today");
+        let mut keeper = Command::new("/bin/sh");
+        keeper.args(["-c", "exit 7"]);
+        let why = ask(keeper).unwrap_err();
+        assert!(
+            why.contains("before it answered") && why.contains('7'),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn a_job_with_missing_events_has_failed() {
+        let good = json!({ "event": "exited", "code": 0 });
+        let went = |end: Option<&Value>, cut: Option<&str>| {
+            Ok(Went {
+                end: end.cloned(),
+                said: b" Error: no\n".into(),
+                code: 0,
+                cut: cut.map(String::from),
+            })
+        };
+        assert_eq!(end(went(Some(&good), None)), good);
+        let cut = end(went(Some(&good), Some("full")));
+        assert_eq!(cut, failed("events are missing: full"));
+        assert_eq!(end(went(None, None)), failed("Error: no"));
+        assert_eq!(end(Err("x".into())), failed("x"));
     }
 }
