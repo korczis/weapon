@@ -608,4 +608,29 @@ mod tests {
             assert_eq!(kept, Invoke::asked(&wrong));
         }
     }
+
+    #[tokio::test]
+    async fn a_script_ends_when_its_caller_hangs_up() {
+        use tokio::io::AsyncWriteExt;
+        let state = test_state();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = axum::serve(listener, router(state.clone()));
+        let server = tokio::spawn(async move { server.await });
+        let body = json!({ "script": crate::app::tests::BUSY }).to_string();
+        let asked = format!(
+            "POST /rhai HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
+             content-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let mut caller = tokio::net::TcpStream::connect(addr).await.unwrap();
+        caller.write_all(asked.as_bytes()).await.unwrap();
+        while !state.cfg.audit_log.exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        drop(caller);
+        let rests = crate::app::tests::rests(&state).await;
+        server.abort();
+        assert!(rests, "the script goes on without its caller");
+    }
 }

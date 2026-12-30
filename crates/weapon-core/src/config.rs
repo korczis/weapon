@@ -4,6 +4,7 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,27 @@ impl Modes {
             ));
         }
         Ok(())
+    }
+}
+
+/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
+/// the bound holds from the script's next step.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScriptLimits {
+    /// The longest a script runs, waiting included.
+    pub seconds: NonZeroU64,
+    /// The most steps it takes, as Rhai counts them.
+    pub operations: NonZeroU64,
+}
+
+impl Default for ScriptLimits {
+    fn default() -> Self {
+        let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        Self {
+            seconds: most(3600),
+            operations: most(100_000_000),
+        }
     }
 }
 
@@ -339,6 +361,8 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The bounds of a script, whoever starts it.
+    pub script: ScriptLimits,
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
@@ -375,6 +399,7 @@ impl Default for Config {
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
@@ -964,6 +989,14 @@ mod tests {
             .may_change("masscan", "halt")
             .unwrap_err()
             .contains("orchestrate"));
+    }
+
+    #[test]
+    fn the_example_states_the_default_bounds_of_a_script() {
+        let text = include_str!("../../../weapon.example.toml");
+        assert!(text.contains("\n[script]\nseconds = "));
+        let cfg: Config = toml::from_str(text).unwrap();
+        assert_eq!(json!(cfg.script), json!(ScriptLimits::default()));
     }
 
     #[test]

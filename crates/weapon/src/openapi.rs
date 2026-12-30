@@ -68,7 +68,7 @@ pub fn document(version: &str) -> Value {
             },
             "/rhai": {
                 "post": {
-                    "summary": "Run a Rhai pipeline (orchestrate mode); its sh() needs the header x-weapon-token",
+                    "summary": "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": {
                         "type": "object",
                         "required": ["script"],

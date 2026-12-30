@@ -2,8 +2,8 @@
 //! surfaces, so the two front-ends stay DRY over one core.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Instant;
 
 use serde_json::{json, Value};
@@ -20,6 +20,24 @@ use weapon_core::{scripts, Config, Registry};
 use crate::door::Knocks;
 use crate::token;
 
+/// The scripts whose callers wait for the answer.
+#[derive(Default)]
+struct Awaited {
+    /// Nobody waits any more, so that a script which starts now ends at once.
+    over: bool,
+    stops: Vec<Weak<AtomicBool>>,
+}
+
+/// Held by the one who waits for a script. When the caller goes, the wait is dropped, and the script
+/// stops.
+struct Wait(Arc<AtomicBool>);
+
+impl Drop for Wait {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<Config>,
@@ -29,6 +47,7 @@ pub struct AppState {
     pub follows: Arc<Semaphore>,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
+    awaited: Arc<Mutex<Awaited>>,
     began: Instant,
 }
 
@@ -42,6 +61,7 @@ impl AppState {
             audit,
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             knocks: Arc::default(),
+            awaited: Arc::default(),
             began: Instant::now(),
         }
     }
@@ -60,6 +80,23 @@ impl AppState {
             Some(0) => self.refuse(asked, caller, json!({}), why),
             Some(n) => self.refuse(asked, caller, json!({ "not_logged_before": n }), why),
             None => why.into(),
+        }
+    }
+
+    fn wait(&self) -> Wait {
+        let mut awaited = self.awaited.lock().unwrap_or_else(PoisonError::into_inner);
+        let stop = Arc::new(AtomicBool::new(awaited.over));
+        awaited.stops.retain(|s| s.strong_count() > 0);
+        awaited.stops.push(Arc::downgrade(&stop));
+        Wait(stop)
+    }
+
+    /// Stop every script that somebody waits for, and each that would still start.
+    pub fn stop_scripts(&self) {
+        let mut awaited = self.awaited.lock().unwrap_or_else(PoisonError::into_inner);
+        awaited.over = true;
+        for stop in awaited.stops.iter().filter_map(Weak::upgrade) {
+            stop.store(true, Ordering::Relaxed);
         }
     }
 
@@ -176,8 +213,10 @@ impl AppState {
             if cap.kind == CapabilityKind::RhaiPipeline {
                 let (cfg, audit, saved) = (self.cfg.clone(), self.audit.clone(), cap.clone());
                 let (reg, caller) = (reg.clone(), caller.to_string());
+                let wait = self.wait();
+                let stop = wait.0.clone();
                 return tokio::task::spawn_blocking(move || {
-                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, &caller)
+                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, &caller, stop)
                 })
                 .await
                 .map_err(message)?
@@ -201,15 +240,17 @@ impl AppState {
         cfg
     }
 
-    /// Run a script to its end. Its `sh()` works only for a caller that knows the exec token.
+    /// Run a script to its end, or until its caller no longer waits for it. Its `sh()` works only for a caller that knows the exec token.
     pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<Said, String> {
         self.may_orchestrate("rhai", caller, json!({}))?;
         let reg = self.registry().await;
         let cfg = self.cfg_for(token);
         let audit = self.audit.clone();
         let caller = caller.to_string();
+        let wait = self.wait();
+        let stop = wait.0.clone();
         tokio::task::spawn_blocking(move || {
-            rhai_engine::run_script(&cfg, reg, audit, &script, &caller)
+            rhai_engine::run_script(&cfg, reg, audit, &script, &caller, stop)
         })
         .await
         .map_err(message)?
@@ -574,4 +615,21 @@ pub(crate) mod tests {
         assert_eq!(last["detail"]["asked"], asked, "{last}");
         last["detail"]["request"].clone()
     }
+
+    /// Whether a log that a script writes to all the time has come to rest.
+    pub(crate) async fn rests(state: &AppState) -> bool {
+        let size = || std::fs::metadata(&state.cfg.audit_log).map_or(0, |m| m.len());
+        let pause = || tokio::time::sleep(std::time::Duration::from_millis(400));
+        for _ in 0..5 {
+            let before = size();
+            pause().await;
+            if before == size() && before > 0 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Writes to the log for ten seconds, unless something ends it.
+    pub(crate) const BUSY: &str = "for i in 0..500 { log(i); sleep(0.02); }";
 }

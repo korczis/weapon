@@ -377,7 +377,8 @@ async fn main() -> anyhow::Result<()> {
                 .filter(|c| c.kind == CapabilityKind::RhaiPipeline)
             {
                 let (saved, reg) = (saved.clone(), Arc::new(reg));
-                let told = rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, "cli")?;
+                let told =
+                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, "cli", Arc::default())?;
                 println!("{}", serde_json::to_string_pretty(&told)?);
                 return Ok(());
             }
