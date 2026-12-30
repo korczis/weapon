@@ -862,6 +862,9 @@ offline = { en = "You can write; nothing runs until a server is connected.", cs 
 ready = { en = "Ready. Capabilities to call: {n}.", cs = "Připraveno. Schopností k volání: {n}." }
 running = { en = "Running…", cs = "Běží…" }
 saved = { en = "saved as {name}, now a capability", cs = "uloženo jako {name}, nově také schopnost" }
+missing = { en = "The editor with colours could not be loaded. This plain box writes, runs and saves as well; it does not colour or complete, and a fault shows only when you run the script.", cs = "Editor se zvýrazňováním se nepodařilo načíst. V tomto obyčejném poli jde také psát, spouštět i ukládat, jen nezvýrazňuje, nedoplňuje a chybu ukáže až po spuštění." }
+bringing = { en = "Loading the editor…", cs = "Načítám editor…" }
+keys_plain = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží." }
 keys = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab." }
 unsaved = { en = "Unsaved text", cs = "Neuložený text" }
 ask = { en = "Your text is not saved. Replace it with {name}?", cs = "Váš text není uložený. Nahradit ho skriptem {name}?" }
@@ -998,6 +1001,8 @@ too_many = { en = "{n} cards would be too many to read in a drawing; the table h
 operations_every = { en = "Every call of the server", cs = "Všechna volání serveru" }
 operations_about = { en = "These {n} operations work with the scanners, servers and libraries in this server's configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Operací pro práci se skenery, servery a knihovnami z konfigurace tohoto serveru: {n}. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
+agent_missing = { en = "The script for WebMCP could not be loaded, so no agent of this browser is offered these operations. Everything else on this page works without it.", cs = "Skript pro WebMCP se nepodařilo načíst, takže se tyto operace žádnému agentovi v prohlížeči nenabízejí. Všechno ostatní na této stránce funguje i bez něj." }
+agent_bringing = { en = "Loading the script for WebMCP…", cs = "Načítám skript pro WebMCP…" }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
 agent_input = { en = "What the agent sends", cs = "Co agent posílá" }
@@ -1118,6 +1123,8 @@ questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSO
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
 note = { en = "This is the console's own script, and its answers were recorded from the real masscan. Nothing leaves your browser: plan the scan, start it, follow it and stop it. It takes 13 seconds and starts over each time. A target or a port outside the engagement, 198.51.100.0/28 or 80,8080, shows a refusal.", cs = "Běží tu skript samotné konzole a odpovědi jsou zaznamenané ze skutečného masscanu. Z prohlížeče se nic neodesílá: sken naplánujte, spusťte, sledujte a zastavte. Trvá 13 sekund a pokaždé začne znovu. Odmítnutí uvidíte, když zadáte cíl nebo porty mimo zakázku: 198.51.100.0/28 nebo 80,8080." }
 cut = { en = "Cut the connection", cs = "Přerušit spojení" }
+missing = { en = "The console could not be loaded.", cs = "Konzoli se nepodařilo načíst." }
+bringing = { en = "Loading the console…", cs = "Načítám konzoli…" }
 cut_about = { en = "Try it while the scan runs: the page dials again and goes on from the last event it had.", cs = "Zkuste to, když sken běží: stránka se připojí znovu a naváže za poslední událostí, kterou měla." }
 refusal = { en = "this is a recording and holds no answer to that; the scan it holds is {targets}, ports {ports}, offline", cs = "toto je záznam a odpověď na tohle v něm není; je v něm sken {targets}, porty {ports}, offline" }
 [labs.recipes]

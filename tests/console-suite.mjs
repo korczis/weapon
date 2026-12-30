@@ -751,7 +751,8 @@ async function undrawn(r, l, { scan, server }) {
   await it('tab', 'compare').click();
   await it('before').selectOption(before.view.id);
   await it('after').selectOption(after.view.id);
-  const missing = it('missing');
+  const missing = page.locator('figure [data-missing]');
+  const again = missing.locator('[data-again]');
   // It is brought when the reader comes near.
   const near = async () => {
     await act('compare').click();
@@ -776,14 +777,14 @@ async function undrawn(r, l, { scan, server }) {
     await accessible(page, `${l.lang} /console without its drawing`);
     await r.shot(`undrawn-${viewport.width}`);
     // Tried again in vain it says the same; then it is drawn, and the keyboard stands on the drawing.
-    await it('again').focus();
+    await again.focus();
     await page.keyboard.press('Enter');
     await until(async () => asked === 2 && await missing.locator('[role=status]').textContent() === `${w.graph.missing} ${w.graph_instead}`, 'a second try');
     // Another comparison asks again as well, without a reload.
     await near();
     await until(async () => asked === 3 && await missing.isVisible(), 'a third try');
     broken = false;
-    await it('again').focus();
+    await again.focus();
     await page.keyboard.press('Enter');
     await drawn();
     await missing.waitFor({ state: 'hidden', timeout: WAIT });
@@ -1692,13 +1693,189 @@ async function phone(r, l, { scan, server }) {
   scan.end(job);
 }
 
+/** WebMCP is an extra: without its script, and while it is still on its way, the console is whole. The
+    page says what is missing, and asks for it again. */
+async function unoffered(r, l, { server }) {
+  const { page, it, act, said } = r;
+  const missing = it('view', 'operations').locator('[data-missing]');
+  const status = missing.locator('[role=status]');
+  const calls = it('entry', 'tools').locator('[data-calls]');
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    let asked = 0;
+    let broken = true;
+    let release;
+    let held = new Promise((done) => { release = done; });
+    await page.route('**/editor/webmcp.js', async (route) => {
+      asked += 1;
+      if (asked === 1 || !broken) await held;
+      return broken ? route.abort() : route.fallback();
+    });
+    await r.visitOwn('about:blank');
+    // Its script has not answered yet, and a scan can be planned.
+    const early = async () => {
+      await it('new').locator('[data-act=plan]').waitFor({ timeout: WAIT });
+      await said('engagement', 'valid');
+    };
+    const [w] = await Promise.all([r.go(server), early().finally(release)]);
+    await it('tab', 'operations').click();
+    await missing.waitFor({ timeout: WAIT });
+    assert.equal(await status.textContent(), w.agent_missing);
+    assert.equal(await page.evaluate(async () => (await document.modelContext.getTools()).length), 0);
+    await it('entry', 'tools').locator('summary').first().click();
+    await it('entry', 'tools').locator('form [type=submit]').click();
+    await it('entry', 'tools').locator('[data-entry]').first().waitFor({ timeout: WAIT });
+    assert.ok(await calls.isHidden(), 'an empty list of calls');
+    assert.ok(await overflow(page) <= 0);
+    await accessible(page, `${l.lang} /console without webmcp.js`);
+    await r.shot(`unoffered-${viewport.width}`, false);
+    // Asked again in vain it says the same; then the tools are offered, without a reload.
+    await it('again').focus();
+    await page.keyboard.press('Enter');
+    await until(async () => asked === 2 && await status.textContent() === w.agent_missing, 'a second try');
+    // A connection that ends takes the button along, and the next one asks by itself.
+    await r.redial();
+    await until(async () => asked === 3 && await missing.isVisible() && await status.textContent() === w.agent_missing, 'a third try');
+    // The script comes when the connection is gone: nobody is offered anything until there is one.
+    const offered = () => page.evaluate(async () => (await document.modelContext.getTools()).length);
+    broken = false;
+    held = new Promise((done) => { release = done; });
+    await it('again').click();
+    await until(async () => await status.textContent() === w.agent_bringing, 'it is on its way');
+    await it('act', 'connect').click();
+    await missing.waitFor({ state: 'hidden', timeout: WAIT });
+    release();
+    await calls.waitFor({ timeout: WAIT }); // of the form that was open all the time
+    assert.equal(await calls.locator('[data-call=WebMCP]').count(), 1);
+    assert.equal(await offered(), 0, 'offered without a server');
+    await it('act', 'connect').click();
+    await said('agent', 'on', w.agent_on.split('{')[0]);
+    assert.ok(await offered() > 0);
+    // The keyboard goes on beside the button that is gone.
+    broken = true;
+    await r.go(server);
+    await it('tab', 'operations').click();
+    await missing.waitFor({ timeout: WAIT });
+    broken = false;
+    await it('again').focus();
+    await page.keyboard.press('Enter');
+    await said('agent', 'on', w.agent_on.split('{')[0]);
+    await missing.waitFor({ state: 'hidden', timeout: WAIT });
+    assert.ok(await it('said', 'agent').evaluate((el) => el === document.activeElement), 'the keyboard lost its place');
+    assert.ok(await offered() > 0);
+    await page.unroute('**/editor/webmcp.js');
+    await page.evaluate(() => sessionStorage.clear());
+  }
+}
+
+/** Without CodeMirror the editor is a plain box with a name: it runs, saves and keeps the draft, and
+    the text and the cursor go on in CodeMirror when that comes after all. */
+async function uncoloured(r, l, { server }) {
+  const { page, it, act } = r;
+  const area = page.locator('[data-rhai-editor] textarea');
+  const missing = page.locator('[data-rhai-editor] [data-missing]');
+  const status = missing.locator('[role=status]');
+  const line = (kind, text) => page.locator(`[data-line=${kind}]`, { hasText: text }).first().waitFor({ timeout: WAIT });
+  /** On the full screen the script is as large as the room left, and nothing lies over anything else. */
+  const filled = async (name) => {
+    await act('full').click();
+    const boxes = await page.locator('[data-rhai-editor] > *').evaluateAll((all) => all.map((el) => {
+      const inside = [...el.querySelectorAll('*')].filter((one) => one.offsetParent && !one.closest('.cm-editor, [data-out]')).map((one) => one.getBoundingClientRect().bottom);
+      return [el.getBoundingClientRect().top, Math.max(el.getBoundingClientRect().bottom, ...inside)];
+    }));
+    for (const [i, [top]] of boxes.entries()) assert.ok(i === 0 || top >= boxes[i - 1][1], `${name}: ${i} lies over what is above it: ${JSON.stringify(boxes)}`);
+    const { height } = await page.locator('[data-code] :is(textarea, .cm-editor)').boundingBox();
+    assert.ok(height >= 200, `${name}: ${height} px for the script`);
+    await r.shot(name, false);
+    await act('full').press('Escape');
+  };
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    let asked = 0;
+    let broken = true;
+    await page.route('**/editor/codemirror.js', (route) => {
+      asked += 1;
+      return broken ? route.abort() : route.fallback();
+    });
+    await r.visitOwn(`${server.url}editor?lang=${l.lang}#local=${LOCAL}`);
+    await area.waitFor({ timeout: WAIT });
+    const w = await r.words();
+    assert.equal(await status.textContent(), w.missing);
+    assert.equal(await page.getByLabel(w.editing, { exact: true }).count(), 1, 'a box without a name');
+    assert.equal(await it('keys').textContent(), w.keys_plain, 'keys that do nothing here');
+    assert.ok((await area.inputValue()).length > 0);
+    await page.locator('[data-state=on]').waitFor({ timeout: WAIT });
+    assert.ok(await overflow(page) <= 0);
+    await accessible(page, `${l.lang} /editor without CodeMirror`);
+    await r.shot(`uncoloured-${viewport.width}`);
+    await area.fill('let a = 1;\na + 41');
+    await area.press('ControlOrMeta+Enter');
+    await line('result', '= 42');
+    // A fault of the run takes the cursor to its place.
+    await area.fill(`let a = 1;${'\n'.repeat(60)}  nope(a)`);
+    await act('run').click();
+    await line('error', 'nope');
+    await page.waitForFunction(() => document.activeElement.matches('textarea') && document.activeElement.selectionStart === 'let a = 1;'.length + 62, null, { timeout: WAIT });
+    assert.ok(await area.evaluate((el) => el.scrollTop) > 0, 'the fault is out of sight');
+    await area.fill('1 +');
+    await act('run').click();
+    await line('error', /./);
+    // It is saved under its name, opened again, and kept over a reload.
+    const named = `plain-${viewport.width}.rhai`;
+    await area.fill('print("plain");');
+    await it('name').fill(named);
+    await area.press('ControlOrMeta+s');
+    await line('log', named);
+    await it('pick').selectOption('example:count.rhai');
+    assert.match(await area.inputValue(), /count/);
+    await it('pick').selectOption(`file:${named}`);
+    await page.waitForFunction(() => document.querySelector('textarea').value === 'print("plain");', null, { timeout: WAIT });
+    await area.fill('let kept = 7;\nkept');
+    await r.visitOwn(page.url());
+    await area.waitFor({ timeout: WAIT });
+    assert.equal(await area.inputValue(), 'let kept = 7;\nkept');
+    assert.equal(await it('name').inputValue(), named);
+    // Unsaved text is replaced only when the reader says so, here as well.
+    await it('pick').selectOption('example:count.rhai');
+    await it('question').waitFor();
+    await act('keep').click();
+    assert.ok(await area.evaluate((el) => el === document.activeElement));
+    await filled(`uncoloured-full-${viewport.width}`);
+    // Asked again in vain; the text can be written meanwhile, and then goes on in colour.
+    const was = asked;
+    await it('again').click();
+    await until(async () => asked === was + 1 && await status.textContent() === w.missing, 'a second try');
+    await area.fill('let kept = 8;\nkept');
+    await area.evaluate((el) => el.setSelectionRange(3, 3));
+    broken = false;
+    // Two presses before it is there bring it once.
+    await it('again').evaluate((el) => { el.click(); el.click(); });
+    await page.locator('.cm-line .tok-keyword').first().waitFor({ timeout: WAIT });
+    const now = await page.evaluate(() => {
+      const { state, hasFocus } = document.querySelector('[data-rhai-editor]').editor;
+      return [state.doc.toString(), state.selection.main.head, hasFocus, document.querySelectorAll('.cm-editor, [data-rhai-editor] textarea').length];
+    });
+    assert.deepEqual(now, ['let kept = 8;\nkept', 3, true, 1]);
+    assert.ok(await missing.isHidden());
+    assert.equal(await it('keys').textContent(), w.keys);
+    assert.equal(await it('name').inputValue(), named);
+    await page.locator('[data-state=on]').waitFor({ timeout: WAIT });
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await line('result', '= 8');
+    await filled(`coloured-full-${viewport.width}`);
+    await page.unroute('**/editor/codemirror.js');
+    await page.evaluate(() => sessionStorage.clear());
+    await r.visitOwn('about:blank');
+  }
+}
+
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, uncoloured, operations, agents, unoffered, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();
     // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
-    const own = part === agents || part === laboratory ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
+    const own = [agents, unoffered, laboratory].includes(part) ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
     const r = await reader(own, l, part === phone ? PHONE : {}, env);
     try {
       await part(r, l, place);

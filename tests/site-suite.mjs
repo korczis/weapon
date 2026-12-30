@@ -551,6 +551,51 @@ async function undrawn(browser, l, env) {
   }
 }
 
+/** The editor and the console of a topic whose script does not come: the page says so where they would
+    stand, the editor is a plain box meanwhile, and each comes when the reader asks again. */
+async function unloaded(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    const lab = page.locator('#lab');
+    const missing = lab.locator('[data-missing]').first();
+    const again = lab.locator('[data-again]').first();
+    let broken = true;
+    const barred = (route) => (broken ? route.abort() : route.fallback());
+    await page.route('**/vendor/codemirror.js*', barred);
+    await page.route('**/vendor/console.js*', barred);
+    const told = async (words) => {
+      await shown(missing);
+      assert.equal(await missing.locator('[role=status]').textContent(), words.missing);
+      assert.ok(await overflow(page) <= 0);
+      await accessible(page, `${l.lang} ${page.url()} without its script`);
+      if (env.shots) await lab.screenshot({ path: join(env.shots, `unloaded-${new URL(page.url()).pathname.split('/').at(-2)}-${l.lang}-${viewport.width}.png`) });
+    };
+    const data = async () => JSON.parse(await page.locator('[data-page-data]').textContent());
+    await view.visit(`${l.prefix}topics/rhai-editor/`);
+    await lab.scrollIntoViewIfNeeded();
+    const { words } = await data();
+    await told(words);
+    await page.getByLabel(words.editing, { exact: true }).fill('let here = 1;');
+    broken = false;
+    await again.click();
+    await lab.locator('.cm-line', { hasText: 'let here = 1;' }).waitFor({ timeout: WAIT });
+    await gone(missing);
+    broken = true;
+    await view.visit(`${l.prefix}topics/scan-console/`);
+    await told(await data());
+    assert.ok(await lab.locator('[data-cut]').isDisabled(), 'there is no connection to cut');
+    broken = false;
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await lab.locator('[data-said=engagement][data-kind=valid]').waitFor({ timeout: WAIT });
+    await gone(missing);
+    assert.ok(await lab.locator('[data-local]').evaluate((el) => el === document.activeElement), 'the keyboard lost its place');
+    assert.ok(await lab.locator('[data-cut]').isEnabled());
+    await view.close(`${l.lang} unloaded`, /Failed to load resource/);
+  }
+}
+
 /** The graph under a finger: one scrolls the page wherever it starts, two zoom, and in the full
     screen, where nothing scrolls, one moves the graph. A swipe that starts on a node opens nothing. */
 async function fingers(browser, l, env) {
@@ -2136,7 +2181,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, undrawn, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 
