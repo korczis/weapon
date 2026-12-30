@@ -626,6 +626,8 @@ latent abuses as part of the record.
 
 ## Appendix A. Reproduce
 
+The README lists [what the gates need](README.md#quality-bar-enforced-from-day-one).
+
 ```sh
 git clone https://github.com/korczis/weapon && cd weapon
 just verify          # lint + tests + coverage (target 100%) + Lean + lockfile + site

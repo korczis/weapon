@@ -51,8 +51,8 @@ footer_note = { en = "For authorized targets only: your own systems, or ones you
 footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
 
 [meta]
-title = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
-description = { en = "weapon is our framework: it reads an environment like an operator reads a target, drives the whole arsenal from one place, and keeps a record that holds up.", cs = "weapon je náš framework: čte prostředí jako operátor cíl, řídí celý arzenál z jednoho místa a vede záznam, který obstojí." }
+title = { en = "weapon — your pentest tools, run as one", cs = "weapon — vaše nástroje pro pentest z jednoho místa" }
+description = { en = "weapon is our framework: it drives masscan, a software radio and your own scripts from one place, scans only inside what the client agreed to, and logs what it ran.", cs = "weapon je náš framework: řídí masscan, softwarové rádio i vaše skripty z jednoho místa, skenuje jen v dohodnutém rozsahu a zapisuje, co spustil." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
 og_alt = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
 
@@ -100,8 +100,8 @@ id = "services"
 
 [hero]
 badge = { en = "Private digital operations · authorized, under mandate", cs = "Soukromé digitální operace · autorizovaně, pod mandátem" }
-title = { en = "The whole arsenal, run as one — for the problems nobody else will touch.", cs = "Celý arzenál z jednoho místa — na problémy, na které si nikdo jiný netroufne." }
-lead = { en = "weapon is our framework. We deploy it in the field: it reads an environment the way an operator reads a target, drives recon, OSINT and scripting from one controlled contract — command line, API or AI agent — and keeps a record that holds up afterwards. It is how we take the work other people will not: messy, discreet, done once and never discussed. Legal, under a signed mandate, and it stays between us.", cs = "weapon je náš framework. Nasazujeme ho v terénu: čte prostředí tak, jak operátor čte cíl, řídí průzkum, OSINT a skriptování z jediného řízeného kontraktu — z příkazové řádky, přes API i z AI agenta — a vede záznam, který potom obstojí. Takhle bereme práci, kterou jiní nevezmou: nepříjemnou, diskrétní, odvedenou jednou a nikdy nerozebíranou. Legálně, pod podepsaným mandátem, a zůstane to mezi námi." }
+title = { en = "Your scanner, your radio and your scripts, run as one.", cs = "Skener, rádio a vaše skripty z jednoho místa." }
+lead = { en = "weapon is our framework. We deploy it in the field: it drives masscan, the waveglass radio and your own scripts from the command line, an API or an AI agent, starts a scan only inside what the client agreed to, and writes down what it ran. We work under a signed mandate, and what we learn stays between us.", cs = "weapon je náš framework. Nasazujeme ho v terénu: řídí masscan, rádio waveglass i vaše vlastní skripty z příkazové řádky, přes API i z AI agenta, sken spustí jen v rozsahu, na kterém se klient dohodl, a zapisuje, co spustil. Pracujeme pod podepsaným mandátem a co zjistíme, zůstane mezi námi." }
 primary = { en = "What we take on", cs = "Co bereme" }
 secondary = { en = "Inside the framework", cs = "Uvnitř frameworku" }
 note = { en = "Authorized systems only — your own, or ones you are contracted to test. The scanner starts only inside a scope agreed in writing, with hard limits and a record. No scope, no scan.", cs = "Jen autorizované systémy — vaše vlastní, nebo ty, které máte smluvně testovat. Skener se spustí jen v písemně dohodnutém rozsahu, s tvrdými mezemi a záznamem. Bez rozsahu žádný sken." }
@@ -280,7 +280,7 @@ id = "cli"
 topic = "command-line"
 label = { en = "Command line", cs = "Příkazová řádka" }
 text = { en = "List your tools, run one, ask a server, plan a scan.", cs = "Vypište nástroje, spusťte některý, zeptejte se serveru, naplánujte sken." }
-code = "weapon list\nweapon invoke local-root-just-test\nweapon call waveglass emissions '{\"seconds\":5}'\nweapon scan masscan '{\"targets\":[\"192.0.2.0/28\"],\"ports\":\"80,443\",\"rate\":100,\"seconds\":60}' --plan"
+code = "weapon --root . list\nweapon --root . invoke local-root-just-test\n\n# with your weapon.toml\nexport WEAPON_CONFIG=\"$PWD/weapon.toml\"\nweapon call waveglass emissions '{\"seconds\":5}'\nweapon scan masscan '{\"targets\":[\"192.0.2.0/28\"],\"ports\":\"80,443\",\"rate\":100,\"seconds\":60}' --plan"
 [[surfaces.tabs]]
 id = "mcp"
 topic = "mcp-server"
@@ -684,7 +684,7 @@ list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopn
 count = { en = "The number of capabilities", cs = "Počet schopností" }
 invoke = { en = "Runs a capability; answers its result as JSON text", cs = "Spustí schopnost a vrátí výsledek jako text JSON" }
 sh = { en = "Runs a shell command; exec mode and the token only", cs = "Spustí příkaz shellu, jen s režimem exec a tokenem" }
-operate = { en = "Runs an operation of weapon: tools, call, scan, events, compare, library", cs = "Spustí operaci weaponu: tools, call, scan, events, compare, library" }
+operate = { en = "Runs an operation of weapon, such as scan, jobs, events or compare", cs = "Provede operaci weaponu, například scan, jobs, events nebo compare" }
 log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditního logu" }
 print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 

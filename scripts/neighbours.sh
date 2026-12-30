@@ -70,3 +70,4 @@ fi
 cargo test --locked -p weapon --test neighbours -- --ignored "$@"
 cargo test --locked -p weapon --test majordomus -- --ignored "$@"
 cargo test --locked -p weapon --test algoglyph -- --ignored "$@"
+cargo test --locked -p weapon --test examples -- --ignored "$@"
