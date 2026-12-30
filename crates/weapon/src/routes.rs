@@ -1,0 +1,286 @@
+//! Every address of the server, once: its method, its path, what answers and what the OpenAPI
+//! document says of it. The router, the document, the list at `/` and with them the site and the
+//! gate of the features are made from this table, so a route cannot be served and not documented.
+//!
+//! `get` and `post` make a row, and each takes one handler for its one method: a second method is a
+//! second row, with its own words.
+
+use axum::extract::State;
+use axum::handler::Handler;
+use axum::http::HeaderMap;
+use axum::middleware;
+use axum::routing::{on, MethodFilter, MethodRouter};
+use axum::Router;
+use serde_json::{json, Value};
+use weapon_core::capability::CapabilityKind;
+use weapon_core::operations::OPERATIONS;
+use weapon_core::request::{Exec, Invoke, Request, Script};
+
+use crate::app::AppState;
+use crate::door;
+use crate::http::{self, Body};
+use crate::live::{self, REQUESTS};
+use crate::pages::{self, Page, PAGES};
+
+pub(crate) struct Route {
+    /// As the OpenAPI document writes it: `get`, `post`.
+    pub method: &'static str,
+    /// As the document writes it: `/capabilities/{id}`.
+    pub path: String,
+    /// The operation in the document. None for what is no answer of the API: the document itself,
+    /// the page that shows it, the list of addresses and the files of the pages.
+    pub words: Option<Value>,
+    answers: MethodRouter<AppState>,
+}
+
+fn row<H, T>(method: (&'static str, MethodFilter), path: &str, handler: H) -> Route
+where
+    H: Handler<T, AppState>,
+    T: 'static,
+{
+    Route {
+        method: method.0,
+        path: path.into(),
+        words: None,
+        answers: on(method.1, handler),
+    }
+}
+
+fn get<H: Handler<T, AppState>, T: 'static>(path: &str, handler: H) -> Route {
+    row(("get", MethodFilter::GET), path, handler)
+}
+
+fn post<H: Handler<T, AppState>, T: 'static>(path: &str, handler: H) -> Route {
+    row(("post", MethodFilter::POST), path, handler)
+}
+
+impl Route {
+    /// What the document says of it. The door asks every caller of a `post` for the token
+    /// (`door.rs` refuses all but a read without it), so no row says that by itself.
+    fn told(mut self, mut words: Value) -> Self {
+        if self.method == "post" {
+            words["security"] = json!([{ "local": [] }]);
+            words["responses"]["401"] =
+                json!({ "description": "the local token is missing or wrong" });
+        }
+        self.words = Some(words);
+        self
+    }
+}
+
+fn page(page: &Page) -> Value {
+    json!({
+        "summary": page.about,
+        "x-page": true,
+        "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
+        "responses": { "200": { "description": "HTML" } }
+    })
+}
+
+/// The table.
+pub(crate) fn all() -> Vec<Route> {
+    let kinds = CapabilityKind::WORDS.map(|(word, _)| word);
+    let mut all = vec![
+        get("/", http::root),
+        get("/openapi.json", http::openapi_json),
+        get("/swagger", http::swagger),
+        get("/editor/{file}", pages::file),
+        get("/healthz", || async { "ok" }).told(json!({
+            "summary": "Liveness probe",
+            "responses": { "200": { "description": "ok" } }
+        })),
+        get("/summary", http::summary).told(json!({
+            "summary": "Active modes and, in introspect mode, counts per capability kind",
+            "responses": { "200": { "description": "summary", "content": { "application/json": {} } } }
+        })),
+        post("/discover", http::discover).told(json!({
+            "summary": "Re-run discovery and return the new capability count (introspect mode)",
+            "responses": { "200": { "description": "discovered" }, "403": { "description": "introspect mode is off" } }
+        })),
+        get("/capabilities", http::list_caps).told(json!({
+            "summary": "List capabilities (introspect mode)",
+            "parameters": [
+                { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "substring over id/name/description" },
+                { "name": "kind", "in": "query", "schema": { "type": "string", "enum": kinds } },
+                { "name": "tag", "in": "query", "schema": { "type": "string" } }
+            ],
+            "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind" }, "403": { "description": "introspect mode is off" } }
+        })),
+        get("/capabilities/{id}", http::describe_cap).told(json!({
+            "summary": "Describe one capability (introspect mode)",
+            "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
+            "responses": { "200": { "description": "capability" }, "403": { "description": "introspect mode is off" }, "404": { "description": "unknown id" } }
+        })),
+        post("/invoke", http::invoke).told(json!({
+            "summary": "Invoke a capability (orchestrate mode)",
+            "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
+            "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
+        })),
+        post("/rhai", http::rhai).told(json!({
+            "summary": "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token",
+            "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+            "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
+        })),
+        post("/rhai/check", http::rhai_check).told(json!({
+            "summary": "Say whether a Rhai script parses, without running it",
+            "requestBody": { "required": true, "content": { "application/json": { "schema": Script::schema() } } },
+            "responses": { "200": { "description": "ok and diagnostics with message, line and column" }, "400": { "description": "not understood; `error` says why" } }
+        })),
+        get("/rhai/functions", http::rhai_functions).told(json!({
+            "summary": "The functions weapon gives to a Rhai script",
+            "responses": { "200": { "description": "array of name, signature and about" } }
+        })),
+        get("/live", live::upgrade).told(json!({
+            "summary": format!("WebSocket of the editor and the console: {}; one JSON object per text frame", REQUESTS.join(", ")),
+            "x-requests": REQUESTS,
+            "responses": {
+                "101": { "description": "switched to WebSocket; the first frame is `hello`, and `silence_ms` of each of its `scanners` is the longest time in milliseconds between two frames of a living follow" },
+                "403": { "description": "origin not in live_origins" },
+                "503": { "description": format!("{} sockets are open, the most a server keeps", live::MOST) }
+            }
+        })),
+        post("/exec", http::exec).told(json!({
+            "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",
+            "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
+            "requestBody": { "required": true, "content": { "application/json": { "schema": Exec::schema() } } },
+            "responses": { "200": { "description": "exec result" }, "400": { "description": "not understood; `error` says why" }, "403": { "description": "disabled or bad token" } }
+        })),
+        get(PAGES[0].path, pages::editor).told(page(&PAGES[0])),
+        get(PAGES[1].path, pages::console).told(page(&PAGES[1])),
+    ];
+    // The route of an operation: its input is the body.
+    all.extend(OPERATIONS.iter().map(|o| {
+        let answer = move |State(state): State<AppState>, headers: HeaderMap, Body(input): Body| {
+            http::operate(state, o.name, headers, input)
+        };
+        post(&format!("/{}", o.name), answer).told(json!({
+            "summary": o.about,
+            "x-effect": o.effect,
+            "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" }, "403": { "description": "introspect mode is off, for an operation that shows what there is" } }
+        }))
+    }));
+    all
+}
+
+pub(crate) fn router(state: AppState) -> Router {
+    let put = |routes: Router<AppState>, one: Route| {
+        routes.route(&one.path.replace('{', ":").replace('}', ""), one.answers)
+    };
+    all()
+        .into_iter()
+        .fold(Router::new(), put)
+        .layer(middleware::from_fn_with_state(state.clone(), door::guard))
+        .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+    use weapon_core::Config;
+
+    const METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
+
+    /// The methods a router answers at each path, among `METHODS`.
+    async fn served(app: Router, paths: &[String]) -> Vec<String> {
+        let mut out = Vec::new();
+        for path in paths {
+            for method in METHODS {
+                let asked = Request::builder()
+                    .method(method.to_uppercase().as_str())
+                    .uri(path.replace(['{', '}'], ""))
+                    .header("authorization", "Bearer local");
+                let asked = asked.body(Body::empty()).unwrap();
+                let answer = app.clone().oneshot(asked).await.unwrap();
+                if answer.status() != StatusCode::METHOD_NOT_ALLOWED {
+                    out.push(format!("{method} {path}"));
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    fn state() -> AppState {
+        let root = std::env::temp_dir().join(format!("weapon-routes-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        AppState::new(Config {
+            audit_log: root.join("audit.jsonl"),
+            local_token: "local".into(),
+            root,
+            ..Config::default()
+        })
+    }
+
+    #[tokio::test]
+    async fn every_method_that_is_served_stands_in_the_table() {
+        let mut rows: Vec<_> = all()
+            .iter()
+            .map(|r| format!("{} {}", r.method, r.path))
+            .collect();
+        rows.sort();
+        let paths: std::collections::BTreeSet<_> = all().into_iter().map(|r| r.path).collect();
+        let paths: Vec<_> = paths.into_iter().collect();
+        assert_eq!(served(router(state()), &paths).await, rows);
+        // The plant of the review: a second method on a path that has one.
+        let more = Router::new().route("/summary", MethodRouter::new().post(|| async { "two" }));
+        let more = router(state()).merge(more);
+        let told = served(more, &["/summary".into()]).await;
+        assert_eq!(told, ["get /summary", "post /summary"]);
+    }
+
+    /// The calls that would serve an address beside the table, in the sources without their tests.
+    fn beside(sources: &[(String, String)]) -> Vec<String> {
+        let calls = [
+            ".route(",
+            ".route_service(",
+            ".nest(",
+            ".nest_service(",
+            ".merge(",
+            ".fallback(",
+            ".fallback_service(",
+            "Router::new(",
+        ];
+        let own = |(file, text): &(String, String)| {
+            let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+            let found = calls.iter().flat_map(|c| code.matches(c));
+            found.map(|c| format!("{file} {c}")).collect::<Vec<_>>()
+        };
+        sources.iter().flat_map(own).collect()
+    }
+
+    #[test]
+    fn no_address_is_served_beside_the_table() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let files = std::fs::read_dir(&folder).unwrap().flatten();
+        let mut sources: Vec<_> = files
+            .map(|f| {
+                let name = f.file_name().to_string_lossy().into_owned();
+                (name, std::fs::read_to_string(f.path()).unwrap())
+            })
+            .collect();
+        assert!(sources.len() > 8);
+        let one = ["routes.rs .route(", "routes.rs Router::new("];
+        assert_eq!(beside(&sources), one);
+        let plant = "fn x() { app.route(\"/more\", get(x)) }\n#[cfg(test)] y.merge(z)";
+        sources.push(("http.rs".into(), plant.into()));
+        assert_eq!(beside(&sources).len(), 3);
+    }
+
+    #[test]
+    fn what_has_no_words_is_no_answer_of_the_api() {
+        let all = all();
+        let apart = all.iter().filter(|r| r.words.is_none());
+        let apart: Vec<_> = apart.map(|r| r.path.as_str()).collect();
+        assert_eq!(apart, ["/", "/openapi.json", "/swagger", "/editor/{file}"]);
+        let pages = PAGES.iter().all(|p| all.iter().any(|r| r.path == p.path));
+        assert!(pages, "every page has its row");
+        for post in all.iter().filter(|r| r.method == "post") {
+            let words = post.words.as_ref().unwrap();
+            assert!(words["security"].is_array() && words["responses"]["401"].is_object());
+        }
+    }
+}
