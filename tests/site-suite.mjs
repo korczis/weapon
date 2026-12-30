@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { consoles } from './console-suite.mjs';
 import { firstScan } from './first-scan.mjs';
+import { shownCalls } from './shown-calls.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
@@ -135,7 +136,7 @@ async function register(view, l) {
   await shown(page.locator(`[data-entry="${id}"]`));
   assert.equal(await entry.count(), 1);
   assert.equal(await rows.getAttribute('aria-current'), 'true');
-  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*POST /invoke`));
+  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*Bearer [^]*/invoke`));
   // The chosen entry is a filled row in heavier type, and never a frame.
   const look = await rows.evaluate((row) => {
     const s = getComputedStyle(row);
@@ -1269,6 +1270,7 @@ const LABS = {
     await said('follow', 'waiting');
     await said('link', 'on');
     await wait('[data-progress] [data-fact=percent]', '100');
+    await wait('[data-progress] [data-fact=made]', '32'); // it is offline: none of them is sent
     // Left, and taken up again from the list; a second dial changes nothing.
     await act('unfollow');
     await said('follow', 'left');
@@ -1340,7 +1342,7 @@ const LABS = {
   async calls(page) {
     await page.locator('#lab-id').selectOption('local-root-just-build');
     await page.locator('#lab-args').fill('--release  -v');
-    await says(page, '[data-call=cli]', 'invokelocal-root-just-build--release-v');
+    await says(page, '[data-call=cli]', 'invokelocal-root-just-build----release-v');
     await says(page, '[data-call=mcp]', '"weapon_invoke"');
     await says(page, '[data-call=http]', '"args":["--release","-v"]');
   },
@@ -1687,6 +1689,7 @@ export async function suite(browser, env) {
   // It needs the program, which only the run on the own build has.
   if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
+    if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
     for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {

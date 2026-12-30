@@ -191,11 +191,6 @@ impl Lang<'_> {
             "call": self.code("sh", "", &format!("weapon invoke {id}")),
             "command": self.code("sh", "", &runs.join(" ")),
             "url": self.url(&format!("c/{id}/")),
-            "calls": {
-                "cli": format!("weapon invoke {id}"),
-                "mcp": json!({ "name": "weapon_invoke", "arguments": { "id": id } }).to_string(),
-                "http": format!("POST /invoke {}", json!({ "id": id })),
-            },
         })
     }
 

@@ -135,7 +135,7 @@ pub enum Denied {
 impl std::fmt::Display for Denied {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Denied::Expired => write!(f, "the scope token has expired"),
+            Denied::Expired => write!(f, "the engagement has expired"),
             Denied::NonceMismatch => write!(f, "the scope token is for a different request"),
             Denied::OutOfScope { range } => {
                 let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
