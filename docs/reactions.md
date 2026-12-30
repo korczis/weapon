@@ -25,9 +25,9 @@ listed, in `[federation.scan.events.jobs]` (see `weapon.example.toml`).
 
 With more than one scanner configured, `--remote <name>` says which one to follow.
 
-Each firing is printed as a line of JSON and written to the audit log. Without `--live`, a tool that
-its server marks read-only is called, and every other call is only recorded, also when `effects` says
-`read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
+Each firing is printed as a line of JSON and written to the audit log. Without `--live`, a
+tool is called only when its server marks it read-only and `effects` does not say that it does more.
+Every other call is only recorded, also when `effects` says `read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
 | Function | Does |

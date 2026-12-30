@@ -14,7 +14,7 @@ id = "modes"
 title = { en = "Three modes", cs = "Tři režimy" }
 [sections.text]
 en = '''
-- **Introspection** lets a caller read the [registry](topic:capability-contract) and build it again. It is on. Switched off, callers see only the modes, and a capability can be invoked only by a name already known.
+- **Introspection** lets a caller read the [registry](topic:capability-contract) and build it again. It is on. Switched off, callers see only the modes, and a capability can be invoked only by a name already known. Nothing of a [neighbour](topic:mcp-federation) is shown either: its tools, jobs, records and events, a comparison, a follow and a call of a tool that only reads are refused. The plan of a scan stays, because it shows what a scan would do and not what the neighbour did.
 - **Orchestration** lets a caller invoke what was found and run [pipelines](topic:rhai-pipelines). It is on.
 - **Exec** lets a caller run any command in a shell. It is off.
 
@@ -23,7 +23,7 @@ The line between the last two is the difference between a list written by the ow
 A fourth switch, `elevated`, concerns single capabilities. One marked `high`, today those of [native plugins](topic:native-plugins) and the active programs of the [arsenal](topic:local-arsenal), is refused on every surface until the switch is on. It is off.
 '''
 cs = '''
-- **Introspekce** dovoluje číst [registr](topic:capability-contract) a sestavit ho znovu. Je zapnutá. Po vypnutí vidí volající jen režimy a schopnost může zavolat jen ten, kdo už zná její jméno.
+- **Introspekce** dovoluje číst [registr](topic:capability-contract) a sestavit ho znovu. Je zapnutá. Po vypnutí vidí volající jen režimy a schopnost může zavolat jen ten, kdo už zná její jméno. Neukáže se ani nic ze [sousedního serveru](topic:mcp-federation): jeho nástroje, úlohy, záznamy a události, porovnání, sledování i volání nástroje, který jen čte, weapon odmítne. Plán skenu zůstává, protože ukazuje, co by sken udělal, a ne co soused dělal.
 - **Řízení schopností** dovoluje volat, co se našlo, a spouštět [pipeline](topic:rhai-pipelines). Je zapnuté.
 - **Exec** dovoluje spustit v shellu libovolný příkaz. Je vypnutý.
 
