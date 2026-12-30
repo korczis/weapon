@@ -80,6 +80,20 @@ Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the 
 (`Findings`). The proofs are about the models; tests
 tie them to the code.
 
+## How a change reaches the site
+
+One workflow, `ci`, leads from the tests to the live site: the Rust gates, the real neighbours, the
+proofs and the papers' experiments, then the site, then on main the deploy and a check of production.
+
+- Nothing goes live whose tests did not pass, and no older commit replaces a newer site.
+- Two merges in a row end with the newer one. The older run may stop at its deploy; its commit goes
+  live with the newer.
+- **Known choice: without the owner's iMac nothing is deployed.** The experiments need macOS and run only
+  there, and the site waits for them as for every other test. While that machine is offline, a run
+  waits for it. Publishing papers whose results were not measured again would be the alternative.
+
+What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
+
 ## Not built
 
 - A surface for joining a radio observation with a network one. The function exists in
