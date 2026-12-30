@@ -18,7 +18,7 @@ use weapon_core::rhai_engine::{self, Event, Fault, Said};
 use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
-use crate::token;
+use crate::token::{self, Known};
 
 /// The scripts whose callers wait for the answer.
 #[derive(Default)]
@@ -111,11 +111,9 @@ impl AppState {
 
     /// Refuse a caller of the server that does not show its local token. A server without one
     /// lets nobody in.
-    pub fn knows(&self, shown: &str, asked: &str, caller: &str) -> Result<(), String> {
-        if token::same(shown, &self.cfg.local_token) {
-            return Ok(());
-        }
-        Err(self.turn_away(asked, caller, token::NEEDED))
+    pub fn knows(&self, shown: &str, asked: &str, caller: &str) -> Result<Known, String> {
+        let known = Known::by(shown, &self.cfg.local_token);
+        known.ok_or_else(|| self.turn_away(asked, caller, token::NEEDED))
     }
 
     pub fn may_look(&self, asked: &str, caller: &str) -> Result<(), String> {
@@ -273,26 +271,26 @@ impl AppState {
         .map_err(message)?
     }
 
-    /// Start a script that tells what it does and can be stopped. Its `sh()` works only for a
-    /// caller that knows the exec token.
+    /// Start a script of `/live` that tells what it does and can be stopped. Its `sh()` works only
+    /// for a caller that knows the exec token.
     pub async fn rhai_run(
         &self,
+        _: &Known,
         script: String,
         token: &str,
-        caller: &'static str,
         stop: Arc<AtomicBool>,
         tell: impl Fn(Event) + Send + 'static,
     ) -> Result<JoinHandle<Result<String, Fault>>, String> {
-        self.may_orchestrate("rhai", caller, json!({}))?;
+        self.may_orchestrate("rhai", "live", json!({}))?;
         let cfg = self.cfg_for(token);
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
-            rhai_engine::run(&cfg, reg, audit, &script, caller, stop, tell)
+            rhai_engine::run(&cfg, reg, audit, &script, "live", stop, tell)
         }))
     }
 
     /// Save a script of the workspace; it is a capability from then on.
-    pub async fn save_script(&self, name: &str, script: &str) -> Result<(), String> {
+    pub async fn save_script(&self, _: &Known, name: &str, script: &str) -> Result<(), String> {
         self.may_orchestrate("rhai.save", "live", json!({ "name": name }))?;
         self.audit
             .write("rhai.save", "live", json!({ "name": name }))
@@ -620,14 +618,13 @@ pub(crate) mod tests {
     pub(crate) async fn rests(state: &AppState) -> bool {
         let size = || std::fs::metadata(&state.cfg.audit_log).map_or(0, |m| m.len());
         let pause = || tokio::time::sleep(std::time::Duration::from_millis(400));
-        for _ in 0..5 {
-            let before = size();
+        let (mut before, mut rests, mut looks) = (size(), false, 0);
+        while !rests && looks < 5 {
             pause().await;
-            if before == size() && before > 0 {
-                return true;
-            }
+            let now = size();
+            (rests, before, looks) = (now == before && now > 0, now, looks + 1);
         }
-        false
+        rests
     }
 
     /// Writes to the log for ten seconds, unless something ends it.

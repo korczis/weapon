@@ -89,20 +89,24 @@ where
                 }
             }
         };
-        if let Some(answer) = answer {
-            write_line(&mut output, &answer).await?;
-        }
+        tell(&mut output, answer).await?;
     }
     let ending = tokio::spawn(async move {
         tokio::time::sleep(GRACE).await;
         state.stop_scripts();
     });
     while let Some(done) = calls.join_next().await {
-        if let Some(answer) = answered(done, &mut running) {
-            write_line(&mut output, &answer).await?;
-        }
+        tell(&mut output, answered(done, &mut running)).await?;
     }
     ending.abort();
+    Ok(())
+}
+
+/// Write an answer, where there is one.
+async fn tell<W: AsyncWrite + Unpin>(out: &mut W, answer: Option<Value>) -> std::io::Result<()> {
+    if let Some(answer) = answer {
+        write_line(out, &answer).await?;
+    }
     Ok(())
 }
 

@@ -16,7 +16,6 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::mpsc::Sender;
@@ -26,6 +25,7 @@ use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
 
 use crate::app::AppState;
+use crate::token::Known;
 
 /// Jobs that all sockets together may follow at a time; each holds a thread.
 pub const MOST: usize = 16;
@@ -37,12 +37,7 @@ const LONGEST_WAIT: u64 = 1000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Asked {
-    #[serde(rename = "type")]
-    _type: IgnoredAny,
-    #[serde(rename = "local")]
-    _local: IgnoredAny,
-    id: Value,
+pub struct Follow {
     remote: String,
     job: String,
     after: Option<u64>,
@@ -85,14 +80,14 @@ impl Follows {
     /// Start one, or say why not. The audit log has a line when it begins and one when it ends.
     pub fn begin(
         &mut self,
+        _: &Known,
         state: &AppState,
         tell: &Sender<Value>,
-        asked: &Value,
+        id: &Value,
+        asked: Follow,
     ) -> Result<(), String> {
-        let asked: Asked = serde_json::from_value(asked.clone()).map_err(|e| e.to_string())?;
-        let Asked {
-            id, remote, job, ..
-        } = asked;
+        let Follow { remote, job, after } = asked;
+        let id = id.clone();
         let named = id.as_str().is_some_and(|s| (1..=64).contains(&s.len()));
         if !(named || id.is_i64() || id.is_u64()) {
             return Err("`id` is neither an integer nor a text of 1 to 64 bytes".into());
@@ -100,7 +95,7 @@ impl Follows {
         if job.is_empty() {
             return Err("`job` is empty".into());
         }
-        let mut heard = jobs::Heard::after(asked.after.unwrap_or(0));
+        let mut heard = jobs::Heard::after(after.unwrap_or(0));
         let detail = json!({ "remote": remote, "job": job, "after": heard.cursor });
         state.may_orchestrate("follow", "live", detail.clone())?;
         let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
