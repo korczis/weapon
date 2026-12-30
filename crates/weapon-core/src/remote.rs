@@ -430,6 +430,21 @@ impl Hub {
         Ok(self.remote(remote)?.contract.clone())
     }
 
+    /// Whether a start can be given a label that finds its job again.
+    pub fn takes_label(&mut self, remote: &str) -> Result<(), String> {
+        let server = self.open_for_calls(remote)?;
+        let tools = server.scanner()?;
+        let label = &tools.arguments.label;
+        let known = &server.tool(&tools.start)?.input_schema["properties"];
+        let why = || {
+            format!(
+                "`{}` of {remote} takes no label, so a job of it could be lost",
+                tools.start
+            )
+        };
+        known.get(label).map(drop).ok_or_else(why)
+    }
+
     /// Ask a scanner what it would do, and judge the answer. Nothing is started.
     pub fn plan(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
         self.engagement = Some(permit.reference().into());

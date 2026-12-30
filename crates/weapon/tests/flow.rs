@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use weapon_core::Ipv4Range;
 
+mod common;
+use common::{serving, ANY};
+
 /// A job of a scanner that is played.
 #[derive(Clone, Default)]
 struct Job {
@@ -39,6 +42,8 @@ struct Play {
     mute: bool,
     /// Whether a list of jobs is refused.
     listless: bool,
+    /// Whether a start takes no label, and a list shows none.
+    nameless: bool,
     /// How many records the end of a job tells too many.
     lost: usize,
 }
@@ -64,7 +69,7 @@ impl Play {
     fn call(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         let (scanner, tool) = tool.split_once('_').unwrap();
         let quick = self.quick.contains(&scanner);
-        let (deaf, lost) = (self.deaf, self.lost);
+        let (deaf, lost, nameless) = (self.deaf, self.lost, self.nameless);
         if tool == "jobs_list" && self.listless {
             return Err("no list today".into());
         }
@@ -77,7 +82,7 @@ impl Play {
             .and_then(|id| id.rsplit('-').next()?.parse::<usize>().ok());
         let told = |n: usize, job: &Job| {
             json!({ "id": format!("{scanner}-{n}"), "state": job.state, "created": n,
-                "partial": job.state != "succeeded", "label": job.asked["label"],
+                "partial": job.state != "succeeded", "label": if nameless { &Value::Null } else { &job.asked["label"] },
                 "records": job.records.len() + lost, "plan": plan(&job.asked) })
         };
         match tool {
@@ -180,7 +185,7 @@ const TOOLS: [&str; 7] = [
     "jobs_cancel",
 ];
 
-fn published(scanner: &str) -> Value {
+fn published(scanner: &str, nameless: bool) -> Value {
     let names = [
         "range",
         "exclude",
@@ -195,7 +200,8 @@ fn published(scanner: &str) -> Value {
         "wait-ms",
         "offset",
     ];
-    let properties: BTreeMap<_, _> = names.iter().map(|n| (n, json!({}))).collect();
+    let names = names.iter().filter(|name| !(nameless && **name == "label"));
+    let properties: BTreeMap<_, _> = names.map(|n| (n, json!({}))).collect();
     let tools = TOOLS.iter().map(|tool| {
         json!({
             "name": format!("{scanner}_{tool}"), "description": tool,
@@ -239,7 +245,7 @@ fn serve(stream: TcpStream, play: &Mutex<Play>) -> Option<()> {
             return None;
         }
         let result = match asked["method"].as_str()? {
-            "tools/list" => published(&scanner),
+            "tools/list" => published(&scanner, play.nameless),
             "tools/call" => match play.call(params["name"].as_str()?, &params["arguments"]) {
                 Ok(told) => json!({ "structuredContent": told }),
                 Err(why) => {
@@ -360,6 +366,33 @@ impl Desk {
     fn scan(&self, action: Value) -> Result<String, String> {
         let told = self.ask(&["scan", "look", &action.to_string()])?;
         Ok(told["id"].as_str().unwrap().into())
+    }
+
+    fn events(&self, id: &str) -> PathBuf {
+        let jobs = self.dir.join("audit.jsonl.jobs");
+        jobs.join(id).join("events.jsonl")
+    }
+
+    /// Wait until the flow has written this down.
+    fn wrote(&self, id: &str, text: &str) {
+        let file = self.events(id);
+        until(text, || {
+            std::fs::read_to_string(&file).unwrap().contains(text)
+        });
+    }
+
+    /// Kill the process that keeps a flow, and before it the one that would clean up.
+    fn kill(&self, id: &str, both: bool) {
+        if both {
+            let of_this = format!("--guarded.*{}.* scan -- look", self.dir.display());
+            let other = Command::new("pkill")
+                .args(["-KILL", "-f", "--", &of_this])
+                .status();
+            assert!(other.unwrap().success());
+        }
+        let keeper = id.rsplit('-').next().unwrap();
+        let killed = Command::new("/bin/kill").args(["-KILL", keeper]).status();
+        assert!(killed.unwrap().success());
     }
 
     /// The jobs of a scanner once there are so many.
@@ -655,12 +688,7 @@ fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
             .count()
             == 2
     });
-    let keeper = id.rsplit('-').next().unwrap();
-    assert!(Command::new("/bin/kill")
-        .args(["-KILL", keeper])
-        .status()
-        .unwrap()
-        .success());
+    desk.kill(&id, true);
     assert_eq!(desk.over(&id)["state"], "lost");
     let why = desk.scan(action()).unwrap_err();
     assert!(
@@ -697,18 +725,28 @@ fn the_time_of_a_flow_is_that_of_all_its_steps() {
     let desk = Desk::new("time");
     let mut asked = action();
     // A host takes 1000 ports at a rate of 50, so 20 seconds.
-    asked["seconds"] = 10.into();
+    asked["seconds"] = 19.into();
+    let why = desk.scan(asked.clone()).unwrap_err();
+    assert!(why.contains("deep could not look at one host"), "{why}");
+    asked["seconds"] = 22.into();
     let id = desk.scan(asked).unwrap();
     desk.jobs("wide", 1);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+    std::thread::sleep(Duration::from_secs(4));
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+    desk.wrote(&id, "too short for one more host");
+    // What runs is not stopped for the host that comes too late.
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
+    desk.set("wide", 0, vec![], "succeeded");
     let end = desk.end(&id);
+    assert_eq!(end["end"]["steps"][1]["not_scanned"], 1, "{end}");
     let why = end["end"]["why"].as_str().unwrap();
     assert!(
         why.contains("too short") && why.contains("well: 0, given to no job: 1"),
         "{why}"
     );
     let mut asked = action();
-    asked["seconds"] = 3.into();
+    (asked["seconds"], asked["ports"]) = (3.into(), "22,80".into());
     let id = desk.scan(asked).unwrap();
     let end = desk.end(&id);
     assert!(
@@ -866,12 +904,7 @@ fn a_stop_after_a_kill_reaches_every_scanner_that_can_be_asked() {
     desk.jobs("wide", 1);
     desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
     desk.jobs("deep", 1);
-    let keeper = id.rsplit('-').next().unwrap();
-    assert!(Command::new("/bin/kill")
-        .args(["-KILL", keeper])
-        .status()
-        .unwrap()
-        .success());
+    desk.kill(&id, true);
     desk.over(&id);
     desk.play().dead = vec!["wide"];
     let why = desk.ask(&["stop", "look", &id]).unwrap_err();
@@ -910,7 +943,7 @@ fn a_job_that_never_stops_is_told_of_and_holds_the_next_flow_back() {
     let desk = Desk::new("never");
     desk.play().deaf = true;
     let mut asked = action();
-    asked["seconds"] = 2.into();
+    (asked["seconds"], asked["ports"]) = (2.into(), "22,80".into());
     let id = desk.scan(asked).unwrap();
     // Two seconds, and half a minute more.
     std::thread::sleep(Duration::from_secs(20));
@@ -1027,7 +1060,7 @@ fn what_a_scanner_does_not_say_plainly_is_no_success() {
     let id = desk.scan(action()).unwrap();
     desk.jobs("wide", 2);
     // More than one round reads, and one of them has no address that could be looked at.
-    let mut many: Vec<_> = (0..50).map(|n| record(&ip(1), n)).collect();
+    let mut many: Vec<_> = (0..50).map(|_| record(&ip(1), 22)).collect();
     many.push(record("2001:db8::1", 22));
     desk.set("wide", 1, many, "succeeded");
     let end = desk.end(&id);
@@ -1078,22 +1111,16 @@ fn events(desk: &Desk, id: &str) -> Vec<Value> {
 fn the_recording_for_the_page_is_what_a_flow_tells() {
     let desk = Desk::new("recording");
     // Each step waits until the one before is written down, so the order is always the same.
-    let wrote = |id: &str, text: &str| {
-        let file = desk
-            .dir
-            .join("audit.jsonl.jobs")
-            .join(id)
-            .join("events.jsonl");
-        until(text, || {
-            std::fs::read_to_string(&file).unwrap().contains(text)
-        });
-    };
+    let wrote = |id: &str, text: &str| desk.wrote(id, text);
     let runs = |id: &str, scan: &str, scanner: &str| {
-        let text =
-            format!(r#""scan":"{scan}","scanner":"{scanner}","state":"running","waiting":0"#);
+        // Only the second scanner tells of ports without an answer.
+        let silent = if scanner == "deep" { "0" } else { "null" };
+        let text = format!(
+            r#""scan":"{scan}","scanner":"{scanner}","state":"running","unanswered":{silent},"waiting":0"#
+        );
         wrote(id, &text);
     };
-    let idle = r#""scan":null,"scanner":"deep","state":"waiting","waiting":0"#;
+    let idle = r#""scan":null,"scanner":"deep","state":"waiting","unanswered":0,"waiting":0"#;
     let failed = desk.scan(action()).unwrap();
     runs(&failed, "wide-0", "wide");
     wrote(&failed, idle);
@@ -1119,7 +1146,7 @@ fn the_recording_for_the_page_is_what_a_flow_tells() {
         &stopped,
         r#""scan":"wide-1","scanner":"wide","state":"succeeded""#,
     );
-    wrote(&stopped, r#""state":"running","waiting":2"#);
+    wrote(&stopped, r#""state":"running","unanswered":0,"waiting":2"#);
     desk.ask(&["stop", "look", &stopped]).unwrap();
     desk.over(&stopped);
     let succeeded = desk.scan(action()).unwrap();
@@ -1169,6 +1196,16 @@ impl Desk {
         desk
     }
 
+    /// Put a script in the place of nmap, and give the `PATH` that finds it.
+    fn program(&self, nmap: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir(self.dir.join("bin")).unwrap();
+        self.write("bin/nmap", nmap);
+        let all = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(self.dir.join("bin/nmap"), all).unwrap();
+        format!("{}/bin:/usr/bin:/bin", self.dir.display())
+    }
+
     /// The first scanner finds hosts one after another, and the flow goes on to its end.
     fn found_one_by_one(&self, path: &str, hosts: &[(String, u16)], action: &Value) -> Vec<Value> {
         let mut command = self.command(&["scan", "look", &action.to_string()]);
@@ -1185,14 +1222,7 @@ impl Desk {
             self.set("wide", 0, vec![record(host, *port)], "running");
             // nmap looks at this host while the first scan still runs.
             let done = format!("\"done\":{}", n + 1);
-            let file = self
-                .dir
-                .join("audit.jsonl.jobs")
-                .join(id)
-                .join("events.jsonl");
-            until(&done, || {
-                std::fs::read_to_string(&file).unwrap().contains(&done)
-            });
+            self.wrote(id, &done);
         }
         self.set("wide", 0, vec![], "succeeded");
         let end = self.end(id);
@@ -1204,11 +1234,8 @@ impl Desk {
 
 #[test]
 fn nmap_looks_at_each_host_while_the_first_scan_runs() {
-    use std::os::unix::fs::PermissionsExt;
-    let engagement = "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '1-1000'\n\
-        rate = 1000\nseconds = 600\nexpires = '2999-01-01T00:00:00Z'";
+    let engagement = ALL;
     let desk = Desk::with_nmap("nmap", engagement);
-    std::fs::create_dir(desk.dir.join("bin")).unwrap();
     // Each run of nmap answers for the address that it was given.
     let nmap = r#"#!/bin/sh
 for last; do :; done
@@ -1216,15 +1243,235 @@ echo "<host><address addr=\"${last%%[-/]*}\"/><ports><extraports state=\"filtere
 echo '<port protocol="tcp" portid="80"><state state="open"/><service name="http"/></port></ports></host>'
 echo '<runstats><finished exit="success"/></runstats>'
 "#;
-    desk.write("bin/nmap", nmap);
-    let file = desk.dir.join("bin/nmap");
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let path = format!("{}/bin:/usr/bin:/bin", desk.dir.display());
+    let path = desk.program(nmap);
     let hosts = [(ip(1), 80), (ip(3), 80)];
     let records = desk.found_one_by_one(&path, &hosts, &action());
     let found: Vec<_> = records.iter().map(|r| (&r["ip"], &r["service"])).collect();
     let http = json!("http");
     assert_eq!(found, [(&json!(ip(1)), &http), (&json!(ip(3)), &http)]);
+}
+
+const ALL: &str = "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '1-1000'\n\
+    rate = 1000\nseconds = 600\nexpires = '2999-01-01T00:00:00Z'";
+
+#[test]
+fn a_step_with_nmap_waits_for_another_run_of_it() {
+    let desk = Desk::with_nmap("beside", ALL);
+    let go = desk.dir.join("go");
+    let nmap = format!(
+        "#!/bin/sh\nfor last; do :; done\ncase $last in 192.0.2.12*) while [ ! -e {} ]; do sleep 0.1; \
+        done;; esac\necho '<runstats><finished exit=\"success\"/><hosts up=\"0\" down=\"1\" total=\"1\"/></runstats>'\n",
+        go.display()
+    );
+    let path = desk.program(&nmap);
+    let start = |scanner: &str, action: &Value| {
+        let mut command = desk.command(&["scan", scanner, &action.to_string()]);
+        let out = command.env("PATH", &path).output().unwrap();
+        let why = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{why}");
+        let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+        told["id"].as_str().unwrap().to_string()
+    };
+    let id = start("look", &action());
+    desk.jobs("wide", 1);
+    let mut one = action();
+    one["targets"] = json!([ip(12)]);
+    start("deep", &one);
+    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
+    // The first scan is over, and the host waits for as long as the other run goes on.
+    desk.wrote(&id, r#""unanswered":0,"waiting":1"#);
+    std::thread::sleep(Duration::from_secs(1));
+    let events = std::fs::read_to_string(desk.events(&id)).unwrap();
+    assert_eq!(events.matches("\"began\"").count(), 1, "{events}");
+    std::fs::write(go, "").unwrap();
+    let end = desk.end(&id);
+    assert_eq!(end["state"], "succeeded", "{end}");
+    assert_eq!(end["end"]["steps"][1]["done"], 1);
+}
+
+#[test]
+fn nmap_does_not_outlive_the_flow_that_started_it() {
+    for both in [false, true] {
+        let desk = Desk::with_nmap(&format!("outlive{both}"), ALL);
+        let told = desk.dir.join("pid");
+        let nmap = format!("#!/bin/sh\necho $$ > {}\nexec sleep 60\n", told.display());
+        let path = desk.program(&nmap);
+        let mut command = desk.command(&["scan", "look", &action().to_string()]);
+        let out = command.env("PATH", path).output().unwrap();
+        let id = serde_json::from_slice::<Value>(&out.stdout).unwrap()["id"].clone();
+        let id = id.as_str().unwrap();
+        desk.jobs("wide", 1);
+        desk.set("wide", 0, vec![record(&ip(1), 22)], "running");
+        let pid = || std::fs::read_to_string(&told).unwrap_or_default();
+        until("nmap", || pid().ends_with('\n'));
+        let lives = || {
+            let asked = Command::new("/bin/kill")
+                .args(["-0", pid().trim()])
+                .output();
+            asked.unwrap().status.success()
+        };
+        assert!(lives());
+        desk.kill(id, both);
+        if both {
+            // Nobody is left to end them. The next flow is told whose they are and what to do.
+            desk.over(id);
+            let why = desk.scan(action()).unwrap_err();
+            assert!(
+                why.contains(id) && why.contains("weapon stop look"),
+                "{why}"
+            );
+            assert!(lives());
+            desk.ask(&["stop", "look", id]).unwrap();
+        }
+        until("the end of nmap", || !lives());
+        until("the end of the first scan", || {
+            desk.jobs("wide", 1)[0].state == "cancelled"
+        });
+    }
+}
+
+#[test]
+fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
+    let desk = Desk::new("alone");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    desk.wrote(&id, "\"began\"");
+    // The scanner cannot be asked at first, so more than one try is needed.
+    desk.play().dead = vec!["wide"];
+    desk.kill(&id, false);
+    std::thread::sleep(Duration::from_secs(8));
+    assert_eq!(desk.over(&id)["state"], "lost");
+    desk.play().dead.clear();
+    let ended = || desk.ask(&["jobs", "look"]).unwrap()["jobs"][0].clone();
+    until("the end", || ended()["state"] == "failed");
+    let end = desk.end(&id)["end"].clone();
+    assert!(end["why"].as_str().unwrap().contains("was killed"), "{end}");
+    assert_eq!(
+        (&end["left"], &end["unanswered"]),
+        (&json!(0), &Value::Null)
+    );
+    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+    let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+    assert!(log.contains("flow.left") && log.contains("flow.end"));
+    // Somebody stops the next one while it is cleaned up after: that is how it ended.
+    let next = desk.scan(action()).unwrap();
+    desk.jobs("wide", 2);
+    desk.wrote(&next, "\"began\"");
+    desk.kill(&next, false);
+    stopped(&desk, &next);
+    until("the second end", || {
+        let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+        let ends = log
+            .lines()
+            .filter(|l| l.contains("flow.left") || l.contains("\"last\""));
+        ends.filter(|l| l.contains(&next)).count() == 2
+    });
+    assert_eq!(desk.over(&next)["state"], "cancelled");
+    assert_eq!(desk.jobs("wide", 2)[1].state, "cancelled");
+}
+
+#[test]
+fn ports_without_an_answer_are_counted_in_every_step() {
+    let desk = Desk::new("silence");
+    let steps = "{ scanner = 'wide', ports = '22,80' }, { scanner = 'deep' }";
+    let turned = "{ scanner = 'deep', ports = '22,80' }, { scanner = 'wide' }";
+    desk.change("weapon.toml", steps, turned);
+    let silent = |ports: &str| {
+        let mut silent = record(&ip(2), 0);
+        silent["port"] = Value::Null;
+        (silent["ports"], silent["status"]) = (ports.into(), "filtered".into());
+        silent
+    };
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("deep", 1);
+    desk.set("deep", 0, vec![silent("22,80")], "succeeded");
+    let end = desk.end(&id);
+    assert_eq!(end["state"], "succeeded", "{end}");
+    let steps = &end["end"]["steps"];
+    assert_eq!(
+        (&steps[0]["unanswered"], &steps[1]["unanswered"]),
+        (&json!(2), &Value::Null)
+    );
+    assert_eq!(end["end"]["unanswered"], 2);
+    let job = json!({ "job": id }).to_string();
+    let told = desk.ask(&["call", "look", "flow_jobs_get", &job]).unwrap();
+    assert!(told.to_string().contains(r#""unanswered":2"#), "{told}");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("deep", 2);
+    desk.set("deep", 1, vec![silent("many")], "succeeded");
+    let end = desk.end(&id);
+    let why = end["end"]["why"].as_str().unwrap();
+    assert!(why.contains("cannot be read"), "{end}");
+}
+
+#[test]
+fn what_a_scanner_was_not_asked_for_is_told_and_crosses_no_step() {
+    let desk = Desk::new("outside");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    let mut up = record(&ip(3), 0);
+    (up["proto"], up["status"]) = ("icmp".into(), "up".into());
+    let mut udp = record(&ip(5), 22);
+    udp["proto"] = "udp".into();
+    // Another network, an excluded host, a port and a protocol that nobody asked for.
+    let odd = [
+        record(&ip(77), 22),
+        record(&ip(9), 22),
+        record(&ip(4), 999),
+        udp,
+    ];
+    let mut records = vec![up, record(&ip(1), 22)];
+    records.extend(odd);
+    desk.set("wide", 0, records, "succeeded");
+    let asked = desk.jobs("deep", 1)[0].asked["range"].clone();
+    assert_eq!(asked, json!([ip(1)]));
+    desk.set("deep", 0, vec![], "succeeded");
+    let end = desk.end(&id);
+    let first = &end["end"]["steps"][0];
+    assert_eq!(
+        (&first["found"], &first["outside"]),
+        (&json!(1), &json!(4)),
+        "{end}"
+    );
+    assert!(
+        first["why"].as_str().unwrap().contains("not asked for"),
+        "{end}"
+    );
+    assert_eq!(desk.play().jobs["deep"].len(), 1);
+    let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
+    assert_eq!(log.matches("flow.outside").count(), 1);
+}
+
+#[test]
+fn a_scanner_that_takes_no_label_is_no_step() {
+    let desk = Desk::new("nameless");
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("wide", 1);
+    desk.wrote(&id, "\"began\"");
+    desk.kill(&id, true);
+    desk.over(&id);
+    // The scanner was started anew and gave the same id to somebody else's job.
+    let own = desk.play().jobs["wide"][0].asked["label"].clone();
+    let label = |label: &Value| {
+        desk.play().jobs.get_mut("wide").unwrap()[0].asked["label"] = label.clone();
+    };
+    label(&"theirs".into());
+    stopped(&desk, &id);
+    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
+    label(&own);
+    // It forgot the label: the job is found by its own name.
+    std::fs::remove_file(desk.dir.join("audit.jsonl.jobs").join(&id).join("settled")).unwrap();
+    desk.play().nameless = true;
+    stopped(&desk, &id);
+    assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
+    let plan = desk.ask(&["scan", "look", &action().to_string(), "--plan"]);
+    let why = plan.unwrap_err();
+    assert!(
+        why.contains("the step wide") && why.contains("takes no label"),
+        "{why}"
+    );
+    assert!(desk.scan(action()).unwrap_err().contains("takes no label"));
+    assert_eq!(desk.play().jobs["wide"].len(), 1);
 }
 
 /// Sends to this machine only.
@@ -1249,25 +1496,15 @@ fn the_real_nmap_is_the_second_step_of_a_flow() {
 #[test]
 fn a_plan_over_http_names_the_steps() {
     let desk = Desk::new("http");
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = free.local_addr().unwrap().to_string();
-    drop(free);
     let text = std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap();
     desk.write(
         "weapon.toml",
-        &format!("bind = '{at}'\nlocal_token = 'local'\n{text}"),
+        &format!("bind = '{ANY}'\nlocal_token = 'local'\n{text}"),
     );
-    let mut serve = desk.command(&["serve"]);
-    let mut server = serve
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    until("the server", || {
-        ureq::get(&format!("http://{at}")).call().is_ok()
-    });
+    let server = serving(desk.command(&["serve"]));
     let scan = |plan: bool| {
-        let asked = ureq::post(&format!("http://{at}/scan")).set("authorization", "Bearer local");
+        let asked =
+            ureq::post(&format!("{}/scan", server.url)).set("authorization", "Bearer local");
         let input = json!({ "remote": "look", "action": action(), "plan": plan });
         asked
             .send_json(input)
@@ -1287,6 +1524,4 @@ fn a_plan_over_http_names_the_steps() {
     desk.jobs("wide", 1);
     desk.ask(&["stop", "look", id]).unwrap();
     assert_eq!(desk.end(id)["state"], "cancelled");
-    server.kill().unwrap();
-    server.wait().unwrap();
 }

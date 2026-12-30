@@ -15,7 +15,7 @@ pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
 const MAX_REPLY: u64 = 16 * 1024 * 1024;
 /// How the `url` of a server inside weapon begins; its name follows.
-pub(crate) const LOCAL: &str = "local:";
+pub const LOCAL: &str = "local:";
 
 /// The way to one MCP server. Its errors need not name the server.
 pub trait Transport: Send {

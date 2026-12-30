@@ -314,6 +314,14 @@ impl What {
         }
     }
 
+    /// What the log calls the end of its jobs.
+    fn log(&self) -> &str {
+        match self {
+            Self::Program(_) => "arsenal.end",
+            Self::Flow { .. } => "flow.end",
+        }
+    }
+
     fn owns(&self, request: &Request) -> bool {
         let (place, name) = self.mark();
         request.asked[place] == name
@@ -586,9 +594,13 @@ impl Server {
         // Its keeper was killed. When its guard was killed too, nobody but this ends the program.
         while job.state()? == State::Lost {
             match self.end_left(&job) {
-                Ok(true) => job.finish(&json!({
-                    "event": "failed", "why": "stopped; the processes that kept it were gone",
-                }))?,
+                Ok(true) => {
+                    let end = json!({ "event": "failed",
+                        "why": "stopped; the processes that kept it were gone" });
+                    let detail = json!({ "job": id, "group": group(&job), "end": end });
+                    audit.record(self.what.log(), &self.caller, detail);
+                    job.finish(&end)?;
+                }
                 Ok(false) => break,
                 // The guard may be at work on it.
                 Err(why) if Instant::now() >= until => return Err(why),
@@ -606,13 +618,15 @@ impl Server {
         if let What::Flow { .. } = &self.what {
             return flow::end_left(&self.cfg, &self.caller, job);
         }
-        let began = job.page(0, 1)?.events;
-        let group = began.first().and_then(|e| e["pid"].as_i64());
-        match (job.request()?.engagement, group) {
-            (Some(engagement), Some(group)) => end_left(&engagement, group),
-            _ => Ok(false),
-        }
+        let engagement = job.request()?.engagement;
+        engagement.map_or(Ok(false), |file| end_left(&file, group(job)))
     }
+}
+
+/// The process group of the program of a job, as the job told it.
+fn group(job: &Job) -> Option<i64> {
+    let began = job.page(0, 1).ok()?.events;
+    began.first()?["pid"].as_i64()
 }
 
 impl Transport for Server {

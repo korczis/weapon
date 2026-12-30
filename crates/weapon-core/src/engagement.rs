@@ -98,6 +98,25 @@ pub struct Permit {
     expires: DateTime<Utc>,
 }
 
+/// The ports that a run was asked to look at. It gives no right to run.
+#[derive(Debug, Clone)]
+pub struct Looks(Vec<Ports>);
+
+impl Looks {
+    /// Whether a port is one of them. A protocol that is not told may be any.
+    pub fn at(&self, proto: Option<&str>, port: u64) -> bool {
+        self.0.iter().any(|(kind, low, high)| {
+            let name = match kind {
+                'U' => "udp",
+                'S' => "sctp",
+                _ => "tcp",
+            };
+            let here = u64::from(*low) <= port && port <= u64::from(*high);
+            here && proto.is_none_or(|proto| proto == name)
+        })
+    }
+}
+
 /// A closed range of ports of one protocol.
 type Ports = (char, u32, u32);
 
@@ -233,6 +252,11 @@ impl Permit {
             .iter()
             .map(|(_, low, high)| u64::from(high - low) + 1)
             .sum()
+    }
+
+    /// The ports the run was asked to look at.
+    pub fn looks(&self) -> Looks {
+        Looks(self.ports.clone())
     }
 
     /// The run's own name.
@@ -450,5 +474,21 @@ mod tests {
         std::fs::remove_file(path).unwrap();
         let example = concat!(env!("CARGO_MANIFEST_DIR"), "/../../engagement.example.toml");
         Engagement::load(Path::new(example)).unwrap();
+    }
+
+    #[test]
+    fn a_run_looks_only_at_the_ports_it_was_asked_for() {
+        let looks = Looks(ports("80-81,U:53,S:9").unwrap());
+        for (proto, port, asked) in [
+            (Some("tcp"), 80, true),
+            (Some("tcp"), 82, false),
+            (Some("tcp"), 53, false),
+            (Some("udp"), 53, true),
+            (Some("sctp"), 9, true),
+            (None, 9, true),
+            (None, 10, false),
+        ] {
+            assert_eq!(looks.at(proto, port), asked, "{proto:?} {port}");
+        }
     }
 }

@@ -46,21 +46,25 @@ rate is divided for it.
    are a list of scanners in the configuration, two or more, in a line. There are no conditions, loops,
    joins, scripts, ports from findings, and no flow in a flow.
 2. **A person permits, a finding narrows.** What crosses a step is an IPv4 address with an open port. It
-   has to lie in the targets that were asked for and in no exclusion. For every batch the engagement is
+   has to lie in the targets that were asked for and in no exclusion, and the port has to be one the step
+   was asked for. Anything else is counted and told. For every batch the engagement is
    read anew and a permit is spent. When the file differs from the one at the start, nothing more starts.
    A handler of `weapon react` may not start a flow.
 3. **No timer.** An idle step takes the hosts that wait, up to 256 and no more than its rate can probe in
-   the time that is left. A host is taken once.
+   the time that is left. A host is taken once. A time that gets too short stops nothing that runs, and one
+   that is too short from the start is refused at the plan.
 4. **The rate is divided.** Each step gets an even share, rounded down, and has one job at a time. A rate
    below the number of steps is refused. One flow runs at a time in an engagement.
 5. **Records are the truth, events the wake-up.** A lost event delays a host and loses none. The records
    are read to the number that the finished job tells.
 6. **At most once.** A batch is written down before it starts, and nothing is repeated by itself. While a
-   job of an earlier flow may still run, the next flow in that engagement is refused.
+   job of an earlier flow may still run, the next flow in that engagement is refused. A second process ends
+   the open jobs when the one that keeps the flow is killed.
 7. **A stop comes first.** It is looked at before every start; then every open job is cancelled and its end
-   waited for. A flow with a step that may not be cancelled is refused at the plan.
+   waited for. A flow with a step that may not be cancelled, or whose jobs carry no label to find them by,
+   is refused at the plan.
 8. **The end counts every host.** It is a success only when the first step ended well and every host it
-   found is in a job that ended well.
+   found is in a job that ended well. Ports without an answer are counted in every step that can tell them.
 
 [`Flow.lean`](../../lean/Weapon/Flow.lean) proves for every history of findings: a batch stays in the targets
 and the engagement and out of the exclusions, no host is taken twice, none is forgotten once nothing waits,

@@ -500,7 +500,12 @@ async fn main() -> anyhow::Result<()> {
             plan,
         } => {
             if let Some(keeping) = &cli.kept {
-                let keep = || weapon_flow::flow::keep(&cfg, keeping, &remote, action);
+                let mut guard = std::process::Command::new(std::env::current_exe()?);
+                guard.arg("--guarded").args(std::env::args_os().skip(1));
+                let keep = || match cli.guarded {
+                    true => weapon_flow::flow::guard(&cfg, keeping, std::io::stdin()),
+                    false => weapon_flow::flow::keep(&cfg, guard, keeping, &remote, action),
+                };
                 return tokio::task::block_in_place(keep).map_err(anyhow::Error::msg);
             }
             let input = json!({ "remote": remote, "action": action, "plan": plan });

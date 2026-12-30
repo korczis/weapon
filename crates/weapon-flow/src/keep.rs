@@ -101,7 +101,10 @@ pub(crate) fn hold(
     };
     // So that nobody has to read all events to count them.
     end["found"] = found.load(Ordering::SeqCst).into();
-    end["unanswered"] = unanswered.load(Ordering::SeqCst).into();
+    // A flow says it itself, since only some scanners can tell.
+    if end.get("unanswered").is_none() {
+        end["unanswered"] = unanswered.load(Ordering::SeqCst).into();
+    }
     job.finish(&end)
 }
 

@@ -79,7 +79,9 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
   tells them, those of ports without an answer (`unanswered`, with `ports` for the place of their
   list), the services that
   send a text that stays the same (`steady`), and the protocols that say only that a host is up and
-  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it, except `unanswered` and `ports`.
+  so link no hosts (`presence`). A table that lacks one of these is refused, and the error names it,
+  except `unanswered` and `ports`: a scanner without them tells nothing of such ports, which never means
+  that all of them answered.
   `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers. `steps` is for a scanner that hands the work to others, as a flow

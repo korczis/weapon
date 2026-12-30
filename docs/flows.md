@@ -37,9 +37,15 @@ share of the `rate`.
 - **Every job is judged.** For each one the engagement is read anew and a permit is spent. When the file
   is not the one the flow began with, nothing more is started and what runs is stopped.
 - **The rate is divided.** Each step gets an even share and has one job at a time. One flow runs at a time
-  in an engagement. A scan that somebody starts beside a flow is not counted in its rate.
+  in an engagement. A scan that somebody starts beside a flow is not counted in its rate. A step that uses
+  a program of the [arsenal](arsenal.md) waits until another run of one is over.
 - **`seconds` is the time of the whole flow.** A step takes at most 256 hosts at once, and no more than its
-  rate can probe in the time that is left.
+  rate can probe in the time that is left. A flow whose later step could not look at even one host in that
+  time is refused at the plan. When the time gets too short for one more host, what runs goes on to its end,
+  and the flow says how many hosts were left over.
+- **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
+  outside the step's own may mean that its scanner sent there. Such records are counted as `outside`, the
+  first one is written into the audit log as `flow.outside`, and none crosses a step.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
 no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.
@@ -54,9 +60,10 @@ The records of a flow are those of its last step. Beside them its events have fo
 | `batch` | before a job is started | `place`, `scanner`, `key`, `targets` |
 | `began` | when the scanner named the job | `place`, `scanner`, `key`, `scan` |
 | `ended` | when a job is over | `place`, `scanner`, `key`, `scan`, `state`, `why` |
-| `step` | when a number is new | `place`, `scanner`, `scan`, `state`, `found`, `hosts`, `waiting`, `done`, `failed`, `not_scanned`, `why` |
+| `step` | when a number is new | `place`, `scanner`, `scan`, `state`, `found`, `hosts`, `waiting`, `done`, `failed`, `not_scanned`, `unanswered`, `outside`, `why` |
 
-`place` counts the steps from 1. The numbers of a `step` are whole counts of hosts, never differences.
+`place` counts the steps from 1. The numbers of a `step` are whole counts, never differences: of hosts, but for
+`unanswered`, which counts ports, and `outside`, which counts records.
 `hosts` is null for the first step, which has the targets instead. `not_scanned` is 0 while the flow goes
 on. `why` is null while nothing went wrong in that step. `state` has the scanner's own word for its last
 job, or `waiting` before the first one, `failed` when a job could not be started, and `unknown` when the
@@ -67,8 +74,10 @@ A flow has succeeded only when its first step ended well and every host it found
 well. Otherwise it has failed, and says how many hosts are in a job that did not end well and how many
 were given to no job.
 
-A port without an answer opens nothing: its host is not found. The last step passes such ports on as
-records with the status `filtered`, when its scanner tells them.
+A port without an answer opens nothing: its host is not found. Each step counts such ports as
+`unanswered`, and the flow tells their sum. It is null when the scanner does not tell of such ports, which
+does not mean that there were none. The last step also passes them on as records with the status
+`filtered`. A record that says only that a host is up crosses no step.
 
 ## When something ends early
 
@@ -76,7 +85,9 @@ records with the status `filtered`, when its scanner tells them.
   scanner that does not answer does not hold up the word to the others. One that ignores it is told again.
 - **A first step that did not end well** ends the flow: what was not found is not known.
 - **A scanner that cannot be asked** for 10 seconds ends the flow. The job may go on, and the flow says so.
-- **A flow whose process was killed** is `lost`.
+- **A flow whose process was killed** ends its open jobs itself: a second process hears that the first is
+  gone, cancels them and writes the end down. It tries for as long as a job could run. When both were
+  killed, the flow is `lost` and `weapon stop` ends its jobs.
 
 While a job of an earlier flow may still run, the next one in the same engagement is refused, whichever
 configuration asks, and so it is while nmap runs in that engagement. `weapon stop` ends such a job. If its
@@ -86,6 +97,7 @@ repeated by itself.
 
 ## Limits
 
+- A scanner whose start takes no label cannot be a step: a job whose start got no answer could not be found.
 - masscan finds open ports, not machines. A host that has none of the asked ports open is not found.
 - Two programs of the [arsenal](arsenal.md) cannot be steps of one flow, since one of them runs at a time.
 - A flow has no `offline` rehearsal, since nmap has none. `--plan` starts nothing.

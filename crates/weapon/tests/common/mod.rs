@@ -11,7 +11,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,33 +34,37 @@ impl Drop for Neighbour {
     }
 }
 
-pub fn start(
-    program: &str,
-    name: &str,
-    set: impl FnOnce(&mut Command, &str, &PathBuf),
-) -> Neighbour {
+/// Start a program that has to be told its port. The port was free a moment ago; when somebody else took
+/// it meanwhile, the program ends, and is started with another one.
+pub fn start(program: &str, name: &str, set: impl Fn(&mut Command, &str, &PathBuf)) -> Neighbour {
     let program = std::env::var(program)
         .unwrap_or_else(|_| panic!("{program} names no program; run scripts/neighbours.sh"));
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-        .to_string();
-    let dir = std::env::temp_dir().join(format!("weapon-{name}-{}-{port}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let mut command = Command::new(program);
-    set(&mut command, &port, &dir);
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let child = command.spawn().unwrap();
-    Neighbour {
-        child,
-        dir,
-        url: format!("http://127.0.0.1:{port}/mcp"),
-    }
+    let try_one = |_| {
+        let free = TcpListener::bind(ANY).unwrap().local_addr().unwrap();
+        let port = free.port().to_string();
+        let dir = std::env::temp_dir().join(format!("weapon-{name}-{}-{port}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut command = Command::new(&program);
+        set(&mut command, &port, &dir);
+        let command = command.stdin(Stdio::null()).stdout(Stdio::null());
+        let mut started = Neighbour {
+            child: command.stderr(Stdio::null()).spawn().unwrap(),
+            dir,
+            url: format!("http://127.0.0.1:{port}/mcp"),
+        };
+        let pause = Duration::from_millis(100);
+        let mut lives = || started.child.try_wait().unwrap().is_none();
+        let end = Instant::now() + Duration::from_secs(60);
+        while lives() && TcpStream::connect(free).is_err() {
+            assert!(Instant::now() < end, "{name} does not listen");
+            std::thread::sleep(pause);
+        }
+        // Whoever answers may be the other one, and then this one is about to end.
+        std::thread::sleep(pause * 3);
+        lives().then_some(started)
+    };
+    let started = (0..5).find_map(try_one);
+    started.unwrap_or_else(|| panic!("{name} ends as soon as it is started"))
 }
 
 impl Neighbour {
@@ -83,6 +87,43 @@ impl Neighbour {
 
     pub fn audit(&self) -> String {
         std::fs::read_to_string(self.dir.join("audit.jsonl")).unwrap_or_default()
+    }
+}
+
+/// A server of weapon. It takes a free port itself (`bind = "127.0.0.1:0"`) and says which: one that
+/// a test looks for beforehand can be somebody else's by the time the server wants it.
+#[derive(Debug)]
+pub struct Served {
+    pub url: String,
+    child: Child,
+    /// What it says is read by nobody, and a closed pipe would end it.
+    _said: BufReader<ChildStdout>,
+}
+
+pub const ANY: &str = "127.0.0.1:0";
+
+/// Start `weapon serve`.
+pub fn serving(mut command: Command) -> Served {
+    let command = command.stdin(Stdio::null()).stderr(Stdio::null());
+    let mut child = command.stdout(Stdio::piped()).spawn().unwrap();
+    let mut said = BufReader::new(child.stdout.take().unwrap());
+    let mut line = String::new();
+    said.read_line(&mut line).unwrap();
+    let url = line
+        .split_whitespace()
+        .find(|word| word.starts_with("http"));
+    let url = url.unwrap_or_else(|| panic!("weapon does not serve: {line}"));
+    Served {
+        url: url.into(),
+        child,
+        _said: said,
+    }
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 

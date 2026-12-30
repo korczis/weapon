@@ -18,6 +18,9 @@ use weapon_flow::server::{fingerprint, Again, Keeping, Server, What};
 use weapon_flow::store::{Job, Request, State, Store};
 use weapon_flow::turn::Turn;
 
+mod common;
+use common::{serving, ANY};
+
 /// A folder of its own with an engagement, a configuration and a program called `nmap`.
 struct Desk(PathBuf);
 
@@ -788,6 +791,15 @@ fn a_program_that_lost_both_its_guards_holds_the_next_run_back_until_it_is_stopp
         end.contains("the processes that kept it were gone"),
         "{end}"
     );
+    // The log tells a stop that worked from one that was only asked for.
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    let ends = log
+        .lines()
+        .filter(|l| l.contains("arsenal.end") && l.contains(&id));
+    let ends: Vec<_> = ends
+        .filter(|l| l.contains(&format!("\"group\":{pid}")))
+        .collect();
+    assert_eq!(ends.len(), 1, "{log}");
     assert_eq!(
         desk.ask(&["stop", "nmap", &id]).unwrap()["state"],
         "cancelled"
@@ -868,24 +880,13 @@ fn a_scan_is_asked_over_http_and_goes_on_without_the_server() {
         &format!("{FOUND}; while [ ! -e $D/go ]; do sleep 0.05; done"),
     );
     desk.federate();
-    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = free.local_addr().unwrap().to_string();
-    drop(free);
     let file = desk.0.join("weapon.toml");
     let text = std::fs::read_to_string(&file).unwrap();
-    let text = format!("bind = '{at}'\nlocal_token = 'local'\n{text}");
+    let text = format!("bind = '{ANY}'\nlocal_token = 'local'\n{text}");
     std::fs::write(&file, text).unwrap();
-    let mut serve = desk.weapon(&["serve"]);
-    let mut server = serve
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    until("the server", || {
-        ureq::get(&format!("http://{at}")).call().is_ok()
-    });
+    let server = serving(desk.weapon(&["serve"]));
     let post = |name: &str, token: &str, input: &Value| {
-        let asked = ureq::post(&format!("http://{at}/{name}"));
+        let asked = ureq::post(&format!("{}/{name}", server.url));
         match asked
             .set("authorization", &format!("Bearer {token}"))
             .send_json(input)
@@ -907,8 +908,7 @@ fn a_scan_is_asked_over_http_and_goes_on_without_the_server() {
     let records = post("records", "local", &one).unwrap();
     let told = (&records["state"], &records["partial"]);
     assert_eq!(told, (&"running".into(), &true.into()));
-    server.kill().unwrap();
-    server.wait().unwrap();
+    drop(server);
     std::fs::write(desk.0.join("go"), "").unwrap();
     let job = desk.store().job(id.as_str().unwrap()).unwrap();
     assert_eq!(over(&job), State::Succeeded);

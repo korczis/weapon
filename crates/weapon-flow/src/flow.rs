@@ -15,9 +15,11 @@
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io;
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Ipv4Addr;
-use std::path::PathBuf;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -27,8 +29,9 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 use weapon_core::config::{JobEvents, JobRecords, RemoteMcp, Step};
-use weapon_core::engagement::{Action, Engagement, Planned, PlannedStep};
+use weapon_core::engagement::{Action, Engagement, Looks, Planned, PlannedStep};
 use weapon_core::remote::{Caller, Hub};
+use weapon_core::transport::LOCAL;
 use weapon_core::{findings, jobs, Config, Ipv4Range};
 
 use crate::front::Sink;
@@ -41,6 +44,8 @@ use crate::turn::{touch, Turn};
 
 /// The most hosts of one job, until somebody measures a better number.
 const MOST_HOSTS: u64 = 256;
+/// The longest that the other process of a flow waits, in seconds. An engagement can allow any time.
+const DAY: u64 = 24 * 60 * 60;
 /// How long the scanners may hold back the news of a round.
 const WAIT: u64 = 1_000;
 /// The pause of a round without news, for a scanner that answers at once.
@@ -51,6 +56,10 @@ const PATIENCE: Duration = Duration::from_secs(10);
 const GRACE: u64 = 30;
 /// How often a job is looked for whose start got no answer: its scanner may still be at it.
 const LOOKS: usize = 3;
+/// How long a start may take to reach its scanner after the process that sent it was killed.
+const LATE: Duration = Duration::from_secs(5);
+/// What the process that keeps a flow says to its guard when the flow is over.
+const OVER: &str = "over";
 /// The pages of records that are read in one round.
 const PAGES: usize = 20;
 
@@ -77,11 +86,11 @@ pub(crate) fn plan(
     steps: &[Step],
     action: &Action,
 ) -> Result<Value, String> {
-    let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), caller);
+    let mut hub = hub(cfg, caller);
     let engagement = Engagement::load(&cfg.engagement)?;
     let (mut ranges, mut ports, mut told) = (Vec::new(), Vec::new(), Vec::new());
     let mut rate = 0;
-    for (step, action) in steps.iter().zip(shares(steps, action)?) {
+    for (n, (step, action)) in steps.iter().zip(shares(steps, action)?).enumerate() {
         let scanner = &step.scanner;
         let (scan, list) = cfg.job_list(scanner)?;
         if list.label.is_empty() || scan.arguments.label.is_empty() {
@@ -94,7 +103,15 @@ pub(crate) fn plan(
         cfg.may_change(scanner, &scan.start)?;
         cfg.may_change(scanner, &scan.cancel)?;
         let permit = engagement.permit(action.clone(), Utc::now())?;
-        let plan = hub.plan(scanner, &permit);
+        let (one, seconds) = (permit.ports_of_a_host(), action.seconds);
+        if n > 0 && action.rate.saturating_mul(seconds) < one {
+            return Err(format!(
+                "the step {scanner} could not look at one host: {one} ports, a rate of {} and {seconds} s; give it fewer `ports`, or the flow more time",
+                action.rate
+            ));
+        }
+        let plan = hub.takes_label(scanner);
+        let plan = plan.and_then(|()| hub.plan(scanner, &permit));
         let plan = plan.map_err(|why| format!("the step {scanner}: {why}"))?;
         if ranges.is_empty() {
             ranges = plan.ranges;
@@ -134,9 +151,59 @@ pub(crate) fn plan(
     }))
 }
 
+/// The other process of a flow. It hears the id of the job and then nothing until the flow is over. When
+/// the first process is killed instead, it ends what the flow left open.
+pub fn guard(cfg: &Config, keeping: &Keeping, from: impl Read) -> Result<(), String> {
+    let mut lines = BufReader::new(from).lines().map_while(Result::ok);
+    let id = lines.next().unwrap_or_default();
+    if lines.next().is_some_and(|word| word == OVER) {
+        return Ok(());
+    }
+    let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
+    let flow = store(cfg).job(&id)?;
+    let seconds = flow.request()?.plan["seconds"].as_u64().unwrap_or_default();
+    let until = Instant::now() + Duration::from_secs(seconds.saturating_add(GRACE).min(DAY));
+    audit.record("flow.left", caller, json!({ "job": id }));
+    // At once, and again when a start that was under way has reached its scanner.
+    let first = unfinished(&flow).and_then(|left| end_all(cfg, &mut hub(cfg, caller), &left));
+    thread::sleep(LATE);
+    let mut ended = end_left(cfg, caller, &flow);
+    while ended.is_err() && Instant::now() < until {
+        thread::sleep(PATIENCE);
+        ended = end_left(cfg, caller, &flow);
+    }
+    let left = usize::from(ended.is_err());
+    let end = json!({ "event": "failed", "left": left, "unanswered": null,
+        "why": "the process that kept it was killed" });
+    let detail = json!({ "job": id, "end": end, "first": first.err(), "last": ended.err() });
+    audit.record("flow.end", caller, detail);
+    // Also when somebody stopped it meanwhile: it stays cancelled, and this is what became of its jobs.
+    flow.finish(&end)
+}
+
+/// Start the other process, and give the pipe whose end tells it that this one is gone.
+fn guarded(mut guard: Command, id: &str) -> io::Result<ChildStdin> {
+    // A signal for this process and its group is none for the other.
+    guard.process_group(0).stdin(Stdio::piped());
+    let mut guard = guard.stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let mut pipe = guard.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
+    writeln!(pipe, "{id}")?;
+    Ok(pipe)
+}
+
+fn hub(cfg: &Config, caller: &str) -> Hub {
+    Hub::new(cfg, Audit::new(&cfg.audit_log), caller)
+}
+
 /// Make the job of a flow and run it to its end, in the process that was started for it. It believes
-/// nothing of what the one that asked had judged.
-pub fn keep(cfg: &Config, keeping: &Keeping, name: &str, action: Value) -> Result<(), String> {
+/// nothing of what the one that asked had judged. `other` starts [`guard`].
+pub fn keep(
+    cfg: &Config,
+    other: Command,
+    keeping: &Keeping,
+    name: &str,
+    action: Value,
+) -> Result<(), String> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
     let asked = json!({ "flow": name, "action": action });
     let refuse = |why: String| audit.refuse("flow", caller, asked.clone(), why);
@@ -177,8 +244,17 @@ pub fn keep(cfg: &Config, keeping: &Keeping, name: &str, action: Value) -> Resul
                 .then(|| "stopped, as it was asked to".into())
         };
         let mut tell = |event: &Value| sink.event(line(&event.to_string()).as_bytes());
-        let run = |()| run(cfg, caller, steps, &action, &stop, &mut tell);
-        let end = noted.map_or_else(failed, run);
+        let pipe = noted.and_then(|()| {
+            let pipe = guarded(other, &job.id);
+            because("nobody would end its jobs if it is killed", pipe)
+        });
+        let run = |mut pipe: ChildStdin| {
+            let end = run(cfg, caller, steps, &action, &stop, &mut tell);
+            // Without the word it only looks for what is left.
+            let _ = writeln!(pipe, "{OVER}");
+            end
+        };
+        let end = pipe.map_or_else(failed, run);
         audit.record("flow.end", caller, json!({ "job": job.id, "end": end }));
         end
     })
@@ -190,7 +266,7 @@ fn because<T, E: std::fmt::Display>(what: &str, told: Result<T, E>) -> Result<T,
 }
 
 fn failed(why: String) -> Value {
-    json!({ "event": "failed", "why": why, "left": 0 })
+    json!({ "event": "failed", "why": why, "left": 0, "unanswered": null })
 }
 
 /// A job that a flow began and whose end it does not tell.
@@ -262,13 +338,14 @@ impl Left {
     fn open(&self, cfg: &Config, hub: &mut Hub) -> Result<Vec<Value>, String> {
         let name = self.entry(cfg)?;
         let (_, list) = cfg.job_list(name)?;
-        let mut jobs = jobs::labelled(hub, name, list, &self.key)?;
+        let id = self.scan.as_ref();
+        let mut jobs = jobs::known(hub, name, list, &self.key, id)?;
         for _ in 1..LOOKS {
-            if !jobs.is_empty() || self.scan.is_some() {
+            if !jobs.is_empty() || id.is_some() {
                 break;
             }
             thread::sleep(PAUSE * 2);
-            jobs = jobs::labelled(hub, name, list, &self.key)?;
+            jobs = jobs::known(hub, name, list, &self.key, id)?;
         }
         let runs = |job: &&Value| {
             let state = job.pointer(&list.state).and_then(Value::as_str);
@@ -299,24 +376,14 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
         let request = flow.request();
         request.is_ok_and(|r| !r.asked["flow"].is_null() && r.engagement == engagement)
     });
-    let noted: Value = serde_json::from_str(&turn.noted()).unwrap_or_default();
-    if let (Some(jobs), Some(id)) = (noted["jobs"].as_str(), noted["id"].as_str()) {
-        let place = PathBuf::from(jobs);
-        if place != store.place() {
-            flows.extend(Store::new(place).job(id));
+    for noted in turn.noted() {
+        let noted: Value = serde_json::from_str(&noted).unwrap_or_default();
+        let text = |name: &str| noted[name].as_str().unwrap_or_default();
+        if Path::new(text("jobs")) != store.place() {
+            flows.extend(Store::new(text("jobs")).job(text("id")));
         }
     }
-    // A program of weapon, such as nmap, may run for another configuration, whose jobs are not listed
-    // here. It holds the turn of the engagement.
-    let mut free = Turn::first(&cfg.engagement);
-    for _ in 1..LOOKS {
-        if free.is_err() {
-            thread::sleep(PAUSE);
-            free = Turn::first(&cfg.engagement);
-        }
-    }
-    drop(free?);
-    let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), caller);
+    let mut hub = hub(cfg, caller);
     for flow in flows {
         if flow.is_settled() || flow.end()?.is_some_and(|end| end["left"] == 0) {
             continue;
@@ -345,7 +412,16 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
         }
         flow.settle();
     }
-    Ok(())
+    // A program of weapon, such as nmap, may run for another configuration, whose jobs are not listed
+    // here. It holds the turn of the engagement.
+    let mut free = Turn::first(&cfg.engagement);
+    for _ in 1..LOOKS {
+        if free.is_err() {
+            thread::sleep(PAUSE);
+            free = Turn::first(&cfg.engagement);
+        }
+    }
+    free.map(drop)
 }
 
 /// End what a flow left behind. False when nothing went on.
@@ -353,7 +429,7 @@ pub(crate) fn end_left(cfg: &Config, caller: &str, flow: &Job) -> Result<bool, S
     if flow.is_settled() {
         return Ok(false);
     }
-    let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), caller);
+    let mut hub = hub(cfg, caller);
     let some = end_all(cfg, &mut hub, &unfinished(flow)?)?;
     flow.settle();
     Ok(some)
@@ -420,8 +496,11 @@ struct Part {
     events: JobEvents,
     /// The addresses that were asked for, and those that stay out.
     scope: (Vec<Ipv4Range>, Vec<Ipv4Range>),
-    /// How many ports of a host it looks at.
+    /// How many ports of a host it looks at, and which.
     ports: u64,
+    looks: Looks,
+    /// Whether its scanner is a program of weapon, of which one runs at a time.
+    program: bool,
     /// The hosts it is given. The first step has the targets instead.
     line: Option<Line>,
     open: Option<Open>,
@@ -430,6 +509,10 @@ struct Part {
     found: BTreeSet<Ipv4Addr>,
     done: usize,
     failed: usize,
+    /// Ports that gave no answer. Nothing when its scanner tells of none.
+    unanswered: Option<u64>,
+    /// Records of what it was not asked for.
+    outside: u64,
     why: Option<String>,
     /// What was told last.
     told: Value,
@@ -445,6 +528,7 @@ impl Part {
             "found": self.found.len(), "hosts": self.line.as_ref().map(Line::known),
             "waiting": waiting, "done": self.done, "failed": self.failed,
             "not_scanned": if stopped { waiting } else { 0 }, "why": self.why,
+            "unanswered": self.unanswered, "outside": self.outside,
         })
     }
 }
@@ -511,7 +595,7 @@ fn read_engagement(cfg: &Config) -> Result<String, String> {
 
 impl Asked<'_> {
     fn hub(&self) -> Hub {
-        Hub::new(self.cfg, Audit::new(&self.cfg.audit_log), self.caller)
+        hub(self.cfg, self.caller)
     }
 
     fn left(&self) -> u64 {
@@ -647,6 +731,10 @@ fn parts(cfg: &Config, steps: &[Step], action: &Action) -> Result<Vec<Part>, Str
             line: (n > 0).then(|| Line::new(scope.0.clone(), scope.1.clone())),
             scope,
             ports: permit.ports_of_a_host(),
+            looks: permit.looks(),
+            program: entry.is_some_and(|entry| entry.url.starts_with(LOCAL)),
+            unanswered: (!cfg.job_records(&step.scanner)?.1.unanswered.is_empty()).then_some(0),
+            outside: 0,
             open: None,
             state: "waiting".into(),
             found: BTreeSet::new(),
@@ -671,51 +759,63 @@ impl Flow<'_> {
         let _ = self.say(&json!({ "event": "started" }));
         let targets = self.parts[0].action.targets.clone();
         self.start(0, targets, 0);
-        while self.parts.iter().any(|part| part.open.is_some()) {
+        let mut waits = false;
+        while waits || self.parts.iter().any(|part| part.open.is_some()) {
             let mut news = false;
             for n in 0..self.parts.len() {
                 news |= self.look(n);
                 self.count(n);
             }
+            waits = false;
             for n in 1..self.parts.len() {
-                self.next(n);
+                waits |= self.next(n);
                 self.count(n);
             }
             if !news {
                 thread::sleep(PAUSE);
             }
         }
-        // Whether something is left out is known only now.
-        (0..self.parts.len()).for_each(|n| self.count(n));
+        // What is left out is known only now.
+        (0..self.parts.len()).for_each(|n| self.tell(n, true));
     }
 
     /// Tell the numbers of a step when they are new.
     fn count(&mut self, n: usize) {
-        let now = self.parts[n].count(self.asked.shared.why().is_some());
+        self.tell(n, self.asked.shared.why().is_some());
+    }
+
+    fn tell(&mut self, n: usize, stopped: bool) {
+        let now = self.parts[n].count(stopped);
         if now != self.parts[n].told {
             self.parts[n].told = now.clone();
             let _ = self.say(&now);
         }
     }
 
-    /// Give an idle step the hosts that wait for it, as many as can end in the time that is left.
-    fn next(&mut self, n: usize) {
+    /// Give an idle step the hosts that wait for it, as many as can end in the time that is left. True
+    /// when it could take some and another run of its program is not over yet.
+    fn next(&mut self, n: usize) -> bool {
         let left = self.asked.left();
         let part = &mut self.parts[n];
         let Some(line) = part.line.as_mut().filter(|line| line.waiting() > 0) else {
-            return;
+            return false;
         };
         if part.open.is_some() || self.asked.shared.why().is_some() {
-            return;
+            return false;
         }
         let most = (part.action.rate.saturating_mul(left) / part.ports.max(1)).min(MOST_HOSTS);
         if most == 0 {
-            let why = "the time that is left is too short for one more host";
-            return self.asked.shared.give(why.into());
+            // What runs may find more, and is not stopped for this.
+            part.why = Some("the time that is left is too short for one more host".into());
+            return false;
+        }
+        if part.program && Turn::first(&self.asked.cfg.engagement).is_err() {
+            return true;
         }
         let batch = line.next(most as usize);
         let hosts = batch.iter().map(|r| (r.end - r.start) as usize + 1).sum();
         self.start(n, batch.iter().map(written).collect(), hosts);
+        false
     }
 
     fn start(&mut self, n: usize, targets: Vec<String>, hosts: usize) {
@@ -918,20 +1018,31 @@ impl Flow<'_> {
             let odd = |status| format!("the status `{status}` is not in the configuration");
             open.odd = open.odd.take().or(status.map(odd));
         }
+        if is_silent {
+            let ports = silent(record);
+            if ports.is_none() {
+                open.odd = Some("the ports without an answer cannot be read".into());
+            }
+            let known = self.parts[n].unanswered.get_or_insert(0);
+            *known = known.saturating_add(ports.unwrap_or_default());
+        }
         let host = record["ip"].as_str().and_then(|ip| ip.parse().ok());
+        let (proto, port) = (record["proto"].as_str(), record["port"].as_u64());
+        // One that says only that a host is up names no open port.
+        let is_up = proto.is_some_and(|proto| at.presence.iter().any(|p| p == proto));
+        let is_open = is_open && !is_up;
         if is_open && host.is_none() {
             open.odd = Some("a record names no IPv4 address".into());
         }
-        if let (true, Some(host)) = (is_open, host) {
-            let part = &mut self.parts[n];
-            if allowed(&part.scope.0, &part.scope.1, host) {
-                part.found.insert(host);
-            }
-            let next = self
-                .parts
-                .get_mut(n + 1)
-                .and_then(|next| next.line.as_mut());
-            if let Some(line) = next {
+        let part = &mut self.parts[n];
+        let asked = |host| allowed(&part.scope.0, &part.scope.1, host);
+        let looks = port.is_some_and(|port| part.looks.at(proto, port));
+        if host.is_some_and(|host| !asked(host)) || is_open && !looks {
+            self.outside(n, record);
+        } else if let (true, Some(host)) = (is_open, host) {
+            part.found.insert(host);
+            let next = self.parts.get_mut(n + 1);
+            if let Some(line) = next.and_then(|next| next.line.as_mut()) {
                 line.found(host);
             }
         }
@@ -950,6 +1061,20 @@ impl Flow<'_> {
         }
         record["banner"] = record["untrusted_text"].take();
         self.say(&json!({ "event": "finding", "finding": { "record": record } }))
+    }
+
+    /// A scanner told of something that it was not asked for: it may have sent there.
+    fn outside(&mut self, n: usize, record: &Value) {
+        let part = &mut self.parts[n];
+        part.outside += 1;
+        part.why = Some("it told of addresses or ports that it was not asked for".into());
+        // The first is an example, and the number stands in the events.
+        if part.outside == 1 {
+            let detail = json!({ "scanner": part.scanner, "ip": record["ip"],
+                "port": record["port"], "status": record["status"] });
+            let audit = Audit::new(&self.asked.cfg.audit_log);
+            audit.record("flow.outside", self.asked.caller, detail);
+        }
     }
 
     /// A job is over and all its records are read.
@@ -993,8 +1118,12 @@ impl Flow<'_> {
         let failed: usize = self.parts.iter().map(|part| part.failed).sum();
         let steps: Vec<_> = self.parts.iter().map(|part| part.count(true)).collect();
         let why = self.asked.shared.why();
-        let some = (failed > 0).then(|| "a job did not end well".into());
-        let end = match why.or(some) {
+        let some = match (failed, waiting) {
+            (0, 0) => None,
+            (0, _) => Some("the time was too short for every host that was found"),
+            _ => Some("a job did not end well"),
+        };
+        let end = match why.or(some.map(String::from)) {
             None => json!({ "event": "exited", "code": 0 }),
             Some(why) => {
                 // The numbers of the last `step`, in its words.
@@ -1010,8 +1139,23 @@ impl Flow<'_> {
         let mut end = end;
         end["steps"] = steps.into();
         end["left"] = left.into();
+        let silent = self.parts.iter().filter_map(|part| part.unanswered);
+        end["unanswered"] = json!(silent.reduce(u64::saturating_add));
         end
     }
+}
+
+/// How many ports a record of ports without an answer names: a list as `1-21,23`, or one port.
+fn silent(record: &Value) -> Option<u64> {
+    let Some(list) = record["ports"].as_str() else {
+        return record["port"].as_u64().map(|_| 1);
+    };
+    let many = |range: &str| {
+        let (low, high) = range.split_once('-').unwrap_or((range, range));
+        let (low, high): (u16, u16) = (low.parse().ok()?, high.parse().ok()?);
+        Some(u64::from(high.checked_sub(low)?) + 1)
+    };
+    list.split(',').map(many).sum()
 }
 
 fn name(id: &Value) -> String {
@@ -1056,7 +1200,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("weapon-unwritten-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-        let example = PathBuf::from(root).join("weapon.example.toml");
+        let example = Path::new(root).join("weapon.example.toml");
         let mut cfg = Config::load(Some(&example)).unwrap();
         (cfg.engagement, cfg.audit_log) = (dir.join("engagement.toml"), dir.join("audit.jsonl"));
         let engagement = "reference = 'r'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 100\n\
@@ -1084,6 +1228,21 @@ mod tests {
         assert!(!cfg.audit_log.exists());
         assert_eq!(end["left"], 0);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ports_without_an_answer_are_counted_only_when_they_can_be_read() {
+        for (record, many) in [
+            (json!({ "ports": "1-21,23" }), Some(22)),
+            (json!({ "ports": "80" }), Some(1)),
+            (json!({ "port": 80 }), Some(1)),
+            (json!({ "ports": "9-1" }), None),
+            (json!({ "ports": "1-70000" }), None),
+            (json!({ "ports": "" }), None),
+            (json!({ "port": null }), None),
+        ] {
+            assert_eq!(silent(&record), many, "{record}");
+        }
     }
 
     #[test]
