@@ -15,8 +15,10 @@ use serde_json::{json, Value};
 const SHELL: &str = include_str!("../assets/page.html");
 const DATA: &str = include_str!("../assets/editor-data.json");
 
-struct Page {
-    path: &'static str,
+pub(crate) struct Page {
+    pub path: &'static str,
+    /// What it is for, in the OpenAPI document and in the list of surfaces.
+    pub about: &'static str,
     /// The page's words in the data, by language.
     words: &'static str,
     /// The attributes of the element its script fills.
@@ -26,17 +28,19 @@ struct Page {
 
 const EDITOR: Page = Page {
     path: "/editor",
+    about: "The Rhai editor, a page that talks to /live",
     words: "editor",
     mount: "data-rhai-editor data-own data-codemirror=\"/editor/codemirror.js\"",
     script: "editor.js",
 };
 const CONSOLE: Page = Page {
     path: "/console",
+    about: "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
     words: "console",
     mount: "data-console class=\"grid min-w-0 gap-4\"",
     script: "console.js",
 };
-const PAGES: [Page; 2] = [EDITOR, CONSOLE];
+pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
 const FILES: [(&str, &str, &str); 9] = [
