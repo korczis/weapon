@@ -1,8 +1,7 @@
 category = "dark"
 audience = "research"
-status = "research"
+modelled = true
 capabilities = []
-applications = ["security-research-teaching", "osint-due-diligence"]
 
 title = { en = "Synthetic identity assembly: linkage or acceptance", cs = "Skládání syntetické identity: propojení, nebo přijetí" }
 about = { en = "A defender's model of how leaked records join into an identity, how little a person can do to separate them, and what a verifier can refuse.", cs = "Obráncův model toho, jak se uniklé záznamy spojují v identitu, jak málo je člověk dokáže oddělit a co může odmítnout ten, kdo totožnost ověřuje." }

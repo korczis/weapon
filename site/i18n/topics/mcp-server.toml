@@ -1,4 +1,5 @@
 lab = "rpc"
+requires = ["capability-contract", "http-openapi"]
 sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
 about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }

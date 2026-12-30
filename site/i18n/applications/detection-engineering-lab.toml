@@ -2,7 +2,6 @@
 # does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
 # use_cases lists the use-cases this application composes (bidirectional).
 
-status = "partial"
 use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding", "operation-faraday"]
 
 title = { en = "Detection-engineering lab for living-off-the-land", cs = "Laboratoř detekčního inženýrství pro living-off-the-land" }

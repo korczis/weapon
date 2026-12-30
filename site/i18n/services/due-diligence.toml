@@ -2,7 +2,6 @@
 # `status` is the state of the software behind it. `applications` links one way; the
 # application's page derives the other.
 
-status = "partial"
 applications = ["osint-due-diligence"]
 
 title = { en = "Due diligence before you sign", cs = "Due diligence před podpisem" }

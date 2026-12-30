@@ -1,10 +1,12 @@
 //! The papers behind the tiles: one topic per file of `i18n/topics/`, in both languages.
 //!
-//! A text cites a work with `[@key]`, names another topic with `](topic:id)`, a file of the
-//! repository with `](src:path)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
+//! A text cites a work with `[@key]`, names another page with `](topic:id)`, `](use-case:id)`,
+//! `](application:id)` or `](service:id)`, a file of the repository with `](src:path)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
 
 use crate::model::{self, Words};
+use crate::parts;
 use crate::project::{s, REPO};
+use crate::relations::{self, Family};
 use crate::suites::Evidence;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -55,15 +57,12 @@ impl Topics {
                     out.push(format!("{id}: no {key}"));
                 }
             }
+            out.extend(parts::faults(Family::Topic, id, &words.by_lang[0]));
             let [en, cs] = [0, 1].map(|i| marks(&texts(&words.by_lang[i])));
             for (mark, value) in &en {
-                let known = match mark {
-                    Mark::Cite => self.works.contains_key(value),
-                    Mark::Topic => value != id && self.all.contains_key(value),
-                    Mark::Source | Mark::Test => true,
-                };
-                if !known {
-                    out.push(format!("{id}: {value} is no known work or other topic"));
+                // Whether a page exists is asked where the pages are related.
+                if *mark == Mark::Cite && !self.works.contains_key(value) {
+                    out.push(format!("{id}: {value} is no known work"));
                 }
             }
             if en != cs {
@@ -82,12 +81,12 @@ impl Topics {
             .collect()
     }
 
-    /// The topics in the order the landing first names them, its index of papers before the rest.
-    /// Every topic id, sorted, for a cross-link that is not on a landing tile.
-    pub fn ids(&self) -> Vec<String> {
-        self.all.keys().cloned().collect()
+    /// The records, for the relations between pages.
+    pub(crate) fn records(&self) -> (Family, &BTreeMap<String, Words>) {
+        (Family::Topic, &self.all)
     }
 
+    /// The topics in the order the landing first names them, its index of papers before the rest.
     pub fn order(&self, words: &Value) -> Result<Vec<String>, String> {
         let mut out: Vec<String> = Vec::new();
         let mut faults = Vec::new();
@@ -122,15 +121,6 @@ impl Topics {
         commit: &str,
         url: impl Fn(&str) -> String,
     ) -> Vec<Value> {
-        let link = |id: &str| {
-            let words = &self.all[id].by_lang[lang];
-            json!({ "title": words["title"], "about": words["about"],
-                    "url": url(&format!("topics/{id}/")) })
-        };
-        let names = |from: &str, to: &str| {
-            let to = (Mark::Topic, to.to_string());
-            marks(&texts(&self.all[from].by_lang[lang])).contains(&to)
-        };
         let tell = |id: &String| {
             let mut topic = self.all[id].by_lang[lang].clone();
             let text = texts(&topic);
@@ -142,17 +132,14 @@ impl Topics {
             }
             let finish = |text: &str| {
                 let mut text = text.replace("](src:", &format!("]({REPO}/blob/{commit}/"));
-                text = evidence.linked(&text, &url);
-                for other in order {
-                    let at = url(&format!("topics/{other}/"));
-                    text = text.replace(&format!("](topic:{other})"), &format!("]({at})"));
-                }
+                text = relations::linked(&evidence.linked(&text, &url), &url);
                 for (i, key) in cited.iter().enumerate() {
                     let n = i + 1;
                     text = text.replace(&format!("[@{key}]"), &format!("[\\[{n}\\]](#ref-{n})"));
                 }
                 json!(text)
             };
+            topic["rests"] = evidence.rests(s(&topic, "abstract"), &url);
             topic["abstract"] = finish(s(&topic, "abstract"));
             for section in topic["sections"].as_array_mut().into_iter().flatten() {
                 section["rests"] = evidence.rests(s(section, "text"), &url);
@@ -171,9 +158,6 @@ impl Topics {
             topic["minutes"] = json!(words.div_ceil(PACE));
             topic["sources"] = json!(sources);
             topic["refs"] = cited.iter().map(|k| self.works[k].clone()).collect();
-            // What it names is linked in the text; what names it is the way back.
-            let back = order.iter().filter(|o| *o != id && names(o, id));
-            topic["cited_by"] = back.map(|o| link(o)).collect();
             topic
         };
         order.iter().map(tell).collect()
@@ -212,7 +196,8 @@ impl Topics {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Mark {
     Cite,
-    Topic,
+    /// A page of a family, by its id.
+    Page(Family),
     Source,
     Test,
 }
@@ -249,12 +234,9 @@ pub(crate) fn tests_of(text: &str) -> Vec<String> {
 pub(crate) fn marks(text: &str) -> Vec<(Mark, String)> {
     let mut out = Vec::new();
     out.extend(cites(text).into_iter().map(|v| (Mark::Cite, v)));
-    let links = [
-        ("](topic:", Mark::Topic),
-        ("](src:", Mark::Source),
-        ("](test:", Mark::Test),
-    ];
-    for (start, mark) in links {
+    let pages = Family::ALL.map(|f| (f.mark(), Mark::Page(f)));
+    let others = [("](src:", Mark::Source), ("](test:", Mark::Test)];
+    for (start, mark) in pages.into_iter().chain(others) {
         out.extend(after(text, start, ')').into_iter().map(|v| (mark, v)));
     }
     out.sort();

@@ -4,9 +4,7 @@
 
 category = "recon"
 audience = "red-team"
-status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest"]
 services = ["external-attack-surface"]
 
 title = { en = "Port discovery that cannot be started outside its scope", cs = "Skenování portů, které mimo rozsah nelze spustit" }
@@ -326,10 +324,10 @@ Kontrola rozsahu umí jen IPv4 a jiné adresy odmítá. Neověřuje podpis soubo
 en = '''
 A signed scope can be made to decide about a scan by a program that does not send the packets itself. It takes a check that the start of the scan cannot do without, and a comparison of what the scanner understood with what was permitted. The recorded runs show each limit deciding in turn: address, port, rate and the scanner's own rule.
 
-What remains is measurable. It consists of the seconds between a wrong start and its cancellation, the accuracy of the scanner's plan, and the paths on the same host that do not pass the gate. The first is bounded by the duration written into the engagement. The other two need an observer outside weapon, and [the companion paper on evidence](/weapon/use-cases/prove-scope-containment/) deals with them.
+What remains is measurable. It consists of the seconds between a wrong start and its cancellation, the accuracy of the scanner's plan, and the paths on the same host that do not pass the gate. The first is bounded by the duration written into the engagement. The other two need an observer outside weapon, and [the companion paper on evidence](use-case:prove-scope-containment) deals with them.
 '''
 cs = '''
 O skenu může podepsaný rozsah rozhodovat i tehdy, když program, který ho vynucuje, sám pakety neposílá. Je k tomu třeba kontrola, bez níž se sken nespustí, a porovnání toho, co skener pochopil, s tím, co bylo povoleno. V zaznamenaných bězích postupně rozhodlo každé z omezení: adresa, port, rychlost i vlastní pravidlo skeneru.
 
-Co zbývá, se dá změřit. Jsou to sekundy mezi chybným spuštěním a zrušením, přesnost plánu skeneru a cesty na témž stroji, které bránou neprocházejí. První omezuje trvání zapsané v zakázce. Zbylé dvě potřebují pozorovatele mimo weapon a zabývá se jimi [sesterský text o důkazech](/weapon/cs/use-cases/prove-scope-containment/).
+Co zbývá, se dá změřit. Jsou to sekundy mezi chybným spuštěním a zrušením, přesnost plánu skeneru a cesty na témž stroji, které bránou neprocházejí. První omezuje trvání zapsané v zakázce. Zbylé dvě potřebují pozorovatele mimo weapon a zabývá se jimi [sesterský text o důkazech](use-case:prove-scope-containment).
 '''

@@ -3,9 +3,7 @@
 
 category = "assurance"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest", "control-assurance-review"]
 
 title = { en = "Proving to a third party that a scan stayed in scope", cs = "Jak třetí straně doložit, že sken zůstal v rozsahu" }
 about = { en = "Which parts of the claim that a scan stayed in scope are proven, which are tested, which are only recorded, and what a reviewer can repeat.", cs = "Které části tvrzení, že sken nevybočil z rozsahu, jsou dokázané, které otestované a které jen zapsané, a co si posuzovatel může zopakovat." }
@@ -51,14 +49,14 @@ A tester finishes an external scan of a client's networks. Weeks later a neighbo
 
 Two kinds of answer are common and neither is sufficient. The first describes care: the target list was reviewed twice. The second points to a tool: it checks the scope. A reviewer has to ask what exactly the tool checks, whether that check is correct, whether it ran on this occasion, and whether the record of it could have been changed afterwards. Guidance on security testing recommends agreed rules and a log of activities [@nist-testing], and log management has its own guidance [@nist-logs]. Neither says how much a given check contributes to the claim.
 
-This paper treats the claim as an object to be taken apart. The gate it examines, with its permit and its comparison of plans, is described in the [companion paper on the design](/weapon/use-cases/scope-gated-recon/).
+This paper treats the claim as an object to be taken apart. The gate it examines, with its permit and its comparison of plans, is described in the [companion paper on the design](use-case:scope-gated-recon).
 '''
 cs = '''
 Tester dokončí vnější sken sítí klienta. O pár týdnů později oznámí soused klienta sondy proti vlastním adresám a ptá se, kdo je poslal. Klient dotaz přepošle. Tester má podepsaný dopis, konfiguraci, záznam a výstup skeneru. To všechno vzniklo na jeho vlastním stroji.
 
 Běžné jsou dvě odpovědi a ani jedna nestačí. První popisuje pečlivost: seznam cílů se četl dvakrát. Druhá ukazuje na nástroj: rozsah kontroluje on. Posuzovatel se musí ptát, co přesně nástroj kontroluje, zda kontroluje správně, zda kontrola tentokrát proběhla a zda se záznam o ní nemohl později změnit. Doporučení pro bezpečnostní testování žádá dohodnutá pravidla a záznam činností [@nist-testing] a správa záznamů má doporučení vlastní [@nist-logs]. Ani jedno neříká, kolik která kontrola k tvrzení přispívá.
 
-Text bere tvrzení jako věc, kterou je třeba rozebrat. Zkoumanou bránu s povolením a porovnáním plánů popisuje [sesterský text o návrhu](/weapon/cs/use-cases/scope-gated-recon/).
+Text bere tvrzení jako věc, kterou je třeba rozebrat. Zkoumanou bránu s povolením a porovnáním plánů popisuje [sesterský text o návrhu](use-case:scope-gated-recon).
 '''
 
 [[sections]]

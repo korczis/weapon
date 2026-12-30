@@ -1,4 +1,5 @@
 lab = "doors"
+requires = ["capability-contract", "exec-gate"]
 sources = ["crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/reactor.rs", "demo/pipelines/recon.rhai", "demo/pipelines/pivot-map.rhai"]
 title = { en = "Rhai pipelines: composing capabilities", cs = "Pipeline v Rhai: skládání schopností" }
 about = { en = "The small language in which weapon composes capabilities, the functions a script receives, and the difference between a pipeline and a bounded reaction.", cs = "Malý jazyk, ve kterém weapon skládá schopnosti, funkce, které skript dostane, a rozdíl mezi pipeline a reakcí s mezemi." }

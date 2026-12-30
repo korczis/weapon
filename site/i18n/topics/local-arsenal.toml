@@ -1,3 +1,4 @@
+requires = ["command-line"]
 sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
 about = { en = "How weapon runs nmap, whois and other installed programs: what each may do, what a run needs and where the control ends.", cs = "Jak weapon spouští nmap, whois a další nainstalované programy: co který smí, co běh potřebuje a kde kontrola končí." }

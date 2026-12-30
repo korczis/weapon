@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "blue-team"
-status = "partial"
 capabilities = []
-applications = ["detection-engineering-lab"]
 
 title = { en = "Rehearsing a ransomware attack on a synthetic twin", cs = "Nácvik ransomwarového útoku na syntetickém dvojčeti" }
 about = { en = "How to rehearse detection, decisions and recovery for a ransomware attack in an isolated copy, without malware, and how to tell what the rehearsal proves.", cs = "Jak nacvičit odhalení, rozhodování a obnovu při ransomwarovém útoku v izolované kopii bez škodlivého kódu a jak poznat, co nácvik dokazuje." }

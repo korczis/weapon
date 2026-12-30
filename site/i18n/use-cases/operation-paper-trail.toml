@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "assurance"
-status = "research"
 capabilities = []
-applications = ["osint-due-diligence"]
 services = ["due-diligence", "supplier-vetting"]
 
 title = { en = "Who really stands behind a company before you sign", cs = "Kdo za firmou opravdu stojí, než podepíšete" }

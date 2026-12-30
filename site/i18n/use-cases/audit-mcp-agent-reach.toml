@@ -3,9 +3,7 @@
 
 category = "assurance"
 audience = "dfir"
-status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
 
 title = { en = "What an LLM agent on this host could have invoked", cs = "Co mohl agent LLM na tomto stroji zavolat" }
 about = { en = "How an examiner bounds the reach of an LLM agent from the tool surface it was given, and which statements about its actions need a log instead.", cs = "Jak z nabídky nástrojů vymezit, kam agent LLM dosáhl, a která tvrzení o jeho činech se bez záznamu neobejdou." }

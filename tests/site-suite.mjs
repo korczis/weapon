@@ -930,6 +930,44 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** What every kind of article shares: on a phone its contents stand before its first section and
+    lead there, the pages related to it lead back, and both ways to print it give a light page. */
+async function articles(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  for (const at of ['topics/exec-gate/', 'use-cases/scope-gated-recon/', 'applications/detection-engineering-lab/', 'services/external-attack-surface/']) {
+    await view.visit(l.prefix + at);
+    const ahead = page.locator('[data-ahead]');
+    const top = async (what) => (await what.first().boundingBox()).y;
+    assert.ok(await top(ahead) < await top(page.locator('article section')), `${at}: the contents come late`);
+    assert.ok((await ahead.boundingBox()).height < 60, `${at}: the closed contents push the text away`);
+    assert.ok(!(await page.locator('aside #toc').isVisible()), `${at}: the contents stand there twice`);
+    await ahead.locator('summary').click();
+    if (env.shots) await page.screenshot({ path: join(env.shots, `article-${at.split('/')[0]}-${l.lang}-phone.png`) });
+    const last = ahead.locator('a').last();
+    assert.ok((await last.boundingBox()).height >= 44, `${at}: a small target`);
+    const hash = await last.getAttribute('href');
+    await last.click();
+    await shown(page.locator(`${hash}:target`));
+    assert.ok(await page.locator('aside nav[aria-labelledby] a[href*="/weapon/"]').count() > 2, `${at}: no related page`);
+    await accessible(page, at);
+    // The browser's own menu gives a page no time to draw: light ink at once, and each figure that
+    // has no picture as its text. After it the screen is as it was.
+    const inked = await page.evaluate(() => {
+      const dark = () => document.documentElement.classList.contains('dark');
+      dispatchEvent(new Event('beforeprint'));
+      const during = { dark: dark(), told: [...document.querySelectorAll('article .figure')].every((f) => f.querySelector('.drawn') || f.querySelector('details[data-printed][open]')) };
+      dispatchEvent(new Event('afterprint'));
+      return { ...during, after: dark() };
+    });
+    assert.deepEqual(inked, { dark: false, told: true, after: true }, at);
+    await page.evaluate(() => { window.print = () => { window.printed = !document.documentElement.classList.contains('dark'); }; });
+    await page.locator('[data-print]').click();
+    await page.waitForFunction(() => window.printed === true);
+  }
+  await view.close(`${l.lang} articles`);
+}
+
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
 async function contact(page, subject) {
   const link = page.locator('#contact a[href^="mailto:"]');
@@ -1012,8 +1050,8 @@ async function menus(browser, l, env) {
     await accessible(page, url);
     if (env.shots) await page.screenshot({ path: join(env.shots, `service-${url.split('/').at(-2)}-${l.lang}-desktop.png`), fullPage: true });
     // The method's page names the service back.
-    await view.visit((await page.locator('aside nav[aria-labelledby=applied] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
-    assert.ok((await page.$$eval('aside nav[aria-labelledby=offered] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
+    await view.visit((await page.locator('aside nav[aria-labelledby=draws-on-out-applications] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
+    assert.ok((await page.$$eval('aside nav[aria-labelledby=draws-on-in-services] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
   }
   await view.close(`${l.lang} menus`);
 
@@ -1895,7 +1933,7 @@ export async function suite(browser, env) {
   if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
     if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, articles, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

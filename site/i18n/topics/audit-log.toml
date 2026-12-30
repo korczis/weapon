@@ -1,4 +1,5 @@
 lab = "audit"
+requires = ["capability-contract"]
 sources = ["crates/weapon-core/src/audit.rs", "crates/weapon/src/app.rs", "crates/weapon/src/door.rs", "crates/weapon-core/src/rhai_engine.rs", "demo/detect/audit-alert.rhai", "docs/experiments/invocation-log/README.md"]
 title = { en = "The audit log: one record for both sides", cs = "Auditní log: jeden záznam pro obě strany" }
 about = { en = "What weapon writes down about a call or a refusal, what leaves no trace, and what an append-only file can and cannot prove to someone who investigates later.", cs = "Co si weapon zapíše o volání a o odmítnutí, co po sobě nezanechá stopu a co může soubor, do něhož se jen připisuje, později dokázat vyšetřovateli." }

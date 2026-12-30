@@ -357,6 +357,13 @@
       this.$refs.box.after(image);
       await image.decode();
     },
+    // The text of a figure that has no picture for a print.
+    write() {
+      const text = this.$root.querySelector('details');
+      const plain = !this.$root.querySelector('.drawn');
+      text.toggleAttribute('data-printed', plain);
+      if (plain) text.open = true;
+    },
     // One drawing after another: some take two layouts, so side by side an older one could end last.
     // One that failed is waited for too, and does not stop the next.
     draw() {
@@ -388,6 +395,16 @@
       if (this.full && !covered) this.maximize();
     },
   });
+
+  // A print that did not start here has no time to draw: it gets the light ink, the figures that
+  // are drawn, and the text of the others.
+  let dimmed = false;
+  addEventListener('beforeprint', () => {
+    dimmed = isDark();
+    root.classList.remove('dark');
+    for (const figure of figures) figure.write();
+  });
+  addEventListener('afterprint', () => { if (dimmed) root.classList.add('dark'); });
 
   // A paper prints in the light theme with every figure in it, whatever the screen shows.
   const paper = () => ({

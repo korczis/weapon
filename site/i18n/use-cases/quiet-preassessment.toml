@@ -4,9 +4,7 @@
 
 category = "triage"
 audience = "dfir"
-status = "shipped"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
 
 title = { en = "Reading a live host before touching it", cs = "Přečíst živý stroj, než se ho někdo dotkne" }
 about = { en = "What a read-only look at a suspect host changes, what an intruder on it could notice, and in which order to look before containment.", cs = "Co na podezřelém stroji změní pohled jen pro čtení, čeho si na něm může všimnout vetřelec a v jakém pořadí se dívat před izolací." }
@@ -257,12 +255,12 @@ cs = '''
 
 [boundary]
 en = '''
-weapon reads the files of one tree and reports the entry points it recognises. It does not acquire memory or disks, does not preserve evidence, does not detect an intruder and does not isolate a host. These tasks belong to forensic tools and to the response team. How complete the list is, is the question of the [companion paper on inventory](/weapon/use-cases/inventory-host-reachability/).
+weapon reads the files of one tree and reports the entry points it recognises. It does not acquire memory or disks, does not preserve evidence, does not detect an intruder and does not isolate a host. These tasks belong to forensic tools and to the response team. How complete the list is, is the question of the [companion paper on inventory](use-case:inventory-host-reachability).
 
 The run itself is not written to weapon's [audit log](topic:audit-log), which records invocations and not discovery, so the responder's notes are the only record of it. The procedure is meant for hosts whose owner has authorized the examination. Rules on evidence differ between jurisdictions, and where a case may reach a court, a forensic specialist should decide the order of steps.
 '''
 cs = '''
-weapon přečte soubory jednoho stromu a ohlásí vstupní body, které rozpozná. Nezajišťuje paměť ani disky, neuchovává důkazy, vetřelce neodhaluje a stroj neizoluje. To patří forenzním nástrojům a zasahujícímu týmu. Jak úplný je seznam, zkoumá [sesterský text o soupisu](/weapon/cs/use-cases/inventory-host-reachability/).
+weapon přečte soubory jednoho stromu a ohlásí vstupní body, které rozpozná. Nezajišťuje paměť ani disky, neuchovává důkazy, vetřelce neodhaluje a stroj neizoluje. To patří forenzním nástrojům a zasahujícímu týmu. Jak úplný je seznam, zkoumá [sesterský text o soupisu](use-case:inventory-host-reachability).
 
 Samotný běh se do [auditního logu](topic:audit-log) weaponu nezapíše, protože ten zachycuje spuštění, a ne zjišťování. Jediným dokladem jsou tedy poznámky zasahujícího. Postup je určen pro stroje, jejichž vlastník se zkoumáním souhlasil. Pravidla pro důkazy se v různých právních řádech liší, a může-li případ skončit u soudu, má o pořadí kroků rozhodnout forenzní odborník.
 '''

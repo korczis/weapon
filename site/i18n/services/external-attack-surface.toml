@@ -1,4 +1,3 @@
-status = "partial"
 applications = ["authorized-external-pentest", "osint-due-diligence"]
 
 title = { en = "External attack surface review", cs = "Prověrka vnější útočné plochy" }

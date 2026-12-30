@@ -1,4 +1,5 @@
 lab = "editor"
+requires = ["rhai-pipelines", "http-openapi"]
 sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
 title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
 about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }

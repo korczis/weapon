@@ -6,6 +6,7 @@ masscan.record {"ip":"192.0.2.7","port":22}
 masscan.progress {"percent":40}
 masscan.record {"ip":"192.0.2.9","port":443}
 '''
+requires = ["rhai-pipelines"]
 sources = ["crates/weapon-core/src/reactor.rs", "crates/weapon-core/src/jobs.rs", "docs/reactions.md", "examples/reactions/look-closer.rhai"]
 title = { en = "Scripts that react to events", cs = "Skripty, které reagují na události" }
 about = { en = "The event model behind weapon react: names, handlers, one firing per key, events that cause events, and a rehearsal that shows effects first.", cs = "Model událostí za příkazem weapon react: názvy, obsluhy, jedno spuštění na klíč, události vyvolané událostmi a zkouška nanečisto." }

@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["control-assurance-review"]
 services = ["due-diligence", "supplier-vetting"]
 
 title = { en = "Second opinion on a software project in trouble", cs = "Druhý názor na softwarový projekt v průšvihu" }

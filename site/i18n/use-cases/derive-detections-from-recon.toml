@@ -3,9 +3,7 @@
 
 category = "detection"
 audience = "blue-team"
-status = "partial"
 capabilities = []
-applications = ["purple-team-exercise", "detection-engineering-lab"]
 
 title = { en = "Deriving detections from a recorded reconnaissance run", cs = "Odvození detekcí ze zaznamenaného průzkumného běhu" }
 about = { en = "How to turn the traces of one reconnaissance run into detection rules, and how to tell beforehand whether their alerts will be worth reading.", cs = "Jak ze stop jednoho průzkumného běhu odvodit detekční pravidla a jak předem poznat, zda jejich poplachy bude mít smysl číst." }

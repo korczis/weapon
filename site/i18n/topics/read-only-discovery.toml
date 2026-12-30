@@ -15,6 +15,7 @@ deploy target:
 serve root=".":
     python3 -m http.server
 '''
+requires = ["capability-contract"]
 sources = ["crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/capability.rs", "crates/weapon-core/benches/discovery.rs"]
 title = { en = "Discovery that only reads: static analysis", cs = "Zjišťování, které jen čte: statická analýza" }
 about = { en = "How weapon turns justfiles, Cargo manifests and scripts into a list of capabilities without running them, and what a reading of the text alone must miss.", cs = "Jak weapon udělá z justfile, manifestů Cargo a skriptů seznam schopností, aniž je spustí, a co pouhému čtení textu nutně unikne." }
@@ -55,20 +56,20 @@ formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
 en = '''
 A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
 
-An assignment stays out because its colon is followed by an equals sign. The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](/weapon/use-cases/audit-mcp-agent-reach/).
+An assignment stays out because its colon is followed by an equals sign. The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](use-case:audit-mcp-agent-reach).
 
 Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer. The price is that some calls `just` would accept are refused.
 
-Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](/weapon/use-cases/inventory-host-reachability/) showed how much was lost.
+Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](use-case:inventory-host-reachability) showed how much was lost.
 '''
 cs = '''
 Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
 
-Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](/weapon/cs/use-cases/audit-mcp-agent-reach/).
+Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](use-case:audit-mcp-agent-reach).
 
 Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
 
-Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](/weapon/cs/use-cases/inventory-host-reachability/).
+Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](use-case:inventory-host-reachability).
 '''
 [[sections]]
 id = "errors"

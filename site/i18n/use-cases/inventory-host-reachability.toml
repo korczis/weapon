@@ -4,9 +4,7 @@
 
 category = "recon"
 audience = "dfir"
-status = "shipped"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
 
 title = { en = "What a host offers an intruder: a static inventory", cs = "Co stroj vetřelci už nabízí: statický soupis" }
 about = { en = "An inventory of the recipes, scripts and binaries on a developer host, made without running them, and a way to estimate what it missed.", cs = "Soupis receptů, skriptů a binárek na vývojářském stroji, pořízený bez jejich spuštění, a způsob, jak odhadnout, co v něm chybí." }
@@ -135,7 +133,7 @@ title = { en = "Procedure", cs = "Postup" }
 en = '''
 The assessment follows [fig:procedure].
 
-1. **Authorize and copy.** The owner agrees to the assessment. Where possible the inventory runs on a read-only copy of the home directory and not on the live host. The [companion paper on footprint](/weapon/use-cases/quiet-preassessment/) explains what reading changes, and why no plugin folder of the examined tree may be loaded.
+1. **Authorize and copy.** The owner agrees to the assessment. Where possible the inventory runs on a read-only copy of the home directory and not on the live host. The [companion paper on footprint](use-case:quiet-preassessment) explains what reading changes, and why no plugin folder of the examined tree may be loaded.
 2. **First list.** `weapon --root <copy> discover` prints all records as JSON. The list is stored with its date, the revision of weapon and the hash of the output.
 3. **Second list.** Another method produces its own list without seeing the first. It can be the native tool of a format, such as just printing the names of its recipes [@just], a text search, or a colleague.
 4. **Match.** Entries are matched by source file and name. Differences are examined one by one, and each is assigned to a rule of [tab:model] or to a mistake.
@@ -146,7 +144,7 @@ The last step is human work. weapon gives every recipe, script and Cargo binary 
 cs = '''
 Posouzení postupuje podle [fig:procedure].
 
-1. **Svolení a kopie.** Vlastník s posouzením souhlasí. Je-li to možné, běží soupis nad kopií domovského adresáře jen pro čtení, a ne na živém stroji. Co čtení změní a proč se nesmí načíst složka pluginů ze zkoumaného stromu, vysvětluje [sesterský text o stopě](/weapon/cs/use-cases/quiet-preassessment/).
+1. **Svolení a kopie.** Vlastník s posouzením souhlasí. Je-li to možné, běží soupis nad kopií domovského adresáře jen pro čtení, a ne na živém stroji. Co čtení změní a proč se nesmí načíst složka pluginů ze zkoumaného stromu, vysvětluje [sesterský text o stopě](use-case:quiet-preassessment).
 2. **První seznam.** `weapon --root <kopie> discover` vypíše všechny záznamy jako JSON. Seznam se uloží s datem, revizí weaponu a otiskem výstupu.
 3. **Druhý seznam.** Jiná metoda sestaví vlastní seznam, aniž by první viděla. Může to být nástroj, k němuž formát patří, třeba just s výpisem názvů receptů [@just], textové hledání, nebo kolega.
 4. **Spárování.** Položky se párují podle zdrojového souboru a názvu. Rozdíly se projdou jeden po druhém a každý se přiřadí k pravidlu z [tab:model], nebo k omylu.

@@ -1,3 +1,4 @@
+requires = ["capability-contract"]
 sources = ["crates/weapon/src/main.rs", "crates/weapon-core/src/config.rs", "weapon.example.toml"]
 title = { en = "The command line: weapon in a shell", cs = "Příkazová řádka: weapon v shellu" }
 about = { en = "The commands of the weapon binary, the order in which its settings override one another, and what makes its output safe to use in a pipeline.", cs = "Příkazy programu weapon, pořadí, v jakém se jeho nastavení přebíjejí, a co dělá jeho výstup použitelným v rouře." }

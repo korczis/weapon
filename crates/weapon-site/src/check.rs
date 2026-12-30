@@ -60,6 +60,10 @@ struct Page {
     title: String,
     h1: usize,
     ids: BTreeSet<String>,
+    /// The anchors of its sections, in their order.
+    parts: Vec<String>,
+    /// The parts each of its lists of contents leads to.
+    contents: Vec<Vec<String>>,
     /// `(address, hreflang of the link)`
     links: Vec<(String, String)>,
     meta: BTreeMap<String, String>,
@@ -101,6 +105,13 @@ pub fn faults(built: &BTreeMap<String, String>, same: &[String]) -> Vec<String> 
             continue;
         }
         head(path, page, &mut out);
+        for list in page.contents.iter().filter(|list| **list != page.parts) {
+            out.push(format!(
+                "{path}: the contents name {}, the page has {}",
+                list.join(", "),
+                page.parts.join(", ")
+            ));
+        }
         if !sitemap.contains(&format!("<loc>{}</loc>", address(path))) {
             out.push(format!("{path}: not in sitemap.xml"));
         }
@@ -265,6 +276,8 @@ fn page(html: &str) -> Page {
     // One entry per open element: its name, and whether its text is judged.
     let mut open: Vec<(String, bool)> = Vec::new();
     let mut data = false;
+    // How many elements stood open where the list of contents began.
+    let mut listing = None;
     for piece in pieces(html) {
         match piece {
             Piece::Open(name, attrs) => {
@@ -276,7 +289,15 @@ fn page(html: &str) -> Page {
                 match name.as_str() {
                     "html" => page.lang = get("lang"),
                     "h1" => page.h1 += 1,
-                    "a" => page.links.push((get("href"), get("hreflang"))),
+                    "section" if !get("id").is_empty() => page.parts.push(get("id")),
+                    "a" => {
+                        page.links.push((get("href"), get("hreflang")));
+                        let list = page.contents.last_mut().filter(|_| listing.is_some());
+                        if let Some(list) = list.filter(|_| attr(&attrs, "data-to-rests").is_none())
+                        {
+                            list.push(get("href").trim_start_matches('#').into());
+                        }
+                    }
                     "meta" => meta(&mut page, &attrs),
                     "link" if attr(&attrs, "hreflang").is_some() => {
                         let key = format!("alternate:{}", get("hreflang"));
@@ -294,6 +315,10 @@ fn page(html: &str) -> Page {
                     say(&mut page, &get(spoken));
                 }
                 data = name == "script" && get("type") == "application/ld+json";
+                if attr(&attrs, "data-contents").is_some() {
+                    listing = Some(open.len());
+                    page.contents.push(Vec::new());
+                }
                 if !is_void(&name) {
                     open.push((name, judged));
                 }
@@ -301,6 +326,7 @@ fn page(html: &str) -> Page {
             Piece::Close(name) => {
                 if let Some(at) = open.iter().rposition(|(n, _)| *n == name) {
                     open.truncate(at);
+                    listing = listing.filter(|from| at > *from);
                 }
             }
             Piece::Text(text) => {
@@ -344,6 +370,18 @@ fn say(page: &mut Page, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_contents_and_the_sections_of_a_page_are_read_in_their_order() {
+        let page = super::page(
+            "<a href=\"#out\">x</a><ul data-contents><li><a href=\"#one\">1</a><ul><li>\
+             <a href=\"#one-rests\" data-to-rests>r</a></li></ul></li><li><a href=\"#two\">2</a></li></ul>\
+             <a href=\"#three\">x</a><section id=\"one\"></section><section>no anchor</section>\
+             <section id=\"two\"></section>",
+        );
+        assert_eq!(page.contents, [["one", "two"]]);
+        assert_eq!(page.parts, ["one", "two"]);
+    }
+
     #[test]
     fn a_mailbox_is_one_whole_address() {
         for good in ["mailto:a@b.org", "mailto:a@b.org?subject=Due%20diligence"] {

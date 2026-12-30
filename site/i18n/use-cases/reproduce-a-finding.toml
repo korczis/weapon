@@ -3,9 +3,7 @@
 
 category = "assurance"
 audience = "research"
-status = "research"
 capabilities = []
-applications = ["detection-engineering-lab", "security-research-teaching"]
 
 title = { en = "Reproduce a finding on your own hardware", cs = "Zreprodukovat nález na vlastním železe" }
 about = { en = "When does a second run confirm a security finding? A comparison rule for catalogs, logs and results, tested on twenty generated labs.", cs = "Kdy druhý běh potvrzuje bezpečnostní nález? Pravidlo pro porovnání katalogů, logů a výsledků, vyzkoušené na dvaceti vygenerovaných laboratořích." }

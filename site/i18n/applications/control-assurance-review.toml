@@ -2,7 +2,6 @@
 # does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
 # use_cases lists the use-cases this application composes (bidirectional).
 
-status = "partial"
 use_cases = ["verify-control-enforced", "prove-scope-containment", "operation-second-opinion"]
 
 title = { en = "Control-assurance review: enforced versus prose", cs = "Posouzení záruky kontrol: vynucené versus v próze" }

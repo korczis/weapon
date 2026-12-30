@@ -3,9 +3,7 @@
 
 category = "detection"
 audience = "blue-team"
-status = "partial"
 capabilities = []
-applications = ["purple-team-exercise", "detection-engineering-lab"]
 
 title = { en = "What an ATT&CK map of an exercise may claim", cs = "Co smí tvrdit mapa cvičení podle ATT&CK" }
 about = { en = "A technique on a map can be named, performed, recorded or alerted on. This paper keeps the four apart and recounts our own published map by that rule.", cs = "Technika na mapě může být pojmenovaná, provedená, zaznamenaná, nebo ohlášená. Text tyto čtyři stavy odděluje a podle nich přepočítává naši vlastní zveřejněnou mapu." }

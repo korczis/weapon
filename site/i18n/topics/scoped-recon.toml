@@ -1,4 +1,5 @@
 lab = "scope"
+requires = ["mcp-federation"]
 sources = ["crates/weapon-core/src/engagement.rs", "crates/weapon-core/src/egress.rs", "federation/masscan.toml", "crates/weapon/tests/neighbours.rs", "crates/weapon-core/src/jobs.rs", "crates/weapon-core/src/remote.rs", "lean/Weapon/Egress.lean", "docs/adr/0001-cross-layer-rf-network-federation.md"]
 title = { en = "Reconnaissance inside a declared scope", cs = "Průzkum v deklarovaném rozsahu" }
 about = { en = "Why finding a scanner must not mean being allowed to scan: the scope grant, the order of its checks and the proof behind weapon's egress gate.", cs = "Proč nalezený skener ještě neznamená povolení skenovat: povolený rozsah, pořadí jeho kontrol a důkaz za odchozí bránou weapon." }

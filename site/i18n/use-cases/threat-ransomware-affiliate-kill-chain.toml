@@ -1,8 +1,7 @@
 category = "dark"
 audience = "research"
-status = "research"
+modelled = true
 capabilities = []
-applications = ["security-research-teaching"]
 
 title = { en = "The ransomware affiliate against the response clock", cs = "Ransomwarový partner v závodě s dobou reakce" }
 about = { en = "A defender's model of a ransomware intrusion as a race between stages and response, showing which detections still leave time to act.", cs = "Obráncův model ransomwarového útoku jako závodu fází s reakcí, který ukazuje, po kterých detekcích ještě zbývá čas jednat." }

@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["purple-team-exercise"]
 
 title = { en = "Continuous purple-team testing of a build pipeline", cs = "Průběžné purple-team testování sestavovací pipeline" }
 about = { en = "How to keep detection on a build pipeline tested between exercises: an inventory that is compared, paths that are replayed, and a test interval that is calculated.", cs = "Jak udržet detekci nad sestavovací pipeline ověřenou i mezi cvičeními: porovnávaný soupis, opakované cesty a vypočtený interval testů." }

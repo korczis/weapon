@@ -1,4 +1,5 @@
 lab = "gate"
+requires = ["capability-contract"]
 sources = ["crates/weapon-core/src/config.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs", "lean/Weapon/Basic.lean"]
 title = { en = "The exec gate: closed until opened twice", cs = "Brána exec: zavřená, dokud se neotevře dvakrát" }
 about = { en = "Arbitrary commands need a flag and a secret. What Lean proves about that rule, what the running code adds, and the path that goes around the token.", cs = "Libovolné příkazy vyžadují přepínač a tajemství. Co o tom pravidle dokazuje Lean, co přidává běžící kód a která cesta token obchází." }

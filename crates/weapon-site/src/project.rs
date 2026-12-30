@@ -2,10 +2,14 @@
 //!
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
+use std::collections::BTreeMap;
+
 use crate::cases::{Cases, Told, CLOSING, OPENING};
 use crate::code;
 use crate::model::Words;
 use crate::paper;
+use crate::parts;
+use crate::relations::{self, Family};
 use crate::suites::{Evidence, State, Test, SUITES};
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
@@ -28,6 +32,25 @@ const FAMILIES: [(&str, &str); 3] = [
     ("use-cases", "usecases"),
 ];
 
+/// The records of every family of articles.
+fn records<'a>(topics: &'a Topics, cases: &'a Cases) -> [(Family, &'a BTreeMap<String, Words>); 4] {
+    let [use_cases, applications, services] = cases.records();
+    [topics.records(), use_cases, applications, services]
+}
+
+/// Every relation between the articles. A use case that no application composes is refused: no
+/// reader would be told where it applies.
+pub fn relations(topics: &Topics, cases: &Cases) -> Result<relations::Graph, String> {
+    let records = records(topics, cases);
+    let graph = relations::graph(&records)?;
+    let [_, (_, use_cases), ..] = records;
+    let composed = |id: &&String| graph.reached("composes", &(Family::UseCase, id.to_string()));
+    match use_cases.keys().find(|id| !composed(id)) {
+        Some(id) => Err(format!("use-cases/{id}: no application composes it")),
+        None => Ok(graph),
+    }
+}
+
 /// Every generated file, its path under the site directory first.
 // The one projection of every input the site is built from; grouping them into a struct would
 // only move the list without making it shorter.
@@ -47,7 +70,8 @@ pub fn files(
     let caps = caps.ok_or("discovery found no capability")?;
     explained(caps, &about.by_lang[0])?;
     let order = topics.order(&words.by_lang[0])?;
-    let topic_ids = topics.ids();
+    let graph = relations(topics, cases)?;
+    let records = records(topics, cases);
     let operations = api_operations(openapi)?;
     let tools = openapi["x-mcp-tools"].as_array();
     let mcp_tools = tools.ok_or("openapi: the document names no MCP tools")?;
@@ -66,8 +90,26 @@ pub fn files(
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
-        let told = topics.told(i, &order, evidence, commit, |path| site.url(path));
-        let cases = cases.told(i, &topic_ids, evidence, commit, |path| site.url(path));
+        let mut told = topics.told(i, &order, evidence, commit, |path| site.url(path));
+        let mut cases = cases.told(i, evidence, commit, |path| site.url(path));
+        for (family, pages) in [
+            (Family::Topic, &mut told),
+            (Family::UseCase, &mut cases.use_cases),
+            (Family::Application, &mut cases.applications),
+            (Family::Service, &mut cases.services),
+        ] {
+            for page in pages {
+                let id = (family, s(page, "id").to_string());
+                let around = graph.context(&id, &records, i, site.words, &|path| site.url(path))?;
+                page["around"] = json!(around);
+                if s(page, "lab") == "editor" {
+                    let every = site.words["examples"].as_array().into_iter().flatten();
+                    let shown = every.map(|e| site.code("rhai", s(e, "path"), s(e, "code")));
+                    page["examples"] = shown.collect();
+                }
+                page["parts"] = json!(parts::contents(family, page, site.words)?);
+            }
+        }
         out.push((
             format!("data/{lang}.json"),
             site.shared(&entries, &kinds, &told, &cases)?,
@@ -452,11 +494,6 @@ impl Lang<'_> {
         for (i, topic) in topics.iter().enumerate() {
             let mut told = topic.clone();
             self.parted(&mut told, &["abstract"]);
-            if s(topic, "lab") == "editor" {
-                let every = self.words["examples"].as_array().into_iter().flatten();
-                let shown = every.map(|e| self.code("rhai", s(e, "path"), s(e, "code")));
-                told["examples"] = shown.collect();
-            }
             let mut model = json!({ "topic": told });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| topics.get(at)) {
@@ -541,6 +578,10 @@ impl Lang<'_> {
         let mut claims: Vec<(&str, Value)> = Vec::new();
         let told = topics.iter().chain(&cases.use_cases);
         for e in told.chain(&cases.applications).chain(&cases.services) {
+            // What stands outside a section is claimed by the page.
+            let page = json!({ "title": e["title"], "url": e["url"] });
+            let rests = e["rests"].as_array().into_iter().flatten();
+            claims.extend(rests.map(|r| (s(r, "id"), page.clone())));
             for section in e["sections"].as_array().into_iter().flatten() {
                 let title = format!("{}: {}", s(e, "title"), s(section, "title"));
                 let claim = json!({ "title": title, "url": format!("{}#{}", s(e, "url"), s(section, "id")) });

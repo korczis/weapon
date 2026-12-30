@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["authorized-external-pentest", "osint-due-diligence"]
 services = ["external-attack-surface", "due-diligence"]
 
 title = { en = "Pre-deal exposure audit of a public footprint", cs = "Audit expozice veřejné stopy před transakcí" }

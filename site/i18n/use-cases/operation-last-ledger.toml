@@ -3,9 +3,7 @@
 
 category = "white"
 audience = "assurance"
-status = "research"
 capabilities = []
-applications = ["osint-due-diligence"]
 services = ["due-diligence"]
 
 title = { en = "An estate with unclear assets and debts", cs = "Dědictví s nejasným majetkem a dluhy" }

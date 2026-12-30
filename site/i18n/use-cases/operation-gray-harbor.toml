@@ -3,9 +3,7 @@
 
 category = "grey"
 audience = "dfir"
-status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 services = ["online-presence-review"]
 
 title = { en = "Attribution after an account takeover", cs = "Atribuce po převzetí účtu" }

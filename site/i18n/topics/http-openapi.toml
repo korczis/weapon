@@ -1,3 +1,4 @@
+requires = ["capability-contract"]
 sources = ["crates/weapon/src/http.rs", "crates/weapon/src/openapi.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon/src/app.rs"]
 title = { en = "HTTP and OpenAPI: an API that describes itself", cs = "HTTP a OpenAPI: API, které popisuje samo sebe" }
 about = { en = "The routes of weapon's HTTP server, what its status codes do and do not say, and why listening on loopback does not keep a web page out.", cs = "Cesty HTTP serveru weapon, co jeho stavové kódy říkají a co ne a proč poslouchání na loopbacku nezastaví webovou stránku." }

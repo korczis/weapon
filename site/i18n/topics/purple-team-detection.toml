@@ -1,4 +1,5 @@
 lab = "detection"
+requires = ["audit-log"]
 sources = ["demo/detect/README.md", "demo/detect/weapon-lotl.bt", "demo/detect/auditd.rules", "demo/detect/sysmon-weapon.xml", "PAPER.md"]
 title = { en = "Detection without signatures", cs = "Detekce bez signatur" }
 about = { en = "When trusted tools do the harm there is no malware to match. Watching what starts a tool helps, and the base rate decides whether the alerts are usable.", cs = "Když škodí důvěryhodné nástroje, není malware, který by šlo poznat. Pomáhá sledovat, co nástroj spustilo, a o použitelnosti poplachů rozhoduje základní četnost." }

@@ -2,7 +2,6 @@
 # does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
 # use_cases lists the use-cases this application composes (bidirectional).
 
-status = "research"
 use_cases = ["reproduce-a-finding", "verify-control-enforced", "purple-flip", "threat-synthetic-identity-assembly", "threat-ransomware-affiliate-kill-chain", "threat-networked-extortion"]
 
 title = { en = "Security research and teaching: economics and proof", cs = "Bezpečnostní výzkum a výuka: ekonomika a důkaz" }

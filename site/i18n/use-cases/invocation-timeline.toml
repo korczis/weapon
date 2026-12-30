@@ -3,9 +3,7 @@
 
 category = "triage"
 audience = "dfir"
-status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment"]
 
 title = { en = "What an invocation log can prove in an incident report", cs = "Co může log volání dokázat ve zprávě o incidentu" }
 about = { en = "What a line in weapon's audit log supports, what a missing line does not, and how to turn the file into a timeline that a reviewer can check.", cs = "Co podpírá řádek v auditním logu weaponu, co z chybějícího řádku neplyne a jak ze souboru sestavit časovou osu, kterou lze ověřit." }

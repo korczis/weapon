@@ -559,7 +559,6 @@ contents = { en = "On this page", cs = "Na této stránce" }
 minutes = { en = "min read", cs = "min čtení" }
 sources = { en = "In the source code", cs = "Ve zdrojovém kódu" }
 references = { en = "References", cs = "Literatura" }
-cited_by = { en = "Explained further in", cs = "Navazující výklad" }
 with_lab = { en = "with a lab", cs = "s laboratoří" }
 prev = { en = "Previous", cs = "Předchozí" }
 next = { en = "Next", cs = "Další" }
@@ -644,8 +643,6 @@ eyebrow = { en = "What we take on", cs = "Co bereme" }
 lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victims side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
 status_label = { en = "State", cs = "Stav" }
 audience_label = { en = "For", cs = "Pro" }
-in_applications = { en = "Applied in", cs = "Nasazeno v" }
-in_services = { en = "We do this for you", cs = "Uděláme to pro vás" }
 prev = { en = "Previous case", cs = "Předchozí případ" }
 next = { en = "Next case", cs = "Další případ" }
 bands_title = { en = "White, grey, dark", cs = "Bílá, šedá, temná" }
@@ -676,9 +673,6 @@ deliverable = { en = "What you receive", cs = "Co dostanete" }
 basis = { en = "The lawful basis", cs = "Právní základ" }
 does_not_fit = { en = "Where it ends", cs = "Kde služba končí" }
 status_label = { en = "Software behind it", cs = "Software v pozadí" }
-applied = { en = "The method in detail", cs = "Metoda podrobně" }
-cases = { en = "Cases of this kind", cs = "Případy tohoto druhu" }
-offered = { en = "Offered as a service", cs = "Nabízíme jako službu" }
 prev = { en = "Previous service", cs = "Předchozí služba" }
 next = { en = "Next service", cs = "Další služba" }
 terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho pracujeme a pro koho ne" }
@@ -757,8 +751,8 @@ peer = { en = "exchange with another party", cs = "výměna s další stranou" }
 
 [status]
 shipped = { en = "shipped", cs = "hotovo" }
-partial = { en = "partial", cs = "zčásti" }
 research = { en = "research", cs = "výzkum" }
+people = { en = "work done by people", cs = "práce lidí" }
 
 [category]
 recon = { en = "Reconnaissance", cs = "Průzkum" }
@@ -1187,3 +1181,35 @@ found = { en = "Capabilities it adds", cs = "Schopnosti, které přidá" }
 bad_abi = { en = "Refused: weapon speaks version 1 only.", cs = "Odmítnuto: weapon mluví jen verzí 1." }
 bad_manifest = { en = "Refused: not a manifest. It needs a name, and each capability an id, a name and a program.", cs = "Odmítnuto: tohle není manifest. Potřebuje název a každá schopnost id, název a program." }
 none = { en = "The manifest is valid and adds nothing.", cs = "Manifest je platný a nic nepřidává." }
+
+# What a relation between two pages is called on either side: [relations.<relation>.<way>], one label
+# per family at the other end. crates/weapon-site/src/relations.rs holds the relations.
+[relations]
+more = { en = "Show the others", cs = "Zobrazit další" }
+[relations.requires.out]
+topics = { en = "Read first", cs = "Nejdřív si přečtěte" }
+[relations.requires.in]
+topics = { en = "Builds on this", cs = "Navazuje na tuto stránku" }
+use-cases = { en = "Papers that build on this", cs = "Studie, které z toho vycházejí" }
+[relations.composes.out]
+use-cases = { en = "Use cases it composes", cs = "Případy, které skládá" }
+[relations.composes.in]
+applications = { en = "Applied in", cs = "Nasazeno v" }
+[relations.draws-on.out]
+applications = { en = "The method in detail", cs = "Metoda podrobně" }
+[relations.draws-on.in]
+services = { en = "Offered as a service", cs = "Nabízíme jako službu" }
+[relations.served-by.out]
+services = { en = "We do this for you", cs = "Uděláme to pro vás" }
+[relations.served-by.in]
+use-cases = { en = "Cases of this kind", cs = "Případy tohoto druhu" }
+[relations.mentions.in]
+topics = { en = "Topics that refer here", cs = "Témata, která sem odkazují" }
+use-cases = { en = "Papers that use this", cs = "Studie, které to používají" }
+applications = { en = "Applications that rely on this", cs = "Nasazení, která na tom stojí" }
+services = { en = "Services that rely on this", cs = "Služby, které na tom stojí" }
+[relations.mentions.out]
+topics = { en = "Concepts explained", cs = "Vysvětlení pojmů" }
+use-cases = { en = "Papers it refers to", cs = "Studie, na které odkazuje" }
+applications = { en = "Applications it refers to", cs = "Nasazení, na která odkazuje" }
+services = { en = "Services it refers to", cs = "Služby, na které odkazuje" }

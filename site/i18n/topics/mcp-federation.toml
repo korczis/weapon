@@ -1,4 +1,5 @@
 lab = "permission"
+requires = ["mcp-server"]
 sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/findings.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/follow.rs", "docs/federation.md", "docs/reactions.md", "weapon.example.toml"]
 title = { en = "Federation: calling another server's tools", cs = "Federace: volání nástrojů jiného serveru" }
 about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }

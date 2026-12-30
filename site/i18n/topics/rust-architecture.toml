@@ -1,3 +1,4 @@
+requires = ["capability-contract"]
 sources = ["Cargo.toml", "crates/weapon-core/src/lib.rs", "crates/weapon-core/src/capability.rs", "crates/weapon/src/app.rs", "rust-toolchain.toml"]
 title = { en = "Architecture: a core that knows no surface", cs = "Architektura: jádro, které nezná rozhraní" }
 about = { en = "How weapon divides into a library and thin front ends, where a process may start, how a new scan replaces the old one, and what the type system enforces.", cs = "Jak se weapon dělí na knihovnu a tenká rozhraní, kde smí vzniknout proces, jak nové zjištění nahradí staré a co vynucuje typový systém." }

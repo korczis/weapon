@@ -1,4 +1,3 @@
-status = "partial"
 applications = ["osint-due-diligence"]
 
 title = { en = "Online presence and reputation review", cs = "Prověrka online stopy a pověsti" }

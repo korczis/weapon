@@ -1,4 +1,5 @@
 lab = "recorded"
+requires = ["scoped-recon", "http-openapi"]
 sources = ["crates/weapon/assets/console.js", "crates/weapon/src/pages.rs", "crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon-core/src/operations.rs", "lean/Weapon/Follow.lean", "tests/console-suite.mjs", "tests/console-record.mjs", "site/static/assets/console-lab.js"]
 title = { en = "The console: a scan you plan, watch and stop", cs = "Konzole: sken, který naplánujete, sledujete a zastavíte" }
 about = { en = "The page /console of weapon serve: plan a scan inside the engagement, start it, follow it live, stop it, read its records and compare two scans.", cs = "Stránka /console, kterou nabízí weapon serve: sken v mezích zakázky naplánujete, spustíte, živě sledujete, zastavíte, přečtete záznamy a dva skeny porovnáte." }

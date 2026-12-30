@@ -3,9 +3,7 @@
 
 category = "assurance"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["control-assurance-review", "security-research-teaching"]
 services = ["compliance-evidence"]
 
 title = { en = "Verify a control is enforced, not just claimed", cs = "Ověřit, že opatření je vynucené, ne jen tvrzené" }

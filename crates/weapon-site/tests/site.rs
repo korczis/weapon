@@ -1,7 +1,7 @@
 //! The projection and the gate, on a small site.
 
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Command;
 use weapon_site::suites::{Evidence, State, Test};
@@ -40,6 +40,24 @@ description = { en = "What we do", cs = "Co děláme" }
 all = { en = "All services", cs = "Všechny služby" }
 one = { en = "Service", cs = "Služba" }
 contact.email = { same = "desk@example.org" }
+contact.title = { en = "Contact", cs = "Kontakt" }
+context = { en = "The problem", cs = "V čem je problém" }
+supplies = { en = "What you bring", cs = "Co dodáte" }
+deliverable = { en = "What you receive", cs = "Co dostanete" }
+basis = { en = "The lawful basis", cs = "Právní základ" }
+does_not_fit = { en = "Where it ends", cs = "Kde služba končí" }
+[applications]
+context = { en = "The context", cs = "Kontext" }
+fits = { en = "Where weapon fits", cs = "Kam weapon patří" }
+does_not_fit = { en = "Where it does not fit", cs = "Kam nepatří" }
+[paper]
+question = { en = "Research question", cs = "Výzkumná otázka" }
+introduction = { en = "Introduction", cs = "Úvod" }
+limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
+conclusion = { en = "Conclusion", cs = "Závěr" }
+cite = { en = "Cite this paper", cs = "Citovat tento text" }
+[labs.editor]
+examples = { en = "Examples", cs = "Příklady" }
 [code.langs]
 sh = { same = "Shell" }
 rhai = { same = "Rhai" }
@@ -60,6 +78,10 @@ title = { en = "Tile 2", cs = "Dlaždice 2" }
 title = { en = "Topics", cs = "Témata" }
 description = { en = "All topics", cs = "Všechna témata" }
 one = { en = "Topic", cs = "Téma" }
+abstract = { en = "Abstract", cs = "Abstrakt" }
+sources = { en = "In the source code", cs = "Ve zdrojovém kódu" }
+references = { en = "References", cs = "Literatura" }
+lab = { en = "Lab", cs = "Laboratoř" }
 [tests]
 title = { en = "Tested", cs = "Otestováno" }
 one = { en = "Tests", cs = "Testy" }
@@ -91,6 +113,16 @@ low = { en = "low", cs = "nízké" }
 offense = { en = "attack", cs = "útok" }
 default = { en = "flow", cs = "tok" }
 surface = { en = "optional", cs = "volitelné" }
+[relations]
+more = { en = "Show the others", cs = "Zobrazit další" }
+composes.out.use-cases = { en = "It composes", cs = "Skládá" }
+composes.in.applications = { en = "Applied in", cs = "Nasazeno v" }
+draws-on.out.applications = { en = "The method", cs = "Metoda" }
+draws-on.in.services = { en = "As a service", cs = "Jako služba" }
+served-by.out.services = { en = "We do this", cs = "Děláme to" }
+served-by.in.use-cases = { en = "Cases like this", cs = "Takové případy" }
+mentions.out.topics = { en = "Concepts", cs = "Pojmy" }
+mentions.in.use-cases = { en = "Papers that use this", cs = "Studie, které to používají" }
 [figure_edges]
 offense = { en = "attack step", cs = "krok útoku" }
 default = { en = "next", cs = "dál" }
@@ -150,9 +182,7 @@ fn topic_text() -> &'static str {
 const USE_CASE: &str = r#"
 category = "recon"
 audience = "dfir"
-status = "shipped"
 capabilities = []
-applications = ["engage"]
 services = ["vet"]
 title = { en = "Do the job", cs = "Udělat práci" }
 about = { en = "About the job here.", cs = "O práci tady." }
@@ -179,17 +209,15 @@ cs = "Věta [@book]."
 const USE_CASE2: &str = r#"
 category = "triage"
 audience = "blue-team"
-status = "research"
 capabilities = []
-applications = ["engage"]
 title = { en = "A later job", cs = "Pozdější práce" }
 about = { en = "The second use case.", cs = "Druhý případ užití." }
 [situation]
 en = "Later [@book]."
 cs = "Později [@book]."
 [outcome]
-en = "Done."
-cs = "Hotovo."
+en = "[Done](test:proofs/a)."
+cs = "[Hotovo](test:proofs/a)."
 [boundary]
 en = "Bounded."
 cs = "Ohraničené."
@@ -205,7 +233,6 @@ cs = "Více [@book]."
 "#;
 
 const APPLICATION: &str = r#"
-status = "partial"
 use_cases = ["job", "later"]
 title = { en = "Engagement", cs = "Nasazení akce" }
 about = { en = "About the engagement.", cs = "O nasazení akce." }
@@ -213,8 +240,8 @@ about = { en = "About the engagement.", cs = "O nasazení akce." }
 en = "Context [@book]."
 cs = "Kontext [@book]."
 [fits]
-en = "Fits here."
-cs = "Hodí se sem."
+en = "[Fits](test:proofs/a) here."
+cs = "[Hodí](test:proofs/a) se sem."
 [does_not_fit]
 en = "No C2."
 cs = "Žádné C2."
@@ -285,7 +312,6 @@ fn works() -> String {
 }
 
 const SERVICE: &str = r#"
-status = "partial"
 applications = ["engage"]
 title = { en = "Vetting", cs = "Prověrka" }
 about = { en = "Who stands behind it.", cs = "Kdo za tím stojí." }
@@ -351,7 +377,6 @@ fn files_in(
     let topics = topics::load(WORKS, &topics).unwrap();
     let cases = cases::load(
         WORKS,
-        &BTreeSet::from(["one".to_string()]),
         &[
             ("job".into(), USE_CASE.into()),
             ("later".into(), USE_CASE2.into()),
@@ -628,7 +653,8 @@ fn a_claim_and_its_test_lead_to_each_other() {
             .as_array()
             .unwrap()
             .len(),
-        2
+        // The section of both topics, the text and the conclusion of the case, and the application.
+        5
     );
     assert!(files["static/data/search.en.json"].contains("/weapon/tests/proofs/"));
     assert!(files["static/llms.txt"].contains("/weapon/data/tests.json"));
@@ -756,26 +782,65 @@ fn a_case_and_its_service_lead_to_each_other() {
     };
     let case = front("use-cases/job.cs.md");
     let service = front("services/vet.cs.md");
-    let one = |page: &toml::Value, key: &str| {
-        let list = page["extra"]["item"][key].as_array().unwrap().clone();
-        assert_eq!(list.len(), 1, "{key}: {list:?}");
-        let word = |k: &str| list[0][k].as_str().unwrap().to_string();
-        (word("title"), word("url"))
+    let around = |page: &toml::Value, own: &str| -> Vec<String> {
+        let groups = page["extra"][own]["around"].as_array().unwrap();
+        let told = groups.iter().flat_map(|g| {
+            let word = |v: &toml::Value| v.as_str().unwrap().to_string();
+            let label = word(&g["label"]);
+            let items = g["items"].as_array().unwrap().iter();
+            items.map(move |i| format!("{label}: {} {}", word(&i["title"]), word(&i["url"])))
+        });
+        told.collect()
     };
-    let at = |t: &str, u: &str| (t.to_string(), u.to_string());
+    // Each relation is written on one side and read on both, a link in a text as well.
     assert_eq!(
-        one(&case, "services"),
-        at("Prověrka", "/weapon/cs/services/vet/")
+        around(&case, "item"),
+        [
+            "Nasazeno v: Nasazení akce /weapon/cs/applications/engage/",
+            "Děláme to: Prověrka /weapon/cs/services/vet/",
+            "Pojmy: První téma /weapon/cs/topics/one/",
+        ]
     );
     assert_eq!(
-        one(&service, "cases"),
-        at("Udělat práci", "/weapon/cs/use-cases/job/")
+        around(&service, "item"),
+        [
+            "Metoda: Nasazení akce /weapon/cs/applications/engage/",
+            "Takové případy: Udělat práci /weapon/cs/use-cases/job/",
+        ]
     );
+    let topic = front("topics/one.cs.md");
+    let back = "Studie, které to používají: Udělat práci /weapon/cs/use-cases/job/";
+    assert_eq!(around(&topic, "topic"), [back]);
     let later = front("use-cases/later.md");
-    assert!(later["extra"]["item"]["services"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert_eq!(
+        around(&later, "item"),
+        ["Applied in: Engagement /weapon/applications/engage/"]
+    );
+}
+
+#[test]
+fn a_relation_without_its_words_and_a_case_that_nothing_composes_are_refused() {
+    let words = WORDS.replace("draws-on.in.services", "draws-on.in.topics");
+    let said = files_of(&caps(), ABOUT, &words).unwrap_err();
+    let why = "[relations.draws-on.in] lacks services (en and cs)";
+    assert!(said.contains(why), "{said}");
+    let topics = topics::load(WORKS, &[("one".into(), TOPIC.into())]).unwrap();
+    let words = WORDS.replace("topic = \"two\"", "topic = \"one\"");
+    let alone = [("job".into(), USE_CASE.replace("services = [\"vet\"]\n", ""))];
+    let cases = cases::load(WORKS, &alone, &[], &[]).unwrap();
+    let said = project::files(
+        &caps(),
+        &model::load(&words).unwrap(),
+        &model::load(ABOUT).unwrap(),
+        &topics,
+        &cases,
+        &openapi(),
+        &Evidence::default(),
+        "0123456789",
+        "now",
+    )
+    .unwrap_err();
+    assert_eq!(said, "use-cases/job: no application composes it");
 }
 
 #[test]
@@ -883,6 +948,19 @@ fn each_fault_is_refused() {
             "same text in both languages: “Hello top”",
         ),
         (cs, "<i>", "<i title=\"Shared words\">", ""),
+        (
+            cs,
+            "<i>",
+            "<section id=\"one\"></section><ul data-contents><li><a href=\"#one\">1</a></li></ul><i>",
+            "",
+        ),
+        (
+            cs,
+            "<i>",
+            "<section id=\"one\"></section><section id=\"two\"></section>\
+             <ul data-contents><li><a href=\"#one\">1</a></li></ul><i>",
+            "cs/index.html: the contents name one, the page has one, two",
+        ),
         (cs, "lang=\"cs\"", "lang=\"en\"", "html lang"),
         (cs, "<h1", "<h2", "exactly one h1"),
         (

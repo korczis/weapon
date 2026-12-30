@@ -3,9 +3,7 @@
 
 category = "detection"
 audience = "blue-team"
-status = "partial"
 capabilities = []
-applications = ["purple-team-exercise", "security-research-teaching"]
 
 title = { en = "A paired purple-team experiment on the parent process", cs = "Párový pokus purple teamu s rodičovským procesem" }
 about = { en = "One recipe started in fifteen ways shows what a parent-process rule really separates, and how much ordinary work must be measured before it is trusted.", cs = "Jeden recept spuštěný patnácti způsoby ukazuje, co pravidlo o rodičovském procesu opravdu rozlišuje a kolik běžné práce změřit, než mu uvěříme." }

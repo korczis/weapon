@@ -3,9 +3,7 @@
 
 category = "grey"
 audience = "dfir"
-status = "partial"
 capabilities = []
-applications = ["authorized-compromise-assessment", "osint-due-diligence"]
 
 title = { en = "Investigating data exfiltration by an insider", cs = "Vyšetřování úniku dat zevnitř firmy" }
 about = { en = "How an employer can investigate a suspected leak by an insider while looking at as few people, and as little of their data, as the question allows.", cs = "Jak může zaměstnavatel vyšetřit podezření na únik dat zevnitř a přitom se dívat na co nejméně lidí a co nejméně jejich údajů." }

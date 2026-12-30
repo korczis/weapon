@@ -1,4 +1,5 @@
 lab = "guard"
+requires = ["event-reactions"]
 sources = ["crates/weapon-core/src/guard.rs", "crates/weapon-core/src/reactor.rs", "lean/Weapon/Guard.lean"]
 title = { en = "Bounded automation: why reactions stop", cs = "Automatizace s mezemi: proč se reakce zastaví" }
 about = { en = "Events that cause events can grow without end. A depth bound, a sliding window and a budget per firing keep them finite, and Lean proves two of them.", cs = "Události, které vyvolávají události, mohou růst bez konce. Drží je mez hloubky, klouzavé okno a rozpočet na spuštění. Dvě z mezí dokazuje Lean." }
