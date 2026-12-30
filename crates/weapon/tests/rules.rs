@@ -79,7 +79,7 @@ fn the_default_address_of_the_server_stands_once() {
 
 /// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
 /// wherever it stands: a comment names one as well as a string does.
-const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
+const FIELDS: [&str; 2] = ["env.local", "T.local"];
 
 /// What in a text names a machine or a person of somebody's own network.
 fn private(text: &str, code: bool) -> Vec<String> {
@@ -144,8 +144,8 @@ fn nothing_private_is_published() {
     ] {
         assert!(private(good, false).is_empty(), "{good}");
     }
-    assert!(private("field(words.local, local)", true).is_empty());
-    assert!(private("field(words.local, local)", false).len() == 1);
+    assert!(private("field(env.local, local)", true).is_empty());
+    assert!(private("field(env.local, local)", false).len() == 1);
     assert!(private("cfg.local_token", true).is_empty());
     // The file is named and the word is not: a public log would publish it again.
     let code = |file: &str| [".rs", ".js", ".mjs"].iter().any(|end| file.ends_with(end));

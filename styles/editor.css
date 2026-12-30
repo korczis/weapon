@@ -8,6 +8,9 @@
 @source "../crates/weapon/assets/page.html";
 @source "../crates/weapon/assets/console.js";
 @source "../crates/weapon/src/pages.rs";
+@source "../site/templates/partials/brand.html";
+@source "../site/templates/partials/theme-button.html";
+@source "../site/static/assets/parts.js";
 @source "../site/static/assets/editor.js";
 @source "../site/static/assets/live.js";
 

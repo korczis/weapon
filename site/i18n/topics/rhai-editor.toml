@@ -21,7 +21,7 @@ weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
 
-The page connects by itself. The part after `#` is the [local token](topic:http-openapi) of the server, new at each start. The page keeps it for this tab and removes it from the address. Without it you can write and check, but not run or save. If you set the token yourself, or the output does not go to a terminal, the server prints no such address, and you type the token into its field.
+The page connects by itself. The part after `#` is the [local token](topic:http-openapi) of the server, new at each start. The page keeps it for this tab and removes it from the address. Without it you can write and check, but not run or save. A script you have not saved stays in this tab with its name, also after a reload and in the other language; opening another one asks first. If you set the token yourself, or the output does not go to a terminal, the server prints no such address, and you type the token into its field.
 
 The editor above is the same component. It takes the token in the field beside its address; the server prints the path of the file that holds it. To connect it, the server must first allow this site, because by default it accepts only its own page:
 
@@ -39,7 +39,7 @@ weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
 
-Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi) serveru, při každém startu nový. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní. Bez něj můžete psát a kontrolovat, ale ne spouštět a ukládat. Pokud si token nastavíte sami nebo výstup nejde do terminálu, server takovou adresu nevypíše a token zadáte do jeho pole.
+Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi) serveru, při každém startu nový. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní. Bez něj můžete psát a kontrolovat, ale ne spouštět a ukládat. Skript, který jste neuložili, zůstává v této kartě i s názvem, také po novém načtení a v druhém jazyce; než otevřete jiný, stránka se zeptá. Pokud si token nastavíte sami nebo výstup nejde do terminálu, server takovou adresu nevypíše a token zadáte do jeho pole.
 
 Editor výše je tatáž komponenta. Token přijímá v poli vedle adresy a cestu k souboru, ve kterém je, server vypíše. Aby se připojil, musí server nejdřív tento web povolit, protože ve výchozím stavu přijímá jen vlastní stránku:
 

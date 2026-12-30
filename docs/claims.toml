@@ -5,8 +5,8 @@
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
-# tools.
+# constants of findings.rs; `door/` from those of door.rs; `lean/`, `bench/` and `mcp/` counted in the
+# proofs, the benchmarks and the tools.
 
 [[claim]]
 file = "docs/reactions.md"
@@ -159,3 +159,8 @@ cs = [
 file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
 en = ["A map of the {mcp/tools} tools weapon advertises"]
 cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
+
+[[claim]]
+file = "site/i18n/topics/http-openapi.toml"
+en = ["each up to {door/logged} times a minute"]
+cs = ["každé nejvýš {door/logged}krát za minutu"]

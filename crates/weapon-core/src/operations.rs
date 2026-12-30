@@ -489,8 +489,8 @@ impl Desk<'_> {
         let (before, after) = (read(&asked.before)?, read(&asked.after)?);
         let (opened, closed) = findings::changes(&before, &after);
         let mut caveats = findings::caveats(&before, &after);
-        let opened = findings::first("opened", opened, &mut caveats);
-        let closed = findings::first("closed", closed, &mut caveats);
+        let opened = findings::first(findings::List::Opened, opened, &mut caveats);
+        let closed = findings::first(findings::List::Closed, closed, &mut caveats);
         let by = self.cfg.groups.as_ref();
         let by = by.ok_or_else(|| String::from("the configuration names no library for groups"));
         let groups = by.and_then(|by| {

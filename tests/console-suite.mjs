@@ -57,6 +57,18 @@ async function reader(browser, l, options, env) {
       await page.locator('[data-said=link][data-kind=on]').waitFor({ timeout: WAIT });
       return words();
     },
+    /** Ends the connection and makes a new one; the button says which of the two it does. */
+    async redial() {
+      const { connect, disconnect } = (await words()).connection;
+      const press = async (label) => {
+        assert.equal(await it('act', 'connect').textContent(), label);
+        await it('act', 'connect').click();
+      };
+      await press(disconnect);
+      await it('said', 'link').and(page.locator('[data-kind=off]')).waitFor({ timeout: WAIT });
+      await press(connect);
+      await it('said', 'link').and(page.locator('[data-kind=on]')).waitFor({ timeout: WAIT });
+    },
     set: (name, value) => page.locator(`[data-view]:visible [data-field=${name}]:visible`).fill(value),
     warnings: () => page.locator('[data-untrusted]:visible').count(),
     /** In light and in dark; the page is left as it was. */
@@ -99,10 +111,11 @@ async function scans(r, l, { scan, server }) {
   const { page, it, act, said } = r;
   // Without the token the page says how to get one, and with an old one that it is old.
   let w = await r.go(server, '', '');
-  await said('token', 'missing', w.no_token);
+  await said('token', 'missing', w.no_token.replaceAll('`', ''));
+  assert.deepEqual(await page.locator('[data-said=token] code').allTextContents(), w.no_token.split('`').filter((_, i) => i % 2), 'what is typed or printed stands as code');
   await it('local').fill('of-an-earlier-start');
   await it('local').press('Tab');
-  await said('token', 'stale', w.stale);
+  await said('token', 'stale', w.stale.replaceAll('`', ''));
   await it('local').fill(LOCAL);
   await it('local').press('Tab');
   await page.locator('[data-said=token][data-kind=good]').waitFor({ state: 'attached', timeout: WAIT });
@@ -276,6 +289,26 @@ async function others(r, l, { scan, server }) {
   await found(r, 20);
   await ended(r, w.end_missed.split('{')[0]);
 
+  // The scanner's list lags behind. It tells of the followed job what the job tells, and offers no
+  // second way to follow it.
+  const lags = scan.add({}, [open('192.0.2.9', 1), open('192.0.2.9', 2)]);
+  lags.listed = { records: 0, state: 'queued' };
+  const count = () => line(lags).locator('[data-fact=records]').textContent();
+  await act('refresh').click();
+  await line(lags).waitFor();
+  assert.equal(await count(), '0');
+  await line(lags).locator('[data-act=follow]').click();
+  await until(async () => await count() === '2', 'the list has the records of the table');
+  assert.ok((await line(lags).textContent()).includes(w.states.running));
+  assert.equal(await line(lags).locator('[data-followed]').textContent(), w.followed);
+  assert.equal(await line(lags).locator('button').count(), 0);
+  scan.tell(lags, [open('192.0.2.9', 3)]);
+  await until(async () => await count() === '3', 'the list follows the job');
+  await act('unfollow').click();
+  assert.equal(await line(lags).locator('[data-act=follow]').textContent(), w.follow);
+  scan.end(lags);
+  lags.listed = {};
+
   // A job that is over is read from its records, page by page, and its link leads to it again.
   scan.state.page = 7;
   await choose(other, 'show');
@@ -357,7 +390,7 @@ async function others(r, l, { scan, server }) {
     await act('plan').click();
     await said('answer', 'error', 'the engagement has expired');
   }
-  await act('connect').click();
+  await r.redial();
   await said('link', 'on');
 }
 
@@ -664,6 +697,198 @@ async function switched(r, l) {
   }
 }
 
+/** A text of the page with its values, numbers as the reader writes them. */
+const filled = (text, values, l) => text.replace(/\{(\w+)\}/g, (_, key) => (typeof values[key] === 'number' ? values[key].toLocaleString(l.lang) : values[key]));
+
+/** A graph of the console is moved by the same controls as one of the site (site/static/assets/parts.js). */
+async function moves({ page, it, act }, w) {
+  const { zoom_out: out, zoom_in: near, fit, flip, maximize, restore } = w.graph;
+  const controls = page.locator('figure:has([data-graph]) button');
+  const box = () => it('graph').evaluate((el) => [el.clientWidth, el.clientHeight, el._dir, el._full]);
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    await until(async () => (await box())[0] < viewport.width && await act('fit').isEnabled(), 'drawn for this width');
+    const names = await controls.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') || one.textContent));
+    assert.deepEqual(names, [out, near, fit, flip, maximize], `the controls at ${viewport.width}`);
+    const small = await controls.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).filter((one) => one.height < 44 || one.width < 44).length);
+    assert.equal(small, 0, 'a control too small for a finger');
+    for (const name of ['in', 'out', 'fit']) await act(name).click();
+    const [, , was] = await box();
+    await controls.nth(3).click();
+    await until(async () => (await box())[2] !== was, 'the layout is flipped');
+    await controls.nth(4).click();
+    await until(async () => (await box())[3], 'it fills the screen');
+    const frame = await page.locator('figure:has([data-graph])').boundingBox();
+    assert.deepEqual([frame.x, frame.y, frame.width, frame.height], [0, 0, viewport.width, viewport.height]);
+    assert.equal(await controls.nth(4).textContent(), restore);
+    await page.keyboard.press('Escape');
+    await until(async () => !(await box())[3], 'the page is back');
+    assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
+  }
+  await page.setViewportSize(DESK);
+}
+
+/** The console and the editor carry the head of the site: the mark that leads home, and light or dark. */
+async function heads(r, l, { server }) {
+  const { page, it } = r;
+  const mark = page.locator('header a:has(img)');
+  const seen = [];
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    for (const name of ['console', 'editor']) {
+      await r.visitOwn(`${server.url}${name}?lang=${l.lang}`);
+      const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+      const was = await dark();
+      if (seen.length) assert.equal(was, seen.at(-1).dark, `${name} forgot what the reader chose`);
+      await it('theme-toggle').click();
+      assert.equal(await dark(), !was, `${name}: the switch does nothing`);
+      assert.equal(new URL(await mark.getAttribute('href'), page.url()).pathname, '/console');
+      assert.ok(await mark.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0), 'the mark has no picture');
+      for (const part of [mark, it('theme-toggle')]) assert.ok((await part.boundingBox()).height >= 44);
+      assert.ok(await overflow(page) <= 0, `${name} scrolls sideways`);
+      const links = await page.locator('header nav a').allTextContents();
+      assert.ok(links.length === 2 && links.includes((await r.words()).link), links.join());
+      seen.push({ dark: !was, head: [await mark.evaluate((el) => el.outerHTML), await it('theme-toggle').evaluate((el) => el.outerHTML)] });
+    }
+  }
+  assert.equal(new Set(seen.map((one) => String(one.head))).size, 1, 'two pages, two heads');
+  // Both pages connect in the same place, before anything else, with the same words.
+  const boxes = [];
+  for (const name of ['console', 'editor']) {
+    await r.visitOwn(`${server.url}${name}?lang=${l.lang}`);
+    await it('said', 'link').and(page.locator('[data-kind=on]')).waitFor({ timeout: WAIT });
+    assert.ok(await page.locator('[data-link]').evaluate((el) => [...document.querySelectorAll('main :is(button, input, select, textarea)')].every((one) => el.contains(one)
+      || el.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)), `${name}: something stands above the connection`);
+    assert.equal(await it('address').count(), 0, 'the page speaks to no other server, so it asks for no address');
+    const told = [await it('said', 'link').textContent()];
+    await r.redial();
+    boxes.push([...told, await it('local').evaluate((el) => el.closest('label').textContent)]);
+  }
+  assert.deepEqual(boxes[0], boxes[1]);
+}
+
+/** What a reader typed stays: another scanner, the other language and a reload take only the plan. */
+async function typed(r, l, { server }) {
+  const { page, it, act, said } = r;
+  const NEW = { targets: '192.0.2.4/30\n192.0.2.9', exclude: '192.0.2.5', ports: '22,443', rate: '77', seconds: '33' };
+  let change = () => {};
+  await page.routeWebSocket(/\/live$/, (ws) => {
+    const to = ws.connectToServer();
+    ws.onMessage((text) => to.send(text));
+    to.onMessage((text) => {
+      const frame = JSON.parse(text);
+      if (frame.type === 'hello') change(frame.operations.find((one) => one.name === 'scan').input.properties.action.properties);
+      ws.send(JSON.stringify(frame));
+    });
+  });
+  const field = (name) => it('new').locator(`[data-field=${name}]`);
+  const holds = async (what, but = []) => {
+    for (const [name, value] of Object.entries(NEW)) if (!but.includes(name)) assert.equal(await field(name).inputValue(), value, `${what}: ${name}`);
+    if (!but.includes('offline')) assert.ok(await field('offline').isChecked(), `${what}: it would send`);
+    assert.equal(await act('start').count(), 0, `${what}: a plan of other values starts`);
+  };
+  await r.go(server);
+  await said('jobs', 'done');
+  for (const [name, value] of Object.entries(NEW)) await field(name).fill(value);
+  await field('offline').check();
+  await act('plan').click();
+  await act('start').waitFor();
+  await it('remote').selectOption('away');
+  await holds('another scanner');
+  assert.equal(await it('left').count(), 0);
+  await it('remote').selectOption('masscan');
+  await said('jobs', 'done');
+  await act('plan').click();
+  await act('start').waitFor();
+  const at = page.locator('[data-kind=on][data-said=link]');
+  await r.leave();
+  await page.locator('[data-lang]').click();
+  await at.waitFor({ timeout: WAIT });
+  assert.equal(await page.getAttribute('html', 'lang'), l.other);
+  await holds('the other language');
+  await r.visitOwn(page.url());
+  await at.waitFor({ timeout: WAIT });
+  await holds('a reload');
+  // A form that has no such field, or not for such a value, says what it leaves out, and by name.
+  change = (all) => {
+    delete all.offline;
+    all.seconds = { enum: ['1', '2'] };
+    all.exclude = { type: 'boolean' };
+  };
+  await r.visitOwn(page.url());
+  await at.waitFor({ timeout: WAIT });
+  await holds('a form of another shape', ['offline', 'seconds', 'exclude']);
+  const w = await r.words();
+  assert.equal(await it('left').textContent(), w.not_taken.replace('{values}', `action.exclude: 192.0.2.5; action.seconds: 33; action.offline: ${w.yes}`));
+  assert.equal(await field('exclude').isChecked(), false);
+  // It is not forgotten: the form that takes it has it again.
+  change = () => {};
+  await r.visitOwn(page.url());
+  await at.waitFor({ timeout: WAIT });
+  await holds('the first form again');
+  // What is changed back is no longer kept, and every other form keeps its own.
+  await field('offline').uncheck();
+  await it('tab', 'operations').click();
+  await it('entry', 'compare').locator('summary').first().click();
+  await it('entry', 'compare').locator('[data-field=before]').fill('mine');
+  await r.visitOwn(page.url());
+  await at.waitFor({ timeout: WAIT });
+  await it('entry', 'compare').locator('summary').first().click();
+  assert.equal(await it('entry', 'compare').locator('[data-field=before]').inputValue(), 'mine');
+  await it('tab', 'scan').click();
+  assert.equal(await field('offline').isChecked(), false);
+  assert.equal(await field('rate').inputValue(), NEW.rate);
+}
+
+/** A script nobody saved stays in its tab, and is replaced only when the reader says so. */
+async function written(r, l, { server }) {
+  const { page, it, act } = r;
+  const root = '[data-rhai-editor]';
+  const ready = () => page.waitForFunction((at) => document.querySelector(at)?.editor, root, { timeout: WAIT });
+  const script = () => page.evaluate((at) => document.querySelector(at).editor.state.doc.toString(), root);
+  const MINE = 'let mine = 6 * 7;\nmine';
+  const same = async (what) => {
+    await ready();
+    assert.equal(await script(), MINE, `${what}: the script is lost`);
+    assert.equal(await it('name').inputValue(), 'mine.rhai', `${what}: its name is lost`);
+  };
+  await r.visitOwn(`${server.url}editor?lang=${l.lang}`);
+  await ready();
+  await page.evaluate(([at, insert]) => {
+    const { editor } = document.querySelector(at);
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert } });
+  }, [root, MINE]);
+  await it('name').fill('mine.rhai');
+  await r.leave();
+  await page.locator('[data-lang]').click();
+  await page.waitForURL(new RegExp(`lang=${l.other}`));
+  await same('the other language');
+  await r.leave();
+  await page.locator('header nav a[href^="/console"]').click();
+  await page.waitForURL(/console/);
+  await r.leave();
+  await page.locator('header nav a[href^="/editor"]').click();
+  await page.waitForURL(/editor/);
+  await same('the console and back');
+  await r.visitOwn(page.url());
+  await same('a reload');
+  assert.ok(await it('question').isHidden());
+  // It is still unsaved: the list asks, and so does an address with an example, once.
+  await it('pick').selectOption('example:count.rhai');
+  await it('question').waitFor();
+  await act('keep').click();
+  const link = `${server.url}editor?lang=${l.lang}&example=count.rhai`;
+  await r.visitOwn(link);
+  await same('an address with an example');
+  await it('question').waitFor();
+  assert.match(await it('question').textContent(), /count\.rhai/);
+  await act('keep').click();
+  await it('name').fill('mine.rhai'); // the reader goes on
+  await r.visitOwn(link);
+  await same('the same address again');
+  assert.ok(await it('question').isHidden(), 'it asks again after a reload');
+}
+
 /** Two jobs beside each other: what changed, and who answered alike. */
 async function compares(r, l, { scan, server }) {
   const { page, it, act, said } = r;
@@ -683,9 +908,24 @@ async function compares(r, l, { scan, server }) {
   await choose('after', before);
   await act('compare').click();
   await said('compare', 'error', 'same job');
+  // Which job it is: when it ran and how it ended come first, and they fit beside the arrow of the list.
+  for (const viewport of [DESK, PHONE.viewport]) {
+    await page.setViewportSize(viewport);
+    const list = await it('after').evaluate((el) => {
+      const { paddingLeft, paddingRight, font } = getComputedStyle(el);
+      const pen = Object.assign(document.createElement('canvas').getContext('2d'), { font });
+      const text = el.selectedOptions[0].textContent;
+      return { text, arrow: parseFloat(paddingRight), room: el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), takes: pen.measureText(text.split(' · ').slice(0, 2).join(' · ')).width };
+    });
+    const time = new Date(before.view.created).toLocaleString(l.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Prague' });
+    assert.ok(list.text.startsWith(`${time} · ${w.states.succeeded} · 192.0.2.`) && list.text.endsWith(before.view.id), list.text);
+    assert.ok(list.arrow >= 36 && list.takes <= list.room, `at ${viewport.width}: ${JSON.stringify(list)}`);
+  }
+  await page.setViewportSize(DESK);
   await choose('after', after);
   const drawn = async () => {
     await act('compare').click();
+    await it('graph').scrollIntoViewIfNeeded(); // it is drawn when the reader comes near
     await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 6, null, { timeout: WAIT });
   };
   await drawn();
@@ -695,20 +935,23 @@ async function compares(r, l, { scan, server }) {
   assert.equal(await groups.count(), 2);
   assert.ok((await groups.first().textContent()).includes(SHOWN));
   assert.equal(await page.locator('[data-console] img, [data-console] b').count(), 0);
-  for (const name of ['in', 'out', 'fit']) await act(name).click();
+  await moves(r, w);
   assert.equal(await r.warnings(), 1, 'one warning above the groups');
   await accessible(page, `${l.lang} /console, compared`);
   await r.shot('compare', true, drawn);
   // The same again: the drawing's files are here already. Then what cannot be told, in words.
   const real = await (await page.request.post(`${server.url}compare`, { headers: { authorization: `Bearer ${LOCAL}` }, data: { remote: 'masscan', before: before.view.id, after: after.view.id } })).json();
   const told = (change) => page.route('**/compare', (route) => route.fulfill({ json: { ...real, ...change } }), { times: 1 });
-  await told({ groups: [{ ...real.groups[0], hosts: Array.from({ length: 90 }, (_, i) => `192.0.2.${i}`) }], caveats: ['one', 'two'], closed: [{ odd: 1 }] });
+  await told({ groups: [{ ...real.groups[0], hosts: Array.from({ length: 90 }, (_, i) => `192.0.2.${i}`) }], caveats: [{ code: 'later', values: {}, says: 'one' }, { code: 'cut', values: { list: 'closed', told: 10000, all: 10001, hosts: 9, all_hosts: 12 }, says: 'two' }], closed: [{ odd: 1 }] });
   await act('compare').click();
   await it('crowded').waitFor();
-  assert.equal(await it('caveats').locator('li').count(), 2);
+  // A reason this page has no words for stands in the server's, as such.
+  assert.deepEqual(await it('caveats').locator('li').evaluateAll((all) => all.map((one) => [one.textContent, one.querySelector('[lang=en]') !== null])),
+    [['one', true], [filled(w.caveat.cut, { list: w.closed, told: 10000, all: 10001, hosts: 9, all_hosts: 12 }, l), false]]);
   const [{ hosts, shared: [one] }] = real.groups;
   await told({ groups: [{ hosts, shared: [{ banner: { ...one.banner, service: 'x\u202Ey\u0007' } }] }] });
   await act('compare').click();
+  await it('graph').scrollIntoViewIfNeeded();
   const label = await (await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes('[role=\'surface\']').map((node) => node.data('label'))[0])).jsonValue();
   // On a plain screen the drawing is made finer than the screen: at 1 the labels lose their strokes.
   const fine = await page.evaluate(() => [...document.querySelectorAll('[data-graph] canvas')].map((one) => one.width / one.clientWidth));
@@ -719,10 +962,19 @@ async function compares(r, l, { scan, server }) {
   await act('compare').click();
   await it('ungrouped').waitFor();
   assert.equal(await r.warnings(), 0);
+  // Jobs chosen the wrong way round: the caveat names the fields as they are called here.
   await choose('before', after);
+  await choose('after', before);
+  await act('compare').click();
+  await it('caveat', 'swapped').waitFor();
+  assert.equal(await it('caveat', 'swapped').textContent(), filled(w.caveat.swapped, { before: w.before, after: w.after }, l));
+  assert.ok([w.before, w.after].every((name) => w.caveat.swapped.includes('{') && name.length > 5));
+  assert.equal(await it('caveats').locator('[lang]').count(), 0, 'a caveat the page has no words for');
+  assert.doesNotMatch(await it('caveats').textContent(), /[`{}]/);
   await choose('after', empty);
   await act('compare').click();
   await it('none').waitFor();
+  assert.equal(await it('caveat', 'no_open_port').textContent(), filled(w.caveat.no_open_port, { job: w.after }, l));
   assert.equal(await it('grouped').textContent(), w.groups_none);
   await r.go(server, '&view=compare&before=20260101000000-000000000000');
   await until(async () => (await it('before').inputValue()).endsWith('000000000000'), 'a job older than the list');
@@ -959,7 +1211,7 @@ async function late(r, l, { server }) {
   const w = await r.go(server, '&view=operations');
   await until(() => page.evaluate(() => window.toolManager.tools.size > 0), 'registering');
   await page.evaluate(() => { window.held = window.toolManager.tools.get('weapon_jobs').execute; window.slow = null; });
-  await act('connect').click();
+  await r.redial();
   await said('agent', 'on');
   assert.equal((await page.evaluate(() => window.held({ remote: 'masscan' }))).refused, w.agent_gone);
   // The older registration ends now, and says nothing over the newer one.
@@ -982,6 +1234,12 @@ async function operations(r, l, { scan, server }) {
   const entry = (name) => it('entry', name);
   const top = await page.locator('[data-view=operations] > details').evaluateAll((all) => all.map((one) => one.dataset.entry));
   assert.deepEqual(top.map((name) => `/${name}`), names);
+  // It says how many and which these are, and where every call of the server is; the site has one name for each list.
+  const about = await page.locator('[data-view=operations] > p').first().textContent();
+  assert.ok(about.startsWith(w.operations_about.split('{n}')[0]) && about.includes(String(names.length)), about);
+  assert.equal(await page.locator('a[data-api]').getAttribute('href'), '/swagger');
+  assert.equal(await page.locator('[data-view=operations] > h2').textContent(), w.operations_title);
+  assert.equal((await page.request.get(`${server.url}swagger`)).status(), 200);
   for (const name of top) {
     await entry(name).locator('summary').first().click();
     await entry(name).locator('form').waitFor();
@@ -990,7 +1248,7 @@ async function operations(r, l, { scan, server }) {
     const wanted = leaves(schema).filter((key) => name !== 'scan' || key !== 'plan');
     const shown = await entry(name).locator('[data-field]').evaluateAll((all) => all.map((one) => one.dataset.field));
     assert.deepEqual(shown.sort(), wanted.sort(), `the form of ${name}`);
-    assert.ok((await entry(name).locator('p').first().textContent()).startsWith(w.asks[name]));
+    assert.ok((await entry(name).locator('p').first().textContent()).startsWith(w.asks[name].replaceAll('`', '')));
   }
   // This browser has no WebMCP: the page says so, and everything here works all the same.
   assert.equal(await page.evaluate(() => Boolean(window.toolManager || document.modelContext)), false);
@@ -1066,16 +1324,31 @@ async function silence(r, l, { scan, server }) {
   mute = true;
   scan.tell(job, [open('192.0.2.7', 81)]);
   await page.waitForTimeout(500);
+  // After a few seconds without a word the page says so, and that the scan may go on.
+  await page.clock.fastForward(5000);
+  await said('follow', 'mute', filled(w.no_word, { n: 5 }, l));
+  await ended(r, w.last_known.replace('{state}', w.states.running));
+  // So it does when the scanner does not answer Stop. An answer that comes after all counts.
+  let answer;
+  const held = new Promise((done) => { answer = done; });
+  await page.route('**/stop', async (route) => { await held; await route.fulfill({ status: 400, json: { error: 'too late' } }); }, { times: 1 });
+  await it('act', 'stop').click();
+  await it('act', 'stop-yes').click();
+  await said('stop', 'busy', w.asking);
+  await page.clock.fastForward(5000);
+  await said('stop', 'mute', filled(w.stop_no_word, { n: 5 }, l));
+  answer();
+  await said('stop', 'error', 'too late');
   mute = false;
   // A scanner that is slow, and no slower than it may be, is not given up.
   const asked = follows;
-  await page.clock.fastForward(limit - 5000);
+  await page.clock.fastForward(limit - 15_000); // ten seconds passed above
   await page.waitForTimeout(300);
   assert.equal(follows, asked);
   await page.clock.fastForward(limit + 1000);
   await found(r, 2);
   assert.equal(follows, asked + 1);
-  scan.state.failing = 9;
+  scan.state.failing = Infinity; // also when a slow machine loses an answer to the leaps of the clock
   await said('follow', 'error', w.again.split('{')[0]);
   await until(async () => {
     // Only the pause after an error is skipped; an answer that is under way is waited for.
@@ -1207,19 +1480,19 @@ async function strange(r, l, { scan, server }) {
   await it('job', again.view.id).locator('[data-act=follow]').click();
   await act('stop').waitFor();
   other = (frame) => Object.assign(frame.scanners[0], { start: 'no start today', stop: 'no stop today' });
-  await act('connect').click();
+  await r.redial();
   await it('stopping').locator('[data-why]', { hasText: 'no stop today' }).waitFor();
   assert.equal(await act('stop').count(), 0);
   await act('plan').click();
   await it('answer').locator('[data-why]', { hasText: 'no start today' }).waitFor();
   // And one that has this scanner no more says so.
   other = (frame) => frame.scanners.splice(0, 1);
-  await act('connect').click();
+  await r.redial();
   await said('follow', 'error', w.scanner_gone);
   await said('jobs', 'error', w.scanner_gone);
   assert.equal(await it('remote').inputValue(), 'masscan');
   other = () => {};
-  await act('connect').click();
+  await r.redial();
   await said('jobs', 'done');
   assert.equal(await it('remote').locator('option').count(), 2);
   scan.end(again);
@@ -1296,7 +1569,7 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, heads, typed, written, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();

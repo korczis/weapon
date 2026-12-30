@@ -114,6 +114,8 @@ fn facts() -> Value {
         all["findings"][name] = constant(&findings, name).into();
     }
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
+    let door = read("crates/weapon/src/door.rs");
+    all["door"] = json!({ "logged": constant(&door, "LOGGED") });
     let egress = read("lean/Weapon/Egress.lean");
     let scope = egress
         .lines()

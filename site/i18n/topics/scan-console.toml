@@ -44,14 +44,14 @@ title = { en = "Plan, then start", cs = "Nejdřív plán, potom start" }
 en = '''
 The engagement stands above the form: addresses, ports, rate, time and the day it ends. **Plan** asks the scanner what it understood and sends no packet. The answer lists the scanner, the addresses, the ports, the rate, the time limit, what is left out and whether anything would be sent.
 
-**Start** exists only for that plan. Change one value and it is gone until you plan again. One press starts one scan, even if you press twice. A [browser test](test:browser/console-scans) changes a value, sees the button go, and then plans and starts with the keyboard alone.
+**Start** exists only for that plan. Change one value and it is gone until you plan again. What you typed stays in this tab: another scanner, the other language and a reload keep the form, and only the plan goes. A value that the form of another scanner does not take is named above the form. One press starts one scan, even if you press twice. A [browser test](test:browser/console-scans) changes a value, sees the button go, and then plans and starts with the keyboard alone. A [second one](test:browser/console-typed) changes the scanner and the language and sees the values stay.
 
 A scan that leaves the engagement is refused before anything is sent. The reason appears under the form in the words of the server, for example `198.51.100.0-198.51.100.15 is outside the granted scope`. The same happens when there is no engagement, when it cannot be read or when it has expired; the page then says so above the form as well. If the operator did not list the starting tool in `allow`, you can still plan, and in place of the button stands the reason.
 '''
 cs = '''
 Nad formulářem stojí zakázka: adresy, porty, rychlost, doba a den, kdy končí. **Naplánovat** se skeneru zeptá, jak zadání pochopil, a neodešle žádný paket. Odpověď uvádí skener, adresy, porty, rychlost, časový limit, vynechané adresy a to, zda by se něco odeslalo.
 
-**Spustit tento plán** existuje jen pro tento plán. Změňte jedinou hodnotu a tlačítko zmizí, dokud nenaplánujete znovu. Jedno stisknutí spustí jeden sken, i když stisknete dvakrát. [Test v prohlížeči](test:browser/console-scans) změní hodnotu, ověří, že tlačítko zmizelo, a pak naplánuje a spustí sken jen klávesnicí.
+**Spustit tento plán** existuje jen pro tento plán. Změňte jedinou hodnotu a tlačítko zmizí, dokud nenaplánujete znovu. Co jste napsali, zůstává v této kartě: jiný skener, druhý jazyk ani nové načtení formulář nesmažou, ztratí se jen plán. Hodnotu, kterou formulář jiného skeneru nebere, stránka nad formulářem jmenuje. Jedno stisknutí spustí jeden sken, i když stisknete dvakrát. [Test v prohlížeči](test:browser/console-scans) změní hodnotu, ověří, že tlačítko zmizelo, a pak naplánuje a spustí sken jen klávesnicí. [Druhý test](test:browser/console-typed) mění skener i jazyk a hlídá, že hodnoty zůstaly.
 
 Sken, který vybočí ze zakázky, se odmítne dřív, než se cokoli odešle. Důvod se objeví pod formulářem slovy serveru, například `198.51.100.0-198.51.100.15 is outside the granted scope`. Totéž nastane, když zakázka chybí, nejde přečíst nebo vypršela; stránka to pak řekne i nad formulářem. Když správce neuvedl spouštěcí nástroj v `allow`, plánovat můžete dál a místo tlačítka stojí důvod.
 '''
@@ -98,7 +98,7 @@ id = "stop"
 title = { en = "Stop it, read it, compare it", cs = "Zastavit, přečíst, porovnat" }
 [sections.text]
 en = '''
-**Stop the job** asks first, because the list also shows jobs of other clients of the scanner. When the scanner accepts, the job still counts as running until it says itself that it is over. **Stop following** is something else: the page stops listening and the job goes on.
+**Stop the job** asks first, because the list also shows jobs of other clients of the scanner. When the scanner accepts, the job still counts as running until it says itself that it is over. If the scanner does not answer for a few seconds, the page says so, and that the scan may still be running. **Stop following** is something else: the page stops listening and the job goes on.
 
 At the end the page says in words what a reader might mistake: that the scan ran offline and sent nothing, that it found nothing, or that it covered only a part. An older job is read from its records, which the scanner keeps longer than the events.
 
@@ -111,7 +111,7 @@ weapon compare masscan <earlier job> <later job>
 ```
 '''
 cs = '''
-**Zastavit úlohu** se nejdřív zeptá, protože seznam ukazuje i úlohy jiných klientů skeneru. Když skener zastavení přijme, úloha platí za běžící, dokud sama neohlásí konec. **Přestat sledovat** je něco jiného: stránka přestane poslouchat a úloha běží dál.
+**Zastavit úlohu** se nejdřív zeptá, protože seznam ukazuje i úlohy jiných klientů skeneru. Když skener zastavení přijme, úloha platí za běžící, dokud sama neohlásí konec. Když skener několik sekund neodpovídá, stránka to řekne i s tím, že sken možná stále běží. **Přestat sledovat** je něco jiného: stránka přestane poslouchat a úloha běží dál.
 
 Na konci stránka slovy řekne, co by si čtenář mohl vyložit špatně: že sken běžel offline a nic neodeslal, že nic nenašel, nebo že pokryl jen část. Starší úloha se čte ze záznamů, které skener drží déle než události.
 
