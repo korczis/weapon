@@ -388,7 +388,7 @@ mod tests {
         send(&mut c, follow(1, "short", 0)).await;
         assert!(hear(&mut c, 99, &mut whole, &mut at).await);
         assert_eq!(whole.len(), 9);
-        for cut in 1..13 {
+        for cut in 1..=13 {
             let (mut kept, mut at) = (Vec::new(), 0);
             let mut c = client(&host).await;
             send(&mut c, follow(1, "short", 0)).await;

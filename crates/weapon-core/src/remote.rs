@@ -541,11 +541,18 @@ impl Hub {
                 names.join(", ")
             ));
         }
-        for (id, job) in &jobs {
+        // The scanner lists the newest first. Each run has the whole rate of the permit, so only the
+        // one that began first may go on.
+        let (first, mut goes_on) = (jobs.len() - 1, None);
+        for (n, (id, job)) in jobs.iter().enumerate() {
             let same = job.pointer(&tools.job_plan);
             let same = same.ok_or_else(|| "the job names no plan".to_string());
             let why = match same.and_then(|p| planned(p, &tools.answer)) {
-                Ok(p) if p == plan => continue,
+                Ok(p) if p == plan && n == first => {
+                    goes_on = Some(id);
+                    continue;
+                }
+                Ok(p) if p == plan => format!("the job {id} runs beside the first one"),
                 Ok(_) => "the job is not what was planned".into(),
                 Err(why) => why,
             };
@@ -557,6 +564,9 @@ impl Hub {
             self.audit
                 .record("remote.emit.differs", &self.caller, detail);
             faults.push(format!("{why}; {end}"));
+        }
+        if let Some(id) = goes_on.filter(|_| !faults.is_empty()) {
+            faults.push(format!("{id} goes on"));
         }
         match faults.is_empty() {
             true => Ok(jobs.remove(0).1),
@@ -1570,8 +1580,25 @@ pub(crate) mod tests {
         let (out, seen, _) = listed(twins);
         let why = out.unwrap_err();
         assert!(why.starts_with("more than one job has the key"), "{why}");
-        assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
+        assert_eq!(count(&seen, "masscan_jobs_cancel"), 2);
         assert!(seen.last().unwrap().contains(r#""job":"wide""#));
+    }
+
+    /// Two runs of one permit send twice its rate, so only the one that began first goes on.
+    #[test]
+    fn of_two_jobs_with_one_key_the_later_is_cancelled() {
+        let twins: Jobs = Box::new(|label| {
+            let mut later = job(label, "f");
+            later["id"] = "later".into();
+            json!([later, job(label, "f")])
+        });
+        let (out, seen, audit) = listed(twins);
+        let why = out.unwrap_err();
+        assert!(why.starts_with("more than one job has the key"), "{why}");
+        assert!(why.ends_with("; \"j\" goes on"), "{why}");
+        assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
+        assert!(seen.last().unwrap().contains(r#""job":"later""#));
+        assert!(audit.contains("remote.emit.differs"), "{audit}");
     }
 
     /// The connection is made anew after a lost answer, and the server may say something else.

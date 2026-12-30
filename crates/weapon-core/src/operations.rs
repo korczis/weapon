@@ -376,8 +376,11 @@ impl Desk<'_> {
             .and_then(|e| e.permit(asked.action, chrono::Utc::now()))
             .map_err(|why| self.audit.refuse("scan", self.caller, detail, why))?;
         if asked.plan {
-            let plan = self.hub().plan(&asked.remote, &permit)?;
-            return Ok(json!(plan));
+            let mut plan = json!(self.hub().plan(&asked.remote, &permit)?);
+            // What the scanner's plan does not tell. The exclusions of the engagement are among them.
+            let action = permit.action();
+            (plan["seconds"], plan["exclude"]) = (json!(action.seconds), json!(action.exclude));
+            return Ok(plan);
         }
         self.hub().scan(&asked.remote, permit)
     }
@@ -646,6 +649,35 @@ mod tests {
         assert_eq!(calls.iter().filter(|c| c.contains("tools/call")).count(), 7);
         let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
         assert_eq!(log.matches("\"remote.emit\"").count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Beside the ranges, a reader wants to know how long it runs and what is left out. The
+    /// engagement itself is not shown with introspect off, and a plan is.
+    #[test]
+    fn a_plan_tells_how_long_the_scan_may_take_and_what_it_leaves_out() {
+        let dir = dir("left-out");
+        let planned = plan("192.0.2.0/25", "f");
+        let job = json!({ "id": "j", "plan": planned });
+        let (locals, seen) = inside(listing(), [planned.clone(), planned, job].map(told).into());
+        let mut cfg = scanner(&dir, vec![]);
+        cfg.locals = locals;
+        cfg.federation[0].url = "local:here".into();
+        cfg.modes.introspect = false;
+        let grant = std::fs::read_to_string(&cfg.engagement).unwrap();
+        std::fs::write(&cfg.engagement, grant + "\nexclude = ['192.0.2.200']").unwrap();
+        let mut input = asked(true);
+        input["action"]["exclude"] = json!(["192.0.2.201"]);
+        let told = run(&cfg, "scan", input.clone()).unwrap();
+        let left = json!(["192.0.2.200", "192.0.2.201"]);
+        assert_eq!((&told["seconds"], &told["exclude"]), (&json!(10), &left));
+        // The scan itself is started with the same ones.
+        input["plan"] = false.into();
+        run(&cfg, "scan", input).unwrap();
+        let seen = seen.lock().unwrap();
+        let start: Value = serde_json::from_str(seen.last().unwrap()).unwrap();
+        assert_eq!(start["params"]["name"], "masscan_scan_start");
+        assert_eq!(start["params"]["arguments"]["exclude"], left);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
