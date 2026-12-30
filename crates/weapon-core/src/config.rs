@@ -201,6 +201,10 @@ pub struct JobList {
     /// Pointers into one job.
     pub id: String,
     pub state: String,
+    /// Where the job tells the label its start was given. Without it, a job whose start got no
+    /// answer cannot be found.
+    #[serde(default)]
+    pub label: String,
     /// The states of a job that is not over.
     pub open: Vec<String>,
     pub page: u64,
@@ -217,6 +221,9 @@ pub struct ScanArguments {
     pub offline: String,
     /// The run's own name, by which the server knows a repeated request.
     pub key: String,
+    /// Takes the same name once more, for a server that shows it in its list of jobs.
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
