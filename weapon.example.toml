@@ -29,7 +29,8 @@ rhai_dir = ".weapon/scripts"
 engagement = ""
 
 [modes]
-introspect = true    # list, describe and discover again; off, callers see only the modes
+# Off, callers see only the modes: no capability, no tool or job of a neighbour, no engagement.
+introspect = true    # list, describe and discover again
 orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
 elevated = false     # invoke capabilities marked high danger, such as those of native plugins
