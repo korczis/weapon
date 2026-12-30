@@ -52,6 +52,7 @@ const WHEN = ["if: github.ref == 'refs/heads/main'", 'if: ${{ !cancelled() }}'];
 const SETUP = [
   'rustup toolchain install',
   'cargo --version && rustc --version && cargo clippy --version',
+  'cargo build --locked -p weapon',
   'git submodule update --init --depth 1 external/masscan external/waveglass external/algoglyph',
   'rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown',
   'sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev',

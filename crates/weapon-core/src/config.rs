@@ -591,11 +591,11 @@ mod tests {
         let _g = ENV_LOCK.lock().unwrap();
         let saved_home = std::env::var_os("HOME");
         let saved_profile = std::env::var_os("USERPROFILE");
-        std::env::set_var("HOME", "/home/weaponeer");
-        assert_eq!(home_dir(), PathBuf::from("/home/weaponeer"));
+        std::env::set_var("HOME", "/srv/weaponeer");
+        assert_eq!(home_dir(), PathBuf::from("/srv/weaponeer"));
         assert_eq!(
             expand_tilde(Path::new("~")),
-            PathBuf::from("/home/weaponeer")
+            PathBuf::from("/srv/weaponeer")
         );
         // Fallback when neither variable is set.
         std::env::remove_var("HOME");

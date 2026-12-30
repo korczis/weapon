@@ -22,20 +22,15 @@ fn tracked() -> Vec<(String, String)> {
     listed.lines().filter_map(text).collect()
 }
 
-/// What in a text names a machine or a person of somebody's own network. In code the field
-/// of a struct may be called local, so there a host has to begin where a string or an address does.
+/// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
+/// wherever it stands: a comment names one as well as a string does.
+const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
+
+/// What in a text names a machine or a person of somebody's own network.
 fn private(text: &str, code: bool) -> Vec<String> {
     let mut found = Vec::new();
-    let part = |c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-');
-    for (at, word) in text.split(part).scan(0, |next, word| {
-        let at = *next;
-        *next += word.len()
-            + text[at + word.len()..]
-                .chars()
-                .next()
-                .map_or(0, char::len_utf8);
-        Some((at, word))
-    }) {
+    let part = |c: char| !(c.is_ascii_alphanumeric() || ['.', '-', '_'].contains(&c));
+    for word in text.split(part) {
         let name = word.trim_matches('.');
         let inside = |word: &str| {
             word.parse::<Ipv4Addr>().is_ok_and(|ip| {
@@ -43,15 +38,18 @@ fn private(text: &str, code: bool) -> Vec<String> {
                 ip.is_private() || (a == 100 && (64..128).contains(&b))
             })
         };
-        let quoted = !code || text[..at].ends_with(['"', '\'', '`', '/', '@']);
-        let host = [".ts.net", ".local"].iter().any(|end| name.ends_with(end));
-        if name.split('-').any(inside) || (host && quoted) {
+        let low = name.to_ascii_lowercase();
+        let host = [".ts.net", ".local"].iter().any(|end| low.ends_with(end));
+        let ours = code && FIELDS.contains(&name);
+        if name.split(['-', '_']).any(inside) || (host && !ours) {
             found.push(name.to_string());
         }
     }
     let home = |line: &&str| {
-        let mut after = line.split("/Users/").skip(1);
-        after.any(|rest| rest.starts_with(char::is_lowercase))
+        ["/Users/", "/home/", r"\Users\"].iter().any(|folder| {
+            let mut after = line.split(folder).skip(1);
+            after.any(|rest| rest.starts_with(char::is_alphanumeric))
+        })
     };
     found.extend(text.lines().filter(home).map(String::from));
     found
@@ -68,9 +66,15 @@ fn nothing_private_is_published() {
         ["nas", ".local"],
         ["box.tail", ".ts.net"],
         ["/Users", "/somebody/x"],
+        ["/Users", "/Somebody/x"],
+        ["/home", "/Somebody/x"],
+        ["C:\\Users", "\\Somebody"],
+        ["NAS", ".Local"],
     ] {
         let bad = bad.concat();
         assert_eq!(private(&format!("see {bad}."), false).len(), 1, "{bad}");
+        let comment = format!("let a = 1; // seen on {bad}");
+        assert_eq!(private(&comment, true).len(), 1, "{comment}");
         assert_eq!(
             private(&format!("let a = \"{bad}\";"), true).len(),
             1,
@@ -85,7 +89,9 @@ fn nothing_private_is_published() {
     ] {
         assert!(private(good, false).is_empty(), "{good}");
     }
-    assert!(private("if token == self.local {", true).is_empty());
+    assert!(private("field(words.local, local)", true).is_empty());
+    assert!(private("field(words.local, local)", false).len() == 1);
+    assert!(private("cfg.local_token", true).is_empty());
     // The file is named and the word is not: a public log would publish it again.
     let code = |file: &str| [".rs", ".js", ".mjs"].iter().any(|end| file.ends_with(end));
     let mut all = tracked();

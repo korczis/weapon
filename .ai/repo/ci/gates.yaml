@@ -20,6 +20,10 @@ gates:
     job: rust
     runs: bash scripts/coverage.sh --lcov --output-path lcov.info
     summary: every Rust test passes and runs every line outside the listed exemptions; the documents follow the code
+  - id: demo
+    job: rust
+    runs: bash demo/tests/e2e.test.sh
+    summary: the demo finds the synthetic lab, runs both Rhai pipelines on it and leaves its audit trail
   - id: neighbours
     job: neighbours
     runs: bash scripts/neighbours.sh
