@@ -386,6 +386,8 @@ pub struct Hub {
     orchestrate: bool,
     audit: Audit,
     caller: String,
+    /// The reference of the engagement whose permit is being used, for the audit log.
+    engagement: Option<String>,
 }
 
 impl Hub {
@@ -396,6 +398,7 @@ impl Hub {
             orchestrate: cfg.modes.orchestrate,
             audit,
             caller: caller.into(),
+            engagement: None,
         }
     }
 
@@ -425,6 +428,13 @@ impl Hub {
 
     /// Ask a scanner what it would do, and judge the answer. Nothing is started.
     pub fn plan(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
+        self.engagement = Some(permit.reference().into());
+        let plan = self.planned(remote, permit);
+        self.engagement = None;
+        plan
+    }
+
+    fn planned(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         if server.tool(&tools.plan)?.effect != Effect::Read {
@@ -435,19 +445,30 @@ impl Hub {
         let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
         self.log("remote.call", detail)?;
         let answer = self.remote(remote)?.send(&tools.plan, &args)?;
-        let plan = planned(&answer, &tools.answer)?;
-        self.judged(remote, &tools.plan, permit.covers(&plan))?;
-        match answer.pointer(&tools.answer.refusal) {
-            Some(Value::Null) => Ok(plan),
-            Some(Value::String(why)) => Err(format!("{remote} would refuse: {why}")),
-            why => Err(format!("{remote} would refuse: {why:?}")),
-        }
+        // From here on every answer that is not a plan inside the permit turns the scan down.
+        let plan = planned(&answer, &tools.answer);
+        let plan = plan.and_then(|plan| {
+            permit.covers(&plan)?;
+            match answer.pointer(&tools.answer.refusal) {
+                Some(Value::Null) => Ok(plan),
+                Some(Value::String(why)) => Err(format!("{remote} would refuse: {why}")),
+                why => Err(format!("{remote} would refuse: {why:?}")),
+            }
+        });
+        self.judged(remote, &tools.plan, plan)
     }
 
     /// Run one permitted scan: the only path to a tool whose effect is [`Effect::Emit`]. The
     /// permit is spent. The scanner's own plan is judged before the start and again on the
     /// job it started, and a job that differs is cancelled. A start is never sent twice.
     pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
+        self.engagement = Some(permit.reference().into());
+        let job = self.start(remote, &permit);
+        self.engagement = None;
+        job
+    }
+
+    fn start(&mut self, remote: &str, permit: &Permit) -> Result<Value, String> {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         // A permit is for the targets. The operator still lists the tool.
@@ -459,7 +480,7 @@ impl Hub {
             let why = format!("`{}` does more than cancel", tools.cancel);
             return Err(self.refuse(remote, &tools.cancel, why));
         }
-        let args = server.scan_arguments(&tools, &tools.start, &permit)?;
+        let args = server.scan_arguments(&tools, &tools.start, permit)?;
         for (field, name) in [
             ("seconds", &tools.arguments.seconds),
             ("key", &tools.arguments.key),
@@ -468,7 +489,7 @@ impl Hub {
                 return Err(format!("`{}` takes no {field} as `{name}`", tools.start));
             }
         }
-        let plan = self.plan(remote, &permit)?;
+        let plan = self.planned(remote, permit)?;
         self.judged(remote, &tools.start, permit.in_time(Utc::now()))?;
         let detail = json!({
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
@@ -497,7 +518,8 @@ impl Hub {
                 |e| format!("it could not be cancelled: {e}"),
                 |_| "it was cancelled".into(),
             );
-            let detail = json!({ "remote": remote, "job": job, "why": why, "end": ended });
+            let detail = json!({ "remote": remote, "job": job, "why": why, "end": ended,
+                "engagement": permit.reference() });
             self.audit
                 .record("remote.emit.stopped", &self.caller, detail);
             return Err(format!("{why}; {ended}"));
@@ -514,7 +536,10 @@ impl Hub {
 
     /// Record that a tool is not asked, and give back why.
     fn refuse(&self, remote: &str, tool: &str, why: impl Into<String>) -> String {
-        let detail = json!({ "remote": remote, "tool": tool });
+        let mut detail = json!({ "remote": remote, "tool": tool });
+        if let Some(reference) = &self.engagement {
+            detail["engagement"] = reference.as_str().into();
+        }
         self.audit.refuse("remote.call", &self.caller, detail, why)
     }
 
@@ -1043,6 +1068,9 @@ pub(crate) mod tests {
             assert!(why.contains(wanted), "{why} / {wanted}");
             assert_eq!(seen.len(), 4, "only the plan was asked for");
             assert!(!audit.contains("remote.emit"));
+            let line = audit.lines().last().unwrap();
+            assert!(line.contains("\"refused\""), "{audit}");
+            assert!(line.contains("\"engagement\":\"letter\""), "{audit}");
         }
     }
 
@@ -1061,7 +1089,9 @@ pub(crate) mod tests {
             let told = why.contains(wanted) && why.contains("was cancelled");
             assert!(told, "{why}");
             assert!(seen[5].contains("masscan_jobs_cancel") && seen[5].contains(r#""job":"j""#));
-            assert!(audit.contains("remote.emit.stopped"));
+            let line = audit.lines().find(|l| l.contains("remote.emit.stopped"));
+            let line = line.unwrap();
+            assert!(line.contains("\"engagement\":\"letter\""), "{line}");
         }
         // The server is gone when it should cancel.
         let job = json!({ "id": "j", "plan": plan("192.0.2.0/25", "other") });
@@ -1117,6 +1147,8 @@ pub(crate) mod tests {
             .contains(&wanted);
             assert_eq!(audit.matches("\"refused\"").count(), usize::from(forbidden));
             assert_eq!(audit.lines().count(), usize::from(forbidden), "{audit}");
+            let named = audit.matches("\"engagement\":\"letter\"").count();
+            assert_eq!(named, usize::from(forbidden), "{audit}");
         }
         let deaf = |h: &mut Hub| h.audit = Audit::new("src");
         let (out, seen, _) = scan(usual(&ALL), vec![], deaf);
