@@ -92,6 +92,8 @@ enum Word {
     Group(Option<Pid>),
     /// From the guard: the group is killed. Its number may soon belong to somebody else.
     Killed,
+    /// From the guard: all output is passed on, or none was to come.
+    Whole,
     /// From the guard: the end of the run, which is in the log.
     End(serde_json::Value),
     /// The guard says no more.
@@ -103,9 +105,9 @@ fn tell(event: &BoxEvent) -> io::Result<()> {
     pass_on(line(&serde_json::to_string(event)?).as_bytes())
 }
 
-/// A line of JSON. JSON escapes the control characters up to U+001F only, and a terminal obeys
+/// A line of JSON for a terminal. JSON escapes the control characters up to U+001F only, and a terminal obeys
 /// some of the others too.
-fn line(json: &str) -> String {
+pub fn line(json: &str) -> String {
     // The first byte of each of them in UTF-8. Most lines have none, and an output can be long.
     if ![0x7f, 0xc2].iter().any(|b| json.as_bytes().contains(b)) {
         return format!("{json}\n");

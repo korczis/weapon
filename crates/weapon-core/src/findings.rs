@@ -177,7 +177,12 @@ pub fn page(
         })
     };
     let records: Vec<Value> = records.iter().map(record).collect();
-    Ok(json!({ "records": records, "total": total, "next": next }))
+    // Null when the scanner does not say it here. The records of a job that failed look like all.
+    let state = short(&told, &at.state);
+    let partial = state.as_str().map(|state| state != at.done);
+    Ok(
+        json!({ "records": records, "total": total, "next": next, "state": state, "partial": partial }),
+    )
 }
 
 /// The word or number at a place, cut when it is long; null when neither stands there.

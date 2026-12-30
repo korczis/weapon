@@ -759,11 +759,15 @@ mod tests {
             run(&cfg, "stop", input.clone()).unwrap()["state"],
             Value::Null
         );
-        // Nothing is sent when the intent cannot be written down.
+        // A stop is sent also when it cannot be written down, and nothing else is.
         let mut cfg = scanner(&dir, vec![json!({})]);
         cfg.federation[0].allow.push("masscan_jobs_cancel".into());
         cfg.audit_log = dir.clone();
-        assert!(run(&cfg, "stop", input).unwrap_err().contains("audit"));
+        assert_eq!(run(&cfg, "stop", input).unwrap()["state"], Value::Null);
+        let mut cfg = scanner(&dir, vec![json!({})]);
+        cfg.audit_log = dir.clone();
+        let why = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap_err();
+        assert!(why.contains("the audit log cannot be written"), "{why}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -18,7 +18,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::turn::{self, own_folder};
+use crate::turn::{self, is_own, own_folder};
 
 /// The most events of one page, whatever is asked for, and about how many bytes it may have.
 const MOST: usize = 500;
@@ -46,6 +46,8 @@ pub struct Request {
     pub created: DateTime<Utc>,
     pub caller: String,
     pub asked: Value,
+    /// The file of the engagement that it runs in.
+    pub engagement: Option<PathBuf>,
     /// The name that the one who asked gave the run, to know it again.
     pub label: Option<String>,
     /// What the run will do, as its keeper judged it.
@@ -136,8 +138,10 @@ impl Store {
     /// A job by its id. That may come from anybody, so only the form that weapon gives is looked
     /// for, and a link in its place is not followed.
     pub fn job(&self, id: &str) -> Result<Job, String> {
+        let failed = |e| format!("the jobs in {}: {e}", self.0.display());
+        let there = self.there().map_err(failed)?;
         let folder = self.0.join(id);
-        if !is_id(id) || !std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir()) {
+        if !there || !is_id(id) || !std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir()) {
             return Err(format!("no job `{id}`"));
         }
         Ok(Job {
@@ -178,16 +182,24 @@ impl Store {
         Ok(gone)
     }
 
+    /// Whether there is a folder of jobs. What somebody else could have put there is not read.
+    fn there(&self) -> io::Result<bool> {
+        match is_own(&self.0) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+            own => own.map(|()| true),
+        }
+    }
+
     fn names(&self) -> Result<Vec<String>, String> {
-        let entries = match std::fs::read_dir(&self.0) {
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries,
-        };
-        let names = entries.and_then(|entries| {
+        let names = || -> io::Result<Vec<String>> {
+            if !self.there()? {
+                return Ok(Vec::new());
+            }
             let name = |e: io::Result<std::fs::DirEntry>| Ok(e?.file_name().into_string().ok());
+            let entries = std::fs::read_dir(&self.0)?;
             entries.filter_map(|e| name(e).transpose()).collect()
-        });
-        names.map_err(|e| format!("the jobs in {}: {e}", self.0.display()))
+        };
+        names().map_err(|e| format!("the jobs in {}: {e}", self.0.display()))
     }
 
     /// Every job, the newest first.
@@ -234,8 +246,11 @@ impl Job {
     /// Write the last event. It appears whole or not at all.
     pub fn finish(&self, end: &Value) -> Result<(), String> {
         let unnamed = self.folder.join(".end");
-        let written =
-            private(&unnamed).and_then(|mut file| file.write_all(end.to_string().as_bytes()));
+        let written = private(&unnamed).and_then(|mut file| {
+            file.write_all(end.to_string().as_bytes())?;
+            // Or the name could be there after a crash and the text not.
+            file.sync_all()
+        });
         self.told(written.and_then(|()| std::fs::rename(&unnamed, self.folder.join("end"))))
     }
 
@@ -337,6 +352,7 @@ mod tests {
             created: Utc::now(),
             caller: "test".into(),
             asked: json!({ "tool": "nmap" }),
+            engagement: None,
             label: None,
             plan: Value::Null,
         }
@@ -532,6 +548,17 @@ mod tests {
         std::fs::set_permissions(&desk.0, PermissionsExt::from_mode(0o770)).unwrap();
         let why = store.create(&request()).unwrap_err();
         assert!(why.contains("only you may write"), "{why}");
+        // What is not made there is not read there either, nor through a link.
+        let linked = Store::new(desk.0.with_extension("link"));
+        std::os::unix::fs::symlink(&desk.0, &linked.0).unwrap();
+        for store in [&store, &linked] {
+            assert!(store.jobs().unwrap_err().contains("only you may write"));
+            assert!(store
+                .job(&job.id)
+                .unwrap_err()
+                .contains("only you may write"));
+        }
+        std::fs::remove_file(&linked.0).unwrap();
         std::fs::remove_dir_all(&desk.0).unwrap();
         assert!(job.stop().is_err() && job.state().is_err());
         assert!(job.asked_to_stop() && job.finish(&json!(1)).is_err());

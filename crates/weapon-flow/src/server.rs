@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -23,6 +24,7 @@ use weapon_core::Config;
 
 use crate::ask;
 use crate::store::{Job, State, Store};
+use crate::turn::end_left;
 
 /// The longest that events are waited for, and that a stop waits for the end.
 const LONGEST_WAIT: u64 = 10_000;
@@ -38,6 +40,9 @@ pub struct Again {
     pub program: PathBuf,
     pub args: Vec<OsString>,
     pub vars: Vec<(OsString, OsString)>,
+    /// How many records a job had when they were counted, and the cursor behind the last of them. A
+    /// server is made for every connection, and a job can be long.
+    pub counted: Arc<Mutex<BTreeMap<String, (u64, u64)>>>,
 }
 
 /// What the keeper of a job is told besides the run itself.
@@ -50,11 +55,12 @@ pub struct Keeping {
     pub config: String,
 }
 
-/// The hash of a configuration. Its token is left out: a hash of a short one could be reversed, and
-/// no run depends on it.
+/// The hash of a configuration. Its tokens are left out: others see the hash in the list of
+/// processes, that of a short token could be reversed, and no run depends on one.
 pub fn fingerprint(cfg: &Config) -> String {
     let mut cfg = cfg.clone();
     cfg.exec_token.clear();
+    cfg.local_token.clear();
     hash(&json!(cfg))
 }
 
@@ -62,9 +68,12 @@ fn hash(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string()))
 }
 
-/// The folder of the jobs, beside the audit log.
+/// The folder of the jobs, beside the audit log and named after it: two configurations that share a
+/// log share the jobs, and two logs in one folder have jobs of their own.
 pub fn jobs(cfg: &Config) -> Store {
-    Store::new(cfg.audit_log.with_file_name("jobs"))
+    let mut name = cfg.audit_log.file_name().unwrap_or_default().to_os_string();
+    name.push(".jobs");
+    Store::new(cfg.audit_log.with_file_name(name))
 }
 
 /// What a run will do, in the words of a scanner's plan.
@@ -376,7 +385,7 @@ impl Server {
         let end = job.end()?.unwrap_or_default();
         let found = match end["found"].as_u64() {
             Some(found) => found,
-            None => self.found(job, u64::MAX, usize::MAX, (0, 0))?.1 .0,
+            None => self.count(job)?,
         };
         Ok(json!({
             "id": job.id,
@@ -390,6 +399,20 @@ impl Server {
             "plan": request.plan,
             "records": found,
         }))
+    }
+
+    fn count(&self, job: &Job) -> Result<u64, String> {
+        // Whoever held it left whole pairs behind. It is not held while the file is read.
+        let counted = || {
+            self.again
+                .counted
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        let known = counted().get(&job.id).copied().unwrap_or_default();
+        let (_, place) = self.found(job, u64::MAX, usize::MAX, known)?;
+        counted().insert(job.id.clone(), place);
+        Ok(place.0)
     }
 
     /// The records after `offset`, at most `limit`, read from a known place on. Also gives the place
@@ -425,8 +448,10 @@ impl Server {
         let all: Vec<_> = self.jobs()?.into_iter().filter(older).collect();
         let some = &all[..all.len().min(limit)];
         let next = some.last().filter(|_| all.len() > limit).map(|j| &j.id);
-        let told: Result<Vec<_>, _> = some.iter().map(|job| self.told(job)).collect();
-        Ok(json!({ "jobs": told?, "next": next }))
+        // One that cannot be read, or was removed meanwhile, does not hide the others.
+        let told: Vec<_> = some.iter().filter_map(|job| self.told(job).ok()).collect();
+        let unreadable = some.len() - told.len();
+        Ok(json!({ "jobs": told, "next": next, "unreadable": unreadable }))
     }
 
     fn events(&self, asked: &Events) -> Result<Value, String> {
@@ -451,24 +476,34 @@ impl Server {
             }}));
         }
         // Every event stays in the file, so none is ever missed.
+        // Behind the whole file: a keeper that was killed can leave a part of a line.
+        let cursor = match page.finished {
+            true => job.length()? + 1,
+            false => page.cursor,
+        };
         Ok(json!({
-            "events": events, "cursor": page.cursor + u64::from(page.finished), "missed": 0, "finished": page.finished,
+            "events": events, "cursor": cursor, "missed": 0, "finished": page.finished,
         }))
     }
 
     fn results(&mut self, asked: &Results) -> Result<Value, String> {
         let job = self.job(&asked.job)?;
         let limit = asked.limit.unwrap_or(MOST).clamp(1, MOST);
-        let total = self.told(&job)?["records"].as_u64().unwrap_or_default();
+        let told = self.told(&job)?;
+        let (state, total) = (&told["state"], told["records"].as_u64().unwrap_or_default());
         let known = self.places.get(&job.id).filter(|p| p.0 <= asked.offset);
         let from = known.copied().unwrap_or_default();
         let (records, place) = self.found(&job, asked.offset, limit, from)?;
         self.places.insert(job.id, place);
-        // More may have been found since they were counted.
         let end = asked.offset + records.len() as u64;
-        let total = total.max(end);
+        // More may have been found since they were counted.
+        let total = if records.is_empty() {
+            total
+        } else {
+            total.max(end)
+        };
         let next = (end < total && !records.is_empty()).then_some(end);
-        Ok(json!({ "records": records, "next": next, "total": total }))
+        Ok(json!({ "records": records, "next": next, "total": total, "state": state }))
     }
 
     fn cancel(&self, id: &str) -> Result<Value, String> {
@@ -481,7 +516,28 @@ impl Server {
         while job.state()? == State::Running && Instant::now() < until {
             std::thread::sleep(LOOK);
         }
+        // Its keeper was killed. When its guard was killed too, nobody but this ends the program.
+        while job.state()? == State::Lost {
+            match self.end_program(&job) {
+                Ok(true) => job.finish(&json!({
+                    "event": "failed", "why": "stopped; the processes that kept it were gone",
+                }))?,
+                Ok(false) => break,
+                // The guard may be at work on it.
+                Err(why) if Instant::now() >= until => return Err(why),
+                Err(_) => std::thread::sleep(LOOK),
+            }
+        }
         self.told(&job)
+    }
+
+    fn end_program(&self, job: &Job) -> Result<bool, String> {
+        let began = job.page(0, 1)?.events;
+        let group = began.first().and_then(|e| e["pid"].as_i64());
+        match (job.request()?.engagement, group) {
+            (Some(engagement), Some(group)) => end_left(&engagement, group),
+            _ => Ok(false),
+        }
     }
 }
 
@@ -501,7 +557,7 @@ fn reason(state: State, end: &Value) -> Option<String> {
     match state {
         State::Running | State::Succeeded => None,
         State::Lost => Some(
-            "its keeper is gone and left no end; the program may still run until its time is over"
+            "its keeper is gone and left no end; the program may still run, and a stop ends it"
                 .into(),
         ),
         _ => Some(end["why"].as_str().map_or_else(code, String::from)),

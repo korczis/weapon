@@ -40,11 +40,15 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let run = cleared.begin(Utc::now())?;
     let over = Arc::new(AtomicBool::new(false));
     let mut child = None;
-    let started = start(&run, &home, &mut child, &over, (&wire, to));
+    let started = start(&run, &home, &mut child, &over, (&wire, to), turn.as_ref());
     let gate = child.as_mut().and_then(|c| c.stdin.take());
     let early = started.err().as_ref().map(ToString::to_string);
     let (why, rest) = wait(&run, &inbox, gate, early);
     let (code, trouble) = child.map_or((None, None), |child| kill(child, &wire));
+    if let (None, Some(turn)) = (&trouble, &turn) {
+        // Left there, it names a process that is gone, which holds nobody back.
+        let _ = turn.forget();
+    }
     // The next run need not wait until somebody has read what is left of the output.
     drop(turn);
     over.store(true, Ordering::SeqCst);
@@ -60,10 +64,10 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     run.audit.record("arsenal.end", &run.caller, detail);
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
-    if !settle(&inbox, rest) {
-        // The end is told already, so this is a word of its own.
-        say(&wire, "cut");
-    }
+    // The end is told already, so this is a word of its own. Whoever hears neither, because this
+    // process is killed now, takes the output for cut.
+    let whole = settle(&inbox, rest);
+    say(&wire, if whole { "whole" } else { "cut" });
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
         _ => 1,
@@ -118,6 +122,7 @@ fn start(
     child: &mut Option<Child>,
     over: &Arc<AtomicBool>,
     (wire, to): (&UnixStream, Sender<Word>),
+    turn: Option<&Turn>,
 ) -> io::Result<()> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", GATE, "sh", &run.plan.program]);
@@ -129,6 +134,7 @@ fn start(
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
     let child = child.insert(command.stderr(Stdio::piped()).process_group(0).spawn()?);
     hear_end(child, to.clone())?;
+    turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     say(wire, &format!("group {}", child.id()));
     let (plan, pid) = (run.plan.clone(), child.id());
     let parser = Parser::new(plan.tool, plan.target.clone());

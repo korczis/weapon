@@ -10,6 +10,10 @@
 //! both. So when the first process is killed, the next run still waits for the guard to have killed
 //! its program. The system frees a lock with its process; none is left behind.
 //!
+//! When both are killed at once, nobody is left to kill the program. So the guard writes the group of
+//! the program into its lock before the program may start, and the next run is refused while that
+//! group lives.
+//!
 //! The locks lie in `/tmp`, which systems clean. So a lock counts only while its file is the one that
 //! others would open, and a long run touches both files now and then. A service that has a `/tmp` of
 //! its own has turns of its own.
@@ -17,14 +21,16 @@
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use rustix::fs::{flock, FlockOperation, OFlags};
 use rustix::io::Errno;
-use rustix::process::getuid;
+use rustix::process::{getuid, kill_process_group, test_kill_process_group, Pid, Signal};
 use sha2::{Digest, Sha256};
+
+use crate::trouble;
 
 /// How often a lock is tried whose file was replaced meanwhile.
 const TRIES: usize = 10;
@@ -60,6 +66,11 @@ pub(crate) fn own_folder(path: &Path) -> io::Result<()> {
         Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(e),
         _ => {}
     }
+    is_own(path)
+}
+
+/// Whether a path is a folder that only this user may write to, and no link to one.
+pub(crate) fn is_own(path: &Path) -> io::Result<()> {
     let found = std::fs::symlink_metadata(path)?;
     let ours = found.is_dir() && found.uid() == getuid().as_raw() && found.mode() & 0o022 == 0;
     let why = "it is not a folder that only you may write to";
@@ -83,7 +94,11 @@ pub(crate) fn touch(files: &[PathBuf]) {
 /// Open the file of a lock, a new one if need be, and follow no link.
 fn open(path: &Path) -> io::Result<File> {
     let mut how = OpenOptions::new();
-    how.write(true).create(true).truncate(false).mode(0o600);
+    how.read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600);
     how.custom_flags(OFlags::NOFOLLOW.bits() as i32);
     how.open(path)
 }
@@ -104,6 +119,85 @@ fn hold(path: &Path, open: &dyn Fn(&Path) -> io::Result<File>) -> io::Result<Opt
     Err(io::Error::other("the file is replaced again and again"))
 }
 
+/// When a process started, in the words of the system; nothing when there is none. A number is given
+/// to another process later, but not with the same start.
+#[cfg(target_os = "linux")]
+fn started(pid: Pid) -> io::Result<Option<String>> {
+    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        // The name stands in brackets and may hold anything. The start is the 20th field after it.
+        stat => {
+            let stat = stat?;
+            let fields = stat.rsplit(')').next().unwrap_or_default();
+            Ok(fields.split_whitespace().nth(19).map(String::from))
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn started(pid: Pid) -> io::Result<Option<String>> {
+    let mut ps = std::process::Command::new("/bin/ps");
+    ps.env_clear().env("TZ", "UTC").env("LC_ALL", "C");
+    let told = ps
+        .args(["-o", "lstart=", "-p", &pid.to_string()])
+        .output()?;
+    let told = String::from_utf8_lossy(&told.stdout).trim().to_string();
+    Ok(Some(told).filter(|t| !t.is_empty()))
+}
+
+/// The program of a run, as the guard wrote it down.
+#[derive(Debug, PartialEq)]
+struct Program {
+    group: Pid,
+    started: String,
+}
+
+impl Program {
+    fn read(lock: &File) -> Option<Self> {
+        let mut text = [0; 64];
+        let length = lock.read_at(&mut text, 0).ok()?;
+        let text = std::str::from_utf8(&text[..length]).ok()?;
+        let (group, started) = text.split_once(' ')?;
+        Some(Self {
+            group: Pid::from_raw(group.parse().ok()?)?,
+            started: started.into(),
+        })
+    }
+
+    /// Whether the first process of the group is still the one that was written down. Nothing when
+    /// it is gone; what it started can go on without it.
+    fn is_it(&self) -> Option<bool> {
+        let now = started(self.group).ok().flatten();
+        now.map(|now| now == self.started)
+    }
+
+    fn lives(&self) -> bool {
+        test_kill_process_group(self.group) != Err(Errno::SRCH) && self.is_it() != Some(false)
+    }
+}
+
+/// Kill the program of a run whose processes were all killed. `group` is its number as the run told
+/// it. False when it does not run any more.
+pub(crate) fn end_left(engagement: &Path, group: i64) -> Result<bool, String> {
+    // Held meanwhile, so that no other run begins.
+    let turn = take(&locks(), engagement, 1)?;
+    let left = Program::read(&turn._lock);
+    let left = left.filter(|p| i64::from(p.group.as_raw_nonzero().get()) == group && p.lives());
+    let Some(left) = left else {
+        return Ok(false);
+    };
+    if left.is_it() != Some(true) {
+        return Err(format!(
+            "the program is gone and what it started still runs, as the process group {group}"
+        ));
+    }
+    let killed = kill_process_group(left.group, Signal::KILL);
+    trouble(killed, left.group, test_kill_process_group).map_or(Ok(()), Err)?;
+    let forgot = turn.forget();
+    forgot.as_ref().map_err(ToString::to_string)?;
+    Ok(true)
+}
+
 fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
     // The same file by another name is the same engagement.
     let path = std::fs::canonicalize(engagement);
@@ -121,14 +215,32 @@ impl Turn {
     /// The turn of the first process. It is given only when the guard of the run before is gone too.
     pub fn first(engagement: &Path) -> Result<Self, String> {
         let turn = take(&locks(), engagement, 0)?;
-        Self::guard(engagement)?;
-        Ok(turn)
+        let guard = Self::guard(engagement)?;
+        match Program::read(&guard._lock).filter(Program::lives) {
+            Some(Program { group, .. }) => Err(format!(
+                "the processes that guarded an earlier run were killed and its program still runs; stop its job, or end the process group {group}"
+            )),
+            None => Ok(turn),
+        }
     }
 
     /// The turn of the guard, which the first process has asked for and left free. It has to be held
     /// until the program is killed.
     pub fn guard(engagement: &Path) -> Result<Self, String> {
         take(&locks(), engagement, 1)
+    }
+
+    /// Write down which program runs in this turn, before it may start.
+    pub(crate) fn tell(&self, group: Pid) -> io::Result<()> {
+        let started = started(group)?.ok_or(ErrorKind::NotFound)?;
+        self.forget()?;
+        self._lock
+            .write_all_at(format!("{group} {started}").as_bytes(), 0)
+    }
+
+    /// The program is dead.
+    pub(crate) fn forget(&self) -> io::Result<()> {
+        self._lock.set_len(0)
     }
 }
 
@@ -167,6 +279,61 @@ mod tests {
         std::fs::write(&copy, "").unwrap();
         let _one = Turn::first(&file).unwrap();
         assert!(Turn::first(&copy).is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_nobody_guards_holds_the_next_run_back() {
+        use std::os::unix::process::CommandExt;
+        let dir = folder("left");
+        let file = dir.join("engagement.toml");
+        std::fs::write(&file, "").unwrap();
+        let sleeps = |how: &str| {
+            let mut program = std::process::Command::new("/bin/sh");
+            program.args(["-c", how]).process_group(0).spawn().unwrap()
+        };
+        let mut program = sleeps("exec sleep 60");
+        let group = Pid::from_child(&program);
+        let number = i64::from(program.id());
+        let guard = Turn::guard(&file).unwrap();
+        guard.tell(group).unwrap();
+        // While its guard lives nobody else ends it.
+        assert!(end_left(&file, number)
+            .unwrap_err()
+            .contains("not over yet"));
+        drop(guard);
+        let why = Turn::first(&file).unwrap_err();
+        assert!(why.contains(&format!("process group {number}")), "{why}");
+        // Another number, or another process with this one, is not touched.
+        assert_eq!(end_left(&file, number + 1), Ok(false));
+        let guard = Turn::guard(&file).unwrap();
+        let text = format!("{number} another time");
+        guard.forget().unwrap();
+        guard._lock.write_all_at(text.as_bytes(), 0).unwrap();
+        drop(guard);
+        assert_eq!(end_left(&file, number), Ok(false));
+        assert!(program.try_wait().unwrap().is_none());
+        Turn::first(&file).unwrap();
+        let guard = Turn::guard(&file).unwrap();
+        guard.tell(group).unwrap();
+        drop(guard);
+        let waits = std::thread::spawn(move || program.wait().unwrap());
+        assert_eq!(end_left(&file, number), Ok(true));
+        assert!(!waits.join().unwrap().success());
+        assert_eq!(end_left(&file, number), Ok(false));
+        assert!(Turn::guard(&file).unwrap().tell(group).is_err());
+        // Its first process ended, and a child of it goes on.
+        let mut program = sleeps("sleep 60 & read -r go < /dev/null; sleep 1");
+        let (group, number) = (Pid::from_child(&program), i64::from(program.id()));
+        let guard = Turn::guard(&file).unwrap();
+        guard.tell(group).unwrap();
+        drop(guard);
+        program.wait().unwrap();
+        assert!(Turn::first(&file).is_err());
+        assert!(end_left(&file, number)
+            .unwrap_err()
+            .contains("what it started"));
+        kill_process_group(group, Signal::KILL).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
 

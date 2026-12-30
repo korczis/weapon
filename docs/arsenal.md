@@ -142,13 +142,14 @@ A scan is a job of its own. weapon starts itself again as its keeper, in a sessi
 keeper starts the guard. So a job goes on when the server or the terminal that asked for it ends, until
 its time is over or somebody stops it. The gate judges it four times: for the plan, for the start, in the
 keeper and in the guard. The keeper refuses when its configuration is not the one of the process that
-asked, whether a file, a variable or an option makes the difference.
+asked, whether a file, a variable or an option makes the difference. The guard asks the same.
 
-- **Where.** Each job is a folder in `jobs/` beside the audit log, readable by you only: who asked for what,
+- **Where.** Each job is a folder in `<name of the audit log>.jobs/` beside that log, readable by you only: who asked for what,
   every event, and the end. Nothing removes them yet.
 - **States.** `running`, `succeeded`, `failed`, `cancelled` and `lost`. A job with missing events has failed,
-  whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end;
-  its program may still run, until its limit, when the guard was killed too.
+  whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end.
+  When somebody killed the guard as well, with `kill -9`, nobody holds its program to the limit any more. The
+  next run is refused while that program lives, and `weapon stop` with the lost job ends it.
 - **Stop.** `weapon stop` waits three seconds for the end and tells the state after that. The log has
   `arsenal.stop`.
 - **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.

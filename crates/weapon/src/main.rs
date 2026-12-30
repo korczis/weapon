@@ -215,7 +215,7 @@ fn arsenal(
     let refuse = |why: &str| audit.refuse("arsenal", caller, json!(asked), why);
     if only_plan {
         let cleared = judge().map_err(anyhow::Error::msg)?;
-        println!("{}", serde_json::to_string_pretty(cleared.plan())?);
+        say(&serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
     }
     // Every run may use the whole rate of the engagement, so a program that sends waits for its turn.
@@ -224,6 +224,11 @@ fn arsenal(
         let turn = sends.then(|| take(&cfg.engagement)).transpose();
         turn.map_err(|why| refuse(&why)).map_err(anyhow::Error::msg)
     };
+    // A setting that is lost on the way, or one gained, would make it another run.
+    if kept.is_some_and(|k| k.config != fingerprint(cfg)) {
+        let why = refuse("the job was asked for with another configuration");
+        return Err(anyhow::Error::msg(why));
+    }
     if guarded {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         let exit = weapon_flow::guard(cleared, turn(Turn::guard)?).map_err(anyhow::Error::msg)?;
@@ -234,16 +239,12 @@ fn arsenal(
     // Judged here too, so that a refusal is told before a turn is taken or a job is made. The guard
     // does not take this word for it.
     if let Some(keeping) = kept {
-        // A setting that is lost on the way, or one gained, would make it another run.
-        if keeping.config != fingerprint(cfg) {
-            let why = refuse("the job was asked for with another configuration");
-            return Err(anyhow::Error::msg(why));
-        }
         let cleared = judge().map_err(anyhow::Error::msg)?;
         let request = Request {
             created: chrono::Utc::now(),
             caller: caller.into(),
             asked: json!(asked),
+            engagement: std::fs::canonicalize(&cfg.engagement).ok(),
             label: keeping.label.clone(),
             plan: planned(cleared.plan(), asked.limits.as_ref()),
         };
@@ -260,12 +261,18 @@ fn arsenal(
     std::process::exit(exit)
 }
 
+/// Print JSON. What a scanned host answered can be a part of it, and a terminal obeys some
+/// characters that JSON leaves as they are.
+fn say(json: &str) {
+    print!("{}", weapon_flow::line(json));
+}
+
 /// Run an operation of weapon and print its answer.
 fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
     let run = || Desk { cfg, audit, caller }.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
-    println!("{}", serde_json::to_string_pretty(&answer)?);
+    say(&serde_json::to_string_pretty(&answer)?);
     Ok(())
 }
 
@@ -276,13 +283,15 @@ fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Resu
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
     let mut tell = |events: Vec<Event>, _| {
         let mut out = std::io::stdout().lock();
-        events.iter().all(|e| writeln!(out, "{}", json!(e)).is_ok())
+        events
+            .iter()
+            .all(|e| write!(out, "{}", weapon_flow::line(&json!(e).to_string())).is_ok())
     };
     let told = jobs::follow_from(remote, job, &mut after, &mut read, &mut tell);
     let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
     let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
     if whole {
-        eprintln!("{}", json!(end));
+        eprint!("{}", weapon_flow::line(&json!(end).to_string()));
     }
     Ok(())
 }
@@ -303,7 +312,7 @@ fn react(
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");
         let mut watch = jobs::Watch::new(cfg, remote).map_err(anyhow::Error::msg)?;
-        let mut tell = |firing| println!("{}", json!(firing));
+        let mut tell = |firing| say(&json!(firing).to_string());
         let mut rest = |pause| {
             std::thread::sleep(pause);
             true
@@ -314,7 +323,7 @@ fn react(
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
     jobs::follow(remote, job, &mut read, &mut |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
-            println!("{}", json!(firing));
+            say(&json!(firing).to_string());
         }
     })
     .map_err(anyhow::Error::msg)
@@ -346,6 +355,7 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         program: std::env::current_exe()?,
         args,
         vars: std::env::vars_os().collect(),
+        counted: Arc::default(),
     };
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
@@ -361,7 +371,8 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
 fn load_config(cli: &Cli) -> anyhow::Result<Config> {
     let mut cfg = Config::load(cli.config.as_deref())?;
     if let Some(root) = &cli.root {
-        cfg.root = weapon_core::config::expand_tilde(root);
+        // A process that weapon starts from another folder has to mean the same one.
+        cfg.root = std::path::absolute(weapon_core::config::expand_tilde(root))?;
     }
     Ok(cfg)
 }
@@ -421,11 +432,11 @@ async fn main() -> anyhow::Result<()> {
     match cli.command {
         Command::Discover => {
             let reg = Registry::discover(&cfg);
-            println!("{}", serde_json::to_string_pretty(reg.all())?);
+            say(&serde_json::to_string_pretty(reg.all())?);
         }
         Command::Openapi => {
             let doc = openapi::document(env!("CARGO_PKG_VERSION"));
-            println!("{}", serde_json::to_string_pretty(&doc)?);
+            say(&serde_json::to_string_pretty(&doc)?);
         }
         Command::List { query } => {
             let reg = Registry::discover(&cfg);
@@ -448,7 +459,7 @@ async fn main() -> anyhow::Result<()> {
             }
             audit.write("invoke", "cli", detail)?;
             let result = reg.invoke(&cfg.modes, &id, &args)?;
-            println!("{}", serde_json::to_string_pretty(&result)?);
+            say(&serde_json::to_string_pretty(&result)?);
             if !result.success() {
                 std::process::exit(result.exit.unwrap_or(1));
             }

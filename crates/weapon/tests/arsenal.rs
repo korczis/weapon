@@ -467,7 +467,8 @@ fn a_run_has_one_end() {
     let last = out.lines().last().unwrap().unwrap();
     let last: Value = serde_json::from_str(&last).unwrap();
     assert_eq!(last, serde_json::json!({ "event": "exited", "code": 0 }));
-    assert_eq!(ends(&mut weapon).code(), Some(0));
+    // The program ended well, and the guard was killed before it had told all of the output.
+    assert_eq!(ends(&mut weapon).code(), Some(1));
     let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
     assert_eq!(log.matches("arsenal.end").count(), 1, "{log}");
 }
@@ -609,7 +610,7 @@ fn a_program_that_closes_its_output_is_waited_for() {
 
 impl Desk {
     fn store(&self) -> Store {
-        Store::new(self.0.join("jobs"))
+        Store::new(self.0.join("audit.jsonl.jobs"))
     }
 
     /// The process that keeps a job, before it is started.
@@ -641,7 +642,11 @@ fn over(job: &Job) -> State {
 }
 
 fn parent(pid: &str) -> String {
-    let out = Command::new("ps").args(["-o", "ppid=", "-p", pid]).output();
+    ps("ppid=", pid)
+}
+
+fn ps(what: &str, pid: &str) -> String {
+    let out = Command::new("ps").args(["-o", what, "-p", pid]).output();
     let text = String::from_utf8(out.unwrap().stdout).unwrap();
     text.trim().into()
 }
@@ -745,6 +750,168 @@ fn a_job_whose_keeper_is_killed_is_lost_and_its_program_dead() {
     over(next);
 }
 
+/// Kill the keeper and the guard of a program at once, so that nobody ends it.
+fn orphan(pid: &str) {
+    let guard = parent(pid);
+    let keeper = parent(&guard);
+    // Each would end the program when the other is gone. The keeper stands still meanwhile; a guard
+    // that did would be woken by the system when its keeper ends.
+    assert!(signal("-STOP", &keeper));
+    until("the stop", || ps("state=", &keeper).starts_with('T'));
+    assert!(signal("-KILL", &guard) && signal("-KILL", &keeper));
+    until("the end of the guard", || parent(pid) != guard);
+    assert!(!parent(pid).is_empty(), "the program ended with its guards");
+}
+
+#[test]
+fn a_program_that_lost_both_its_guards_holds_the_next_run_back_until_it_is_stopped() {
+    let desk = Desk::new("orphan", LONG);
+    desk.federate();
+    let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    let (pid, child) = (desk.number("pid"), desk.number("child"));
+    orphan(&pid);
+    let job = desk.store().job(&id).unwrap();
+    assert_eq!(over(&job), State::Lost);
+    let why = desk.scan(30).unwrap_err();
+    assert!(why.contains("its program still runs"), "{why}");
+    let why = desk.job(30).unwrap_err();
+    assert!(why.contains(&format!("process group {pid}")), "{why}");
+    let stopped = desk.ask(&["stop", "nmap", &id]).unwrap();
+    assert_eq!(stopped["state"], "cancelled");
+    dies(&pid);
+    dies(&child);
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(
+        end.contains("the processes that kept it were gone"),
+        "{end}"
+    );
+    assert_eq!(
+        desk.ask(&["stop", "nmap", &id]).unwrap()["state"],
+        "cancelled"
+    );
+    let next = desk.job(30).unwrap();
+    until("its start", || !next.page(0, 1).unwrap().events.is_empty());
+    // One that was lost while another runs: whose program that is, is not known from here.
+    let lost = desk
+        .store()
+        .create(&next.request().unwrap())
+        .map(|kept| kept.job.clone());
+    let lost = lost.unwrap();
+    std::fs::copy(
+        desk.0
+            .join("audit.jsonl.jobs")
+            .join(&next.id)
+            .join("events.jsonl"),
+        desk.0
+            .join("audit.jsonl.jobs")
+            .join(&lost.id)
+            .join("events.jsonl"),
+    )
+    .unwrap();
+    until("the loss", || lost.state() == Ok(State::Lost));
+    let why = desk.ask(&["stop", "nmap", &lost.id]).unwrap_err();
+    assert!(why.contains("not over yet"), "{why}");
+    next.stop().unwrap();
+    over(&next);
+}
+
+#[test]
+fn a_stop_waits_for_no_log() {
+    let desk = Desk::new("nolog", LONG);
+    desk.federate();
+    let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    let pid = desk.number("pid");
+    let log = desk.0.join("audit.jsonl");
+    std::fs::set_permissions(&log, PermissionsExt::from_mode(0o400)).unwrap();
+    let stopped = desk.ask(&["stop", "nmap", &id]).unwrap();
+    assert_eq!(stopped["state"], "cancelled");
+    dies(&pid);
+    // Anything else is not done without it.
+    let why = desk.ask(&["jobs", "nmap"]).unwrap_err();
+    assert!(why.contains("audit log cannot be written"), "{why}");
+}
+
+#[test]
+fn two_logs_in_one_folder_have_jobs_of_their_own() {
+    let desk = Desk::new("twologs", FOUND);
+    desk.federate();
+    let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    over(&desk.store().job(&id).unwrap());
+    let request = desk.store().job(&id).unwrap().request().unwrap();
+    let engagement = desk.0.join("engagement.toml").canonicalize().unwrap();
+    assert_eq!(request.engagement, Some(engagement));
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("audit.jsonl", "other.jsonl")).unwrap();
+    let jobs = desk.ask(&["jobs", "nmap"]).unwrap();
+    assert_eq!(jobs["jobs"], json!([]), "{jobs}");
+    assert!(desk.ask(&["stop", "nmap", &id]).is_err());
+}
+
+#[test]
+fn no_token_is_in_the_hash_of_a_configuration() {
+    let cfg = Config::default();
+    let mut other = cfg.clone();
+    (other.local_token, other.exec_token) = ("1111".into(), "2222".into());
+    assert_eq!(fingerprint(&cfg), fingerprint(&other));
+    other.engagement = "other.toml".into();
+    assert_ne!(fingerprint(&cfg), fingerprint(&other));
+}
+
+#[test]
+fn a_scan_is_asked_over_http_and_goes_on_without_the_server() {
+    let desk = Desk::new(
+        "http",
+        &format!("{FOUND}; while [ ! -e $D/go ]; do sleep 0.05; done"),
+    );
+    desk.federate();
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = free.local_addr().unwrap().to_string();
+    drop(free);
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let text = format!("bind = '{at}'\nlocal_token = 'local'\n{text}");
+    std::fs::write(&file, text).unwrap();
+    let mut serve = desk.weapon(&["serve"]);
+    let mut server = serve
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    until("the server", || {
+        ureq::get(&format!("http://{at}")).call().is_ok()
+    });
+    let post = |name: &str, token: &str, input: &Value| {
+        let asked = ureq::post(&format!("http://{at}/{name}"));
+        match asked
+            .set("authorization", &format!("Bearer {token}"))
+            .send_json(input)
+        {
+            Ok(told) => Ok(told.into_json::<Value>().unwrap()),
+            Err(ureq::Error::Status(code, _)) => Err(code),
+            Err(e) => panic!("{e}"),
+        }
+    };
+    let action: Value = serde_json::from_str(&action(30)).unwrap();
+    let scan = json!({ "remote": "nmap", "action": action });
+    assert_eq!(post("scan", "wrong", &scan), Err(401));
+    assert!(desk.store().jobs().unwrap().is_empty());
+    let id = post("scan", "local", &scan).unwrap()["id"].clone();
+    let one = json!({ "remote": "nmap", "job": id });
+    until("the records", || {
+        post("records", "local", &one).unwrap()["total"] == 2
+    });
+    let records = post("records", "local", &one).unwrap();
+    let told = (&records["state"], &records["partial"]);
+    assert_eq!(told, (&"running".into(), &true.into()));
+    server.kill().unwrap();
+    server.wait().unwrap();
+    std::fs::write(desk.0.join("go"), "").unwrap();
+    let job = desk.store().job(id.as_str().unwrap()).unwrap();
+    assert_eq!(over(&job), State::Succeeded);
+    assert_eq!(job.request().unwrap().caller, "http");
+}
+
 #[test]
 fn a_job_whose_guard_is_killed_fails_and_its_program_is_dead() {
     let desk = Desk::new("jobguard", LONG);
@@ -777,7 +944,7 @@ fn a_job_without_its_folder_is_stopped() {
     let desk = Desk::new("jobgone", LONG);
     desk.job(30).unwrap();
     let pid = desk.number("pid");
-    std::fs::remove_dir_all(desk.0.join("jobs")).unwrap();
+    std::fs::remove_dir_all(desk.0.join("audit.jsonl.jobs")).unwrap();
     dies(&pid);
     desk.end();
 }
@@ -794,7 +961,7 @@ fn what_is_refused_makes_no_job() {
     assert!(desk.job(61).is_err());
     let log = desk.log();
     assert_eq!(log.lines().count(), 2, "{log}");
-    assert!(!desk.0.join("jobs").exists() && !desk.0.join("pid").exists());
+    assert!(!desk.0.join("audit.jsonl.jobs").exists() && !desk.0.join("pid").exists());
 }
 
 #[test]
@@ -881,6 +1048,7 @@ impl Desk {
             .into_iter()
             .chain(measured.map(|file| var("LLVM_PROFILE_FILE", file)))
             .collect(),
+            counted: std::sync::Arc::default(),
         };
         let tool = weapon_arsenal::catalog::get("nmap").unwrap();
         Server::new(tool, Config::load(Some(&file)).unwrap(), "test", again)
@@ -915,7 +1083,7 @@ fn nmap_is_a_scanner_for_every_operation() {
     let desk = Desk::new("scanner", FOUND);
     desk.federate();
     let plan = desk.ask(&["scan", "nmap", &action(30), "--plan"]).unwrap();
-    assert!(!desk.0.join("jobs").exists(), "{plan}");
+    assert!(!desk.0.join("audit.jsonl.jobs").exists(), "{plan}");
     let job = desk.scan(30).unwrap();
     let id = job["id"].as_str().unwrap().to_string();
     assert_eq!(job["plan"]["ports"], "80");
@@ -943,7 +1111,13 @@ fn nmap_is_a_scanner_for_every_operation() {
         end,
         json!({ "state": "succeeded", "records": 2, "partial": false })
     );
+    let past = desk
+        .ask(&["records", "nmap", &id, "--offset", "999"])
+        .unwrap();
+    assert_eq!((&past["records"], &past["total"]), (&json!([]), &2.into()));
     let records = desk.ask(&["records", "nmap", &id]).unwrap();
+    let state = (&records["state"], &records["partial"]);
+    assert_eq!(state, (&"succeeded".into(), &false.into()));
     assert_eq!(records["records"][0]["ip"], "192.0.2.1", "{records}");
     assert_eq!(records["records"][0]["port"], 80);
     assert_eq!(records["records"][0]["service"], "http");
@@ -1004,8 +1178,9 @@ fn a_scan_is_stopped_and_refused_as_with_any_scanner() {
     let mut by_environment = desk.weapon(&["scan", "nmap", &action(30)]);
     by_environment
         .env("WEAPON_ELEVATED", "1")
-        .arg("--root")
-        .arg(&desk.0);
+        // The folder is told as a person tells it, from where they stand.
+        .current_dir(&desk.0)
+        .args(["--root", "bin"]);
     let job = answer(by_environment).unwrap();
     let job = desk.store().job(job["id"].as_str().unwrap()).unwrap();
     job.stop().unwrap();
@@ -1025,7 +1200,7 @@ fn a_keeper_with_another_configuration_refuses() {
     let why = weapon_flow::ask(command).unwrap_err();
     assert!(why.contains("another configuration"), "{why}");
     assert!(desk.log().contains("another configuration"));
-    assert!(!desk.0.join("jobs").exists());
+    assert!(!desk.0.join("audit.jsonl.jobs").exists());
 }
 
 #[test]
@@ -1094,12 +1269,13 @@ fn the_server_answers_as_a_scanner_does() {
         second
     );
     let list = call(&mut server, "jobs_list", json!({ "after": id })).unwrap();
-    assert_eq!(list, json!({ "jobs": [], "next": null }));
+    assert_eq!(list, json!({ "jobs": [], "next": null, "unreadable": 0 }));
     // A job of another program is none of this one.
     let request = Request {
         created: chrono::Utc::now(),
         caller: "test".into(),
         asked: json!({ "tool": "whois" }),
+        engagement: None,
         label: None,
         plan: Value::Null,
     };
@@ -1110,6 +1286,16 @@ fn the_server_answers_as_a_scanner_does() {
     assert_eq!(
         (&list["jobs"][0]["id"], &list["next"]),
         (&id.into(), &Value::Null)
+    );
+    // One that cannot be read is told as a number, and the others are listed.
+    let request = desk.store().job(id).unwrap().request().unwrap();
+    let broken = desk.store().create(&request).unwrap();
+    let folder = desk.0.join("audit.jsonl.jobs").join(&broken.job.id);
+    std::fs::remove_file(folder.join("lock")).unwrap();
+    let list = call(&mut server, "jobs_list", json!({})).unwrap();
+    assert_eq!(
+        (&list["jobs"][0]["id"], &list["unreadable"]),
+        (&id.into(), &1.into())
     );
 }
 
@@ -1158,7 +1344,9 @@ fn a_job_that_failed_or_was_lost_says_why() {
         (&job["state"], &job["stopping"]),
         (&"running".into(), &true.into())
     );
-    kept.events.write_all(b"{\"event\":\"new\"}\n").unwrap();
+    kept.events
+        .write_all(b"{\"event\":\"new\"}\n{\"event\":\"li")
+        .unwrap();
     drop(kept);
     let page = call(&mut server, "jobs_events", ask).unwrap();
     assert_eq!(page["events"][0]["type"], "unknown");
@@ -1167,6 +1355,11 @@ fn a_job_that_failed_or_was_lost_says_why() {
         told.contains("lost") && told.contains("may still run"),
         "{told}"
     );
+    let few = call(&mut server, "jobs_results", json!({ "job": id })).unwrap();
+    assert_eq!((&few["state"], &few["total"]), (&"lost".into(), &0.into()));
+    // It tells no program that a stop could end.
+    let job = call(&mut server, "jobs_cancel", json!({ "job": id })).unwrap();
+    assert_eq!(job["state"], "lost");
     // The end is told once: whoever goes on from the cursor hears nothing again.
     let next = json!({ "job": id, "after": page["cursor"] });
     let rest = call(&mut server, "jobs_events", next).unwrap();
@@ -1175,6 +1368,24 @@ fn a_job_that_failed_or_was_lost_says_why() {
         (&json!([]), &page["cursor"])
     );
     assert_eq!(rest["finished"], true);
+}
+
+/// A terminal obeys the character that a scanned host can put in here.
+#[test]
+fn nothing_a_host_says_reaches_the_terminal_as_a_command() {
+    let desk = Desk::new("escape", r"printf 'evil\302\2332J\n'");
+    desk.federate();
+    let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    over(&desk.store().job(&id).unwrap());
+    for way in [
+        &["events", "nmap", &id][..],
+        &["events", "nmap", &id, "--follow"],
+    ] {
+        let out = desk.weapon(way).output().unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains(r"evil\u009b2J"), "{text}");
+        assert!(!text.contains('\u{9b}'), "{text}");
+    }
 }
 
 /// Without a session of its own a job would end with the terminal, and without somebody who knows its
@@ -1187,7 +1398,7 @@ fn a_keeper_that_cannot_do_its_work_starts_nothing() {
     leader.process_group(0);
     let why = weapon_flow::ask(leader).unwrap_err();
     assert!(why.contains("no session"), "{why}");
-    assert!(!desk.0.join("jobs").exists());
+    assert!(!desk.0.join("audit.jsonl.jobs").exists());
 
     let (ours, theirs) = UnixStream::pair().unwrap();
     drop(ours);
@@ -1261,7 +1472,9 @@ fn a_guard_whose_output_nobody_takes_stops_the_program() {
     drop(guard.process.stdout.take());
     assert_eq!(guard.word(), "killed");
     let end = guard.word();
-    assert!(end.contains("nobody reads it"), "{end}");
+    // The signal of the broken pipe and the failed write say the same, and either can be first.
+    let why = ["nobody reads it", "the signal PIPE"];
+    assert!(why.iter().any(|why| end.contains(why)), "{end}");
     guard.process.wait().unwrap();
 }
 

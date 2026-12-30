@@ -633,7 +633,7 @@ impl Hub {
         found
     }
 
-    /// What cannot be recorded is not sent.
+    /// What cannot be recorded is not sent. Only a stop is, see `call`.
     fn log(&self, action: &str, detail: Value) -> Result<(), String> {
         self.audit
             .write(action, &self.caller, detail)
@@ -671,7 +671,12 @@ impl Caller for Hub {
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
-        self.log("remote.call", detail)?;
+        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(|s| s.cancel == tool);
+        match self.endpoints.iter().any(|e| e.name == remote && stops(e)) {
+            // A stop is never held up by a log that cannot be written.
+            true => self.audit.record("remote.call", &self.caller, detail),
+            false => self.log("remote.call", detail)?,
+        }
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
         self.remote(remote)?.send(tool, args)

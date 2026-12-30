@@ -153,6 +153,7 @@ pub(crate) fn watch(
 
     let (mut group, mut killed, mut end) = (None, false, None);
     let (mut ended, mut hung_up, mut lost) = (false, false, None);
+    let mut all = false;
     let (mut stop, mut rest) = (None, Rest::Slow);
     while !(ended && hung_up) {
         let left = stop.map(|at: Instant| at.saturating_duration_since(Instant::now()));
@@ -175,6 +176,7 @@ pub(crate) fn watch(
             Ok(Word::End(told)) => end = Some(told),
             // Before the end is printed only when nobody reads.
             Ok(Word::Told) => rest = Rest::Done,
+            Ok(Word::Whole) => all = true,
             Ok(Word::Cut(why)) => lost = Some(why),
             Ok(Word::HungUp) => hung_up = true,
             Ok(Word::Ended) => ended = true,
@@ -185,6 +187,9 @@ pub(crate) fn watch(
             }
             _ => {}
         }
+    }
+    if end.is_some() && !all && lost.is_none() {
+        lost = Some("the guard was killed before it had told all of the output".into());
     }
     let status = child.wait().map_err(failed)?;
     if end.is_none() && (group.is_some() || status.code().is_none()) {
@@ -236,6 +241,7 @@ fn word(line: &str) -> Word {
     match line.split_once(' ') {
         Some(("group", id)) => Word::Group(id.parse().ok().and_then(Pid::from_raw)),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
+        None if line == "whole" => Word::Whole,
         None if line == "cut" => Word::Cut("not all of the output was read".into()),
         None => Word::Killed,
     }
@@ -281,7 +287,7 @@ mod tests {
 
     #[tokio::test]
     async fn output_that_was_cut_is_told_whatever_the_end_says() {
-        let good = r#"echo 1; echo 2; echo 3; echo killed >&0; echo 'end {"event":"exited","code":0}' >&0"#;
+        let good = r#"echo 1; echo 2; echo 3; echo killed >&0; echo 'end {"event":"exited","code":0}' >&0; echo whole >&0"#;
         let all = went(good, 3).await;
         assert_eq!((all.code, all.cut), (0, None));
         // A part of a line is no event.
@@ -292,8 +298,12 @@ mod tests {
             assert_eq!(some.cut.as_deref(), Some("no room"));
         }
         // The guard gave up what this process never saw.
-        let guard = went(&format!("{good}; echo cut >&0"), 3).await;
+        let guard = went(&good.replace("whole", "cut"), 3).await;
         assert_eq!(guard.cut.as_deref(), Some("not all of the output was read"));
+        // It told the end and was killed before it had told the rest.
+        let killed = went(&good.replace("; echo whole >&0", ""), 3).await;
+        let why = killed.cut.unwrap();
+        assert!(why.contains("the guard was killed"), "{why}");
     }
 
     #[tokio::test]
