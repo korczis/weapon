@@ -113,6 +113,8 @@ fn facts() -> Value {
     for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES"] {
         all["findings"][name] = constant(&findings, name).into();
     }
+    let live = read("crates/weapon/src/live.rs");
+    all["live"]["READS"] = constant(&live, "READS").into();
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
     let egress = read("lean/Weapon/Egress.lean");
     let scope = egress

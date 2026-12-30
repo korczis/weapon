@@ -113,12 +113,12 @@ title = { en = "What stopping means", cs = "Co znamená zastavit" }
 en = '''
 The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore [ends an endless loop at once](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
 
-One script runs at a time on a connection. When it prints faster than the browser reads, it waits, so a flood of output cannot fill the memory of the server.
+One script runs at a time on a connection. When it prints faster than the browser reads, it waits. What waits is [bounded in lines and in bytes](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), so a flood of output cannot fill the memory of the server, and a connection that [stops reading is closed](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
 '''
 cs = '''
 Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto [nekonečnou smyčku ukončí hned](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
 
-Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká, takže záplava výstupu nezaplní paměť serveru.
+Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká. Co čeká, má [mez v řádcích i v bajtech](test:weapon/outbox::tests::what_waits_is_bounded_in_frames_and_in_bytes), takže záplava výstupu nezaplní paměť serveru, a spojení, které [přestane číst, se zavře](test:weapon/live::tests::a_socket_that_takes_no_frame_is_closed).
 '''
 [[sections]]
 id = "power"

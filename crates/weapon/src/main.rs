@@ -7,6 +7,7 @@ mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod outbox;
 mod pages;
 mod token;
 

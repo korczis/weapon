@@ -210,7 +210,9 @@ of one question, everywhere in weapon.
 `{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
 One socket follows 4 jobs at most, and the server 16. A scanner that does not answer a follow within 10
 seconds has failed, also when `timeout_seconds` is longer. The server keeps 64 sockets at most, and closes
-one that never showed the token when nothing was said on it for 10 minutes. masscan keeps the last 10,000 events of a job in
+one that never showed the token when nothing was said on it for 10 minutes. What waits for a reader is
+bounded in frames and in bytes, so one that does not read holds its follows back, and a socket that does
+not take a frame within 30 seconds is closed. masscan keeps the last 10,000 events of a job in
 memory only; after its restart `records` still has what was found. ADR
 [0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
 

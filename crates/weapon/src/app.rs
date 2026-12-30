@@ -50,6 +50,8 @@ pub struct AppState {
     /// nothing.
     pub sockets: Arc<Semaphore>,
     pub idle: Duration,
+    /// How long a socket may take for one frame.
+    pub reads: Duration,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     awaited: Arc<Mutex<Awaited>>,
@@ -67,6 +69,7 @@ impl AppState {
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             sockets: Arc::new(Semaphore::new(crate::live::MOST)),
             idle: crate::live::IDLE,
+            reads: crate::live::READS,
             knocks: Arc::default(),
             awaited: Arc::default(),
             began: Instant::now(),
