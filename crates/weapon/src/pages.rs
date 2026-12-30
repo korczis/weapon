@@ -104,6 +104,16 @@ pub(crate) async fn console(Query(asked): Asked) -> Response {
     show(&CONSOLE, &asked)
 }
 
+/// What stands between backticks is a command, on the page as in the terminal.
+fn coded(text: &str) -> String {
+    let parts = text.split('`').enumerate();
+    let part = |(i, part): (usize, &str)| match i % 2 {
+        1 => format!("<code>{part}</code>"),
+        _ => part.to_string(),
+    };
+    parts.map(part).collect()
+}
+
 fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
     let czech = asked.get("lang").is_some_and(|l| l == "cs");
     let (lang, other) = if czech { ("cs", "en") } else { ("en", "cs") };
@@ -136,6 +146,7 @@ fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
         .replace("{pages}", &text("console", "pages"))
         .replace("{title}", &text(page.words, "title"))
         .replace("{about}", &text(page.words, "about"))
+        .replace("{no_script}", &coded(&text(page.words, "no_script")))
         .replace("{other_lang}", &text("editor", "other_lang"))
         // `<` inside a JSON string must not end the script element.
         .replace("{data}", &own.to_string().replace('<', "\\u003c"));

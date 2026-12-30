@@ -13,7 +13,8 @@
 (function () {
   'use strict';
 
-  const { field, given, load, own, pause } = window.weaponLive;
+  const { field, given, own, pause } = window.weaponLive;
+  const { load } = window.weaponParts;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
@@ -840,6 +841,7 @@
       el,
       follow,
       open,
+      has: (job) => job === now.job,
       /** What the followed job tells of itself, which is newer than any list; nothing of another one. */
       telling: (of, job) => (now.over || of !== now.remote || job !== now.job ? null : { state: now.state, records: records.size() }),
       again() {
@@ -911,7 +913,7 @@
       // The list is made anew; the reader's place in it is not lost.
       const here = document.activeElement.closest('[data-jobs] [data-job]')?.dataset.job;
       list.replaceChildren(...all.map((job) => entry(job, of)));
-      if (here) ([...list.children].find((one) => one.dataset.job === here)?.querySelector('button') || again).focus();
+      if (here) ([...list.children].find((one) => one.dataset.job === here)?.lastElementChild || again).focus();
       foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
@@ -1029,13 +1031,6 @@
     return { nodes, edges };
   }
 
-  /** What draws, brought once and only when something is to be drawn. */
-  let brought = null;
-  const library = () => {
-    brought ??= Promise.all(['elk.js', 'cytoscape.js', 'graph.js'].map((file) => load(`/editor/${file}`)));
-    return brought;
-  };
-
   /** The drawing stands beside the table, never in its place; too many cards say nothing. */
   function drawing(groups, out) {
     const drawn = projection(groups);
@@ -1052,7 +1047,7 @@
       make('p', { id, className: 'mt-2 text-sm' }, `${words.graph.light} ${words.graph.help}`));
     // It fills the screen, so the place beside the table is its parent's.
     out.append(make('div', { className: 'min-w-0 self-start' }, figure));
-    window.weaponParts.graph().mount(figure, { box, data: drawn, words: words.graph, load: library });
+    window.weaponParts.graph().mount(figure, { box, data: drawn, words: { ...words.graph, instead: words.graph_instead }, files: ['elk.js', 'cytoscape.js', 'graph.js'].map((file) => `/editor/${file}`) });
   }
 
   function groups(all) {
@@ -1208,6 +1203,17 @@
     return jobs.read();
   }
 
+  /** The job in the address, opened as soon as the server lets this page read, and once. */
+  async function arrive() {
+    const [remote, wanted] = [jobs.pick.value, asked.get('job')];
+    const listed = await refresh();
+    // Whoever chose something else in the meantime keeps it.
+    if (!remote || !wanted || ['missing', 'stale'].includes(token.dataset.kind) || remote !== jobs.pick.value || wanted !== asked.get('job') || watch.has(wanted)) return;
+    const known = listed.find((one) => one.id === wanted);
+    if (known?.open) watch.follow(remote, wanted, known.transmits);
+    else watch.open(remote, wanted, known || { state: words.unlisted });
+  }
+
   /** The first `hello` says what there is; the page is made from it once. */
   async function begin() {
     await agent.ready;
@@ -1220,20 +1226,13 @@
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
-    const wanted = asked.get('job');
-    const remote = jobs.pick.value;
-    const listed = await refresh();
-    // Whoever chose something else in the meantime keeps it.
-    if (!remote || !wanted || !key.value || remote !== jobs.pick.value || wanted !== asked.get('job')) return;
-    const known = listed.find((one) => one.id === wanted);
-    if (known?.open) watch.follow(remote, wanted, known.transmits);
-    else watch.open(remote, wanted, known || { state: words.unlisted });
+    await arrive();
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
   nav.setAttribute('aria-label', words.views);
   root.append(make('section', { className: 'panel grid gap-3 p-4' }, linked, token), agent.calls, nav, ...Object.values(bodies));
-  key.addEventListener('change', refresh);
+  key.addEventListener('change', arrive);
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
     jobs.clear();

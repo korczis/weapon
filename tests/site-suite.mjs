@@ -519,6 +519,38 @@ async function graphs(browser, l, env) {
   await view.close(`${l.lang} graphs`);
 }
 
+/** A graph whose library does not come says so, and that it stands below as text. It is drawn when the
+    reader asks again, and a paper is printed without it. */
+async function undrawn(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    let broken = true;
+    await page.route('**/vendor/elk.bundled.js*', (route) => (broken ? route.abort() : route.fallback()));
+    await view.visit(l.prefix);
+    const figure = page.locator('figure', { has: page.locator('#tools-graph') });
+    const words = JSON.parse(await page.locator('[data-graph-words]').textContent());
+    await figure.scrollIntoViewIfNeeded();
+    await shown(figure.locator('[data-missing]'));
+    assert.equal(await figure.locator('[data-missing] [role=status]').textContent(), `${words.missing} ${words.instead}`);
+    assert.ok(await page.locator('#tools-graph').isHidden(), 'the box still promises a drawing');
+    assert.ok(await figure.locator('details li').count() > 1, 'there is no text below');
+    assert.ok(await overflow(page) <= 0);
+    if (env.shots) await figure.screenshot({ path: join(env.shots, `undrawn-site-${l.lang}-${viewport.width}.png`) });
+    broken = false;
+    await figure.locator('[data-again]').click();
+    await drawn(page);
+    await gone(figure.locator('[data-missing]'));
+    broken = true;
+    await view.visit(`${l.prefix}use-cases/`);
+    await view.visit(await page.locator('main a.case').first().evaluate((a, base) => a.href.slice(base.length), env.base));
+    await page.evaluate(() => { window.print = () => { window.printed = true; }; });
+    await page.locator('[data-print]').click();
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await view.close(`${l.lang} undrawn`, /Failed to load resource/);
+  }
+}
+
 /** The graph under a finger: one scrolls the page wherever it starts, two zoom, and in the full
     screen, where nothing scrolls, one moves the graph. A swipe that starts on a node opens nothing. */
 async function fingers(browser, l, env) {
@@ -2104,7 +2136,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, undrawn, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

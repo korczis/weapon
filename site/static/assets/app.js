@@ -9,22 +9,6 @@
   const base = document.currentScript.src.replace(/app\.js.*$/, '');
   const root = document.documentElement;
   const { isDark, stay } = window.weaponParts;
-  const scripts = {};
-
-  function script(name) {
-    scripts[name] = scripts[name] || new Promise((resolve, reject) => {
-      const tag = document.createElement('script');
-      tag.src = base + name;
-      tag.onload = resolve;
-      tag.onerror = () => {
-        delete scripts[name]; // the next one who needs it asks again
-        tag.remove();
-        reject(new Error(`${name} did not load`));
-      };
-      document.head.append(tag);
-    });
-    return scripts[name];
-  }
 
   // The reader's choice is remembered; without one, the browser's language is offered.
   const language = () => ({
@@ -292,7 +276,7 @@
         box: this.$refs.box,
         data: JSON.parse(this.$root.querySelector('[data-graph]').textContent),
         words: JSON.parse(document.querySelector('[data-graph-words]').textContent),
-        load: () => Promise.all(['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script)),
+        files: ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map((name) => base + name),
       });
       figures.push(this);
     },
