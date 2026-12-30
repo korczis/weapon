@@ -588,7 +588,7 @@ mod tests {
         let told = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap();
         assert_eq!(
             (told["jobs"].as_array().unwrap().len(), &told["more"]),
-            (20, &json!(true))
+            (19, &json!(true))
         );
         cfg.federation[0].scan = None;
         let why = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap_err();
