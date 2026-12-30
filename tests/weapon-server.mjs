@@ -8,7 +8,7 @@ import { text } from 'node:stream/consumers';
 import { TABLE } from './scanner-real.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
-const PROGRAM = join(process.env.CARGO_TARGET_DIR || join(ROOT, 'target'), 'debug/weapon');
+export const PROGRAM = join(process.env.CARGO_TARGET_DIR || join(ROOT, 'target'), 'debug/weapon');
 const SCAN = `[federation.scan]\n${TABLE.replace(/^\[([\w.]+)\]$/gm, '[federation.scan.$1]')}`;
 
 /** An engagement for the addresses the documents use; `until` is its end. */

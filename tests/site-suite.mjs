@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { consoles } from './console-suite.mjs';
+import { firstScan } from './first-scan.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
@@ -1683,6 +1684,8 @@ async function old(browser, env) {
 /** Run everything; the parts are independent, so each language's run side by side. */
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
+  // It needs the program, which only the run on the own build has.
+  if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
     for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
