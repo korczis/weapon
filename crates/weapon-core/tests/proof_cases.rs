@@ -12,8 +12,9 @@ use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
+use weapon_core::operations::Needs;
 use weapon_core::reactor::Event;
-use weapon_core::remote::{Caller, Effect};
+use weapon_core::remote::{effect_of, runs, Caller, Effect};
 use weapon_core::Config;
 
 /// Put every case of one question to `answer`.
@@ -41,12 +42,46 @@ fn texts(case: &Value, name: &str) -> Vec<String> {
 }
 
 #[test]
+fn the_default_modes_are_those_of_the_model() {
+    let modes = serde_json::to_value(Config::default().modes).unwrap();
+    asked("modes", |case| {
+        modes[case["mode"].as_str().unwrap()].clone()
+    });
+}
+
+#[test]
 fn the_exec_gate_answers_as_its_model() {
     asked("exec", |case| {
         let mut cfg = Config::default();
         cfg.modes.exec = case["on"].as_bool().unwrap();
         cfg.exec_token = case["token"].as_str().unwrap().into();
         cfg.exec_allowed().into()
+    });
+}
+
+#[test]
+fn the_effect_of_a_tool_is_judged_as_its_model_says() {
+    asked("effect", |case| {
+        // An empty text is no hint, so it stands for an absent one.
+        let hint = |name: &str| case[name].as_str().unwrap().parse::<bool>().ok();
+        let tool = json!({ "annotations": {
+            "readOnlyHint": hint("read_only"), "openWorldHint": hint("open_world") } });
+        let effect = effect_of(&tool, serde_json::from_value(case["operator"].clone()).ok());
+        json!({ "effect": effect, "runs": runs(effect, case["allowed"] == true) })
+    });
+}
+
+#[test]
+fn an_operation_begins_with_the_modes_its_model_says() {
+    asked("needs", |case| {
+        let mut cfg = Config::default();
+        cfg.modes.introspect = case["introspect"] == true;
+        cfg.modes.orchestrate = case["orchestrate"] == true;
+        let needs = match case["shows"] == true {
+            true => Needs::Introspect,
+            false => Needs::Orchestrate,
+        };
+        needs.met(&cfg).is_ok().into()
     });
 }
 

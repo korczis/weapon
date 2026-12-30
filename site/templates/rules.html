@@ -12,6 +12,6 @@
   <ul class="mt-1 grid gap-1">{% for g in r.gates %}<li lang="en"><span class="mark" translate="no">{{ g.id }}</span> {{ g.about | markdown(inline=true) | safe }}</li>{% endfor %}</ul>
   <h3 class="mt-4 text-sm font-semibold text-heading">{{ d.rules.tests }}</h3>
   <ul>{% for t in r.tests %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ t.url }}" translate="no">{{ t.name }}</a></li>{% endfor %}</ul>
-  <p class="mt-2"><a class="inline-flex min-h-11 items-center text-fg-brand underline" href="{{ r.url }}">{{ d.rules.source }}</a></p>
+  <p class="mt-2"><a class="inline-flex min-h-11 items-center text-fg-brand underline" href="{{ r.url }}">{{ d.rules.source }}<span class="sr-only" lang="en">: {{ r.title }}</span></a></p>
 </li>{% endfor %}</ul>
 {% endblock main %}

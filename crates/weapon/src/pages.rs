@@ -14,6 +14,9 @@ use serde_json::{json, Value};
 
 const SHELL: &str = include_str!("../assets/page.html");
 const DATA: &str = include_str!("../assets/editor-data.json");
+/// The name of the product and the switch of light and dark, as the site's own header has them.
+const BRAND: &str = include_str!("../../../site/templates/partials/brand.html");
+const THEME: &str = include_str!("../../../site/templates/partials/theme-button.html");
 
 pub(crate) struct Page {
     pub path: &'static str,
@@ -37,13 +40,23 @@ const CONSOLE: Page = Page {
     path: "/console",
     about: "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
     words: "console",
-    mount: "data-console class=\"grid min-w-0 gap-4\"",
+    mount: "data-console data-api=\"/swagger\" class=\"grid min-w-0 gap-4\"",
     script: "console.js",
 };
 pub(crate) const PAGES: [Page; 2] = [EDITOR, CONSOLE];
 
 const JS: &str = "text/javascript";
-const FILES: [(&str, &str, &str); 10] = [
+const FILES: [(&str, &str, &str); 12] = [
+    (
+        "parts.js",
+        JS,
+        include_str!("../../../site/static/assets/parts.js"),
+    ),
+    (
+        "icon.svg",
+        "image/svg+xml",
+        include_str!("../../../site/static/assets/icon.svg"),
+    ),
     (
         "shared.js",
         JS,
@@ -91,6 +104,16 @@ pub(crate) async fn console(Query(asked): Asked) -> Response {
     show(&CONSOLE, &asked)
 }
 
+/// What stands between backticks is a command, on the page as in the terminal.
+fn coded(text: &str) -> String {
+    let parts = text.split('`').enumerate();
+    let part = |(i, part): (usize, &str)| match i % 2 {
+        1 => format!("<code>{part}</code>"),
+        _ => part.to_string(),
+    };
+    parts.map(part).collect()
+}
+
 fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
     let czech = asked.get("lang").is_some_and(|l| l == "cs");
     let (lang, other) = if czech { ("cs", "en") } else { ("en", "cs") };
@@ -108,6 +131,12 @@ fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
     let words = &data[page.words][lang];
     let own = json!({ "lang": lang, "words": words, "examples": data["examples"] });
     let html = SHELL
+        .replace("{brand}", BRAND.trim_end())
+        .replace("{theme_button}", THEME.trim_end())
+        .replace("{home}", &format!("{}?lang={lang}", CONSOLE.path))
+        .replace("{home_label}", &text("console", "home"))
+        .replace("{icon}", "/editor/icon.svg")
+        .replace("{theme}", &text("console", "theme"))
         .replace("{lang}", lang)
         .replace("{other}", other)
         .replace("{path}", page.path)
@@ -117,6 +146,7 @@ fn show(page: &Page, asked: &HashMap<String, String>) -> Response {
         .replace("{pages}", &text("console", "pages"))
         .replace("{title}", &text(page.words, "title"))
         .replace("{about}", &text(page.words, "about"))
+        .replace("{no_script}", &coded(&text(page.words, "no_script")))
         .replace("{other_lang}", &text("editor", "other_lang"))
         // `<` inside a JSON string must not end the script element.
         .replace("{data}", &own.to_string().replace('<', "\\u003c"));
@@ -169,7 +199,14 @@ mod tests {
             assert_eq!(html.matches("aria-current").count(), 1);
             let shell = html.split("data-page-data>").next().unwrap();
             assert!(!shell.contains(['{', '}']), "{shell}");
-            assert!(!shell.contains("\"\"") && !shell.contains("></a>"));
+            // The logo stands beside the name it shows, so its own text is empty on purpose.
+            assert!(!shell.replace(" alt=\"\"", "").contains("\"\""), "{shell}");
+            for link in shell.split("<a ").skip(1) {
+                let mut parts = link.split("</a>").next().unwrap().split('<');
+                let said =
+                    parts.any(|part| part.split('>').nth(1).is_some_and(|text| !text.is_empty()));
+                assert!(said, "a link without a text: {link}");
+            }
             assert_eq!(data["lang"], lang);
         }
     }
@@ -245,6 +282,7 @@ mod tests {
                 cfg: &cfg,
                 audit,
                 caller: "test",
+                gone: Default::default(),
             };
             let mut told = desk.run("engagement", json!({})).unwrap();
             let state = told.as_object_mut().unwrap().remove("state").unwrap();
@@ -272,12 +310,37 @@ mod tests {
         }
     }
 
+    /// The page says a caveat in its own words, and each of them uses only what the caveat tells.
+    #[tokio::test]
+    async fn caveats_have_words_that_use_their_values() {
+        use weapon_core::findings::{Caveat, Reason};
+        for lang in ["en", "cs"] {
+            let (_, data) = shown(&CONSOLE, lang).await;
+            for reason in Reason::every() {
+                let told = json!(Caveat::from(reason));
+                let code = told["code"].as_str().unwrap();
+                let words = data["words"]["caveat"][code].as_str();
+                assert!(words.is_some(), "{lang}: no words for {code}");
+                let words = words.unwrap();
+                let named: Vec<_> = words.split('{').skip(1).collect();
+                let named = named.iter().map(|rest| rest.split('}').next().unwrap());
+                let named: Vec<_> = named.collect();
+                let values = told["values"].as_object().unwrap();
+                for name in &named {
+                    let field = ["before", "after"].contains(name);
+                    assert!(field || values.contains_key(*name), "{lang} {code}: {name}");
+                }
+                assert!(values.keys().all(|name| named.contains(&name.as_str())));
+            }
+        }
+    }
+
     #[tokio::test]
     async fn its_files_are_served_and_no_others() {
         for (name, kind, _) in FILES {
             let answer = file(Path(name.into())).await;
             assert_eq!(answer.headers()[header::CONTENT_TYPE], kind);
-            assert!(text(answer).await.len() > 500, "{name}");
+            assert!(text(answer).await.len() > 200, "{name}");
         }
         let answer = file(Path("../app.rs".into())).await;
         assert_eq!(answer.status(), StatusCode::NOT_FOUND);

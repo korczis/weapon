@@ -86,10 +86,11 @@ fn every_tool_of_masscan_that_reaches_the_network_is_closed() {
         );
     }
     let log = server.audit();
-    assert!(
-        !log.is_empty() && log.lines().all(|l| l.contains("\"refused\"")),
-        "{log}"
-    );
+    // Beside the refusals stands only that the server was asked for its tools.
+    let asked = |line: &&str| line.contains("\"remote.tools\"");
+    let closed: Vec<_> = log.lines().filter(|line| !asked(line)).collect();
+    let refused = closed.iter().all(|line| line.contains("\"refused\""));
+    assert!(!closed.is_empty() && refused, "{log}");
 }
 
 #[test]
@@ -116,7 +117,8 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
         .unwrap();
     assert_eq!(end["state"], "succeeded", "{end}");
     assert_eq!(end["progress"]["sent"], 36, "12 addresses, 3 ports: {end}");
-    assert_eq!(server.audit().matches("remote.emit").count(), 1);
+    assert_eq!(server.audit().matches("\"remote.emit\"").count(), 1);
+    assert!(server.audit().contains("remote.emit.started"));
 }
 
 #[test]

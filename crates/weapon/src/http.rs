@@ -1,14 +1,12 @@
-//! HTTP surface: REST endpoints plus an OpenAPI document and Swagger UI.
+//! HTTP surface: what answers each address. The addresses stand in `routes.rs`.
 
 use std::collections::HashMap;
 use std::io::IsTerminal;
 
 use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::middleware;
 use axum::response::{Html, IntoResponse};
-use axum::routing::{get, post, MethodRouter};
-use axum::{Json, Router};
+use axum::Json;
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 use weapon_core::request::{Exec, Request as _, Script};
@@ -16,7 +14,8 @@ use weapon_core::secret::Shown;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{door, live, openapi, pages, token};
+pub(crate) use crate::routes::router;
+use crate::{door, openapi, token};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -44,10 +43,10 @@ pub(crate) async fn serve_on(
     Ok(())
 }
 
-type Answer = (StatusCode, Json<Value>);
+pub(crate) type Answer = (StatusCode, Json<Value>);
 
 /// The body of a request. One that cannot be read is answered like every other fault.
-struct Body(Value);
+pub(crate) struct Body(pub Value);
 
 #[axum::async_trait]
 impl<S: Send + Sync> FromRequest<S> for Body {
@@ -64,46 +63,20 @@ fn failed(status: StatusCode, why: String) -> Answer {
     (status, Json(json!({ "error": why })))
 }
 
-/// The route of one operation: its input is the body.
-fn operation(name: &'static str) -> MethodRouter<AppState> {
-    post(
-        move |State(state): State<AppState>, headers: HeaderMap, Body(input): Body| async move {
-            match state.operate(name, input, door::caller(&headers)).await {
-                Ok(v) => (StatusCode::OK, Json(v)),
-                Err(e) => refused(&state, e),
-            }
-        },
-    )
-}
-
-pub fn router(state: AppState) -> Router {
-    let mut routes = Router::new();
-    for o in &OPERATIONS {
-        routes = routes.route(&format!("/{}", o.name), operation(o.name));
+/// The answer to one operation.
+pub(crate) async fn operate(
+    state: AppState,
+    name: &'static str,
+    headers: HeaderMap,
+    input: Value,
+) -> Answer {
+    match state.operate(name, input, door::caller(&headers)).await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => refused(&state, e),
     }
-    routes
-        .route("/", get(root))
-        .route("/healthz", get(|| async { "ok" }))
-        .route("/summary", get(summary))
-        .route("/openapi.json", get(openapi_json))
-        .route("/swagger", get(swagger))
-        .route("/discover", post(discover))
-        .route("/capabilities", get(list_caps))
-        .route("/capabilities/:id", get(describe_cap))
-        .route("/invoke", post(invoke))
-        .route("/rhai", post(rhai))
-        .route("/rhai/check", post(rhai_check))
-        .route("/rhai/functions", get(rhai_functions))
-        .route("/exec", post(exec))
-        .route("/live", get(live::upgrade))
-        .route("/editor", get(pages::editor))
-        .route("/console", get(pages::console))
-        .route("/editor/:file", get(pages::file))
-        .layer(middleware::from_fn_with_state(state.clone(), door::guard))
-        .with_state(state)
 }
 
-async fn root() -> Json<Value> {
+pub(crate) async fn root() -> Json<Value> {
     let operations: Vec<_> = OPERATIONS.iter().map(|o| format!("/{}", o.name)).collect();
     Json(json!({
         "operations": operations,
@@ -114,15 +87,15 @@ async fn root() -> Json<Value> {
     }))
 }
 
-async fn summary(State(state): State<AppState>) -> Json<Value> {
+pub(crate) async fn summary(State(state): State<AppState>) -> Json<Value> {
     Json(state.summary().await)
 }
 
-async fn openapi_json() -> Json<Value> {
+pub(crate) async fn openapi_json() -> Json<Value> {
     Json(openapi::document(env!("CARGO_PKG_VERSION")))
 }
 
-async fn swagger() -> Html<&'static str> {
+pub(crate) async fn swagger() -> Html<&'static str> {
     Html(openapi::SWAGGER_HTML)
 }
 
@@ -137,14 +110,14 @@ fn refused(state: &AppState, why: String) -> Answer {
     failed(status, why)
 }
 
-async fn discover(State(state): State<AppState>) -> impl IntoResponse {
+pub(crate) async fn discover(State(state): State<AppState>) -> impl IntoResponse {
     match state.discover("http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
     }
 }
 
-async fn list_caps(
+pub(crate) async fn list_caps(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
@@ -155,7 +128,10 @@ async fn list_caps(
     }
 }
 
-async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
+pub(crate) async fn describe_cap(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
     match state.describe_json(&id, "http").await {
         Ok(Some(v)) => (StatusCode::OK, Json(v)),
         Ok(None) => (
@@ -166,25 +142,36 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
     }
 }
 
-async fn invoke(State(state): State<AppState>, Body(body): Body) -> Answer {
-    match state.invoke(&body, "http").await {
+pub(crate) async fn invoke(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
+    match state.invoke(&body, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
-async fn rhai_check(Body(body): Body) -> Answer {
+pub(crate) async fn rhai_check(State(state): State<AppState>, Body(body): Body) -> Answer {
     match Script::read(&body) {
-        Ok(asked) => (StatusCode::OK, Json(openapi::checked(&asked.script))),
+        Ok(asked) => (
+            StatusCode::OK,
+            Json(openapi::checked(&state, asked.script).await),
+        ),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
-async fn rhai_functions() -> Json<Value> {
+pub(crate) async fn rhai_functions() -> Json<Value> {
     Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
-async fn rhai(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+pub(crate) async fn rhai(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
     let asked = match Script::read(&body) {
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
@@ -203,7 +190,11 @@ fn token(headers: &HeaderMap) -> Shown {
         .into()
 }
 
-async fn exec(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+pub(crate) async fn exec(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
     let asked = match Exec::read(&body) {
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
@@ -580,6 +571,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_script_over_http_runs_no_other_file() {
+        let state = test_state();
+        let other = state.cfg.root.join("scripts/other");
+        std::fs::write(other.with_extension("rhai"), "fn told() { 7 }").unwrap();
+        let import = format!("import \"{}\" as o; o::told()", other.display());
+        let body = json!({ "script": import });
+        let (st, b) = post(state.clone(), "/rhai", body.clone(), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
+        let why = b["error"].as_str().unwrap();
+        assert!(why.contains("runs no other file"), "{why}");
+        let (_, b) = post(state, "/rhai/check", body, None).await;
+        let why = b["diagnostics"][0]["message"].as_str().unwrap_or_default();
+        assert!(why.contains("runs no other file"), "{b}");
+    }
+
+    #[tokio::test]
     async fn a_script_is_checked_and_its_functions_are_listed() {
         let body = json!({"script":"let = 1"});
         let (st, b) = post(test_state(), "/rhai/check", body, None).await;
@@ -607,33 +614,95 @@ mod tests {
 
     #[tokio::test]
     async fn an_invocation_that_is_mistyped_runs_nothing() {
-        use weapon_core::request::Invoke;
         let state = test_state();
         for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
             let (st, told) = post(state.clone(), "/invoke", wrong.clone(), None).await;
             assert_eq!(st, StatusCode::BAD_REQUEST, "{wrong}: {told}");
             assert!(told["error"].as_str().unwrap().contains(word), "{told}");
             let kept = crate::app::tests::last_refusal(&state, "invoke");
-            assert_eq!(kept, Invoke::asked(&wrong));
+            assert_eq!(kept, json!({}), "nothing of what cannot be read");
         }
     }
 
     #[tokio::test]
-    async fn a_script_ends_when_its_caller_hangs_up() {
+    async fn a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one() {
+        use crate::app::tests::{answers, asked_of_a_recipe, with_a_recipe};
+        let state = with_a_recipe();
+        for (input, token, wanted) in asked_of_a_recipe() {
+            let (st, told) = post(state.clone(), "/invoke", input.clone(), Some(token)).await;
+            let told = match st {
+                StatusCode::OK => Ok(told),
+                _ => Err(told["error"].to_string().replace("\\\"", "\"")),
+            };
+            answers(&state, &input, wanted, told);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_field_never_reaches_the_log() {
+        use crate::app::tests::{keeps, last_refusal, looks, with_a_secret};
+        for state in [looks(false, true), looks(true, false)] {
+            for (name, input) in with_a_secret() {
+                let (st, _) = post(state.clone(), &format!("/{name}"), input, None).await;
+                assert_ne!(st, StatusCode::OK, "{name}");
+            }
+            assert!(!keeps(&state, "s3cret"));
+            assert_eq!(
+                last_refusal(
+                    &state,
+                    if state.cfg.modes.introspect {
+                        "library"
+                    } else {
+                        "scan"
+                    }
+                ),
+                json!({})
+            );
+        }
+    }
+
+    /// The caller hangs up while the scanner still plans.
+    #[tokio::test]
+    async fn a_scan_whose_caller_hangs_up_is_not_started() {
+        use crate::app::tests::{a_scan, nothing_started, plans, slow_scanner};
+        let (state, seen) = slow_scanner();
+        let (caller, server) = hanging(&state, "/scan", &a_scan()).await;
+        plans(&seen).await;
+        drop(caller);
+        nothing_started(&state, &seen).await;
+        server.abort();
+    }
+
+    /// A caller on a real connection that has asked and not yet read the answer, and the server.
+    async fn hanging(
+        state: &AppState,
+        path: &str,
+        body: &Value,
+    ) -> (
+        tokio::net::TcpStream,
+        tokio::task::JoinHandle<std::io::Result<()>>,
+    ) {
         use tokio::io::AsyncWriteExt;
-        let state = test_state();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = axum::serve(listener, router(state.clone()));
         let server = tokio::spawn(async move { server.await });
-        let body = json!({ "script": crate::app::tests::BUSY }).to_string();
+        let body = body.to_string();
         let asked = format!(
-            "POST /rhai HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
+            "POST {path} HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
              content-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
             body.len()
         );
         let mut caller = tokio::net::TcpStream::connect(addr).await.unwrap();
         caller.write_all(asked.as_bytes()).await.unwrap();
+        (caller, server)
+    }
+
+    #[tokio::test]
+    async fn a_script_ends_when_its_caller_hangs_up() {
+        let state = test_state();
+        let busy = json!({ "script": crate::app::tests::BUSY });
+        let (caller, server) = hanging(&state, "/rhai", &busy).await;
         while !state.cfg.audit_log.exists() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
@@ -686,6 +755,9 @@ mod tests {
                 "/compare",
                 json!({ "remote": "m", "before": "j", "after": "k" }),
             ),
+            ("/scan", crate::app::tests::a_scan()),
+            ("/call", json!({ "remote": "m", "tool": "t", "args": {} })),
+            ("/stop", json!({ "remote": "m", "job": "j" })),
             // The mode is asked before the input is read.
             ("/tools", json!({})),
         ] {
@@ -696,5 +768,27 @@ mod tests {
         // What fails for another reason keeps its own status.
         let (st, _) = post(test_state(), "/tools", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn introspect_off_names_no_library_of_the_configuration() {
+        let entry = json!({ "name": "kept-quiet", "path": "l.wasm", "sha256": "0" });
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.libraries = vec![serde_json::from_value(entry).unwrap()];
+        for (introspect, wanted) in [
+            (
+                true,
+                "no library `x`; the configuration has kept-quiet in `[[library]]`",
+            ),
+            (false, "no library `x`"),
+        ] {
+            cfg.modes.introspect = introspect;
+            let ask = json!({ "name": "x", "questions": [] });
+            let (st, told) = post(AppState::new(cfg.clone()), "/library", ask, None).await;
+            assert_eq!(
+                (st, &told["error"]),
+                (StatusCode::BAD_REQUEST, &json!(wanted))
+            );
+        }
     }
 }

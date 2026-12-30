@@ -37,10 +37,28 @@ The owner decided on 2026-12-30 (session `10bc3c34-d1fa-4681-a54e-988d25e38663`)
 > odhadem 2 hodiny. Nový běh by otestoval totéž i s #62 a skoro celý na GitHubu."
 > Answer: "Sloučit hned (Recommended)"
 
+### The site says how its own tests ended
+
+The page `/tests/` shows every test with its result, also those that need the finished site: the browser
+suite and the tests of the gates. A second build after them would publish bytes that no browser saw. So the
+result comes in this order, in the job `site`:
+
+1. The site is built. Of its own tests it says "passed before publication". Their names and lines come from
+   the sources. The sentence is a condition: a page is published only if they pass.
+2. The gates and the browser suite run on exactly this build and keep their logs.
+3. `weapon-site passed` compares the logs with the page. Each test shown as passed has to be in a log of the
+   same commit, in both languages where it runs in both, and a log may hold no other.
+4. Only then are these same files handed to the deploy.
+
+On a page that somebody reads the sentence is therefore true, and the tested bytes are the published ones. The
+price: such a row shows no time, because the build cannot know it.
+
 ## Consequences
 
 - The second answer holds for #62 alone. Until #61 a merge into `main` cancelled the run before it. Now each
   run on `main` stands in a group of its own and ends by itself, and a deploy refuses to replace a newer site.
 - A pull request still needs the owner's machine once, for the experiments. When it is
   off, no pull request gets all its checks.
+- The job on the owner's machine takes the version of Rust from `rust-toolchain.toml` (note of 2026-12-30): it
+  was typed there, and a new pin would have measured with the old compiler.
 - GitHub's machines can be scarce too: on the same day jobs waited there for more than twenty minutes.

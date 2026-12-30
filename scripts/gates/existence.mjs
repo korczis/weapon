@@ -13,12 +13,14 @@
 //     --write renews the matrix in .ai/repo/features/README.md
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileBefore, verdict } from './baseline.mjs';
+import { sources } from './sources.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
 const FEATURES = '.ai/repo/features';
+const RULES = '.ai/repo/rules/project';
 const BASELINE = 'scripts/gates/existence-baseline.json';
 /** Each pair of a feature and a surface that does not apply: a new one is a line a reviewer sees. */
 export const LIST = 'scripts/gates/not-applicable.json';
@@ -61,17 +63,14 @@ export function feature(id, text) {
     docs: listed(/^docs: \[(.*)\]$/m), rules: listed(/^rules: \[(.*)\]$/m), title: /^short_title: (.+)$/m.exec(text)?.[1] ?? id };
 }
 
-/** The tests of the repository in one text: Rust tests, unit tests inside the sources, scripts. */
-function tests(root) {
-  const under = (folder, end) => readdirSync(join(root, folder), { recursive: true }).filter((f) => f.endsWith(end)).map((f) => join(folder, f)).sort();
-  const sources = under('crates', '.rs').filter((f) => !f.includes('/benches/'));
-  const own = (file) => {
-    const text = readFileSync(join(root, file), 'utf8');
-    return file.includes('/src/') ? text.split('#[cfg(test)]').slice(1).join('\n') : text;
-  };
+/** The code of the repository's tests in one text: Rust tests, unit tests inside the sources, scripts. */
+function tests(files, code) {
+  const under = (folder, end) => files.filter((f) => f.startsWith(folder) && f.endsWith(end));
+  const rust = under('crates/', '.rs').filter((f) => !f.includes('/benches/'));
+  const own = (file) => (file.includes('/src/') ? code(file).split('#[cfg(test)]').slice(1).join('\n') : code(file));
   // The tests of the gates hold calls as examples, and make none.
-  const scripts = under('tests', '.mjs').filter((f) => f !== 'tests/gates.test.mjs');
-  return [...sources, ...scripts, ...under('demo/tests', '.sh')].map(own).join('\n');
+  const scripts = under('tests/', '.mjs').filter((f) => f !== 'tests/gates.test.mjs');
+  return [...rust, ...scripts, ...under('demo/tests/', '.sh')].map(own).join('\n');
 }
 
 /** The texts in quotes, where a script stands in a test. */
@@ -114,7 +113,7 @@ export function row(one, has, seen, shared = () => false) {
   const entries = Object.entries(one.parts).flatMap(([kind, names]) => names.map((name) => [kind, name]));
   const alone = one.sources.length || !entries.length || entries.some(([kind, name]) => !shared(kind, name));
   const untested = [...Object.entries(one.parts).flatMap(([kind, names]) => names.filter((n) => !used(kind, n, seen.tests))),
-    ...one.sources.filter((file) => !seen.file(file).includes('#[cfg(test)]'))];
+    ...one.sources.filter((file) => !seen.held(file))];
   cells.webmcp = one.parts.mcp.some((name) => has.webmcp.includes(name)) ? '' : 'none of its tools is offered to the agent of a browser (WebMCP)';
   if (!alone) cells.tested = "every entry point is also another feature's: name its Source";
   else cells.tested = untested.length ? `no test uses ${untested.join(', ')}` : '';
@@ -123,7 +122,7 @@ export function row(one, has, seen, shared = () => false) {
   cells.documented = one.docs.length ? first(one.docs.map((d) => !said(one, written(d)) && `${d} does not say how it is reached`)) : 'no document';
   // The feature names the rule and the rule names the feature: neither file can claim it alone.
   const binds = (rule) => ['class: blocking', 'status: active', `features/${one.id}.md`].every((part) => rule.includes(part));
-  const unbound = (r) => !binds(seen.file(`.ai/repo/rules/project/${r.replace('project.', '')}.v1.md`));
+  const unbound = (r) => !binds(seen.rule(r));
   cells.enforced = one.rules.length ? first(one.rules.map((r) => unbound(r) && `the rule ${r} is missing, is not blocking or does not name this feature`)) : 'no project rule';
   cells.explained = both((lang) => !said(one, page(lang)) && `${lang}topics/${one.topic ?? ''} does not say how it is reached`);
   cells.landing = both((lang) => !seen.site(`${lang}index.html`).includes(`/${lang}topics/${one.topic}/"`) && `${lang || 'en'} landing does not link to it`);
@@ -186,11 +185,15 @@ function excused(exempt, pairs, was) {
 }
 
 export function main(options, root = ROOT, has = program(root)) {
-  const text = (file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : '');
-  if (!text('site/public/sitemap.xml')) throw new Error('site/public is not built: just site');
-  const files = readdirSync(join(root, FEATURES)).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
-  const features = files.map((f) => feature(f.replace('.md', ''), text(join(FEATURES, f))));
-  const { findings, exempt, matrix } = judge(features, has, { file: text, site: (f) => text(join('site/public', f)), tests: tests(root) });
+  const { has: there, files: listed, text, code, tests: own } = sources(root);
+  if (!there('site/public/sitemap.xml')) throw new Error('site/public is not built: just site');
+  const all = listed();
+  const inside = (folder) => all.filter((f) => f.startsWith(`${folder}/`) && f.endsWith('.md') && !f.endsWith('/README.md')).sort();
+  const features = inside(FEATURES).map((f) => feature(f.slice(FEATURES.length + 1, -3), text(f)));
+  // By the id a rule gives itself: the version in the name of its file changes.
+  const rules = inside(RULES).map(text);
+  const rule = (id) => rules.find((r) => r.includes(`\nid: ${id}\n`)) ?? '';
+  const { findings, exempt, matrix } = judge(features, has, { file: text, rule, held: (f) => own(f).length > 0, site: (f) => text(join('site/public', f)), tests: tests(all, code) });
   const readme = join(FEATURES, 'README.md');
   const { findings: hidden, fresh } = excused(exempt, JSON.parse(text(LIST)).pairs, cellsOf(fileBefore(root, readme) ?? ''));
   findings.push(...hidden);

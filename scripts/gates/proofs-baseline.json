@@ -1,11 +1,4 @@
 {
   "description": "Definitions of lean/Weapon that no question of lean/Check.lean reaches. A new one is refused.",
-  "entries": [
-    {
-      "check": "Weapon.stepLog",
-      "finding": "no question of lean/Check.lean reaches it",
-      "reason": "It keeps the whole history beside the guard so that a theorem can speak of it; the code keeps the window only.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    }
-  ]
+  "entries": []
 }

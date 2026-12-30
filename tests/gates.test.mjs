@@ -2,7 +2,7 @@
 // 100 % of their lines.
 
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,7 @@ import * as generated from '../scripts/gates/generated.mjs';
 import * as numbers from '../scripts/gates/numbers.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
+import * as sources from '../scripts/gates/sources.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const TMP = mkdtempSync(join(tmpdir(), 'weapon-gates-'));
@@ -54,6 +55,31 @@ async function heard(call) {
 
 const entry = (check, finding) => ({ check, finding, reason: 'known', issue: '#1' });
 const list = (...entries) => JSON.stringify({ entries });
+
+test('a test that is ended from outside leaves none of its programs running', async () => {
+  const held = join(import.meta.dirname, 'held.mjs');
+  const hold = join(mkdtempSync(join(tmpdir(), 'held-')), 'hold');
+  // It starts one more, as masscand starts its scanner, that nobody tells of a killed parent.
+  const script = `import { spawn } from 'node:child_process';
+    import { rmSync, writeFileSync } from 'node:fs';
+    import { held } from ${JSON.stringify(held)};
+    const hold = ${JSON.stringify(hold)};
+    writeFileSync(hold, '');
+    const more = 'while [ -e "$0" ]; do sleep 0.1; done & echo $$ $!; wait';
+    held(spawn('sh', ['-c', more, hold], { stdio: ['ignore', 'inherit', 'ignore'] }), () => rmSync(hold));
+    setInterval(() => {}, 1000);`;
+  for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
+    const runner = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const pids = String(await new Promise((told) => { runner.stdout.once('data', told); })).trim().split(' ').map(Number);
+    assert.equal(pids.length, 2);
+    const over = new Promise((told) => { runner.once('exit', told); });
+    runner.kill(signal);
+    assert.equal(await over, code);
+    const runs = () => pids.some((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
+    for (let i = 0; runs() && i < 100; i++) await new Promise((done) => { setTimeout(done, 50); });
+    assert.equal(runs(), false, `${signal} left it running`);
+  }
+});
 
 test('no gate and no baseline stands outside these tests', () => {
   // The coverage floor counts only a file that something loads.
@@ -406,12 +432,14 @@ rules: [project.scoped]
 const page = '<section data-lab="x"><code>scan</code>';
 const SITE = { 'index.html': 'href="/weapon/topics/scan/"', 'cs/index.html': 'href="/weapon/cs/topics/scan/"', 'topics/scan/index.html': page,
   'cs/topics/scan/index.html': page, 'sitemap.xml': '/weapon/topics/scan/< /weapon/cs/topics/scan/<' };
-const BINDS = 'class: blocking\nstatus: active\n[Scan](../../features/scan.md)';
+const BINDS = '---\nid: project.scoped\nclass: blocking\nstatus: active\n[Scan](../../features/scan.md)';
 const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': BINDS, 'lib.rs': '#[cfg(test)]' };
+const RULE_FILE = '.ai/repo/rules/project/scoped.v1.md';
 const TESTS = 'everywhere("scan", get(state, "/jobs/1") run("operate(1)")';
+const seen = (files) => ({ file: (f) => files[f] ?? '', rule: () => files[RULE_FILE] ?? '', held: (f) => Boolean(files[f]) });
 function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } = {}) {
   const features = Object.entries(texts).map(([id, text]) => existence.feature(id, text));
-  const { findings, matrix: table } = existence.judge(features, has, { file: (f) => files[f] ?? '', site: (f) => site[f] ?? '', tests });
+  const { findings, matrix: table } = existence.judge(features, has, { ...seen(files), site: (f) => site[f] ?? '', tests });
   return { table, said: findings.map((f) => `${f.check}: ${f.finding}`) };
 }
 
@@ -498,7 +526,7 @@ test('existence: a reason answers a gap, and only a gap', () => {
   const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [], webmcp: [] } });
   assert.deepEqual(said, []);
   assert.match(table, /yes \| yes \| n\/a \| yes \| n\/a \| yes/);
-  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [], webmcp: [] }, { file: (f) => FILES[f] ?? '', site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp', 'scan.webmcp']);
+  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [], webmcp: [] }, { ...seen(FILES), site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp', 'scan.webmcp']);
   assert.deepEqual(matrix({ scan: `${SCAN}- mcp: not applicable, no agent scans` }).said, ['scan.mcp: is there, and the file says it does not apply: no agent scans']);
   assert.throws(() => existence.feature('scan', '- fax: not applicable, x'), /no such surface: fax/);
 });
@@ -513,9 +541,9 @@ test('existence: the program is asked, and the gate refuses a new command and a 
   const root = folder({ ...FILES, '.ai/repo/features/scan.md': SCAN, [readme]: 'x\n<!-- matrix -->\n<!-- /matrix -->\ny\n',
     'scripts/gates/existence-baseline.json': list(), [existence.LIST]: '{ "pairs": [] }', 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
     'crates/a/tests/t.rs': '', 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
+  git(root, 'init', '-q', '-b', 'main');
   assert.throws(() => existence.main([], root, HAS), /site\/public is not built/);
   write(root, site);
-  git(root, 'init', '-q', '-b', 'main');
   git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
   commit(root, 'two');
   assert.match((await heard(() => existence.main([], root, HAS))).said, /registry\.matrix: .*README\.md is stale/);
@@ -524,12 +552,20 @@ test('existence: the program is asked, and the gate refuses a new command and a 
   assert.match(written.said, /0 surfaces do not apply, as the features' files say/);
   assert.match(readFileSync(join(root, readme), 'utf8'), /\[Scan\][\s\S]*<!-- \/matrix -->\ny\n$/);
   assert.equal((await heard(() => existence.main([], root, HAS))).code, 0);
+  // The version in the name of a rule's file changes, and its id stays (12).
+  rmSync(join(root, RULE_FILE));
+  write(root, { [RULE_FILE.replace('.v1.', '.v2.')]: BINDS });
+  assert.equal((await heard(() => existence.main([], root, HAS))).code, 0);
+  // A call in a comment is no test (5).
+  write(root, { 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n// TODO ${TESTS}\n/* ${TESTS} */\n` });
+  assert.match((await heard(() => existence.main([], root, HAS))).said, /scan\.tested: no test uses scan/);
+  write(root, { 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}` });
   const grown = await heard(() => existence.main([], root, { ...HAS, command: ['scan', 'arsenal'] }));
   assert.equal(grown.code, 1);
   assert.match(grown.said, /refused, not listed: registry\.command: no feature names arsenal/);
 });
 
-const CI = ['.ai/repo/ci', '.ai/repo/policy.yaml', '.github', '.githooks'];
+const CI = ['.ai/repo/ci', '.ai/repo/policy.yaml', '.github', '.githooks', 'justfile'];
 /** The gate on this repository's own files, with one of them changed. */
 function changed(file, from, to) {
   const root = folder({});
@@ -583,7 +619,8 @@ test('rules: a rule names what holds it, and a gate its rule', async () => {
     '.ai/repo/ci/gates.yaml': 'gates:\n  - id: all\n    runs: bash scripts/all.sh\n    summary: s\n  - id: real\n    runs: bash scripts/real.sh\n    summary: r\n',
     'scripts/all.sh': 'cargo llvm-cov --workspace\nnode tests/a.mjs\nfor f in docs/*/run*.mjs; do node "$f"; done\n', 'scripts/real.sh': 'cargo test --test b -- --ignored\n',
     'tests/a.mjs': "import './b.mjs';", 'tests/b.mjs': "import './a.mjs';", 'tests/alone.mjs': '', 'docs/x/run.mjs': '',
-    'crates/a.rs': 'fn holds() {}\n#[ignore = "real"]\nfn asks() {}\n',
+    'crates/a.rs': '#[test]\nfn holds() {}\n#[tokio::test]\n#[ignore = "real"]\nasync fn asks() {}\nfn helper() {}\n// fn gone() was here, #[test] fn gone() {}\n',
+    'crates/none.rs': '// #[test]\nfn helper() {}\n',
     '.ai/repo/rules/project/README.md': '<!-- held-by -->\n<!-- /held-by -->\n',
     'scripts/gates/rules-baseline.json': JSON.stringify({ entries: [] }),
   };
@@ -603,7 +640,11 @@ test('rules: a rule names what holds it, and a gate its rule', async () => {
     [RULE({ gates: ['all', 'real'], tests: [] }), /does not say which gates and tests hold it/],
     [RULE({ ...good, gates: ['all', 'real', 'gone'] }), /names the gate gone, which gates\.yaml does not have/],
     [RULE({ ...good, tests: ['tests/gone.mjs'] }), /names tests\/gone\.mjs, which is not there/],
-    [RULE({ ...good, tests: ['crates/a.rs::hold'] }), /names hold, which crates\/a\.rs does not hold/],
+    [RULE({ ...good, tests: ['crates/a.rs::hold'] }), /names crates\/a\.rs::hold, which is no test/],
+    // A comment and a helper hold nothing (4).
+    [RULE({ ...good, tests: ['crates/a.rs::gone'] }), /names crates\/a\.rs::gone, which is no test/],
+    [RULE({ ...good, tests: ['crates/a.rs::helper'] }), /names crates\/a\.rs::helper, which is no test/],
+    [RULE({ ...good, tests: ['crates/none.rs'] }), /names crates\/none\.rs, which is no test/],
     [RULE({ ...good, tests: ['tests/alone.mjs'] }), /names tests\/alone\.mjs, which none of its gates runs/],
     [RULE({ ...good, gates: ['all'] }), /names crates\/a\.rs::asks, which none of its gates runs[\s\S]*real: no project rule names this gate/],
     [RULE(good, 'class: advisory'), /project\.x: binds nobody: its status is active and its class advisory[\s\S]*all: no project rule names this gate/],
@@ -633,7 +674,7 @@ test('generated: the list names everything a program writes, writes it again and
   assert.ok(generated.shape('a/**')('a/b/c.rs') && generated.shape('**Cargo.toml')('x/Cargo.toml') && !generated.shape('a/*.md')('a/b/c.md'));
 
   const entry = { files: ['a.md#list', 'b.json'], from: ['src/*.txt'], write: 'bash make.sh --write', check: 'bash make.sh --check', gate: 'made', hook: true };
-  const far = { files: ['far.json'], from: ['src/*.txt'], measured: 'by hand', check: 'bash make.sh --far', gate: 'made', needs: 'a radio' };
+  const far = { files: ['far.json'], from: ['src/*.txt'], measured: 'by hand', check: 'bash make.sh --far', gate: 'far', needs: 'a radio' };
   const make = '#!/usr/bin/env bash\nif [ "$1" == "--write" ]; then { echo "<!-- list -->"; cat src/one.txt; echo "<!-- /list -->"; } > a.md; cp src/one.txt b.json; exit; fi\n[ "$1" == "--check" ] && cmp -s src/one.txt b.json\n';
   const files = {
     'scripts/gates/generated.json': JSON.stringify({ entries: [entry, far] }),
@@ -654,7 +695,11 @@ test('generated: the list names everything a program writes, writes it again and
     [{ 'new.md': '<!-- table -->\n1\n<!-- /table -->\n' }, /new\.md#table is generated, and no entry names it/],
     [{ 'scripts/gates/generated.json': list({ ...entry, files: ['**.md#li*', 'b.json'] }, far), 'new.md': '<!-- list -->\n1\n<!-- /list -->\n' }, null],
     [{ 'new.json': '{ "about": "Written by make.sh --write" }' }, /new\.json is generated, and no entry names it/],
-    [{ 'new.mjs': "if (process.argv.includes('--write')) go();" }, /new\.mjs writes or checks something, and no entry names it/],
+    // Each way to say so (14).
+    ...["if (process.argv.includes('--write')) go();", "if (process.argv[2] === '--write') go();", 'const own = new Set(["--check"]);'].map((text) => [{ 'new.mjs': text }, /new\.mjs writes or checks something, and no entry names it/]),
+    ...['case "$1" in --write) go ;; esac', 'case "$1" in\n  -w | --write | x) go ;;\nesac', '[ "$1" = "--check" ] && go'].map((text) => [{ 'new.sh': text }, /new\.sh writes or checks something/]),
+    [{ 'new.sh': 'cargo fmt --all --check\n# --write) of old\n', 'new.mjs': "// takes '--write'\n" }, null],
+    ...[['new.md', '<!-- Generated by new.sh -->\n'], ['new.toml', '# generated by new.sh\n'], ['new.rs', '// @generated by x\n'], ['new.yaml', '# GENERATED BY x\n']].map(([file, text]) => [{ [file]: text }, new RegExp(`${file} is generated, and no entry names it`)]),
   ];
   const at = (change) => {
     const root = folder({ ...files, ...change });
@@ -709,6 +754,111 @@ test('generated: the list names everything a program writes, writes it again and
   assert.match((await asked('--staged')).said, /bash make\.sh --write failed/);
 });
 
+test('sources: a comment, a string and a block are told from what runs', () => {
+  const { bareOf, codeOf, commandsOf, testsOf } = sources;
+  const rust = 'let a = "// no"; // x\nlet b = r#""q" // no"#; /* y\n z */ let c = \'"\'; let d: &\'a str = "\\"";\n';
+  assert.equal(codeOf('a.rs', rust), 'let a = "// no"; \nlet b = r#""q" // no"#; \n let c = \'"\'; let d: &\'a str = "\\"";\n');
+  assert.equal(bareOf('a.rs', rust), 'let a = ""; \nlet b = ""; \n let c = ""; let d: &\'a str = "";\n');
+  const js = 'const a = /["\'`/]/g; // x\nconst b = `${c("`")} // no ${`in ${d}`} \\` e`; /* y */\nconst f = 1 / 2; // z\n';
+  assert.equal(codeOf('a.mjs', js), 'const a = /["\'`/]/g; \nconst b = `${c("`")} // no ${`in ${d}`} \\` e`; \nconst f = 1 / 2; \n');
+  assert.match(bareOf('a.mjs', js), /const b = ``; \nconst f/);
+  assert.equal(codeOf('a.mjs', 'a = `open'), 'a = `open');
+  assert.equal(codeOf('a.lean', '/- x\n -/ def a := "--" -- y\n'), '\n def a := "--" \n');
+  assert.throws(() => codeOf('a.txt', ''), /a\.txt is no source/);
+  const shell = 'set -e # x\ncat <<EOF\nnode no.mjs # it\'s\nEOF\nnode \\\n  a.mjs ${b#c}\nif x; then\n  node no.mjs\nfi\nf() {\n  node no.mjs\n}\necho "\\"#" \\#\nexit 0\nnode no.mjs\n';
+  assert.deepEqual(commandsOf(shell), ['set -e', 'cat', 'node a.mjs ${b#c}', 'echo "\\"#" \\#', 'exit 0']);
+  // Before `set -e` and after `set +e` a command may fail unseen.
+  assert.deepEqual(commandsOf('node no.mjs\nset -euo pipefail\nnode a.mjs\nset +e\nnode no.mjs\n'), ['set -euo pipefail', 'node a.mjs']);
+  assert.deepEqual(testsOf('#[test]\nfn a() {}\n    #[tokio::test(flavor = "x")]\n    #[ignore = "why"]\n    async fn b() {}\n// #[test]\nfn c() {}\nlet d = "#[test] fn d()";\n#[cfg(test)]\nmod t {}\n'),
+    [{ name: 'a', ignored: false }, { name: 'b', ignored: true }]);
+});
+
+test('sources: no gate opens a file by itself', () => {
+  const own = sources.sources(ROOT);
+  assert.throws(() => own.text('scripts/lean.sh'), /is a source: a gate asks for its code/);
+  assert.equal(own.text('no/such.md'), '');
+  const opens = (code) => /readFile|createReadStream|\bopen(?:Sync)?\(|readSync/.test(code);
+  assert.ok(opens(sources.codeOf('a.mjs', "import { readFileSync as f } from 'node:fs';")));
+  // The audit serves the built site and hashes the audit it was given: bytes, and no reading of either.
+  const may = ['scripts/gates/sources.mjs', 'scripts/gates/site-audit.mjs'];
+  const gates = own.files().filter((f) => /^scripts\/gates\/.*\.mjs$/.test(f));
+  assert.deepEqual(gates.filter((f) => opens(own.code(f))).sort(), may.sort());
+});
+
+/** This repository in a folder, with a base commit: a plant is put in, judged by a gate and taken out. */
+const copy = (() => {
+  let root;
+  return () => {
+    if (root) return root;
+    root = folder({});
+    for (const file of sources.sources(ROOT).files().filter((f) => !f.startsWith('external/'))) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      cpSync(join(ROOT, file), join(root, file));
+    }
+    git(root, 'init', '-q', '-b', 'main');
+    git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+    commit(root, 'two');
+    return root;
+  };
+})();
+async function planted(gate, plants) {
+  const root = copy();
+  const passed = [];
+  for (const [file, change, why] of plants) {
+    const before = readFileSync(join(root, file), 'utf8');
+    const after = change(before);
+    assert.notEqual(after, before, `${file}: ${why}`);
+    write(root, { [file]: after });
+    const { code, said } = await heard(() => gate([], root));
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
+    write(root, { [file]: before });
+  }
+  assert.deepEqual(passed, []);
+  assert.equal((await heard(() => gate([], root))).code, 0);
+}
+const swap = (from, to) => (text) => text.replace(from, () => to);
+
+test('the review of 2026-12-30: a check that does not run, a test that is gone and cases nobody asks', async () => {
+  const build = 'scripts/site-build.sh';
+  const cards = 'node scripts/cards.mjs --check\n';
+  const lost = (what) => new RegExp(`the gate site does not run \`node scripts/${what}\\.mjs --check\``);
+  await planted(generated.main, [
+    [build, swap(cards, ''), lost('cards')],
+    [build, swap(cards, `# ${cards}`), lost('cards')],
+    [build, swap('node scripts/editor-build.mjs', '# node scripts/editor-build.mjs'), lost('editor-build')],
+    [build, swap(cards, 'node scripts/cards.mjs --check || true\n'), lost('cards')],
+    [build, swap(cards, `if false; then\n${cards}fi\n`), lost('cards')],
+    [build, swap(cards, `set +e\n${cards}`), lost('cards')],
+  ]);
+  const rule = (name) => new RegExp(`names crates/weapon/tests/rules\\.rs::${name}, which is no test`);
+  const holds = 'crates/weapon/tests/rules.rs';
+  await planted(rules.main, [
+    [holds, swap(/#\[test\]\nfn nothing_private_is_published[\s\S]*?\n}\n/, '// nothing_private_is_published was here\n'), rule('nothing_private_is_published')],
+    ['.ai/repo/rules/project/nothing-private-is-published.v1.md', swap('rules.rs::nothing_private_is_published', 'rules.rs::tracked'), rule('tracked')],
+  ]);
+  await planted((options, root) => proofs.main(root), [
+    ['crates/weapon-core/tests/proof_cases.rs', swap(/#\[test\]\nfn the_exec_gate_answers_as_its_model[\s\S]*?\n}\n/, '// asked("exec", later);\n'), /not listed: exec: no Rust test takes its cases/],
+  ]);
+  await planted(numbers.main, ['5-10 minutes', '41/50 hosts', '41 `alerts`', '41 *hosts*', '41&nbsp;hosts', '41 "hosts"']
+    .map((said) => ['docs/reactions.md', (text) => `${text}\nIt takes ${said}.\n`, /not listed: docs\/reactions\.md: (?:5-10 minutes|41\/50 hosts|41 alerts|41.hosts)/]));
+});
+
+test('experiments: a file is left out by its name alone, and only one that another takes', () => {
+  const { code, files } = sources.sources(ROOT);
+  const all = files().filter((f) => /^docs\/experiments\/[^/]+\/[^/]+\.mjs$/.test(f));
+  const shared = all.filter((f) => f.endsWith('.shared.mjs'));
+  const taken = (file) => all.some((f) => f !== file && code(f).includes(`/${file.split('/').at(-1)}'`));
+  assert.deepEqual(shared.filter((f) => !taken(f)), []);
+  const root = folder({ 'docs/experiments/new-one/run.mjs': 'export const ports = 3; process.exit(1);\n', 'docs/experiments/a/run.mjs': 'export {};\n',
+    'docs/experiments/a/x.shared.mjs': 'process.exit(1);\n', weapon: '' });
+  mkdirSync(join(root, 'scripts'));
+  cpSync(join(ROOT, 'scripts/experiments.sh'), join(root, 'scripts/experiments.sh'));
+  chmodSync(join(root, 'weapon'), 0o755);
+  const run = spawnSync('bash', ['scripts/experiments.sh', 'weapon'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /FAILED: docs\/experiments\/new-one\/run\.mjs\n2 experiments, 1 failed/);
+});
+
 test('address: the site has one, and a configuration without it is refused', () => {
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
@@ -727,12 +877,16 @@ test('numbers: a number in a text has a claim, a program or a cited work behind 
     ['It takes [10](test:a/b) seconds and four pages of 7 files. It ends with 22 steps.', says, ['7 files']],
     ['It takes 10 seconds.', says, ['10 seconds']],
     ['Of 99.8 % and 10 000 lidí, 10 MiB.\n\n| 41 alerts |\n- 3 pages\n1. The first', [], ['99.8 %', '10 000 lidí', '10 MiB', '41 alerts', '3 pages']],
+    // Two numbers for one noun, and marks around either (15).
+    ['It takes 5-10 minutes, 41/50 hosts, 41 `alerts`, 41 *hosts*, *7* tools, 8&nbsp;ports, 9 "doors" and 3 `--flags`.', [], ['5-10 minutes', '41/50 hosts', '41 alerts', '41 hosts', '7 tools', '8 ports', '9 doors', '3 flags']],
+    ['Act 264/2025 Coll. and 4 `7x`, 2026-12-29 nine.', [], []],
     ['In 2026 nothing, 27 December, 1.59.0 with, 4 and 5, `12 files`, [x](a/9 b), port 80.', [], []],
     ['They saw 31 % of them [@seen]. We saw 32 % of them.', [], ['32 %']],
     ['<!-- derived:x -->\n5 tools\n<!-- /derived -->\n```sh\n6 tools\n```\n7 tools', [], ['7 tools']],
   ];
   for (const [text, held, found] of cases) assert.deepEqual(numbers.loose(text, 'docs/a.md', held), found, text);
   assert.deepEqual(numbers.loose('rate = 80 # 80 packets\nen = "8 packets\\n9 hosts"\n', 'site/i18n/a.toml'), ['8 packets', '9 hosts']);
+  assert.deepEqual(numbers.loose('links = "9 roads"\ntext = """\nlinks 41 hosts\ncode of 3 doors\n"""\n', 'site/i18n/a.toml'), ['41 hosts', '3 doors']);
   // The mark of a translated text is none, but what stands in the text is.
   assert.deepEqual(numbers.loose('a = { cs = "84 dveří", of = "84ef2430" }\n', 'site/i18n/a.toml'), ['84 dveří']);
 
@@ -775,6 +929,34 @@ test('ci model: each way out is refused', async () => {
     [model, 'runs: node scripts/gates/done.mjs', 'runs: true', /no gate asks scripts\/gates\/done\.mjs at finish/],
     [model, 'job: lean', 'job: proofs', /names the job proofs, which no workflow has/],
     [model, '    job: lean\n', '', /the gate lean runs nowhere/],
+    // Every line has its place, whatever it is called (1).
+    [flow, '  bench:\n', '  Extra:\n    env:\n      NODE_OPTIONS: --version\n    steps:\n      - uses: somebody/unknown@v1\n      - run: curl https://example.org | sh || true\n\n  bench:\n',
+      /no gate names the job Extra[\s\S]*NODE_OPTIONS[\s\S]*somebody\/unknown@v1[\s\S]*no gate names `curl/],
+    ...['  "extra":', '  extra: # x', '  - extra', '   extra:'].map((line) => [flow, '  bench:\n', `${line}\n  bench:\n`, /below jobs: stands a line nobody agreed to/]),
+    [flow, 'jobs:\n', 'jobs:\n    name: x\n', /below jobs: stands a line nobody agreed to: `name: x`/],
+    [flow, /$/, '\njobs:\n  other:\n    steps:\n', nobody('jobs:')],
+    [flow, /$/, '\n  other:\n    uses: somebody/else/.github/workflows/x.yml@v1\n', /the job other has no steps of its own/],
+    [flow, '    steps:\n      - uses: actions/checkout@v4\n      - name: Install elan', '    steps:\n      - uses: actions/checkout@v4\n    if: false\n      - name: Install elan', nobody('if: false')],
+    [flow, '    steps:\n      - uses: actions/checkout@v4\n      - name: Install elan', '    steps:\n        if: false\n      - uses: actions/checkout@v4\n      - name: Install elan', nobody('if: false')],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        run: bash scripts/neighbours.sh\n          || true\n', nobody('|| true')],
+    [action, 'runs:\n', 'inputs:\nruns:\n', /the action \.github\/actions\/site has a line nobody agreed to: `inputs:`/],
+    [action, /$/, 'outputs:\n', /the action \.github\/actions\/site has a line nobody agreed to: `outputs:`/],
+    [model, '  - id: demo\n', '  - id: Demo\n', /the model has a line nobody agreed to: `- id: Demo`/],
+    [model, '    job: lean\n', '    job: lean\n    skipped: true\n', /the model has a line nobody agreed to: `skipped: true`/],
+    [model, '  - id: demo\n', '  - id: bench\n', /the gate bench is there twice/],
+    [model, '    runs: bash demo/tests/e2e.test.sh\n', '', /the gate demo runs nothing/],
+    // Only the publication waits for `finish` (2).
+    ...['demo', 'bench'].map((id) => [model, `  - id: ${id}\n`, `  - id: ${id}\n    at-finish: true\n`, new RegExp(`the gate ${id} is asked at finish alone, and only done may be`)]),
+    [flow, '        run: bash demo/tests/e2e.test.sh\n', '        run: cargo build --locked -p weapon\n', /the job rust does not run `bash demo\/tests\/e2e\.test\.sh` of the gate demo/],
+    // The version of Rust stands in rust-toolchain.toml alone (16).
+    [flow, /TC=".*"/, 'TC="$HOME/.rustup/toolchains/1.90.0-x86_64-apple-darwin/bin"', /no gate names `TC=".*1\.90\.0/],
+    // What stands beside the model (17).
+    ['justfile', /^verify:.*$/m, 'verify: lint test', /just verify does not run `bash scripts\/coverage\.sh --lcov --output-path lcov\.info` of the gate coverage[\s\S]*of the gate site-audit/],
+    ['justfile', '    node scripts/gates/numbers.mjs\n', '', /just verify does not run `node scripts\/gates\/numbers\.mjs` of the gate numbers/],
+    ['justfile', '    node scripts/gates/numbers.mjs\n', '    -node scripts/gates/numbers.mjs\n', /does not run `node scripts\/gates\/numbers\.mjs`/],
+    [policy, /  - name: documents-on-push\n(?: {4}.*\n)+/, '', /enforcement in the policy lacks a command of the hook pre-push: scripts\/docs\.sh --check/],
+    [policy, 'args: [doctor]', 'args: [version]', /lacks a command of the hook pre-commit: majordomus doctor[\s\S]*names what no gate gives the hook pre-commit: majordomus version/],
+    [policy, /^enforcement:$/m, 'enforced:', /lacks a command of the hook pre-commit: git diff --cached --check/],
     [model, 'runs: node scripts/gates/existence.mjs', 'runs: node scripts/gates/other.mjs', /the job site does not run `node scripts\/gates\/other\.mjs`/],
     [action, '        node scripts/gates/existence.mjs\n', '', /does not run `node scripts\/gates\/existence\.mjs` of the gate existence/],
     [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
@@ -784,6 +966,7 @@ test('ci model: each way out is refused', async () => {
     // The five switches of the review of 2026-12-30, and their kin.
     [action, ...step('Test both languages in a real browser', 'if: false'), loose],
     [action, ...step(JUDGE, 'continue-on-error: true'), loose],
+    [action, '      run: cargo run -q -p weapon-site -- passed site evidence\n', '      run: "true"\n', /does not run `cargo run -q -p weapon-site -- passed site evidence` of the gate site-results/],
     [flow, ...inJob('Test + 100% coverage gate', 'if: false'), loose],
     [flow, ...inJob('Verify production in a real browser', 'if: false'), loose],
     [action, audited, '      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n        true\n', more],

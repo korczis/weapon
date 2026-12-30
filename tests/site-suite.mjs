@@ -22,6 +22,10 @@ export const LANGS = [
   { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
+/** What a browser does that lets no page store anything: even asking for the storage throws. */
+export const NO_STORAGE = () => ['localStorage', 'sessionStorage'].forEach((name) => Object.defineProperty(window, name, {
+  get() { throw new DOMException(`${name} is denied for this document`, 'SecurityError'); } }));
+
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
 export async function open(browser, options, env) {
   const context = await browser.newContext(options);
@@ -167,6 +171,13 @@ async function register(view, l) {
   await shown(page.locator(`[data-entry="${id}"]`));
 }
 
+/** Whether an address of the site names a page with that section. */
+const sectionOf = (page, href) => page.evaluate(async (at) => {
+  const [path, id] = at.split('#');
+  const text = await (await fetch(path)).text();
+  return !!id && !!new DOMParser().parseFromString(text, 'text/html').getElementById(id);
+}, href);
+
 /** The landing on a desktop: every component does what it says. */
 async function landing(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: `${l.other}-XX`,
@@ -196,6 +207,19 @@ async function landing(browser, l, env) {
   await page.locator('[data-theme-toggle]').click();
   await page.waitForTimeout(400);
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-desktop.png`), fullPage: true });
+
+  // The promise about a scan leads to what it does not cover, and to a section that is there.
+  const beside = await page.locator('#surfaces a[href$="#beside"]').getAttribute('href');
+  assert.ok(await sectionOf(page, beside), `the promise leads to no section: ${beside}`);
+  // Every mark beside an entry of the lists is explained under them: a category or state in the list
+  // of marks, a shade by its own panel.
+  const marks = await page.evaluate(() => {
+    const text = (selector) => [...document.querySelectorAll(`#use-cases ${selector}`)].map((one) => one.textContent.trim());
+    return { used: [...new Set(text('a .mark'))], told: text('[data-means] dt'), shades: text('.panel > :first-child').map((one) => one.split(' ')[0]) };
+  });
+  assert.ok(marks.used.length > 4, JSON.stringify(marks));
+  assert.deepEqual(marks.used.filter((one) => !marks.told.includes(one) && !marks.shades.includes(one)), [], 'marks nobody explains');
+  assert.deepEqual(marks.told.filter((one) => !marks.used.includes(one)), [], 'marks explained and not used');
 
   // Tabs, copy, accordion.
   await page.locator('#tab-mcp').click();
@@ -307,11 +331,17 @@ async function moved(page, was) {
   }, was);
   return at(page);
 }
-/** Where a node is on the screen: one with a page of its own, or the free corner of the box. */
+/** Where a node is on the screen: one with a page of its own, or the free corner of the box, below the
+    bar of the page, which can lie over a tall one. */
 const spot = (page, name) => page.evaluate((what) => {
   const box = document.getElementById('tools-graph');
   const rect = box.getBoundingClientRect();
-  if (what === 'corner') return { x: rect.left + 4, y: rect.top + 4 };
+  if (what === 'corner') {
+    const x = rect.left + 4;
+    let y = rect.top + 4;
+    while (!box.contains(document.elementFromPoint(x, y))) if ((y += 4) > rect.bottom) throw new Error('something lies over the whole graph');
+    return { x, y };
+  }
   const node = box._cy.nodes().filter((n) => n.data('href')).first();
   const { x, y } = node.renderedPosition();
   return { x: rect.left + x, y: rect.top + y };
@@ -339,10 +369,21 @@ async function graphs(browser, l, env) {
     const edges = el.querySelector('#tools-graph')._cy.edges();
     return [...el.querySelectorAll('.edge')].map((line) => {
       const kind = [...line.classList].map((name) => name.replace(/^edge-?/, '')).find(Boolean) || '';
-      return [kind, getComputedStyle(line).borderTopStyle, ...new Set(edges.filter((e) => (e.data('kind') || '') === kind).map((e) => e.style('line-style')))];
+      const own = edges.filter((e) => (e.data('kind') || 'default') === (kind || 'default'));
+      const look = getComputedStyle(line);
+      return [kind, `${look.borderTopStyle} ${Math.floor(parseFloat(look.borderTopWidth))}`, ...new Set(own.map((e) => `${e.style('line-style')} ${Math.floor(parseFloat(e.style('width')))}`))];
     });
   });
-  assert.ok(kinds.some(([, legend]) => legend === 'dashed') && kinds.some(([, legend]) => legend === 'solid'), JSON.stringify(kinds));
+  assert.ok(kinds.length > 4, JSON.stringify(kinds));
+  assert.equal(new Set(kinds.map(([, legend]) => legend)).size, kinds.length, `two kinds of line differ by colour alone: ${JSON.stringify(kinds)}`);
+  // The drawing, the menu and the text name the same projects.
+  const named = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('#tools h3 .mark')].map((one) => one.textContent.trim());
+    const nodes = document.getElementById('tools-graph')._cy.nodes().map((n) => n.data('label'));
+    const menu = document.querySelector('#mega-menu a[href$="#tools"]').textContent;
+    return { items, lost: items.filter((name) => !nodes.includes(name) || !menu.includes(name)) };
+  });
+  assert.ok(named.items.length > 5 && !named.lost.length, JSON.stringify(named));
   for (const [kind, legend, ...drawnAs] of kinds) assert.deepEqual(drawnAs, [legend], `the edge ${kind}`);
 
   for (const name of ['out', 'in', 'fit']) {
@@ -490,6 +531,83 @@ async function graphs(browser, l, env) {
   await page.mouse.click(target.x, target.y);
   await page.waitForURL((url) => url.pathname !== new URL(env.base + l.prefix).pathname);
   await view.close(`${l.lang} graphs`);
+}
+
+/** A graph whose library does not come says so, and that it stands below as text. It is drawn when the
+    reader asks again, and a paper is printed without it. */
+async function undrawn(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    let broken = true;
+    await page.route('**/vendor/elk.bundled.js*', (route) => (broken ? route.abort() : route.fallback()));
+    await view.visit(l.prefix);
+    const figure = page.locator('figure', { has: page.locator('#tools-graph') });
+    const words = JSON.parse(await page.locator('[data-graph-words]').textContent());
+    await figure.scrollIntoViewIfNeeded();
+    await shown(figure.locator('[data-missing]'));
+    assert.equal(await figure.locator('[data-missing] [role=status]').textContent(), `${words.missing} ${words.instead}`);
+    assert.ok(await page.locator('#tools-graph').isHidden(), 'the box still promises a drawing');
+    assert.ok(await figure.locator('details li').count() > 1, 'there is no text below');
+    assert.ok(await overflow(page) <= 0);
+    if (env.shots) await figure.screenshot({ path: join(env.shots, `undrawn-site-${l.lang}-${viewport.width}.png`) });
+    broken = false;
+    await figure.locator('[data-again]').click();
+    await drawn(page);
+    await gone(figure.locator('[data-missing]'));
+    broken = true;
+    await view.visit(`${l.prefix}use-cases/`);
+    await view.visit(await page.locator('main a.case').first().evaluate((a, base) => a.href.slice(base.length), env.base));
+    await page.evaluate(() => { window.print = () => { window.printed = true; }; });
+    await page.locator('[data-print]').click();
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await view.close(`${l.lang} undrawn`, /Failed to load resource/);
+  }
+}
+
+/** The editor and the console of a topic whose script does not come: the page says so where they would
+    stand, the editor is a plain box meanwhile, and each comes when the reader asks again. */
+async function unloaded(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    const lab = page.locator('#lab');
+    const missing = lab.locator('[data-missing]').first();
+    const again = lab.locator('[data-again]').first();
+    let broken = true;
+    const barred = (route) => (broken ? route.abort() : route.fallback());
+    await page.route('**/vendor/codemirror.js*', barred);
+    await page.route('**/vendor/console.js*', barred);
+    const told = async (words) => {
+      await shown(missing);
+      assert.equal(await missing.locator('[role=status]').textContent(), words.missing);
+      assert.ok(await overflow(page) <= 0);
+      await accessible(page, `${l.lang} ${page.url()} without its script`);
+      if (env.shots) await lab.screenshot({ path: join(env.shots, `unloaded-${new URL(page.url()).pathname.split('/').at(-2)}-${l.lang}-${viewport.width}.png`) });
+    };
+    const data = async () => JSON.parse(await page.locator('[data-page-data]').textContent());
+    await view.visit(`${l.prefix}topics/rhai-editor/`);
+    await lab.scrollIntoViewIfNeeded();
+    const { words } = await data();
+    await told(words);
+    await page.getByLabel(words.editing, { exact: true }).fill('let here = 1;');
+    broken = false;
+    await again.click();
+    await lab.locator('.cm-line', { hasText: 'let here = 1;' }).waitFor({ timeout: WAIT });
+    await gone(missing);
+    broken = true;
+    await view.visit(`${l.prefix}topics/scan-console/`);
+    await told(await data());
+    assert.ok(await lab.locator('[data-cut]').isDisabled(), 'there is no connection to cut');
+    broken = false;
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await lab.locator('[data-said=engagement][data-kind=valid]').waitFor({ timeout: WAIT });
+    await gone(missing);
+    assert.ok(await lab.locator('[data-local]').evaluate((el) => el === document.activeElement), 'the keyboard lost its place');
+    assert.ok(await lab.locator('[data-cut]').isEnabled());
+    await view.close(`${l.lang} unloaded`, /Failed to load resource/);
+  }
 }
 
 /** The graph under a finger: one scrolls the page wherever it starts, two zoom, and in the full
@@ -767,7 +885,7 @@ async function rules(browser, l, env) {
 
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
     the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
-async function api(browser, l, env) {
+async function apiPage(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce' }, env);
   const { page } = view;
   await view.visit(`${l.prefix}api/`);
@@ -775,7 +893,7 @@ async function api(browser, l, env) {
     all.map((li) => ({
       anchor: li.id,
       method: li.querySelector('.method')?.textContent?.trim() || '',
-      path: li.querySelector('.font-mono')?.textContent?.trim() || '',
+      path: li.querySelector('[data-path]')?.textContent?.trim() || '',
     })));
   assert.ok(ops.length >= 1, 'api: no operation rows');
   for (const op of ops) {
@@ -796,8 +914,26 @@ async function api(browser, l, env) {
   assert.ok(spec && spec.paths && Object.keys(spec.paths).length > 0, 'openapi.json not served or has no paths');
   // Every row is in the language of the page. The English of a path is the document's, so that the
   // Czech beside it in site.toml is read again when that changes.
-  const told = Object.fromEntries(await page.$$eval('main ul li[id]', (all) => all.map((li) => [li.querySelector('.font-mono').textContent.trim(), li.lastElementChild.textContent.trim()])));
-  const summary = (path) => Object.values(spec.paths[path])[0].summary;
+  const told = Object.fromEntries(await page.$$eval('main ul li[id]', (all) => all.map((li) => [li.dataset.op, li.querySelector('[data-about]').textContent.trim()])));
+  const summary = (path) => Object.values(spec.paths[path])[0].summary.replaceAll('`', '');
+  // The page says how to call: what needs the token, every input the document names, and an example.
+  const rows = Object.fromEntries(await page.$$eval('[data-op]', (all) => all.map((li) => [li.dataset.op, {
+    token: !!li.querySelector('[data-token]'), http: li.querySelector('[data-example=http] pre')?.textContent, mcp: li.querySelector('[data-example=mcp] pre')?.textContent,
+    inputs: [...li.querySelectorAll('[data-input]')].map((one) => one.dataset.input), words: [...li.querySelectorAll('[data-input] + dd')].every((one) => one.firstChild.textContent.trim().length > 5) }])));
+  const names = (schema, under = '') => Object.entries(schema?.properties ?? {}).flatMap(([key, one]) => (one.properties ? names(one, `${under}${key}.`) : [under + key]));
+  for (const [path, how] of Object.entries(spec.paths)) {
+    const [method, op] = Object.entries(how)[0];
+    const row = rows[path];
+    assert.equal(row.token, !!op.security, `${path}: the token`);
+    const wanted = [...(op.parameters ?? []).map((one) => one.name), ...names(op.requestBody?.content['application/json'].schema)];
+    assert.deepEqual([row.inputs, row.words], [wanted, true], `${path}: its inputs`);
+    assert.equal(!!row.http, !op['x-page'] && !op['x-requests'], `${path}: an example`);
+    if (method === 'post') assert.match(row.http, /authorization: Bearer/);
+    assert.equal(!!row.mcp, spec['x-mcp-tools'].includes(`weapon_${path.slice(1).replaceAll('/', '_')}`), `${path}: its tool`);
+  }
+  for (const href of await page.$$eval('#call li a', (all) => all.map((a) => a.getAttribute('href')))) assert.ok(await sectionOf(page, href), href);
+  await page.locator('[data-op="/scan"] summary').click();
+  await shown(page.locator('[data-op="/scan"] [data-example=http] pre'));
   if (l.lang === 'en') assert.deepEqual(told, Object.fromEntries(Object.keys(told).map((path) => [path, summary(path)])));
   else assert.deepEqual(Object.keys(told).filter((path) => told[path] === summary(path)), [], 'an operation without Czech words');
   await accessible(page, `${l.lang} api`);
@@ -813,6 +949,8 @@ async function api(browser, l, env) {
     const found = await widths(at);
     assert.ok(found.length === 1 && found[0] < 100, `api: method badges are ${found} px wide`);
   }
+  await phone.page.locator('[data-op="/scan"] summary').click();
+  assert.ok(await overflow(phone.page) <= 0, 'an open row scrolls the page sideways');
   if (env.shots) await phone.page.screenshot({ path: join(env.shots, `api-${l.lang}-phone.png`), fullPage: true });
   await phone.close(`${l.lang} api phone`);
   await view.close(`${l.lang} api`);
@@ -929,6 +1067,66 @@ async function papers(browser, l, env) {
   if (env.shots) await page.screenshot({ path: join(env.shots, `paper-${l.lang}-desktop.png`), fullPage: true });
   await view.close(`${l.lang} papers`);
   return list.length;
+}
+
+/** A paper prints although the library of its figures does not come: the reader's theme returns, and
+    the next print asks for the library again. */
+async function printing(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const url = await page.locator('main ul li a.case').first().evaluate((a) => a.href);
+  const library = '**/vendor/elk.bundled.js*';
+  await page.route(library, (route) => route.abort());
+  await view.visit(url.slice(env.base.length));
+  await page.evaluate(() => {
+    window.print = () => { window.printed = { dark: document.documentElement.classList.contains('dark'), drawn: document.querySelectorAll('.figure .drawn').length }; };
+  });
+  const print = async () => {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: WAIT });
+    return page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+  };
+  assert.deepEqual(await print(), { dark: false, drawn: 0 }, 'without the library');
+  await page.unroute(library);
+  assert.deepEqual(await print(), { dark: false, drawn: await page.locator('.figure').count() }, 'the library is not asked for again');
+  await view.close(`${l.lang} printing`, /ERR_FAILED|did not load/);
+}
+
+/** What a reader of the other language is offered: a notice, not an error, so nothing in it is red,
+    and every word of it is in the language it offers. */
+async function offer(browser, l, env) {
+  for (const width of [390, 1280]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const what = `${l.lang} offer, ${width} px, ${colorScheme}`;
+      const view = await open(browser, { viewport: { width, height: 844 }, locale: l.other, colorScheme, reducedMotion: 'reduce' }, env);
+      const { page } = view;
+      await view.visit(l.prefix);
+      const hint = page.locator('[data-language-hint]');
+      await shown(hint);
+      const { colours, langs, small } = await hint.evaluate((box) => {
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const grey = (colour) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = colour;
+          pen.fillRect(0, 0, 1, 1);
+          const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          return Math.max(...rgb) - Math.min(...rgb) < 16;
+        };
+        const parts = [box, ...box.querySelectorAll('*')];
+        const looks = parts.flatMap((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.borderTopColor]; });
+        return { colours: looks.filter((c) => !grey(c)), langs: [...new Set(parts.map((el) => el.closest('[lang]').lang))],
+          small: [...box.querySelectorAll('a, button')].filter((el) => el.getBoundingClientRect().height < 44).length };
+      });
+      assert.deepEqual({ colours, langs, small }, { colours: [], langs: [l.other], small: 0 }, what);
+      assert.equal(await hint.getByRole('button').innerText(), { en: 'Dismiss', cs: 'Zavřít' }[l.other], what);
+      assert.ok(await overflow(page) <= 0, what);
+      await accessible(page, what);
+      if (env.shots) await page.screenshot({ path: join(env.shots, `offer-${l.lang}-${width}-${colorScheme}.png`) });
+      await view.close(what);
+    }
+  }
 }
 
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
@@ -1276,7 +1474,7 @@ async function live(browser, l, env) {
   // The connection ends before the answer: the reader is told, nothing waits for ever.
   await page.evaluate(() => ['save', 'connect'].forEach((name) => document.querySelector(`[data-act=${name}]`).click()));
   await shows(page, 'off');
-  await printed(page, 'error', await page.locator('[data-state]').innerText());
+  await printed(page, 'error', await page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words.connection.closed));
   await act('connect').click();
   await shows(page, 'on');
   await replacing(page, `answer-${l.lang}.rhai`);
@@ -1337,6 +1535,9 @@ const LABS = {
     await target.fill('192.0.2.7');
     await act('plan');
     await wait('[data-new] [data-said=answer][data-kind=error]', '192.0.2.0/28');
+    // The page says this itself, and does not call it the server's words.
+    const own = await at('[data-new] [data-said=answer]').innerText();
+    assert.ok(own.startsWith(`${say.failed}: `) && !own.includes(say.refused), own);
     await target.fill('192.0.2.0/28');
 
     // Planned, started, followed. The connection goes, and the page is there again by itself.
@@ -1355,6 +1556,8 @@ const LABS = {
     await said('follow', 'left');
     await act('follow');
     await said('follow', 'following');
+    await act('connect');
+    await said('link', 'off');
     await act('connect');
     await said('link', 'on');
     await wait('[data-end]', say.end_offline);
@@ -1376,7 +1579,7 @@ const LABS = {
     await at('[data-before]').selectOption(jobs[1]);
     await at('[data-after]').selectOption(jobs[0]);
     await act('compare');
-    await wait('[data-caveats]', 'did not run to its end');
+    await wait('[data-caveats]', say.caveat.unfinished.replace('{job}', say.after));
     // The rest of the page still loads what it needs.
     assert.equal(await page.evaluate(() => fetch(location.href).then((answer) => answer.status)), 200);
     await accessible(page, 'the console lab');
@@ -1615,6 +1818,16 @@ async function evidence(browser, l, env) {
     assert.ok(await rows.count() > 0);
   }
 
+  // A part of this very suite is a test like the others: a claim leads to its row, which says how it was won.
+  await view.visit(`${l.prefix}topics/scan-console/`);
+  await view.leave();
+  await page.locator('.prose a[href$="/tests/browser/#console-scans"]').first().click();
+  await shown(row);
+  assert.match(await row.locator('a[href*="/blob/"]').getAttribute('href'), /\/tests\/console-suite\.mjs#L\d+$/);
+  assert.equal(await row.getAttribute('data-state'), results ? 'published' : 'unknown');
+  const told = await rows.evaluateAll((all) => all.map((one) => one.id));
+  assert.deepEqual(told.sort(), [...ONCE, ...EACH].map((part) => part.name).sort(), 'the site shows another list of parts than runs here');
+
   // The table of all tests, with the keyboard.
   await view.visit(`${l.prefix}tests/`);
   const found = async () => Number(await page.locator('[data-found]').innerText());
@@ -1652,7 +1865,7 @@ async function evidence(browser, l, env) {
   for (const [size, options] of [['phone', PHONE], ['desktop', { viewport: { width: 1280, height: 900 } }]]) {
     for (const colorScheme of ['light', 'dark']) {
       const small = await open(browser, { ...options, locale: l.lang, colorScheme }, { ...env, coverage: null });
-      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/']]) {
+      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/'], ['scripts', 'tests/scripts/']]) {
         await small.visit(l.prefix + path);
         assert.ok(await overflow(small.page) <= 0, `${path} scrolls sideways`);
         await accessible(small.page, `${l.lang} ${path} ${size} ${colorScheme}`);
@@ -1697,6 +1910,44 @@ async function crawl(browser, l, env) {
   return seen.size;
 }
 
+/** The site in a browser that stores nothing: a page of each kind and every lab open without an error,
+    the look follows the system, and what the reader chooses holds on the page. */
+async function unstored(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce', colorScheme: l.lang === 'cs' ? 'dark' : 'light' }, env);
+  const { page } = view;
+  await page.addInitScript(NO_STORAGE);
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const system = l.lang === 'cs';
+  await view.visit(`${l.prefix}topics/`);
+  const labs = await page.$$eval('[data-has-lab]', (all) => all.map((a) => a.href));
+  const kinds = new Map();
+  for (const url of await page.evaluate(async () => [...(await (await fetch(document.querySelector('link[rel=canonical]').href.replace(/(cs\/)?topics\/$/, 'sitemap.xml'))).text()).matchAll(/<loc>([^<]+)/g)].map((one) => one[1]))) {
+    const path = url.slice(env.base.length);
+    if (path.startsWith('cs/') === (l.lang === 'cs')) {
+      const [kind, ...rest] = path.slice(l.prefix.length).split('/').filter(Boolean);
+      kinds.set(`${kind} ${rest.length}`, path);
+    }
+  }
+  assert.ok(kinds.size > 10, `only ${kinds.size} kinds of pages`);
+  for (const path of [...kinds.values(), ...new Set(labs.map((url) => url.slice(env.base.length)))]) {
+    await view.visit(path);
+    assert.equal(await dark(), system, `${path}: not the look of the system`);
+    // Alpine has started every part of it.
+    assert.equal(await page.locator('[x-cloak]').count(), 0, path);
+    await page.locator('#lab').scrollIntoViewIfNeeded({ timeout: 200 }).catch(() => {});
+  }
+  // The other language is offered, and the reader's choice leads there.
+  await view.visit(l.otherPrefix);
+  const offer = page.locator('[data-offer]');
+  await shown(offer);
+  await page.locator('[data-theme-toggle]').click();
+  assert.equal(await dark(), !system, 'the button of the look does nothing');
+  await offer.locator('a').click();
+  await page.waitForURL(env.base + l.prefix);
+  await gone(page.locator('[data-offer]'));
+  await view.close(`${l.lang} unstored`);
+}
+
 /** What only a small touch screen shows, and the switch of language. */
 async function phone(browser, l, env) {
   const view = await open(browser, { ...PHONE, locale: l.lang }, env);
@@ -1707,6 +1958,7 @@ async function phone(browser, l, env) {
   await view.visit(l.prefix);
   await drawn(page);
   assert.ok(await overflow(page) <= 0, 'the drawn landing scrolls sideways');
+  await readable(page, `${l.lang} landing`);
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
   // A button never lies over the text it copies.
@@ -1727,6 +1979,56 @@ async function phone(browser, l, env) {
   assert.equal(await page.getAttribute('html', 'lang'), l.other);
   assert.equal(await page.evaluate(() => localStorage.getItem('language')), l.other);
   await view.close(`${l.lang} phone`);
+}
+
+/** Every graph of a page goes down on a phone, but for the edge that closes a circle, and the letters of its cards are at least 10 px high. */
+async function readable(page, what) {
+  const graphs = await page.evaluate(() => [...document.querySelectorAll('[x-ref=box]')].filter((el) => el._cy).map((el) => ({
+    down: el._cy.edges().every((e) => e.target().position('y') > e.source().position('y') || e.target().successors().contains(e.source())), font: el._cy.zoom() * Math.min(...el._cy.nodes().map((n) => n.data('font'))) })));
+  assert.ok(graphs.length && graphs.every((g) => g.down && g.font >= 10), `${what}: ${JSON.stringify(graphs)}`);
+}
+
+/** What is wider than a phone: a graph reads, an address and an equation keep to one line, a table
+    scrolls in its own place and is shaded where it is cut. */
+async function narrow(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  const found = { addresses: 0, equations: 0, tables: 0 };
+  const lists = [];
+  for (const group of ['use-cases', 'topics']) {
+    await view.visit(`${l.prefix}${group}/`);
+    lists.push(...await page.$$eval('main > ul > li > a', (all) => all.map((a) => a.href)));
+  }
+  for (const url of lists) {
+    await view.visit(url.slice(env.base.length));
+    const wide = await page.evaluate(() => {
+      const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size; };
+      const plain = (el) => el.textContent.trim().slice(0, 40);
+      const seen = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.checkVisibility());
+      const cut = seen('main .wide').filter((el) => el.scrollWidth > el.clientWidth);
+      return {
+        addresses: seen('main .whole').length, equations: seen('main .formula').length, tables: seen('main table').length,
+        broken: seen('main .whole').filter((el) => lines(el) > 1).map(plain),
+        // An equation of several lines has as many as it was written with.
+        folded: seen('main .formula').map((el) => el.querySelector('.wide') ?? el).filter((el) => lines(el) > el.textContent.trim().split('\n').length).map(plain),
+        // The console is a program of its own in the page: its lists scroll both ways in their boxes.
+        bare: seen('main table').filter((el) => !el.closest('.wide, [data-console]')).map(plain),
+        unshaded: cut.filter((el) => getComputedStyle(el).backgroundImage.split('gradient(').length !== 5 || getComputedStyle(el).overflowX !== 'auto').map(plain),
+        out: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    for (const key of Object.keys(found)) found[key] += wide[key];
+    assert.deepEqual([wide.broken, wide.folded, wide.bare, wide.unshaded], [[], [], [], []], url);
+    assert.ok(wide.out <= 0, `${url}: ${wide.out} px too wide`);
+    const boxes = page.locator('.figure [x-ref=box]');
+    for (let i = 0; i < await boxes.count(); i += 1) {
+      await boxes.nth(i).scrollIntoViewIfNeeded();
+      await boxes.nth(i).evaluate((el) => new Promise((done) => { const look = () => (el._cy ? done() : requestAnimationFrame(look)); look(); }));
+    }
+    if (await boxes.count()) await readable(page, url);
+  }
+  assert.ok(found.addresses > 5 && found.equations > 5 && found.tables > 20, JSON.stringify(found));
+  await view.close(`${l.lang} narrow`);
 }
 
 /** Every script of examples/, by the kind of its folder. */
@@ -1872,12 +2174,40 @@ async function plain(browser, l, env) {
   await shown(page.locator('#panel-rhai .tok-keyword').first());
   await gone(page.locator('#surfaces [role=tablist]'));
   await page.goto(env.base + l.prefix + WHERE.pipelines);
-  const lines = await page.locator('[data-rhai-editor] p:visible').allInnerTexts();
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /JavaScript/);
   for (const { name } of EXAMPLES.filter((e) => e.kind === 'pipelines')) await shown(block(page, name).locator('pre'));
   assert.equal(await page.locator('.code button:visible').count(), 0, 'a button that does nothing');
   if (env.shots) await page.screenshot({ path: join(env.shots, `code-${l.lang}-no-scripts.png`), fullPage: true });
+  // Each lab says in its own words what is missing. Nothing that needs a script is offered on any
+  // kind of page: a graph's tools are made by site/static/assets/parts.js, so they are not there.
+  await page.goto(`${env.base}${l.prefix}topics/`);
+  const labs = await page.$$eval('[data-has-lab]', (all) => all.map((a) => ({ url: a.href, lab: a.dataset.hasLab })));
+  const said = new Map();
+  const paper = await (async () => { await page.goto(`${env.base}${l.prefix}use-cases/`); return page.locator('main a.case').first().getAttribute('href'); })();
+  const kinds = ['', 'c/', 'tests/', 'tests/proofs/', 'rules/', 'api/', 'services/', 'c/local-root-just-verify/'].map((at) => env.base + l.prefix + at);
+  for (const url of [...kinds, new URL(paper, env.base).href, ...labs.map((one) => one.url)]) {
+    await page.goto(url);
+    const dead = await page.$$eval('button, input, select, textarea', (all) => all.filter((el) => el.checkVisibility()).map((el) => el.outerHTML.slice(0, 120)));
+    assert.deepEqual(dead, [], `${url}: it cannot work without a script`);
+    const lab = labs.find((one) => one.url === url)?.lab;
+    if (!lab) continue;
+    const note = await page.locator('#lab [data-no-script]').innerText();
+    assert.ok(note.length > 60, `${url}: ${note}`);
+    said.set(lab, note);
+  }
+  assert.ok(said.size > 12, `only ${said.size} labs`);
+  assert.equal(new Set(said.values()).size, said.size, 'two labs say the same');
+  // The questions of the landing are answered, and the menu opens, leads on and closes.
+  await page.goto(env.base + l.prefix);
+  assert.equal(await page.locator('#faq-list p:visible').count(), await page.locator('#faq-list > div').count());
+  await gone(page.locator('#site-menu'));
+  await page.locator('[data-menu-link]').click();
+  await shown(page.locator('#site-menu'));
+  if (env.shots) await page.screenshot({ path: join(env.shots, `menu-${l.lang}-no-scripts.png`) });
+  await page.locator('#site-menu a:visible').last().click();
+  await gone(page.locator('#site-menu'));
+  await page.locator('[data-menu-link]').click();
+  await page.locator('#site-menu a[href$="/services/"]:visible').click();
+  await page.waitForURL(/\/services\/$/);
   await context.close();
 }
 
@@ -1898,15 +2228,20 @@ async function old(browser, env) {
   await context.close();
 }
 
+/**
+ * The parts that run once, and those that run in each language. The site has a row for each, with the
+ * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
+ */
+const ONCE = [old, firstScan];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+/** These need the program, which only the run on the own build has. */
+const PROGRAM = [firstScan, shownCalls];
+
 /** Run everything; the parts are independent, so each language's run side by side. */
 export async function suite(browser, env) {
-  const parts = [['old addresses', () => old(browser, env)]];
-  // It needs the program, which only the run on the own build has.
-  if (env.console) parts.push(['first scan', firstScan]);
-  for (const l of LANGS) {
-    if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
-  }
+  const here = (part) => env.console || !PROGRAM.includes(part);
+  const parts = ONCE.filter(here).map((part) => [part.name, () => part(browser, env)]);
+  for (const l of LANGS) parts.push(...EACH.filter(here).map((part) => [`${l.lang} ${part.name}`, () => part(browser, l, env, open)]));
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
     const unknown = env.only.filter((name) => !parts.some(([part]) => part === name));

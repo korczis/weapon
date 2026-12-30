@@ -6,8 +6,9 @@
 
 **Your pentest tools, run as one.** `weapon` is a penetration testing tool in Rust. It drives
 scanners such as masscan, a software radio and your own scripts from one command line, and opens
-all of it to programs over HTTP and to agents over MCP. A scan starts only inside the
-addresses, ports, rate and time the client agreed to, and what weapon runs is logged.
+all of it to programs over HTTP and to agents over MCP. A scan you ask weapon for starts
+only inside the addresses, ports, rate and time the client agreed to, and what weapon runs is logged.
+[A recipe of yours that starts a scanner by itself](docs/federation.md#limits) is not held to them.
 
 For your **own** systems, or ones you are contracted to test.
 
@@ -28,20 +29,26 @@ For your **own** systems, or ones you are contracted to test.
   it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
 - **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
   recipe; weapon refuses it.
+- **A recipe's arguments are plain words.** `just` writes them into the text of a shell. weapon
+  passes only ASCII letters, digits and `_-.,:/@+`, with no dash first, and refuses the rest. Another
+  word needs exec mode and its token: `x-weapon-token` over HTTP, `token` over MCP. Scripts,
+  binaries and plugins get their arguments as a list, which no shell reads.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a gate is written to an append-only audit log, and
   so is every call to a joined server or library. A successful read of weapon's own registry is not, nor is a
-  request that weapon cannot read or that names an operation or a server it does not know. An unknown capability
-  is logged like any other invocation, and a flood of callers without a token is only counted after 60 a
-  minute. The exec gate is proven in Lean4.
-- **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
-  but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
-  token, and a program that runs as you can read the file it is in.
+  request that weapon cannot read or that names an operation or a server it does not know. An invocation
+  that is turned down is logged as `refused`, an unknown capability too, and an input that cannot be read
+  leaves nothing of itself in the log. Only your user can read the file. A flood of callers without a
+  token is only counted after 60 a minute. The exec gate is proven in Lean4.
+- **The HTTP server asks who is calling.** A request that names a web page of a foreign origin
+  is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each
+  start. A request without `Origin` is let in: a program sends none, and neither does a browser that
+  only loads a picture. Reads need no token, and a program that runs as you can read the file it is in.
 - **High danger is refused by default.** A capability marked `high`, today those of native plugins
   and the active programs of the arsenal, runs only with `modes.elevated`. Recipes and scripts are
   all marked `medium`, whatever they do.
-- **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
+- **A scan asked of weapon only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   It needs a running masscan server and a configuration, see [docs/federation.md](docs/federation.md).
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
@@ -159,7 +166,9 @@ that sends nothing.
 
 - **Scan** shows the engagement, plans a scan and starts it only from a plan of exactly the values you
   see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the
-  records of an old one, and asks before it stops one. When the connection drops, it goes on where it was.
+  records of an old one, and asks before it stops one. When the connection drops, it goes on where it was;
+  when the scanner does not answer for a few seconds, it says so. What you typed stays in the tab, also
+  in the other language; in a browser that lets no page store anything, only until you leave the page.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
@@ -167,7 +176,8 @@ that sends nothing.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
-planned, waits until you allow it on the page.
+planned, waits until you allow it on the page. The rest of the page does not need it: when its script cannot
+be loaded, the page says so and offers another try.
 [How that was decided](docs/ARCHITECTURE.md#the-agent-of-a-browser).
 
 Names, banners and errors come from strangers and are shown as text only. The page loads and asks nothing
@@ -180,7 +190,7 @@ address the server prints after `editor:`; it brings the local token, which `run
 The address is printed only in a terminal. Otherwise open `/editor#local=<token>` with the token from
 the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
-run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
+run, stop and save. When CodeMirror cannot be loaded, a plain box takes its place and runs and saves the same. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
 is at the top of `crates/weapon/src/live.rs`. The same socket [follows a scan](docs/federation.md#following-a-scan) while it runs. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
 exec mode and the caller's token.
@@ -225,9 +235,12 @@ each lead to a topic (`site/i18n/topics/`):
 a page with an abstract, its sources and references and, where one applies, a lab. The tests put
 the labs and the Rust code to the same cases (`tests/lab-vectors.json`).
 
-Every graph is one component (`site/static/assets/graph.js`): buttons, a pinch or Ctrl/⌘ and the
-wheel zoom it; with the focus on it, `+`, `-`, `0` and the arrow keys do the same and move it. A
-plain wheel and one finger always scroll the page, and the drawing follows the size of its box.
+Every graph, on the site and in the console, is one component: `site/static/assets/graph.js` draws
+it and `parts.js` beside it carries its controls. Buttons, a pinch or
+Ctrl/⌘ and the wheel zoom it; with the focus on it, `+`, `-`, `0` and the arrow keys do the same and
+move it. A plain wheel and one finger always scroll the page, and the drawing follows the size of
+its box. When its libraries do not load, the figure says so and where the same stands as text, and it
+can be tried again.
 
 The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
 further entity families: the job a reader brings weapon to do, and the engagement those jobs
@@ -261,7 +274,8 @@ by the address `test:<suite>/<name>`, and the test links back. Every one has a r
 [What was tested](https://korczis.github.io/weapon/tests/), with its source, how it ran and how it
 ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
 the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
-failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). A build on
+failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). The browser
+suite runs on the finished site; its log is compared with the page before the deploy. A build on
 your machine has no such logs, and its pages say so.
 
 Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.
@@ -303,7 +317,7 @@ they are listed and not run.
 
 ## Quality bar (enforced from day one)
 
-`just verify` runs every gate below except the benchmarks. It needs, beside the pinned Rust: just 1.36, Majordomus,
+`just verify` runs what CI runs, but for the benchmarks, the real neighbours and production. It needs, beside the pinned Rust: just 1.36, Majordomus,
 `cargo install cargo-llvm-cov`, Lean through [elan](https://github.com/leanprover/elan) (`lean/lean-toolchain` pins it),
 Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for the browser tests. The site build fetches the Zola that `.zola-version` pins.
 
@@ -324,7 +338,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
-  event once while the scanner's log keeps its numbers, and `Live.lean` proves that a request which names
+  event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
+  opens a tool which says it reaches outside its server, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
@@ -354,8 +369,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
-runs the neighbours too, and of the benchmarks only a short run of the core's.
+So `just verify` leaves out `just bench`, `just neighbours`, `just done` and the comparison of the site's results
+with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 

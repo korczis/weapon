@@ -7,8 +7,7 @@
 // SEEDS does not hold.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { sources } from './sources.mjs';
 
 const FIELDS = ['check', 'finding', 'reason', 'issue'];
 /** Every baseline there is, with the entries it may hold where the base commit has none of it yet. */
@@ -75,7 +74,7 @@ export function refusals({ findings, entries, before, file, seed = Infinity }) {
 /** Judge the findings against the baseline in the tree, print the verdict, answer the exit code. */
 export function verdict(name, root, file, findings, { grown = true, before } = {}) {
   if (!(file in SEEDS)) throw new Error(`${file} is no baseline of this repository`);
-  const entries = entriesOf(readFileSync(join(root, file), 'utf8'), file);
+  const entries = entriesOf(sources(root).text(file), file);
   const refused = refusals({ findings, entries, before: grown ? entriesBefore(root, file, before) : null, file, seed: grown ? SEEDS[file] : Infinity });
   for (const why of refused) console.error(`${name}: refused, ${why}`);
   console.log(`${name}: ${refused.length ? `FAIL, ${refused.length} refused` : 'OK'}, ${entries.length} tolerated in ${file}`);

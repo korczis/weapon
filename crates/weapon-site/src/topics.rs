@@ -181,11 +181,19 @@ impl Topics {
 
     /// Every test a topic says it rests on, with the topic.
     pub fn tests(&self) -> Vec<(String, String)> {
+        self.named(tests_of)
+    }
+
+    /// Every file a topic leads to, with the topic.
+    pub fn files(&self) -> Vec<(String, String)> {
+        self.named(files_of)
+    }
+
+    fn named(&self, of: fn(&str) -> Vec<String>) -> Vec<(String, String)> {
         let named = |(id, words): (&String, &Words)| {
             let at = format!("topics/{id}");
-            tests_of(&texts(&words.by_lang[0]))
-                .into_iter()
-                .map(move |t| (at.clone(), t))
+            let all = of(&texts(&words.by_lang[0])).into_iter();
+            all.map(move |t| (at.clone(), t))
         };
         self.all.iter().flat_map(named).collect()
     }
@@ -243,6 +251,11 @@ pub(crate) fn cites(text: &str) -> Vec<String> {
 /// The tests a text names, in its order.
 pub(crate) fn tests_of(text: &str) -> Vec<String> {
     after(text, "](test:", ')')
+}
+
+/// The files a text leads to.
+pub(crate) fn files_of(text: &str) -> Vec<String> {
+    after(text, "](src:", ')')
 }
 
 /// What a text cites and links, sorted, so that word order may differ between languages.

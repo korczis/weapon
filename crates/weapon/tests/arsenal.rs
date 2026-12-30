@@ -1384,7 +1384,7 @@ fn nmap_is_a_scanner_for_every_operation() {
     let back = desk.ask(&["compare", "nmap", &later, &id]).unwrap();
     assert_eq!(back["unanswered"][0]["open_in"], "after", "{back}");
     let log = desk.log();
-    assert_eq!(log.matches("remote.emit").count(), 2, "{log}");
+    assert_eq!(log.matches("\"remote.emit\"").count(), 2, "{log}");
     assert_eq!(log.matches("arsenal.run").count(), 2, "{log}");
 }
 

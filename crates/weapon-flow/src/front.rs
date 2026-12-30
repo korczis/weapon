@@ -202,7 +202,11 @@ pub(crate) fn watch(
     if end.is_none() && (group.is_some() || status.code().is_none()) {
         // The guard is gone, so this process does the last of its work, before anything waits.
         let told = finish(group.filter(|_| !killed));
-        audit.record("arsenal.end", caller, json!({ "end": told }));
+        audit.after(
+            weapon_core::audit::After::Arsenal,
+            caller,
+            json!({ "end": told }),
+        );
         end = Some(told);
     }
     let line = end.as_ref().map(|end| line(&end.to_string()));
