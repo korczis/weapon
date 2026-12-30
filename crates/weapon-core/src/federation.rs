@@ -82,10 +82,8 @@ mod tests {
             found.all().iter().find(at).unwrap()
         };
         assert!(of("scanner").tags.contains(&"federated".into()));
-        let why = found
-            .invoke(&cfg.modes, &of("scanner").id, &[])
-            .unwrap_err();
-        assert!(why.to_string().contains("cannot be invoked"));
+        let why = crate::registry::invoke(&found, &cfg.modes, &of("scanner").id).unwrap_err();
+        assert!(why.contains("cannot be invoked"));
         assert!(of("scanner-notes").invocation.is_some());
     }
 

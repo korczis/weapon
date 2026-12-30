@@ -512,9 +512,9 @@ fn derived(name: &str) -> String {
         "operations" => {
             let row = |o: &weapon_core::operations::Operation| {
                 let n = o.name;
-                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` |", o.about)
+                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
             };
-            let head = "| Operation | Command line | HTTP | MCP | Rhai |\n| --- | --- | --- | --- | --- |\n";
+            let head = "| Operation | Command line | HTTP | MCP | Rhai | Modes |\n| --- | --- | --- | --- | --- | --- |\n";
             let rows: Vec<String> = OPERATIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }

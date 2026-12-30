@@ -189,8 +189,8 @@ pub(crate) fn tool_defs() -> Vec<Value> {
           "inputSchema": { "type": "object", "properties": { "query": {"type":"string"}, "kind": {"type":"string","enum":kinds}, "tag": {"type":"string"} } } },
         { "name": "weapon_describe", "description": "Describe one capability by id",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
-        { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
-          "inputSchema": Invoke::schema() },
+        { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode); a recipe takes plain words only, any other needs exec mode and its token",
+          "inputSchema": with_token(Invoke::schema(), "Exec token, only for a recipe's argument that is no plain word") },
         { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
           "inputSchema": with_token(Script::schema(), "Exec token, only for sh()") },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
@@ -263,10 +263,14 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             Ok(None) => ("unknown capability".into(), true),
             Err(e) => (e, true),
         },
-        "weapon_invoke" => match state.invoke(args, "mcp").await {
-            Ok(v) => (pretty(&v), false),
-            Err(e) => (e, true),
-        },
+        "weapon_invoke" => {
+            let mut args = args.clone();
+            let token = take_token(&mut args);
+            match state.invoke(&args, &token, "mcp").await {
+                Ok(v) => (pretty(&v), false),
+                Err(e) => (e, true),
+            }
+        }
         "weapon_rhai" => {
             let mut args = args.clone();
             let token = take_token(&mut args);
@@ -615,8 +619,59 @@ mod tests {
             let (said, failed) = call_tool(&s, "weapon_invoke", &wrong).await;
             assert!(failed && said.contains(word), "{wrong}: {said}");
             let kept = crate::app::tests::last_refusal(&s, "invoke");
-            assert_eq!(kept, Invoke::asked(&wrong));
+            assert_eq!(kept, json!({}), "nothing of what cannot be read");
         }
+    }
+
+    #[tokio::test]
+    async fn a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one() {
+        use crate::app::tests::{answers, asked_of_a_recipe, keeps, with_a_recipe};
+        let s = with_a_recipe();
+        for (input, token, wanted) in asked_of_a_recipe() {
+            let mut asked = input.clone();
+            asked["token"] = token.into();
+            let (said, failed) = call_tool(&s, "weapon_invoke", &asked).await;
+            let told = match failed {
+                false => Ok(serde_json::from_str(&said).unwrap()),
+                true => Err(said),
+            };
+            answers(&s, &input, wanted, told);
+        }
+        assert!(!keeps(&s, "\"token\""));
+    }
+
+    #[tokio::test]
+    async fn an_operation_needs_its_modes_and_logs_only_what_it_read() {
+        use crate::app::tests::{a_scan, keeps, last_refusal, looks, with_a_secret};
+        for s in [looks(false, true), looks(true, false)] {
+            for (name, input) in with_a_secret() {
+                let (_, failed) = call_tool(&s, &format!("weapon_{name}"), &input).await;
+                assert!(failed, "{name}");
+            }
+            assert!(!keeps(&s, "s3cret"));
+            let (said, _) = call_tool(&s, "weapon_scan", &a_scan()).await;
+            assert!(said.ends_with("mode is disabled"), "{said}");
+            assert_eq!(last_refusal(&s, "scan")["remote"], "masscan");
+            let (said, _) = call_tool(&s, "weapon_tools", &json!({ "remote": "masscan" })).await;
+            assert!(said.ends_with("mode is disabled"), "{said}");
+            assert_eq!(last_refusal(&s, "tools"), json!({ "remote": "masscan" }));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_scan_that_is_cancelled_while_it_is_planned_is_not_started() {
+        use crate::app::tests::{a_scan, nothing_started, plans, slow_scanner};
+        let (s, seen) = slow_scanner();
+        let mut client = Client::new(s.clone());
+        let params = json!({ "name": "weapon_scan", "arguments": a_scan() });
+        client
+            .send(json!({ "id": 1, "method": "tools/call", "params": params }))
+            .await;
+        plans(&seen).await;
+        client
+            .send(json!({ "method": "notifications/cancelled", "params": { "requestId": 1 } }))
+            .await;
+        nothing_started(&s, &seen).await;
     }
 
     #[tokio::test]

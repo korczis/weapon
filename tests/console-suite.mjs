@@ -399,14 +399,22 @@ async function modes(r, l) {
   page.on('request', (one) => { if (one.method() === 'POST') asked.push(new URL(one.url()).pathname.slice(1)); });
   const blind = await whole(undefined, { introspect: false });
   try {
-    // Without a look at anything a plan is still whole: what is left out comes with it.
     const w = await r.go(blind.server, '&view=operations');
     const entry = (name) => it('entry', name);
-    for (const name of ['tools', 'events', 'compare', 'engagement']) {
+    for (const name of ['tools', 'call', 'scan', 'jobs', 'records', 'stop', 'events', 'compare', 'engagement']) {
       await entry(name).locator('summary').first().click();
       assert.equal(await entry(name).locator('[data-shut]').textContent(), w.mode_off.replace('{mode}', 'introspect'));
       assert.equal(await entry(name).locator('form').count(), 0);
     }
+    await entry('library').locator('summary').first().click();
+    assert.equal(await entry('library').locator('form').count(), 1, 'what shows no neighbour is offered');
+    assert.deepEqual(asked, [], 'nothing is asked that would be refused');
+  } finally { blind.end(); }
+  const open = await whole();
+  try {
+    // What the engagement leaves out comes with the plan.
+    await r.go(open.server, '&view=operations');
+    const entry = (name) => it('entry', name);
     await entry('scan').locator('summary').first().click();
     await entry('scan').locator('[data-field=remote]').fill('masscan');
     await entry('scan').locator('[data-field=targets]').fill('192.0.2.0/28');
@@ -417,8 +425,7 @@ async function modes(r, l) {
     await entry('scan').locator('[data-act=plan]').click();
     await act('start').waitFor();
     for (const [name, text] of [['remote', 'masscan'], ['seconds', '60'], ['exclude', '192.0.2.250, 192.0.2.99']]) assert.equal(await entry('scan').locator(`[data-fact=${name}]`).textContent(), text);
-    assert.deepEqual(asked, ['scan'], 'nothing is asked that would be refused');
-  } finally { blind.end(); }
+  } finally { open.end(); }
   const still = await whole(undefined, { orchestrate: false });
   try {
     const w = await r.go(still.server);

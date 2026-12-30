@@ -64,7 +64,8 @@ pub fn document(version: &str) -> Value {
             },
             "/invoke": {
                 "post": {
-                    "summary": "Invoke a capability (orchestrate mode)",
+                    "summary": "Invoke a capability (orchestrate mode); a recipe takes plain words only, any other needs exec mode and the header x-weapon-token",
+                    "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
                     "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
                     "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
                 }
@@ -119,12 +120,19 @@ pub fn document(version: &str) -> Value {
         } });
     }
     for o in &OPERATIONS {
-        document["paths"][format!("/{}", o.name)] = json!({ "post": {
+        let modes = o.needs.modes();
+        let mut post = json!({
             "summary": o.about,
+            "description": format!("Needs {} mode.", modes.join(" and ")),
             "x-effect": o.effect,
+            "x-needs": o.needs,
             "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
-            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" }, "403": { "description": "introspect mode is off, for an operation that shows what there is" } }
-        } });
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
+        });
+        if modes.contains(&"introspect") {
+            post["responses"]["403"] = json!({ "description": "introspect mode is off" });
+        }
+        document["paths"][format!("/{}", o.name)]["post"] = post;
     }
     // What the door asks of every route: `door.rs` refuses all but a read without the token.
     let paths = document["paths"].as_object_mut().into_iter().flatten();
@@ -288,6 +296,9 @@ mod tests {
         for o in &OPERATIONS {
             let post = &doc["paths"][format!("/{}", o.name)]["post"];
             assert_eq!(post["summary"], o.about);
+            assert_eq!(post["x-needs"], json!(o.needs));
+            let looks = o.needs.modes().contains(&"introspect");
+            assert_eq!(post["responses"]["403"].is_object(), looks);
         }
     }
 }

@@ -895,7 +895,10 @@
     return input.plan ? { remote: input.remote, ...answer } : answer;
   }
   /** What the server would refuse whatever is asked, because a mode is off, is told and not offered. */
-  const shut = ({ needs }) => link.hello[needs] === false && note(say(words.mode_off, { mode: needs }), 'shut');
+  const shut = ({ needs }) => {
+    const off = needs.find((mode) => link.hello[mode] === false);
+    return off && note(say(words.mode_off, { mode: off }), 'shut');
+  };
 
   function scan(operation) {
     const place = make('div', { className: 'min-w-0' });
