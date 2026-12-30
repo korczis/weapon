@@ -186,11 +186,16 @@ async function scans(r, l, { scan, server }) {
   // Stop asks first. Accepted is not over: the job is told as running until it says that it ended.
   await act('stop').click();
   assert.equal(await it('ask').textContent(), w.stop_ask);
-  await act('stop-no').click();
+  // By the keyboard: the focus goes back to where the question came from, and after a yes to the job.
+  await page.keyboard.press('Enter');
+  assert.equal(await focused(page), 'stop');
   assert.ok(!scan.calls.includes(TOOLS.stop));
-  await act('stop').click();
-  await act('stop-yes').click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(page), 'stop-yes');
+  await page.keyboard.press('Enter');
   await said('stop', 'done', w.stopping);
+  assert.equal(await focused(page), 'h3');
   assert.ok(scan.calls.includes(TOOLS.stop));
   await ended(r, w.states.running);
   await said('follow', 'following');
@@ -198,6 +203,9 @@ async function scans(r, l, { scan, server }) {
   await said('follow', 'over', w.over);
   await ended(r, w.ends.cancelled);
   await ended(r, w.end_partial);
+  assert.equal(await page.locator('[data-said=stop]').textContent(), '', 'it is over: nothing runs until it says so');
+  // The connection was made anew on the way; the list is of the same scanner and says the end.
+  assert.equal(await it('jobs').locator('li').getAttribute('data-live'), 'false');
 }
 
 /** Jobs this page did not start, and every way to have found nothing. */
@@ -250,6 +258,24 @@ async function others(r, l, { scan, server }) {
     await choose(job, 'show');
     await ended(r, text);
   }
+  // Offline probes are made and not sent. The focus on a button that goes when a job ends is not lost.
+  const dry = scan.add({ offline: true }, [progress(50)]);
+  await choose(dry, 'follow');
+  await it('progress').locator('[data-fact=made]').waitFor();
+  assert.equal(await it('progress').locator('[data-fact=sent]').count(), 0);
+  await ended(r, w.states.running);
+  await act('unfollow').focus();
+  await page.keyboard.press('Enter');
+  await said('follow', 'left', w.left);
+  // What stood there is told as the last word, and nothing looks as if it went on.
+  assert.equal(await it('end').textContent(), w.last_known.replace('{state}', w.states.running));
+  assert.equal(await page.locator('progress').isVisible(), false);
+  assert.equal(await focused(page), 'h3');
+  await choose(dry, 'follow');
+  await act('stop').focus();
+  scan.end(dry);
+  await ended(r, w.end_offline);
+  assert.equal(await focused(page), 'h3');
   // One that is followed and that nobody lists any more.
   const gone = scan.add();
   await choose(gone, 'follow');
@@ -347,6 +373,12 @@ const focused = (page) => page.evaluate(() => {
 async function switched(r, l) {
   const { page, it, act, said } = r;
   const [one, two] = [await scanner(), await scanner()];
+  // Every stand-in numbers its jobs from one, and no two of this test shall have one id.
+  const add = (...what) => {
+    const job = two.add(...what);
+    job.view.id = job.view.id.replace('-0', '-2');
+    return job;
+  };
   const server = await weapon({ local: LOCAL, config: (dir) => {
     writeFileSync(join(dir, 'engagement.toml'), grant(VALID));
     const all = [['masscan', one.url], ['second', two.url], ['away', 'http://127.0.0.1:9/mcp']];
@@ -387,7 +419,7 @@ async function switched(r, l) {
     assert.ok(one.calls.includes(TOOLS.stop) && !two.calls.includes(TOOLS.stop));
 
     // The answer about one job says nothing beside another.
-    const other = two.add({}, [open('192.0.2.2', 80)]);
+    const other = add({}, [open('192.0.2.2', 80)]);
     await act('refresh').click();
     await it('job', other.view.id).locator('[data-act=follow]').click();
     stop.release();
@@ -408,6 +440,16 @@ async function switched(r, l) {
     await ended(r, w.end_found.replace('{n}', 1));
     assert.equal(await it('jobs').locator('li').getAttribute('data-job'), job.view.id);
 
+    // Where it does say, that is told: this one sent nothing.
+    const dry = add({ offline: true });
+    await turn('second');
+    await it('job', dry.view.id).locator('[data-act=follow]').click();
+    await said('follow', 'following');
+    await turn('masscan');
+    await it('job', job.view.id).waitFor();
+    two.end(dry);
+    await ended(r, w.end_offline);
+
     // The jobs of the scanner before are gone at once, and an answer that is late does not return.
     const list = await delay(page, 'jobs', (input) => input.remote === 'masscan');
     await act('refresh').click();
@@ -417,14 +459,15 @@ async function switched(r, l) {
     await it('job', other.view.id).waitFor();
     list.release();
     await page.waitForTimeout(300);
-    assert.equal(await it('jobs').locator('li').getAttribute('data-job'), other.view.id);
+    assert.equal(await it('job', job.view.id).count(), 0);
+    assert.equal(await it('job', other.view.id).count(), 1);
     await it('remote').selectOption('away');
     await said('jobs', 'error', 'away');
     assert.equal(await it('jobs').locator('li').count(), 0);
     assert.equal(await it('before').locator('option').count(), 1);
     // Records that cannot be read any more are no word about the job chosen since.
     await it('remote').selectOption('second');
-    const last = two.add();
+    const last = add();
     two.end(last);
     await act('refresh').click();
     await it('job', last.view.id).waitFor();
@@ -438,7 +481,7 @@ async function switched(r, l) {
     await said('follow', 'over');
 
     // The list is drawn anew when a job ends; the keyboard stays where it was.
-    const runs = two.add();
+    const runs = add();
     await act('refresh').click();
     await it('job', runs.view.id).locator('[data-act=follow]').focus();
     await page.keyboard.press('Enter');
@@ -446,7 +489,7 @@ async function switched(r, l) {
     two.end(runs);
     await said('follow', 'over');
     assert.equal(await page.evaluate(() => document.activeElement.closest('[data-job]')?.dataset.job), runs.view.id);
-    const again = two.add();
+    const again = add();
     await act('refresh').click();
     await it('job', again.view.id).locator('[data-act=follow]').click();
     await act('stop').click();
@@ -490,7 +533,7 @@ async function switched(r, l) {
     // What changes something is asked for twice, under its own name. Two presses of Enter change nothing.
     await it('tab', 'operations').click();
     const form = it('entry', 'stop').locator('form');
-    const mine = two.add();
+    const mine = add();
     await it('entry', 'stop').locator('summary').first().click();
     const calls = two.calls.filter((name) => name === TOOLS.stop).length;
     const stops = () => two.calls.filter((name) => name === TOOLS.stop).length - calls;
@@ -911,7 +954,24 @@ async function silence(r, l, { scan, server }) {
     return await it('watch').locator('[data-act=unfollow]:visible').count() === 0;
   }, 'the job is left alone');
   await said('follow', 'error', 'no job');
+  await ended(r, w.last_known.replace('{state}', w.states.running));
   scan.state.failing = 0;
+  // Left while the connection is lost: that holds, also when the server is back.
+  await it('act', 'refresh').click();
+  await it('job', job.view.id).locator('[data-act=follow]').click();
+  await said('follow', 'following');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await server.restart();
+  await said('follow', 'waiting');
+  await it('act', 'unfollow').click();
+  await said('follow', 'left', w.left);
+  const events = () => scan.calls.filter((name) => name === 'masscan_jobs_events').length;
+  const before = events();
+  await page.clock.resume();
+  await said('link', 'on');
+  await page.waitForTimeout(500);
+  await said('follow', 'left', w.left);
+  assert.equal(events(), before, 'nobody asks for its events');
   // A server that is gone: the page says so and tries again.
   server.end();
   await said('link', 'error');
@@ -924,6 +984,8 @@ async function strange(r, l, { scan, server }) {
   const { page, it, act, said } = r;
   let ws;
   let asked;
+  let lost = false;
+  let other = () => {};
   const odd = { type: 'object', required: ['x'], properties: { x: { type: 'string' }, y: { type: 'integer', description: 'A number' } } };
   const extra = [{ name: 'mystery', about: 'Nobody described it', effect: 'odd', input: odd }, { name: 'bare', about: 'It asks for nothing', effect: 'read', input: { type: 'object' } }];
   await page.routeWebSocket(/\/live$/, (route) => {
@@ -935,7 +997,9 @@ async function strange(r, l, { scan, server }) {
       if (frame.type === 'hello') {
         frame.operations.push(...extra);
         frame.scanners[0].places.progress.percent = null;
+        other(frame);
       }
+      if (lost && frame.type === 'followed') frame.lost = true;
       route.send(JSON.stringify(frame));
     });
   });
@@ -993,6 +1057,42 @@ async function strange(r, l, { scan, server }) {
   await said('follow', 'following');
   scan.end(two, 'musing');
   await ended(r, 'musing');
+
+  // The scanner began anew in the middle: what the events did not bring stands in the records.
+  const torn = scan.add({}, [open('192.0.2.1', 1)]);
+  await act('refresh').click();
+  await it('job', torn.view.id).locator('[data-act=follow]').click();
+  await found(r, 1);
+  lost = true;
+  const all = scan.calls.length;
+  scan.end(torn);
+  await ended(r, w.end_lost);
+  await found(r, 1);
+  assert.ok(scan.calls.slice(all).includes('masscan_jobs_results'), 'the records are read');
+  lost = false;
+
+  // The server came back with another configuration: what it allows now counts, for the job and the form.
+  const again = scan.add({}, [open('192.0.2.1', 1)]);
+  await act('refresh').click();
+  await it('job', again.view.id).locator('[data-act=follow]').click();
+  await act('stop').waitFor();
+  other = (frame) => Object.assign(frame.scanners[0], { start: 'no start today', stop: 'no stop today' });
+  await act('connect').click();
+  await it('stopping').locator('[data-why]', { hasText: 'no stop today' }).waitFor();
+  assert.equal(await act('stop').count(), 0);
+  await act('plan').click();
+  await it('answer').locator('[data-why]', { hasText: 'no start today' }).waitFor();
+  // And one that has this scanner no more says so.
+  other = (frame) => frame.scanners.splice(0, 1);
+  await act('connect').click();
+  await said('follow', 'error', w.scanner_gone);
+  await said('jobs', 'error', w.scanner_gone);
+  assert.equal(await it('remote').inputValue(), 'masscan');
+  other = () => {};
+  await act('connect').click();
+  await said('jobs', 'done');
+  assert.equal(await it('remote').locator('option').count(), 2);
+  scan.end(again);
 
   // Records that cannot be read, or that nobody waits for any more.
   const forgotten = () => {

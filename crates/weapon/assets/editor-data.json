@@ -152,6 +152,7 @@
     "read": "reads"
    },
    "end_found": "Records: {n}.",
+   "end_lost": "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.",
    "end_missed": "The scanner had already dropped {n} events, so the table was read from its records.",
    "end_nothing": "Nothing was found.",
    "end_offline": "It ran offline and sent nothing, so it found nothing.",
@@ -180,6 +181,7 @@
     "ip": "Address",
     "job": "Job",
     "line": "Line",
+    "made": "Probes made, none sent",
     "percent": "Percent",
     "port": "Port",
     "ports": "Ports",
@@ -254,6 +256,7 @@
     "targets": "Targets",
     "tool": "Tool"
    },
+   "last_known": "Last known: {state}.",
    "left": "No longer followed. The job goes on.",
    "lines": "One per line",
    "link": "Console",
@@ -290,6 +293,7 @@
    "scan": "Scan",
    "scan_about": "The plan says what would be sent, and to whom. A scan starts only from a plan of exactly these values.",
    "scanner": "Scanner",
+   "scanner_gone": "the configuration of this server has this scanner no more",
    "send": "Ask",
    "share": "What they share",
    "show": "Show",
@@ -385,6 +389,7 @@
     "read": "čte"
    },
    "end_found": "Záznamů: {n}.",
+   "end_lost": "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů.",
    "end_missed": "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů.",
    "end_nothing": "Nic se nenašlo.",
    "end_offline": "Běžel offline a nic neodeslal, takže nic nenašel.",
@@ -413,6 +418,7 @@
     "ip": "Adresa",
     "job": "Úloha",
     "line": "Řádek",
+    "made": "Vytvořeno sond, žádná neodeslána",
     "percent": "Procent",
     "port": "Port",
     "ports": "Porty",
@@ -487,6 +493,7 @@
     "targets": "Cíle",
     "tool": "Nástroj"
    },
+   "last_known": "Poslední známý stav: {state}.",
    "left": "Už se nesleduje. Úloha běží dál.",
    "lines": "Na každý řádek jedna hodnota",
    "link": "Konzole",
@@ -523,6 +530,7 @@
    "scan": "Sken",
    "scan_about": "Plán říká, co by se odeslalo a komu. Sken se spustí jen z plánu přesně těchto hodnot.",
    "scanner": "Skener",
+   "scanner_gone": "tento skener už server v konfiguraci nemá",
    "send": "Zeptat se",
    "share": "Co mají společné",
    "show": "Ukázat",

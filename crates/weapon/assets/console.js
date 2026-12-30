@@ -237,7 +237,7 @@
       }
       free();
     }
-    const run = (input) => ask(input, false, (answer) => out.replaceChildren(...show(answer)));
+    const run = (input, plan) => ask(input, false, (answer) => out.replaceChildren(...show(answer, plan)));
     /** The question stands on the harmless answer, so a second Enter does nothing. */
     function confirm(input) {
       clear();
@@ -253,13 +253,14 @@
     }
     function planned(input, plan) {
       out.replaceChildren(facts(plan));
-      if (closed) {
-        out.append(note(words.start_closed, 'closed'), note(closed, 'why'));
+      const why = closed?.();
+      if (why) {
+        out.append(note(words.start_closed, 'closed'), note(why, 'why'));
         return;
       }
       const start = button(words.start, 'start');
       // One press starts one scan, whatever a second one hits.
-      start.addEventListener('click', () => ask({ ...input, plan: false }, false, (answer) => out.replaceChildren(...show(answer))), { once: true });
+      start.addEventListener('click', () => run({ ...input, plan: false }, plan), { once: true });
       acts.append(start);
     }
     el.oninput = () => {
@@ -309,6 +310,11 @@
   const link = { live: null, tries: 0, timer: 0, hello: null };
   const state = status('link');
   const connect = button(words.reconnect, 'connect');
+  /**
+   * What the server says of a scanner now, and nothing when it has it no more. Everybody else keeps
+   * its name: every `hello` brings the scanners anew, and maybe others.
+   */
+  const scannerOf = (name) => link.hello.scanners.find((one) => one.name === name);
 
   function dial() {
     clearTimeout(link.timer);
@@ -334,7 +340,11 @@
       tell(state, 'on', say(words.connected, { version: frame.version }));
       agent.start();
       if (first) begin();
-      else watch.again();
+      else {
+        jobs.offer();
+        refresh();
+        watch.again();
+      }
     } else watch.hear(frame);
   }
 
@@ -494,8 +504,8 @@
 
   const watch = (() => {
     // A page of events waits in `news` for its cursor: what a dropped socket cut off comes again.
-    const now = { job: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, told: 0, turn: 0 };
-    const title = under(words.no_job);
+    const now = { job: '', remote: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, lost: false, told: 0, turn: 0, word: '', done: false, transmits: null };
+    const title = Object.assign(under(words.no_job), { tabIndex: -1 });
     const said = status('follow');
     const ended = note('', 'end');
     const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full', hidden: true });
@@ -522,17 +532,29 @@
       now.silent = setTimeout(dial, SILENCE);
     }
     function ask() {
+      if (!now.scanner) {
+        fail(words.scanner_gone);
+        return;
+      }
       now.news = [];
-      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.scanner.name, job: now.job, after: now.cursor });
+      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor });
       tell(said, 'following', words.following);
       wait();
     }
+    /** The buttons go. A reader who stood on one of them stands on the job. */
     function quiet() {
       clearTimeout(now.silent);
       clearTimeout(now.timer);
+      if (acts.contains(document.activeElement) || stopping.contains(document.activeElement)) title.focus();
       leave.hidden = true;
       stopping.replaceChildren();
       now.over = true;
+    }
+    /** Nobody listens any more: what was heard last is not what is. */
+    function deaf() {
+      quiet();
+      bar.hidden = true;
+      if (now.word) ended.textContent = say(words.last_known, { state: now.word });
     }
 
     /** Stop is asked twice: the job may be another client's. What the operator closed is told. */
@@ -544,7 +566,10 @@
       const stop = button(words.stop, 'stop');
       stop.onclick = () => {
         const [yes, no] = [button(words.stop_yes, 'stop-yes', 'btn btn-main'), button(words.stop_no, 'stop-no')];
-        no.onclick = offerStop;
+        no.onclick = () => {
+          offerStop();
+          stopping.querySelector('button').focus();
+        };
         yes.onclick = cancel;
         stopping.replaceChildren(note(words.stop_ask, 'ask'), row(yes, no));
         no.focus();
@@ -553,25 +578,26 @@
     }
     async function cancel() {
       const mine = now.turn;
+      title.focus();
       stopping.replaceChildren();
       tell(stopped, 'busy', words.asking);
       try {
         // Accepted is not over: the job stands as running until it says itself that it ended.
-        await operate('stop', { remote: now.scanner.name, job: now.job });
-        if (mine === now.turn) tell(stopped, 'done', words.stopping);
+        await operate('stop', { remote: now.remote, job: now.job });
+        if (mine === now.turn && !now.done) tell(stopped, 'done', words.stopping);
       } catch (e) {
-        if (mine !== now.turn) return;
+        if (mine !== now.turn || now.done) return;
         tell(stopped, 'error', e.message);
         if (!now.over) offerStop();
       }
     }
 
     /** The scanner comes with the job: the one chosen above may be another by now. */
-    function choose(scanner, job) {
+    function choose(remote, job) {
       if (!now.over && link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
       quiet();
-      Object.assign(now, { scanner, job, cursor: 0, id: 0, tries: 0, missed: 0, told: Date.now(), turn: now.turn + 1 });
-      title.textContent = say(words.job, { job, scanner: scanner.name });
+      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, id: 0, tries: 0, missed: 0, lost: false, told: Date.now(), turn: now.turn + 1, word: '', done: false });
+      title.textContent = say(words.job, { job, scanner: remote });
       records.clear();
       warning.hidden = true;
       [others, numbers].forEach((one) => one.replaceChildren());
@@ -579,11 +605,12 @@
       ended.textContent = '';
       tell(stopped, 'none', '');
       // The two compared jobs in the address are of the scanner in the address.
-      remember({ remote: scanner.name, job, ...(scanner !== jobs.scanner() && { before: '', after: '' }) });
+      remember({ remote, job, ...(remote !== jobs.pick.value && { before: '', after: '' }) });
       el.scrollIntoView({ block: 'nearest' });
     }
-    function follow(scanner, job) {
-      choose(scanner, job);
+    function follow(remote, job, transmits) {
+      choose(remote, job);
+      now.transmits = transmits;
       now.over = false;
       leave.hidden = false;
       offerStop();
@@ -596,7 +623,7 @@
       records.clear();
       tell(said, 'reading', words.reading);
       for (let offset = 0; offset !== null;) {
-        const page = await operate('records', { remote: now.scanner.name, job: now.job, offset });
+        const page = await operate('records', { remote: now.remote, job: now.job, offset });
         if (mine !== now.turn) return false;
         found(page.records);
         offset = page.next;
@@ -611,11 +638,12 @@
       else parts.push(found ? say(words.end_found, { n: number(found) }) : words.end_nothing);
       if (job.partial) parts.push(words.end_partial);
       if (now.missed) parts.push(say(words.end_missed, { n: number(now.missed) }));
+      if (now.lost) parts.push(words.end_lost);
       ended.textContent = parts.join(' ');
       tell(said, 'over', words.over);
     }
-    async function open(scanner, job, known) {
-      choose(scanner, job);
+    async function open(remote, job, known) {
+      choose(remote, job);
       const mine = now.turn;
       try {
         if (await whole()) sum(known);
@@ -634,10 +662,13 @@
         const data = all[all.length - 1];
         const word = at(data, now.scanner.places.state);
         const why = at(data, now.scanner.places.reason);
-        ended.textContent = (words.states[word] || word) + (why ? `: ${why}` : '');
+        now.word = (words.states[word] || word) + (why ? `: ${why}` : '');
+        ended.textContent = now.word;
       },
       progress(all) {
-        const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [name, at(all[all.length - 1], place)]));
+        // An offline scan counts its probes too, and sends none.
+        const called = (name) => (name === 'sent' && now.transmits === false ? 'made' : name);
+        const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [called(name), at(all[all.length - 1], place)]));
         bar.hidden = false;
         bar.value = seen.percent ?? 0;
         numbers.replaceChildren(facts(seen), note(words.two_counts, 'counts'));
@@ -647,7 +678,7 @@
     function commit(frame) {
       now.cursor = frame.cursor ?? now.cursor;
       const kinds = Object.entries(now.scanner.places.kinds);
-      const heard = Map.groupBy(now.news, (event) => event.name.slice(now.scanner.name.length + 1));
+      const heard = Map.groupBy(now.news, (event) => event.name.slice(now.remote.length + 1));
       now.news = [];
       for (const [kind, events] of heard) {
         const [known] = kinds.find(([, word]) => word === kind) || [];
@@ -667,9 +698,9 @@
       }
     }
     function fail(text) {
-      quiet();
+      deaf();
       tell(said, 'error', text);
-      jobs.read(now.scanner);
+      jobs.read(now.remote);
     }
     const HEARD = {
       event: (frame) => now.news.push(frame),
@@ -680,15 +711,13 @@
       async followed(frame) {
         commit(frame);
         quiet();
-        if (frame.stopped) {
-          tell(said, 'left', words.left);
-          return;
-        }
+        tell(stopped, 'none', '');
+        Object.assign(now, { done: true, lost: frame.lost });
         const mine = now.turn;
         try {
-          // What the scanner forgot before it was read still stands in its records.
-          if (now.missed && !await whole()) return;
-          const known = (await jobs.read(now.scanner)).find((one) => one.id === frame.job);
+          // What the scanner forgot, or numbered anew, before it was read still stands in its records.
+          if ((now.missed || now.lost) && !await whole()) return;
+          const known = (await jobs.read(now.remote)).find((one) => one.id === frame.job);
           if (mine === now.turn) sum({ ...known, state: frame.state, partial: frame.partial });
         } catch (e) {
           if (mine === now.turn) tell(said, 'error', e.message);
@@ -707,8 +736,11 @@
       },
       refused: (frame) => fail(frame.message),
     };
+    /** This holds at once, whether the server hears it or is gone. */
     leave.onclick = () => {
       if (link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+      deaf();
+      tell(said, 'left', words.left);
     };
     return {
       el,
@@ -716,7 +748,11 @@
       open,
       again() {
         clearTimeout(now.timer);
-        if (!now.over) ask();
+        const closed = now.scanner?.stop;
+        now.scanner = scannerOf(now.remote);
+        if (now.over) return;
+        if (now.scanner && now.scanner.stop !== closed) offerStop();
+        ask();
       },
       lost() {
         clearTimeout(now.silent);
@@ -742,13 +778,19 @@
     foreign.hidden = true;
     const readers = [];
     let turn = 0;
-    const scanner = () => link.hello.scanners.find((one) => one.name === pick.value);
+    /** The scanners there are; the chosen one stays, also when the server has it no more. */
+    function offer(first = pick.value) {
+      const names = link.hello.scanners.map(({ name }) => name);
+      if (pick.value && !names.includes(pick.value)) names.push(pick.value);
+      pick.replaceChildren(...names.map((name) => make('option', { value: name }, name)));
+      if (first) pick.value = first;
+    }
 
     /** A job stays with the scanner that listed it. */
     function entry(job, of) {
       const go = button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
       go.setAttribute('aria-label', `${go.textContent} ${job.id}`);
-      go.onclick = () => (job.open ? watch.follow(of, job.id) : watch.open(of, job.id, job));
+      go.onclick = () => (job.open ? watch.follow(of, job.id, job.transmits) : watch.open(of, job.id, job));
       const { id, state: word, open, created, ...rest } = job;
       return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
         make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
@@ -767,15 +809,16 @@
      * Gives the jobs of a scanner; none when they cannot be read, and then says why. Only the last
      * answer for the chosen scanner is shown.
      */
-    async function read(of = scanner()) {
-      if (of !== scanner()) return operate('jobs', { remote: of.name }).then((told) => told.jobs, () => []);
+    async function read(of = pick.value) {
+      if (of !== pick.value) return operate('jobs', { remote: of }).then((told) => told.jobs, () => []);
       turn += 1;
       const mine = turn;
       const free = hold(again);
       let told = { jobs: [] };
       let failed = '';
       try {
-        told = await operate('jobs', { remote: of.name });
+        if (!scannerOf(of)) throw new Error(words.scanner_gone);
+        told = await operate('jobs', { remote: of });
       } catch (e) {
         failed = e.message;
       }
@@ -791,13 +834,13 @@
     /** What the scanner before this one told goes at once. */
     function clear() {
       turn += 1;
-      draw([], scanner());
+      draw([], pick.value);
       tell(said, 'busy', words.asking);
     }
     again.onclick = () => read();
     const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
       make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, foreign, list);
-    return { el, pick, read, clear, readers, scanner, warning };
+    return { el, pick, offer, read, clear, readers, warning };
   })();
 
   /* ---- The views ---- */
@@ -822,21 +865,21 @@
     const place = make('div', { className: 'min-w-0' });
     /** A form belongs to one scanner, from the plan to the job it starts. */
     function draw() {
-      const scanner = jobs.scanner();
+      const remote = jobs.pick.value;
       place.replaceChildren(form({
-        schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: scanner.start,
+        schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: () => scannerOf(remote)?.start,
         async send(input) {
           // While a scan starts its form stays, so that the answer is read where it was asked for.
           const free = input.plan ? () => {} : hold(jobs.pick);
           try {
-            const answer = await operate(operation.name, { ...input, remote: scanner.name });
-            return input.plan ? { remote: scanner.name, ...answer } : answer;
+            const answer = await operate(operation.name, { ...input, remote });
+            return input.plan ? { remote, ...answer } : answer;
           } finally {
             free();
           }
         },
-        show(answer) {
-          watch.follow(scanner, answer.id);
+        show(answer, plan) {
+          watch.follow(remote, answer.id, plan.transmits);
           jobs.read();
           return [note(say(words.started, { job: answer.id }), 'started')];
         },
@@ -1017,8 +1060,7 @@
     await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
-    jobs.pick.replaceChildren(...scanners.map(({ name }) => make('option', { value: name }, name)));
-    if (scanners.some(({ name }) => name === asked.get('remote'))) jobs.pick.value = asked.get('remote');
+    jobs.offer(scannerOf(asked.get('remote'))?.name);
     root.append(make('datalist', { id: 'scanners' }, ...scanners.map(({ name }) => make('option', { value: name }))));
     chooser.hidden = !scanners.length;
     bodies.scan.append(heading(words.scan), ...(scanners.length ? scan(all.find((one) => one.name === 'scan')) : none()));
@@ -1026,13 +1068,13 @@
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
     const linked = asked.get('job');
-    const scanner = jobs.scanner();
+    const remote = jobs.pick.value;
     const listed = await refresh();
     // Whoever chose something else in the meantime keeps it.
-    if (!scanner || !linked || !key.value || scanner !== jobs.scanner() || linked !== asked.get('job')) return;
+    if (!remote || !linked || !key.value || remote !== jobs.pick.value || linked !== asked.get('job')) return;
     const known = listed.find((one) => one.id === linked);
-    if (known?.open) watch.follow(scanner, linked);
-    else watch.open(scanner, linked, known || { state: words.unlisted });
+    if (known?.open) watch.follow(remote, linked, known.transmits);
+    else watch.open(remote, linked, known || { state: words.unlisted });
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);

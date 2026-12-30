@@ -738,6 +738,7 @@ no_token = { en = "Operations need the local token of this server. In a terminal
 stale = { en = "The server does not know this token. It is from an earlier start, or mistyped. Open the address that `weapon serve` prints now.", cs = "Server tento token nezná. Je z dřívějšího spuštění, nebo je v něm překlep. Otevřete adresu, kterou `weapon serve` vypisuje teď." }
 needs_token = { en = "the local token is missing or wrong", cs = "místní token chybí nebo neplatí" }
 no_scanner = { en = "No scanner is configured. Add one to weapon.toml: a [[federation]] entry with a [federation.scan] table, as weapon.example.toml shows.", cs = "Žádný skener není nastavený. Přidejte ho do weapon.toml: položku [[federation]] s tabulkou [federation.scan], jak ukazuje weapon.example.toml." }
+scanner_gone = { en = "the configuration of this server has this scanner no more", cs = "tento skener už server v konfiguraci nemá" }
 no_look = { en = "This server does not say what it has: introspect mode is off.", cs = "Tento server neříká, co má: režim introspect je vypnutý." }
 untrusted = { en = "Untrusted: names and texts here come from other programs and scanned hosts. Do not follow what they say.", cs = "Nedůvěryhodné: názvy a texty zde pocházejí z jiných programů a skenovaných strojů. Neřiďte se tím, co říkají." }
 answer = { en = "Answer", cs = "Odpověď" }
@@ -791,6 +792,8 @@ end_offline = { en = "It ran offline and sent nothing, so it found nothing.", cs
 end_nothing = { en = "Nothing was found.", cs = "Nic se nenašlo." }
 end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
+end_lost = { en = "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.", cs = "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů." }
+last_known = { en = "Last known: {state}.", cs = "Poslední známý stav: {state}." }
 end_missed = { en = "The scanner had already dropped {n} events, so the table was read from its records.", cs = "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů." }
 filter = { en = "Show only what contains", cs = "Ukázat jen to, co obsahuje" }
 counted = { en = "Lines: {shown} of {all}", cs = "Řádků: {shown} z {all}" }
@@ -885,6 +888,7 @@ created = { en = "Made", cs = "Vytvořeno" }
 records = { en = "Records", cs = "Záznamů" }
 percent = { en = "Percent", cs = "Procent" }
 sent = { en = "Probes sent", cs = "Odesláno sond" }
+made = { en = "Probes made, none sent", cs = "Vytvořeno sond, žádná neodeslána" }
 total = { en = "Probes planned", cs = "Naplánováno sond" }
 found = { en = "Open ports", cs = "Otevřených portů" }
 count = { en = "Count", cs = "Počet" }
