@@ -85,14 +85,18 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
 in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
-granted and until when, or why there is nothing. With `introspect` off, `tools`, `jobs`, `records` and
-`engagement` are refused.
+granted and until when, or why there is nothing. With `introspect` off, everything
+that shows a neighbour or the engagement is refused, on every surface: `tools`, `jobs`, `records`,
+`events`, `compare`, `engagement`, a follow, `weapon react`, and a `call` of a tool that only reads. A plan
+shows what a scan would do and not what the neighbour did, so it needs only `orchestrate`, like the scan.
 
 ```bash
 weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
 ```
 
-With `--plan` the scanner only says what it would do. Without it the scan runs, in this order:
+With `--plan` the scanner only says what it would do. To its ranges, ports and rate weapon adds
+`seconds`, the longest the scan may take, and `exclude`, the addresses that the engagement and the
+request leave out. Without it the scan runs, in this order:
 
 1. The action is judged against the engagement: addresses, ports, rate, duration, end.
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
@@ -107,7 +111,11 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 5. The job, answered or found, is compared with the plan. A job of the list is read with `id` of
    `[federation.scan.events.jobs]` and with `job_plan` of the scanner. When a job differs, weapon asks
    the scanner to cancel it and reports what the scanner answered. It does not wait for the job to
-   end. More than one job with the key is an error that names them all.
+   end. More than one job with the key is an error that names them all: weapon asks the
+   scanner to cancel every one but the first, and says which goes on.
+
+The engagement's `rate` holds for one run. Two runs at the same time may send twice as much, and weapon
+does not add them up. Whether a scanner runs jobs side by side is its own setting.
 
 `"offline": true` in the action does everything except transmit.
 

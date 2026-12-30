@@ -510,17 +510,18 @@ mod tests {
     use crate::capability::Danger;
     use crate::guard::Verdict;
     use crate::reactor::{Limits, Reactor};
+    use crate::remote::Effect;
     use std::cell::RefCell;
     use std::rc::Rc;
 
     struct Pages(Vec<Value>, Vec<Value>);
 
     impl Caller for Pages {
-        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-            Ok(Danger::Low)
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
         }
         fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
-            assert_eq!(self.check(remote, tool), Ok(Danger::Low));
+            self.check(remote, tool)?;
             self.1.push(args["after"].clone());
             Ok(self.0.remove(0))
         }
@@ -660,8 +661,8 @@ mod tests {
     struct Log(Vec<&'static str>, u64, u64);
 
     impl Caller for Log {
-        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-            Ok(Danger::Low)
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
         }
         fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.check(remote, tool)?;
@@ -725,8 +726,8 @@ mod tests {
     }
 
     impl Caller for Replies {
-        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-            Ok(Danger::Low)
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
         }
         fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.check(remote, tool)?;
@@ -931,9 +932,12 @@ mod tests {
     }
 
     impl Caller for Scanner {
-        fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
+        fn check(&mut self, _: &str, tool: &str) -> Result<(Effect, Danger), String> {
             let reads = tool.starts_with("masscan_jobs_");
-            Ok(if reads { Danger::Low } else { Danger::Medium })
+            Ok(match reads {
+                true => (Effect::Read, Danger::Low),
+                false => (Effect::Change, Danger::Medium),
+            })
         }
         fn call(&mut self, _: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.calls += 1;

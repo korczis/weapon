@@ -103,10 +103,11 @@ impl Follows {
         let mut heard = jobs::Heard::after(asked.after.unwrap_or(0));
         let detail = json!({ "remote": remote, "job": job, "after": heard.cursor });
         state.may_orchestrate("follow", "live", detail.clone())?;
+        let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
+        state.cfg.may_look().map_err(refuse)?;
         let mut table = state.cfg.job_events(&remote)?.clone();
         state.cfg.job_records(&remote)?;
         table.wait_ms = table.wait_ms.min(LONGEST_WAIT);
-        let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
         if self.0.len() == MOST_PER_SOCKET {
             let why = format!("a socket follows at most {MOST_PER_SOCKET} jobs at a time");
             return Err(refuse(why));
@@ -387,7 +388,7 @@ mod tests {
         send(&mut c, follow(1, "short", 0)).await;
         assert!(hear(&mut c, 99, &mut whole, &mut at).await);
         assert_eq!(whole.len(), 9);
-        for cut in 1..13 {
+        for cut in 1..=13 {
             let (mut kept, mut at) = (Vec::new(), 0);
             let mut c = client(&host).await;
             send(&mut c, follow(1, "short", 0)).await;
@@ -457,6 +458,18 @@ mod tests {
             (&json!(why), &json!(why))
         );
         assert_eq!(ask(&mut c, follow(1, "short", 0)).await["message"], why);
+        log(&root, "\"asked\":\"follow\"", 1).await;
+        std::fs::remove_dir_all(root).unwrap();
+
+        let blind = |cfg: &mut Config| {
+            cfg.modes.introspect = false;
+            cfg.federation = vec![entry.clone()];
+        };
+        let (host, root) = server("blind-follow", blind).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let said = ask(&mut c, follow(1, "short", 0)).await;
+        assert_eq!(said["message"], "introspect mode is disabled");
         log(&root, "\"asked\":\"follow\"", 1).await;
         std::fs::remove_dir_all(root).unwrap();
 
