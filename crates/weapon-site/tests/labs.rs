@@ -10,7 +10,7 @@ use weapon_core::capability::Danger;
 use weapon_core::egress::{authorize, Denied, Ipv4Range, Request, ScopeToken};
 use weapon_core::guard::{Guard, Verdict};
 use weapon_core::reactor::{Event, Limits, Reactor};
-use weapon_core::remote::Caller;
+use weapon_core::remote::{Caller, Effect};
 use weapon_core::{plugin, Config, Registry};
 
 const VECTORS: &str = include_str!("../../../tests/lab-vectors.json");
@@ -116,7 +116,7 @@ fn a_burst_meets_the_guard() {
 
 struct Nobody;
 impl Caller for Nobody {
-    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
+    fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
         Err("no server".into())
     }
     fn call(&mut self, _: &str, _: &str, _: &Value) -> Result<Value, String> {

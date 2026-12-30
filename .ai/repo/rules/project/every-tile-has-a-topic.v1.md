@@ -41,3 +41,15 @@ just site
 just site-e2e
 cargo test --workspace
 ```
+
+```json
+{
+  "gates": ["site", "site-browser", "coverage"],
+  "tests": [
+    "crates/weapon-site/tests/topics.rs::a_tile_without_a_topic_and_a_topic_without_a_tile_are_refused",
+    "crates/weapon-site/tests/topics.rs::every_file_the_site_names_is_in_the_repository",
+    "crates/weapon-site/tests/labs.rs",
+    "tests/site-suite.mjs"
+  ]
+}
+```

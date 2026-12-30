@@ -67,11 +67,11 @@
     { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "duplicate", "rate_limited"] }
   ],
   "audit": [
-    { "in": "invoke", "out": ["invoke"] },
-    { "in": "unknown", "out": ["invoke"] },
-    { "in": "script", "out": ["rhai.invoke"] },
-    { "in": "exec_ok", "out": ["exec"] },
-    { "in": "exec_bad", "out": ["refused"] },
+    { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }]] },
+    { "in": "unknown", "out": [["invoke", { "args": [], "id": "no-such-id" }]] },
+    { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }]] },
+    { "in": "exec_ok", "out": [["exec", { "command": "uname" }]] },
+    { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },
     { "in": "list", "out": [] }
   ],
   "detect": ["weapon", "node", "python3", "sh"],

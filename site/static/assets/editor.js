@@ -27,7 +27,7 @@
     const connect = button('connect', PLAIN);
     const pick = make('select', { className: FIELD, data: { pick: '' } });
     const name = make('input', { className: FIELD, value: UNNAMED, spellcheck: false, autocomplete: 'off', data: { name: '' } });
-    const address = make('input', { className: FIELD, value: url || 'ws://127.0.0.1:8787/live', spellcheck: false, data: { address: '' } });
+    const address = make('input', { className: FIELD, value: url || `${words.server.replace('http', 'ws')}/live`, spellcheck: false, data: { address: '' } });
     const local = make('input', { className: FIELD, type: 'password', autocomplete: 'off', value: key, data: { local: '' } });
     const token = make('input', { className: FIELD, type: 'password', autocomplete: 'off', data: { token: '' } });
     const state = make('p', { className: 'text-sm', data: { state: 'off' } });

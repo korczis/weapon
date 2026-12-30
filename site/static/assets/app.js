@@ -88,7 +88,7 @@
     },
   });
 
-  const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const { matches } = window.weaponShared;
 
   /** Tab goes round inside a part that covers the page, and never to what lies behind it. */
   function stay(box, event) {
@@ -145,12 +145,9 @@
       this.load();
     },
     get hits() {
-      const words = plain(this.query).split(/\s+/);
       // The last part of the address is English in both languages, and so are many terms people type.
-      const text = (r) => plain([r.name, r.kind, r.about, r.url.split('/').filter(Boolean).at(-1)].join(' '));
-      return this.rows
-        .filter((r) => words.every((w) => text(r).includes(w)))
-        .slice(0, 12);
+      const text = (r) => [r.name, r.kind, r.about, r.url.split('/').filter(Boolean).at(-1)].join(' ');
+      return this.rows.filter((r) => matches(this.query, text(r))).slice(0, 12);
     },
     move(by) {
       this.at = (this.at + by + this.hits.length) % (this.hits.length || 1);
@@ -200,7 +197,7 @@
     },
     shows(row) {
       return (!this.kind || row.dataset.kindId === this.kind)
-        && plain(this.q).split(/\s+/).every((w) => plain(row.dataset.text).includes(w));
+        && matches(this.q, row.dataset.text);
     },
     get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
     pick(id) {
@@ -215,6 +212,7 @@
   const table = () => ({
     q: '',
     kinds: [],
+    state: '',
     sort: '',
     down: false,
     page: 1,
@@ -223,6 +221,7 @@
       const state = new URLSearchParams(location.search);
       this.q = state.get('q') || '';
       this.kinds = state.getAll('kind');
+      this.state = state.get('state') || '';
       this.down = state.has('down');
       this.page = Math.max(1, Math.trunc(state.get('page')) || 1);
       this.rows = [...this.$refs.rows.children];
@@ -230,6 +229,7 @@
       this.sort = Object.hasOwn(this.rows[0].dataset, sort) ? sort : ''; // an address can say anything
       this.$watch('q', () => this.first());
       this.$watch('kinds', () => this.first());
+      this.$watch('state', () => this.first());
       this.$watch('page', () => this.show());
       this.show();
     },
@@ -241,7 +241,7 @@
       this.show();
     },
     clear() {
-      this.q = '';
+      this.q = this.state = '';
       this.kinds = [];
     },
     by(column) {
@@ -257,9 +257,9 @@
       return { none: '↕', ascending: '↑', descending: '↓' }[this.sorted(column)];
     },
     show() {
-      const words = plain(this.q).split(/\s+/);
       const rows = this.rows.filter((r) => (!this.kinds.length || this.kinds.includes(r.dataset.kindId))
-        && words.every((w) => plain(r.dataset.text).includes(w)));
+        && (!this.state || r.dataset.state === this.state)
+        && matches(this.q, r.dataset.text));
       const key = (r) => (this.sort === 'danger' ? String(RISK.indexOf(r.dataset.danger)) : r.dataset[this.sort]);
       if (this.sort) rows.sort((a, b) => key(a).localeCompare(key(b), root.lang) * (this.down ? -1 : 1));
       this.found = rows.length;
@@ -268,6 +268,7 @@
       const state = new URLSearchParams();
       if (this.q) state.set('q', this.q);
       this.kinds.forEach((k) => state.append('kind', k));
+      if (this.state) state.set('state', this.state);
       if (this.sort) state.set('sort', this.sort);
       if (this.down) state.set('down', '');
       if (this.page > 1) state.set('page', this.page);
@@ -275,6 +276,37 @@
     },
   });
 
+  // The rows of one suite. All stay in the page, so an address with a test in it finds its row: the
+  // filter in the address gives way to that.
+  const suite = () => ({
+    q: '',
+    state: '',
+    init() {
+      const state = new URLSearchParams(location.search);
+      this.q = state.get('q') || '';
+      this.state = state.get('state') || '';
+      const reach = () => {
+        const row = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (row && !this.shows(row)) this.q = this.state = '';
+        this.$nextTick(() => row?.scrollIntoView());
+      };
+      addEventListener('hashchange', reach);
+      this.$watch('q', () => this.keep());
+      this.$watch('state', () => this.keep());
+      if (location.hash) reach();
+    },
+    shows(row) {
+      return (!this.state || row.dataset.state === this.state)
+        && matches(this.q, row.dataset.text);
+    },
+    get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
+    keep() {
+      const state = new URLSearchParams();
+      if (this.q) state.set('q', this.q);
+      if (this.state) state.set('state', this.state);
+      history.replaceState(null, '', location.pathname + (state.size ? '?' + state : '') + location.hash);
+    },
+  });
 
   // Every figure of the page, drawn on demand: a print needs those the reader never reached.
   const figures = [];
@@ -464,7 +496,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, code, search, gate, registry, table, graph, paper })
+    Object.entries({ theme, language, code, search, gate, registry, table, suite, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

@@ -13,14 +13,18 @@
 (function () {
   'use strict';
 
-  const { make, field, connection, given, load, theme, own } = window.weaponLive;
+  const { field, connection, given, load, theme, own } = window.weaponLive;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
   const MOST = 100000; // records the page keeps
   const DRAWN = 80; // cards a graph can hold and still be read
   const TRIES = 8; // to follow a job again after an error
-  const SILENCE = 30000; // a follow tells its cursor after every page; without a word the link is dead
+  /**
+   * A follow tells its cursor after every page; without a word for this long the link is dead. The
+   * server says how long its scanner may take for a page.
+   */
+  const silence = (scanner) => scanner.silence_ms;
   const NEWS = 5000; // how often a screen reader hears how many records there are
   const VIEWS = ['scan', 'compare', 'operations'];
   const HEAD = 'px-3 py-2 text-left font-semibold text-heading';
@@ -32,13 +36,23 @@
   let numbered = 0;
   const fresh = () => `f${numbered += 1}`;
 
+  /**
+   * What draws nothing itself but changes how the text around it is drawn (a turn of the direction,
+   * a control character, a mark without width) stands as its number. A line break stays.
+   */
+  const shown = (text) => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (one) => ('\n\r\t'.includes(one) ? one : `\\u{${one.codePointAt(0).toString(16).toUpperCase()}}`));
+  // Text enters the page through these two and nowhere else.
+  const drawn = (children) => children.map((one) => (typeof one === 'string' ? shown(one) : one));
+  const make = (tag, props, ...children) => window.weaponLive.make(tag, props, ...drawn(children));
+  const write = (el, ...children) => el.replaceChildren(...drawn(children));
+
   /** The value at a JSON pointer; a place the configuration does not name has none. */
   const at = (value, pointer) => (pointer ? pointer.split('/').slice(1).reduce((v, key) => v?.[key], value) : undefined);
 
   function plain(value) {
     if (typeof value === 'boolean') return value ? words.yes : words.no;
     if (Array.isArray(value)) return value.map(plain).join(', ');
-    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return shown(typeof value === 'object' ? JSON.stringify(value) : String(value));
   }
 
   /** Whether somebody wrote this: a value in it is more than numbers, addresses and ports. */
@@ -83,10 +97,16 @@
     el.setAttribute('role', 'status');
     return el;
   }
-  function tell(el, kind, text) {
+  /** What the server says it says in English, on a Czech page too. */
+  const quoted = (text) => make('span', { lang: 'en' }, text);
+  const refusal = (message) => Object.assign(new Error(message), { server: true });
+  /** `what` is a text of the page or an error; one the server told stands as the server's own words. */
+  function tell(el, kind, what, { bad = kind === 'error', more = '' } = {}) {
     el.dataset.kind = kind;
-    el.className = `text-sm [overflow-wrap:anywhere] ${kind === 'error' ? 'font-semibold text-fg-danger-strong' : 'text-body'}`;
-    el.textContent = kind === 'error' ? `${words.failed}: ${text}` : text;
+    el.className = `text-sm [overflow-wrap:anywhere] ${bad ? 'font-semibold text-fg-danger-strong' : 'text-body'}`;
+    const { message = what, server } = what;
+    if (kind !== 'error') write(el, message);
+    else write(el, `${server ? words.refused : words.failed}: `, server ? quoted(message) : message, more);
   }
   /** No second press while the first is answered. The focus stays where the reader had it. */
   function hold(el, within = el) {
@@ -99,9 +119,9 @@
   }
   /** Name and value, side by side. What nobody told is left out. */
   const facts = (value) => make('dl', { className: 'grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm' },
-    ...Object.entries(value).filter(([, one]) => one !== null && one !== undefined && one !== '').flatMap(([name, one]) => [
+    ...Object.entries(value).filter(([, one]) => one !== null && one !== undefined && one.length !== 0).flatMap(([name, one]) => [
       make('dt', {}, words.facts[name] || name),
-      make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, TIMES.includes(name) ? when(one) : plain(one)),
+      make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, TIMES.includes(name) ? when(one) : name === 'why' ? quoted(one) : plain(one)),
     ]));
   function code(value, label = words.answer) {
     const el = make('pre', { className: PRE, tabIndex: 0 }, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
@@ -127,9 +147,13 @@
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 2, value: (value || []).join('\n') });
       return [el, () => el.value.split(/\s+/).filter(Boolean)];
     },
-    number(schema, value) {
+    number(schema, value, name) {
       const el = make('input', { type: 'number', className: 'control', value: value ?? '', step: schema.type === 'integer' ? 1 : 'any' });
-      return [el, () => (el.value === '' ? '' : Number(el.value))];
+      return [el, () => {
+        // The browser gives no value for `1e`, as for nothing at all.
+        if (el.validity.badInput) throw new Error(say(words.not_number, { name }));
+        return el.value === '' ? '' : Number(el.value);
+      }];
     },
     string(schema, value) {
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
@@ -140,8 +164,8 @@
       return [el, () => {
         try {
           return el.value && JSON.parse(el.value);
-        } catch (e) {
-          throw new Error(`${name}: ${e.message}`);
+        } catch {
+          throw new Error(say(words.not_json, { name }));
         }
       }];
     },
@@ -171,7 +195,8 @@
     }
     const id = fresh();
     const kind = kindOf(schema);
-    const [el, read] = CONTROLS[kind](schema, value ?? schema.default, name);
+    const called = word('labels', op, name) || name;
+    const [el, read] = CONTROLS[kind](schema, value ?? schema.default, called);
     const about = word('fields', op, name) || schema.description || '';
     if (op && name === 'remote') el.setAttribute('list', 'scanners');
     Object.assign(el, { id, required });
@@ -184,7 +209,7 @@
       read: () => {
         const now = read();
         const none = now === undefined || now === '' || (kind === 'lines' && !now.length);
-        if (none && required) throw new Error(say(words.missing, { name: label.textContent.replace(' *', '') }));
+        if (none && required) throw new Error(say(words.missing, { name: called }));
         return none ? undefined : now;
       },
     };
@@ -204,10 +229,13 @@
   /**
    * A form that sends what it reads and shows the answer. Where `emits` is set the first button
    * only plans: the second exists for a plan of exactly these values, and any edit takes it away.
+   * What does more than read and has no plan is asked for twice.
    */
-  function form({ schema, value, op, send, show, emits, without = [], closed }) {
+  function form({ schema, value, op, name = op, effect, send, show, emits, without = [], closed }) {
     const part = fields(schema, value, op, emits ? [...without, 'plan'] : without);
-    const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : words.send);
+    const sure = !emits && effect !== 'read';
+    const act = words.acts[name] || say(words.run, { name });
+    const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : sure ? act : words.send);
     const said = status('answer');
     const out = make('div', { className: 'grid min-w-0 gap-3', data: { answer: '' } });
     const acts = row(go);
@@ -230,23 +258,38 @@
         tell(said, late ? 'changed' : 'done', late ? words.changed : words[plans ? 'planned' : 'answered']);
         if (!late) then(answer);
       } catch (e) {
-        tell(said, 'error', e.message);
+        tell(said, 'error', e);
       }
       free();
     }
+    const run = (input, plan) => ask(input, false, (answer) => out.replaceChildren(...show(answer, plan)));
+    /** The question stands on the harmless answer, so a second Enter does nothing. */
+    function confirm(input) {
+      clear();
+      tell(said, 'none', '');
+      const [yes, no] = [button(say(words.sure_yes, { act }), 'sure', 'btn btn-main'), button(words.sure_no, 'unsure')];
+      yes.addEventListener('click', () => run(input), { once: true });
+      no.onclick = () => {
+        clear();
+        go.focus();
+      };
+      acts.replaceChildren(note(words.sure, 'sure'), yes, no);
+      no.focus();
+    }
     function planned(input, plan) {
       out.replaceChildren(facts(plan));
-      if (closed) {
-        out.append(note(words.start_closed, 'closed'), note(closed, 'why'));
+      const why = closed?.();
+      if (why) {
+        out.append(note(words.start_closed, 'closed'), note(quoted(why), 'why'));
         return;
       }
       const start = button(words.start, 'start');
       // One press starts one scan, whatever a second one hits.
-      start.addEventListener('click', () => ask({ ...input, plan: false }, false, (answer) => out.replaceChildren(...show(answer))), { once: true });
+      start.addEventListener('click', () => run({ ...input, plan: false }, plan), { once: true });
       acts.append(start);
     }
     el.oninput = () => {
-      if (!emits) return;
+      if (!emits && !sure) return;
       clear();
       tell(said, 'changed', '');
     };
@@ -255,10 +298,10 @@
       try {
         const input = part.read();
         if (emits) ask({ ...input, plan: true }, true, (plan) => planned(input, plan));
-        else ask(input, false, (answer) => out.replaceChildren(...show(answer)));
+        else (sure ? confirm : run)(input);
       } catch (e) {
         clear();
-        tell(said, 'error', e.message);
+        tell(said, 'error', e);
       }
     };
     return el;
@@ -285,13 +328,18 @@
     }
     tell(token, 'good', '');
     const told = await answer.json();
-    if (!answer.ok) throw new Error(told.error);
+    if (!answer.ok) throw refusal(told.error);
     return told;
   }
 
   const link = { live: null, tries: 0, timer: 0, hello: null };
   const state = status('link');
   const connect = button(words.reconnect, 'connect');
+  /**
+   * What the server says of a scanner now, and nothing when it has it no more. Everybody else keeps
+   * its name: every `hello` brings the scanners anew, and maybe others.
+   */
+  const scannerOf = (name) => link.hello.scanners.find((one) => one.name === name);
 
   function dial() {
     clearTimeout(link.timer);
@@ -317,7 +365,11 @@
       tell(state, 'on', say(words.connected, { version: frame.version }));
       agent.start();
       if (first) begin();
-      else watch.again();
+      else {
+        jobs.offer();
+        refresh();
+        watch.again();
+      }
     } else watch.hear(frame);
   }
 
@@ -407,7 +459,7 @@
       due = false;
       const first = Math.max(0, Math.floor(box.scrollTop / ROW) - 5);
       const last = Math.min(shown.length, first + 20);
-      head.replaceChildren(...columns.map((column) => make('th', { className: HEAD, scope: 'col' }, words.columns[column] || column)));
+      head.replaceChildren(...columns.map((column) => make('th', { className: HEAD, scope: 'col' }, words.facts[column] || column)));
       body.replaceChildren(space(first), ...shown.slice(first, last).map((one, i) => line(one, first + i)), space(shown.length - last));
       grid.setAttribute('aria-rowcount', shown.length + 1);
       if (chosen >= first && chosen < last) grid.setAttribute('aria-activedescendant', `${name}-${chosen}`);
@@ -415,7 +467,7 @@
       // What a narrow screen cuts off is named, and a shade stands where the line goes on.
       const cut = [...head.children].filter((th) => th.offsetLeft + th.offsetWidth > box.clientWidth + 1).map((th) => th.textContent);
       beside.hidden = !cut.length;
-      beside.textContent = say(words.beside, { names: cut.join(', ') });
+      write(beside, say(words.beside, { names: cut.join(', ') }));
       edge.toggleAttribute('data-more', box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
       count.textContent = say(dropped ? words.dropped : words.counted, { shown: number(shown.length), all: number(all.length + dropped), kept: number(MOST) });
     }
@@ -423,7 +475,7 @@
       if (!due) requestAnimationFrame(draw);
       due = true;
     };
-    const wanted = (one) => Object.values(one).map((value) => plain(value ?? '')).join(' ').toLowerCase().includes(filter.value.toLowerCase());
+    const wanted = (one) => window.weaponShared.matches(filter.value, Object.values(one).map((value) => plain(value ?? '')).join(' '));
 
     function pick(i) {
       chosen = Math.max(0, Math.min(i, shown.length - 1));
@@ -477,8 +529,8 @@
 
   const watch = (() => {
     // A page of events waits in `news` for its cursor: what a dropped socket cut off comes again.
-    const now = { job: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, told: 0, turn: 0 };
-    const title = under(words.no_job);
+    const now = { job: '', remote: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, lost: false, told: 0, turn: 0, word: '', done: false, transmits: null };
+    const title = Object.assign(under(words.no_job), { tabIndex: -1 });
     const said = status('follow');
     const ended = note('', 'end');
     const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full', hidden: true });
@@ -502,32 +554,47 @@
 
     function wait() {
       clearTimeout(now.silent);
-      now.silent = setTimeout(dial, SILENCE);
+      now.silent = setTimeout(dial, silence(now.scanner));
     }
     function ask() {
+      if (!now.scanner) {
+        fail(words.scanner_gone);
+        return;
+      }
       now.news = [];
-      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.scanner.name, job: now.job, after: now.cursor });
+      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.remote, job: now.job, after: now.cursor });
       tell(said, 'following', words.following);
       wait();
     }
+    /** The buttons go. A reader who stood on one of them stands on the job. */
     function quiet() {
       clearTimeout(now.silent);
       clearTimeout(now.timer);
+      if (acts.contains(document.activeElement) || stopping.contains(document.activeElement)) title.focus();
       leave.hidden = true;
       stopping.replaceChildren();
       now.over = true;
+    }
+    /** Nobody listens any more: what was heard last is not what is. */
+    function deaf() {
+      quiet();
+      bar.hidden = true;
+      if (now.word) write(ended, say(words.last_known, { state: now.word }));
     }
 
     /** Stop is asked twice: the job may be another client's. What the operator closed is told. */
     function offerStop() {
       if (now.scanner.stop) {
-        stopping.replaceChildren(note(words.stop_closed, 'closed'), note(now.scanner.stop, 'why'));
+        stopping.replaceChildren(note(words.stop_closed, 'closed'), note(quoted(now.scanner.stop), 'why'));
         return;
       }
       const stop = button(words.stop, 'stop');
       stop.onclick = () => {
         const [yes, no] = [button(words.stop_yes, 'stop-yes', 'btn btn-main'), button(words.stop_no, 'stop-no')];
-        no.onclick = offerStop;
+        no.onclick = () => {
+          offerStop();
+          stopping.querySelector('button').focus();
+        };
         yes.onclick = cancel;
         stopping.replaceChildren(note(words.stop_ask, 'ask'), row(yes, no));
         no.focus();
@@ -535,34 +602,40 @@
       stopping.replaceChildren(row(stop));
     }
     async function cancel() {
+      const mine = now.turn;
+      title.focus();
       stopping.replaceChildren();
       tell(stopped, 'busy', words.asking);
       try {
         // Accepted is not over: the job stands as running until it says itself that it ended.
-        await operate('stop', { remote: now.scanner.name, job: now.job });
-        tell(stopped, 'done', words.stopping);
+        await operate('stop', { remote: now.remote, job: now.job });
+        if (mine === now.turn && !now.done) tell(stopped, 'done', words.stopping);
       } catch (e) {
-        tell(stopped, 'error', e.message);
+        if (mine !== now.turn || now.done) return;
+        tell(stopped, 'error', e);
         if (!now.over) offerStop();
       }
     }
 
-    function choose(scanner, job) {
+    /** The scanner comes with the job: the one chosen above may be another by now. */
+    function choose(remote, job) {
       if (!now.over && link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
       quiet();
-      Object.assign(now, { scanner, job, cursor: 0, id: 0, tries: 0, missed: 0, told: Date.now(), turn: now.turn + 1 });
-      title.textContent = say(words.job, { job });
+      Object.assign(now, { remote, scanner: scannerOf(remote), job, cursor: 0, id: 0, tries: 0, missed: 0, lost: false, told: Date.now(), turn: now.turn + 1, word: '', done: false });
+      write(title, say(words.job, { job, scanner: remote }));
       records.clear();
       warning.hidden = true;
       [others, numbers].forEach((one) => one.replaceChildren());
       bar.hidden = true;
       ended.textContent = '';
       tell(stopped, 'none', '');
-      remember({ remote: scanner.name, job });
+      // The two compared jobs in the address are of the scanner in the address.
+      remember({ remote, job, ...(remote !== jobs.pick.value && { before: '', after: '' }) });
       el.scrollIntoView({ block: 'nearest' });
     }
-    function follow(scanner, job) {
-      choose(scanner, job);
+    function follow(remote, job, transmits) {
+      choose(remote, job);
+      now.transmits = transmits;
       now.over = false;
       leave.hidden = false;
       offerStop();
@@ -575,7 +648,7 @@
       records.clear();
       tell(said, 'reading', words.reading);
       for (let offset = 0; offset !== null;) {
-        const page = await operate('records', { remote: now.scanner.name, job: now.job, offset });
+        const page = await operate('records', { remote: now.remote, job: now.job, offset });
         if (mine !== now.turn) return false;
         found(page.records);
         offset = page.next;
@@ -590,15 +663,17 @@
       else parts.push(found ? say(words.end_found, { n: number(found) }) : words.end_nothing);
       if (job.partial) parts.push(words.end_partial);
       if (now.missed) parts.push(say(words.end_missed, { n: number(now.missed) }));
-      ended.textContent = parts.join(' ');
+      if (now.lost) parts.push(words.end_lost);
+      write(ended, parts.join(' '));
       tell(said, 'over', words.over);
     }
-    async function open(scanner, job, known) {
-      choose(scanner, job);
+    async function open(remote, job, known) {
+      choose(remote, job);
+      const mine = now.turn;
       try {
         if (await whole()) sum(known);
       } catch (e) {
-        tell(said, 'error', e.message);
+        if (mine === now.turn) tell(said, 'error', e);
       }
     }
 
@@ -612,10 +687,13 @@
         const data = all[all.length - 1];
         const word = at(data, now.scanner.places.state);
         const why = at(data, now.scanner.places.reason);
-        ended.textContent = (words.states[word] || word) + (why ? `: ${why}` : '');
+        now.word = (words.states[word] || word) + (why ? `: ${why}` : '');
+        write(ended, now.word);
       },
       progress(all) {
-        const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [name, at(all[all.length - 1], place)]));
+        // An offline scan counts its probes too, and sends none.
+        const called = (name) => (name === 'sent' && now.transmits === false ? 'made' : name);
+        const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [called(name), at(all[all.length - 1], place)]));
         bar.hidden = false;
         bar.value = seen.percent ?? 0;
         numbers.replaceChildren(facts(seen), note(words.two_counts, 'counts'));
@@ -625,7 +703,7 @@
     function commit(frame) {
       now.cursor = frame.cursor ?? now.cursor;
       const kinds = Object.entries(now.scanner.places.kinds);
-      const heard = Map.groupBy(now.news, (event) => event.name.slice(now.scanner.name.length + 1));
+      const heard = Map.groupBy(now.news, (event) => event.name.slice(now.remote.length + 1));
       now.news = [];
       for (const [kind, events] of heard) {
         const [known] = kinds.find(([, word]) => word === kind) || [];
@@ -644,10 +722,10 @@
         tell(said, 'following', say(words.so_far, { n: number(records.size()) }));
       }
     }
-    function fail(text) {
-      quiet();
-      tell(said, 'error', text);
-      jobs.read();
+    function fail(why) {
+      deaf();
+      tell(said, 'error', why);
+      jobs.read(now.remote);
     }
     const HEARD = {
       event: (frame) => now.news.push(frame),
@@ -658,35 +736,36 @@
       async followed(frame) {
         commit(frame);
         quiet();
-        if (frame.stopped) {
-          tell(said, 'left', words.left);
-          return;
-        }
+        tell(stopped, 'none', '');
+        Object.assign(now, { done: true, lost: frame.lost });
         const mine = now.turn;
         try {
-          // What the scanner forgot before it was read still stands in its records.
-          if (now.missed && !await whole()) return;
-          const known = (await jobs.read()).find((one) => one.id === frame.job);
+          // What the scanner forgot, or numbered anew, before it was read still stands in its records.
+          if ((now.missed || now.lost) && !await whole()) return;
+          const known = (await jobs.read(now.remote)).find((one) => one.id === frame.job);
           if (mine === now.turn) sum({ ...known, state: frame.state, partial: frame.partial });
         } catch (e) {
-          tell(said, 'error', e.message);
+          if (mine === now.turn) tell(said, 'error', e);
         }
       },
       error(frame) {
         commit(frame);
         now.tries += 1;
         if (now.tries > TRIES) {
-          fail(frame.message);
+          fail(refusal(frame.message));
           return;
         }
         clearTimeout(now.silent);
-        tell(said, 'error', `${frame.message}. ${say(words.again, { n: pause(now.tries) })}`);
+        tell(said, 'error', refusal(frame.message), { more: `. ${say(words.again, { n: pause(now.tries) })}` });
         now.timer = setTimeout(() => { if (link.live?.open()) ask(); }, pause(now.tries) * 1000);
       },
-      refused: (frame) => fail(frame.message),
+      refused: (frame) => fail(refusal(frame.message)),
     };
+    /** This holds at once, whether the server hears it or is gone. */
     leave.onclick = () => {
       if (link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+      deaf();
+      tell(said, 'left', words.left);
     };
     return {
       el,
@@ -694,7 +773,11 @@
       open,
       again() {
         clearTimeout(now.timer);
-        if (!now.over) ask();
+        const closed = now.scanner?.stop;
+        now.scanner = scannerOf(now.remote);
+        if (now.over) return;
+        if (now.scanner && now.scanner.stop !== closed) offerStop();
+        ask();
       },
       lost() {
         clearTimeout(now.silent);
@@ -719,40 +802,72 @@
     const foreign = strangers();
     foreign.hidden = true;
     const readers = [];
-    const scanner = () => link.hello.scanners.find((one) => one.name === pick.value);
+    let turn = 0;
+    let listed = [];
+    /** The scanners there are; the chosen one stays, also when the server has it no more. */
+    function offer(first = pick.value) {
+      const names = link.hello.scanners.map(({ name }) => name);
+      if (pick.value && !names.includes(pick.value)) names.push(pick.value);
+      pick.replaceChildren(...names.map((name) => make('option', { value: name }, name)));
+      if (first) pick.value = first;
+    }
 
-    function entry(job) {
+    /** A job stays with the scanner that listed it. */
+    function entry(job, of) {
       const go = button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
-      go.setAttribute('aria-label', `${go.textContent} ${job.id}`);
-      go.onclick = () => (job.open ? watch.follow(scanner(), job.id) : watch.open(scanner(), job.id, job));
+      go.setAttribute('aria-label', shown(`${go.textContent} ${job.id}`));
+      go.onclick = () => (job.open ? watch.follow(of, job.id, job.transmits) : watch.open(of, job.id, job));
       const { id, state: word, open, created, ...rest } = job;
       return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
         make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
           make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created, ...rest })), go);
     }
-    /** Gives the list; an empty one when it cannot be read, and then says why. */
-    async function read() {
-      const free = hold(again);
-      let all = [];
-      try {
-        const told = await operate('jobs', { remote: pick.value });
-        all = told.jobs;
-        list.replaceChildren(...all.map(entry));
-        foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
-        const text = told.more ? words.jobs_more : words.jobs_all;
-        tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
-      } catch (e) {
-        tell(said, 'error', e.message);
-      }
+    function draw(all, of) {
+      listed = all;
+      // The list is made anew; the reader's place in it is not lost.
+      const here = document.activeElement.closest('[data-jobs] [data-job]')?.dataset.job;
+      list.replaceChildren(...all.map((job) => entry(job, of)));
+      if (here) ([...list.children].find((one) => one.dataset.job === here)?.querySelector('button') || again).focus();
+      foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
+    }
+    /**
+     * Gives the jobs of a scanner; none when they cannot be read, and then says why. Only the last
+     * answer for the chosen scanner is shown.
+     */
+    async function read(of = pick.value) {
+      if (of !== pick.value) return operate('jobs', { remote: of }).then((told) => told.jobs, () => []);
+      turn += 1;
+      const mine = turn;
+      const free = hold(again);
+      let told = { jobs: [] };
+      let failed = null;
+      try {
+        if (!scannerOf(of)) throw new Error(words.scanner_gone);
+        told = await operate('jobs', { remote: of });
+      } catch (e) {
+        failed = e;
+      }
+      const all = told.jobs;
+      if (mine !== turn) return all;
       free();
+      draw(all, of);
+      const text = told.more ? words.jobs_more : words.jobs_all;
+      if (failed) tell(said, 'error', failed);
+      else tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
       return all;
     }
-    again.onclick = read;
+    /** What the scanner before this one told goes at once. */
+    function clear() {
+      turn += 1;
+      draw([], pick.value);
+      tell(said, 'busy', words.asking);
+    }
+    again.onclick = () => read();
     const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
       make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, foreign, list);
-    return { el, pick, read, readers, scanner, warning };
+    return { el, pick, offer, read, clear, readers, warning, listed: () => listed };
   })();
 
   /* ---- The views ---- */
@@ -764,27 +879,47 @@
       out.replaceChildren();
       try {
         const { state: word, ...rest } = await operate('engagement', {});
-        tell(said, word, words.engagements[word] || word);
+        // Whatever it is but valid, no scan starts.
+        tell(said, word, words.engagements[word] || word, { bad: word !== 'valid' });
         out.replaceChildren(facts(rest));
       } catch (e) {
-        tell(said, 'error', e.message);
+        tell(said, 'error', e);
       }
     }
     return { el: make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { engagement: '' } }, under(words.engagement), said, out), read };
   })();
 
+  /** A plan names its scanner first. */
+  async function ask(name, input) {
+    const answer = await operate(name, input);
+    return input.plan ? { remote: input.remote, ...answer } : answer;
+  }
+  /** What the server would refuse whatever is asked, because a mode is off, is told and not offered. */
+  const shut = ({ needs }) => link.hello[needs] === false && note(say(words.mode_off, { mode: needs }), 'shut');
+
   function scan(operation) {
     const place = make('div', { className: 'min-w-0' });
-    /** Another scanner may be closed for another reason. */
-    const draw = () => place.replaceChildren(form({
-      schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: jobs.scanner().start,
-      send: (input) => operate(operation.name, { ...input, remote: jobs.pick.value }),
-      show(answer) {
-        watch.follow(jobs.scanner(), answer.id);
-        jobs.read();
-        return [note(say(words.started, { job: answer.id }), 'started')];
-      },
-    }));
+    /** A form belongs to one scanner, from the plan to the job it starts. */
+    function draw() {
+      const remote = jobs.pick.value;
+      place.replaceChildren(shut(operation) || form({
+        schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: () => scannerOf(remote)?.start,
+        async send(input) {
+          // While a scan starts its form stays, so that the answer is read where it was asked for.
+          const free = input.plan ? () => {} : hold(jobs.pick);
+          try {
+            return await ask(operation.name, { ...input, remote });
+          } finally {
+            free();
+          }
+        },
+        show(answer, plan) {
+          watch.follow(remote, answer.id, plan.transmits);
+          jobs.read();
+          return [note(say(words.started, { job: answer.id }), 'started')];
+        },
+      }));
+    }
     draw();
     jobs.pick.addEventListener('change', draw);
     return [engagement.el, make('div', { className: 'grid gap-4 lg:grid-cols-2' },
@@ -793,15 +928,15 @@
 
   /** What hosts share, in a few words: ports, or a text by its service, its hash and its start. */
   const title = (one) => one.ports?.join(' ') || `${one.banner.service} ${one.banner.sha256.slice(0, 8)}`;
-  const shared = (one) => (one.banner ? `${title(one)}: ${one.banner.untrusted_text}` : title(one));
+  const inCommon = (one) => (one.banner ? `${title(one)}: ${one.banner.untrusted_text}` : title(one));
 
   /** The groups as a drawing: a card for each host and each thing they share. */
   function projection(groups) {
     const nodes = [];
     const edges = [];
     groups.forEach((group, g) => {
-      nodes.push(...group.hosts.map((host) => ({ id: `h${host}`, label: host, role: 'core' })));
-      nodes.push(...group.shared.map((one, i) => ({ id: `s${g}.${i}`, label: title(one), role: 'surface' })));
+      nodes.push(...group.hosts.map((host) => ({ id: `h${host}`, label: shown(host), role: 'core' })));
+      nodes.push(...group.shared.map((one, i) => ({ id: `s${g}.${i}`, label: shown(title(one)), role: 'surface' })));
       group.hosts.forEach((host) => group.shared.forEach((_, i) => edges.push({ source: `h${host}`, target: `s${g}.${i}`, kind: 'peer' })));
     });
     return { nodes, edges };
@@ -830,7 +965,7 @@
   function groups(all) {
     const line = (group) => make('tr', { className: 'border-t border-default align-top' },
       make('td', { className: 'p-3 font-mono' }, ...group.hosts.map((host) => make('div', {}, host))),
-      make('td', { className: 'p-3 [overflow-wrap:anywhere]' }, ...group.shared.map((one) => make('div', {}, shared(one)))));
+      make('td', { className: 'p-3 [overflow-wrap:anywhere]' }, ...group.shared.map((one) => make('div', {}, inCommon(one)))));
     const grid = make('table', { className: 'w-full text-sm text-heading', data: { groups: '' } },
       make('thead', {}, make('tr', {}, ...[words.hosts, words.share].map((text) => make('th', { className: HEAD, scope: 'col' }, text)))), make('tbody', {}, ...all.map(line)));
     return make('div', { className: 'well min-w-0 self-start' }, grid);
@@ -842,8 +977,19 @@
     const go = button(words.compare, 'compare', 'btn btn-main');
     const said = status('compare');
     const out = make('div', { className: 'grid min-w-0 gap-6', data: { compared: '' } });
+    // An answer is about the two jobs that were chosen when it was asked for, and about no others.
+    let turn = 0;
+    const clear = () => {
+      turn += 1;
+      out.replaceChildren();
+      tell(said, 'none', '');
+    };
+    jobs.pick.addEventListener('change', clear);
     for (const [name, el] of Object.entries(sides)) {
-      el.onchange = () => remember({ [name]: el.value });
+      el.onchange = () => {
+        clear();
+        remember({ [name]: el.value });
+      };
       jobs.readers.push((all) => {
         const kept = asked.get(name) || '';
         const label = (job) => `${job.id} · ${words.states[job.state] || job.state} · ${plain(job.ranges ?? '')}`;
@@ -856,14 +1002,22 @@
     }
     go.onclick = async () => {
       const free = hold(go);
+      const input = { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value };
+      clear();
+      if (!input.before || !input.after) {
+        tell(said, 'error', words.choose_both);
+        free();
+        return;
+      }
+      const mine = turn;
       tell(said, 'busy', words.asking);
-      out.replaceChildren();
       try {
-        const answer = await operate('compare', { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value });
+        const answer = await operate('compare', input);
+        if (mine !== turn) return;
         tell(said, 'done', words.answered);
-        const parts = [];
-        if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', {}, one))));
-        if (answer.not_grouped) parts.push(note(`${words.not_grouped}: ${answer.not_grouped}`, 'ungrouped'));
+        const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
+        if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { lang: 'en' }, one))));
+        if (answer.not_grouped) parts.push(note(make('span', {}, `${words.not_grouped}: `, quoted(answer.not_grouped)), 'ungrouped'));
         for (const name of ['opened', 'closed']) {
           const ports = table(name, words[name]);
           ports.add(answer[name]);
@@ -877,9 +1031,10 @@
           await drawing(answer.groups, both);
         }
       } catch (e) {
-        tell(said, 'error', e.message);
+        if (mine === turn) tell(said, 'error', e);
+      } finally {
+        free();
       }
-      free();
     };
     return [make('section', { className: 'panel grid min-w-0 gap-4 p-4' }, make('p', { className: 'text-sm' }, words.compare_about),
       make('div', { className: 'grid gap-4 sm:grid-cols-2' }, field(words.before, sides.before), field(words.after, sides.after)), row(go), said, out)];
@@ -898,9 +1053,19 @@
   function operations(all) {
     /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
     const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, tool.description, () => (tool.permitted
-      ? [form({ schema: tool.inputSchema, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
+      ? [form({ schema: tool.inputSchema, name: tool.name, effect: tool.effect, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [strangers(), code(told)] })]
       : [note(words.not_permitted, 'closed')])));
-    const [scanner] = link.hello.scanners;
+    /**
+     * The example with what this server has: its scanner and its jobs. An example that names
+     * anything else, a tool or a library, is not one that could be sent here, and stays out.
+     */
+    function known(example) {
+      const [last, earlier] = jobs.listed().map((job) => job.id);
+      const here = { remote: jobs.pick.value, job: last, after: last, before: earlier };
+      const names = Object.keys(example).filter((key) => typeof example[key] === 'string');
+      const found = Object.fromEntries(names.filter((key) => here[key]).map((key) => [key, here[key]]));
+      return names.every((key) => key in found) ? { ...example, ...found } : found;
+    }
     /** The same call on every surface. */
     function calls(name, value) {
       const tool = window.weaponTools && link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
@@ -909,13 +1074,13 @@
         ...every.map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } }, make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
     }
     return [make('p', { className: 'text-sm' }, words.operations_about), agent.said, ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
-      const { properties = {}, examples: [example] = [] } = one.input;
-      const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
-      return [form({
-        schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
+      const { properties = {}, examples: [example = {}] = [] } = one.input;
+      const value = known(example);
+      return [shut(one) || form({
+        schema: one.input, value, op: one.name, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => ask(one.name, input),
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
         show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
-      }), calls(one.name, value)];
+      }), calls(one.name, { ...example, ...value })];
     }))];
   }
 
@@ -945,20 +1110,21 @@
     await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
-    jobs.pick.replaceChildren(...scanners.map(({ name }) => make('option', { value: name }, name)));
-    if (scanners.some(({ name }) => name === asked.get('remote'))) jobs.pick.value = asked.get('remote');
+    jobs.offer(scannerOf(asked.get('remote'))?.name);
     root.append(make('datalist', { id: 'scanners' }, ...scanners.map(({ name }) => make('option', { value: name }))));
     chooser.hidden = !scanners.length;
     bodies.scan.append(heading(words.scan), ...(scanners.length ? scan(all.find((one) => one.name === 'scan')) : none()));
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
-    const listed = await refresh();
     const linked = asked.get('job');
-    if (!scanners.length || !linked || !key.value) return;
+    const remote = jobs.pick.value;
+    const listed = await refresh();
+    // Whoever chose something else in the meantime keeps it.
+    if (!remote || !linked || !key.value || remote !== jobs.pick.value || linked !== asked.get('job')) return;
     const known = listed.find((one) => one.id === linked);
-    if (known?.open) watch.follow(jobs.scanner(), linked);
-    else watch.open(jobs.scanner(), linked, known || { state: words.unlisted });
+    if (known?.open) watch.follow(remote, linked, known.transmits);
+    else watch.open(remote, linked, known || { state: words.unlisted });
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
@@ -972,6 +1138,7 @@
   };
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
+    jobs.clear();
     refresh();
   });
   connect.onclick = dial;

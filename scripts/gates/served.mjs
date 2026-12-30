@@ -12,8 +12,9 @@
 // `none` for a list of GitHub without an active deployment.
 
 import { spawnSync } from 'node:child_process';
+import { SITE } from './address.mjs';
 
-const SITE = 'https://korczis.github.io/weapon/data/build.json';
+const BUILD = `${SITE}data/build.json`;
 const QUERY = '{repository(owner:"korczis",name:"weapon"){deployments(environments:["github-pages"],last:100){nodes{commitOid state}}}}';
 const EACH = '.data.repository.deployments.nodes[] | .state + " " + .commitOid';
 /** A deployment that may still go live. GitHub opens it when the job begins, before its first step. */
@@ -32,7 +33,7 @@ const renew = (run) => run(['git', 'fetch', '--quiet', 'origin', 'main']);
 
 /** The commit the live site was built from, or `unknown`. */
 export function live(run) {
-  const page = run(['curl', '-fsS', '-m', '30', `${SITE}?nocache=${Date.now()}`]);
+  const page = run(['curl', '-fsS', '-m', '30', `${BUILD}?nocache=${Date.now()}`]);
   return (page.status === 0 && /"commit":\s*"([0-9a-f]{40})"/.exec(page.stdout)?.[1]) || 'unknown';
 }
 

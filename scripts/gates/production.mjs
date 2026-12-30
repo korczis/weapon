@@ -10,8 +10,8 @@
 
 import { spawnSync } from 'node:child_process';
 import { holds, shell } from './served.mjs';
+import { SITE } from './address.mjs';
 
-const SITE = 'https://korczis.github.io/weapon/';
 /** No round begins after this; the job's limit leaves room for the last one. */
 const SECONDS = 2400;
 /** How long the pages themselves may stay behind data/build.json, which the CDN keeps apart. */

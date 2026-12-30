@@ -1,0 +1,134 @@
+# Every setting
+
+Each key that `weapon.toml` may hold, and what weapon takes without it. The table is derived from the
+program's own types: `just docs` renews it, and a test refuses a stale one. What each key is for stands
+in the comments of [`weapon.example.toml`](../weapon.example.toml); how a neighbour is added,
+in [federation.md](federation.md).
+
+A key that has to be there belongs to a table you may leave out as a whole, such as a `[[library]]`.
+
+<!-- settings -->
+| Setting | Without it |
+| --- | --- |
+| `audit_log` | `".weapon/audit.jsonl"` |
+| `bind` | `"127.0.0.1:8787"` |
+| `engagement` | none |
+| `exec_token` | none |
+| `federation` | none |
+| `federation.allow` | none |
+| `federation.contract` | none |
+| `federation.description` | none |
+| `federation.effects` | none |
+| `federation.name` | has to be there |
+| `federation.scan.answer.fingerprint` | has to be there |
+| `federation.scan.answer.ports` | has to be there |
+| `federation.scan.answer.ranges` | has to be there |
+| `federation.scan.answer.rate` | has to be there |
+| `federation.scan.answer.refusal` | has to be there |
+| `federation.scan.answer.transmits` | has to be there |
+| `federation.scan.arguments.exclude` | has to be there |
+| `federation.scan.arguments.key` | has to be there |
+| `federation.scan.arguments.label` | none |
+| `federation.scan.arguments.offline` | has to be there |
+| `federation.scan.arguments.ports` | has to be there |
+| `federation.scan.arguments.rate` | has to be there |
+| `federation.scan.arguments.seconds` | has to be there |
+| `federation.scan.arguments.targets` | has to be there |
+| `federation.scan.cancel` | has to be there |
+| `federation.scan.cancel_job` | has to be there |
+| `federation.scan.events.after` | has to be there |
+| `federation.scan.events.cursor` | has to be there |
+| `federation.scan.events.data` | has to be there |
+| `federation.scan.events.events` | has to be there |
+| `federation.scan.events.finished` | has to be there |
+| `federation.scan.events.job` | has to be there |
+| `federation.scan.events.jobs.after` | has to be there |
+| `federation.scan.events.jobs.id` | has to be there |
+| `federation.scan.events.jobs.jobs` | has to be there |
+| `federation.scan.events.jobs.label` | none |
+| `federation.scan.events.jobs.limit` | has to be there |
+| `federation.scan.events.jobs.next` | has to be there |
+| `federation.scan.events.jobs.open` | has to be there |
+| `federation.scan.events.jobs.page` | has to be there |
+| `federation.scan.events.jobs.state` | has to be there |
+| `federation.scan.events.jobs.tool` | has to be there |
+| `federation.scan.events.kind` | has to be there |
+| `federation.scan.events.kinds.progress` | none |
+| `federation.scan.events.kinds.record` | none |
+| `federation.scan.events.kinds.state` | none |
+| `federation.scan.events.limit` | has to be there |
+| `federation.scan.events.missed` | has to be there |
+| `federation.scan.events.page` | has to be there |
+| `federation.scan.events.partial` | none |
+| `federation.scan.events.progress.found` | none |
+| `federation.scan.events.progress.percent` | none |
+| `federation.scan.events.progress.sent` | none |
+| `federation.scan.events.progress.total` | none |
+| `federation.scan.events.reason` | none |
+| `federation.scan.events.state` | none |
+| `federation.scan.events.tool` | has to be there |
+| `federation.scan.events.wait` | has to be there |
+| `federation.scan.events.wait_ms` | has to be there |
+| `federation.scan.job` | has to be there |
+| `federation.scan.job_plan` | has to be there |
+| `federation.scan.plan` | has to be there |
+| `federation.scan.records.banner` | has to be there |
+| `federation.scan.records.closed` | has to be there |
+| `federation.scan.records.count` | has to be there |
+| `federation.scan.records.created` | has to be there |
+| `federation.scan.records.done` | has to be there |
+| `federation.scan.records.ip` | has to be there |
+| `federation.scan.records.job` | has to be there |
+| `federation.scan.records.job_tool` | has to be there |
+| `federation.scan.records.limit` | has to be there |
+| `federation.scan.records.next` | has to be there |
+| `federation.scan.records.offset` | has to be there |
+| `federation.scan.records.open` | has to be there |
+| `federation.scan.records.page` | has to be there |
+| `federation.scan.records.port` | has to be there |
+| `federation.scan.records.presence` | has to be there |
+| `federation.scan.records.proto` | has to be there |
+| `federation.scan.records.records` | has to be there |
+| `federation.scan.records.service` | has to be there |
+| `federation.scan.records.state` | has to be there |
+| `federation.scan.records.status` | has to be there |
+| `federation.scan.records.steady` | has to be there |
+| `federation.scan.records.tool` | has to be there |
+| `federation.scan.records.total` | has to be there |
+| `federation.scan.start` | has to be there |
+| `federation.sources` | none |
+| `federation.timeout_seconds` | `60` |
+| `federation.token_env` | none |
+| `federation.url` | has to be there |
+| `groups.capability` | has to be there |
+| `groups.library` | has to be there |
+| `groups.most_edges` | has to be there |
+| `groups.most_vertices` | has to be there |
+| `library` | none |
+| `library.alloc` | none |
+| `library.begin` | none |
+| `library.description` | none |
+| `library.entry` | none |
+| `library.free` | none |
+| `library.fuel` | `2000000000` |
+| `library.input` | none |
+| `library.memory_mib` | `256` |
+| `library.name` | has to be there |
+| `library.output` | none |
+| `library.path` | has to be there |
+| `library.run` | none |
+| `library.sha256` | has to be there |
+| `live_origins` | none |
+| `local_token` | none |
+| `max_depth` | `4` |
+| `modes.elevated` | `false` |
+| `modes.exec` | `false` |
+| `modes.introspect` | `true` |
+| `modes.orchestrate` | `true` |
+| `modules_dir` | `"external"` |
+| `plugins_dir` | none |
+| `rhai_dir` | `".weapon/scripts"` |
+| `root` | `"~/dev"` |
+| `script.operations` | `100000000` |
+| `script.seconds` | `3600` |
+<!-- /settings -->

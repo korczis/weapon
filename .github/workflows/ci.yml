@@ -53,12 +53,26 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
       - name: Test + 100% coverage gate
+        shell: bash scripts/evidence.sh rust -eo pipefail {0}
         run: bash scripts/coverage.sh --lcov --output-path lcov.info
+      - name: Keep what the tests said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-rust
+          path: evidence/rust.log
+          if-no-files-found: error
+          overwrite: true
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:
           name: lcov
           path: lcov.info
+      # The demo starts the recipes of its lab, so it needs just beside the program.
+      - uses: taiki-e/install-action@just
+      - name: Build the program
+        run: cargo build --locked -p weapon
+      - name: The demo, asserted
+        run: bash demo/tests/e2e.test.sh
 
   # weapon against the real masscan, waveglass, majordomus and algoglyph: the scanner and the
   # libraries built from the pinned submodules, the majordomus release installed by its own
@@ -95,7 +109,15 @@ jobs:
         with:
           node-version: 22
       - name: Both paths end to end, nothing transmitted
+        shell: bash scripts/evidence.sh neighbours -eo pipefail {0}
         run: bash scripts/neighbours.sh
+      - name: Keep what the tests said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-neighbours
+          path: evidence/neighbours.log
+          if-no-files-found: error
+          overwrite: true
 
   bench:
     name: benchmarks compile + run (short)
@@ -120,9 +142,17 @@ jobs:
           sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build proofs
+        shell: bash scripts/evidence.sh lean -eo pipefail {0}
         run: |
           bash scripts/lean.sh
           bash scripts/lean-refusals.sh
+      - name: Keep what the tests said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-lean
+          path: evidence/lean.log
+          if-no-files-found: error
+          overwrite: true
 
   # The measurements of the use-case papers. They need macOS (sandbox-exec, script), and GitHub's own
   # macOS machines were not to be had: on 2026-12-29 nine jobs waited 15 to 43 minutes and never began.
@@ -148,7 +178,15 @@ jobs:
       - name: Build weapon, and fetch what the scope-gate experiment builds offline
         run: just --version && cargo fetch --locked && cargo build -p weapon
       - name: Every published result again
+        shell: /usr/local/bin/bash scripts/evidence.sh experiments -eo pipefail {0}
         run: bash scripts/experiments.sh
+      - name: Keep what the tests said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-experiments
+          path: evidence/experiments.log
+          if-no-files-found: error
+          overwrite: true
 
   # Built, checked, browser-tested and audited once, after the tests. On main the tested files are the
   # ones the deploy publishes. The benchmarks do not gate: a busy runner would hold a release.
@@ -161,6 +199,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: What the tests of this run said
+        uses: actions/download-artifact@v4
+        with:
+          pattern: evidence-*
+          path: evidence
+          merge-multiple: true
       - uses: ./.github/actions/site
       - name: Keep the site for the deploy
         if: github.ref == 'refs/heads/main'

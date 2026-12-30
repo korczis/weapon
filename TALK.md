@@ -86,8 +86,8 @@ hands it over through one call.
                         ╌╌▶ libraries, WebAssembly (algoglyph, waveglass's survey)
 ```
 
-**Capability kinds:** `JustRecipe`, `CargoBin`, `Script`, `RhaiPipeline`,
-`Plugin` (native `.so`/`.dll`/`.dylib` via a stable C ABI), `McpServer` (federated;
+**Capability kinds:** `just_recipe`, `cargo_bin`, `script`, `rhai_pipeline`,
+`plugin` (native `.so`/`.dll`/`.dylib` via a stable C ABI), `mcp_server` (federated;
 its tools are called through `call` and `scan`, and two of its scans joined by `compare`). Raw shell is not a capability; it is the separate
 `exec` call.
 

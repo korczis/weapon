@@ -25,8 +25,11 @@ pub mod plugin_ffi;
 pub mod reactor;
 pub mod registry;
 pub mod remote;
+pub mod request;
 pub mod rhai_engine;
 pub mod scripts;
+pub mod secret;
+pub mod transport;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
 pub use config::{Config, Modes, RemoteMcp};

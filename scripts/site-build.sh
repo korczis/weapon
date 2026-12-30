@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the site into site/public: the one build, run by `just site`, by CI on every change
-# and by the deploy. It fails when a word lacks a language or the result is not whole.
+# and by the deploy. It fails when a word lacks a language or the result is not whole. In CI it also
+# demands the results of every test (evidence/); on a workstation without them the pages say so.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -14,7 +15,9 @@ bash scripts/site-deps.sh
 mkdir -p target "$ASSETS/vendor"
 cargo run -q -p weapon -- --config site/weapon.site.toml --root . discover > "$CAPS"
 cargo run -q -p weapon -- --config site/weapon.site.toml --root . openapi > "$OPENAPI"
-cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI"
+cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI" \
+    evidence ${CI:+demanded}
+node scripts/calls.mjs
 
 node scripts/editor-build.mjs ${CI:+--check}
 node scripts/cards.mjs --check

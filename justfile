@@ -39,6 +39,11 @@ lockfile-public:
 docs:
     bash scripts/docs.sh --write
 
+# Write again what a program writes: scripts/gates/generated.json. `just generate --check` asks every
+# check instead; `--all` takes also what needs Lean, the real neighbours or some minutes.
+generate *options="--write":
+    node scripts/gates/generated.mjs {{options}}
+
 # Judge the documents against the program: links, paths, commands, options, variables, lists.
 docs-check:
     bash scripts/docs.sh --check
@@ -63,6 +68,10 @@ site-e2e:
 gates:
     node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
+    node scripts/gates/proofs.mjs
+    node scripts/gates/rules.mjs
+    node scripts/gates/generated.mjs
+    node scripts/gates/numbers.mjs
     node scripts/gates/existence.mjs
 
 # Audit the built site as CI does before a deploy.

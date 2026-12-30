@@ -22,20 +22,70 @@ fn tracked() -> Vec<(String, String)> {
     listed.lines().filter_map(text).collect()
 }
 
-/// What in a text names a machine or a person of somebody's own network. In code the field
-/// of a struct may be called local, so there a host has to begin where a string or an address does.
+/// The site's address stands in site/config.toml. The build in Rust and robots.txt repeat it and have to
+/// agree; every script, browser test and template asks for it.
+#[test]
+fn the_address_of_the_site_stands_once() {
+    let all = tracked();
+    let text = |file: &str| &all.iter().find(|(f, _)| f == file).expect(file).1;
+    let line = text("site/config.toml")
+        .lines()
+        .find_map(|l| l.strip_prefix("base_url = "));
+    let base = line.expect("a base_url").trim_matches('"');
+    let (host, folder) = base.rsplit_once('/').expect("a folder");
+    let library = text("crates/weapon-site/src/lib.rs");
+    assert!(library.contains(&format!("ORIGIN: &str = \"{host}\"")));
+    assert!(library.contains(&format!("ROOT: &str = \"/{folder}/\"")));
+    assert!(text("site/static/robots.txt").contains(&format!("Sitemap: {base}/sitemap.xml")));
+    let asks = |f: &str| {
+        f.starts_with("scripts/") || f.starts_with("site/templates/") || f.starts_with("tests/")
+    };
+    let typed =
+        |(f, text): &&(String, String)| asks(f) && !f.ends_with(".test.mjs") && text.contains(base);
+    let typed: Vec<&String> = all.iter().filter(typed).map(|(f, _)| f).collect();
+    assert!(
+        typed.is_empty(),
+        "the address is typed in {typed:?}; ask scripts/gates/address.mjs or `d.origin`"
+    );
+}
+
+/// The default address of the server is Config's. A script, page or browser test takes it from
+/// `server` in the data of the site or of the program's pages.
+#[test]
+fn the_default_address_of_the_server_stands_once() {
+    let bind = weapon_core::Config::default().bind;
+    let folders = [
+        "site/static/",
+        "site/templates/",
+        "site/editor/",
+        "scripts/",
+        "tests/",
+    ];
+    let asks = |f: &str| {
+        let own = folders.iter().any(|folder| f.starts_with(folder));
+        own && !f.ends_with(".test.mjs") && !f.ends_with(".json")
+    };
+    let typed = |(f, text): &&(String, String)| asks(f) && text.contains(&bind);
+    let typed: Vec<String> = tracked()
+        .iter()
+        .filter(typed)
+        .map(|(f, _)| f.clone())
+        .collect();
+    assert!(
+        typed.is_empty(),
+        "{bind} is typed in {typed:?}; take `server` from the data"
+    );
+}
+
+/// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
+/// wherever it stands: a comment names one as well as a string does.
+const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
+
+/// What in a text names a machine or a person of somebody's own network.
 fn private(text: &str, code: bool) -> Vec<String> {
     let mut found = Vec::new();
-    let part = |c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-');
-    for (at, word) in text.split(part).scan(0, |next, word| {
-        let at = *next;
-        *next += word.len()
-            + text[at + word.len()..]
-                .chars()
-                .next()
-                .map_or(0, char::len_utf8);
-        Some((at, word))
-    }) {
+    let part = |c: char| !(c.is_ascii_alphanumeric() || ['.', '-', '_'].contains(&c));
+    for word in text.split(part) {
         let name = word.trim_matches('.');
         let inside = |word: &str| {
             word.parse::<Ipv4Addr>().is_ok_and(|ip| {
@@ -43,16 +93,17 @@ fn private(text: &str, code: bool) -> Vec<String> {
                 ip.is_private() || (a == 100 && (64..128).contains(&b))
             })
         };
-        let quoted = !code || text[..at].ends_with(['"', '\'', '`', '/', '@']);
-        let host = [".ts.net", ".local"].iter().any(|end| name.ends_with(end));
-        if name.split('-').any(inside) || (host && quoted) {
+        let low = name.to_ascii_lowercase();
+        let host = [".ts.net", ".local"].iter().any(|end| low.ends_with(end));
+        let ours = code && FIELDS.contains(&name);
+        if name.split(['-', '_']).any(inside) || (host && !ours) {
             found.push(name.to_string());
         }
     }
     let home = |line: &&str| {
-        ["/Users/", "/home/"].iter().any(|folder| {
+        ["/Users/", "/home/", r"\Users\"].iter().any(|folder| {
             let mut after = line.split(folder).skip(1);
-            after.any(|rest| rest.starts_with(char::is_lowercase))
+            after.any(|rest| rest.starts_with(char::is_alphanumeric))
         })
     };
     found.extend(text.lines().filter(home).map(String::from));
@@ -70,10 +121,15 @@ fn nothing_private_is_published() {
         ["nas", ".local"],
         ["box.tail", ".ts.net"],
         ["/Users", "/somebody/x"],
-        ["/home", "/somebody/x"],
+        ["/Users", "/Somebody/x"],
+        ["/home", "/Somebody/x"],
+        ["C:\\Users", "\\Somebody"],
+        ["NAS", ".Local"],
     ] {
         let bad = bad.concat();
         assert_eq!(private(&format!("see {bad}."), false).len(), 1, "{bad}");
+        let comment = format!("let a = 1; // seen on {bad}");
+        assert_eq!(private(&comment, true).len(), 1, "{comment}");
         assert_eq!(
             private(&format!("let a = \"{bad}\";"), true).len(),
             1,
@@ -88,7 +144,9 @@ fn nothing_private_is_published() {
     ] {
         assert!(private(good, false).is_empty(), "{good}");
     }
-    assert!(private("if token == self.local {", true).is_empty());
+    assert!(private("field(words.local, local)", true).is_empty());
+    assert!(private("field(words.local, local)", false).len() == 1);
+    assert!(private("cfg.local_token", true).is_empty());
     // The file is named and the word is not: a public log would publish it again.
     let code = |file: &str| [".rs", ".js", ".mjs"].iter().any(|end| file.ends_with(end));
     let mut all = tracked();
@@ -208,7 +266,22 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
         lines.iter().any(own)
     };
     let writers: Vec<_> = jobs.iter().filter(writes).map(|(name, _)| *name).collect();
+    // The site is built from what each of these jobs said, in this run.
+    let kept = |name: &&str| {
+        let (shell, artifact) = (
+            format!("scripts/evidence.sh {name} -eo pipefail {{0}}"),
+            format!("name: evidence-{name}"),
+        );
+        place(name, &shell).is_some() && place(name, &artifact).is_some()
+    };
+    let taken = place("site", "pattern: evidence-*");
     let rules = [
+        (
+            tests.iter().all(kept)
+                && taken.is_some()
+                && taken < place("site", "uses: ./.github/actions/site"),
+            "the site is built without what a job said",
+        ),
         (
             head.contains("\nname: ci\n"),
             "the workflow is not called ci",
@@ -261,6 +334,111 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
     broken.map(|(_, why)| *why).collect()
 }
 
+/// The step that runs scripts/gates/ci-model.mjs, whole. That gate judges every other line, and a
+/// step that does not run cannot say so.
+const JUDGE: &str = "
+    - name: Judge the features, the CI model and the gates themselves
+      shell: bash
+      env:
+        # The baselines may only shrink. After a push they are compared with main as it was before it.
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      run: |
+        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
+--test-coverage-lines=100 tests/gates.test.mjs
+        node scripts/gates/ci-model.mjs
+        node scripts/gates/proofs.mjs
+        node scripts/gates/rules.mjs
+        node scripts/gates/generated.mjs
+        node scripts/gates/numbers.mjs
+        node scripts/gates/existence.mjs
+    - name: ";
+
+/// What every step gets from the workflow.
+const GIVEN: &str = "
+env:
+  CARGO_TERM_COLOR: always
+  # Bypass the machine-wide sccache-mesh rustc wrapper (sccache not on the runner PATH) and keep CI \
+hermetic.
+  RUSTC_WRAPPER: \"\"
+  # Public repo: force the public registry so no private mirror can be used.
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+";
+
+/// Does the step of the CI model run as it stands here, with nothing set around it?
+fn is_judged(workflow: &str, action: &str) -> bool {
+    let site = jobs(workflow).into_iter().find(|(name, _)| *name == "site");
+    let (_, lines) = site.expect("the job site");
+    let mut head = lines.iter().take_while(|l| **l != "    steps:");
+    let plain = [
+        "name:",
+        "needs:",
+        "runs-on: ubuntu-latest",
+        "timeout-minutes:",
+    ];
+    action.contains(JUDGE)
+        && workflow.contains(GIVEN)
+        && lines.contains(&"      - uses: ./.github/actions/site")
+        && head.all(|l| plain.iter().any(|key| l.trim().starts_with(key)))
+        && ![workflow, action].iter().any(|t| t.contains("GITHUB_ENV"))
+}
+
+#[test]
+fn the_step_that_judges_the_others_runs() {
+    let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
+    let ci = read(".github/workflows/ci.yml");
+    let site = read(".github/actions/site/action.yml");
+    assert!(is_judged(&ci, &site));
+    let judge = "the gates themselves\n      shell: bash\n";
+    for (from, to) in [
+        (
+            judge,
+            "the gates themselves\n      shell: bash -n -eo pipefail {0}\n",
+        ),
+        (
+            judge,
+            "the gates themselves\n      shell: true -eo pipefail {0}\n",
+        ),
+        ("        node scripts/gates/ci-model.mjs\n", ""),
+        (
+            "        BEFORE: ",
+            "        NODE_OPTIONS: --version\n        BEFORE: ",
+        ),
+        (
+            "      run: bash scripts/site-build.sh\n",
+            "      run: echo A=b >> \"$GITHUB_ENV\"\n",
+        ),
+    ] {
+        assert!(site.contains(from), "{from}");
+        assert!(!is_judged(&ci, &site.replacen(from, to, 1)), "{to}");
+    }
+    let name = "    name: site in both languages\n";
+    for (from, to) in [
+        (
+            "  RUSTC_WRAPPER: \"\"\n",
+            "  RUSTC_WRAPPER: \"\"\n  NODE_OPTIONS: --version\n",
+        ),
+        ("    shell: bash\n\njobs:", "    shell: true {0}\n\njobs:"),
+        (
+            name,
+            "    name: site in both languages\n    env:\n      NODE_OPTIONS: --version\n",
+        ),
+        (
+            name,
+            "    name: site in both languages\n    container: somebody/else\n",
+        ),
+        ("      - uses: ./.github/actions/site\n", ""),
+    ] {
+        assert!(ci.contains(from), "{from}");
+        assert!(!is_judged(&ci.replacen(from, to, 1), &site), "{to}");
+    }
+}
+
 #[test]
 fn only_what_passed_the_tests_is_published() {
     let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
@@ -291,6 +469,10 @@ fn only_what_passed_the_tests_is_published() {
     let all: Vec<_> = tracked().into_iter().filter(publishes).collect();
     assert_eq!(all.len(), 1);
 
+    // And the build in CI stops without the results (crates/weapon-site/src/results.rs).
+    let build = std::fs::read_to_string(root().join("scripts/site-build.sh")).unwrap();
+    assert!(build.contains("    evidence ${CI:+demanded}\n"));
+
     let needs = "    needs: [rust, neighbours, lean, experiments]\n";
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
@@ -308,6 +490,21 @@ fn only_what_passed_the_tests_is_published() {
             "github.event_name == 'pull_request' && github.ref || github.run_id",
             "github.ref",
             "cancel a run",
+        ),
+        (
+            "scripts/evidence.sh lean -eo pipefail {0}",
+            "{0}",
+            "without what a job said",
+        ),
+        (
+            "name: evidence-experiments",
+            "name: experiments",
+            "without what a job said",
+        ),
+        (
+            "          pattern: evidence-*\n",
+            "",
+            "without what a job said",
         ),
         (needs, "", "wait for the tests"),
         (

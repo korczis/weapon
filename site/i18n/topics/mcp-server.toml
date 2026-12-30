@@ -14,12 +14,16 @@ id = "framing"
 title = { en = "One line, one message", cs = "Jeden řádek, jedna zpráva" }
 [sections.text]
 en = '''
-MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output each message takes one line, so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and gets none.
+MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output [each message takes one line](test:weapon/mcp::tests::run_loop_over_pipe), so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and [gets none](test:weapon/mcp::tests::notification_has_no_response).
+
+Every tool call runs on its own, so a ping or another call [is answered while a long one works](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). The replies may therefore come in another order than the requests; the `id` says which is which. The notification `notifications/cancelled` [ends a call without a reply](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). After the client closes the input, weapon still finishes the calls it has, except that a [script](topic:rhai-pipelines) is stopped after a few seconds, and then the process ends.
 
 Because standard output carries the protocol, everything else has to stay away from it: weapon writes its own log to standard error. The process inherits the rights of whoever started it, and no port is opened. The [local token](topic:http-openapi) of the HTTP server is therefore not asked for here: only the program that started the process can write to it.
 '''
 cs = '''
-Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup zabírá každá zpráva jeden řádek, takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a nedostane žádnou.
+Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup [zabírá každá zpráva jeden řádek](test:weapon/mcp::tests::run_loop_over_pipe), takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a [nedostane žádnou](test:weapon/mcp::tests::notification_has_no_response).
+
+Každé volání nástroje běží samostatně, takže ping nebo jiné volání [dostane odpověď, i když dlouhé ještě pracuje](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Odpovědi proto mohou přijít v jiném pořadí než požadavky a ke kterému patří, říká `id`. Oznámení `notifications/cancelled` [volání ukončí bez odpovědi](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Když klient zavře vstup, weapon rozdělaná volání dokončí, jen [skript](topic:rhai-pipelines) po několika sekundách zastaví, a potom proces skončí.
 
 Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní hlášení píše weapon na chybový výstup. Proces dědí práva toho, kdo ho spustil, a neotevírá žádný port. [Místní token](topic:http-openapi) serveru HTTP se tu proto nežádá: psát procesu může jen program, který ho spustil.
 '''
@@ -28,12 +32,12 @@ id = "failures"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
-The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON has the code -32700, an unknown method -32601. A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command and an unknown tool end this way.
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, an argument that is missing or misspelt and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors).
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
 '''
 cs = '''
-Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON má kód -32700, neznámá metoda -32601. **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz i neznámý nástroj.
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící nebo překlepnutý argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors).
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
 '''
@@ -48,7 +52,7 @@ en = '''
 - `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries. They come from one list that also gives the HTTP routes and the Rhai function; the commands are written by hand and call the same code. A scan starts only inside the [engagement](topic:scoped-recon), which no request can carry.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
 
-A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading that succeeds leaves none.
+A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading weapon's own registry leaves none when it succeeds. A call to a joined server or a library always leaves one, even when it only reads.
 
 The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
 '''
@@ -59,7 +63,7 @@ cs = '''
 - `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP a funkce v Rhai; příkazy jsou psané ručně a volají týž kód. Sken se spustí jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
 
-Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení, které projde, žádný.
+Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení vlastního registru weaponu, které projde, žádný. Volání připojeného serveru nebo knihovny ho zanechá vždy, i když jen čte.
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
 '''

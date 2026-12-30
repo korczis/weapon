@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 const FIELDS = ['check', 'finding', 'reason', 'issue'];
 /** Every baseline there is, with the entries it may hold where the base commit has none of it yet. */
-export const SEEDS = { 'scripts/gates/existence-baseline.json': 18, 'scripts/gates/site-audit-baseline.json': 0 };
+export const SEEDS = { 'scripts/gates/existence-baseline.json': 19, 'scripts/gates/numbers-baseline.json': 436, 'scripts/gates/proofs-baseline.json': 2, 'scripts/gates/rules-baseline.json': 5, 'scripts/gates/site-audit-baseline.json': 0 };
 const show = (e) => `${e.check}: ${e.finding}`;
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const tried = (call) => { try { return call(); } catch { return null; } };
@@ -49,10 +49,15 @@ export function baseCommit(root, before = process.env.BEFORE) {
   return found;
 }
 
+/** A file at the base commit, or null where it did not exist. */
+export function fileBefore(root, file, before) {
+  const base = baseCommit(root, before);
+  return tried(() => git(root, 'show', `${base}:${file}`));
+}
+
 /** The entries at the base commit, or null where the file did not exist. */
 export function entriesBefore(root, file, before) {
-  const base = baseCommit(root, before);
-  const text = tried(() => git(root, 'show', `${base}:${file}`));
+  const text = fileBefore(root, file, before);
   return text === null ? null : entriesOf(text, file);
 }
 

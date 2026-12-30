@@ -50,3 +50,14 @@ just site
 just site-e2e
 just experiments
 ```
+
+```json
+{
+  "gates": ["site", "site-browser", "experiments", "coverage"],
+  "tests": [
+    "crates/weapon-site/tests/site.rs",
+    "tests/site-suite.mjs",
+    "scripts/experiments.sh"
+  ]
+}
+```

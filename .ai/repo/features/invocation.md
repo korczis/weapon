@@ -28,5 +28,6 @@ It does not hold a recipe to the engagement: what a recipe of yours reaches is y
 - Routes: /invoke
 - Tools: weapon_invoke
 - Functions: invoke
+- Source: crates/weapon-core/src/registry.rs
 - Topic: capability-contract
 - webmcp: not applicable, it starts a program, and the page has no form for it

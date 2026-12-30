@@ -4,52 +4,52 @@ title = { en = "The audit log: one record for both sides", cs = "Auditní log: j
 about = { en = "What weapon writes down about a call or a refusal, what leaves no trace, and what an append-only file can and cannot prove to someone who investigates later.", cs = "Co si weapon zapíše o volání a o odmítnutí, co po sobě nezanechá stopu a co může soubor, do něhož se jen připisuje, později dokázat vyšetřovateli." }
 [abstract]
 en = '''
-In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation and for each request it turns down, whichever surface they come from. The page describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word “audit” suggests.
+In a purple-team exercise the attackers and the defenders compare notes, and the comparison is only as good as the notes. weapon appends a line for each invocation and for each request it turns down, whichever surface they come from; only a flood of strangers is counted instead. The page describes the record, lists the actions that produce none, and asks what the file is worth as evidence, which is less than the word “audit” suggests.
 '''
 cs = '''
-Při cvičení purple teamu si útočníci a obránci porovnávají poznámky a porovnání je jen tak dobré, jak dobré jsou poznámky. weapon připíše řádek za každé volání a za každý požadavek, který odmítne, ať přijde kterýmkoli rozhraním. Stránka záznam popisuje, vyjmenovává akce, které žádný nezanechají, a ptá se, jakou má soubor cenu jako důkaz. Je menší, než slovo „audit“ napovídá.
+Při cvičení purple teamu si útočníci a obránci porovnávají poznámky a porovnání je jen tak dobré, jak dobré jsou poznámky. weapon připíše řádek za každé volání a za každý požadavek, který odmítne, ať přijde kterýmkoli rozhraním. Jen záplavu cizích požadavků místo toho počítá. Stránka záznam popisuje, vyjmenovává akce, které žádný nezanechají, a ptá se, jakou má soubor cenu jako důkaz. Je menší, než slovo „audit“ napovídá.
 '''
 [[sections]]
 id = "record"
 title = { en = "The record", cs = "Záznam" }
 [sections.text]
 en = '''
-Each line is one JSON object [@jsonl] with a time, an action, a caller and a detail:
+Each line is [one JSON object](test:weapon-core/audit::tests::records_jsonl_lines) [@jsonl] with a time, an action, a caller and a detail:
 
 ```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-The line is written **before** the process starts. A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of a call is not recorded: neither the exit code nor the duration is in the log. Only a run of the [arsenal](topic:local-arsenal) gets a second line that says how it ended.
+The line is written [**before** the process starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of a call is not recorded: neither the exit code nor the duration is in the log. Two kinds of run get a further line. One of the [arsenal](topic:local-arsenal) says how it ended. A [scan](topic:scoped-recon) says when its start went wrong: `remote.emit.differs` when the job was not what was planned, `remote.emit.found` when the answer was lost and the job was found by its label, `remote.emit.lost` when it was not found.
 
-A request that weapon turns down leaves a line with the action `refused`. Its detail says what was asked, why it was refused and what the request held:
+A request that weapon turns down leaves a line with the action `refused`. Its detail says [what was asked, why it was refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) and what the request held:
 
 ```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 
-A token that was shown is never written. A request stopped [at the door of the HTTP server](topic:http-openapi) is recorded by its method and path only.
+A token that was shown [is never written](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged). A request stopped [at the door of the HTTP server](topic:http-openapi) is recorded by its method and path only.
 
 A script adds a line of its own with `log(message)`.
 
 The caller is the surface, `mcp`, `http`, `webmcp`, `live` or `cli`, not a person. [`webmcp`](topic:mcp-server) is what the console says of a call by the agent of a browser; another client could say it too. Several agents behind one server look alike.
 '''
 cs = '''
-Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a podrobnostmi:
+Každý řádek je [jeden objekt JSON](test:weapon-core/audit::tests::records_jsonl_lines) [@jsonl] s časem, akcí, volajícím a podrobnostmi:
 
 ```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-Řádek se zapíše **dřív**, než se proces spustí. I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek volání: v logu není návratový kód ani doba běhu. Jen běh [arzenálu](topic:local-arsenal) má druhý řádek, který říká, jak skončil.
+Řádek se zapíše [**dřív**, než se proces spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek volání: v logu není návratový kód ani doba běhu. Další řádek mají dva druhy běhů. Běh [arzenálu](topic:local-arsenal) říká, jak skončil. [Sken](topic:scoped-recon) říká, když se jeho spuštění nepovedlo, jak mělo: `remote.emit.differs`, když úloha neodpovídala plánu, `remote.emit.found`, když se odpověď ztratila a úloha se našla podle štítku, `remote.emit.lost`, když se nenašla.
 
-Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, oč se žádalo, proč to neprošlo a co požadavek obsahoval:
+Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, [oč se žádalo, proč to neprošlo](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) a co požadavek obsahoval:
 
 ```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 
-Předložený token se nikdy nezapíše. Z požadavku, který se zastaví [u dveří serveru HTTP](topic:http-openapi), se zaznamená jen metoda a cesta.
+Předložený token [se nikdy nezapíše](test:weapon/http::tests::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged). Z požadavku, který se zastaví [u dveří serveru HTTP](topic:http-openapi), se zaznamená jen metoda a cesta.
 
 Skript přidá vlastní řádek voláním `log(message)`.
 
@@ -62,22 +62,22 @@ title = { en = "What leaves no trace", cs = "Co nezanechá stopu" }
 en = '''
 Some actions stay silent. The lab above shows the first of them:
 
-- reading that succeeds: listing, describing and [discovering](topic:read-only-discovery);
+- reading weapon's own registry: listing, describing and [discovering](topic:read-only-discovery). A call to a [joined server](topic:mcp-federation) or a library is recorded, even when it only reads;
 - the text of a [script](topic:rhai-pipelines). Its calls are recorded one by one, the script is not;
 - a request that makes no sense: a script that does not parse, a missing field, a [remote server](topic:mcp-federation) the configuration does not name;
 - how a call ended.
 
-Until December 2026 a refused command was on this list, so repeated guessing at the [exec gate](topic:exec-gate) could not be seen. Failed attempts are among the events that guides to log management tell you to keep [@nist-logs], and the paper listed their absence as finding F5. It is closed: each guess now leaves a line. Of 15 MCP requests in [the experiment](src:docs/experiments/invocation-log/README.md), 9 leave a line and 6 leave none; before the change it was 7 and 8.
+Until December 2026 a refused command was on this list, so repeated guessing at the [exec gate](topic:exec-gate) could not be seen. Failed attempts are among the events that guides to log management tell you to keep [@nist-logs], and the paper listed their absence as finding F5. It is closed: each guess now leaves a line. Of 15 MCP requests in [the experiment](src:docs/experiments/invocation-log/README.md), [9 leave a line and 6 leave none](test:experiments/invocation-log-requests); before the change it was 7 and 8.
 '''
 cs = '''
 Některé akce zůstávají tiché. První z nich ukazuje laboratoř výše:
 
-- čtení, které projde: výpis, popis a [zjišťování](topic:read-only-discovery);
+- čtení vlastního registru weaponu: výpis, popis a [zjišťování](topic:read-only-discovery). Volání [připojeného serveru](topic:mcp-federation) nebo knihovny se zaznamená, i když jen čte;
 - text [skriptu](topic:rhai-pipelines). Jeho volání se zaznamenají jedno po druhém, skript samotný ne;
 - požadavek, který nedává smysl: skript, který nejde přečíst, chybějící pole, [cizí server](topic:mcp-federation), který v konfiguraci není;
 - jak volání skončilo.
 
-Do prosince 2026 patřil na tento seznam i odmítnutý příkaz, takže opakované hádání u [brány exec](topic:exec-gate) nebylo vidět. Neúspěšné pokusy patří k událostem, které příručky ke správě logů radí uchovávat [@nist-logs], a článek jejich absenci uváděl jako nález F5. Ten je zavřený: každý pokus teď zanechá řádek. Z 15 požadavků MCP v [experimentu](src:docs/experiments/invocation-log/README.md) jich řádek zanechá 9 a 6 ne, před změnou to bylo 7 a 8.
+Do prosince 2026 patřil na tento seznam i odmítnutý příkaz, takže opakované hádání u [brány exec](topic:exec-gate) nebylo vidět. Neúspěšné pokusy patří k událostem, které příručky ke správě logů radí uchovávat [@nist-logs], a článek jejich absenci uváděl jako nález F5. Ten je zavřený: každý pokus teď zanechá řádek. Z 15 požadavků MCP v [experimentu](src:docs/experiments/invocation-log/README.md) jich [řádek zanechá 9 a 6 ne](test:experiments/invocation-log-requests), před změnou to bylo 7 a 8.
 '''
 [[sections]]
 id = "evidence"
@@ -99,16 +99,16 @@ id = "failure"
 title = { en = "When the write fails", cs = "Když zápis selže" }
 [sections.text]
 en = '''
-If the line cannot be written, for example on a full disk, weapon refuses the call: `invoke`, `exec` and the calls of a script stop with an error, from the [command line](topic:command-line) as well. An unrecorded command is worse than no command. The price is availability: whoever can fill the disk can stop the tool. Lines that only describe, such as a message a script logs, are treated differently: weapon warns on standard error and carries on. A refusal stands either way: when its line cannot be written, the request is still turned down, with the same warning.
+If the line cannot be written, for example on a full disk, weapon [refuses the call](test:weapon/log_first::what_cannot_be_logged_does_not_start): `invoke`, `exec` and [the calls of a script stop with an error](test:weapon-core/rhai_engine::tests::a_call_that_cannot_be_logged_is_not_made), from the [command line](topic:command-line) as well. An unrecorded command is worse than no command. The price is availability: whoever can fill the disk can stop the tool. Lines that only describe, such as a message a script logs, are treated differently: weapon warns on standard error and carries on. A refusal stands either way: when its line cannot be written, the request is still turned down, with the same warning.
 
-Refusals a stranger can cause at the HTTP server, those of a foreign web page, without the local token or with introspect mode off, are logged one by one up to 60 a minute for each reason. Past that they are only counted, and the first such line of a later minute gives the count in `not_logged_before`. Without the limit, a web page left open could fill the disk. Other refusals have no such limit, and nothing shortens the file, so watch its size.
+Refusals a stranger can cause at the HTTP server, those of a foreign web page, without the local token or with introspect mode off, are logged one by one [up to 60 a minute](test:weapon/app::tests::a_flood_of_strangers_leaves_a_line_with_its_count) for each reason. Past that they are only counted, and the first such line of a later minute gives the count in `not_logged_before`. Without the limit, a web page left open could fill the disk. Other refusals have no such limit, and nothing shortens the file, so watch its size.
 
 Remember also that arguments are stored as they came. A password given as an argument is then a password in a file. The log feeds [detection](topic:purple-team-detection), so treat it with the same care as the systems it describes.
 '''
 cs = '''
-Když řádek nejde zapsat, třeba na plný disk, weapon volání odmítne: `invoke`, `exec` i volání ze skriptu skončí chybou, a to i z [příkazové řádky](topic:command-line). Nezaznamenaný příkaz je horší než žádný. Platí se za to dostupností: kdo dokáže zaplnit disk, dokáže nástroj zastavit. S řádky, které jen popisují, třeba se zprávou, kterou si loguje skript, se zachází jinak: weapon upozorní na chybovém výstupu a pokračuje. Odmítnutí platí tak jako tak: když jeho řádek zapsat nejde, požadavek stejně neprojde a weapon upozorní stejným způsobem.
+Když řádek nejde zapsat, třeba na plný disk, weapon [volání odmítne](test:weapon/log_first::what_cannot_be_logged_does_not_start): `invoke`, `exec` i [volání ze skriptu skončí chybou](test:weapon-core/rhai_engine::tests::a_call_that_cannot_be_logged_is_not_made), a to i z [příkazové řádky](topic:command-line). Nezaznamenaný příkaz je horší než žádný. Platí se za to dostupností: kdo dokáže zaplnit disk, dokáže nástroj zastavit. S řádky, které jen popisují, třeba se zprávou, kterou si loguje skript, se zachází jinak: weapon upozorní na chybovém výstupu a pokračuje. Odmítnutí platí tak jako tak: když jeho řádek zapsat nejde, požadavek stejně neprojde a weapon upozorní stejným způsobem.
 
-Odmítnutí, která může na serveru HTTP vyvolat kdokoli cizí, tedy požadavky cizí webové stránky, bez místního tokenu nebo při vypnutém režimu introspect, se zapisují po jednom, nejvýš 60krát za minutu pro každý důvod. Další se jen počítají a jejich počet uvede první takový řádek některé z dalších minut v poli `not_logged_before`. Bez limitu by disk mohla zaplnit jediná otevřená webová stránka. Ostatní odmítnutí takový limit nemají a soubor nic nezkracuje, takže hlídejte jeho velikost.
+Odmítnutí, která může na serveru HTTP vyvolat kdokoli cizí, tedy požadavky cizí webové stránky, bez místního tokenu nebo při vypnutém režimu introspect, se zapisují po jednom, [nejvýš 60krát za minutu](test:weapon/app::tests::a_flood_of_strangers_leaves_a_line_with_its_count) pro každý důvod. Další se jen počítají a jejich počet uvede první takový řádek některé z dalších minut v poli `not_logged_before`. Bez limitu by disk mohla zaplnit jediná otevřená webová stránka. Ostatní odmítnutí takový limit nemají a soubor nic nezkracuje, takže hlídejte jeho velikost.
 
 Pamatujte také, že se argumenty ukládají tak, jak přišly. Heslo předané jako argument je pak heslem v souboru. Log slouží [detekci](topic:purple-team-detection), zacházejte s ním proto stejně opatrně jako se systémy, které popisuje.
 '''

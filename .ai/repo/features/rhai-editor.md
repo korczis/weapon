@@ -20,7 +20,9 @@ The editor marks faults as you type and completes the ids of the capabilities fo
 
 ## What it does not do
 
-It accepts no foreign web page unless the operator names its origin.
+It accepts no foreign web page unless the operator names its origin. Only `/live` saves a script, because the
+editor has no file of its own. On the command line a script is a file that you save yourself, and no tool of
+MCP and no route of HTTP is there to write one.
 
 ## Made of
 

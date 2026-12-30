@@ -30,8 +30,10 @@ For your **own** systems, or ones you are contracted to test.
   recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation, every exec and every refusal of a gate is written to an append-only audit log;
-  a malformed request, an unknown name and a read that succeeds are not, and a flood of callers without a token is only counted after 60 a
+  Every invocation, every exec and every refusal of a gate is written to an append-only audit log, and
+  so is every call to a joined server or library. A successful read of weapon's own registry is not, nor is a
+  request that weapon cannot read or that names an operation or a server it does not know. An unknown capability
+  is logged like any other invocation, and a flood of callers without a token is only counted after 60 a
   minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
@@ -52,7 +54,8 @@ For your **own** systems, or ones you are contracted to test.
   is the check of a scan's addresses, rate, length and expiry, and of the planned addresses. Ports, the
   rate in the plan and `offline` are held by tests.
 - **A scan followed while it runs (ADR 0007).** `weapon events masscan <job> --follow` prints each event
-  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor.
+  as it comes, and `/live` tells it to a browser. A lost connection goes on from its cursor,
+  and when a restart of the scanner lost events, the end says so.
   `weapon jobs`, `weapon records` and `weapon stop` list the jobs, read what one found and ask to end one.
 - **Two scans compared (ADR 0006).** `weapon compare masscan <earlier job> <later job>` says which
   ports opened and closed, and which hosts answered alike: the same certificate, or the same open
@@ -104,8 +107,11 @@ weapon --root . mcp                   # MCP over stdio
 
 The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
 
-Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
-log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
+weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.
+
+Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
+federation and the audit log ([every setting with its default](docs/settings.md)), and name it with
+`--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
 path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`, which start at
 `root`. git ignores both `weapon.toml` and `engagement.toml`.
@@ -134,10 +140,10 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 | HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
-| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |
+| Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
 | WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 <!-- /derived -->
 
@@ -153,7 +159,7 @@ that sends nothing.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
-  of a joined server. It shows the same call over HTTP, MCP, Rhai and WebMCP.
+  of a joined server that weapon is permitted to call. It shows the same call over HTTP, MCP, Rhai and WebMCP.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
@@ -246,6 +252,14 @@ the parts pages are made of. `weapon-site look site` runs with every build and r
 style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
 landing carries the live register of this repository; `?cap=<id>` in the address opens an entry.
 
+A sentence that rests on a test, a theorem or an experiment links to it, in `site/i18n/`
+by the address `test:<suite>/<name>`, and the test links back. Every one has a row under
+[What was tested](https://korczis.github.io/weapon/tests/), with its source, how it ran and how it
+ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
+the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
+failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). A build on
+your machine has no such logs, and its pages say so.
+
 Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.
 A fence in `site/i18n/` names its language; Rhai comes from `examples/` by path
 (``` ```rhai examples/pipelines/careful.rhai ``` and an empty body), so the page shows a file that a test
@@ -306,7 +320,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
-  event once, and `Live.lean` proves that a request which names
+  event once while the scanner's log keeps its numbers, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.
@@ -314,6 +328,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
   pipelines and the audit trail (part of `just verify`).
 
+- **Rules name what holds them** — every rule under `.ai/repo/rules/project` names its gates and tests, and
+  `just gates` refuses one that does not. The site shows them on its page of rules.
 - **Documents follow the code** — `just docs-check` compares the documents with the program: links,
   paths, commands, options, variables and examples. `just docs` writes the lists the program can
   print. `just hooks` runs the gate before every commit and push of your clone, and needs
@@ -326,13 +342,16 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   ([how](docs/ARCHITECTURE.md#how-a-change-reaches-the-site)).
 - **The site is audited twice** — the owner's audit judges the build before the deploy and production
   after it. Its list of tolerated faults may only shrink (`just site-audit`).
+- **A claim shows its test** — the site links a sentence to the test, theorem or experiment it rests
+  on. The gate proves that the named test exists and passed; whether it supports the sentence is for
+  a reviewer to judge.
 - **No feature without its surfaces** — `just gates` refuses a command, route, tool or Rhai function
   that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench` and `just neighbours`. CI runs `just neighbours` and,
-briefly, the benchmarks of the core.
+`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
+runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 

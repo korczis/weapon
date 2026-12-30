@@ -6,8 +6,10 @@
 
   Proved: what a reader keeps is exactly the stretch between its first and its last
   cursor, wherever the follow was cut. So one that goes on from its last cursor ends
-  with every event once and in order. A scanner that forgets events is not modelled:
-  it says how many are missing, and that number is told as `missed`.
+  with every event once and in order. The list only grows: that
+  is the assumption. A scanner that forgets events is not modelled: it says how
+  many are missing, and that number is told as `missed`. Nor is one that numbers its
+  events anew after a restart: the end of the follow then says that events were lost.
 -/
 
 namespace Weapon.Follow

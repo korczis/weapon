@@ -189,9 +189,20 @@ fn plain(text: &str) -> String {
     words.join(" ").to_lowercase()
 }
 
+/// A text without the marks that lead to its tests: `[60](test:a/b)` says 60.
+fn unmarked(text: &str) -> String {
+    let mut parts = text.split("](test:");
+    let mut out = parts.next().unwrap().to_string();
+    for part in parts {
+        out.remove(out.rfind('[').expect("a mark begins with ["));
+        out += part.split_once(')').expect("a mark ends with )").1;
+    }
+    out
+}
+
 /// The sentences a file does not hold.
 fn missing(text: &str, sentences: &[String]) -> Vec<String> {
-    let text = plain(text);
+    let text = plain(&unmarked(text));
     sentences
         .iter()
         .filter(|s| !text.contains(&plain(s)))
@@ -240,6 +251,8 @@ fn a_text_states_the_numbers_the_repository_knows() {
 
 #[test]
 fn a_wrong_number_is_refused() {
+    let marked = "At [most 60](test:a/b::c), [then](topic:x) [none](test:d/e).";
+    assert_eq!(unmarked(marked), "At most 60, [then](topic:x) none.");
     let facts = json!({ "a": { "many": 6703200, "share": 1.7, "few": 10, "name": "4.36.0" } });
     let fill = |s: &str, czech| filled(s, &facts, czech, &mut BTreeSet::new());
     assert_eq!(fill("{a/many} and {a/share}", false), "6,703,200 and 1.7");

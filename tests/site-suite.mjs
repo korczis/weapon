@@ -6,10 +6,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
 import { readers } from './reader-suite.mjs';
+import { firstScan } from './first-scan.mjs';
+import { shownCalls } from './shown-calls.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const SEARCHES = JSON.parse(readFileSync(new URL('searches.json', import.meta.url), 'utf8'));
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
 const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -38,7 +42,11 @@ export async function open(browser, options, env) {
     leave,
     async visit(path) {
       await leave();
-      const answer = await page.goto(env.base + path, { waitUntil: 'load' });
+      const before = errors.length;
+      const answer = await patient(path, () => {
+        errors.length = before; // the browser tells the fault of a try that is made again
+        return page.goto(env.base + path, { waitUntil: 'load' });
+      });
       assert.ok(answer === null || answer.ok(), `${path}: HTTP ${answer?.status()}`);
       await page.waitForFunction(() => window.Alpine?.version && window.FlowbiteInstances);
     },
@@ -125,6 +133,14 @@ async function register(view, l) {
   const scripts = await page.locator('#registry li[data-kind-id=script]').count();
   assert.ok(scripts > 0 && scripts < all);
   await count(rows, scripts);
+  const found = await page.locator('#registry').evaluate((el, { text, cases }) => {
+    const list = window.Alpine.$data(el);
+    const row = el.querySelector('li[data-text]').cloneNode();
+    Object.assign(list, { kind: '' });
+    row.dataset.text = text;
+    return cases.map(({ query }) => { list.q = query; return { query, found: list.shows(row) }; });
+  }, SEARCHES);
+  assert.deepEqual(found, SEARCHES.cases);
   await page.locator('#registry-filter').fill('zzzz');
   await shown(page.locator('#registry p[role=status]'));
   await page.locator('#registry-kind').selectOption('');
@@ -135,7 +151,7 @@ async function register(view, l) {
   await shown(page.locator(`[data-entry="${id}"]`));
   assert.equal(await entry.count(), 1);
   assert.equal(await rows.getAttribute('aria-current'), 'true');
-  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*POST /invoke`));
+  assert.match(await entry.innerText(), new RegExp(`weapon invoke ${id}[^]*weapon_invoke[^]*Bearer [^]*/invoke`));
   // The chosen entry is a filled row in heavier type, and never a frame.
   const look = await rows.evaluate((row) => {
     const s = getComputedStyle(row);
@@ -204,6 +220,15 @@ async function landing(browser, l, env) {
   await says('200');
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
+  // The same cases the server answers, tests/lab-vectors.json.
+  const doors = await page.locator('#gate [x-data=gate]').evaluate((el, cases) => {
+    const gate = window.Alpine.$data(el);
+    return cases.map(({ in: { on, set, sent } }) => {
+      Object.assign(gate, { on, token: set ? 't' : '', sent: sent ? 't' : '' });
+      return gate.answer === 'ok';
+    });
+  }, VECTORS.doors);
+  assert.deepEqual(doors, VECTORS.doors.map((one) => one.out.exec), 'the gate and the server differ');
   await register(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
@@ -299,6 +324,16 @@ async function graphs(browser, l, env) {
   await drawn(page);
   await page.waitForFunction(() => !document.querySelector('[data-act=in]').disabled);
   const home = await at(page);
+  // The legend shows each kind as the drawing draws it.
+  const kinds = await figure.evaluate((el) => {
+    const edges = el.querySelector('#tools-graph')._cy.edges();
+    return [...el.querySelectorAll('.edge')].map((line) => {
+      const kind = [...line.classList].map((name) => name.replace(/^edge-?/, '')).find(Boolean) || '';
+      return [kind, getComputedStyle(line).borderTopStyle, ...new Set(edges.filter((e) => (e.data('kind') || '') === kind).map((e) => e.style('line-style')))];
+    });
+  });
+  assert.ok(kinds.some(([, legend]) => legend === 'dashed') && kinds.some(([, legend]) => legend === 'solid'), JSON.stringify(kinds));
+  for (const [kind, legend, ...drawnAs] of kinds) assert.deepEqual(drawnAs, [legend], `the edge ${kind}`);
 
   for (const name of ['out', 'in', 'fit']) {
     const { width, height } = await button(name).boundingBox();
@@ -589,7 +624,7 @@ async function models(page) {
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
-      audit: (x) => labs.audit(x).map(([action]) => action),
+      audit: labs.audit,
       doors: labs.doors,
       plugin: labs.plugin,
     };
@@ -693,6 +728,25 @@ async function cases(browser, l, env) {
   return shown;
 }
 
+/** The page of the rules: every rule has gates and tests, and a test with a row on the site leads to it. */
+async function rules(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}rules/`);
+  const all = await page.$$eval('[data-rule]', (items) => items.map((one) => [...one.querySelectorAll('ul')].map((ul) => ul.children.length)));
+  assert.ok(all.length > 10 && all.flat().every((n) => n > 0), `rules: ${JSON.stringify(all)}`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'rules: the page scrolls sideways');
+  const marks = await page.$$eval('[data-rule] :is(p, li)', (all) => [all.filter((one) => one.textContent.includes('`')).length, document.querySelectorAll('[data-rule] p code').length]);
+  assert.ok(marks[0] === 0 && marks[1] > 0, `rules: ${marks} code marks shown as they are written, and drawn`);
+  await accessible(page, `${l.lang} rules`);
+  const row = page.locator('[data-rule] a[href*="/tests/"]').first();
+  const name = new URL(await row.getAttribute('href'), env.base).hash.slice(1);
+  await row.click();
+  await page.waitForURL(/\/tests\//);
+  assert.ok(await page.evaluate((id) => !!document.getElementById(id), name), `rules: no row ${name}`);
+  await view.close(`${l.lang} rules`);
+}
+
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
     the page, and the raw openapi.json is served at the site root. Both languages, desktop + phone. */
 async function api(browser, l, env) {
@@ -722,6 +776,12 @@ async function api(browser, l, env) {
     return r.ok ? await r.json() : null;
   }, `${env.base}openapi.json`);
   assert.ok(spec && spec.paths && Object.keys(spec.paths).length > 0, 'openapi.json not served or has no paths');
+  // Every row is in the language of the page. The English of a path is the document's, so that the
+  // Czech beside it in site.toml is read again when that changes.
+  const told = Object.fromEntries(await page.$$eval('main ul li[id]', (all) => all.map((li) => [li.querySelector('.font-mono').textContent.trim(), li.lastElementChild.textContent.trim()])));
+  const summary = (path) => Object.values(spec.paths[path])[0].summary;
+  if (l.lang === 'en') assert.deepEqual(told, Object.fromEntries(Object.keys(told).map((path) => [path, summary(path)])));
+  else assert.deepEqual(Object.keys(told).filter((path) => told[path] === summary(path)), [], 'an operation without Czech words');
   await accessible(page, `${l.lang} api`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `api-${l.lang}-desktop.png`), fullPage: true });
   // The rows read on a phone too.
@@ -1269,6 +1329,7 @@ const LABS = {
     await said('follow', 'waiting');
     await said('link', 'on');
     await wait('[data-progress] [data-fact=percent]', '100');
+    await wait('[data-progress] [data-fact=made]', '32'); // it is offline: none of them is sent
     // Left, and taken up again from the list; a second dial changes nothing.
     await act('unfollow');
     await said('follow', 'left');
@@ -1340,7 +1401,7 @@ const LABS = {
   async calls(page) {
     await page.locator('#lab-id').selectOption('local-root-just-build');
     await page.locator('#lab-args').fill('--release  -v');
-    await says(page, '[data-call=cli]', 'invokelocal-root-just-build--release-v');
+    await says(page, '[data-call=cli]', 'invokelocal-root-just-build----release-v');
     await says(page, '[data-call=mcp]', '"weapon_invoke"');
     await says(page, '[data-call=http]', '"args":["--release","-v"]');
   },
@@ -1453,6 +1514,129 @@ async function table(browser, l, env) {
   await accessible(page, `${l.lang} table`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `list-${l.lang}-desktop.png`), fullPage: true });
   await view.close(`${l.lang} table`);
+}
+
+/** From a sentence to the test it rests on and back, the filters of both pages, and what is left
+    of them without scripts. A build without results says so and offers no filter by them. */
+async function evidence(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang }, env);
+  const { page } = view;
+  await view.visit(l.prefix);
+  assert.equal(await page.locator(`#top a[href$="/${l.prefix}tests/"]`).count(), 1, 'the first screen leads to the tests');
+  await view.visit(`${l.prefix}topics/exec-gate/`);
+  const { results } = await page.evaluate(async (url) => (await fetch(url)).json(), `${env.base}data/build.json`);
+  const rests = page.locator('[data-rests] a');
+  // The menu and the foot of every page do too.
+  for (const place of ['header nav #mega-menu', 'footer']) assert.equal(await page.locator(`${place} a[href$="/${l.prefix}tests/"]`).count(), 1, place);
+  assert.ok(await rests.count() > 8, 'the sections of a topic name what they rest on');
+  await shot(env, page.locator('[data-rests]').first(), `rests-${l.lang}-desktop`);
+  // Every such list is among the contents of the page, below its section.
+  const listed = page.locator('nav[aria-labelledby=toc] [data-to-rests]');
+  assert.deepEqual(await listed.evaluateAll((all) => all.map((a) => a.hash.slice(1))), await page.locator('[data-rests]').evaluateAll((all) => all.map((e) => e.id)));
+  await listed.last().click();
+  await shown(page.locator('[data-rests]:target'));
+  // The sentence and the list below its section lead to the same row.
+  const target = await rests.first().getAttribute('href');
+  await view.leave();
+  await page.locator(`.prose a[href="${target}"], section a[href="${target}"]`).first().click();
+  await page.waitForURL(`**${target}`);
+  const row = page.locator('li:target');
+  await shown(row);
+  assert.equal(await row.locator('[data-state-label]').count(), 1);
+  assert.match(await row.locator('a[href*="/blob/"]').getAttribute('href'), /\/blob\/[0-9a-f]{40}\/crates\/.*#L\d+$/);
+  await view.leave();
+  await row.locator(`[data-claims] a[href*="${l.prefix}topics/exec-gate/#"]`).first().click();
+  await page.waitForURL(`**/${l.prefix}topics/exec-gate/#*`);
+
+  // A suite: an address that names a test shows it whatever its filter says.
+  const name = target.split('#')[1];
+  await view.visit(`${l.prefix}tests/weapon/?q=zzzz&state=none#${name}`);
+  await shown(page.locator('li:target'));
+  await page.waitForFunction(() => !location.search && location.hash);
+  const rows = page.locator('li.test:visible');
+  const all = await rows.count();
+  assert.ok(all > 50, `${all} tests of weapon`);
+  await page.locator('#filter').fill('TOKEN');
+  await page.waitForFunction(() => location.search === '?q=TOKEN');
+  const some = await rows.count();
+  assert.ok(some > 3 && some < all, `${some} of ${all}`);
+  await view.visit(`${l.prefix}tests/weapon/?q=TOKEN`);
+  await count(rows, some);
+  await page.locator('#filter').fill('zzzz');
+  await shown(page.locator('section p[role=status]'));
+  await page.locator('#filter').fill('');
+  await count(rows, all);
+  await view.visit(`${l.prefix}tests/weapon/?state=none`);
+  await count(rows, 0);
+  // The address keeps both filters.
+  await page.locator('#filter').fill('TOKEN');
+  await page.waitForFunction(() => location.search === '?q=TOKEN&state=none');
+  await count(rows, 0);
+  await page.locator('#filter').fill('');
+  await page.waitForFunction(() => location.search === '?state=none');
+  assert.equal(await page.locator('#state').count(), results ? 1 : 0);
+  assert.equal(await page.locator('[data-known]').getAttribute('data-known'), String(results));
+  if (results) {
+    await page.locator('#state').selectOption('stand_in');
+    await page.waitForFunction(() => location.search === '?state=stand_in');
+    for (const state of await rows.evaluateAll((found) => found.map((r) => r.dataset.state))) assert.equal(state, 'stand_in');
+    assert.ok(await rows.count() > 0);
+  }
+
+  // The table of all tests, with the keyboard.
+  await view.visit(`${l.prefix}tests/`);
+  const found = async () => Number(await page.locator('[data-found]').innerText());
+  const total = await found();
+  assert.ok(total > 300, `${total} tests`);
+  // The title is answered at a glance: how many, and with results how they ended and when.
+  const ended = await page.locator('[data-ended]').allInnerTexts();
+  assert.equal(ended.length, 1 + await page.locator('[data-suite-card]').count());
+  assert.match(ended[0], new RegExp(`^${total} [^{]*$`));
+  for (const said of ended) assert.match(said, results ? /^\d+ [^{]+, [^{]+$/ : /^\d+ [^,{]+(, [^\d{]+)?$/);
+  if (results) assert.match(await page.locator('[data-known] time').getAttribute('datetime'), /^\d{4}-\d{2}-\d{2}$/);
+  await page.locator('#kind-button').focus();
+  await page.keyboard.press('Enter');
+  await solid(page.locator('#kind-menu'), 'suite menu');
+  await page.locator('#kind-menu input[value=proofs]').focus();
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => location.search === '?kind=proofs');
+  assert.ok(await found() < total);
+  await page.keyboard.press('Escape');
+  await page.locator('#filter').fill('exec');
+  await page.waitForFunction(() => location.search.includes('q=exec'));
+  await page.locator('tbody th a').first().focus();
+  await view.leave();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/tests\/proofs\/#/);
+  await shown(page.locator('li:target'));
+  await view.visit(`${l.prefix}tests/?state=none`);
+  await shown(page.locator('section p[role=status]'));
+  await page.locator('[data-clear]').click();
+  await page.waitForFunction(() => !location.search);
+  assert.equal(await found(), total);
+  await view.close(`${l.lang} evidence`);
+
+  for (const [size, options] of [['phone', PHONE], ['desktop', { viewport: { width: 1280, height: 900 } }]]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const small = await open(browser, { ...options, locale: l.lang, colorScheme }, { ...env, coverage: null });
+      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/']]) {
+        await small.visit(l.prefix + path);
+        assert.ok(await overflow(small.page) <= 0, `${path} scrolls sideways`);
+        await accessible(small.page, `${l.lang} ${path} ${size} ${colorScheme}`);
+        await shot(env, small.page, `${id}-${l.lang}-${size}-${colorScheme}`);
+      }
+      await small.close(`${l.lang} evidence ${size}`);
+    }
+  }
+
+  const bare = await browser.newContext({ ...PHONE, locale: l.lang, javaScriptEnabled: false });
+  await env.prepare?.(bare, []);
+  const still = await bare.newPage();
+  await still.goto(`${env.base}${l.prefix}tests/weapon/#${name}`);
+  assert.equal(await still.locator('li.test:visible').count(), all, 'without scripts a test is missing');
+  await still.goto(`${env.base}${l.prefix}tests/`);
+  assert.equal(await still.locator('tbody tr:visible').count(), total);
+  await bare.close();
 }
 
 /** Every page of the language, found by its links, on a phone. */
@@ -1684,8 +1868,11 @@ async function old(browser, env) {
 /** Run everything; the parts are independent, so each language's run side by side. */
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
+  // It needs the program, which only the run on the own build has.
+  if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

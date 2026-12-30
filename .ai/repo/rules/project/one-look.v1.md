@@ -61,3 +61,15 @@ cargo test -p weapon-site
 node --test tests/highlight.test.mjs
 just site-e2e
 ```
+
+```json
+{
+  "gates": ["site", "site-browser", "site-audit", "coverage"],
+  "tests": [
+    "crates/weapon-site/tests/look.rs::a_colour_outside_the_theme_is_refused",
+    "crates/weapon-site/tests/look.rs::code_stands_only_in_its_component",
+    "tests/highlight.test.mjs",
+    "tests/site-suite.mjs"
+  ]
+}
+```

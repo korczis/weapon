@@ -25,7 +25,7 @@ use serde_json::{json, Value};
 use crate::audit::Audit;
 use crate::capability::Danger;
 use crate::guard::{Guard, Verdict};
-use crate::remote::Caller;
+use crate::remote::{Caller, Effect};
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -326,8 +326,8 @@ fn register_call(
             return Err("`tool` works in a handler, a bounded number of times".into());
         }
         let args: Value = rhai::serde::from_dynamic(&args.into())?;
-        let danger = caller.borrow_mut().check(remote, tool)?;
-        let made = live || danger == Danger::Low;
+        let reads = caller.borrow_mut().check(remote, tool)? == (Effect::Read, Danger::Low);
+        let made = live || reads;
         let (remote, tool) = (remote.to_string(), tool.to_string());
         let record = Call {
             remote,
@@ -343,7 +343,7 @@ fn register_call(
         let answer = caller
             .borrow_mut()
             .call(&record.remote, &record.tool, &record.args)?;
-        if danger != Danger::Low {
+        if !reads {
             if let Some(call) = state.borrow_mut().calls.last_mut() {
                 call.answer = Some(answer.clone());
             }
@@ -361,10 +361,10 @@ mod tests {
     struct Fake(Vec<String>);
 
     impl Caller for Fake {
-        fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
+        fn check(&mut self, _: &str, tool: &str) -> Result<(Effect, Danger), String> {
             match tool {
-                "plan" | "masscan_scan_plan" => Ok(Danger::Low),
-                "scan" => Ok(Danger::Medium),
+                "plan" | "masscan_scan_plan" => Ok((Effect::Read, Danger::Low)),
+                "scan" => Ok((Effect::Change, Danger::Medium)),
                 other => Err(format!("no `{other}`")),
             }
         }

@@ -13,7 +13,7 @@ use serde_json::Value;
 struct Desk(PathBuf);
 
 impl Desk {
-    /// In the script `$D` is the folder.
+    /// The script is a stand-in for nmap. In it `$D` is the folder.
     fn new(name: &str, script: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("weapon-run-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -28,10 +28,18 @@ impl Desk {
         let runs = std::fs::Permissions::from_mode(0o755);
         std::fs::set_permissions(dir.join("bin/nmap"), runs).unwrap();
         // macOS examines a new program at its first start, which can take longer than a limit here.
-        assert!(Command::new(dir.join("bin/nmap"))
-            .status()
-            .unwrap()
-            .success());
+        // Linux refuses to start a file that is open for writing (error 26), and a process that
+        // another test forked while this one wrote holds it until it becomes its program. Nobody
+        // opens it for writing again, so one start that succeeds settles both.
+        let mut first = Command::new(dir.join("bin/nmap"));
+        let first = (0..100).find_map(|_| match first.status() {
+            Err(e) if e.raw_os_error() == Some(26) => {
+                std::thread::sleep(Duration::from_millis(50));
+                None
+            }
+            other => Some(other),
+        });
+        assert!(first.expect("the script is still busy").unwrap().success());
         write(
             "engagement.toml",
             "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '80'\nrate = 100\n\

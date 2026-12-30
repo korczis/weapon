@@ -1,0 +1,13 @@
+{
+  "about": "A list on the site and the records of /console are searched by the same rule: every word, in any order, without case and accents. Both suites ask these.",
+  "text": "scripts/coverage.sh Odmítne výjimky, které nikdo nezapsal",
+  "cases": [
+    { "query": "", "found": true },
+    { "query": "coverage", "found": true },
+    { "query": "VYJIMKY", "found": true },
+    { "query": "výjimky odmitne", "found": true },
+    { "query": "nezapsal  coverage", "found": true },
+    { "query": "coverage chybi", "found": false },
+    { "query": "coveragesh", "found": false }
+  ]
+}
