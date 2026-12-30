@@ -318,7 +318,7 @@ mod tests {
     fn a_server_is_read_and_called() {
         let dir = dir("read");
         let told = run(&scanner(&dir, vec![]), "tools", json!({ "remote": "m" })).unwrap();
-        assert_eq!(told["tools"].as_array().unwrap().len(), 4);
+        assert_eq!(told["tools"].as_array().unwrap().len(), 5);
         assert_eq!(told["contract"].as_str().unwrap().len(), 64);
         let input = json!({ "remote": "m", "tool": "masscan_scan_plan" });
         let answer = run(&scanner(&dir, vec![json!({ "n": 1 })]), "call", input).unwrap();

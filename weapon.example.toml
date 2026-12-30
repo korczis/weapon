@@ -86,6 +86,7 @@ rate = "rate"
 seconds = "deadline-seconds"
 offline = "offline"
 key = "idempotency-key"
+label = "label"
 
 [federation.scan.answer]
 ranges = "/ranges"
@@ -118,6 +119,7 @@ jobs = "/jobs"
 next = "/next"
 id = "/id"
 state = "/state"
+label = "/label"
 open = ["queued", "running"]
 page = 500
 
