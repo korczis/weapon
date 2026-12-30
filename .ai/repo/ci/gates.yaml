@@ -109,6 +109,11 @@ gates:
     stage: [pre-commit, pre-push]
     runs: bash scripts/docs.sh --check
     summary: the documents follow the code
+  - id: translations
+    job: site
+    stage: [pre-commit]
+    runs: node scripts/gates/translations.mjs
+    summary: a Czech document was made from the English of today and leaves out no name, number, heading or command; those without a twin are a list that only shrinks
   - id: doctor
     stage: [pre-commit]
     runs: MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor

@@ -353,6 +353,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   print. `just hooks` runs the gate before every commit and push of your clone, and needs
   [Majordomus](https://majordomus.dev); `git config --unset core.hooksPath` undoes it. CI always runs
   the gate.
+- **Documents in two languages** — a Czech document, such as [docs/reactions.cs.md](docs/reactions.cs.md), stands
+  beside its English. `scripts/gates/translations.mjs` refuses it when the English has changed since, or when the two
+  differ in a name, a number or a command. The documents without a Czech twin are a list that only shrinks.
 
 - **Done means live** — `majordomus finish --outcome completed` asks `scripts/gates/done.mjs`, which
   accepts a commit only when it is on main, served by production and verified there. `just done` asks

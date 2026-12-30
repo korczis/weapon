@@ -1,5 +1,7 @@
 # Pipeline drift: five changes against four signals
 
+*[Česky](README.cs.md)*
+
 Measures which signals differ when something behind an unchanged
 [pipeline](../../../demo/pipelines/pivot-map.rhai) changes, and whether a [pipeline that reads exit
 codes](strict.rhai) stops. Used by the paper

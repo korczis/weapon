@@ -321,15 +321,27 @@ fn unknown(text: &str, keys: &BTreeSet<String>) -> Vec<String> {
 
 const MARKS: [&str; 2] = ["<!-- settings -->", "<!-- /settings -->"];
 
-fn table(example: &str) -> String {
+/// The words of the table in the language of the page.
+const PAGES: [(&str, [&str; 4]); 2] = [
+    (
+        "docs/settings.md",
+        ["Setting", "Without it", "has to be there", "none"],
+    ),
+    (
+        "docs/settings.cs.md",
+        ["Nastavení", "Když chybí", "musí být uvedené", "nic"],
+    ),
+];
+
+fn table(example: &str, [setting, without, needed, none]: [&str; 4]) -> String {
     let row = |(key, default): (String, Option<String>)| match default {
-        None => format!("| `{key}` | has to be there |"),
-        Some(none) if none.is_empty() => format!("| `{key}` | none |"),
+        None => format!("| `{key}` | {needed} |"),
+        Some(value) if value.is_empty() => format!("| `{key}` | {none} |"),
         Some(value) => format!("| `{key}` | `{value}` |"),
     };
     let rows: Vec<String> = defaults(example).into_iter().map(row).collect();
     format!(
-        "{}\n| Setting | Without it |\n| --- | --- |\n{}\n{}",
+        "{}\n| {setting} | {without} |\n| --- | --- |\n{}\n{}",
         MARKS[0],
         rows.join("\n"),
         MARKS[1]
@@ -343,15 +355,16 @@ fn the_example_and_the_documents_name_every_setting() {
         .iter()
         .map(|f| format!("weapon.example.toml: {f}"))
         .collect();
-    let page = "docs/settings.md";
-    let text = read(page);
-    let (before, rest) = text.split_once(MARKS[0]).expect("the mark");
-    let (_, after) = rest.split_once(MARKS[1]).expect("the end of the mark");
-    let fresh = format!("{before}{}{after}", table(&example));
-    if std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write") {
-        std::fs::write(root().join(page), &fresh).expect("written");
-    } else if fresh != text {
-        found.push(format!("{page}: the table is stale; run `just docs`"));
+    for (page, words) in PAGES {
+        let text = read(page);
+        let (before, rest) = text.split_once(MARKS[0]).expect("the mark");
+        let (_, after) = rest.split_once(MARKS[1]).expect("the end of the mark");
+        let fresh = format!("{before}{}{after}", table(&example, words));
+        if std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write") {
+            std::fs::write(root().join(page), &fresh).expect("written");
+        } else if fresh != text {
+            found.push(format!("{page}: the table is stale; run `just docs`"));
+        }
     }
     let listed = Command::new("git")
         .args(["ls-files", "*.md", "site/i18n"])

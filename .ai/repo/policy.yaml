@@ -211,6 +211,10 @@ enforcement:
     path: scripts/docs.sh
     args: [--check]
     wired_by: git-hook:pre-commit
+  - name: translations-on-commit
+    path: node
+    args: [scripts/gates/translations.mjs]
+    wired_by: git-hook:pre-commit
   - name: doctor-on-commit
     path: majordomus
     args: [doctor]

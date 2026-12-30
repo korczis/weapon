@@ -7,6 +7,7 @@
 //   - numbers-baseline.json lists it. That list only shrinks, and holds each number once per file.
 //
 // Read are README.md, docs without the decision records, and the texts of the site in both languages.
+// A Czech document has the numbers of its English: translations.mjs compares them.
 // Not found: a number in words, one without a word after it, one in code marks, a year, a date and a
 // version. A number beside a citation is taken for the cited work's own.
 //
@@ -19,7 +20,7 @@ import { sources } from './sources.mjs';
 const CLAIMS = 'docs/claims.toml';
 const BASELINE = 'scripts/gates/numbers-baseline.json';
 const READ = /^README\.md$|^docs\/.*\.md$|^site\/i18n\/.*\.toml$/;
-const LEFT = /^docs\/adr\/|^site\/i18n\/references\.toml$/;
+const LEFT = /^docs\/adr\/|\.cs\.md$|^site\/i18n\/references\.toml$/;
 // Two numbers with a dash or a slash between them count one noun, and marks may stand around either.
 const NUMBER = /(?<![\p{L}\d.,:/#@^_-])((?:\d+(?:[.,]\d+)?[-–/])?(?:\d{1,3}(?:[,\u00a0\u202f ]\d{3})+|\d+))([.,]\d+)?(?![\d.]*\d)[*_"”“]*[\s\u00a0-]?[*_"'`„“”]*(%|\p{L}+)/gu;
 const NO_NOUN = new Set(`and or of to in on at is are was were be by for from with without the a an that than then when where which who it its as if but not only
