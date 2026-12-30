@@ -85,17 +85,16 @@ For your **own** systems, or ones you are contracted to test.
   limited in instructions and memory (`[[library]]`, `weapon library`).
 - **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
   waveglass, majordomus, algoglyph and nmap. No packet of a scan leaves the machine.
-- **Cross-layer correlation, with a capped score (ADR 0001 §3).** The core library has a function,
-  which no command or server calls yet, that can join a physical (RF)
+- **Cross-layer correlation, with a capped score (ADR 0001 §3).** `weapon correlate` joins a physical (RF)
   [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +
   time-window coincidence is *capped* at a low confidence
   ([`VENDOR_TIME_CAP`](crates/weapon-core/src/correlation.rs)) — weak evidence
   stays weak — and the join is **refused** outright (not merely scored low) on a
   same-layer pair, a simulated-vs-real mismatch, an unknown time (a replay), or a
   clock error wider than the window. Time proximity can only lower the score,
-  never raise it; a join emits nothing. The cap and the time-monotonicity are
+  never raise it; a join emits nothing. HTTP, MCP, Rhai and WebMCP ask the same. The cap and the time-monotonicity are
   proven in Lean4 (`lean/Weapon/Correlation.lean`). weapon never decodes IQ: a
-  physical Observation would come from a decoded frame, and nothing feeds one in yet.
+  person or a script writes the physical Observation from a decoded frame, and nothing feeds one in by itself.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
   of the tool against its own safety claims (CORS and the local token, the `sh()` token path, plugin
   loading, `danger`, the log of refusals), the fixes and their limits.
@@ -152,11 +151,11 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
 <!-- /derived -->
 
 ## Console
@@ -210,7 +209,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, correlate, react |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->

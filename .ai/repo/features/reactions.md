@@ -20,11 +20,13 @@ Without `--live` a handler only rehearses its changing calls. Depth, rate and a 
 
 ## What it does not do
 
-It does not run inside the server. The command follows the scans until it is interrupted.
+The server follows no scan. Over HTTP, MCP, WebMCP and Rhai handlers are only rehearsed on one job; to follow scans, or to make a changing call, a person starts the command.
 
 ## Made of
 
 - Commands: react
+- Routes: /react
+- Tools: weapon_react
+- Functions: operate
+- Source: crates/weapon-core/src/reactor.rs
 - Topic: event-reactions
-- rhai: not applicable, the handlers are Rhai scripts already; the command loads them
-- webmcp: not applicable, only operations are offered to a page, and `react` is a command of its own
