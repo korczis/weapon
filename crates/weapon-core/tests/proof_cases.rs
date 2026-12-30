@@ -13,7 +13,7 @@ use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, Port, Seen, MOST_TIME};
 use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::reactor::Event;
-use weapon_core::remote::Caller;
+use weapon_core::remote::{Caller, Effect};
 use weapon_core::Config;
 
 /// Put every case of one question to `answer`.
@@ -126,8 +126,8 @@ fn two_scans_differ_as_in_the_model() {
 struct Scanner<'a>(&'a Value);
 
 impl Caller for Scanner<'_> {
-    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-        Ok(Danger::Low)
+    fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+        Ok((Effect::Read, Danger::Low))
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
