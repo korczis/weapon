@@ -96,10 +96,18 @@
     const all = [...box.querySelectorAll('a[href], button:enabled, input, summary, [tabindex="0"]')]
       .filter((el) => el.checkVisibility());
     const [end, next] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
-    if (box.contains(document.activeElement) && document.activeElement !== end) return;
+    const at = document.activeElement; // the box itself takes the focus when its text is clicked
+    if (at !== box && at !== end && box.contains(at)) return;
     event.preventDefault();
     next.focus();
   }
+
+  // The search can lie over a full-screen graph. A key belongs to what lay on top when it was pressed,
+  // also when that is closed before the key has reached everybody.
+  let covered = false;
+  addEventListener('keydown', () => {
+    covered = document.getElementById('search-modal')?.classList.contains('hidden') === false;
+  }, true);
 
   const search = (index) => ({
     query: '',
@@ -107,6 +115,7 @@
     rows: [],
     ready: false,
     failed: false,
+    busy: false,
     open: false,
     init() {
       // However it is opened, the field has the focus; closed, it goes back to where it was.
@@ -119,7 +128,8 @@
       }).observe(this.$root, { attributeFilter: ['class'] });
     },
     async load() {
-      if (this.ready) return;
+      if (this.ready || this.busy) return;
+      this.busy = true;
       this.failed = false;
       try {
         this.rows = await (await fetch(index)).json();
@@ -127,6 +137,12 @@
       } catch {
         this.failed = true; // the page says so and offers to try again
       }
+      this.busy = false;
+    },
+    // The button goes away, so the focus goes to the field first.
+    retry() {
+      document.getElementById('search-input').focus();
+      this.load();
     },
     get hits() {
       const words = plain(this.query).split(/\s+/);
@@ -207,10 +223,11 @@
       const state = new URLSearchParams(location.search);
       this.q = state.get('q') || '';
       this.kinds = state.getAll('kind');
-      this.sort = state.get('sort') || '';
       this.down = state.has('down');
       this.page = Math.max(1, Math.trunc(state.get('page')) || 1);
       this.rows = [...this.$refs.rows.children];
+      const sort = state.get('sort');
+      this.sort = Object.hasOwn(this.rows[0].dataset, sort) ? sort : ''; // an address can say anything
       this.$watch('q', () => this.first());
       this.$watch('kinds', () => this.first());
       this.$watch('page', () => this.show());
@@ -333,10 +350,10 @@
       this.$nextTick(() => this.draw());
     },
     stay(event) {
-      if (this.full) stay(this.$root, event);
+      if (this.full && !covered) stay(this.$root, event);
     },
     restore() {
-      if (this.full) this.maximize();
+      if (this.full && !covered) this.maximize();
     },
   });
 
@@ -375,15 +392,28 @@
   // A figure or the editor above a section takes its height only when it is drawn, after the jump
   // to that section. So the section is kept in its place until the reader does something.
   let holds;
+  let held;
   let until;
   const release = () => holds?.disconnect();
-  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => addEventListener(type, release, { passive: true }));
+  // Before anybody else: the same key may choose the next section.
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => addEventListener(type, release, { passive: true, capture: true }));
+  // Back and Forward come without a key or a pointer on the page.
+  addEventListener('popstate', () => { if (location.hash !== held) release(); });
+  const section = (hash) => {
+    try {
+      return document.getElementById(decodeURIComponent(hash.slice(1)));
+    } catch {
+      return null; // no address of ours
+    }
+  };
   /** Whether an address is a section of this page; if so, it stays where the jump puts it. */
   function land(url) {
     const { origin, pathname, hash } = new URL(url, location.href);
-    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    const target = section(hash);
     if (origin + pathname !== location.origin + location.pathname || !target) return false;
     release();
+    held = hash;
+    figures.filter((figure) => figure.full).forEach((figure) => figure.maximize());
     let tall = document.body.offsetHeight;
     holds = new ResizeObserver(() => {
       if (document.body.offsetHeight === tall) return;
@@ -412,7 +442,7 @@
     list.addEventListener('keydown', (event) => {
       const at = all.indexOf(event.target);
       const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
-      if (to === undefined) return;
+      if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       const next = all[(to + all.length) % all.length];
       next.click();
@@ -427,6 +457,8 @@
     if (performance.getEntriesByType('navigation')[0].type === 'navigate') land(location.href);
   });
   document.addEventListener('click', (event) => {
+    // A click that opens another tab, or that somebody else has answered, leaves this page as it is.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href]');
     if (link && land(link.href)) shut();
   });

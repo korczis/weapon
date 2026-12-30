@@ -23,14 +23,18 @@ async function finding(browser, l, env) {
   assert.equal(await input.inputValue(), 'nmap', 'what is typed after a click goes into the field');
   const again = page.locator('[data-search-retry]');
   await again.waitFor({ timeout: WAIT });
+  assert.deepEqual(await input.evaluate((el) => [el.getAttribute('aria-expanded'), el.hasAttribute('aria-activedescendant')]), ['false', false]);
   broken = false;
-  await again.click();
+  await again.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await focus(page), 'search-input', 'trying again keeps the focus');
   await page.locator('#hit-0').waitFor({ timeout: WAIT });
   await again.waitFor({ state: 'hidden', timeout: WAIT });
 
-  await input.focus();
-  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-    await page.keyboard.press(key);
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'hit-0');
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'text', 'Shift+Tab', 'text', 'Tab']) {
+    if (key === 'text') await page.locator('#search-modal p').last().click();
+    else await page.keyboard.press(key);
     assert.ok(await page.evaluate(() => document.getElementById('search-modal').contains(document.activeElement)), `${key} leaves the open search`);
   }
   for (const [words, url] of [['openapi', '/openapi.json'], ['http api', `/weapon/${l.prefix}api/`], ['licen', '/LICENSE'], ['arsenal', `/weapon/${l.prefix}topics/local-arsenal/`], ['@contact', `/weapon/${l.prefix}services/#contact`]]) {
@@ -48,6 +52,34 @@ async function finding(browser, l, env) {
   // Opened and used by keys only.
   await page.keyboard.press('Enter');
   await until(page, () => document.activeElement.id === 'search-input');
+  await page.keyboard.press('Escape');
+
+  // Over a full-screen graph the search has the keys, and a section chosen in it is seen.
+  const box = page.locator('#tools-graph');
+  await box.scrollIntoViewIfNeeded();
+  await until(page, () => document.getElementById('tools-graph')._cy);
+  await page.locator('figure', { has: box }).locator('[data-maximize]').click();
+  const full = () => page.evaluate(() => document.documentElement.classList.contains('overflow-hidden'));
+  const closed = () => page.locator('#search-modal').waitFor({ state: 'hidden', timeout: WAIT });
+  await page.keyboard.press('Control+k');
+  await until(page, () => document.activeElement.id === 'search-input');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.modalHide), 'search-modal', 'Tab goes on in the search');
+  await page.keyboard.press('Escape');
+  await closed();
+  assert.ok(await full(), 'one Escape closes one layer');
+  await page.keyboard.press('Control+k');
+  await until(page, () => document.activeElement.id === 'search-input');
+  const sections = await page.evaluate(async (index) => (await (await fetch(index)).json()).filter((r) => r.url.startsWith(location.pathname + '#')), `${env.base}data/search.${l.lang}.json`);
+  await input.fill(sections[0].name);
+  await page.locator('#hit-0', { hasText: sections[0].name }).waitFor({ timeout: WAIT });
+  await page.keyboard.press('Enter');
+  await closed();
+  await until(page, () => !document.documentElement.classList.contains('overflow-hidden'));
+  await arrived(page, 'chosen in the search');
+  // It is held although a key has chosen it.
+  await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; document.querySelector('main').style.paddingTop = '400px'; });
+  await arrived(page, 'chosen by a key');
   await view.close('finding');
 }
 
@@ -81,6 +113,25 @@ async function arriving(browser, l, env) {
     await page.evaluate(() => { document.querySelector('main').style.paddingTop = '300px'; });
     await page.waitForTimeout(300);
     assert.ok(await page.evaluate(() => scrollY < 50), 'the page is not pulled back');
+
+    // So does the Back button, which sends the page no key.
+    await view.visit(l.prefix);
+    await page.evaluate(() => { location.hash = 'start'; document.querySelector('a[href$="#start"]').click(); });
+    await arrived(page, `${device} before Back`);
+    await page.evaluate(() => { history.back(); });
+    await until(page, () => location.hash === '' && scrollY < 50);
+    await page.evaluate(() => { document.querySelector('main').style.paddingTop = '300px'; });
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => scrollY < 50), 'Back is not undone');
+    // A click for another tab, and an address that is none, move nothing.
+    await page.evaluate(() => {
+      addEventListener('click', (event) => event.preventDefault(), { once: true });
+      document.querySelector('a[href$="#start"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+      document.querySelector('main').style.paddingTop = '0px';
+    });
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => scrollY < 50), 'a click for another tab moves this one');
+    await view.visit(`${l.prefix}topics/rhai-editor/#%E0`);
 
     await view.visit(l.prefix);
     if (device === 'phone') await page.locator('[data-collapse-toggle=site-menu]').click();
@@ -116,6 +167,8 @@ async function keeping(browser, l, env) {
   await view.visit(`${l.prefix}c/?page=999`);
   assert.ok((await names()).length > 0, 'a page past the end is the last one');
   assert.ok(Number(new URL(page.url()).searchParams.get('page')) > 1);
+  await view.visit(`${l.prefix}c/?sort=x`);
+  assert.equal((await names()).length, 10, 'a sort that does not exist is none');
 
   await view.visit(`${l.prefix}topics/scoped-recon/`);
   const refused = page.locator('[data-answer] :visible', { hasText: l.lang === 'cs' ? 'nebo číslo nelze' : 'or a number cannot' });
@@ -127,6 +180,12 @@ async function keeping(browser, l, env) {
     await input.fill(before);
     await refused.first().waitFor({ state: 'hidden', timeout: WAIT });
   }
+  // A number that cannot be read stays one in the address.
+  await page.locator('#lab-rate').fill('');
+  await until(page, () => new URLSearchParams(location.search).get('rate') === '');
+  await view.leave();
+  await page.reload();
+  await refused.first().waitFor({ timeout: WAIT });
   await view.close('keeping');
 }
 
@@ -137,7 +196,7 @@ async function tabbing(browser, l, env) {
   await view.visit(l.prefix);
   const ids = await page.$$eval('#surfaces [role=tab]', (all) => all.map((t) => t.id));
   await page.locator(`#${ids[0]}`).focus();
-  for (const [key, at] of [['ArrowRight', 1], ['ArrowLeft', 0], ['ArrowLeft', ids.length - 1], ['Home', 0], ['End', ids.length - 1], ['a', ids.length - 1]]) {
+  for (const [key, at] of [['ArrowRight', 1], ['ArrowLeft', 0], ['ArrowLeft', ids.length - 1], ['Home', 0], ['End', ids.length - 1], ['a', ids.length - 1], ['Alt+Home', ids.length - 1]]) {
     await page.keyboard.press(key);
     assert.equal(await focus(page), ids[at], key);
     const state = await page.$$eval('#surfaces [role=tab]', (all) => all.map((t) => [t.tabIndex, t.getAttribute('aria-selected')].join()));

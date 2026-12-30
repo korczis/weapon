@@ -213,6 +213,9 @@
 
   window.weaponLabs = { recipes, permission, rpc, scope, guard, reactions, audit, detect, odds, doors, plugin };
 
+  /** What an address says of a number: null when it is none, as an emptied field gives. */
+  const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
+
   const number = (value) => value.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 });
 
   /** A component whose starting fields live in the address, so that a setting can be shared. */
@@ -225,11 +228,11 @@
         const said = state.get(name);
         if (said === null) this[name] = first;
         else if (typeof first === 'boolean') this[name] = said === 'true';
-        else this[name] = typeof first === 'number' ? Number(said) || 0 : said;
+        else this[name] = typeof first === 'number' ? read(said) : said;
         this.$watch(name, (value) => {
           const next = new URLSearchParams(location.search);
           if (value === first) next.delete(name);
-          else next.set(name, value);
+          else next.set(name, value ?? '');
           history.replaceState(null, '', location.pathname + (next.size ? '?' + next : '') + location.hash);
         });
       }
