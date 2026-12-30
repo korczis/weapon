@@ -80,12 +80,26 @@ pub struct RemoteMcp {
     /// How a scan is asked for, when the server is a scanner.
     #[serde(default)]
     pub scan: Option<ScanTools>,
+    /// The scanners of a flow, in the order in which one hands its hosts to the next.
+    #[serde(default)]
+    pub steps: Vec<Step>,
     /// Name of the environment variable that holds the bearer token. Never the token.
     #[serde(default)]
     pub token_env: String,
     /// How long one call may take.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: u64,
+}
+
+/// One scanner of a flow.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    /// The name of its `[[federation]]` entry.
+    pub scanner: String,
+    /// The ports it looks at, among those that are asked for. Left out, it looks at all of them.
+    #[serde(default)]
+    pub ports: Option<String>,
 }
 
 /// Which tools of a scanner plan, start and cancel a scan, under which names they take what
@@ -302,6 +316,15 @@ fn default_timeout() -> u64 {
     60
 }
 
+/// The server inside weapon that runs flows.
+const FLOW: &str = "local:flow";
+
+impl RemoteMcp {
+    fn is_flow(&self) -> bool {
+        self.url == FLOW || !self.steps.is_empty()
+    }
+}
+
 impl Default for RemoteMcp {
     fn default() -> Self {
         Self {
@@ -313,6 +336,7 @@ impl Default for RemoteMcp {
             contract: String::new(),
             sources: Vec::new(),
             scan: None,
+            steps: Vec::new(),
             token_env: String::new(),
             timeout_seconds: default_timeout(),
         }
@@ -450,8 +474,36 @@ impl Config {
             };
             *source = source.canonicalize().map_err(missing)?;
         }
+        for flow in self.federation.iter().filter(|f| f.is_flow()) {
+            let wrong = |why: String| format!("the flow `{}`: {why}", flow.name);
+            self.steps_fit(flow).map_err(wrong)?;
+        }
         self.base = base.into();
         Ok(())
+    }
+
+    /// Whether the steps of a flow can work together.
+    fn steps_fit(&self, flow: &RemoteMcp) -> Result<(), String> {
+        if flow.url != FLOW || flow.steps.len() < 2 {
+            return Err(format!(
+                "it takes `url = \"{FLOW}\"` and two `steps` or more"
+            ));
+        }
+        let mut own = 0;
+        for step in &flow.steps {
+            let name = &step.scanner;
+            let scanner = self.federation.iter().find(|r| r.name == *name);
+            let scanner = scanner.filter(|r| r.scan.is_some() && !r.is_flow());
+            let scanner = scanner.ok_or_else(|| format!("its step `{name}` is no scanner"))?;
+            own += usize::from(scanner.url.starts_with(crate::transport::LOCAL));
+        }
+        match own {
+            0 | 1 => Ok(()),
+            _ => Err(
+                "two of its steps are programs that weapon runs, and one of them runs at a time"
+                    .into(),
+            ),
+        }
     }
 
     /// Whether the audit log, and the local token beside it, stay where the configuration puts

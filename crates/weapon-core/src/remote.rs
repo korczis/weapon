@@ -462,13 +462,29 @@ impl Hub {
     /// job it started, and a job that differs is cancelled. A start is never sent twice: when its
     /// answer is lost, or refuses, the job is looked for by its label and judged the same way.
     pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
+        self.scan_unless(remote, permit, &|| Ok(()))
+    }
+
+    /// [`Hub::scan`], with a last word right before the start is sent: the questions before it can
+    /// take long, and somebody may want no scan by then.
+    pub fn scan_unless(
+        &mut self,
+        remote: &str,
+        permit: Permit,
+        last: &dyn Fn() -> Result<(), String>,
+    ) -> Result<Value, String> {
         self.engagement = Some(permit.reference().into());
-        let job = self.start(remote, &permit);
+        let job = self.start(remote, &permit, last);
         self.engagement = None;
         job
     }
 
-    fn start(&mut self, remote: &str, permit: &Permit) -> Result<Value, String> {
+    fn start(
+        &mut self,
+        remote: &str,
+        permit: &Permit,
+        last: &dyn Fn() -> Result<(), String>,
+    ) -> Result<Value, String> {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         // A permit is for the targets. The operator still lists the tool.
@@ -501,6 +517,7 @@ impl Hub {
         }
         let plan = self.planned(remote, permit)?;
         self.judged(remote, &tools.start, permit.in_time(Utc::now()))?;
+        self.judged(remote, &tools.start, last())?;
         let detail = json!({
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
             "engagement": permit.reference(),

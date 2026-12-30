@@ -65,6 +65,9 @@ For your **own** systems, or ones you are contracted to test.
   `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
   engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
+- **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
+  opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
+  spends a permit of its own: [`docs/flows.md`](docs/flows.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).

@@ -1,0 +1,86 @@
+# Flows: scanners in a line
+
+A flow hands the hosts one scanner finds to the next one, while the first still runs. masscan looks for
+open ports in a wide range, and nmap looks closer at each host that has one.
+
+```toml
+[[federation]]
+name = "look-closer"
+url = "local:flow"
+allow = ["flow_scan_start", "flow_jobs_cancel"]
+steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
+
+# Below come the lines of federation/flow.toml as [federation.scan].
+```
+
+`scanner` is the name of another `[[federation]]` entry, whose own `allow` has to name its tools that start
+and cancel. `ports` are those the step looks at, among the ones that are asked for; left out, it looks at
+all of them. The table is [`federation/flow.toml`](../federation/flow.toml).
+
+A flow is a scanner, so it takes the same commands, and the same operations over HTTP, MCP and Rhai:
+
+```sh
+weapon scan look-closer '{"targets":["192.0.2.0/24"],"ports":"1-1000","rate":100,"seconds":600}' --plan
+weapon scan look-closer '{"targets":["192.0.2.0/24"],"ports":"1-1000","rate":100,"seconds":600}'
+weapon events look-closer JOB --follow
+weapon records look-closer JOB
+weapon stop look-closer JOB
+```
+
+## What it may do
+
+- **A person permits, a finding narrows.** What a scanner answers is untrusted. Only an IPv4 address
+  crosses a step, and only one that lies in the targets that were asked for and in no exclusion.
+- **Every job is judged.** For each one the engagement is read anew and a permit is spent. When the file
+  is not the one the flow began with, nothing more is started and what runs is stopped.
+- **The rate is divided.** Each step gets an even share and has one job at a time. One flow runs at a time
+  in an engagement. A scan that somebody starts beside a flow is not counted in its rate.
+- **`seconds` is the time of the whole flow.** A step takes at most 256 hosts at once, and no more than its
+  rate can probe in the time that is left.
+
+[`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
+no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.
+
+## What it tells
+
+The records of a flow are those of its last step. Beside them its events have four types of their own;
+`scan` is the job of a step's scanner.
+
+| Type | When | Its fields |
+| --- | --- | --- |
+| `batch` | before a job is started | `place`, `scanner`, `key`, `targets` |
+| `began` | when the scanner named the job | `place`, `scanner`, `key`, `scan` |
+| `ended` | when a job is over | `place`, `scanner`, `key`, `scan`, `state`, `why` |
+| `step` | when a number is new | `place`, `scanner`, `scan`, `state`, `found`, `hosts`, `waiting`, `done`, `failed`, `not_scanned`, `why` |
+
+`place` counts the steps from 1. The numbers of a `step` are whole counts of hosts, never differences.
+`hosts` is null for the first step, which has the targets instead. `not_scanned` is 0 while the flow goes
+on. `why` is null while nothing went wrong in that step. `state` has the scanner's own word for its last
+job, or `waiting` before the first one, `failed` when a job could not be started, and `unknown` when the
+scanner no longer tells what became of it. [`tests/flow-events.json`](../tests/flow-events.json) holds all
+events of a flow with a failed step and of one that was stopped.
+
+A flow has succeeded only when its first step ended well and every host it found is in a job that ended
+well. Otherwise it has failed, and says how many hosts were found and not scanned.
+
+## When something ends early
+
+- **A stop**, the end of the time and a changed engagement end every open job and start no other. A
+  scanner that does not answer does not hold up the word to the others. One that ignores it is told again.
+- **A first step that did not end well** ends the flow: what was not found is not known.
+- **A scanner that cannot be asked** for 10 seconds ends the flow. The job may go on, and the flow says so.
+- **A flow whose process was killed** is `lost`.
+
+While a job of an earlier flow may still run, the next one in the same engagement is refused, whichever
+configuration asks, and so it is while nmap runs in that engagement. `weapon stop` ends such a job. If its
+scanner cannot be asked at all, the refusal ends half a minute after the time of that flow. If the
+scanner says that the job runs, the refusal stays until the scanner says otherwise. Nothing is resumed or
+repeated by itself.
+
+## Limits
+
+- masscan finds open ports, not machines. A host that has none of the asked ports open is not found.
+- Two programs of the [arsenal](arsenal.md) cannot be steps of one flow, since one of them runs at a time.
+- A flow has no `offline` rehearsal, since nmap has none. `--plan` starts nothing.
+
+Why it is built this way: [ADR 0009](adr/0009-a-flow-is-a-scanner.md).

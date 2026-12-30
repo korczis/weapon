@@ -168,7 +168,10 @@ impl Engagement {
             nonce,
         };
         let scope = authorize(&token, &request, second(now)).map_err(|e| e.to_string())?;
-        let excluded = [self.exclude.as_slice(), &action.exclude].concat();
+        let mut excluded = self.exclude.clone();
+        // A flow was given those of the engagement already.
+        let more = action.exclude.iter().filter(|e| !self.exclude.contains(e));
+        excluded.extend(more.cloned());
         let permit = Permit {
             reference: self.reference.clone(),
             exclude: ranges(&excluded)?,
@@ -192,6 +195,19 @@ impl Permit {
 
     pub fn reference(&self) -> &str {
         &self.reference
+    }
+
+    /// The addresses that were asked for, and those among them that stay out.
+    pub fn addresses(&self) -> (&[Ipv4Range], &[Ipv4Range]) {
+        (&self.scope.request().ranges, &self.exclude)
+    }
+
+    /// How many ports of one host the run looks at.
+    pub fn ports_of_a_host(&self) -> u64 {
+        self.ports
+            .iter()
+            .map(|(_, low, high)| u64::from(high - low) + 1)
+            .sum()
     }
 
     /// The run's own name.

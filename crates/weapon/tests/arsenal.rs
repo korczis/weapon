@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use weapon_core::transport::Transport;
 use weapon_core::Config;
-use weapon_flow::server::{fingerprint, Again, Keeping, Server};
+use weapon_flow::server::{fingerprint, Again, Keeping, Server, What};
 use weapon_flow::store::{Job, Request, State, Store};
 use weapon_flow::turn::Turn;
 
@@ -1051,7 +1051,12 @@ impl Desk {
             counted: std::sync::Arc::default(),
         };
         let tool = weapon_arsenal::catalog::get("nmap").unwrap();
-        Server::new(tool, Config::load(Some(&file)).unwrap(), "test", again)
+        Server::new(
+            What::Program(tool),
+            Config::load(Some(&file)).unwrap(),
+            "test",
+            again,
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import Weapon.Correlation
 import Weapon.Egress
 import Weapon.Exclusion
 import Weapon.Findings
+import Weapon.Flow
 import Weapon.Follow
 import Weapon.Guard
 import Weapon.Live

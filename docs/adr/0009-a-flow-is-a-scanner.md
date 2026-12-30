@@ -1,0 +1,75 @@
+---
+schema: adr/v1
+id: adr-0009
+kind: adr
+title: "A flow is a scanner made of scanners, and a finding only narrows what a person started"
+status: proposed
+date: 2026-12-30
+tags:
+  - flows
+  - federation
+  - safety
+provenance:
+  origin: authored
+---
+
+# ADR 0009: flows
+
+Builds on ADR 0002, 0003 and 0004.
+
+## The question
+
+The owner asked on 2026-12-30 for flows that stream: masscan only discovers machines, and nmap starts for
+the machines it discovered while masscan still runs. The design was to be found in a quorum.
+
+## Who answered
+
+Five answers were given to one brief, each before its author had read another. Two of the authors voted on
+the result, both yes, with changes that are taken in below.
+
+| Voice | What it brought |
+| --- | --- |
+| A planner that read the code | A flow stands behind the interface of a scanner, so no operation is new |
+| An adversary that read the code | Ten ways to fail; a flow could start what nobody may stop; a changed engagement |
+| The session that owns the gate | No timer; at most once after a crash; the ports of all steps are judged |
+| The session that owns the live view | A killed flow must not leave a scanner sending unseen; events carry whole counts |
+| Codex, another model | It declined to design the automatic start; it judged authority: a finding gives none |
+
+They agreed, where they dealt with it, on a table and no script, on one address as the only thing that
+crosses a step, on records and not events as the truth, and on writing a batch down before it starts. They
+disagreed on whether the steps may overlap at first. They may, since that is what was asked for, and the
+rate is divided for it.
+
+## Decision
+
+1. **A flow is a scanner.** `local:flow` answers plan, start, jobs, events, records and cancel. Its steps
+   are a list of scanners in the configuration, two or more, in a line. There are no conditions, loops,
+   joins, scripts, ports from findings, and no flow in a flow.
+2. **A person permits, a finding narrows.** What crosses a step is an IPv4 address with an open port. It
+   has to lie in the targets that were asked for and in no exclusion. For every batch the engagement is
+   read anew and a permit is spent. When the file differs from the one at the start, nothing more starts.
+   A handler of `weapon react` may not start a flow.
+3. **No timer.** An idle step takes the hosts that wait, up to 256 and no more than its rate can probe in
+   the time that is left. A host is taken once.
+4. **The rate is divided.** Each step gets an even share, rounded down, and has one job at a time. A rate
+   below the number of steps is refused. One flow runs at a time in an engagement.
+5. **Records are the truth, events the wake-up.** A lost event delays a host and loses none. The records
+   are read to the number that the finished job tells.
+6. **At most once.** A batch is written down before it starts, and nothing is repeated by itself. While a
+   job of an earlier flow may still run, the next flow in that engagement is refused.
+7. **A stop comes first.** It is looked at before every start; then every open job is cancelled and its end
+   waited for. A flow with a step that may not be cancelled is refused at the plan.
+8. **The end counts every host.** It is a success only when the first step ended well and every host it
+   found is in a job that ended well.
+
+[`Flow.lean`](../../lean/Weapon/Flow.lean) proves for every history of findings: a batch stays in the targets
+and the engagement and out of the exclusions, no host is taken twice, none is forgotten once nothing waits,
+and the shares add up to at most the rate.
+
+## What it does not do yet
+
+- A scan that is started beside a flow is not counted in its rate. The plan says so. A ledger over all
+  scanners of an engagement is the next step.
+- A flow whose process was killed is not resumed.
+- masscan finds open ports, not machines: a host with none of the asked ports open is not discovered.
+- Two programs of the arsenal cannot be steps of one flow, since one of them runs at a time.

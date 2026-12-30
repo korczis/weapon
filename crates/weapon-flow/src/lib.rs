@@ -15,11 +15,13 @@
 //! In both, reading and writing have threads of their own. A full pipe or a slow parser holds up
 //! the output and never the end.
 
+pub mod flow;
 mod front;
 mod guard;
 mod keep;
 mod pipe;
 pub mod server;
+pub mod steps;
 pub mod store;
 pub mod turn;
 

@@ -110,6 +110,10 @@ impl Store {
         Self(root.into())
     }
 
+    pub(crate) fn place(&self) -> &Path {
+        &self.0
+    }
+
     /// Make a job. The process that calls this keeps the run.
     pub fn create(&self, request: &Request) -> Result<Kept, String> {
         let failed = |e: io::Error| format!("no job in {}: {e}", self.0.display());
@@ -216,6 +220,10 @@ impl Job {
         said.map_err(|e| format!("the job {}: {e}", self.id))
     }
 
+    pub(crate) fn place(&self) -> &Path {
+        self.folder.parent().unwrap_or(&self.folder)
+    }
+
     pub fn request(&self) -> Result<Request, String> {
         let text = self.told(std::fs::read(self.folder.join("asked.json")))?;
         serde_json::from_slice(&text).map_err(|e| format!("the job {}: {e}", self.id))
@@ -252,6 +260,16 @@ impl Job {
             file.sync_all()
         });
         self.told(written.and_then(|()| std::fs::rename(&unnamed, self.folder.join("end"))))
+    }
+
+    /// Remember that nothing the job started runs any more.
+    pub(crate) fn settle(&self) {
+        // Without the mark it is only asked for again.
+        let _ = private(&self.folder.join("settled"));
+    }
+
+    pub(crate) fn is_settled(&self) -> bool {
+        self.folder.join("settled").exists()
     }
 
     /// The last event, once the run is over.

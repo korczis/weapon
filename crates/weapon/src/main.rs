@@ -28,7 +28,7 @@ use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
-use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server};
+use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
 use weapon_flow::turn::Turn;
 
@@ -360,11 +360,24 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
         let open = move |_: &RemoteMcp, caller: &str| {
-            let server = Server::new(tool, own.clone(), caller, again.clone());
+            let server = Server::new(What::Program(tool), own.clone(), caller, again.clone());
             Ok(Box::new(server) as Box<dyn Transport>)
         };
         cfg.locals.add(tool.id, Arc::new(open));
     }
+    // It starts the others, so it is made of a configuration that knows them.
+    let own = cfg.clone();
+    let open = move |entry: &RemoteMcp, caller: &str| {
+        let (name, steps) = (entry.name.clone(), entry.steps.clone());
+        let server = Server::new(
+            What::Flow { name, steps },
+            own.clone(),
+            caller,
+            again.clone(),
+        );
+        Ok(Box::new(server) as Box<dyn Transport>)
+    };
+    cfg.locals.add("flow", Arc::new(open));
     Ok(())
 }
 
@@ -485,6 +498,10 @@ async fn main() -> anyhow::Result<()> {
             action,
             plan,
         } => {
+            if let Some(keeping) = &cli.kept {
+                let keep = || weapon_flow::flow::keep(&cfg, keeping, &remote, action);
+                return tokio::task::block_in_place(keep).map_err(anyhow::Error::msg);
+            }
             let input = json!({ "remote": remote, "action": action, "plan": plan });
             operate(&cfg, "scan", input)?;
         }

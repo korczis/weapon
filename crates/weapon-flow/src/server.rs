@@ -19,12 +19,14 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use weapon_arsenal::{clear, Asked, Limits, Mode, Plan, Tool};
 use weapon_core::audit::Audit;
+use weapon_core::config::Step;
+use weapon_core::engagement::Action;
 use weapon_core::transport::Transport;
 use weapon_core::Config;
 
-use crate::ask;
-use crate::store::{Job, State, Store};
+use crate::store::{Job, Request, State, Store};
 use crate::turn::end_left;
+use crate::{ask, flow};
 
 /// The longest that events are waited for, and that a stop waits for the end.
 const LONGEST_WAIT: u64 = 10_000;
@@ -64,7 +66,7 @@ pub fn fingerprint(cfg: &Config) -> String {
     hash(&json!(cfg))
 }
 
-fn hash(value: &Value) -> String {
+pub(crate) fn hash(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string()))
 }
 
@@ -100,6 +102,38 @@ struct Scan {
     rate: u64,
     deadline_seconds: u64,
     idempotency_key: Option<String>,
+}
+
+impl Scan {
+    fn asked(&self, id: &str) -> Result<Asked, String> {
+        let [target] = &self.range[..] else {
+            let n = self.range.len();
+            return Err(format!(
+                "`{id}` takes one range a job, and {n} were asked for"
+            ));
+        };
+        Ok(Asked {
+            tool: id.into(),
+            target: target.clone(),
+            limits: Some(Limits {
+                ports: self.ports.clone(),
+                rate: self.rate,
+                seconds: self.deadline_seconds,
+                exclude: self.exclude.clone(),
+            }),
+        })
+    }
+
+    fn action(&self) -> Action {
+        Action {
+            targets: self.range.clone(),
+            exclude: self.exclude.clone(),
+            ports: self.ports.clone(),
+            rate: self.rate,
+            seconds: self.deadline_seconds,
+            offline: false,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -232,12 +266,12 @@ fn schema(name: &str) -> Value {
 }
 
 impl Entry {
-    fn published(&self, tool: &Tool) -> Value {
+    fn published(&self, what: &What) -> Value {
         let all = self.needs.iter().chain(self.takes);
         let properties: BTreeMap<_, _> = all.map(|name| (name, schema(name))).collect();
         json!({
-            "name": format!("{}_{}", tool.id, self.name),
-            "description": format!("{}: {}. {}.", tool.id, tool.about, self.about),
+            "name": format!("{}_{}", what.id(), self.name),
+            "description": format!("{}: {}. {}.", what.id(), what.about(), self.about),
             "inputSchema": {
                 "type": "object", "properties": properties, "required": self.needs,
                 "additionalProperties": false,
@@ -251,10 +285,51 @@ impl Entry {
     }
 }
 
-/// One active program of the arsenal as a scanner.
+/// What stands behind the interface.
+#[derive(Debug)]
+pub enum What {
+    /// One active program of the arsenal.
+    Program(&'static Tool),
+    /// Scanners in a line, by the name that the configuration gives the flow.
+    Flow { name: String, steps: Vec<Step> },
+}
+
+impl What {
+    /// How the names of its tools begin.
+    fn id(&self) -> &str {
+        match self {
+            Self::Program(tool) => tool.id,
+            Self::Flow { .. } => "flow",
+        }
+    }
+
+    fn about(&self) -> &str {
+        match self {
+            Self::Program(tool) => tool.about,
+            Self::Flow { .. } => {
+                "Scanners in a line, each looking at the hosts the one before found"
+            }
+        }
+    }
+
+    /// The name its jobs carry, and where.
+    fn mark(&self) -> (&str, &str) {
+        match self {
+            Self::Program(tool) => ("tool", tool.id),
+            Self::Flow { name, .. } => ("flow", name),
+        }
+    }
+
+    fn owns(&self, request: &Request) -> bool {
+        let (place, name) = self.mark();
+        request.asked[place] == name
+    }
+}
+
+/// One of them as a scanner.
 #[derive(Debug)]
 pub struct Server {
-    tool: &'static Tool,
+    what: What,
     cfg: Config,
     caller: String,
     again: Again,
@@ -263,9 +338,9 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(tool: &'static Tool, cfg: Config, caller: &str, again: Again) -> Self {
+    pub fn new(what: What, cfg: Config, caller: &str, again: Again) -> Self {
         Self {
-            tool,
+            what,
             cfg,
             caller: caller.into(),
             again,
@@ -279,15 +354,15 @@ impl Server {
             "initialize" => Ok(json!({
                 "protocolVersion": params["protocolVersion"],
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": self.tool.id, "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": self.what.mark().1, "version": env!("CARGO_PKG_VERSION") },
             })),
             "tools/list" => {
-                let tools: Vec<_> = ENTRIES.iter().map(|e| e.published(self.tool)).collect();
+                let tools: Vec<_> = ENTRIES.iter().map(|e| e.published(&self.what)).collect();
                 Ok(json!({ "tools": tools }))
             }
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
-                let known = name.strip_prefix(self.tool.id);
+                let known = name.strip_prefix(self.what.id());
                 let known = known.and_then(|name| name.strip_prefix('_'));
                 let entry = ENTRIES.iter().find(|e| Some(e.name) == known);
                 let entry = entry.ok_or_else(|| format!("no tool `{name}`"))?;
@@ -302,38 +377,40 @@ impl Server {
         }
     }
 
-    fn asked(&self, scan: &Scan) -> Result<Asked, String> {
-        let [target] = &scan.range[..] else {
-            let (id, n) = (self.tool.id, scan.range.len());
-            return Err(format!(
-                "`{id}` takes one range a job, and {n} were asked for"
-            ));
+    fn plan(&self, scan: &Scan) -> Result<Value, String> {
+        let tool = match &self.what {
+            What::Program(tool) => tool,
+            What::Flow { name, steps } => {
+                return flow::plan(&self.cfg, &self.caller, name, steps, &scan.action())
+            }
         };
-        Ok(Asked {
-            tool: self.tool.id.into(),
-            target: target.clone(),
-            limits: Some(Limits {
-                ports: scan.ports.clone(),
-                rate: scan.rate,
-                seconds: scan.deadline_seconds,
-                exclude: scan.exclude.clone(),
-            }),
-        })
-    }
-
-    fn judged(&self, asked: &Asked) -> Result<Value, String> {
+        let asked = scan.asked(tool.id)?;
         let (audit, vars) = (Audit::new(&self.cfg.audit_log), self.again.vars.clone());
-        let cleared = clear(&self.cfg, audit, &self.caller, asked, Utc::now(), vars)?;
+        let cleared = clear(&self.cfg, audit, &self.caller, &asked, Utc::now(), vars)?;
         Ok(planned(cleared.plan(), asked.limits.as_ref()))
     }
 
-    fn plan(&self, scan: &Scan) -> Result<Value, String> {
-        self.judged(&self.asked(scan)?)
+    /// What the keeper is asked for. All of it was read as what it is, so nothing is taken for an
+    /// option.
+    fn again(&self, scan: &Scan) -> Result<Vec<String>, String> {
+        let tool = match &self.what {
+            What::Program(tool) => tool,
+            What::Flow { name, .. } => {
+                let action = json!(scan.action()).to_string();
+                return Ok(vec!["scan".into(), "--".into(), name.clone(), action]);
+            }
+        };
+        let asked = scan.asked(tool.id)?;
+        let mut args = vec!["arsenal".into(), "run".into(), asked.tool, asked.target];
+        args.push(format!("--ports={}", scan.ports));
+        args.push(format!("--rate={}", scan.rate));
+        args.push(format!("--seconds={}", scan.deadline_seconds));
+        args.extend(scan.exclude.iter().map(|e| format!("--exclude={e}")));
+        Ok(args)
     }
 
     fn start(&self, scan: &Scan) -> Result<Value, String> {
-        let asked = self.asked(scan)?;
-        let plan = self.judged(&asked)?;
+        let plan = self.plan(scan)?;
         if let Some(key) = &scan.idempotency_key {
             for job in self.jobs()? {
                 let request = job.request()?;
@@ -353,29 +430,24 @@ impl Server {
         let mut keeper = Command::new(&self.again.program);
         keeper.env_clear().envs(self.again.vars.iter().cloned());
         keeper.args(&self.again.args);
-        keeper.args(["--kept", &json!(keeping).to_string(), "arsenal", "run"]);
-        // The gate has read all of these as what they are, so none is taken for an option.
-        keeper.args([&asked.tool, &asked.target]);
-        keeper.arg(format!("--ports={}", scan.ports));
-        keeper.arg(format!("--rate={}", scan.rate));
-        keeper.arg(format!("--seconds={}", scan.deadline_seconds));
-        keeper.args(scan.exclude.iter().map(|e| format!("--exclude={e}")));
+        keeper.args(["--kept", &json!(keeping).to_string()]);
+        keeper.args(self.again(scan)?);
         self.told(&self.job(&ask(keeper)?)?)
     }
 
     /// The jobs of this program, the newest first. One that cannot be read is left out here, and
     /// says why when it is asked for by its id.
     fn jobs(&self) -> Result<Vec<Job>, String> {
-        let ours = |job: &Job| job.request().is_ok_and(|r| r.asked["tool"] == self.tool.id);
+        let ours = |job: &Job| job.request().is_ok_and(|r| self.what.owns(&r));
         let jobs = jobs(&self.cfg).jobs()?;
         Ok(jobs.into_iter().filter(ours).collect())
     }
 
     fn job(&self, id: &str) -> Result<Job, String> {
         let job = jobs(&self.cfg).job(id)?;
-        match job.request()?.asked["tool"] == self.tool.id {
+        match self.what.owns(&job.request()?) {
             true => Ok(job),
-            false => Err(format!("`{id}` is no job of {}", self.tool.id)),
+            false => Err(format!("`{id}` is no job of {}", self.what.mark().1)),
         }
     }
 
@@ -518,7 +590,7 @@ impl Server {
         }
         // Its keeper was killed. When its guard was killed too, nobody but this ends the program.
         while job.state()? == State::Lost {
-            match self.end_program(&job) {
+            match self.end_left(&job) {
                 Ok(true) => job.finish(&json!({
                     "event": "failed", "why": "stopped; the processes that kept it were gone",
                 }))?,
@@ -528,10 +600,17 @@ impl Server {
                 Err(_) => std::thread::sleep(LOOK),
             }
         }
+        // A flow can end and not know whether a job of it did.
+        if matches!(self.what, What::Flow { .. }) && job.state()? != State::Running {
+            self.end_left(&job)?;
+        }
         self.told(&job)
     }
 
-    fn end_program(&self, job: &Job) -> Result<bool, String> {
+    fn end_left(&self, job: &Job) -> Result<bool, String> {
+        if let What::Flow { .. } = &self.what {
+            return flow::end_left(&self.cfg, &self.caller, job);
+        }
         let began = job.page(0, 1)?.events;
         let group = began.first().and_then(|e| e["pid"].as_i64());
         match (job.request()?.engagement, group) {
@@ -557,7 +636,7 @@ fn reason(state: State, end: &Value) -> Option<String> {
     match state {
         State::Running | State::Succeeded => None,
         State::Lost => Some(
-            "its keeper is gone and left no end; the program may still run, and a stop ends it"
+            "its keeper is gone and left no end; what it started may still run, and a stop ends it"
                 .into(),
         ),
         _ => Some(end["why"].as_str().map_or_else(code, String::from)),
@@ -572,12 +651,22 @@ fn event(told: &Value) -> Value {
         Some("line") => json!({ "type": "line", "data": {
             "channel": told["channel"], "untrusted_text": told["text"],
         }}),
+        Some(name @ ("batch" | "began" | "ended" | "step")) => {
+            let mut data = told.clone();
+            // For the next flow only: which server it was.
+            data.as_object_mut().map(|data| data.remove("server"));
+            json!({ "type": name, "data": data })
+        }
         _ => json!({ "type": "unknown", "data": told }),
     }
 }
 
 /// An open port. Its title is `80/tcp http`, as [`weapon_arsenal::Parser`] writes it.
+/// A flow passes on what its last scanner told.
 fn record(finding: &Value) -> Value {
+    if finding["record"].is_object() {
+        return finding["record"].clone();
+    }
     let title = finding["title"].as_str().unwrap_or_default();
     let (place, service) = title.split_once(' ').unwrap_or((title, ""));
     let (port, proto) = place.split_once('/').unwrap_or_default();

@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 
 use crate::front::{watch, Sink, Went};
-use crate::store::{Kept, Request, Store};
+use crate::store::{Job, Kept, Request, Store};
 use crate::turn::Turn;
 use crate::{apart, line};
 
@@ -27,7 +27,7 @@ const FINDING: &[u8] = b"{\"event\":\"finding\"";
 
 /// The events of a job, up to a size. Nothing is written after the first failure, so that no event
 /// follows a part of another on the same line.
-struct Events {
+pub(crate) struct Events {
     to: Box<dyn Write + Send>,
     left: u64,
     found: Arc<AtomicU64>,
@@ -60,6 +60,19 @@ pub fn keep(
     request: &Request,
     turn: Option<Turn>,
 ) -> Result<(), String> {
+    hold(store, request, |sink, job| {
+        let stop = move || job.asked_to_stop();
+        // The end of the program is in the log already. Without room for it here the job counts as lost.
+        end(watch(guard, audit, &request.caller, turn, sink, stop))
+    })
+}
+
+/// Make a job, tell its id, and keep it while something runs. What runs gives the last event.
+pub(crate) fn hold(
+    store: &Store,
+    request: &Request,
+    run: impl FnOnce(Events, Job) -> Value,
+) -> Result<(), String> {
     // A signal of the terminal, or the end of the server, is not meant for the job.
     setsid().map_err(|e| format!("no session for the job: {e}"))?;
     let Kept { job, events, _lock } = store.create(request)?;
@@ -71,13 +84,10 @@ pub fn keep(
         left: LARGEST,
         found: Arc::clone(&found),
     };
-    let went = answered.map_err(|e| format!("nobody waits for the job: {e}"));
-    let went = went.and_then(|()| {
-        let stop = move || asked.asked_to_stop();
-        watch(guard, audit, &request.caller, turn, sink, stop)
-    });
-    // The end of the program is in the log already. Without room for it here the job counts as lost.
-    let mut end = end(went);
+    let mut end = match answered {
+        Ok(()) => run(sink, asked),
+        Err(e) => failed(&format!("nobody waits for the job: {e}")),
+    };
     // So that nobody has to read all events to count them.
     end["found"] = found.load(Ordering::SeqCst).into();
     job.finish(&end)

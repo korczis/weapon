@@ -40,8 +40,11 @@ const TRIES: usize = 10;
 pub struct Turn {
     _lock: File,
     /// The files of both locks, for [`touch`].
-    pub(crate) files: [PathBuf; 2],
+    pub(crate) files: Vec<PathBuf>,
 }
+
+/// Which lock is that of the flows.
+const FLOW: usize = 2;
 
 /// Whether nobody holds the lock of a file. Any number of processes may ask this at once.
 pub(crate) fn is_free(file: &File) -> Result<bool, Errno> {
@@ -203,11 +206,15 @@ fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
     let path = std::fs::canonicalize(engagement);
     let path = path.map_err(|e| format!("{}: {e}", engagement.display()))?;
     let name = format!("{:x}", Sha256::digest(path.as_os_str().as_bytes()));
-    let files = ["turn", "guard"].map(|whose| locks.join(format!("{name}.{whose}")));
+    let files = ["turn", "guard", "flow"].map(|whose| locks.join(format!("{name}.{whose}")));
     let lock = own_folder(locks).and_then(|()| hold(&files[whose], &open));
     let lock = lock.map_err(|e| format!("no lock in {}: {e}", locks.display()))?;
     let why = "a run inside this engagement is not over yet, and one runs at a time";
     let _lock = lock.ok_or(why)?;
+    // A flow is one process, and the jobs it starts take turns of their own.
+    let files = files.into_iter().enumerate();
+    let files = files.filter(|(n, _)| (*n == FLOW) == (whose == FLOW));
+    let files = files.map(|(_, file)| file).collect();
     Ok(Turn { _lock, files })
 }
 
@@ -228,6 +235,22 @@ impl Turn {
     /// until the program is killed.
     pub fn guard(engagement: &Path) -> Result<Self, String> {
         take(&locks(), engagement, 1)
+    }
+
+    /// The turn of a flow. Flows divide the rate among their steps, so one runs at a time.
+    pub fn flow(engagement: &Path) -> Result<Self, String> {
+        take(&locks(), engagement, FLOW)
+    }
+
+    /// Write down which flow has the turn. It stays when the flow is over, for the next one to read.
+    pub(crate) fn note(&self, text: &str) -> io::Result<()> {
+        self.forget()?;
+        self._lock.write_all_at(text.as_bytes(), 0)
+    }
+
+    /// What was noted, or nothing.
+    pub(crate) fn noted(&self) -> String {
+        std::fs::read_to_string(&self.files[0]).unwrap_or_default()
     }
 
     /// Write down which program runs in this turn, before it may start.
@@ -256,14 +279,22 @@ mod tests {
         dir
     }
 
+    /// What needs a free lock, once it is free: a process that another test starts at the same moment
+    /// holds a copy of it until it becomes another program.
+    fn given<T>(ask: impl Fn() -> Result<T, String>) -> T {
+        let pause = std::time::Duration::from_millis(20);
+        let asked = || ask().inspect_err(|_| std::thread::sleep(pause));
+        (0..500).find_map(|_| asked().ok()).unwrap()
+    }
+
     #[test]
     fn the_next_run_waits_for_both_processes() {
         let dir = folder("both");
         let (file, link) = (dir.join("engagement.toml"), dir.join("link.toml"));
         std::fs::write(&file, "").unwrap();
         symlink(&file, &link).unwrap();
-        let first = Turn::first(&file).unwrap();
-        let guard = Turn::guard(&file).unwrap();
+        let first = given(|| Turn::first(&file));
+        let guard = given(|| Turn::guard(&file));
         for path in [&file, &link] {
             let why = Turn::first(path).unwrap_err();
             assert!(why.contains("one runs at a time"), "{why}");
@@ -271,14 +302,14 @@ mod tests {
         drop(first);
         assert!(Turn::first(&link).is_err());
         drop(guard);
-        drop(Turn::first(&link).unwrap());
+        drop(given(|| Turn::first(&link)));
         // A run that was refused holds nothing back.
-        drop(Turn::first(&file).unwrap());
+        drop(given(|| Turn::first(&file)));
         assert!(Turn::first(&dir.join("none")).is_err());
         let copy = dir.join("copy.toml");
         std::fs::write(&copy, "").unwrap();
-        let _one = Turn::first(&file).unwrap();
-        assert!(Turn::first(&copy).is_ok());
+        let _one = given(|| Turn::first(&file));
+        drop(given(|| Turn::first(&copy)));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -295,7 +326,7 @@ mod tests {
         let mut program = sleeps("exec sleep 60");
         let group = Pid::from_child(&program);
         let number = i64::from(program.id());
-        let guard = Turn::guard(&file).unwrap();
+        let guard = given(|| Turn::guard(&file));
         guard.tell(group).unwrap();
         // While its guard lives nobody else ends it.
         assert!(end_left(&file, number)
@@ -305,27 +336,27 @@ mod tests {
         let why = Turn::first(&file).unwrap_err();
         assert!(why.contains(&format!("process group {number}")), "{why}");
         // Another number, or another process with this one, is not touched.
-        assert_eq!(end_left(&file, number + 1), Ok(false));
-        let guard = Turn::guard(&file).unwrap();
+        assert!(!given(|| end_left(&file, number + 1)));
+        let guard = given(|| Turn::guard(&file));
         let text = format!("{number} another time");
         guard.forget().unwrap();
         guard._lock.write_all_at(text.as_bytes(), 0).unwrap();
         drop(guard);
-        assert_eq!(end_left(&file, number), Ok(false));
+        assert!(!given(|| end_left(&file, number)));
         assert!(program.try_wait().unwrap().is_none());
-        Turn::first(&file).unwrap();
-        let guard = Turn::guard(&file).unwrap();
+        given(|| Turn::first(&file));
+        let guard = given(|| Turn::guard(&file));
         guard.tell(group).unwrap();
         drop(guard);
         let waits = std::thread::spawn(move || program.wait().unwrap());
-        assert_eq!(end_left(&file, number), Ok(true));
+        assert!(given(|| end_left(&file, number)));
         assert!(!waits.join().unwrap().success());
-        assert_eq!(end_left(&file, number), Ok(false));
-        assert!(Turn::guard(&file).unwrap().tell(group).is_err());
+        assert!(!given(|| end_left(&file, number)));
+        assert!(given(|| Turn::guard(&file)).tell(group).is_err());
         // Its first process ended, and a child of it goes on.
         let mut program = sleeps("sleep 60 & read -r go < /dev/null; sleep 1");
         let (group, number) = (Pid::from_child(&program), i64::from(program.id()));
-        let guard = Turn::guard(&file).unwrap();
+        let guard = given(|| Turn::guard(&file));
         guard.tell(group).unwrap();
         drop(guard);
         program.wait().unwrap();
