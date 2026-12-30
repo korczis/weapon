@@ -24,9 +24,6 @@ const MOST_PAGES: usize = 1_000;
 pub const MOST_TIME: Duration = Duration::from_secs(600);
 /// The most ports that `opened` and `closed` tell, each.
 const MOST_PORTS: usize = 10_000;
-/// The most of them for one host, when there are more: a host that answers on every port must not
-/// hide the others.
-const MOST_OF_HOST: usize = 100;
 /// The longest name of a protocol.
 const LONGEST_PROTO: usize = 16;
 /// How much of a text of a scanned host is told.
@@ -180,8 +177,9 @@ impl Seen {
     /// The hosts, and what each one could share with another.
     fn traits(&self) -> BTreeMap<IpAddr, BTreeSet<Trait>> {
         let mut ports: BTreeMap<IpAddr, Vec<String>> = BTreeMap::new();
-        // ARP and ICMP answers have port 0. They say that a host is up, which links nobody.
-        for p in self.open.iter().filter(|p| p.port > 0) {
+        // An ARP or ICMP answer says that a host is up, which links nobody.
+        let service = |p: &&Port| !matches!(&*p.proto, "arp" | "icmp");
+        for p in self.open.iter().filter(service) {
             let name = format!("{}/{}", p.proto, p.port);
             ports.entry(p.ip).or_default().push(name);
         }
@@ -203,23 +201,30 @@ pub fn changes(before: &Seen, after: &Seen) -> (Vec<Port>, Vec<Port>) {
     (without(after, before), without(before, after))
 }
 
-/// The first ports of a list, and a caveat when there are more.
-pub fn first(name: &str, mut ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Port> {
-    if ports.len() > MOST_PORTS {
-        let all = ports.len();
-        let mut told: BTreeMap<IpAddr, usize> = BTreeMap::new();
-        ports.retain(|p| {
-            let n = told.entry(p.ip).or_default();
-            *n += 1;
-            *n <= MOST_OF_HOST
-        });
-        ports.truncate(MOST_PORTS);
-        let shown = ports.len();
-        caveats.push(format!(
-            "`{name}` tells {shown} of {all} ports, at most {MOST_OF_HOST} of a host"
-        ));
+/// The ports of a list, and a caveat when there are too many: then every host tells one port before
+/// any host tells a second one, so a host that answers on every port hides nobody.
+pub fn first(name: &str, ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Port> {
+    let all = ports.len();
+    if all <= MOST_PORTS {
+        return ports;
     }
-    ports
+    let mut of_host: BTreeMap<IpAddr, usize> = BTreeMap::new();
+    let mut in_turn: Vec<(usize, Port)> = Vec::with_capacity(all);
+    for port in ports {
+        let nth = of_host.entry(port.ip).or_default();
+        *nth += 1;
+        in_turn.push((*nth, port));
+    }
+    in_turn.sort_unstable();
+    in_turn.truncate(MOST_PORTS);
+    let mut told: Vec<Port> = in_turn.into_iter().map(|(_, port)| port).collect();
+    told.sort_unstable();
+    let hosts = told.iter().map(|p| p.ip).collect::<BTreeSet<_>>().len();
+    caveats.push(format!(
+        "`{name}` tells {MOST_PORTS} of {all} ports, on {hosts} of {} hosts",
+        of_host.len()
+    ));
+    told
 }
 
 /// Why the difference may say less than it seems to.
@@ -566,20 +571,27 @@ mod tests {
         assert!(told.is_empty());
         let many = first("opened", hosts(MOST_PORTS + 1), &mut told);
         assert_eq!(many.len(), MOST_PORTS);
-        assert!(told[0].contains("of 10001 ports"), "{told:?}");
-        // The host that answers on every port comes first, and the one after it is still told.
+        assert!(told[0].ends_with("of 10001 ports, on 10000 of 10001 hosts"));
+        // Hosts that answer on many ports come first, and the one after them is still told.
         let on = |ip: &str, port: u16| Port {
             ip: ip.parse().unwrap(),
             port,
             proto: "tcp".into(),
         };
-        let mut ports: Vec<Port> = (1..=20_000).map(|p| on("192.0.2.1", p)).collect();
-        ports.push(on("192.0.2.2", 22));
+        let noisy = (0..100).flat_map(|h| (1..=101).map(move |p| (h, p)));
+        let mut ports: Vec<Port> = noisy.map(|(h, p)| on(&format!("192.0.2.{h}"), p)).collect();
+        ports.push(on("192.0.2.200", 22));
+        ports.sort();
         let told = first("opened", ports, &mut Vec::new());
-        assert_eq!(
-            (told.len(), told[MOST_OF_HOST].port),
-            (MOST_OF_HOST + 1, 22)
-        );
+        assert!(told.is_sorted());
+        assert_eq!((told.len(), told[MOST_PORTS - 1].port), (MOST_PORTS, 22));
+        // TCP has a port 0, and a host that answers there differs from one that does not.
+        let alike = seen(vec![
+            open("192.0.2.1", 80),
+            open("192.0.2.2", 80),
+            open("192.0.2.2", 0),
+        ]);
+        assert_eq!(groups(&alike, &by(), &mut components), Ok(vec![]));
     }
 
     #[test]

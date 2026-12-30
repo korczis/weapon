@@ -57,8 +57,8 @@ pub trait Caller {
     fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String>;
     /// Call the tool. Implementations must refuse what [`Caller::check`] refuses.
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String>;
-    /// Call a tool that weapon itself chose in order to read. The real servers refuse one that
-    /// does more, also when `allow` names it.
+    /// Call a tool that weapon itself chose in order to read. [`Hub`] refuses one whose
+    /// [`Effect`] is more than reading, also when `allow` names it.
     fn read(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.call(remote, tool, args)
     }

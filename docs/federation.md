@@ -35,6 +35,9 @@ What a tool does decides who may call it.
 
 `effects` speaks for a server that is silent. Against a server that is not, it can only raise.
 
+The tools that weapon reads a scanner with, named in `[federation.scan.events]`, its `jobs` and
+`[federation.scan.records]`, must have the effect `read`. `allow` does not help one that has not.
+
 ## A scanner
 
 A server that scans also gets `[federation.scan]`. The lines for masscan are in
@@ -84,7 +87,7 @@ weapon compare masscan <earlier job> <later job>
 
 | Field | Says |
 | --- | --- |
-| `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, and then at most 100 of one host; a host that answered ARP stands here as `arp` port 0 |
+| `opened`, `closed` | the ports open in one scan and not in the other, at most 10,000 of each, with one port of every host before a second one of any; a host that answered ARP or ICMP stands here as `arp` or `icmp` port 0 |
 | `caveats` | why the difference may say less than it seems to |
 | `groups` | hosts of the later scan that answered alike, and what they share |
 | `not_grouped` | why there are no groups, else null |

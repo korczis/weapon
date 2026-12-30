@@ -428,6 +428,45 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Wherever weapon chooses the tool in order to read, a configuration that names one which
+    /// changes the server is refused, also when `allow` lists it. Nothing is sent.
+    #[test]
+    fn no_reading_calls_a_tool_that_changes_the_server() {
+        let dir = dir("reads");
+        let wrong = "masscan_jobs_cancel";
+        let refused = |set: &dyn Fn(&mut crate::config::ScanTools), name: &str, input: Value| {
+            let job = json!({ "state": "succeeded", "created": 1, "records": 0, "plan": { "transmits": true,
+                "ranges": ["192.0.2.0/24"], "ports": "80", "fingerprint": "f" } });
+            let mut cfg = scanner(&dir, vec![job]);
+            cfg.federation[0].allow.push(wrong.into());
+            set(cfg.federation[0].scan.as_mut().unwrap());
+            let why = if name == "list" {
+                let mut watch = crate::jobs::Watch::new(&cfg, "m").unwrap();
+                let mut hub = Hub::new(&cfg, Audit::new(&cfg.audit_log), "test");
+                watch.step(&mut hub).unwrap_err()
+            } else {
+                run(&cfg, name, input).unwrap_err()
+            };
+            assert!(why.contains("does more than read"), "{name}: {why}");
+        };
+        let two = json!({ "remote": "m", "before": "a", "after": "b" });
+        let one = json!({ "remote": "m", "job": "a" });
+        let records =
+            |s: &mut crate::config::ScanTools| s.records.as_mut().unwrap().tool = wrong.into();
+        let job =
+            |s: &mut crate::config::ScanTools| s.records.as_mut().unwrap().job_tool = wrong.into();
+        let events =
+            |s: &mut crate::config::ScanTools| s.events.as_mut().unwrap().tool = wrong.into();
+        let list = |s: &mut crate::config::ScanTools| {
+            let events = s.events.as_mut().unwrap();
+            events.jobs.as_mut().unwrap().tool = wrong.into();
+        };
+        refused(&records, "compare", two.clone());
+        refused(&job, "compare", two);
+        refused(&events, "events", one);
+        refused(&list, "list", Value::Null);
+    }
+
     #[test]
     fn two_scans_are_compared_and_the_hosts_grouped() {
         let dir = dir("compare");
