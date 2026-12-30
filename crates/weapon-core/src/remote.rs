@@ -855,9 +855,15 @@ pub(crate) mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let log = seen.clone();
         std::thread::spawn(move || {
-            for reply in replies {
-                let (mut stream, _) = listener.accept().unwrap();
+            let last = replies.len();
+            let mut listener = Some(listener);
+            for (n, reply) in replies.into_iter().enumerate() {
+                let (mut stream, _) = listener.as_ref().unwrap().accept().unwrap();
                 log.lock().unwrap().push(asked(&stream));
+                if n + 1 == last {
+                    // Gone before its last answer is out, so that nobody connects to it after.
+                    listener = None;
+                }
                 stream.write_all(reply.as_bytes()).unwrap();
             }
         });
