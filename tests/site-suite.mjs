@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
+import { readers } from './reader-suite.mjs';
 import { firstScan } from './first-scan.mjs';
 import { shownCalls } from './shown-calls.mjs';
 
@@ -1871,7 +1872,7 @@ export async function suite(browser, env) {
   if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
     if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain, ...readers]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
@@ -1889,7 +1890,7 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        const at = [...e.stack.replace(e.message, '').matchAll(/site-suite\.mjs:\d+/g)].map((m) => m[0].slice(15)).join(' < ');
+        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
         console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }

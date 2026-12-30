@@ -29,6 +29,8 @@ source = { en = "Source code", cs = "Zdrojový kód" }
 search = { en = "Search", cs = "Hledat" }
 search_placeholder = { en = "Search capabilities and sections", cs = "Hledat schopnosti a sekce" }
 search_empty = { en = "Nothing matches. Try a kind, such as “script”.", cs = "Nic neodpovídá. Zkuste druh, třeba „skript“." }
+search_failed = { en = "The search did not load.", cs = "Hledání se nenačetlo." }
+search_retry = { en = "Try again", cs = "Zkusit znovu" }
 search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipky vybírají, Enter otevře, Escape zavře." }
 close = { en = "Close", cs = "Zavřít okno" }
 from_commit = { en = "commit", cs = "revize" }
@@ -37,7 +39,8 @@ flip = { en = "Flip layout", cs = "Otočit rozložení" }
 maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
 restore = { en = "Back to the page", cs = "Zpět na stránku" }
 loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
-graph_help = { en = "Hover or tap a node to light its links, tap again to open it. Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby, dalším klepnutím ho otevřete. Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
+graph_open = { en = "A click, or a second tap, opens the page of a node that has one.", cs = "Kliknutím, na dotykové obrazovce druhým klepnutím, otevřete stránku uzlu, pokud ji má." }
+graph_help = { en = "Hover or tap a node to light its links. Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby. Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
 wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
 zoom_in = { en = "Zoom in", cs = "Přiblížit" }
 zoom_out = { en = "Zoom out", cs = "Oddálit" }
@@ -1104,7 +1107,7 @@ ports = { en = "Ports per address", cs = "Portů na adresu" }
 expired = { en = "The grant has expired", cs = "Povolení už vypršelo" }
 other = { en = "The grant was issued for another request", cs = "Povolení bylo vydáno pro jiný požadavek" }
 permit = { en = "Permit: every condition holds", cs = "Povoleno: platí všechny podmínky" }
-invalid = { en = "Refused: an address does not parse", cs = "Odmítnuto: adresu nelze přečíst" }
+invalid = { en = "Refused: an address or a number cannot be read", cs = "Odmítnuto: adresu nebo číslo nelze přečíst" }
 is_expired = { en = "Refused: the grant has expired", cs = "Odmítnuto: povolení vypršelo" }
 nonce_mismatch = { en = "Refused: the grant belongs to another request", cs = "Odmítnuto: povolení patří jinému požadavku" }
 rate_exceeded = { en = "Refused: the rate is over the ceiling", cs = "Odmítnuto: rychlost překračuje strop" }
@@ -1130,7 +1133,7 @@ title = { en = "A burst of events against the guard", cs = "Dávka událostí pr
 limit = { en = "Firings allowed in the window", cs = "Povolených spuštění v okně" }
 window = { en = "Window, seconds", cs = "Okno, sekund" }
 every = { en = "An event every so many seconds", cs = "Událost každých tolik sekund" }
-count = { en = "Events", cs = "Událostí" }
+count = { en = "Events, of which the first 200 are judged", cs = "Událostí, posoudí se prvních 200" }
 fanout = { en = "Events each firing emits", cs = "Událostí, které každé spuštění vyvolá" }
 depth = { en = "Depth bound", cs = "Mez hloubky" }
 ran = { en = "ran", cs = "spuštěno" }
