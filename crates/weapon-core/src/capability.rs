@@ -149,7 +149,16 @@ fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult>
         command.env_remove(name);
     }
     let started = Instant::now();
-    let output = command.output()?;
+    let output = command
+        .output()
+        .map_err(|why| match command.get_current_dir() {
+            // The system says the same of a program and of a folder that is not there.
+            Some(folder) if !folder.is_dir() => {
+                let text = format!("the folder {} does not exist", folder.display());
+                std::io::Error::new(why.kind(), text)
+            }
+            _ => why,
+        })?;
     Ok(InvokeResult {
         exit: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -222,6 +231,21 @@ mod tests {
         };
         assert_eq!(told(&[]), "weapon-core");
         assert_eq!(told(&["CARGO_PKG_NAME".into()]), "none");
+    }
+
+    #[test]
+    fn a_missing_folder_is_named_and_a_missing_program_is_not_taken_for_it() {
+        let gone = std::env::temp_dir().join("weapon-no-such-folder");
+        let why = execute_raw("true", &gone, &[]).unwrap_err().to_string();
+        assert_eq!(why, format!("the folder {} does not exist", gone.display()));
+        let inv = Invocation {
+            program: "weapon-no-such-program".into(),
+            args: vec![],
+            cwd: std::env::temp_dir(),
+            max_extra: None,
+        };
+        let why = execute(&inv, &[], &[]).unwrap_err().to_string();
+        assert!(!why.contains("folder"), "{why}");
     }
 
     #[test]
