@@ -130,8 +130,10 @@
     },
     get hits() {
       const words = plain(this.query).split(/\s+/);
+      // The last part of the address is English in both languages, and so are many terms people type.
+      const text = (r) => plain([r.name, r.kind, r.about, r.url.split('/').filter(Boolean).at(-1)].join(' '));
       return this.rows
-        .filter((r) => words.every((w) => plain(r.name + ' ' + r.kind + ' ' + r.about).includes(w)))
+        .filter((r) => words.every((w) => text(r).includes(w)))
         .slice(0, 12);
     },
     move(by) {
