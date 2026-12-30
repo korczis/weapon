@@ -85,6 +85,10 @@ href = "topics/"
 label = { en = "Papers and labs", cs = "Výklad a laboratoře" }
 about = { en = "How each part works and where it ends", cs = "Jak jednotlivé části fungují a kde mají meze" }
 [[nav]]
+href = "tests/"
+label = { en = "What was tested", cs = "Co je otestováno" }
+about = { en = "Every test, and the sentences that rest on it", cs = "Všechny testy a tvrzení, která na nich stojí" }
+[[nav]]
 href = "#faq"
 label = { en = "Rules of engagement", cs = "Pravidla nasazení" }
 about = { en = "What you may test, and what it changes", cs = "Co smíte testovat a co nástroj mění" }
@@ -437,21 +441,21 @@ title = { en = "The HTTP API", cs = "HTTP API" }
 description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
 raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
 # The paths that are no operation of the table; those have their words in labs.console.asks. The
-# English is the summary of the document, held by the browser suite.
+# English is the summary in crates/weapon/src/openapi.rs.
 [api.asks]
-"/healthz" = { en = "Liveness probe", cs = "Ověření, že server běží" }
-"/summary" = { en = "Active modes and, in introspect mode, counts per capability kind", cs = "Zapnuté režimy a v režimu introspect také počty schopností podle druhu" }
-"/discover" = { en = "Re-run discovery and return the new capability count (introspect mode)", cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)" }
-"/capabilities" = { en = "List capabilities (introspect mode)", cs = "Seznam schopností (režim introspect)" }
-"/capabilities/{id}" = { en = "Describe one capability (introspect mode)", cs = "Popis jedné schopnosti (režim introspect)" }
-"/invoke" = { en = "Invoke a capability (orchestrate mode)", cs = "Spustí schopnost (režim orchestrate)" }
-"/rhai" = { en = "Run a Rhai pipeline (orchestrate mode) within the bounds of [script] in the configuration, and only while the caller waits; its sh() needs the header x-weapon-token", cs = "Spustí skript v Rhai (režim orchestrate) v mezích, které určuje [script] v konfiguraci, a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token" }
-"/rhai/check" = { en = "Say whether a Rhai script parses, without running it", cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
-"/rhai/functions" = { en = "The functions weapon gives to a Rhai script", cs = "Funkce, které weapon dává skriptu v Rhai" }
-"/live" = { en = "WebSocket of the editor and the console: check, run, stop, files, open, save, follow, unfollow; one JSON object per text frame", cs = "WebSocket editoru a konzole: check, run, stop, files, open, save, follow, unfollow; v každém textovém rámci jeden objekt JSON" }
-"/editor" = { en = "The Rhai editor, a page that talks to /live", cs = "Editor Rhai, stránka, která mluví s /live" }
-"/console" = { en = "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live", cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live" }
-"/exec" = { en = "Run a raw command (exec mode; requires X-Weapon-Token)", cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)" }
+"/healthz" = { cs = "Ověření, že server běží" }
+"/summary" = { cs = "Zapnuté režimy a v režimu introspect také počty schopností podle druhu" }
+"/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)" }
+"/capabilities" = { cs = "Seznam schopností (režim introspect)" }
+"/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)" }
+"/invoke" = { cs = "Spustí schopnost (režim orchestrate)" }
+"/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token" }
+"/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
+"/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai" }
+"/live" = { cs = "WebSocket editoru a konzole: check, run, stop, files, open, save, follow, unfollow; v každém textovém rámci jeden objekt JSON" }
+"/editor" = { cs = "Editor Rhai, stránka, která mluví s /live" }
+"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live" }
+"/exec" = { cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)" }
 
 [list]
 # Capabilities that had a page once.
@@ -516,6 +520,7 @@ links = [
 [[footer]]
 title = { en = "Reading", cs = "Ke čtení" }
 links = [
+  { href = "tests/", label = { en = "What was tested", cs = "Co je otestováno" } },
   { href = "https://github.com/korczis/weapon/blob/main/PAPER.md", label = { en = "Paper", cs = "Článek (anglicky)" } },
   { href = "https://github.com/korczis/weapon/blob/main/TALK.md", label = { en = "Talk", cs = "Přednáška (anglicky)" } },
   { href = "https://github.com/korczis/weapon/tree/main/demo", label = { en = "Demo lab", cs = "Ukázková laboratoř" } },
@@ -526,6 +531,7 @@ links = [
   { href = "api/", label = { en = "API reference", cs = "Přehled API" } },
   { href = "/openapi.json", label = { same = "openapi.json" } },
   { href = "/llms.txt", label = { same = "llms.txt" } },
+  { href = "/data/tests.json", label = { same = "tests.json" } },
   { href = "/data/capabilities.json", label = { same = "capabilities.json" } },
   { href = "/sitemap.xml", label = { same = "sitemap.xml" } },
 ]
@@ -551,6 +557,66 @@ next = { en = "Next", cs = "Další" }
 more = { en = "Read the explanation", cs = "Přečíst výklad" }
 lab = { en = "Lab", cs = "Laboratoř" }
 lab_note = { en = "The model runs in your browser and sends nothing. Its answers are checked against the Rust code by shared test cases. The address keeps your settings.", cs = "Model běží ve vašem prohlížeči a nic neodesílá. Společné testovací případy ověřují, že odpovídá stejně jako kód v Rustu. Nastavení se ukládá do adresy." }
+
+[tests]
+title = { en = "What was tested", cs = "Co je otestováno" }
+one = { en = "Tests", cs = "Testy" }
+description = { en = "Every test, theorem and experiment behind this site: what it proves, where it stands in the source, how it ended and which sentences rest on it.", cs = "Všechny testy, důkazy a experimenty, o které se tento web opírá: co dokládají, kde jsou ve zdrojovém kódu, jak dopadly a která tvrzení na nich stojí." }
+known = { en = "These passed before this version of the site was published. They ran on the code, not on this website, and they say nothing about your network. The site itself was published only after its own browser tests passed.", cs = "Vše prošlo dřív, než tato verze webu vyšla. Testoval se kód, ne tento web, a o vaší síti výsledky nic neříkají. Samotný web vyšel, až když prošly jeho vlastní testy v prohlížeči." }
+unknown = { en = "No results in this build: it was made without the logs of the tests. The published site always has them.", cs = "Toto sestavení nemá výsledky, protože vzniklo bez logů z testů. Zveřejněný web je má vždy." }
+english = { en = "What a test proves is the comment in its source, or its name read as a sentence.", cs = "Co test dokazuje, říká anglicky komentář v jeho zdrojovém kódu, nebo jeho název přečtený jako věta." }
+all = { en = "All tests", cs = "Všechny testy" }
+filter = { en = "Filter by name or meaning", cs = "Filtrovat podle názvu nebo obsahu" }
+suite = { en = "Suite", cs = "Sada" }
+state = { en = "How it was tested", cs = "Jak se testovalo" }
+any = { en = "All ways", cs = "Všechny způsoby" }
+none = { en = "No test matches the filters.", cs = "Filtrům neodpovídá žádný test." }
+proves = { en = "What it proves", cs = "Co dokazuje" }
+claims = { en = "Rests on it", cs = "Stojí na něm" }
+rests = { en = "What this rests on", cs = "Na čem to stojí" }
+data = { en = "every test with its result, as JSON", cs = "všechny testy s výsledky ve formátu JSON" }
+ran = { en = "Run on", cs = "Spuštěno" }
+of = { en = "at commit", cs = "z commitu" }
+# {n} is how many there are. Czech has a form for one, for two to four and for more.
+[tests.counts]
+left = { en = "{passed} passed, {left} not run", cs = "prošlo {passed}, nespuštěno {left}" }
+[tests.counts.all]
+one = { same = "{n} test" }
+few = { en = "{n} tests, theorems and experiments", cs = "{n} testy, důkazy a experimenty" }
+many = { en = "{n} tests, theorems and experiments", cs = "{n} testů, důkazů a experimentů" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.tests]
+one = { same = "{n} test" }
+few = { en = "{n} tests", cs = "{n} testy" }
+many = { en = "{n} tests", cs = "{n} testů" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.proofs]
+one = { en = "{n} theorem", cs = "{n} důkaz" }
+few = { en = "{n} theorems", cs = "{n} důkazy" }
+many = { en = "{n} theorems", cs = "{n} důkazů" }
+passed = { en = "all proven", cs = "všechny ověřil Lean" }
+[tests.counts.experiments]
+one = { same = "{n} experiment" }
+few = { en = "{n} experiments", cs = "{n} experimenty" }
+many = { en = "{n} experiments", cs = "{n} experimentů" }
+passed = { en = "all gave the published result", cs = "všechny daly zveřejněný výsledek" }
+[tests.states]
+code = { label = { en = "tested on the real code", cs = "testováno na skutečném kódu" }, about = { en = "The code of weapon itself ran.", cs = "Běžel přímo kód weapon." } }
+neighbour = { label = { en = "with the real neighbour, nothing sent", cs = "se skutečným sousedem, nic se neodeslalo" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }
+stand_in = { label = { en = "with a stand-in", cs = "s náhradou" }, about = { en = "The test answered in place of the program weapon works with.", cs = "Za program, se kterým weapon pracuje, odpovídal test." } }
+model = { label = { en = "proven for a model", cs = "dokázáno pro model" }, about = { en = "Lean proved it of a model of the code, not of the code.", cs = "Lean to dokázal o modelu kódu, ne o kódu samotném." } }
+measured = { label = { en = "measured", cs = "změřeno" }, about = { en = "An experiment ran again and gave the published result.", cs = "Experiment proběhl znovu a dal zveřejněný výsledek." } }
+left_out = { label = { en = "not run", cs = "nespuštěno" }, about = { en = "It was left out, for the reason beside it.", cs = "Test se vynechal z uvedeného důvodu." } }
+unknown = { label = { en = "no results in this build", cs = "bez výsledků v tomto sestavení" }, about = { en = "This build was made without the logs of the tests.", cs = "Sestavení vzniklo bez logů z testů." } }
+[tests.suites]
+weapon-core = { label = { en = "Core library", cs = "Jádro" }, about = { en = "The rules weapon decides by: scope, permission, limits, the audit log, discovery, and what scripts may do.", cs = "Pravidla, podle kterých weapon rozhoduje: rozsah, oprávnění, limity, auditní log, hledání nástrojů a co smějí skripty." } }
+weapon = { label = { en = "Program and servers", cs = "Program a servery" }, about = { en = "The command line, the HTTP and MCP servers and the live console, and whether the documents follow the code.", cs = "Příkazový řádek, servery HTTP a MCP, živá konzole a to, zda dokumentace odpovídá kódu." } }
+weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
+weapon-flow = { label = { en = "Arsenal: the run", cs = "Arzenál: běh" }, about = { en = "Starting such a program, passing on what it says and ending it in time.", cs = "Spuštění takového programu, předávání toho, co vypisuje, a včasné ukončení." } }
+neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, waveglass, Majordomus and algoglyph. masscan scans offline here, so nothing is sent.", cs = "weapon proti skutečným programům masscan, waveglass, Majordomus a algoglyph. masscan tu skenuje offline, takže nic neodejde." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope, the limits of reactions and the reading of findings.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu, limitů reakcí a čtení nálezů." } }
+experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
+weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
 
 [usecases]
 title = { en = "Operations", cs = "Operace" }
@@ -910,17 +976,18 @@ found = { en = "Open ports", cs = "Otevřených portů" }
 count = { en = "Count", cs = "Počet" }
 line = { en = "Line", cs = "Řádek" }
 job = { en = "Job", cs = "Úloha" }
+# The English of an operation is its `about` in crates/weapon-core/src/operations.rs.
 [labs.console.asks]
-tools = { en = "The tools a joined server publishes, what each does, and the hash of that contract", cs = "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy" }
-call = { en = "Call one tool of a joined server; a tool that changes something has to be in `allow`", cs = "Zavolá jeden nástroj připojeného serveru; ten, který něco mění, musí být v `allow`" }
-scan = { en = "Run one scan inside the engagement of the configuration, or only plan it", cs = "Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje" }
-jobs = { en = "The jobs a scanner lists, in its order, and which of them are not over", cs = "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily" }
-records = { en = "One page of what a finished or old job found", cs = "Jedna stránka toho, co našla skončená nebo stará úloha" }
-stop = { en = "Ask a scanner to cancel a job; the job is over only when it says so", cs = "Požádá skener o zrušení úlohy; skončí, až to sama ohlásí" }
-engagement = { en = "What may be scanned, by the engagement of the configuration", cs = "Co se smí skenovat podle zakázky z konfigurace" }
-events = { en = "One page of what a scan found, after a cursor", cs = "Jedna stránka toho, co sken našel, od kurzoru dál" }
-compare = { en = "What opened and closed between two scans, and which hosts of the later answered alike", cs = "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně" }
-library = { en = "Ask a library that runs inside weapon; the questions share its memory", cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť" }
+tools = { cs = "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy" }
+call = { cs = "Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne" }
+scan = { cs = "Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje" }
+jobs = { cs = "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily" }
+records = { cs = "Jedna stránka toho, co úloha našla, i u staré úlohy, jejíž události už skener zapomněl; jejím textům nevěřte" }
+stop = { cs = "Požádá skener o zrušení úlohy a řekne stav, který skener pak uvede; úloha skončí, až to skener sám ohlásí" }
+engagement = { cs = "Platná zakázka: co povoluje a do kdy, nebo proč žádná není" }
+events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál" }
+compare = { cs = "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)" }
+library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }

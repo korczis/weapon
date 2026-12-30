@@ -160,6 +160,7 @@
   const table = () => ({
     q: '',
     kinds: [],
+    state: '',
     sort: '',
     down: false,
     page: 1,
@@ -168,11 +169,13 @@
       const state = new URLSearchParams(location.search);
       this.q = state.get('q') || '';
       this.kinds = state.getAll('kind');
+      this.state = state.get('state') || '';
       this.sort = state.get('sort') || '';
       this.down = state.has('down');
       this.rows = [...this.$refs.rows.children];
       this.$watch('q', () => this.first());
       this.$watch('kinds', () => this.first());
+      this.$watch('state', () => this.first());
       this.$watch('page', () => this.show());
       this.show();
     },
@@ -184,7 +187,7 @@
       this.show();
     },
     clear() {
-      this.q = '';
+      this.q = this.state = '';
       this.kinds = [];
     },
     by(column) {
@@ -201,6 +204,7 @@
     },
     show() {
       const rows = this.rows.filter((r) => (!this.kinds.length || this.kinds.includes(r.dataset.kindId))
+        && (!this.state || r.dataset.state === this.state)
         && matches(this.q, r.dataset.text));
       const key = (r) => (this.sort === 'danger' ? String(RISK.indexOf(r.dataset.danger)) : r.dataset[this.sort]);
       if (this.sort) rows.sort((a, b) => key(a).localeCompare(key(b), root.lang) * (this.down ? -1 : 1));
@@ -209,12 +213,44 @@
       const state = new URLSearchParams();
       if (this.q) state.set('q', this.q);
       this.kinds.forEach((k) => state.append('kind', k));
+      if (this.state) state.set('state', this.state);
       if (this.sort) state.set('sort', this.sort);
       if (this.down) state.set('down', '');
       history.replaceState(null, '', location.pathname + (state.size ? '?' + state : ''));
     },
   });
 
+  // The rows of one suite. All stay in the page, so an address with a test in it finds its row: the
+  // filter in the address gives way to that.
+  const suite = () => ({
+    q: '',
+    state: '',
+    init() {
+      const state = new URLSearchParams(location.search);
+      this.q = state.get('q') || '';
+      this.state = state.get('state') || '';
+      const reach = () => {
+        const row = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (row && !this.shows(row)) this.q = this.state = '';
+        this.$nextTick(() => row?.scrollIntoView());
+      };
+      addEventListener('hashchange', reach);
+      this.$watch('q', () => this.keep());
+      this.$watch('state', () => this.keep());
+      if (location.hash) reach();
+    },
+    shows(row) {
+      return (!this.state || row.dataset.state === this.state)
+        && matches(this.q, row.dataset.text);
+    },
+    get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
+    keep() {
+      const state = new URLSearchParams();
+      if (this.q) state.set('q', this.q);
+      if (this.state) state.set('state', this.state);
+      history.replaceState(null, '', location.pathname + (state.size ? '?' + state : '') + location.hash);
+    },
+  });
 
   // Every figure of the page, drawn on demand: a print needs those the reader never reached.
   const figures = [];
@@ -329,7 +365,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, code, search, gate, registry, table, graph, paper })
+    Object.entries({ theme, language, code, search, gate, registry, table, suite, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

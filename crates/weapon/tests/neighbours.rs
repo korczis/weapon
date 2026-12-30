@@ -713,6 +713,7 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
 
 /// A program that stands in for masscan and sends nothing: it answers what masscand asks before a
 /// scan, and as a scan it prints records until it is interrupted, or five when it scans port 443.
+/// A test kills the server above it, so it ends as well when its parent is gone.
 #[cfg(unix)]
 fn scripted(dir: &std::path::Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
@@ -728,7 +729,7 @@ case "$last" in
 esac
 trap 'exit 0' INT TERM
 n=0
-while :; do
+while kill -0 $PPID 2>/dev/null; do
   n=$((n + 1)); echo '{line}' | sed "s/N/$((n % 14 + 1))/"
   case "$ports" in *443*) [ $n -ge 5 ] && exit 0;; esac
   sleep 0.05

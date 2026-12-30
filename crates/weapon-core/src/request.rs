@@ -6,6 +6,8 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::secret::Shown;
+
 /// An input with one way to read it and one schema, for the OpenAPI document and the MCP tool.
 pub trait Request: DeserializeOwned {
     fn schema() -> Value;
@@ -78,9 +80,9 @@ pub fn with_token(mut schema: Value, about: &str) -> Value {
 }
 
 /// The token, taken out of the input. One that is no text stays, and the reading refuses it.
-pub fn take_token(input: &mut Value) -> String {
+pub fn take_token(input: &mut Value) -> Shown {
     let token = input.get("token").and_then(Value::as_str);
-    let token = token.unwrap_or_default().to_string();
+    let token = token.unwrap_or_default().into();
     if input.get("token").is_some_and(Value::is_string) {
         input.as_object_mut().map(|o| o.remove("token"));
     }
@@ -99,6 +101,7 @@ impl Invoke {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::secret::Secret;
 
     #[test]
     fn an_invocation_is_read_whole_or_refused() {
@@ -148,11 +151,12 @@ mod tests {
         let named = with_token(Exec::schema(), "t");
         assert_eq!(named["properties"]["token"]["type"], "string");
         let mut input = json!({ "command": "ls", "token": "t" });
-        assert_eq!(take_token(&mut input), "t");
+        let kept = Secret::from("t");
+        assert!(kept.opens(&take_token(&mut input)));
         assert_eq!(Exec::read(&input).unwrap().command, "ls");
-        assert_eq!(take_token(&mut input), "");
+        assert!(!kept.opens(&take_token(&mut input)));
         let mut wrong = json!({ "command": "ls", "token": 7 });
-        assert_eq!(take_token(&mut wrong), "");
+        assert!(!kept.opens(&take_token(&mut wrong)));
         assert!(Exec::read(&wrong).unwrap_err().contains("`token`"));
     }
 }

@@ -248,6 +248,14 @@ the parts pages are made of. `weapon-site look site` runs with every build and r
 style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
 landing carries the live register of this repository; `?cap=<id>` in the address opens an entry.
 
+A sentence that rests on a test, a theorem or an experiment links to it, in `site/i18n/`
+by the address `test:<suite>/<name>`, and the test links back. Every one has a row under
+[What was tested](https://korczis.github.io/weapon/tests/), with its source, how it ran and how it
+ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
+the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
+failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). A build on
+your machine has no such logs, and its pages say so.
+
 Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.
 A fence in `site/i18n/` names its language; Rhai comes from `examples/` by path
 (``` ```rhai examples/pipelines/careful.rhai ``` and an empty body), so the page shows a file that a test
@@ -328,6 +336,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   ([how](docs/ARCHITECTURE.md#how-a-change-reaches-the-site)).
 - **The site is audited twice** — the owner's audit judges the build before the deploy and production
   after it. Its list of tolerated faults may only shrink (`just site-audit`).
+- **A claim shows its test** — the site links a sentence to the test, theorem or experiment it rests
+  on. The gate proves that the named test exists and passed; whether it supports the sentence is for
+  a reviewer to judge.
 - **No feature without its surfaces** — `just gates` refuses a command, route, tool or Rhai function
   that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
   matrix there. What CI and the hooks run is declared in

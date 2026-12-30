@@ -338,7 +338,7 @@ four pass the same checks.
 | Operation | Command line | HTTP | MCP | Rhai |
 | --- | --- | --- | --- | --- |
 | The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
-| Call a tool of a joined server; one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
+| Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
 | The jobs a scanner lists, in its order, and which of them are not over | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` |
 | One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` |

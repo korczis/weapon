@@ -54,7 +54,7 @@ id = "protocol"
 title = { en = "The protocol", cs = "Protokol" }
 [sections.text]
 en = '''
-A WebSocket is one lasting connection in which either side may speak first [@websocket]. Each text frame holds one JSON object. A request has a number, and every answer to it carries the same number:
+A WebSocket is one lasting connection in which either side may speak first [@websocket]. Each text frame holds one JSON object. A request has a number, and [every answer to it carries the same number](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
 
 - `check` parses the script and answers `diagnostics` with the line and column of a fault;
 - `run` answers with `print`, `log`, `call` and `done` as they happen, and ends with `result` or `error`;
@@ -62,16 +62,16 @@ A WebSocket is one lasting connection in which either side may speak first [@web
 - `files`, `open` and `save` work with the scripts of the workspace;
 - `follow` tells the events of a scan as they come, each page closed by `at` with a cursor, and ends with `followed` or `error`; `unfollow` ends it earlier.
 
-After a lost connection a new `follow` goes on from the last cursor, so no event is missing and none comes twice. A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone. When it is started again, it numbers the events anew; `followed` then carries `lost`, and the records still hold what was found. The [console](topic:scan-console) follows a scan this way.
+After a lost connection a new `follow` goes on from the last cursor, so [no event is missing and none comes twice](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone. When it is started again, it numbers the events anew; `followed` then carries `lost`, and the records still hold what was found. The [console](topic:scan-console) follows a scan this way.
 
-`run`, `save` and `follow` carry the local token in the field `local`. A request that lacks a field or has one it does not take is refused, so a mistyped `save` leaves the file as it was. With introspection off, the server names no capabilities and no scripts and refuses `open`.
+`run`, `save` and `follow` carry the local token in the field `local`. A request that lacks a field or has one it does not take is refused, so a mistyped `save` leaves the file as it was. With introspection off, the server [names no capabilities and no scripts](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off) and refuses `open`.
 
 The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
 
 Programs without a socket have the same parts: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
 '''
 cs = '''
-WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a každá odpověď na něj nese stejné:
+WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a [každá odpověď na něj nese stejné](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
 
 - `check` skript přečte a odpoví `diagnostics` s řádkem a sloupcem chyby;
 - `run` odpovídá průběžně pomocí `print`, `log`, `call` a `done` a končí `result` nebo `error`;
@@ -79,9 +79,9 @@ WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kte
 - `files`, `open` a `save` pracují se skripty ve workspace;
 - `follow` sděluje události skenu, jak přicházejí, každou stránku uzavře `at` s kurzorem a končí `followed` nebo `error`; `unfollow` ho ukončí dřív.
 
-Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže žádná událost nechybí a žádná nepřijde dvakrát. [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
+Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [žádná událost nechybí a žádná nepřijde dvakrát](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
 
-`run`, `save` a `follow` nesou místní token v poli `local`. Požadavek, kterému pole chybí nebo má nějaké navíc, se odmítne, takže překlep v `save` nechá soubor beze změny. S vypnutou introspekcí server neprozradí názvy schopností ani skriptů a `open` odmítne.
+`run`, `save` a `follow` nesou místní token v poli `local`. Požadavek, kterému pole chybí nebo má nějaké navíc, se odmítne, takže překlep v `save` nechá soubor beze změny. S vypnutou introspekcí server [neprozradí názvy schopností ani skriptů](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off) a `open` odmítne.
 
 Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
 
@@ -95,14 +95,14 @@ formula = "welcome(o, h) ⇔ o = ∅ ∨ (loopback(h) ∧ o = page(h)) ∨ o ∈
 en = '''
 A browser lets any page open a WebSocket to any address; the same-origin policy that guards ordinary requests does not apply. It only names the page in the `Origin` header and leaves the decision to the server [@websocket]. A server that does not decide gives every open tab the power to run scripts.
 
-weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that such a page is refused, and that a foreign page is refused while the list is empty.
+weapon lets in its own page and the origins you list. The condition on loopback names closes a side door: a hostile name can be made to resolve to your machine, and page and host then agree. The [Lean model](src:lean/Weapon/Live.lean) proves that [such a page is refused](test:proofs/rebinding_refused), and that [a foreign page is refused while the list is empty](test:proofs/foreign_page_refused).
 
 A client that sends no `Origin` is no browser, and this rule lets it in. A listed page and such a client can then read and check; to run or save they need the local token. Every other address of the server follows [the same rule](topic:http-openapi) with an empty list.
 '''
 cs = '''
 Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
 
-weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že taková stránka je odmítnutá a že při prázdném seznamu je odmítnutá každá cizí.
+weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá cizí](test:proofs/foreign_page_refused).
 
 Klient, který `Origin` nepošle, není prohlížeč a tímto pravidlem projde. Povolená stránka i takový klient pak mohou číst a kontrolovat. Ke spuštění a uložení potřebují místní token. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
 '''
@@ -111,12 +111,12 @@ id = "stop"
 title = { en = "What stopping means", cs = "Co znamená zastavit" }
 [sections.text]
 en = '''
-The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore ends an endless loop at once. It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
+The engine asks between two steps of the script whether it should go on [@rhai-safety]. Stop therefore [ends an endless loop at once](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). It does not kill a capability that is already running: the script ends when that program does. The same happens when you close the page, since a script without a reader is stopped too.
 
 One script runs at a time on a connection. When it prints faster than the browser reads, it waits, so a flood of output cannot fill the memory of the server.
 '''
 cs = '''
-Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto nekonečnou smyčku ukončí hned. Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
+Engine se mezi dvěma kroky skriptu ptá, zda má pokračovat [@rhai-safety]. Zastavení proto [nekonečnou smyčku ukončí hned](test:weapon/live::tests::one_script_runs_at_a_time_and_stops_when_asked_or_left). Neukončí ale schopnost, která už běží: skript skončí, až skončí ona. Totéž nastane, když stránku zavřete, protože skript bez čtenáře se zastaví také.
 
 Na jednom spojení běží jeden skript. Když vypisuje rychleji, než prohlížeč čte, počká, takže záplava výstupu nezaplní paměť serveru.
 '''
@@ -127,20 +127,20 @@ title = { en = "What it can do to you", cs = "Co vám může udělat" }
 en = '''
 Running a script here runs real programs with your rights. The editor adds no isolation to what the [pipeline topic](topic:rhai-pipelines) describes. Four things narrow it:
 
-- `run` and `save` need the local token, so another user of the machine cannot start a script here; a program that runs as you can read the token;
+- `run` and `save` [need the local token](test:weapon/live::tests::a_script_is_run_or_saved_only_with_the_local_token), so another user of the machine cannot start a script here; a program that runs as you can read the token;
 - with orchestration off, the server refuses `run` and `save`;
-- `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; the caller's token is compared, as on `/rhai` and `/exec`;
+- `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; [the caller’s token is compared](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses), as on `/rhai` and `/exec`;
 - a file name consists of letters, digits, hyphens and underscores, so a save cannot leave the scripts folder. It replaces a script of the same name without asking.
 
-Every call, every save and every refusal is written to the [audit log](topic:audit-log) with the caller `live`.
+Every call, every save and every refusal is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute.
 '''
 cs = '''
 Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to čtyři věci:
 
-- `run` a `save` vyžadují místní token, takže jiný uživatel stroje tu skript nespustí. Program, který běží pod vaším uživatelem, si token přečíst může;
+- `run` a `save` [vyžadují místní token](test:weapon/live::tests::a_script_is_run_or_saved_only_with_the_local_token), takže jiný uživatel stroje tu skript nespustí. Program, který běží pod vaším uživatelem, si token přečíst může;
 - s vypnutým řízením schopností server odmítne `run` i `save`;
-- `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. Token volajícího se porovnává stejně jako na `/rhai` a `/exec`;
+- `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. [Token volajícího se porovnává](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses) stejně jako na `/rhai` a `/exec`;
 - název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
 
-Každé volání, uložení i odmítnutí se zapíše do [auditního logu](topic:audit-log) s volajícím `live`.
+Každé volání, uložení i odmítnutí se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají.
 '''

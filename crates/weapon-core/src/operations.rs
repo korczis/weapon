@@ -63,7 +63,7 @@ pub const OPERATIONS: [Operation; 10] = [
     },
     Operation {
         name: "call",
-        about: "Call a tool of a joined server; one that may reach the network is refused",
+        about: "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
         effect: Effect::Change,
         needs: Needs::Orchestrate,
         input: || {
@@ -711,13 +711,9 @@ mod tests {
             let mode = json!(o)["needs"].clone();
             (shut.modes.introspect, shut.modes.orchestrate) =
                 (mode != "introspect", mode != "orchestrate");
-            let why = run(&shut, o.name, (o.input)()["examples"][0].clone()).unwrap_err();
-            assert_eq!(
-                why,
-                format!("{} mode is disabled", mode.as_str().unwrap()),
-                "{}",
-                o.name
-            );
+            let (name, example) = (o.name, (o.input)()["examples"][0].clone());
+            let wanted = format!("{} mode is disabled", mode.as_str().unwrap());
+            assert_eq!(run(&shut, name, example), Err(wanted), "{name}");
         }
         // What a tool that only reads would answer shows the neighbour as well. A plan shows what a
         // scan would do, and to stop a job is no look at it.
@@ -743,10 +739,8 @@ mod tests {
             cfg.federation[0].allow.push("masscan_jobs_cancel".into());
             let told = run(&cfg, name, input.clone());
             let refused = Err("introspect mode is disabled".to_string());
-            assert!(
-                told.is_ok() == wanted && (wanted || told == refused),
-                "{input}: {told:?}"
-            );
+            let right = told.is_ok() == wanted && (wanted || told == refused);
+            assert!(right, "{input}: {told:?}");
         }
         let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
         assert!(log.contains("\"tool\":\"masscan_jobs_list\""), "{log}");

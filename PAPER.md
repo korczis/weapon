@@ -369,7 +369,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | At audit, HTTP mounted `CorsLayer::permissive()`, and `/invoke` and `/rhai` required no auth; **fixed**: a foreign origin is refused, and every request other than GET or HEAD needs a local token | Any origin in the developer's browser, and any local process, could drive a running `weapon serve`; loopback is not a trust boundary |
-| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
+| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `Config::shell` compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
 | F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, and only a folder the operator names outside the tree | An attacker-planted plugin would have run native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | At audit, the field existed and nothing consulted it; **fixed**: `Registry::permitted` refuses a `High` capability on every surface unless `modes.elevated` is on. Recipes and scripts are still all `Medium` | A capability declared dangerous ran like any other. What remains: a destructive recipe is indistinguishable from a safe one |
 | F5 | "Everything is audited" | At audit, rejected exec attempts were not logged and a failed write was non-fatal; **fixed**: a request turned down leaves a `refused` line, and `invoke` and `exec` stop when their line cannot be written | Failed probes left no trace. What remains: a successful `list` or `discover` still leaves none |
@@ -392,8 +392,8 @@ contributor adds a surface.
   and writes it with mode 0600 beside the audit log; `WEAPON_LOCAL_TOKEN` sets it instead.
   *Limits:* a read needs no token, and a process of the same user can read the file.
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
-  test that a wrong/absent token fails *through the Rhai surface* (done: `cfg_for` in
-  `crates/weapon/src/app.rs`; `tests/lab-vectors.json`, `doors`).
+  test that a wrong/absent token fails *through the Rhai surface* (done: `Config::shell` in
+  `crates/weapon-core/src/secret.rs`; `tests/lab-vectors.json`, `doors`).
 - F3: make discovery parse-only by default; load native plugins only from a folder the operator
   names outside the scanned tree (done: `trusted` in `crates/weapon-core/src/plugin.rs`, which
   follows the links of the folder, of each library and of each module; measured by

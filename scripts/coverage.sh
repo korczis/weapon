@@ -15,7 +15,7 @@ THRESHOLD="${WEAPON_COVERAGE_MIN:-100}"
 IGNORE='(crates/weapon/src/main\.rs|crates/weapon-core/src/plugin_ffi\.rs|/benches/)'
 
 # The examples in the documentation, among them what must not compile. llvm-cov leaves them out.
-cargo test -q --workspace --doc
+cargo test --workspace --doc
 
 echo "weapon coverage gate: >= ${THRESHOLD}% lines (ignoring ${IGNORE})"
 cargo llvm-cov --workspace \

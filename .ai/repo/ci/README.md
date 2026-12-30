@@ -28,6 +28,11 @@ replaces the older run of a pull request, never a run on main. The rule
 [`only-a-tested-commit-is-published`](../rules/project/only-a-tested-commit-is-published.v1.md) says
 what holds this and what no check sees.
 
+The four jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
+pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
+missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
+command itself stays the one `gates.yaml` names.
+
 - **`site`** has the whole history, because its baselines are compared with main as it was before the
   change. In a shallow clone they refuse to judge.
 - **`deploy`** asks `scripts/gates/served.mjs` what is live and what is being deployed. It refuses to go

@@ -48,6 +48,8 @@ async function waitForCommit() {
 try {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   if (SHA) await waitForCommit();
+  const build = await (await fetch(`${BASE}data/build.json?nocache=${Date.now()}`, { cache: 'no-store' })).json();
+  if (!build.results) throw new Error('production was published without the results of its tests');
   const browser = await launch(chromium);
   try {
     await suite(browser, { base: BASE, shots: SHOTS });

@@ -11,8 +11,6 @@
 @source "../site/static/assets/editor.js";
 @source "../site/static/assets/live.js";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @layer base {
   :root { color-scheme: light; }
 }

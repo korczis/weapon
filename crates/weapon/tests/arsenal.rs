@@ -13,7 +13,7 @@ use serde_json::Value;
 struct Desk(PathBuf);
 
 impl Desk {
-    /// In the script `$D` is the folder.
+    /// The script is a stand-in for nmap. In it `$D` is the folder.
     fn new(name: &str, script: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("weapon-run-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

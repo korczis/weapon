@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# Every test of every suite, as the table of capabilities is built: all rows are in the page, Alpine filters, sorts and pages them and
+   keeps its state in the address. The row a claim links to is on the page of its suite. #}
+{% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<h1 class="display text-4xl md:text-5xl">{{ d.tests.title }}</h1>
+<p class="mt-3 max-w-3xl text-lg">{{ d.tests.description }}</p>
+{{<Results r={x.results} d={d} />}}
+<ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for e in x.suites %}<li class="panel relative p-5 hover:bg-neutral-secondary-medium" data-suite-card="{{ e.id }}"><h2 class="text-lg font-semibold text-heading"><a class="stretched inline-flex min-h-11 items-center" href="{{ e.url }}">{{ e.label }}</a></h2><p class="font-medium text-heading" data-ended>{{ e.ended }}</p><p class="mt-1">{{ e.about }}</p></li>{% endfor %}</ul>
+<h2 class="display mt-12 text-2xl md:text-3xl">{{ d.tests.all }}</h2>
+<section class="mt-4 panel" x-data="table" aria-label="{{ d.tests.all }}">
+  <div class="flex flex-col gap-3 p-4 md:flex-row">
+    <div class="flex-1"><label for="filter" class="sr-only">{{ d.tests.filter }}</label><input id="filter" type="search" x-model="q" placeholder="{{ d.tests.filter }}" autocomplete="off" class="control"></div>
+    <button id="kind-button" type="button" aria-controls="kind-menu" aria-expanded="false" data-dropdown-toggle="kind-menu" class="btn">{{ d.tests.suite }}<span x-show="kinds.length" x-cloak x-text="kinds.length" class="ms-2 rounded-full bg-brand px-2 text-sm text-on-brand"></span></button>
+    <div id="kind-menu" class="z-20 hidden w-64 panel-medium p-2"><ul aria-labelledby="kind-button">{% for e in x.suites %}<li><label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-base px-2 text-heading hover:bg-neutral-tertiary-medium"><input type="checkbox" value="{{ e.id }}" x-model="kinds" class="h-5 w-5 rounded-base border-default-strong text-brand">{{ e.label }}<span class="ms-auto text-sm">{{ e.count }}</span></label></li>{% endfor %}</ul></div>
+    {% if x.results.known %}{{<Ways states={x.states} d={d} />}}{% endif %}
+    <button type="button" x-show="q || kinds.length || state" x-cloak @click="clear()" class="inline-flex min-h-11 items-center justify-center rounded-base px-3 font-medium text-fg-brand hover:underline" data-clear>{{ d.list.clear }}</button>
+  </div>
+  <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{{ d.tests.all }}">
+    <table class="w-full text-start">
+      <thead class="border-y border-default bg-neutral-secondary-soft text-heading"><tr>{% for col in ["proves", "suite", "state"] %}<th scope="col" class="px-4 text-start font-semibold{% if col != "proves" %} hidden md:table-cell{% endif %}" :aria-sort="sorted('{{ col }}')"><button type="button" @click="by('{{ col }}')" class="inline-flex min-h-11 items-center gap-1"><span class="sr-only">{{ d.list.sort }}</span>{{ d.tests[col] }}<span aria-hidden="true" x-text="arrow('{{ col }}')"></span></button></th>{% endfor %}</tr></thead>
+      <tbody x-ref="rows">{% for t in x.tests %}<tr class="border-b border-default hover:bg-neutral-secondary-soft" data-proves="{{ t.about }}" data-suite="{{ t.suite }}" data-kind-id="{{ t.suite }}" data-state="{{ t.state }}" data-text="{{ t.name | lower }} {{ t.about | lower }}">
+        <th scope="row" class="px-4 text-start font-normal"><a class="flex min-h-11 min-w-0 flex-col justify-center py-2 hover:underline" href="{{ t.url }}"><span lang="en" class="text-heading">{{ t.about }}</span><span class="break-all font-mono text-sm text-fg-brand" translate="no">{{ t.name }}</span><span class="text-sm md:hidden">{{ d.tests.states[t.state].label }}</span></a></th>
+        <td class="hidden px-4 md:table-cell">{{ d.tests.suites[t.suite].label }}</td>
+        <td class="hidden px-4 md:table-cell">{{ d.tests.states[t.state].label }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p x-show="!found" x-cloak class="p-6" role="status">{{ d.tests.none }}</p>
+  <div class="flex flex-wrap items-center justify-between gap-3 p-4" x-show="found">
+    <p aria-live="polite"><span class="font-semibold text-heading" x-text="from + '–' + to">{{ x.tests | length }}</span> <span>{{ d.list.shown }}</span> <span class="font-semibold text-heading" x-text="found" data-found>{{ x.tests | length }}</span></p>
+    <div class="inline-flex gap-2" x-show="pages > 1" x-cloak><button type="button" @click="page--" :disabled="page === 1" class="btn">{{ d.list.prev }}</button><button type="button" @click="page++" :disabled="page === pages" class="btn" data-next>{{ d.list.next }}</button></div>
+  </div>
+</section>
+{% endblock main %}

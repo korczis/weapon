@@ -11,6 +11,7 @@
       <a href="#tools" class="btn min-h-12 px-6">{{ d.hero.secondary }}</a>
     </div>
     <p class="mt-7 border-s-2 border-brand ps-4">{{ d.hero.note }}</p>
+    <p class="mt-3">{{<More url={d.tests_url} about="" label={d.tests.title} />}}</p>
   </div>
 </section>
 
@@ -70,6 +71,7 @@
 <section id="papers" class="mt-20 scroll-mt-24">
   {{<Heading s={d.papers} />}}
   <div class="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">{% for g in d.papers.groups %}<div><h3 class="display text-xl">{{ g.title }}</h3><ul class="mt-2 border-t border-default">{% for c in g.tiles %}{% for p in d.topics_list %}{% if p.url == c.url %}<li class="border-b border-default"><a href="{{ p.url }}" class="pickable flex min-h-11 items-center justify-between gap-4 px-2 py-2" data-paper><span>{{ p.title }}</span>{% if p.lab %}<span class="mark shrink-0">{{ d.topics.lab }}</span>{% endif %}</a></li>{% endif %}{% endfor %}{% endfor %}</ul></div>{% endfor %}</div>
+  <p class="mt-6">{{<More url={d.tests_url} about="" label={d.tests.title} />}}</p>
 </section>
 
 <section id="faq" class="mt-20 scroll-mt-24">

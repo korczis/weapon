@@ -15,12 +15,12 @@ title = { en = "Depth", cs = "Hloubka" }
 formula = "length(chain) ≤ maxDepth + 1,     firings(one event) ≤ Σ kᵈ  for d = 0 … maxDepth"
 [sections.text]
 en = '''
-An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. Events deeper than the bound, 4 by default, are refused. Every chain of causes therefore ends after five events; the theorem is called `chain_bounded`.
+An event from outside has depth 0, and an event emitted by a handler is one deeper than its cause. Events deeper than the bound, 4 by default, [are refused](test:weapon-core/guard::tests::depth_is_bounded). Every chain of causes therefore [ends after five events](test:proofs/chain_bounded); the theorem is called `chain_bounded`.
 
 A chain is not a tree. If each firing emits `k` events, the number of firings grows with the powers of `k`. The lab calculates the sum: at the permitted 20 events per firing, depth 4 alone would allow 168,421 firings from one event. The depth bound makes the process finite, and something else has to make it small.
 '''
 cs = '''
-Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. Události hlubší než mez, ve výchozím stavu 4, se odmítnou. Každý řetězec příčin proto skončí po pěti událostech, věta se jmenuje `chain_bounded`.
+Událost zvenčí má hloubku 0 a událost, kterou vyvolá obsluha, je o jedna hlubší než její příčina. Události hlubší než mez, ve výchozím stavu 4, [se odmítnou](test:weapon-core/guard::tests::depth_is_bounded). Každý řetězec příčin proto [skončí po pěti událostech](test:proofs/chain_bounded), věta se jmenuje `chain_bounded`.
 
 Řetězec ale není strom. Když každé spuštění vyvolá `k` událostí, počet spuštění roste s mocninami `k`. Laboratoř součet počítá: při povolených 20 událostech na spuštění by samotná hloubka 4 dovolila 168 421 spuštění z jediné události. Mez hloubky dělá proces konečným, malým ho musí udělat něco jiného.
 '''
@@ -30,26 +30,26 @@ title = { en = "Rate", cs = "Četnost" }
 formula = "kept(now) = { t ∈ recent : now < t + window },     admit ⇔ |kept(now)| < limit"
 [sections.text]
 en = '''
-Each handler remembers when it ran within the last minute and refuses once the count reaches its limit, 60 by default; a script may ask for less, never for more. This is a sliding window. A counter that is reset every full minute would let two full bursts meet at the boundary; here any minute contains at most the limit.
+Each handler remembers when it ran within the last minute and [refuses once the count reaches its limit](test:weapon-core/reactor::tests::repeats_and_floods_are_stopped), 60 by default; a script may ask for less, never for more. This is a sliding window. A counter that is reset every full minute would let two full bursts meet at the boundary; here any minute contains at most the limit.
 
-What counts is when a handler runs, not when its event arrived: a handler may work for minutes, and what it emits runs after it. The theorem `firings_bounded` states the bound: at times that only go forward, no window holds more firings than the limit, wherever it ends. It needs a second theorem, `nothing_forgotten`, that no firing still inside the window has left the memory. In the lab, shorten the interval between events and see the pattern of a burst followed by silence.
+What counts is [when a handler runs](test:weapon-core/reactor::tests::a_firing_counts_from_when_it_runs), not when its event arrived: a handler may work for minutes, and what it emits runs after it. The theorem `firings_bounded` states the bound: at times that only go forward, [no window holds more firings than the limit](test:proofs/firings_bounded), wherever it ends. It needs a second theorem, `nothing_forgotten`, that [no firing still inside the window has left the memory](test:proofs/nothing_forgotten). In the lab, shorten the interval between events and see the pattern of a burst followed by silence.
 '''
 cs = '''
-Každá obsluha si pamatuje, kdy během poslední minuty běžela, a jakmile počet dosáhne jejího limitu, ve výchozím stavu 60, odmítá. Skript si může říct o méně, nikdy o více. Jde o klouzavé okno. Počítadlo nulované každou celou minutu by na hranici dovolilo dvě plné dávky za sebou, tady žádná minuta neobsahuje víc než limit.
+Každá obsluha si pamatuje, kdy během poslední minuty běžela, a [jakmile počet dosáhne jejího limitu](test:weapon-core/reactor::tests::repeats_and_floods_are_stopped), ve výchozím stavu 60, odmítá. Skript si může říct o méně, nikdy o více. Jde o klouzavé okno. Počítadlo nulované každou celou minutu by na hranici dovolilo dvě plné dávky za sebou, tady žádná minuta neobsahuje víc než limit.
 
-Rozhoduje, kdy obsluha běží, ne kdy přišla její událost: obsluha může pracovat i minuty a to, co vyvolá, běží až po ní. Mez vyjadřuje věta `firings_bounded`: v časech, které jdou jen dopředu, není v žádném okně víc spuštění než limit, ať končí kdekoli. Opírá se o druhou větu, `nothing_forgotten`, podle níž z paměti nezmizelo žádné spuštění, které je ještě v okně. Zkraťte v laboratoři rozestup událostí a uvidíte dávku, po které následuje ticho.
+Rozhoduje, [kdy obsluha běží](test:weapon-core/reactor::tests::a_firing_counts_from_when_it_runs), ne kdy přišla její událost: obsluha může pracovat i minuty a to, co vyvolá, běží až po ní. Mez vyjadřuje věta `firings_bounded`: v časech, které jdou jen dopředu, [není v žádném okně víc spuštění než limit](test:proofs/firings_bounded), ať končí kdekoli. Opírá se o druhou větu, `nothing_forgotten`, podle níž [z paměti nezmizelo žádné spuštění, které je ještě v okně](test:proofs/nothing_forgotten). Zkraťte v laboratoři rozestup událostí a uvidíte dávku, po které následuje ticho.
 '''
 [[sections]]
 id = "work"
 title = { en = "Work per firing", cs = "Práce na jedno spuštění" }
 [sections.text]
 en = '''
-A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so an empty loop ends as well; the scripting language is built for such limits [@rhai-safety].
+A single firing can also last too long. It may make 20 tool calls, emit 20 events, take a million script steps and run for 120 seconds. The engine checks the time as it executes, so [an empty loop ends as well](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline); the scripting language is built for such limits [@rhai-safety].
 
 One thing the time limit does not interrupt is a remote call already under way. That ends by the time limit of its own [federation entry](topic:mcp-federation).
 '''
 cs = '''
-I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže skončí i prázdná smyčka. Skriptovací jazyk je na taková omezení stavěný [@rhai-safety].
+I jediné spuštění může trvat příliš dlouho. Smí provést 20 volání nástrojů, vyvolat 20 událostí, udělat milion kroků skriptu a běžet 120 sekund. Engine kontroluje čas průběžně, takže [skončí i prázdná smyčka](test:weapon-core/reactor::tests::a_handler_ends_at_its_deadline). Skriptovací jazyk je na taková omezení stavěný [@rhai-safety].
 
 Časový limit nepřeruší vzdálené volání, které už probíhá. To ukončí až limit příslušného [záznamu federace](topic:mcp-federation).
 '''
@@ -58,8 +58,8 @@ id = "proof"
 title = { en = "What the proof covers", cs = "Co důkaz pokrývá" }
 [sections.text]
 en = '''
-The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events. Of the clock it assumes only that it does not go back. It does not model the [memory of keys](topic:event-reactions) or the script engine; those are covered by tests. The model is written by hand after the Rust code. The [same cases](src:tests/proof-cases.json) are put to both, which catches a changed number and proves nothing about the rest. [Proven and measured](topic:proofs-and-measurements) explains this gap.
+The [Lean file](src:lean/Weapon/Guard.lean) models depth and rate, and proves both for every sequence of events. Of the clock it assumes only that it does not go back. It does not model the [memory of keys](topic:event-reactions) or the script engine; those are covered by tests. The model is written by hand after the Rust code. The [same cases](src:tests/proof-cases.json) [are put to both](test:weapon-core/guard::tests::the_guard_answers_as_its_model), which catches a changed number and proves nothing about the rest. [Proven and measured](topic:proofs-and-measurements) explains this gap.
 '''
 cs = '''
-[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí. O hodinách předpokládá jen to, že nejdou zpátky. Nemodeluje [paměť klíčů](topic:event-reactions) ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu. Oběma se zadávají [stejné případy](src:tests/proof-cases.json), což odhalí změněné číslo a o zbytku nedokazuje nic. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
+[Soubor v Leanu](src:lean/Weapon/Guard.lean) modeluje hloubku a četnost a obojí dokazuje pro každou posloupnost událostí. O hodinách předpokládá jen to, že nejdou zpátky. Nemodeluje [paměť klíčů](topic:event-reactions) ani skriptovací engine, ty pokrývají testy. Model je napsaný ručně podle kódu v Rustu. [Oběma se zadávají](test:weapon-core/guard::tests::the_guard_answers_as_its_model) [stejné případy](src:tests/proof-cases.json), což odhalí změněné číslo a o zbytku nedokazuje nic. Tuto mezeru vysvětluje stránka [Dokázáno a změřeno](topic:proofs-and-measurements).
 '''
