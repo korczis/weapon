@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -55,6 +55,10 @@ test('no gate and no baseline stands outside these tests', () => {
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
   assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), Object.keys(baseline.SEEDS));
+  // The floor of the Rust coverage has no switch either.
+  const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
+  assert.match(floor, /--fail-under-lines 100 /);
+  assert.doesNotMatch(floor, /WEAPON_/);
 });
 
 test('a baseline entry needs every field, and stands once', () => {
@@ -470,8 +474,16 @@ function changed(file, from, to) {
   const root = folder({});
   for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
   const text = readFileSync(join(root, file), 'utf8');
-  assert.ok(text.includes(from), `${file} holds ${from}`);
+  assert.ok(typeof from === 'string' ? text.includes(from) : from.test(text), `${file} holds ${from}`);
   writeFileSync(join(root, file), text.replace(from, () => to));
+  return heard(() => ci.main(root));
+}
+
+/** The gate on this repository's own files after `change`, which gets the folder. */
+function altered(change) {
+  const root = folder({});
+  for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+  change(root);
   return heard(() => ci.main(root));
 }
 
@@ -489,6 +501,7 @@ test('ci model: each way out is refused', async () => {
   const more = /the step "[^"]+" of the job \w+ does more than its gates/;
   const step = (name, line, in_ = '    ') => [`${in_}- name: ${name}\n`, `${in_}- name: ${name}\n${in_}  ${line}\n`];
   const inJob = (name, line) => step(name, line, '      ');
+  const nobody = (line) => new RegExp(`has a line nobody agreed to: \`${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``);
   const JUDGE = 'Judge the features, the CI model and the gates themselves';
   const cases = [
     [policy, '    - publication_current\n', '', /finish without publication_current/],
@@ -498,7 +511,7 @@ test('ci model: each way out is refused', async () => {
     [model, 'runs: node scripts/gates/existence.mjs', 'runs: node scripts/gates/other.mjs', /the job site does not run `node scripts\/gates\/other\.mjs`/],
     [action, '        node scripts/gates/existence.mjs\n', '', /does not run `node scripts\/gates\/existence\.mjs` of the gate existence/],
     [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
-    [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /no gate names `majordomus watch` of the hook pre-push/],
+    [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /the hook pre-push is not what its gates make of it, at `majordomus watch/],
     [action, audited, '      run: "true"\n', /the job site does not audit the build/],
     [flow, 'run: node scripts/gates/production.mjs', 'run: "true"', /the job verify does not audit production/],
     // The five switches of the review of 2026-12-30, and their kin.
@@ -511,7 +524,28 @@ test('ci model: each way out is refused', async () => {
     [action, audited, '      run: node scripts/gates/site-audit.mjs || true\n', /does not run `node scripts\/gates\/site-audit\.mjs`/],
     [flow, '      - uses: ./.github/actions/site\n', '      - uses: ./.github/actions/site\n        continue-on-error: true\n', loose],
     [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    if: false\n', /the job lean may be skipped or ignored/],
-    [flow, '        run: bash scripts/neighbours.sh\n', '        shell: bash {0}\n        run: bash scripts/neighbours.sh\n', /a shell that goes on after an error/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        shell: bash {0}\n        run: bash scripts/neighbours.sh\n', /the job neighbours has a line nobody agreed to: `shell: bash \{0\}`/],
+    // The second review: what is allowed is listed, because each of these was a new spelling.
+    [flow, ...inJob('Test + 100% coverage gate', 'env:\n          WEAPON_COVERAGE_MIN: "0"'), nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '  CARGO_TERM_COLOR: always\n', '  CARGO_TERM_COLOR: always\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    env: { WEAPON_COVERAGE_MIN: 0 }\n', nobody('env: { WEAPON_COVERAGE_MIN: 0 }')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    container: somebody/else\n', nobody('container: somebody/else')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: bash -n -eo pipefail {0}'), nobody('shell: bash -n -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: true -eo pipefail {0}'), nobody('shell: true -eo pipefail {0}')],
+    [flow, '  run:\n    shell: bash\n', '  run:\n    shell: true -eo pipefail {0}\n', nobody('shell: true -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', '"continue-on-error": true'), nobody('"continue-on-error": true')],
+    [flow, ...inJob('Test + 100% coverage gate', '<<: *quiet'), nobody('<<: *quiet')],
+    [flow, ...inJob('Test + 100% coverage gate', 'working-directory: demo'), nobody('working-directory: demo')],
+    [flow, '        run: rustup toolchain install\n', '        run: echo WEAPON_COVERAGE_MIN=0 >> "$GITHUB_ENV"\n', /no gate names `echo WEAPON_COVERAGE_MIN=0/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        run: >\n          true\n          bash scripts/neighbours.sh\n', nobody('run: >')],
+    [flow, '      - uses: actions/checkout@v4\n', '      - uses: actions/checkout@v4\n        with:\n          ref: old\n', nobody('ref: old')],
+    [flow, '      - uses: Swatinem/rust-cache@v2\n', '      - uses: somebody/else@v1\n', nobody('uses: somebody/else@v1')],
+    [flow, /$/, '\nenv:\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [action, /BEFORE: .*/, 'BEFORE: HEAD', nobody('BEFORE: HEAD')],
+    // Who may write.
+    [flow, '  contents: read\n\n', '  contents: write\n\n', nobody('contents: write')],
+    [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    permissions: write-all\n', nobody('permissions: write-all')],
+    [flow, '      pages: write\n', '      pages: write\n      contents: write\n', nobody('contents: write')],
     // A hosted machine has no Homebrew.
     [action, 'shell: bash\n', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}\n', /the job site names \/usr\/local, and a hosted machine has no such programs/],
     [flow, '    name: site in both languages\n', '    name: site in both languages\n    env:\n      NODE: /usr/local/bin/node\n', /the job site names \/usr\/local/],
@@ -521,6 +555,31 @@ test('ci model: each way out is refused', async () => {
   const passed = [];
   for (const [file, from, to, why] of cases) {
     const { code, said } = await changed(file, from, to);
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
+  }
+  assert.deepEqual(passed, []);
+});
+
+test('ci model: a second workflow and a hook that does nothing are refused', async () => {
+  const flow = (root, text) => write(root, { '.github/workflows/more.yml': text });
+  const pushes = `name: more\non:\n  push:\npermissions:\n  contents: write\njobs:\n  out:\n    runs-on: ubuntu-latest\n    steps:\n      - run: git push origin HEAD:gh-pages --force\n`;
+  const cases = [
+    [(root) => flow(root, pushes), /\.github\/workflows\/more\.yml is no workflow of this repository[\s\S]*nobody agreed to: `contents: write`[\s\S]*no gate names `git push/],
+    // Without the block the token has whatever the repository's settings give it.
+    [(root) => flow(root, pushes.replace('permissions:\n  contents: write\n', '')), /the workflow more does not say that it only reads/],
+    [(root) => writeFileSync(join(root, '.github/workflows/ci.yml'), readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace('permissions:\n  contents: read\n\n', '')), /the workflow ci does not say that it only reads/],
+    ...['pre-commit', 'pre-push'].flatMap((hook) => {
+      const put = (from, to) => (root) => { const file = join(root, '.githooks', hook); writeFileSync(file, readFileSync(file, 'utf8').replace(from, () => to)); };
+      const off = new RegExp(`the hook ${hook} is not what its gates make of it`);
+      return [[put('set -euo pipefail\n', 'exit 0\nset -euo pipefail\n'), off], [put('set -euo pipefail\n', ''), off], [put('#!/usr/bin/env bash', '#!/usr/bin/true'), off],
+        [put('exit 1; }\n', 'exit 0; }\n'), off], [(root) => chmodSync(join(root, '.githooks', hook), 0o644), new RegExp(`git does not run the hook ${hook}`)]];
+    }),
+    [(root) => rmSync(join(root, '.githooks/pre-push')), /the hook pre-push is missing/],
+    [(root) => write(root, { '.githooks/post-checkout': '#!/bin/sh\n' }), /no gate names the hook post-checkout/],
+  ];
+  const passed = [];
+  for (const [change, why] of cases) {
+    const { code, said } = await altered(change);
     if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
   }
   assert.deepEqual(passed, []);

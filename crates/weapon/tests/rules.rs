@@ -258,6 +258,107 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
     broken.map(|(_, why)| *why).collect()
 }
 
+/// The step that runs scripts/gates/ci-model.mjs, whole. That gate judges every other line, and a
+/// step that does not run cannot say so.
+const JUDGE: &str = "
+    - name: Judge the features, the CI model and the gates themselves
+      shell: bash
+      env:
+        # The baselines may only shrink. After a push they are compared with main as it was before it.
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      run: |
+        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
+--test-coverage-lines=100 tests/gates.test.mjs
+        node scripts/gates/ci-model.mjs
+        node scripts/gates/existence.mjs
+    - name: ";
+
+/// What every step gets from the workflow.
+const GIVEN: &str = "
+env:
+  CARGO_TERM_COLOR: always
+  # Bypass the machine-wide sccache-mesh rustc wrapper (sccache not on the runner PATH) and keep CI \
+hermetic.
+  RUSTC_WRAPPER: \"\"
+  # Public repo: force the public registry so no private mirror can be used.
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+";
+
+/// Does the step of the CI model run as it stands here, with nothing set around it?
+fn is_judged(workflow: &str, action: &str) -> bool {
+    let site = jobs(workflow).into_iter().find(|(name, _)| *name == "site");
+    let (_, lines) = site.expect("the job site");
+    let mut head = lines.iter().take_while(|l| **l != "    steps:");
+    let plain = [
+        "name:",
+        "needs:",
+        "runs-on: ubuntu-latest",
+        "timeout-minutes:",
+    ];
+    action.contains(JUDGE)
+        && workflow.contains(GIVEN)
+        && lines.contains(&"      - uses: ./.github/actions/site")
+        && head.all(|l| plain.iter().any(|key| l.trim().starts_with(key)))
+        && ![workflow, action].iter().any(|t| t.contains("GITHUB_ENV"))
+}
+
+#[test]
+fn the_step_that_judges_the_others_runs() {
+    let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
+    let ci = read(".github/workflows/ci.yml");
+    let site = read(".github/actions/site/action.yml");
+    assert!(is_judged(&ci, &site));
+    let judge = "the gates themselves\n      shell: bash\n";
+    for (from, to) in [
+        (
+            judge,
+            "the gates themselves\n      shell: bash -n -eo pipefail {0}\n",
+        ),
+        (
+            judge,
+            "the gates themselves\n      shell: true -eo pipefail {0}\n",
+        ),
+        ("        node scripts/gates/ci-model.mjs\n", ""),
+        (
+            "        BEFORE: ",
+            "        NODE_OPTIONS: --version\n        BEFORE: ",
+        ),
+        (
+            "      run: bash scripts/site-build.sh\n",
+            "      run: echo A=b >> \"$GITHUB_ENV\"\n",
+        ),
+    ] {
+        assert!(site.contains(from), "{from}");
+        assert!(!is_judged(&ci, &site.replacen(from, to, 1)), "{to}");
+    }
+    let name = "    name: site in both languages\n";
+    for (from, to) in [
+        (
+            "  RUSTC_WRAPPER: \"\"\n",
+            "  RUSTC_WRAPPER: \"\"\n  NODE_OPTIONS: --version\n",
+        ),
+        ("    shell: bash\n\njobs:", "    shell: true {0}\n\njobs:"),
+        (
+            name,
+            "    name: site in both languages\n    env:\n      NODE_OPTIONS: --version\n",
+        ),
+        (
+            name,
+            "    name: site in both languages\n    container: somebody/else\n",
+        ),
+        ("      - uses: ./.github/actions/site\n", ""),
+    ] {
+        assert!(ci.contains(from), "{from}");
+        assert!(!is_judged(&ci.replacen(from, to, 1), &site), "{to}");
+    }
+}
+
 #[test]
 fn only_what_passed_the_tests_is_published() {
     let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
