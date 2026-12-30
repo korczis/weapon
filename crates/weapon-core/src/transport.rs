@@ -1,0 +1,204 @@
+//! How a federated server is reached. [`crate::remote`] judges what may be asked, the same for
+//! every server; a transport only carries the question and the answer.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io::{BufRead, BufReader, Read};
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use crate::config::RemoteMcp;
+
+pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
+/// The longest reply that is read, so a server cannot exhaust memory.
+const MAX_REPLY: u64 = 16 * 1024 * 1024;
+/// How the `url` of a server inside weapon begins; its name follows.
+const LOCAL: &str = "local:";
+
+/// The way to one MCP server. Its errors need not name the server.
+pub trait Transport: Send {
+    /// Ask `initialize`, `tools/list` or `tools/call` and give back the `result` of the reply. A tool
+    /// that refuses answers with `isError`. An `Err` says nothing about whether the tool ran.
+    fn request(&mut self, method: &str, params: Value) -> Result<Value, String>;
+
+    /// The server answered `initialize` with this.
+    fn greeted(&mut self, _hello: &Value) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Whether the server has to be met, and its tools judged, anew before the next question.
+    fn lost(&self) -> bool {
+        false
+    }
+}
+
+/// Opens the way to a server inside weapon. It is called each time the server is met, with its
+/// entry of the configuration.
+pub type Open = Arc<dyn Fn(&RemoteMcp) -> Result<Box<dyn Transport>, String> + Send + Sync>;
+
+/// The servers inside weapon, by name. The program puts them in; a configuration file cannot.
+#[derive(Clone, Default)]
+pub struct Locals(BTreeMap<String, Open>);
+
+impl Locals {
+    pub fn add(&mut self, name: &str, open: Open) {
+        self.0.insert(name.into(), open);
+    }
+}
+
+impl fmt::Debug for Locals {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
+    }
+}
+
+/// The way that the `url` of an entry names.
+pub(crate) fn open(cfg: &RemoteMcp, locals: &Locals) -> Result<Box<dyn Transport>, String> {
+    let Some(name) = cfg.url.strip_prefix(LOCAL) else {
+        return Ok(Box::new(Http::new(cfg)?));
+    };
+    let open = locals.0.get(name).ok_or_else(|| {
+        let names: Vec<_> = locals.0.keys().map(String::as_str).collect();
+        let names = if names.is_empty() {
+            "none".into()
+        } else {
+            names.join(", ")
+        };
+        format!("weapon has no local server `{name}`; it has {names}")
+    })?;
+    open(cfg)
+}
+
+/// A server of its own, over HTTP.
+struct Http {
+    url: String,
+    agent: ureq::Agent,
+    token: Option<String>,
+    session: Option<String>,
+    version: String,
+    next_id: u64,
+    /// Set when the server could not be reached or refused the connection's session.
+    lost: bool,
+}
+
+impl Http {
+    fn new(cfg: &RemoteMcp) -> Result<Self, String> {
+        if !cfg.url.starts_with("http://") {
+            return Err("only http:// endpoints are supported".into());
+        }
+        let token = if cfg.token_env.is_empty() {
+            None
+        } else {
+            let missing = |_| format!("{} is not set", cfg.token_env);
+            Some(std::env::var(&cfg.token_env).map_err(missing)?)
+        };
+        Ok(Self {
+            url: cfg.url.clone(),
+            // A redirect would carry the token to another host.
+            agent: ureq::AgentBuilder::new()
+                .redirects(0)
+                .timeout(Duration::from_secs(cfg.timeout_seconds))
+                .build(),
+            token,
+            session: None,
+            version: PROTOCOL_VERSION.into(),
+            next_id: 0,
+            lost: false,
+        })
+    }
+
+    fn post(&mut self, body: &Value) -> Result<ureq::Response, String> {
+        let mut request = self
+            .agent
+            .post(&self.url)
+            .set("Accept", "application/json, text/event-stream")
+            .set("MCP-Protocol-Version", &self.version);
+        if let Some(session) = &self.session {
+            request = request.set("Mcp-Session-Id", session);
+        }
+        if let Some(token) = &self.token {
+            request = request.set("Authorization", &format!("Bearer {token}"));
+        }
+        let sent = request.send_json(body);
+        self.lost = sent.is_err();
+        let response = sent.map_err(|e| e.to_string())?;
+        if let Some(session) = response.header("Mcp-Session-Id") {
+            self.session = Some(session.into());
+        }
+        Ok(response)
+    }
+}
+
+impl Transport for Http {
+    fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        self.next_id += 1;
+        let id = self.next_id;
+        let body = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        let response = self.post(&body)?;
+        let stream = response.content_type() == "text/event-stream";
+        let reply = read_reply(&mut response.into_reader(), id, stream)
+            .map_err(|e| format!("{method}: {e}"))?;
+        match reply.get("error") {
+            Some(error) => Err(format!("{method}: {error}")),
+            None => Ok(reply["result"].clone()),
+        }
+    }
+
+    fn greeted(&mut self, hello: &Value) -> Result<(), String> {
+        if let Some(version) = hello["protocolVersion"].as_str() {
+            self.version = version.into();
+        }
+        self.post(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
+            .map(|_| ())
+    }
+
+    fn lost(&self) -> bool {
+        self.lost
+    }
+}
+
+/// Read the reply to request `id` from a JSON body or an event stream.
+fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, String> {
+    let body = BufReader::new(body.take(MAX_REPLY));
+    if !stream {
+        let told = serde_json::from_reader(body);
+        return told.map_err(|e| format!("{e} (at most 16 MiB of a reply are read)"));
+    }
+    let mut data = String::new();
+    for line in body.lines() {
+        let line = line.map_err(|e| e.to_string())?;
+        if let Some(part) = line.strip_prefix("data:") {
+            data.push_str(part.trim_start());
+            data.push('\n');
+        } else if line.is_empty() {
+            // Progress and log messages share the stream with the reply.
+            match serde_json::from_str::<Value>(&data) {
+                Ok(message) if message["id"] == id => return Ok(message),
+                _ => data.clear(),
+            }
+        }
+    }
+    Err("the stream ended without a reply (at most 16 MiB of it are read)".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replies_are_read_from_streams_and_bodies() {
+        let stream = "event: message\ndata: {\"method\":\"progress\"}\n\n\
+                      data: {\"id\":7,\ndata: \"result\":1}\n\n";
+        assert_eq!(
+            read_reply(&mut stream.as_bytes(), 7, true).unwrap()["result"],
+            1
+        );
+        assert!(read_reply(&mut stream.as_bytes(), 8, true)
+            .unwrap_err()
+            .contains("without a reply"));
+        assert!(read_reply(&mut &b"\xff\n"[..], 7, true).is_err());
+        assert!(read_reply(&mut &b"no"[..], 7, false).is_err());
+    }
+}

@@ -25,6 +25,13 @@ weapon tools waveglass
 weapon call waveglass spectrum '{"points":128}'
 ```
 
+A server can also be a part of weapon itself. Its entry says `url = "local:<name>"` in place of the
+address, with the name under which the program holds it (`Locals` in
+[`transport.rs`](../crates/weapon-core/src/transport.rs)). A name that weapon does not hold is an error
+at the first question, and today it holds none. Everything else stays in the entry and works the same:
+`allow`, `effects`, `contract`, `sources` and the scan table. Every check below is made before the
+question reaches the server, however it is reached. Only `token_env` has no meaning there.
+
 What a tool does decides who may call it.
 
 | Effect | Read from the server's annotations | Runs |
