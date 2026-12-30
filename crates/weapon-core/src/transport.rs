@@ -35,8 +35,8 @@ pub trait Transport: Send {
 }
 
 /// Opens the way to a server inside weapon. It is called each time the server is met, with its
-/// entry of the configuration.
-pub type Open = Arc<dyn Fn(&RemoteMcp) -> Result<Box<dyn Transport>, String> + Send + Sync>;
+/// entry of the configuration and who asks, for a server that keeps a log of its own.
+pub type Open = Arc<dyn Fn(&RemoteMcp, &str) -> Result<Box<dyn Transport>, String> + Send + Sync>;
 
 /// The servers inside weapon, by name. The program puts them in; a configuration file cannot.
 #[derive(Clone, Default)]
@@ -55,7 +55,11 @@ impl fmt::Debug for Locals {
 }
 
 /// The way that the `url` of an entry names.
-pub(crate) fn open(cfg: &RemoteMcp, locals: &Locals) -> Result<Box<dyn Transport>, String> {
+pub(crate) fn open(
+    cfg: &RemoteMcp,
+    locals: &Locals,
+    caller: &str,
+) -> Result<Box<dyn Transport>, String> {
     let Some(name) = cfg.url.strip_prefix(LOCAL) else {
         return Ok(Box::new(Http::new(cfg)?));
     };
@@ -68,7 +72,7 @@ pub(crate) fn open(cfg: &RemoteMcp, locals: &Locals) -> Result<Box<dyn Transport
         };
         format!("weapon has no local server `{name}`; it has {names}")
     })?;
-    open(cfg)
+    open(cfg, caller)
 }
 
 /// A server of its own, over HTTP.
