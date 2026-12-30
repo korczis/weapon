@@ -14,7 +14,7 @@ use crate::remote::Effect;
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Modes {
     /// Read-only introspection: discover and describe capabilities.
     pub introspect: bool,
@@ -53,6 +53,7 @@ impl Modes {
 /// A federated MCP endpoint (e.g. a running Majordomus server) that weapon
 /// advertises alongside locally discovered capabilities.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
     pub url: String,
@@ -200,7 +201,7 @@ impl Default for RemoteMcp {
 
 /// Full configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// The folder whose scripts and recipes become tools.
     pub root: PathBuf,
@@ -262,7 +263,7 @@ impl Default for Config {
 
 impl Config {
     /// Load configuration from an optional TOML file, then apply environment
-    /// overrides. A missing file is not an error.
+    /// overrides. A named file that cannot be read, or holds an unknown key, is an error.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
         let mut cfg = match path {
             Some(p) => {
@@ -403,8 +404,21 @@ mod tests {
 
     #[test]
     fn tilde_expands() {
+        let _g = ENV_LOCK.lock().unwrap();
         let got = expand_tilde(Path::new("~/dev"));
         assert_eq!(got, home_dir().join("dev"));
+    }
+
+    /// A misspelt switch would leave a mode on, and a misspelt pin would drop it, without a word.
+    #[test]
+    fn a_misspelt_key_is_refused() {
+        let server = "[[federation]]\nname = \"a\"\nurl = \"a\"\n";
+        assert!(toml::from_str::<Config>(server).is_ok());
+        let pin = format!("{server}contrcat = \"abc\"");
+        for text in ["engagment = \"a\"", "[modes]\norchestarte = false", &pin] {
+            let told = toml::from_str::<Config>(text).unwrap_err().to_string();
+            assert!(told.contains("unknown field"), "{told}");
+        }
     }
 
     #[test]

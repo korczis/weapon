@@ -9,32 +9,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 use weapon_core::config::Config;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::FUNCTIONS;
 
-/// Folders of this repository. A path in code marks that starts with one has to exist.
-const FOLDERS: [&str; 13] = [
-    ".ai/",
-    ".github/",
-    ".githooks/",
-    "crates/",
-    "demo/",
-    "docs/",
-    "examples/",
-    "external/",
-    "federation/",
-    "lean/",
-    "scripts/",
-    "site/",
-    "tests/",
-];
-/// Words that end a command inside a line of shell.
-const SHELL: [&str; 6] = ["|", "&&", ";", "||", "\\", "#"];
-
+/// The repository of the run. Cargo names it when the test starts: a path from compile time would be
+/// another worktree's when two share one target directory.
 fn root() -> PathBuf {
-    let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let here = std::env::var("CARGO_MANIFEST_DIR").expect("run by cargo");
+    let here = Path::new(&here).join("../..");
     here.canonicalize().expect("the repository")
 }
 
@@ -62,23 +47,61 @@ fn weapon(args: &[&str]) -> String {
     said(env!("CARGO_BIN_EXE_weapon"), &all, "")
 }
 
-fn tracked() -> Vec<String> {
-    let all = said("git", &["ls-files"], "");
-    let on_disk = |f: &&str| root().join(f).is_file();
-    all.lines().filter(on_disk).map(String::from).collect()
+/// What git tracks, files and submodules, with the folders above them.
+fn listed() -> &'static BTreeSet<String> {
+    static LISTED: OnceLock<BTreeSet<String>> = OnceLock::new();
+    LISTED.get_or_init(|| {
+        let all = said("git", &["ls-files", "-z"], "");
+        let above = |f: &str| -> Vec<String> {
+            let all = Path::new(f).ancestors();
+            all.filter_map(|p| p.to_str().map(String::from)).collect()
+        };
+        all.split('\0').flat_map(above).collect()
+    })
+}
+
+fn tracked() -> impl Iterator<Item = String> {
+    let on_disk = |f: &&String| root().join(f).is_file();
+    listed().iter().filter(on_disk).cloned()
+}
+
+/// `path`, written in the folder `from`, as a path of the repository. A leading slash is its root.
+fn placed(from: &str, path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = from.split('/').filter(|p| !p.is_empty()).collect();
+    if path.starts_with('/') {
+        parts.clear();
+    }
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => drop(parts.pop()?),
+            name => parts.push(name),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// Asked of git, letter by letter: a Mac's disk also finds a name in the wrong case.
+fn exists(path: &str) -> bool {
+    listed().contains(path) && root().join(path).exists()
+}
+
+fn folder_of(file: &str) -> &str {
+    file.rsplit_once('/').map_or("", |(folder, _)| folder)
 }
 
 /// This repository's own documents. What a Majordomus pack installs is judged by its pack.
 fn documents() -> Vec<String> {
     let foreign = [".ai/repo/rules/vendor/", ".ai/repo/skills/fleet-"];
     let own = |f: &String| f.ends_with(".md") && !foreign.iter().any(|p| f.starts_with(p));
-    tracked().into_iter().filter(own).collect()
+    tracked().filter(own).collect()
 }
 
 /// What exists: the commands with their options, the recipes, the variables.
 struct Known {
     /// The commands of a command, such as `arsenal run`.
     below: BTreeMap<String, String>,
+    help: String,
     commands: BTreeMap<String, String>,
     recipes: BTreeSet<String>,
     variables: BTreeSet<String>,
@@ -91,7 +114,7 @@ fn variables(text: &str) -> BTreeSet<String> {
 }
 
 /// The commands that a help text lists, each with its own help.
-fn listed(before: &[&str]) -> BTreeMap<String, String> {
+fn helps(before: &[&str]) -> BTreeMap<String, String> {
     let help = |more: &[&str]| weapon(&[before, more, &["--help"]].concat());
     let all = help(&[]);
     let listed = all.split("Commands:").nth(1).unwrap_or("");
@@ -103,86 +126,212 @@ fn listed(before: &[&str]) -> BTreeMap<String, String> {
 }
 
 fn known() -> Known {
-    let commands = listed(&[]);
+    let help = weapon(&["--help"]);
+    let commands = helps(&[]);
     let below = commands.keys().flat_map(|c| {
         let named = move |(n, help)| (format!("{c} {n}"), help);
-        listed(&[c]).into_iter().map(named)
+        helps(&[c]).into_iter().map(named)
     });
     let recipe = |l: &str| {
         let head = l.split(':').next()?.split(' ').next()?.to_string();
         let plain = head.starts_with(|c: char| c.is_ascii_lowercase());
         (plain && l.contains(':') && !l.contains(":=")).then_some(head)
     };
-    let source = |f: &&String| !f.ends_with(".md");
+    // Where weapon and its scripts read their variables. A test that sets one, or an example that
+    // shows it, does not make it exist.
+    let source = |f: &String| {
+        let code = f.starts_with("crates/") && f.contains("/src/");
+        code || f.starts_with("scripts/") || f == "crates/weapon/tests/docs.rs"
+    };
     let text = |f: &String| std::fs::read(root().join(f)).unwrap_or_default();
-    let sources = tracked();
     Known {
         below: below.collect(),
         commands,
         recipes: read("justfile").lines().filter_map(recipe).collect(),
-        variables: sources
-            .iter()
+        variables: tracked()
             .filter(source)
-            .flat_map(|f| variables(&String::from_utf8_lossy(&text(f))))
+            .flat_map(|f| variables(&String::from_utf8_lossy(&text(&f))))
             .collect(),
+        help,
     }
+}
+
+/// A document in its parts: the fenced blocks, each with its language, and the prose around them.
+fn parts(text: &str) -> (Vec<(String, Vec<String>)>, String) {
+    let (mut blocks, mut open, mut prose) = (Vec::new(), None::<String>, String::new());
+    for line in text.lines() {
+        let bare = line.trim_start_matches(['>', ' ', '\t']);
+        let mark = bare.chars().next().filter(|c| "`~".contains(*c));
+        let fence: String = bare.chars().take_while(|c| Some(*c) == mark).collect();
+        let rest = &bare[fence.len()..];
+        match &open {
+            None if fence.len() > 2 && !rest.contains('`') => {
+                let word = rest.trim().split([' ', ',', '{']).next();
+                blocks.push((word.unwrap_or("").to_lowercase(), Vec::new()));
+                open = Some(fence);
+            }
+            None => prose.extend([line, "\n"]),
+            Some(by) if fence.starts_with(by.as_str()) && rest.trim().is_empty() => open = None,
+            Some(_) => {
+                let (_, lines) = blocks.last_mut().expect("an open block");
+                lines.push(line.trim_start_matches(['>', ' ']).to_string());
+            }
+        }
+    }
+    (blocks, prose)
+}
+
+/// The spans in code marks. A span ends with as many marks as it starts with.
+fn spans(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('`') {
+        rest = &rest[at..];
+        let marks = rest.len() - rest.trim_start_matches('`').len();
+        let (mark, after) = rest.split_at(marks);
+        let ends = |(i, _): &(usize, &str)| {
+            !after[..*i].ends_with('`') && !after[i + marks..].starts_with('`')
+        };
+        let end = after.match_indices(mark).find(ends).map(|(i, _)| i);
+        found.extend(end.map(|i| after[..i].to_string()));
+        rest = end.map_or(after, |i| &after[i + marks..]);
+    }
+    found
 }
 
 /// The code of a document: every span in code marks, and every line of a shell block.
 fn code(text: &str) -> Vec<String> {
-    let (mut found, mut block, mut prose) = (Vec::new(), None, String::new());
-    for line in text.lines() {
-        let trimmed = line.trim_start();
-        match (trimmed.strip_prefix("```"), &block) {
-            (Some(kind), None) => block = Some(kind.to_string()),
-            (Some(_), Some(_)) => block = None,
-            (None, Some(kind)) if ["sh", "bash"].contains(&kind.as_str()) => {
-                found.push(line.to_string())
-            }
-            (None, Some(_)) => {}
-            (None, None) => prose.extend([line, "\n"]),
+    let (blocks, prose) = parts(text);
+    let mut found = Vec::new();
+    for (kind, lines) in blocks {
+        let joined = lines.join("\n").replace("\\\n", " ");
+        // A console block shows answers too; only its prompt marks a command.
+        let typed = |l: &&str| kind != "console" || l.starts_with("$ ");
+        if ["", "sh", "bash", "zsh", "shell", "console"].contains(&kind.as_str()) {
+            found.extend(joined.lines().filter(typed).map(String::from));
         }
     }
     // A blank line ends a paragraph, and with it a mark that was never closed.
-    for part in prose.split("\n\n") {
-        found.extend(part.split('`').skip(1).step_by(2).map(String::from));
+    found.extend(prose.split("\n\n").flat_map(spans));
+    found
+}
+
+/// The commands of a line of shell, without what stands before them. `cargo run -p weapon --` is
+/// `weapon`.
+fn commands(line: &str) -> Vec<Vec<String>> {
+    let line = line.replace(['|', '&', ';'], " ; ");
+    let words: Vec<&str> = line.split_whitespace().take_while(|w| *w != "#").collect();
+    let before = |w: &&&str| {
+        let named = w.split_once('=').map_or("", |(name, _)| name);
+        let set = !named.is_empty() && !named.contains(|c: char| !c.is_alphanumeric() && c != '_');
+        set || ["$", "sudo", "env", "time", "exec"].contains(*w)
+    };
+    let mut found = Vec::new();
+    for part in words.split(|w| *w == ";") {
+        let part = &part[part.iter().take_while(before).count()..];
+        let mut part: Vec<String> = part.iter().map(|w| w.to_string()).collect();
+        let cargo = part.join(" ");
+        if cargo.starts_with("cargo run") && cargo.contains(" -p weapon ") {
+            let own = part
+                .iter()
+                .position(|w| w == "--")
+                .unwrap_or(part.len() - 1);
+            part.splice(..=own, ["weapon".to_string()]);
+        }
+        found.push(part);
     }
     found
 }
 
 fn slug(heading: &str) -> String {
+    // Of a link only its words count.
+    let mut parts = heading.split("](");
+    let mut text = parts.next().expect("a start").to_string();
+    parts.for_each(|p| text += p.split_once(')').map_or("", |(_, after)| after));
     let kept = |c: &char| c.is_alphanumeric() || [' ', '-', '_'].contains(c);
-    let text: String = heading.trim().to_lowercase().chars().filter(kept).collect();
+    let text: String = text.trim().to_lowercase().chars().filter(kept).collect();
     text.replace(' ', "-")
 }
 
+/// The headings a link can name, and the marks set by hand. A second equal heading gets a number.
 fn anchors(text: &str) -> BTreeSet<String> {
-    let heading = |l: &str| l.starts_with('#').then(|| slug(l.trim_start_matches('#')));
-    text.lines().filter_map(heading).collect()
+    let prose = parts(text).1;
+    let mut found: BTreeSet<String> = quoted(&prose, "id=\"").map(String::from).collect();
+    let mut last = "";
+    for line in prose.lines() {
+        let under = line.len() > 2 && ["=", "-"].iter().any(|m| line.replace(m, "").is_empty());
+        let heading = if under {
+            last
+        } else {
+            line.trim_start_matches('#')
+        };
+        if (under && !last.is_empty()) || line.starts_with('#') {
+            let name = slug(heading);
+            let numbered = (1..).map(|n| format!("{name}-{n}"));
+            let mut names = std::iter::once(name.clone()).chain(numbered);
+            found.insert(names.find(|n| !found.contains(n)).expect("a free name"));
+        }
+        last = line;
+    }
+    found
+}
+
+/// What stands between `before` and the next quotation mark.
+fn quoted<'a>(text: &'a str, before: &'a str) -> impl Iterator<Item = &'a str> {
+    text.split(before)
+        .skip(1)
+        .filter_map(|t| t.split('"').next())
+}
+
+/// Where a document links to: in line, by reference, and in HTML.
+fn targets(text: &str) -> Vec<String> {
+    let prose = parts(text).1;
+    let inline = prose
+        .split("](")
+        .skip(1)
+        .filter_map(|t| match t.strip_prefix('<') {
+            Some(t) => t.split('>').next(),
+            None => t.split([')', ' ', '\n']).next(),
+        });
+    let reference = prose.lines().filter_map(|l| {
+        let (name, to) = l.strip_prefix('[')?.split_once("]: ")?;
+        to.split_whitespace()
+            .next()
+            .filter(|_| !name.starts_with('^'))
+    });
+    let html = quoted(&prose, "href=\"").chain(quoted(&prose, "src=\""));
+    inline
+        .chain(reference)
+        .chain(html)
+        .map(String::from)
+        .collect()
 }
 
 /// Links that lead nowhere.
 fn dead_links(file: &str, text: &str) -> Vec<String> {
-    let folder = root().join(file).parent().expect("a folder").to_path_buf();
     let mut faults = Vec::new();
-    for target in text.split("](").skip(1).filter_map(|t| t.split(')').next()) {
-        let outside = target.contains("://") || target.starts_with("mailto:");
-        if outside || target.contains(char::is_whitespace) {
+    for target in targets(text) {
+        if target.contains("://") || target.starts_with("mailto:") {
             continue;
         }
-        let (path, anchor) = target.split_once('#').unwrap_or((target, ""));
+        let (path, anchor) = target.split_once('#').unwrap_or((&target, ""));
         let to = if path.is_empty() {
-            root().join(file)
+            Some(file.to_string())
         } else {
-            folder.join(path)
+            placed(folder_of(file), path)
         };
-        if !to.exists() {
-            faults.push(format!("{file}: the link `{target}` leads nowhere"));
-        } else if !anchor.is_empty() && to.extension().is_some_and(|e| e == "md") {
+        let to = to.filter(|t| exists(t) || inside_submodule(t));
+        let Some(to) = to else {
+            faults.push(format!(
+                "{file}: the link `{target}` leads to nothing git tracks"
+            ));
+            continue;
+        };
+        if !anchor.is_empty() && to.ends_with(".md") && !inside_submodule(&to) {
             let there = if path.is_empty() {
                 text.into()
             } else {
-                std::fs::read_to_string(&to).unwrap()
+                read(&to)
             };
             if !anchors(&there).contains(anchor) {
                 faults.push(format!("{file}: `{target}` names no heading"));
@@ -195,17 +344,19 @@ fn dead_links(file: &str, text: &str) -> Vec<String> {
 /// A file of a submodule, which not every checkout has. The submodule itself is a folder here.
 fn inside_submodule(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
-    parts[0] == "external" && parts.len() > 2
+    parts.first() == Some(&"external") && parts.len() > 2
 }
 
 /// Paths of this repository, in code marks, that do not exist and that no build makes.
 fn dead_paths(file: &str, code: &[String]) -> Vec<String> {
-    let folder = root().join(file).parent().expect("a folder").to_path_buf();
     let mut faults = Vec::new();
     for word in code.iter().flat_map(|c| c.split_whitespace()) {
         let path = word.trim_matches(|c| "\"',;()".contains(c));
         let path = path.split([':', '#']).next().expect("a path");
-        let ours = FOLDERS.iter().any(|f| path.starts_with(f));
+        let path = path.strip_prefix("./").unwrap_or(path);
+        let ours = path
+            .split_once('/')
+            .is_some_and(|(top, _)| !top.is_empty() && exists(top));
         let example = path.contains(['*', '<', '{', '$', '…', '?']) || path.contains("/my-");
         if !ours || example || path.contains("...") || inside_submodule(path) {
             continue;
@@ -214,74 +365,93 @@ fn dead_paths(file: &str, code: &[String]) -> Vec<String> {
         let folder_too = format!("{path}/");
         let ignored = ["check-ignore", "--no-index", path, &folder_too];
         let made = || !said("git", &ignored, "").is_empty();
-        if !root().join(path).exists() && !folder.join(path).exists() && !made() {
+        let known = |from: &str| placed(from, path).is_some_and(|p| exists(&p));
+        if !known("") && !known(folder_of(file)) && !made() {
             faults.push(format!("{file}: `{path}` does not exist"));
         }
     }
     faults
 }
 
-/// Commands, options, recipes and variables that do not exist.
-fn unknown_names(file: &str, text: &str, code: &[String], known: &Known) -> Vec<String> {
+/// An option of a help text, as a whole word.
+fn offers(help: &str, option: &str) -> bool {
+    let other = |c: char| !(c.is_ascii_alphanumeric() || c == '-');
+    help.split(other).any(|w| w == option)
+}
+
+/// A word as it was meant, without the marks of the sentence or the brackets around it.
+fn plain(word: &str) -> &str {
+    word.trim_matches(|c: char| !(c.is_ascii_alphanumeric() || "-_<$".contains(c)))
+}
+
+/// What a line of code asks of weapon or just that does not exist.
+fn unknown_words(line: &str, known: &Known) -> Vec<String> {
     let mut faults = Vec::new();
-    for line in code {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        for (at, word) in words.iter().enumerate() {
-            let starts = at == 0 || SHELL.contains(&words[at - 1]);
-            let end = |w: &&&str| !SHELL.contains(*w);
-            let mut rest = words[at + 1..].iter().take_while(end).copied().peekable();
-            if !starts {
-                continue;
+    for words in commands(line) {
+        let mut rest = words.iter().skip(1).map(String::as_str).peekable();
+        let program = words.first().map_or("", String::as_str);
+        let is_name = |w: &str| w.starts_with(|c: char| c.is_ascii_lowercase());
+        if program == "just" {
+            let name = plain(rest.next().unwrap_or(""));
+            if is_name(name) && !known.recipes.contains(name) {
+                faults.push(format!("there is no recipe `just {name}`"));
             }
-            if *word == "just" {
-                let name = rest.next().unwrap_or("");
-                let plain = name.starts_with(|c: char| c.is_ascii_lowercase());
-                if plain && !known.recipes.contains(name) {
-                    faults.push(format!("{file}: there is no recipe `just {name}`"));
-                }
+        }
+        if program != "weapon" && !program.ends_with("release/weapon") {
+            continue;
+        }
+        while let Some(option) = rest.next_if(|w| w.starts_with("--")) {
+            let name = plain(option.split('=').next().expect("a name"));
+            if !offers(&known.help, name) {
+                faults.push(format!("`weapon` has no option `{name}`"));
             }
-            if *word == "weapon" {
-                while rest
-                    .next_if(|w| ["--config", "--root"].contains(w))
-                    .is_some()
-                {
-                    rest.next();
-                }
-                let name = rest.next().unwrap_or("");
-                if !name.starts_with(|c: char| c.is_ascii_lowercase()) {
-                    continue;
-                }
-                let Some(mut help) = known.commands.get(name) else {
-                    faults.push(format!("{file}: there is no command `weapon {name}`"));
-                    continue;
-                };
-                if let Some(more) = rest
-                    .peek()
-                    .and_then(|w| known.below.get(&format!("{name} {w}")))
-                {
-                    help = more;
-                }
-                let options = rest.filter(|w| w.starts_with("--"));
-                for option in options.filter(|o| !help.contains(*o)) {
-                    faults.push(format!("{file}: `weapon {name}` has no option `{option}`"));
-                }
+            if ["--config", "--root"].contains(&option) {
+                rest.next();
+            }
+        }
+        let name = plain(rest.next().unwrap_or(""));
+        if !is_name(name) || name == "help" {
+            continue;
+        }
+        let Some(mut help) = known.commands.get(name) else {
+            faults.push(format!("there is no command `weapon {name}`"));
+            continue;
+        };
+        let nested = rest.peek().map(|w| format!("{name} {}", plain(w)));
+        if let Some(more) = nested.and_then(|n| known.below.get(&n)) {
+            help = more;
+        }
+        let options = rest.take_while(|w| *w != "--").map(plain);
+        for option in options.filter(|w| w.starts_with("--")) {
+            let option = option.split('=').next().expect("a name");
+            if !offers(help, option) {
+                faults.push(format!("`weapon {name}` has no option `{option}`"));
             }
         }
     }
-    let missing = variables(text)
-        .into_iter()
-        .filter(|v| !known.variables.contains(v));
-    faults.extend(missing.map(|v| format!("{file}: nothing reads the variable `{v}`")));
     faults
+}
+
+/// Variables that nothing reads.
+fn unknown_variables(text: &str, known: &Known) -> Vec<String> {
+    let named = variables(text).into_iter();
+    let missing = named.filter(|v| !known.variables.contains(v));
+    missing
+        .map(|v| format!("nothing reads the variable `{v}`"))
+        .collect()
+}
+
+/// Commands, options, recipes and variables that do not exist.
+fn unknown_names(file: &str, text: &str, code: &[String], known: &Known) -> Vec<String> {
+    let words = code.iter().flat_map(|line| unknown_words(line, known));
+    let all = words.chain(unknown_variables(text, known));
+    all.map(|fault| format!("{file}: {fault}")).collect()
 }
 
 /// TOML examples that the program would refuse.
 fn bad_examples(file: &str, text: &str) -> Vec<String> {
-    let blocks = text
-        .split("```toml\n")
-        .skip(1)
-        .filter_map(|b| b.split("```").next());
-    let refused = |b| toml::from_str::<Config>(b).err();
+    let blocks = parts(text).0.into_iter().filter(|(kind, _)| kind == "toml");
+    let refused = |(_, lines): (_, Vec<String>)| toml::from_str::<Config>(&lines.join("\n")).err();
     let fault = |e| format!("{file}: a configuration example is refused: {e}");
     blocks.filter_map(refused).map(fault).collect()
 }
@@ -363,10 +533,11 @@ fn renewed(text: &str, derive: impl Fn(&str) -> String) -> String {
 /// Names a document has to hold, all of them, each with the place it comes from.
 fn complete() -> Vec<String> {
     let names = |folder: &str, end: &str| -> Vec<String> {
-        let entries = std::fs::read_dir(root().join(folder)).expect(folder);
-        let name =
-            |e: std::io::Result<std::fs::DirEntry>| e.unwrap().file_name().into_string().unwrap();
-        entries.map(name).filter(|n| n.ends_with(end)).collect()
+        let below = listed()
+            .iter()
+            .filter_map(|p| p.strip_prefix(folder)?.strip_prefix('/'));
+        let direct = below.filter(|p| !p.contains('/') && p.ends_with(end));
+        direct.map(String::from).collect()
     };
     let modules = read(".gitmodules");
     let modules = modules
@@ -407,6 +578,8 @@ fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
     let mut faults = complete();
+    let example = unknown_variables(&read("weapon.example.toml"), &known);
+    faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));
     let documents = documents();
     assert!(
         documents.len() > 20,
@@ -416,7 +589,10 @@ fn the_documents_follow_the_code() {
     for file in &documents {
         let mut text = read(file);
         // The text about these marks shows them; a real one starts its line.
-        if text.contains("\n<!-- derived:") {
+        if text
+            .lines()
+            .any(|l| l.trim_start().starts_with("<!-- derived:"))
+        {
             let fresh = renewed(&text, derived);
             if write {
                 std::fs::write(root().join(file), &fresh).expect("written");
@@ -494,6 +670,50 @@ fn what_is_wrong_is_refused() {
         bad_examples("README.md", "```toml\nroot = \"a\"\n```\n").len(),
         0
     );
+
+    // The forms a reader copies: other fences, a prompt, a variable before it, cargo, a long line.
+    for text in [
+        "~~~sh\nweapon conquer\n~~~",
+        "```console\n$ weapon conquer\nweapon is not found\n```",
+        "```\nweapon conquer\n```",
+        "> ```bash\n> weapon conquer\n> ```",
+        "```sh\nA_NAME=127.0.0.1:1 weapon conquer\n```",
+        "```sh\ncargo run --release -p weapon -- conquer\n```",
+        "```sh\nweapon scan masscan \\\n  --plam\n```",
+        "``weapon conquer``",
+        "`weapon --root=. conquer`",
+        "`weapon --bogus list`",
+        "`weapon scan masscan --p`",
+        "`weapon list; weapon conquer`",
+        "`target/release/weapon conquer`",
+    ] {
+        assert_eq!(names(text).len(), 1, "{text}");
+    }
+    for text in [
+        "`weapon discover; ls`, `weapon list&`, `weapon help scan`, `weapon scan masscan --plan=x`",
+        "```sh\ncargo run -p weapon\nweapon list # weapon conquer\n```",
+        "```rust\nweapon conquer\n```\nA mark ` never closed\n\nweapon conquer",
+    ] {
+        assert_eq!(names(text), Vec::<String>::new());
+    }
+    // A name in the wrong case, a file git does not track, a folder above the repository.
+    assert_eq!(paths("`docs/Federation.md` `./scripts/gone.sh`").len(), 2);
+    let dead =
+        "[a](docs/Federation.md) [b][g] [c](gone.md \"title\") [d](../gone.md) [e](/gone.md)\n\n\
+        [g]: gone.md\n<a href=\"gone.md\"><img src=\"gone.png\"></a>";
+    assert_eq!(dead_links("README.md", dead).len(), 7);
+    let good = "# One\n## One\n## [Fed](docs/federation.md) now\nTwo\n---\n<a id=\"own\"></a>\n\
+        [a](#one-1) [b](#fed-now) [c](#two) [d](#own) [e](<docs/federation.md>) [f](/docs)\n\
+        [g](external/masscan/README.md)\n\n[^1]: a note\n```rhai\nf[\"a\"](x)\n```";
+    assert_eq!(dead_links("README.md", good), Vec::<String>::new());
+    assert_eq!(
+        dead_links("README.md", "```sh\n# Once\n```\n[a](#once)").len(),
+        1
+    );
+    for key in ["plugins_dri = \"a\"", "[modes]\norchestarte = false"] {
+        let text = format!("```toml title=\"x\"\n{key}\n```");
+        assert_eq!(bad_examples("README.md", &text).len(), 1, "{key}");
+    }
 
     let old = "a\n<!-- derived:x -->\nold\n<!-- /derived -->\nb";
     let new = "a\n<!-- derived:x -->\nnew x\n<!-- /derived -->\nb";
