@@ -68,6 +68,10 @@ export async function open(browser, options, env) {
 export const WAIT = 20_000;
 const shown = (locator) => locator.waitFor({ timeout: WAIT });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
+/** Wait until `holds`: the address changes before the rows are drawn, all of them in one go. */
+async function settled(page, holds) {
+  for (let i = 0; i < 50 && !await holds(); i++) await page.waitForTimeout(100);
+}
 async function count(rows, wanted) {
   for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
   assert.equal(await rows.count(), wanted);
@@ -594,7 +598,14 @@ async function fingers(browser, l, env) {
   await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const tap = async (name) => { const { x, y } = await spot(page, name); await page.touchscreen.tap(x, y); };
   const lit = (yes) => page.waitForFunction((want) => (document.getElementById('tools-graph')._cy.elements('.dim').length > 0) === want, yes);
+  // A mouse that rests on the node has lit it already, and the first tap still opens nothing.
+  const rest = await spot(page, 'node');
+  await page.mouse.move(rest.x - 300, rest.y);
+  await page.mouse.move(rest.x + 2, rest.y + 2, { steps: 5 });
+  await lit(true);
   await tap('node');
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), env.base + l.prefix, 'the first tap opened a page');
   await lit(true);
   await tap('corner');
   await lit(false);
@@ -1558,6 +1569,7 @@ async function evidence(browser, l, env) {
   assert.ok(all > 50, `${all} tests of weapon`);
   await page.locator('#filter').fill('TOKEN');
   await page.waitForFunction(() => location.search === '?q=TOKEN');
+  await settled(page, async () => await rows.count() < all);
   const some = await rows.count();
   assert.ok(some > 3 && some < all, `${some} of ${all}`);
   await view.visit(`${l.prefix}tests/weapon/?q=TOKEN`);
@@ -1579,7 +1591,9 @@ async function evidence(browser, l, env) {
   if (results) {
     await page.locator('#state').selectOption('stand_in');
     await page.waitForFunction(() => location.search === '?state=stand_in');
-    for (const state of await rows.evaluateAll((found) => found.map((r) => r.dataset.state))) assert.equal(state, 'stand_in');
+    const states = () => rows.evaluateAll((found) => found.map((r) => r.dataset.state));
+    await settled(page, async () => (await states()).every((state) => state === 'stand_in'));
+    for (const state of await states()) assert.equal(state, 'stand_in');
     assert.ok(await rows.count() > 0);
   }
 
@@ -1600,6 +1614,7 @@ async function evidence(browser, l, env) {
   await page.locator('#kind-menu input[value=proofs]').focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => location.search === '?kind=proofs');
+  await settled(page, async () => await found() < total);
   assert.ok(await found() < total);
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill('exec');
