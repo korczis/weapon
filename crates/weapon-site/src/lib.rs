@@ -58,7 +58,8 @@ fn data(
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let openapi: serde_json::Value =
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
-    let mut words = model::load(&read(&site.join("i18n/site.toml"))?)?;
+    let words = read(&site.join("i18n/site.toml"))?;
+    let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
     let root = site.join("..");
     let shown = |path: &str| read(&root.join(path));
