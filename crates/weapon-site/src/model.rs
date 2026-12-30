@@ -1,11 +1,16 @@
 //! The words of the site: a TOML tree whose every text names both languages.
 
+use crate::project::s;
 use crate::LANGS;
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use toml::Value as Toml;
 
 /// Keys whose plain string is no text a reader reads.
-const RAW: [&str; 25] = [
+const RAW: [&str; 27] = [
+    "example",
+    "lang",
     "role",
     "edges",
     "venue",
@@ -40,6 +45,86 @@ const SAME_MAX_WORDS: usize = 4;
 pub struct Words {
     pub by_lang: [Value; 2],
     pub same: Vec<String>,
+}
+
+/// The words of the site with the English of each operation and route, which the code alone holds:
+/// the OpenAPI document tells it. The words hold the Czech of each and of nothing else, and in `of`
+/// the mark of the English it was made from, so that a Czech text left behind stops the build. The
+/// requests of a socket are the document's list, `{requests}` in the Czech.
+pub fn with_routes(text: &str, openapi: &Value) -> Result<String, String> {
+    let mut tree: toml::Table = text.parse().map_err(|e| format!("i18n: {e}"))?;
+    let mut faults = Vec::new();
+    let mut operations = BTreeMap::new();
+    let mut routes = BTreeMap::new();
+    for (path, how) in openapi["paths"].as_object().into_iter().flatten() {
+        let method = how.get("get").unwrap_or(&how["post"]);
+        let requests = method["x-requests"].as_array().into_iter().flatten();
+        let requests: Vec<&str> = requests.filter_map(Value::as_str).collect();
+        let told = (s(method, "summary"), requests.join(", "));
+        match method["x-effect"].is_string() {
+            true => operations.insert(&path[1..], told),
+            false => routes.insert(path.as_str(), told),
+        };
+    }
+    for (at, mut english) in [("labs.console.asks", operations), ("api.asks", routes)] {
+        fn below<'a>(t: &'a mut toml::Table, key: &str) -> Option<&'a mut toml::Table> {
+            t.get_mut(key)?.as_table_mut()
+        }
+        // Words without such a table are not those of the whole site.
+        let Some(asks) = at.split('.').try_fold(&mut tree, below) else {
+            continue;
+        };
+        for (name, own) in asks.iter_mut() {
+            let own = own.as_table_mut().ok_or(format!("{at}.{name}: no table"))?;
+            let about = english.remove(name.as_str());
+            let (about, requests) =
+                about.ok_or(format!("{at}.{name}: weapon has none of this name"))?;
+            if own.insert("en".into(), about.into()).is_some() {
+                return Err(format!("{at}.{name}: its English stands in the code"));
+            }
+            // A new request changes both texts by itself, so it leaves the mark as it is.
+            let mut source = about.to_string();
+            let mut cs = own
+                .get("cs")
+                .and_then(Toml::as_str)
+                .unwrap_or("")
+                .to_string();
+            if !requests.is_empty() {
+                if !cs.contains(REQUESTS) {
+                    faults.push(format!(
+                        "{at}.{name}: its Czech types the requests, not {REQUESTS}"
+                    ));
+                }
+                source = source.replace(&requests, REQUESTS);
+                cs = cs.replace(REQUESTS, &requests);
+                own.insert("cs".into(), cs.clone().into());
+            }
+            let of = mark(&source);
+            if own.remove("of") != Some(Toml::String(of.clone())) {
+                faults.push(format!(
+                    "{at}.{name}: the Czech was not made from this English; read both, then write of = \"{of}\"\n    en: {about}\n    cs: {cs}"
+                ));
+            }
+        }
+        if let Some(name) = english.keys().next() {
+            return Err(format!("{at}: `{name}` has no Czech"));
+        }
+    }
+    match faults.is_empty() {
+        true => Ok(tree.to_string()),
+        false => Err(format!("i18n/site.toml:\n  {}", faults.join("\n  "))),
+    }
+}
+
+const REQUESTS: &str = "{requests}";
+
+/// The first eight digits of a text's SHA-256: enough to see that it changed.
+fn mark(text: &str) -> String {
+    let digest = Sha256::digest(text.as_bytes());
+    digest[..4]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Read a TOML document, or answer every text that is not whole.
@@ -136,6 +221,85 @@ fn raw(value: &Toml) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_english_of_a_route_comes_from_the_code() {
+        let api = |call: &str, live: &str, requests: &[&str]| {
+            json!({ "paths": {
+                "/call": { "post": { "summary": call, "x-effect": "change" } },
+                "/live": { "get": { "summary": live, "x-requests": requests } },
+            } })
+        };
+        let now = api("Call a tool", "A socket: run, stop", &["run", "stop"]);
+        let told = |asks: &str, routes: &str, api: &Value| {
+            let text = format!("[labs.console.asks]\n{asks}\n[api.asks]\n{routes}");
+            with_routes(&text, api)
+        };
+        assert_eq!(mark("abc"), "ba7816bf");
+        let of = [mark("Call a tool"), mark("A socket: {requests}")];
+        let call = &format!("call = {{ cs = 'Volá', of = '{}' }}", of[0]);
+        let live = &format!(
+            "'/live' = {{ cs = 'Soket: {{requests}}', of = '{}' }}",
+            of[1]
+        );
+        let [en, cs] = load(&told(call, live, &now).unwrap()).unwrap().by_lang;
+        assert_eq!(en["labs"]["console"]["asks"]["call"], "Call a tool");
+        assert_eq!(cs["labs"]["console"]["asks"]["call"], "Volá");
+        assert_eq!(en["api"]["asks"]["/live"], "A socket: run, stop");
+        assert_eq!(cs["api"]["asks"]["/live"], "Soket: run, stop");
+
+        // One more request reaches the Czech by itself.
+        let more = api(
+            "Call a tool",
+            "A socket: run, stop, open",
+            &["run", "stop", "open"],
+        );
+        let [_, cs] = load(&told(call, live, &more).unwrap()).unwrap().by_lang;
+        assert_eq!(cs["api"]["asks"]["/live"], "Soket: run, stop, open");
+
+        // English that moved on is refused with both texts, and every one of them is told.
+        let moved = api("Call one tool", "The socket: run, stop", &["run", "stop"]);
+        let said = told(call, live, &moved).unwrap_err();
+        for part in [
+            "asks.call: the Czech",
+            "en: Call one tool",
+            "cs: Volá",
+            "cs: Soket: run, stop",
+        ] {
+            assert!(said.contains(part), "{part} in {said}");
+        }
+        let right = format!("of = \"{}\"", mark("Call one tool"));
+        assert!(said.contains(&right), "{said}");
+
+        for (asks, routes, why) in [
+            (
+                "call = { en = 'Call', cs = 'Volá' }",
+                live.as_str(),
+                "its English stands in the code",
+            ),
+            (
+                "call = { cs = 'Volá' }",
+                live,
+                "asks.call: the Czech was not made",
+            ),
+            ("live = { cs = 'x' }", live, "live: weapon has none"),
+            ("call = 'Volá'", live, "no table"),
+            ("", live, "labs.console.asks: `call` has no Czech"),
+            (call, "", "api.asks: `/live` has no Czech"),
+            (
+                call,
+                "'/live' = { cs = 'Soket: run, stop' }",
+                "/live: its Czech types the requests",
+            ),
+        ] {
+            let said = told(asks, routes, &now).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
+        // Words without these tables have nothing to take, and what is no TOML is told.
+        assert_eq!(with_routes("a = 1", &now).unwrap(), "a = 1\n");
+        assert!(with_routes("a = ", &now).is_err());
+    }
 
     #[test]
     fn a_whole_tree_resolves_per_language() {

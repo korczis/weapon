@@ -4,6 +4,7 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use serde_json::{json, Map, Value};
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::remote::Effect;
+use crate::secret::Secret;
 use crate::transport::Locals;
 
 /// Which exposure modes the server offers.
@@ -49,6 +51,27 @@ impl Modes {
             ));
         }
         Ok(())
+    }
+}
+
+/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
+/// the bound holds from the script's next step.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScriptLimits {
+    /// The longest a script runs, waiting included.
+    pub seconds: NonZeroU64,
+    /// The most steps it takes, as Rhai counts them.
+    pub operations: NonZeroU64,
+}
+
+impl Default for ScriptLimits {
+    fn default() -> Self {
+        let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        Self {
+            seconds: most(3600),
+            operations: most(100_000_000),
+        }
     }
 }
 
@@ -382,6 +405,8 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The bounds of a script, whoever starts it.
+    pub script: ScriptLimits,
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
@@ -393,12 +418,12 @@ pub struct Config {
     /// Maximum directory depth for discovery.
     pub max_depth: usize,
     /// Token required to use exec mode over HTTP (empty means exec stays off).
-    #[serde(default)]
-    pub exec_token: String,
+    #[serde(default, skip_serializing)]
+    pub exec_token: Secret,
     /// What a caller of the HTTP server shows for anything but a read. Empty: `weapon serve`
     /// makes a new one at each start and writes it beside the audit log.
-    #[serde(default)]
-    pub local_token: String,
+    #[serde(default, skip_serializing)]
+    pub local_token: Secret,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -419,12 +444,13 @@ impl Default for Config {
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
             max_depth: 4,
-            exec_token: String::new(),
-            local_token: String::new(),
+            exec_token: Secret::default(),
+            local_token: Secret::default(),
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -596,13 +622,13 @@ impl Config {
             self.modes.exec = true;
         }
         if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
-            self.exec_token = v;
+            self.exec_token = v.into();
         }
         if env_flag("WEAPON_ELEVATED") {
             self.modes.elevated = true;
         }
         if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
-            self.local_token = v;
+            self.local_token = v.into();
         }
         if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
             self.live_origins = v.split_whitespace().map(String::from).collect();
@@ -684,7 +710,7 @@ impl Config {
 
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
-        self.modes.exec && !self.exec_token.is_empty()
+        self.modes.exec && self.exec_token.is_set()
     }
 }
 
@@ -890,9 +916,9 @@ mod tests {
         assert_eq!(cfg.bind, "0.0.0.0:9");
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
-        assert_eq!(cfg.exec_token, "tok");
+        assert_eq!(cfg.exec_token.reveal(), "tok");
         assert!(cfg.modes.elevated);
-        assert_eq!(cfg.local_token, "door");
+        assert_eq!(cfg.local_token.reveal(), "door");
         assert_eq!(cfg.max_depth, 7);
         assert!(cfg.exec_allowed());
         for k in [
@@ -979,11 +1005,11 @@ mod tests {
         let _g = ENV_LOCK.lock().unwrap();
         let saved_home = std::env::var_os("HOME");
         let saved_profile = std::env::var_os("USERPROFILE");
-        std::env::set_var("HOME", "/home/weaponeer");
-        assert_eq!(home_dir(), PathBuf::from("/home/weaponeer"));
+        std::env::set_var("HOME", "/srv/weaponeer");
+        assert_eq!(home_dir(), PathBuf::from("/srv/weaponeer"));
         assert_eq!(
             expand_tilde(Path::new("~")),
-            PathBuf::from("/home/weaponeer")
+            PathBuf::from("/srv/weaponeer")
         );
         // Fallback when neither variable is set.
         std::env::remove_var("HOME");
@@ -1044,6 +1070,14 @@ mod tests {
             .may_change("masscan", "halt")
             .unwrap_err()
             .contains("orchestrate"));
+    }
+
+    #[test]
+    fn the_example_states_the_default_bounds_of_a_script() {
+        let text = include_str!("../../../weapon.example.toml");
+        assert!(text.contains("\n[script]\nseconds = "));
+        let cfg: Config = toml::from_str(text).unwrap();
+        assert_eq!(json!(cfg.script), json!(ScriptLimits::default()));
     }
 
     #[test]

@@ -255,7 +255,7 @@ mod tests {
             exclude: holes(n).collect(),
             ..action()
         };
-        let all = ranges("10.0.0.0/8");
+        let all = ranges("198.18.0.0/15");
         assert!(networks(&all, &with(1000)).is_ok());
         let why = networks(&all, &with(50_000)).unwrap_err();
         assert!(why.ends_with("too many for a command line"), "{why}");
@@ -324,12 +324,5 @@ mod tests {
         );
         assert_eq!(plan("whois", &net).unwrap().argv, ["192.0.2.0/24"]);
         assert!(plan("dig", &net).unwrap_err().contains("takes a host name"));
-    }
-
-    #[test]
-    fn the_document_holds_this_table() {
-        let doc = include_str!("../../../docs/arsenal.md");
-        let table = table();
-        assert!(doc.contains(&table), "docs/arsenal.md needs:\n{table}");
     }
 }

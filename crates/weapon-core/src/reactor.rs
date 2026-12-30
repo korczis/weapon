@@ -25,7 +25,7 @@ use serde_json::{json, Value};
 use crate::audit::Audit;
 use crate::capability::Danger;
 use crate::guard::{Guard, Verdict};
-use crate::remote::Caller;
+use crate::remote::{Caller, Effect};
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -115,6 +115,9 @@ struct Shared {
     until: Instant,
 }
 
+/// Milliseconds that only go forward.
+type Clock = Box<dyn Fn() -> u64>;
+
 /// Loaded handlers, ready for events.
 pub struct Reactor {
     engine: Engine,
@@ -122,6 +125,7 @@ pub struct Reactor {
     shared: Rc<RefCell<Shared>>,
     limits: Limits,
     audit: Audit,
+    clock: Clock,
 }
 
 fn matches(pattern: &str, name: &str) -> bool {
@@ -200,22 +204,27 @@ impl Reactor {
             "the script registers no handler"
         );
         shared.borrow_mut().loading = false;
+        let started = Instant::now();
         Ok(Self {
             engine,
             ast,
             shared,
             limits,
             audit,
+            clock: Box::new(move || started.elapsed().as_millis() as u64),
         })
     }
 
-    /// Give an event to every handler that wants it, then the events they emit.
+    /// Give an event to every handler that wants it, then the events they emit. A handler may run
+    /// long, so each firing has a time of its own: `now_ms`, and what has passed since then.
     pub fn dispatch(&mut self, event: Event, now_ms: u64) -> Vec<Firing> {
         let mut queue = VecDeque::from([event]);
         let mut firings = Vec::new();
+        let began = (self.clock)();
         while let Some(event) = queue.pop_front() {
             let handlers = self.shared.borrow().handlers.len();
             for index in 0..handlers {
+                let now_ms = now_ms.saturating_add((self.clock)().saturating_sub(began));
                 if let Some(firing) = self.fire(index, &event, now_ms, &mut queue) {
                     self.audit.record("reaction", "reactor", json!(firing));
                     firings.push(firing);
@@ -317,8 +326,8 @@ fn register_call(
             return Err("`tool` works in a handler, a bounded number of times".into());
         }
         let args: Value = rhai::serde::from_dynamic(&args.into())?;
-        let danger = caller.borrow_mut().check(remote, tool)?;
-        let made = live || danger == Danger::Low;
+        let reads = caller.borrow_mut().check(remote, tool)? == (Effect::Read, Danger::Low);
+        let made = live || reads;
         let (remote, tool) = (remote.to_string(), tool.to_string());
         let record = Call {
             remote,
@@ -334,7 +343,7 @@ fn register_call(
         let answer = caller
             .borrow_mut()
             .call(&record.remote, &record.tool, &record.args)?;
-        if danger != Danger::Low {
+        if !reads {
             if let Some(call) = state.borrow_mut().calls.last_mut() {
                 call.answer = Some(answer.clone());
             }
@@ -352,10 +361,10 @@ mod tests {
     struct Fake(Vec<String>);
 
     impl Caller for Fake {
-        fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
+        fn check(&mut self, _: &str, tool: &str) -> Result<(Effect, Danger), String> {
             match tool {
-                "plan" | "masscan_scan_plan" => Ok(Danger::Low),
-                "scan" | "masscan_scan_start" => Ok(Danger::Medium),
+                "plan" | "masscan_scan_plan" => Ok((Effect::Read, Danger::Low)),
+                "scan" => Ok((Effect::Change, Danger::Medium)),
                 other => Err(format!("no `{other}`")),
             }
         }
@@ -382,7 +391,7 @@ mod tests {
         Event::new(
             "masscan",
             "record",
-            json!({ "ip": "192.0.2.1", "port": port }),
+            json!({ "ip": "192.0.2.1", "port": port, "status": "open" }),
         )
     }
 
@@ -447,8 +456,10 @@ mod tests {
         let firings = reactor.unwrap().dispatch(open(80), 0);
         assert_eq!(firings.len(), 2);
         assert!(firings.iter().all(|f| f.error.is_none()));
-        assert_eq!(firings[0].calls[1].tool, "masscan_scan_start");
-        assert!(!firings[0].calls[1].made);
+        // It asks for a plan and starts nothing. neighbours.rs runs it against the real masscan.
+        let made: Vec<_> = firings.iter().flat_map(|f| &f.calls).collect();
+        assert_eq!(made.len(), 1);
+        assert!(made[0].made && made[0].tool == "masscan_scan_plan");
         assert_eq!(fake.borrow().0.len(), 1);
     }
 
@@ -462,6 +473,33 @@ mod tests {
         assert_eq!(verdict(2, 0), Verdict::Run);
         assert_eq!(verdict(3, 0), Verdict::RateLimited);
         assert_eq!(verdict(3, 60_000), Verdict::Run);
+    }
+
+    /// The first handler takes 61 seconds and causes two events. They run at 61 s and not at the time
+    /// of their cause, so an event at 62 s finds the minute full.
+    #[test]
+    fn a_firing_counts_from_when_it_runs() {
+        let script = r#"
+            on("masscan.record", |event| { emit("late", 1); emit("late", 2); });
+            on("local.late", #{ limit: 2 }, |event| {});
+        "#;
+        let (reactor, _) = load(script, false, Limits::default());
+        let mut reactor = reactor.unwrap();
+        // What the clock says: when the event arrives, then before each of the handlers.
+        let told = RefCell::new(VecDeque::from([
+            0, 0, 61_000, 61_000, 61_000, 61_000, 61_000,
+        ]));
+        reactor.clock = Box::new(move || told.borrow_mut().pop_front().unwrap_or(61_000));
+        let late = |firings: Vec<Firing>| -> Vec<Verdict> {
+            let late = firings.iter().filter(|f| f.handler == "local.late");
+            late.map(|f| f.verdict).collect()
+        };
+        assert_eq!(late(reactor.dispatch(open(80), 0)), [Verdict::Run; 2]);
+        assert_eq!(
+            late(reactor.dispatch(open(81), 62_000)),
+            [Verdict::RateLimited; 2]
+        );
+        assert_eq!(late(reactor.dispatch(open(82), 121_000)), [Verdict::Run; 2]);
     }
 
     #[test]

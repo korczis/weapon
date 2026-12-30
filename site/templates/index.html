@@ -11,6 +11,7 @@
       <a href="#tools" class="btn min-h-12 px-6">{{ d.hero.secondary }}</a>
     </div>
     <p class="mt-7 border-s-2 border-brand ps-4">{{ d.hero.note }}</p>
+    <p class="mt-3">{{<More url={d.tests_url} about="" label={d.tests.title} />}}</p>
   </div>
 </section>
 
@@ -48,16 +49,16 @@
 <section id="surfaces" class="mt-20 scroll-mt-24">
   {{<Heading s={d.surfaces} />}}
   <div class="panel mt-8">
-    <ul class="flex flex-wrap border-b border-default font-medium" data-tabs-toggle="#surface-panels" data-tabs-active-classes="bg-brand-soft text-fg-brand-strong" data-tabs-inactive-classes="text-body hover:text-heading" role="tablist" aria-label="{{ d.surfaces.eyebrow }}">
+    <ul class="flex flex-wrap border-b border-default font-medium noscript:hidden" data-tabs-toggle="#surface-panels" data-tabs-active-classes="bg-brand-soft text-fg-brand-strong" data-tabs-inactive-classes="text-body hover:text-heading" role="tablist" aria-label="{{ d.surfaces.eyebrow }}">
       {% for t in d.surfaces.tabs %}<li role="presentation"><button type="button" id="tab-{{ t.id }}" data-tabs-target="#panel-{{ t.id }}" role="tab" aria-controls="panel-{{ t.id }}" aria-selected="{% if loop.first %}true{% else %}false{% endif %}" class="inline-flex min-h-12 items-center px-4">{{ t.label }}</button></li>{% endfor %}
     </ul>
-    <div id="surface-panels" class="p-4 md:p-6">{% for t in d.surfaces.tabs %}<div id="panel-{{ t.id }}" role="tabpanel" aria-labelledby="tab-{{ t.id }}"{% if not loop.first %} class="hidden"{% endif %}><p class="mb-3 max-w-3xl">{{ t.text | markdown(inline=true) | safe }}</p>{{<Code id={"code-" ~ t.id} code={t.code} ui={d.ui} />}}<p class="mt-2">{{<More url={t.url} about={t.label} label={d.topics.more} />}}</p></div>{% endfor %}</div>
+    <div id="surface-panels" class="p-4 md:p-6">{% for t in d.surfaces.tabs %}<div id="panel-{{ t.id }}" role="tabpanel" aria-labelledby="tab-{{ t.id }}"{% if not loop.first %} class="hidden noscript:mt-10 noscript:block"{% endif %}><h3 class="mb-2 hidden text-lg font-semibold text-heading noscript:block">{{ t.label }}</h3><p class="mb-3 max-w-3xl">{{ t.text | markdown(inline=true) | safe }}</p>{{<Code b={t.block} d={d} />}}<p class="mt-2">{{<More url={t.url} about={t.label} label={d.topics.more} />}}</p></div>{% endfor %}</div>
   </div>
 </section>
 
 <section id="gate" class="mt-20 scroll-mt-24">
   {{<Heading s={d.gate} />}}
-  <div class="mt-8">{{<Gate g={d.gate} />}}</div>
+  <div class="mt-8">{{<Gate g={d.gate} d={d} />}}</div>
   <p class="prose-links mt-4 max-w-3xl">{{ d.gate.proof | markdown(inline=true) | safe }}</p>
   {% for m in d.gate.more %}<p class="mt-2">{{<More url={m.url} about="" label={m.title} />}}</p>{% endfor %}
 </section>
@@ -70,6 +71,7 @@
 <section id="papers" class="mt-20 scroll-mt-24">
   {{<Heading s={d.papers} />}}
   <div class="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">{% for g in d.papers.groups %}<div><h3 class="display text-xl">{{ g.title }}</h3><ul class="mt-2 border-t border-default">{% for c in g.tiles %}{% for p in d.topics_list %}{% if p.url == c.url %}<li class="border-b border-default"><a href="{{ p.url }}" class="pickable flex min-h-11 items-center justify-between gap-4 px-2 py-2" data-paper><span>{{ p.title }}</span>{% if p.lab %}<span class="mark shrink-0">{{ d.topics.lab }}</span>{% endif %}</a></li>{% endif %}{% endfor %}{% endfor %}</ul></div>{% endfor %}</div>
+  <p class="mt-6">{{<More url={d.tests_url} about="" label={d.tests.title} />}}</p>
 </section>
 
 <section id="faq" class="mt-20 scroll-mt-24">
@@ -82,7 +84,7 @@
 
 <section id="start" class="mt-20 scroll-mt-24">
   {{<Heading s={d.start} />}}
-  <div class="mt-8">{{<Code id="start-code" code={d.start.code} ui={d.ui} />}}</div>
+  <div class="mt-8">{{<Code b={d.start.block} d={d} />}}</div>
   <div class="mt-5 flex flex-col gap-3 sm:flex-row"><a href="{{ d.repo }}" class="btn btn-main min-h-12 px-5">{{ d.start.primary }}</a>{% for m in d.start.more %}<a href="{{ m.url }}" class="btn min-h-12 px-5">{{ m.title }}</a>{% endfor %}</div>
 </section>
 {% endblock main %}

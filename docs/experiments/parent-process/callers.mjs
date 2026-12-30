@@ -14,11 +14,8 @@ const weapon = resolve(process.argv[2]);
 const STARTS = 20;
 /** The names in demo/detect/weapon-lotl.bt. */
 const LISTED = ['weapon', 'node', 'python3', 'sh'];
-/** Published: the parent and whether it had a terminal, in the order of the conditions below. */
-const PUBLISHED = [
-  'zsh yes', 'bash yes', 'zsh no', 'make yes', 'make no', 'sh yes', 'sh no', 'node yes', 'sh yes', 'node no',
-  'weapon yes', 'weapon yes', 'weapon no', 'weapon no', 'weapon no',
-];
+/** Its table holds the parent and whether it had a terminal, in the order of the conditions below. */
+const PUBLISHED = JSON.parse(readFileSync(new URL('published.json', import.meta.url), 'utf8'));
 const dir = mkdtempSync(join(tmpdir(), 'parent-process-'));
 const out = join(dir, 'starts.txt');
 const file = (name, text) => writeFileSync(join(dir, name), text);
@@ -108,7 +105,13 @@ try {
     });
   }
   console.table(table);
-  deepStrictEqual(table.map((r) => `${r.parent} ${r.terminal}`), PUBLISHED);
+  const viaWeapon = table.filter((r) => r.parent === 'weapon');
+  const others = table.filter((r) => r.parent !== 'weapon');
+  const alerts = (rule) => ({ weapon: viaWeapon.filter((r) => r[rule] === 'alert').length,
+    ordinary: others.filter((r) => r[rule] === 'alert').length });
+  deepStrictEqual({ starts: STARTS, conditions: table.length, through_weapon: viaWeapon.length, ordinary: others.length,
+    listed: alerts('listed name'), no_terminal: alerts('no terminal'), both: alerts('both'),
+    table: table.map((r) => `${r.parent} ${r.terminal}`) }, PUBLISHED);
   console.log(spawnSync('just', ['--version'], { encoding: 'utf8' }).stdout.trim());
 } finally {
   server?.kill();

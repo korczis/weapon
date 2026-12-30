@@ -56,12 +56,17 @@
   --color-line-peer: #52525b;
   --color-line-kind: #6b7280;
   --color-line-plain: #71717a;
+  /* The edge of a kind that is optional; one that is not named here is solid. */
+  --line-surface: dashed;
+  --line-peer: dashed;
   --color-tok-keyword: #cc0a1e;
   --color-tok-string: #3f3f46;
   --color-tok-number: #990713;
   --color-tok-call: #09090b;
   --color-tok-comment: #52525b;
 }
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 .dark {
   --color-neutral-primary-soft: #09090b;
@@ -117,6 +122,9 @@
   --color-tok-call: #fafafa;
   --color-tok-comment: #8c8c94;
 }
+
+/* A target as tall as a finger is as wide as one, however short its word. */
+.min-h-11 { min-width: 2.75rem; }
 
 /* The parts every page is made of. A page writes no look of its own. */
 @utility panel { border: 1px solid var(--color-default); border-radius: var(--radius-base); background: var(--color-neutral-primary); }

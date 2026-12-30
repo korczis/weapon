@@ -56,16 +56,17 @@
     { "in": { "limit": 1, "window": 0, "every": 1, "count": 3 }, "out": [true, true, true] }
   ],
   "reactions": [
+    {"in":{"pattern":"a.e","once":"","limit":61,"events":"a.e {\"n\":0}\na.e {\"n\":1}\na.e {\"n\":2}\na.e {\"n\":3}\na.e {\"n\":4}\na.e {\"n\":5}\na.e {\"n\":6}\na.e {\"n\":7}\na.e {\"n\":8}\na.e {\"n\":9}\na.e {\"n\":10}\na.e {\"n\":11}\na.e {\"n\":12}\na.e {\"n\":13}\na.e {\"n\":14}\na.e {\"n\":15}\na.e {\"n\":16}\na.e {\"n\":17}\na.e {\"n\":18}\na.e {\"n\":19}\na.e {\"n\":20}\na.e {\"n\":21}\na.e {\"n\":22}\na.e {\"n\":23}\na.e {\"n\":24}\na.e {\"n\":25}\na.e {\"n\":26}\na.e {\"n\":27}\na.e {\"n\":28}\na.e {\"n\":29}\na.e {\"n\":30}\na.e {\"n\":31}\na.e {\"n\":32}\na.e {\"n\":33}\na.e {\"n\":34}\na.e {\"n\":35}\na.e {\"n\":36}\na.e {\"n\":37}\na.e {\"n\":38}\na.e {\"n\":39}\na.e {\"n\":40}\na.e {\"n\":41}\na.e {\"n\":42}\na.e {\"n\":43}\na.e {\"n\":44}\na.e {\"n\":45}\na.e {\"n\":46}\na.e {\"n\":47}\na.e {\"n\":48}\na.e {\"n\":49}\na.e {\"n\":50}\na.e {\"n\":51}\na.e {\"n\":52}\na.e {\"n\":53}\na.e {\"n\":54}\na.e {\"n\":55}\na.e {\"n\":56}\na.e {\"n\":57}\na.e {\"n\":58}\na.e {\"n\":59}\na.e {\"n\":60}"},"out":["run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","run","rate_limited"]},
     { "in": { "pattern": "masscan.record", "once": "ip, port", "limit": 5, "events": "masscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":1}\nmasscan.record {\"ip\":\"a\",\"port\":2}\nmasscan.state {}" }, "out": ["run", "duplicate", "run", "ignored"] },
     { "in": { "pattern": "masscan.*", "once": "", "limit": 2, "events": "masscan.record {\"ip\":\"a\"}\nmasscan.state\nmasscan.log {}" }, "out": ["run", "run", "rate_limited"] },
     { "in": { "pattern": "masscan.record", "once": "ip", "limit": 1, "events": "masscan.record {\"port\":1}\nmasscan.record {\"port\":2}\nmasscan.record {\"ip\":\"b\"}" }, "out": ["run", "duplicate", "rate_limited"] }
   ],
   "audit": [
-    { "in": "invoke", "out": ["invoke"] },
-    { "in": "unknown", "out": ["invoke"] },
-    { "in": "script", "out": ["rhai.invoke"] },
-    { "in": "exec_ok", "out": ["exec"] },
-    { "in": "exec_bad", "out": ["refused"] },
+    { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }]] },
+    { "in": "unknown", "out": [["invoke", { "args": [], "id": "no-such-id" }]] },
+    { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }]] },
+    { "in": "exec_ok", "out": [["exec", { "command": "uname" }]] },
+    { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },
     { "in": "list", "out": [] }
   ],
   "detect": ["weapon", "node", "python3", "sh"],

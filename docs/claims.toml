@@ -1,0 +1,161 @@
+# Sentences that state a number the repository knows. `crates/weapon/tests/claims.rs` fills each
+# `{fact}` in and looks for the sentence in the file, so a number that changes makes its text wrong
+# where a test sees it. A file of the site states each claim in both languages. `{fact:w}` is the
+# number in words.
+#
+# Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
+# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
+# constants of findings.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# tools.
+
+[[claim]]
+file = "docs/reactions.md"
+says = [
+  "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
+  "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+]
+
+[[claim]]
+file = "site/i18n/topics/bounded-automation.toml"
+en = [
+  "deeper than the bound, {limits/depth} by default, are refused",
+  "at the permitted {limits/calls} events per firing, depth {limits/depth} alone would allow {limits/burst} firings",
+  "once the count reaches its limit, {limits/per_minute} by default",
+  "It may make {limits/calls} tool calls, emit {limits/calls} events, take a million script steps and run for {limits/seconds} seconds",
+]
+cs = [
+  "hlubší než mez, ve výchozím stavu {limits/depth}, se odmítnou",
+  "při povolených {limits/calls} událostech na spuštění by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
+  "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
+  "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
+]
+
+[[claim]]
+file = "docs/federation.md"
+says = [
+  "at most {findings/MOST_PORTS} of each",
+  "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
+  "may take {findings/minutes:w} minutes",
+]
+
+[[claim]]
+file = "site/i18n/topics/proofs-and-measurements.toml"
+en = ["{bench/count:w} operations are measured"]
+cs = ["Měří se {bench/count:w} operací"]
+
+[[claim]]
+file = "site/i18n/use-cases/prove-scope-containment.toml"
+en = [
+  "We checked the {lean/scope:w} relevant theorems with Lean",
+  "All {lean/scope:w} theorems of [tab:proofs] were accepted",
+  "{lean/scope_no_axiom:w} use no axiom at all",
+  "{lean/version}, the version the repository pins",
+  "on {scope-gate/decisions} small cases without a disagreement, and planted {scope-gate/faults} faults",
+  "= {scope-gate/requests} requests",
+  "For each of the {scope-gate/granted} that were granted",
+  "which gives {scope-gate/plans} comparisons",
+  "unit tests of the two modules detected {scope-gate/unit}.",
+  "so {scope-gate/unit} of {scope-gate/faults} is a description",
+  "| Total | {scope-gate/faults} | {scope-gate/unit} | {scope-gate/exhaustive} | {scope-gate/both_missed} |",
+]
+cs = [
+  "{lean/scope:w} příslušných vět jsme ověřili v Leanu",
+  "Všech {lean/scope:w} vět z [tab:proofs] prošlo",
+  "{lean/scope_no_axiom:w} z nich nepoužívá vůbec žádný axiom",
+  "{lean/version}, tedy ve verzi, kterou předepisuje repozitář",
+  "na {scope-gate/decisions} malých případech bez jediné neshody a zanesli jsme do něj {scope-gate/faults} chyb",
+  "= {scope-gate/requests} žádostí",
+  "Pro každou z {scope-gate/granted} povolených",
+  "celkem {scope-gate/plans} porovnání",
+  "testy obou modulů jich odhalily {scope-gate/unit}.",
+  "takže {scope-gate/unit} z {scope-gate/faults} popisuje",
+  "| Celkem | {scope-gate/faults} | {scope-gate/unit} | {scope-gate/exhaustive} | {scope-gate/both_missed} |",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/inventory-host-reachability.toml"
+en = [
+  "a constructed host with {host-inventory/present} known entry points",
+  "weapon reported {host-inventory/weapon} entries, again all real",
+  "recovered one of them and gave {host-inventory/depth6}.",
+  "It returned {host-inventory/second} names.",
+  "the second {host-inventory/both}.",
+  "The union has {host-inventory/union} entries",
+  "= {host-inventory/estimate}, with a standard error of about {host-inventory/error}.",
+]
+cs = [
+  "na sestaveném stroji s {host-inventory/present} známými vstupními body",
+  "weapon uvedl {host-inventory/weapon} položek, opět samé skutečné",
+  "vrátilo jednu z nich a dalo {host-inventory/depth6}.",
+  "Vrátil {host-inventory/second} názvů.",
+  "Sjednocení má v obou případech {host-inventory/union} položek",
+  "= {host-inventory/estimate} se směrodatnou chybou přibližně {host-inventory/error}.",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/repeatable-recon-pipeline.toml"
+en = ["| Noticed | {pipeline-drift/noticed/0} of {pipeline-drift/count} | {pipeline-drift/noticed/1} of {pipeline-drift/count} | {pipeline-drift/noticed/2} of {pipeline-drift/count} | {pipeline-drift/noticed/3} of {pipeline-drift/count} |"]
+cs = ["| Zachyceno | {pipeline-drift/noticed/0} z {pipeline-drift/count} | {pipeline-drift/noticed/1} z {pipeline-drift/count} | {pipeline-drift/noticed/2} z {pipeline-drift/count} | {pipeline-drift/noticed/3} z {pipeline-drift/count} |"]
+
+[[claim]]
+file = "site/i18n/use-cases/reproduce-a-finding.toml"
+en = [
+  "{reproduce-finding/lines_differ} of {reproduce-finding/lines} do.",
+  "| Catalog | {reproduce-finding/distinct/catalog/0} | {reproduce-finding/distinct/catalog/1} |",
+  "| Audit log | {reproduce-finding/distinct/log/0} | {reproduce-finding/distinct/log/1} |",
+]
+cs = [
+  "je to {reproduce-finding/lines_differ} řádků ze {reproduce-finding/lines}.",
+  "| Katalog | {reproduce-finding/distinct/catalog/0} | {reproduce-finding/distinct/catalog/1} |",
+  "| Auditní log | {reproduce-finding/distinct/log/0} | {reproduce-finding/distinct/log/1} |",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/invocation-timeline.toml"
+en = [
+  "drove {invocation-log/requests:w} requests through the MCP server",
+  "We sent {invocation-log/calls} calls of a harmless recipe",
+  "this concerned {invocation-log/before_the_fix/3/shared} of {invocation-log/before_the_fix/3/calls} records",
+  "we took the {invocation-log/leave_a_line:w} records of the first experiment",
+]
+cs = [
+  "poslali přes server MCP {invocation-log/requests:w} požadavků",
+  "jsme poslali {invocation-log/calls} volání neškodného receptu",
+  "týkalo {invocation-log/before_the_fix/3/shared} z {invocation-log/before_the_fix/3/calls} záznamů",
+  "vzali jsme {invocation-log/leave_a_line:w} záznamů z prvního pokusu",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/purple-flip.toml"
+en = [
+  "We ran {parent-process/conditions:w} conditions, {parent-process/starts:w} starts each",
+  "{parent-process/listed/ordinary:w} of {parent-process/ordinary:w} ordinary conditions",
+  "The absence of a terminal reported {parent-process/no_terminal/ordinary:w} of {parent-process/ordinary:w}",
+  "Both together reported {parent-process/both/ordinary:w} of {parent-process/ordinary:w}",
+]
+cs = [
+  "vyzkoušeli {parent-process/conditions:w} podmínek",
+  "tedy {parent-process/listed/ordinary:w} z deseti běžných podmínek",
+  "terminál jich ohlásil {parent-process/no_terminal/ordinary:w} z deseti",
+  "Obojí dohromady {parent-process/both/ordinary:w} z deseti",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/quiet-preassessment.toml"
+en = [
+  "each of the {quiet-reading/discover/entries} entries",
+  "`discover` printed {quiet-reading/discover/records} records",
+  "| Changed access times | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "Footprint of weapon on a tree of {quiet-reading/discover/entries} entries, {quiet-reading/planted library/entries} with the library",
+]
+cs = [
+  "u každé z {quiet-reading/discover/entries} položek",
+  "`discover` vypsal {quiet-reading/discover/records} záznamů",
+  "| Změněné časy přístupu | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "Stopa weaponu na stromu o {quiet-reading/discover/entries} položkách, s knihovnou a její složkou {quiet-reading/planted library/entries}",
+]
+
+[[claim]]
+file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
+en = ["A map of the {mcp/tools} tools weapon advertises"]
+cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]

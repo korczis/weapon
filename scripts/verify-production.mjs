@@ -5,17 +5,18 @@
 // suite of the build (tests/site-suite.mjs) runs on the live address, as a reader reaches it.
 //
 // Env:
-//   BASE_URL     the live base (default https://korczis.github.io/weapon/)
-//   GITHUB_SHA   the commit production must serve; unset, the check judges what is served
+//   BASE_URL     the live base (default: the address of site/config.toml)
+//   SERVED       the commit production must serve; unset, the check judges what is served
 //   SHOTS        a directory for the screenshots
 //   WAIT_SECONDS how long to wait for that commit (default 1800: Pages can take over 15 min)
 
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { LANGS, launch, suite } from '../tests/site-suite.mjs';
+import { SITE } from './gates/address.mjs';
 
-const BASE = (process.env.BASE_URL || 'https://korczis.github.io/weapon/').replace(/\/?$/, '/');
-const SHA = process.env.GITHUB_SHA || '';
+const BASE = (process.env.BASE_URL || SITE).replace(/\/?$/, '/');
+const SHA = process.env.SERVED || '';
 const SHOTS = process.env.SHOTS || '';
 const WAIT_SECONDS = Number(process.env.WAIT_SECONDS || 1800);
 
@@ -48,6 +49,8 @@ async function waitForCommit() {
 try {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   if (SHA) await waitForCommit();
+  const build = await (await fetch(`${BASE}data/build.json?nocache=${Date.now()}`, { cache: 'no-store' })).json();
+  if (!build.results) throw new Error('production was published without the results of its tests');
   const browser = await launch(chromium);
   try {
     await suite(browser, { base: BASE, shots: SHOTS });

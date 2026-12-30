@@ -14,8 +14,7 @@ order: 100
 
 # Architecture decisions
 
-The decisions of this repository are in `docs/adr/`. Majordomus does not check them there. Number 0002
-is taken by a decision on a branch that is not merged yet.
+The decisions of this repository are in `docs/adr/`. Majordomus does not check them there.
 
 Accepted, durable decisions about how this repository is built, one file each, with the
 context, the decision, the alternatives rejected and the consequences. Nothing here is

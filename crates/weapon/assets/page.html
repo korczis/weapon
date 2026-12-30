@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title} · weapon</title>
+  <meta name="description" content="{about}">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/editor/editor.css">
+</head>
+<body class="bg-neutral-primary-soft text-base text-body antialiased">
+  <header class="border-b border-default bg-neutral-primary">
+    <div class="mx-auto flex max-w-screen-xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+      <span class="display text-xl">weapon</span>
+      <nav class="flex flex-wrap gap-1" aria-label="{pages}">{links}</nav>
+      <a class="ml-auto inline-flex min-h-11 items-center font-medium text-fg-brand hover:underline" href="{path}?lang={other}" lang="{other}" data-lang>{other_lang}</a>
+    </div>
+  </header>
+  <main class="mx-auto max-w-screen-xl px-4 py-6">
+    <h1 class="display text-2xl md:text-3xl">{title}</h1>
+    <p class="mb-4 max-w-3xl">{about}</p>
+    <div {mount}></div>
+  </main>
+  <script type="application/json" data-page-data>{data}</script>
+  <script defer src="/editor/shared.js"></script>
+  <script defer src="/editor/live.js"></script>
+  <script defer src="/editor/{script}"></script>
+</body>
+</html>

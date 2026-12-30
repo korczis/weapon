@@ -7,6 +7,10 @@
 # (majordomus). A missing one is an error, never a skip. nmap has to be
 # installed; it is asked for this machine only (crates/weapon/tests/arsenal.rs), or for a network inside it
 # (scripts/lab.sh), and nothing leaves it.
+#
+# Last, the console of `weapon serve` runs in a browser against the real masscan and algoglyph, and the
+# record that its other tests answer with (tests/scanner.json) is compared with the real scanner, and so
+# is the recording that the site plays (site/scan-recording.json).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -83,3 +87,10 @@ if [ "$(uname)" = Linux ]; then
         | jq -r 'select(.target.name == "flow" and .executable != null) | .executable')"
     sudo -E env "PATH=$PATH" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
 fi
+cargo test --locked -p weapon --test examples -- --ignored "$@"
+
+bash scripts/site-deps.sh --browser
+cargo build --locked -p weapon
+node tests/scanner-record.mjs --check
+node tests/console-record.mjs --check
+node tests/console.neighbours.mjs

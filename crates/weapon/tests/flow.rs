@@ -1821,14 +1821,26 @@ fn the_real_masscan_and_the_real_nmap_are_one_flow() {
         .collect();
     let wanted = [7, 8].map(|n| (json!(ip(n)).to_string(), u64::from(OPEN)));
     assert_eq!(open, wanted.into());
-    // The excluded host is open as well, and nmap made no connection to it. A probe of masscan is no
-    // connection, so it would not show here.
+    // The excluded host is open as well. Neither a connection nor a single packet came to it.
     drop(hosts);
     let heard: Vec<String> = said.map_while(Result::ok).collect();
     assert!(
         !heard.is_empty() && !heard.iter().any(|line| line.contains(&ip(9))),
         "{heard:?}"
     );
+    let mut counted = Command::new("ip");
+    counted.args(["netns", "exec", &lab, "iptables", "-nvxL", "INPUT"]);
+    let counted = String::from_utf8(counted.output().unwrap().stdout).unwrap();
+    let packets = |host: String| {
+        let line = counted.lines().find(|line| line.contains(&host)).unwrap();
+        line.split_whitespace()
+            .next()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+    };
+    assert!(packets(ip(7)) > 0 && packets(ip(8)) > 0, "{counted}");
+    assert_eq!(packets(ip(9)), 0, "{counted}");
 }
 
 #[test]

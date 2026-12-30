@@ -1130,7 +1130,9 @@ impl Flow<'_> {
             open.behind |= news;
             if page.finished {
                 // A scanner can tell the last event before it calls the job over.
-                let end = jobs::end(&mut self.hub, cfg, &scanner, &id)?;
+                // The records are counted here, so what the events left out does not matter.
+                let heard = jobs::Heard::after(open.cursor);
+                let end = jobs::end(&mut self.hub, cfg, &scanner, &id, &heard)?;
                 let (_, list) = cfg.job_list(&scanner)?;
                 open.over = Some(end).filter(|end| !list.open.contains(&end.state));
             }
@@ -1292,6 +1294,8 @@ impl Flow<'_> {
             state: String::new(),
             records: Value::Null,
             partial: Value::Null,
+            missed: 0,
+            lost: false,
         });
         let done = self.asked.cfg.job_records(&part.scanner);
         let done = done.is_ok_and(|(_, at)| at.done == end.state);

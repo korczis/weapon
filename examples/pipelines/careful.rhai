@@ -2,12 +2,13 @@
 fn attempt(id) {
     try {
         invoke(id);
-        "ran"
+        return "ran";
     } catch (why) {
-        `refused: ${why}`
+        return `refused: ${why}`;
     }
 }
 
 let outcome = attempt("no-such-capability");
 log(`careful: ${outcome}`);
+print(outcome);
 outcome

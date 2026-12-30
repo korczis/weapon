@@ -39,6 +39,8 @@ programs whose ports and rate nobody bounded.
 - That a new active program holds its limits, and that no file or variable adds to them, is tried on the
   loopback address before it is added, and `docs/arsenal.md` says with which version.
 
+The features this rule binds: [Arsenal](../../features/arsenal.md).
+
 # Failure behaviour
 
 `cargo test -p weapon-arsenal -p weapon-flow -p weapon` fails when an active entry lacks a limit, when a
@@ -50,4 +52,16 @@ wire or looks for a program that starts its own session. No test finds out wheth
 
 ```sh
 cargo test -p weapon-arsenal -p weapon-flow -p weapon
+```
+
+```json
+{
+  "gates": ["coverage"],
+  "tests": [
+    "crates/weapon-arsenal/src/catalog.rs::an_active_program_is_handed_every_limit",
+    "crates/weapon-arsenal/src/gate.rs::every_refusal_says_why_and_is_logged",
+    "crates/weapon-arsenal/src/surroundings.rs::little_passes",
+    "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program"
+  ]
+}
 ```

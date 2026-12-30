@@ -150,15 +150,29 @@ fn score(p_at: u64, n_at: u64, window_s: u64, model_match: bool) -> u8 {
         (VENDOR_TIME_CAP as u64) / 2
     };
     let gap = p_at.abs_diff(n_at);
-    // Penalty grows with the gap, reaching the whole base at gap == window.
-    let penalty = gap.saturating_mul(base) / window_s.max(1);
-    base.saturating_sub(penalty) as u8
+    // Penalty grows with the gap, reaching the whole base at gap == window. The product of the largest
+    // gap and the base needs more than 64 bits.
+    let penalty = u128::from(gap) * u128::from(base) / u128::from(window_s.max(1));
+    u128::from(base).saturating_sub(penalty) as u8
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::observation::{Provenance, TimeSpan};
+
+    /// lean/Check.lean puts the same cases to the model, so the cap is one number on both sides.
+    #[test]
+    fn the_score_is_the_one_of_its_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["score"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap();
+            let model = case["in"]["model"].as_bool().unwrap();
+            let told = score(1_000, 1_000 + of("gap"), of("window"), model);
+            assert_eq!(case["out"], told, "{case}");
+        }
+    }
 
     fn prov(cap: &str, simulated: bool) -> Provenance {
         Provenance {

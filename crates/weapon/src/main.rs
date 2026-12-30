@@ -2,12 +2,12 @@
 
 mod app;
 mod door;
-mod editor;
 mod follow;
 mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod pages;
 mod token;
 
 use std::cell::RefCell;
@@ -21,11 +21,13 @@ use clap::{Parser, Subcommand};
 use serde_json::json;
 use weapon_arsenal::{catalog, Asked, Mode};
 use weapon_core::audit::Audit;
+use weapon_core::capability::CapabilityKind;
 use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
+use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
@@ -70,7 +72,19 @@ enum Command {
         /// Filter by substring over id/name/description.
         #[arg(long)]
         query: Option<String>,
+        /// Only one kind, such as just_recipe or script.
+        #[arg(long, value_parser = CapabilityKind::parse)]
+        kind: Option<CapabilityKind>,
+        /// Only what carries this tag.
+        #[arg(long)]
+        tag: Option<String>,
     },
+    /// Describe one capability as JSON.
+    Describe { id: String },
+    /// The active modes and, in introspect mode, how many capabilities of each kind there are.
+    Summary,
+    /// The functions weapon gives to a Rhai script, as JSON.
+    Functions,
     /// Invoke a capability by id.
     Invoke {
         id: String,
@@ -278,9 +292,10 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
-fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Result<()> {
+fn follow(cfg: &Config, remote: &str, job: &str, after: u64) -> anyhow::Result<()> {
     let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), "cli");
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
+    let mut heard = jobs::Heard::after(after);
     let mut read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
     let mut tell = |events: Vec<Event>, _| {
         let mut out = std::io::stdout().lock();
@@ -288,13 +303,22 @@ fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Resu
             .iter()
             .all(|e| write!(out, "{}", weapon_flow::line(&json!(e).to_string())).is_ok())
     };
-    let told = jobs::follow_from(remote, job, &mut after, &mut read, &mut tell);
-    let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
-    let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
-    if whole {
-        eprint!("{}", weapon_flow::line(&json!(end).to_string()));
+    let told = jobs::follow_from(&mut heard, &mut read, &mut tell);
+    let told = told.and_then(|()| jobs::end(&mut hub, cfg, remote, job, &heard));
+    let after = heard.cursor;
+    let end = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    if heard.whole {
+        say_end(remote, job, &end);
     }
     Ok(())
+}
+
+/// How a job ended, on stderr, and where to read what its events did not tell.
+fn say_end(remote: &str, job: &str, end: &jobs::End) {
+    eprint!("{}", weapon_flow::line(&json!(end).to_string()));
+    if end.lost || end.missed > 0 {
+        eprintln!("events were lost; `weapon records {remote} {job}` has what the job found");
+    }
 }
 
 /// Print each firing as a line of JSON while the job runs, or while any job does.
@@ -322,12 +346,14 @@ fn react(
         return done.map_err(anyhow::Error::msg);
     };
     let mut read = |cursor| jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor);
-    jobs::follow(remote, job, &mut read, &mut |event| {
+    let heard = jobs::follow(&mut read, &mut |event| {
         for firing in reactor.dispatch(event, started.elapsed().as_millis() as u64) {
             say(&json!(firing).to_string());
         }
-    })
-    .map_err(anyhow::Error::msg)
+    });
+    let end = heard.and_then(|h| jobs::end(&mut *hub.borrow_mut(), cfg, remote, job, &h));
+    say_end(remote, job, &end.map_err(anyhow::Error::msg)?);
+    Ok(())
 }
 
 /// A script, or an error that names it.
@@ -408,8 +434,11 @@ async fn main() -> anyhow::Result<()> {
     add_locals(&mut cfg, &cli)?;
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
-        Command::Discover | Command::List { .. } => cfg.may_look().is_ok(),
-        Command::Openapi | Command::Rhai { check: true, .. } => true,
+        Command::Discover | Command::List { .. } | Command::Describe { .. } => {
+            cfg.may_look().is_ok()
+        }
+        Command::Openapi | Command::Summary | Command::Functions => true,
+        Command::Rhai { check: true, .. } => true,
         Command::Arsenal {
             what: Arsenal::Tools,
         } => true,
@@ -418,8 +447,13 @@ async fn main() -> anyhow::Result<()> {
     if !silent {
         cfg.log_stays().map_err(anyhow::Error::msg)?;
     }
-    if let Command::Discover | Command::List { .. } = &cli.command {
-        let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
+    let look = match &cli.command {
+        Command::Discover | Command::List { .. } => Some("list"),
+        Command::Describe { .. } => Some("describe"),
+        _ => None,
+    };
+    if let Some(asked) = look {
+        let why = |why: String| Audit::new(&cfg.audit_log).refuse(asked, "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
@@ -434,9 +468,13 @@ async fn main() -> anyhow::Result<()> {
     }
 
     match (cfg.has_root(), &cli.command) {
-        (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
-            anyhow::bail!(why)
-        }
+        (
+            Err(why),
+            Command::Discover
+            | Command::List { .. }
+            | Command::Describe { .. }
+            | Command::Invoke { .. },
+        ) => anyhow::bail!(why),
         (Err(why), Command::Rhai { check: false, .. } | Command::Serve | Command::Mcp) => {
             tracing::warn!("{why}")
         }
@@ -452,14 +490,24 @@ async fn main() -> anyhow::Result<()> {
             let doc = openapi::document(env!("CARGO_PKG_VERSION"));
             say(&serde_json::to_string_pretty(&doc)?);
         }
-        Command::List { query } => {
+        Command::Describe { id } => {
             let reg = Registry::discover(&cfg);
-            let filter = weapon_core::registry::Filter {
-                query,
-                ..Default::default()
-            };
+            let found = reg.get(&id);
+            let found = found.ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
+            println!("{}", serde_json::to_string_pretty(found)?);
+        }
+        Command::Summary => {
+            let told = app::AppState::new(cfg).summary().await;
+            println!("{}", serde_json::to_string_pretty(&told)?);
+        }
+        Command::Functions => {
+            println!("{}", serde_json::to_string_pretty(&rhai_engine::FUNCTIONS)?);
+        }
+        Command::List { query, kind, tag } => {
+            let reg = Registry::discover(&cfg);
+            let filter = weapon_core::registry::Filter { kind, tag, query };
             for c in reg.list(&filter) {
-                println!("{:<40}  {:<12}  {}", c.id, format!("{:?}", c.kind), c.name);
+                println!("{:<40}  {:<13}  {}", c.id, c.kind.word(), c.name);
             }
         }
         Command::Invoke { id, args } => {
@@ -472,6 +520,22 @@ async fn main() -> anyhow::Result<()> {
                 anyhow::bail!(audit.refuse("invoke", "cli", detail, why));
             }
             audit.write("invoke", "cli", detail)?;
+            if let Some(saved) = reg
+                .get(&id)
+                .filter(|c| c.kind == CapabilityKind::RhaiPipeline)
+            {
+                let (saved, reg) = (saved.clone(), Arc::new(reg));
+                let told = rhai_engine::run_saved(
+                    &cfg,
+                    reg,
+                    audit,
+                    &saved,
+                    &args,
+                    rhai_engine::By::new("cli"),
+                )?;
+                println!("{}", serde_json::to_string_pretty(&told)?);
+                return Ok(());
+            }
             let result = reg.invoke(&cfg.modes, &id, &args)?;
             say(&serde_json::to_string_pretty(&result)?);
             if !result.success() {
@@ -481,13 +545,26 @@ async fn main() -> anyhow::Result<()> {
         Command::Rhai { file, check } => {
             let script = script(&file)?;
             if check {
-                let fault = weapon_core::rhai_engine::check(&script);
+                let fault = rhai_engine::check(&script);
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));
             let audit = Audit::new(&cfg.audit_log);
-            let out = weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, "cli")?;
-            println!("{out}");
+            // What it prints goes to stderr while it runs, so that stdout holds the value alone.
+            let show = |event| {
+                if let rhai_engine::Event::Print { text } = event {
+                    eprintln!("{text}");
+                }
+            };
+            let by = rhai_engine::By {
+                shell: cfg.operators_shell(),
+                ..rhai_engine::By::new("cli")
+            };
+            let end = rhai_engine::run(&cfg, reg, audit, &script, by, show);
+            println!(
+                "{}",
+                end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
+            );
         }
         Command::Tools { remote } => operate(&cfg, "tools", json!({ "remote": remote }))?,
         Command::Call { remote, tool, json } => {

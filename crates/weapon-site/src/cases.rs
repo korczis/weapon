@@ -13,7 +13,8 @@ use serde_json::{json, Map, Value};
 use crate::model::{self, Words};
 use crate::paper;
 use crate::project::{s, REPO};
-use crate::topics::{cites, marks, Mark};
+use crate::suites::Evidence;
+use crate::topics::{cites, marks, tests_of, Mark};
 
 /// The states an entity may declare, strongest first. The label is localised in the template.
 const STATUS: [&str; 3] = ["shipped", "partial", "research"];
@@ -61,7 +62,7 @@ const SERVICE_KEYS: [&str; 11] = [
     "applications",
 ];
 /// The prose blocks a reader reads before the sections; the ones an entity lacks are skipped.
-const OPENING: [&str; 10] = [
+pub(crate) const OPENING: [&str; 10] = [
     "abstract",
     "question",
     "evidence",
@@ -74,7 +75,7 @@ const OPENING: [&str; 10] = [
     "basis",
 ];
 /// The prose blocks after the sections.
-const CLOSING: [&str; 2] = ["boundary", "outcome"];
+pub(crate) const CLOSING: [&str; 2] = ["boundary", "outcome"];
 
 /// Every use case, application and service by its id, and the works they may cite.
 #[derive(Debug)]
@@ -255,7 +256,7 @@ impl Cases {
             let known = match mark {
                 Mark::Cite => self.works.contains_key(value),
                 Mark::Topic => topics.contains(value),
-                Mark::Source => true,
+                Mark::Source | Mark::Test => true,
             };
             if !known {
                 out.push(format!("{id}: {value} is no known work or topic"));
@@ -309,6 +310,18 @@ impl Cases {
         all.flat_map(|w| cites(&prose(&w.by_lang[0]))).collect()
     }
 
+    /// Every test an entity says it rests on, with the entity.
+    pub fn tests(&self) -> Vec<(String, String)> {
+        let families = [&self.use_cases, &self.applications, &self.services];
+        let named = |(id, words): (&String, &Words)| {
+            let at = id.clone();
+            tests_of(&prose(&words.by_lang[0]))
+                .into_iter()
+                .map(move |t| (at.clone(), t))
+        };
+        families.into_iter().flatten().flat_map(named).collect()
+    }
+
     /// Everything that keeps a use case from being a paper, in either language.
     pub fn papers(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -327,6 +340,7 @@ impl Cases {
         &self,
         lang: usize,
         topics: &[String],
+        evidence: &Evidence,
         commit: &str,
         url: impl Fn(&str) -> String,
     ) -> Told {
@@ -338,6 +352,7 @@ impl Cases {
             "applications",
             &self.applications,
             topics,
+            evidence,
             commit,
             &url,
         );
@@ -349,6 +364,7 @@ impl Cases {
             "use-cases",
             &self.use_cases,
             topics,
+            evidence,
             commit,
             &url,
         );
@@ -360,6 +376,7 @@ impl Cases {
             "applications",
             &self.applications,
             topics,
+            evidence,
             commit,
             &url,
         );
@@ -392,6 +409,7 @@ impl Cases {
         peer_kind: &str,
         to: &BTreeMap<String, Words>,
         topics: &[String],
+        evidence: &Evidence,
         commit: &str,
         url: &dyn Fn(&str) -> String,
     ) -> Vec<Value> {
@@ -409,6 +427,7 @@ impl Cases {
                 let finish = |text: &str| -> Value {
                     let mut text = paper::referred(text, &floats)
                         .replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                    text = evidence.linked(&text, url);
                     for topic in topics {
                         let at = url(&format!("topics/{topic}/"));
                         text = text.replace(&format!("](topic:{topic})"), &format!("]({at})"));
@@ -426,6 +445,7 @@ impl Cases {
                     }
                 }
                 for section in entity["sections"].as_array_mut().into_iter().flatten() {
+                    section["rests"] = evidence.rests(&paper::section(section), url);
                     section["text"] = finish(s(section, "text"));
                     for (float, key) in [
                         ("figure", "caption"),
@@ -550,7 +570,13 @@ mod tests {
     #[test]
     fn a_whole_pair_resolves_links_numbers_and_cross_refs() {
         let cases = whole();
-        let told = cases.told(0, &["scoped-recon".into()], "abc", |p| format!("/w/{p}"));
+        let told = cases.told(
+            0,
+            &["scoped-recon".into()],
+            &Evidence::default(),
+            "abc",
+            |p| format!("/w/{p}"),
+        );
         let app = &told.applications;
         let one = &told.use_cases[0];
         assert_eq!(one["url"], "/w/use-cases/prove/");

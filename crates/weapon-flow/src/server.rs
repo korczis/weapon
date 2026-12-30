@@ -58,12 +58,9 @@ pub struct Keeping {
     pub config: String,
 }
 
-/// The hash of a configuration. Its tokens are left out: others see the hash in the list of
+/// The hash of a configuration. Its tokens are never written, so they are not in it: others see the hash in the list of
 /// processes, that of a short token could be reversed, and no run depends on one.
 pub fn fingerprint(cfg: &Config) -> String {
-    let mut cfg = cfg.clone();
-    cfg.exec_token.clear();
-    cfg.local_token.clear();
     hash(&json!(cfg))
 }
 

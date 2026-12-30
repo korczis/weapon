@@ -29,4 +29,6 @@ for link in lo hosts; do ip -n "$WEAPON_LAB" link set "$link" up; done
 # masscan sends everything to a router. This one forwards nothing.
 ip -n "$ours" route add default via 192.0.2.7
 ip netns exec "$WEAPON_LAB" sysctl -qw net.ipv4.ip_forward=0
+# What reaches each host is counted, so that a test sees a probe that made no connection.
+for host in 7 8 9; do ip netns exec "$WEAPON_LAB" iptables -A INPUT -d "192.0.2.$host" -j ACCEPT; done
 ip netns exec "$ours" "$@"

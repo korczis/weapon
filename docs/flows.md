@@ -47,8 +47,9 @@ share of the `rate`.
 - **What a step was not asked for is told.** A record of another address, of an excluded host or of a port
   outside the step's own may mean that its scanner sent there. Such records are counted as `outside`, the
   first one is written into the audit log as `flow.outside`, and none crosses a step or stands among the
-  records of the flow. An address or a port that cannot be read counts as one of them. The flow has failed. An address that nobody permitted ends it at once; for a
-  permitted one the job may end first.
+  records of the flow. An address or a port that cannot be read counts as one of them. The
+  flow has failed. An address that nobody permitted ends it at once; for a permitted one the job may end
+  first.
 
 [`Flow.lean`](../lean/Weapon/Flow.lean) proves the first point for every history of findings, and also that
 no host is taken twice, that none is forgotten once nothing waits, and that the shares fit into the rate.

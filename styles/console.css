@@ -1,0 +1,10 @@
+/* What the console needs beyond classes, on its own page and in the site's lab. */
+
+/* How far a scan is, in the look's own colours: a browser draws its bar green or blue. */
+progress { appearance: none; border: 0; background: var(--color-neutral-tertiary); }
+progress::-webkit-progress-bar { background: var(--color-neutral-tertiary); }
+progress::-webkit-progress-value { background: var(--color-brand); }
+progress::-moz-progress-bar { background: var(--color-brand); }
+
+/* A table that goes on past the edge is cut by a shade there. */
+[data-more]::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 0.75rem; pointer-events: none; background: linear-gradient(to left, var(--color-default-strong), transparent); }

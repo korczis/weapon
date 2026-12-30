@@ -25,17 +25,11 @@ rhai_dir = ".weapon/scripts"
 # Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is loaded unless this names
 # a folder, because loading a plugin runs its code. The path is absolute (`~` is expanded) and
 # lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
+# Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
 # What the client agreed to (engagement.example.toml). Empty: nothing is ever sent.
 engagement = ""
-
-[modes]
-# Off, callers see only the modes: no capability, no tool or job of a neighbour, no engagement.
-introspect = true    # list, describe and discover again
-orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
-exec = false         # arbitrary command execution — off by default
-elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
 
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
@@ -48,7 +42,22 @@ elevated = false     # invoke capabilities marked high danger, such as native pl
 
 # Web pages, besides this server's own /editor, that may open the /live socket and run
 # scripts. An origin is a whole host. WEAPON_LIVE_ORIGINS takes the same, separated by spaces.
+# Default: none.
 # live_origins = ["https://korczis.github.io"]
+
+[modes]
+# Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Its
+# tools, jobs, records and events, a comparison and a call of a tool that only reads are refused.
+introspect = true    # list, describe and discover again
+orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
+exec = false         # arbitrary command execution — off by default
+elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
+
+# When a script ends that does not end by itself, over every surface. These are the defaults. A
+# program or a call that the script waits for is not cut short: the script ends after it.
+[script]
+seconds = 3600           # the longest it runs, waiting included
+operations = 100000000   # the most steps it takes, as Rhai counts them
 
 # Federated MCP endpoints advertised alongside local capabilities.
 # Point this at a running Majordomus server (see `majordomus serve ensure`).
@@ -100,6 +109,7 @@ rate = "/rate"
 transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
+# steps = "/steps"              # for a scanner that hands the work to others, as a flow does
 
 [federation.scan.events]
 tool = "masscan_jobs_events"
@@ -163,9 +173,20 @@ service = "/service"
 banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
+# unanswered = ["filtered"]     # for a scanner that tells which ports gave no answer, as nmap does
+# ports = "/ports"              # and where a record lists several ports, as "1-21,23"
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500
+
+# A flow of its own: masscan looks for open ports, and nmap looks at each host as soon as it is found.
+# Every step is the name of a scanner in this file. docs/flows.md explains it, and federation/flow.toml
+# has the [federation.scan] that belongs here.
+# [[federation]]
+# name = "look-closer"
+# url = "local:flow"
+# allow = ["flow_scan_start", "flow_jobs_cancel"]
+# steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.
@@ -179,6 +200,7 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # It is a WebAssembly module that imports nothing, and only this very file is loaded.
 # [[library]]
 # name = "survey"
+# description = "Known devices"
 # path = "survey.wasm"
 # sha256 = "..."                # shasum -a 256 survey.wasm
 # entry = "wg_call"

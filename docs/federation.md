@@ -69,11 +69,13 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
   scanner that shows it in its list of jobs.
 - `[federation.scan.events]`: which tool tells a job's events, and where they stand in its answer. Its
   `kinds`, `state`, `reason`, `partial` and `progress` say what a page shows of an event; each may be
-  left out, and the page then leaves that part out.
+  left out, and the page then leaves that part out. A page that tells events has to move the cursor;
+  one that does not is an error, because the same events would be told again.
 - `[federation.scan.events.jobs]`: which tool lists the jobs, which states mean that one is
   open, and where a job tells its `label`. `weapon jobs` and `weapon stop` need it, and
   `weapon react` to follow every job; without it, `--job` names one. `weapon scan` needs it to find a
-  job whose answer was lost.
+  job whose answer was lost. `next` leads to the text that asks for the next page, or to null after
+  the last one. A list that says neither, or that names the same page twice, is an error.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
   address, port and banner. It also names the statuses that mean open and closed and, for a scanner that
   tells them, those of ports without an answer (`unanswered`, with `ports` for the place of their
@@ -90,14 +92,18 @@ for nmap in [`federation/nmap.toml`](../federation/nmap.toml), for a flow in
 A scan needs an engagement: copy [`engagement.example.toml`](../engagement.example.toml), write
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
 in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
-granted and until when, or why there is nothing. With `introspect` off, `tools`, `jobs`, `records` and
-`engagement` are refused.
+granted and until when, or why there is nothing. With `introspect` off, everything
+that shows a neighbour or the engagement is refused, on every surface: `tools`, `jobs`, `records`,
+`events`, `compare`, `engagement`, a follow, `weapon react`, and a `call` of a tool that only reads. A plan
+shows what a scan would do and not what the neighbour did, so it needs only `orchestrate`, like the scan.
 
 ```bash
 weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
 ```
 
-With `--plan` the scanner only says what it would do. Without it the scan runs, in this order:
+With `--plan` the scanner only says what it would do. To its ranges, ports and rate weapon adds
+`seconds`, the longest the scan may take, and `exclude`, the addresses that the engagement and the
+request leave out. Without it the scan runs, in this order:
 
 1. The action is judged against the engagement: addresses, ports, rate, duration, end.
 2. The scanner plans. The planned addresses, ports and rate are compared with the permit, and with
@@ -112,9 +118,64 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 5. The job, answered or found, is compared with the plan. A job of the list is read with `id` of
    `[federation.scan.events.jobs]` and with `job_plan` of the scanner. When a job differs, weapon asks
    the scanner to cancel it and reports what the scanner answered. It does not wait for the job to
-   end. More than one job with the key is an error that names them all.
+   end. More than one job with the key is an error that names them all: weapon asks the
+   scanner to cancel every one but the first, and says which goes on.
+
+The engagement's `rate` holds for one run. Two runs at the same time may send twice as much, and weapon
+does not add them up. Whether a scanner runs jobs side by side is its own setting.
 
 `"offline": true` in the action does everything except transmit.
+
+## The first scan, step by step
+
+Two programs take part and each has its own limit. masscan's server has the range its operator allows,
+and weapon has the engagement. A scan runs only where both agree.
+
+1. Install masscan with its server, `masscand`: its
+   [README](https://github.com/korczis/masscan#readme) says how. Start it in a terminal of its own, with
+   the network you may scan:
+
+   ```bash
+   masscand --api --mcp --allow 192.0.2.0/24 --max-rate 100
+   ```
+
+2. In your clone of weapon, whose folder `external/masscan` the example names, copy the two example files,
+   and write into them what was agreed:
+
+   ```bash
+   cp weapon.example.toml weapon.toml
+   cp engagement.example.toml engagement.toml
+   export WEAPON_CONFIG="$PWD/weapon.toml"
+   ```
+
+   In `engagement.toml`: the addresses, ports, rate, longest time and end. In `weapon.toml`:
+   `engagement = "engagement.toml"`, and at masscan
+   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without `allow` weapon only plans;
+   without an engagement it refuses the plan too.
+
+3. Ask first, then scan. The answer of the third command holds the job's `id`:
+
+   ```bash
+   weapon engagement
+   weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
+   weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
+   ```
+
+4. Follow the job to its end, and read what it found:
+
+   ```bash
+   weapon events masscan <job> --follow
+   weapon records masscan <job>
+   ```
+
+5. Later, when the first job is over, scan again and compare the two:
+
+   ```bash
+   weapon compare masscan <earlier job> <later job>
+   ```
+
+Sending needs masscan's own rights on your system; its README says which. `"offline": true` in the action
+tries all of it without sending a packet.
 
 ## Following a scan
 
@@ -139,19 +200,48 @@ Over the WebSocket `/live` a program sends the server's local token and gets the
 | --- | --- |
 | `event` {name, data} | one event; `masscan.missed` counts those the scanner no longer has |
 | `at` {cursor} | everything before this cursor was told; it comes after every page, also an empty one |
-| `followed` {job, cursor, state, records, partial, missed, stopped} | the end; `state` is asked from the job itself |
+| `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end; `state` is asked from the job itself, and `lost` is true when events are gone that `missed` does not count |
 | `error` {message, cursor} | the scanner was lost or answered something incomplete |
 | `refused` {message} | the follow never began |
 
 Exactly one of the last three ends an `id`. After a lost connection, drop the events that came after the
-last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice.
+last `at`, and follow again with `after` set to its cursor: no event is missing and none comes twice, as
+long as the scanner's log keeps its numbers. masscan numbers the events of a job anew when it is started
+again. The end then says `lost`: weapon was told fewer records than the job counts, or the log ends
+before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
+events --follow` says the same on stderr and names the command that reads the records.
+A living follow is never silent for long: `hello`, the first frame of the socket, names for each scanner in
+`scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead.
 `{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
-One socket follows 4 jobs at most, and the server 16. masscan keeps the last 10,000 events of a job in
+One socket follows 4 jobs at most, and the server 16. A scanner that does not answer a follow within 10
+seconds has failed, also when `timeout_seconds` is longer. The server keeps 64 sockets at most, and closes
+one that never showed the token when nothing was said on it for 10 minutes. masscan keeps the last 10,000 events of a job in
 memory only; after its restart `records` still has what was found. ADR
 [0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
 
 [`follow-scan.rhai`](../examples/pipelines/follow-scan.rhai) does the same as a script, in the editor or
-with `weapon rhai`.
+with `weapon rhai`. [`plan-scan.rhai`](../examples/pipelines/plan-scan.rhai) asks what a scan of the whole engagement
+would do, and [`compare-scans.rhai`](../examples/pipelines/compare-scans.rhai) compares the last two that ended.
+
+## In the browser
+
+`weapon serve` prints an address after `console:`. The page behind it does what this document describes,
+through the same operations and the same socket:
+
+- The configured scanners are offered by name. Where `allow` lacks the starting or the cancelling tool,
+  the page says which line is missing.
+- The engagement stands above the form. **Plan** asks the scanner what it would do; **Start** exists only
+  while the form still holds what was planned.
+- A running job is followed, and after a lost connection from the last `at`. A finished one is read with
+  `records`, and so is a job whose events the scanner no longer has. The end says whether the scan sent
+  nothing, found nothing, covered only a part or was stopped.
+- **Stop** asks first, because the job may be another client's. The job stays as running until it says
+  itself that it is over.
+- The scanner, the job, the two compared jobs and the view are in the address, the token is not.
+
+The page knows no scanner. Where the address, the port, the state or the progress stand in an event is
+told by `[federation.scan.records]` and `[federation.scan.events]`; a part the table does not name is
+left out.
 
 ## Comparing two scans
 
@@ -255,7 +345,7 @@ four pass the same checks.
 | Operation | Command line | HTTP | MCP | Rhai |
 | --- | --- | --- | --- | --- |
 | The tools a joined server publishes, what each does, and the hash of that contract | `weapon tools` | `POST /tools` | `weapon_tools` | `operate("tools", #{…})` |
-| Call a tool of a joined server; one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
+| Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused | `weapon call` | `POST /call` | `weapon_call` | `operate("call", #{…})` |
 | Run one scan inside the engagement of the configuration, or only plan it | `weapon scan` | `POST /scan` | `weapon_scan` | `operate("scan", #{…})` |
 | The jobs a scanner lists, in its order, and which of them are not over | `weapon jobs` | `POST /jobs` | `weapon_jobs` | `operate("jobs", #{…})` |
 | One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted | `weapon records` | `POST /records` | `weapon_records` | `operate("records", #{…})` |
@@ -274,8 +364,10 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 
 An agent or a program can therefore start a scan, but only inside the engagement that you wrote. No
 request can carry or widen one. Whoever has the local token of the HTTP server has that right,
-and a process of your user can read it. Keep the server on loopback. To take it away from everybody, leave `engagement` empty or the starting tool out of
-`allow`.
+and a process of your user can read it. Keep the server on loopback. To take it away from everybody, leave
+`engagement` empty: then neither this scan nor an active program of the [arsenal](arsenal.md) starts.
+Leaving the starting tool out of `allow` stops only the scan here, and nmap still runs if
+`modes.elevated` is on.
 
 ## Holding a server to its tools
 
@@ -298,5 +390,5 @@ IPv4 only.
 
 weapon passes the duration on and cannot check it, because the plan does not state it. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
-And the engagement binds the operation `scan` only: a script or a recipe of yours that runs a scanner by
-itself is not judged by it.
+And the engagement binds the operation `scan` and the active programs of the [arsenal](arsenal.md) only: a
+script or a recipe of yours that runs a scanner by itself is not judged by it.

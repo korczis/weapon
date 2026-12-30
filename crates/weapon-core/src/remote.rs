@@ -50,8 +50,9 @@ pub struct Tool {
 
 /// Whoever can answer a tool call: the real servers, or a stand-in in a test.
 pub trait Caller {
-    /// The tool's danger, or why it may not be called.
-    fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String>;
+    /// What the tool does and its danger, or why it may not be called. Neither follows from the
+    /// other: the operator raises the effect of a tool, and its danger stays the server's word.
+    fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String>;
     /// Call the tool. Implementations must refuse what [`Caller::check`] refuses.
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String>;
     /// Call a tool that weapon itself chose in order to read. [`Hub`] refuses one whose
@@ -192,10 +193,10 @@ impl Remote {
         self.tools.get(tool).ok_or_else(missing)
     }
 
-    /// The danger of a tool the ordinary path may call, or why it may not.
-    fn permitted(&self, tool: &str) -> Result<Danger, String> {
+    /// A tool the ordinary path may call, or why it may not.
+    fn permitted(&self, tool: &str) -> Result<&Tool, String> {
         match self.tool(tool)? {
-            t if t.permitted => Ok(t.danger),
+            t if t.permitted => Ok(t),
             t if t.effect == Effect::Emit => Err(format!(
                 "`{tool}` may reach the network; it runs only through the scope-gated path, `weapon scan`"
             )),
@@ -338,6 +339,8 @@ pub struct Hub {
     locals: Locals,
     open: BTreeMap<String, Remote>,
     orchestrate: bool,
+    /// Why a caller may not be shown a neighbour.
+    looks: Result<(), String>,
     audit: Audit,
     caller: String,
     /// The reference of the engagement whose permit is being used, for the audit log.
@@ -361,10 +364,11 @@ struct Looking<'a> {
 }
 
 impl Caller for Looking<'_> {
-    fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String> {
-        let danger = self.hub.check(remote, tool)?;
-        if self.hub.remote(remote)?.tool(tool)?.effect == Effect::Read {
-            return Ok(danger);
+    fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
+        // The scan is weapon's own, so it is looked for with introspect mode off as well.
+        let known = self.hub.judge(remote, tool, Ok(()))?;
+        if known.0 == Effect::Read {
+            return Ok(known);
         }
         let why = format!("`{tool}` does more than read");
         Err(self.hub.refuse(remote, tool, why))
@@ -399,6 +403,7 @@ impl Hub {
             locals: cfg.locals.clone(),
             open: BTreeMap::new(),
             orchestrate: cfg.modes.orchestrate,
+            looks: cfg.may_look(),
             audit,
             caller: caller.into(),
             engagement: None,
@@ -590,11 +595,18 @@ impl Hub {
                 names.join(", ")
             ));
         }
-        for (id, job) in &jobs {
+        // The scanner lists the newest first. Each run has the whole rate of the permit, so only the
+        // one that began first may go on.
+        let (first, mut goes_on) = (jobs.len() - 1, None);
+        for (n, (id, job)) in jobs.iter().enumerate() {
             let same = job.pointer(&tools.job_plan);
             let same = same.ok_or_else(|| "the job names no plan".to_string());
             let why = match same.and_then(|p| planned(p, &tools.answer)) {
-                Ok(p) if p.is(&plan) => continue,
+                Ok(p) if p.is(&plan) && n == first => {
+                    goes_on = Some(id);
+                    continue;
+                }
+                Ok(p) if p.is(&plan) => format!("the job {id} runs beside the first one"),
                 Ok(_) => "the job is not what was planned".into(),
                 Err(why) => why,
             };
@@ -606,6 +618,9 @@ impl Hub {
             self.audit
                 .record("remote.emit.differs", &self.caller, detail);
             faults.push(format!("{why}; {end}"));
+        }
+        if let Some(id) = goes_on.filter(|_| !faults.is_empty()) {
+            faults.push(format!("{id} goes on"));
         }
         match faults.is_empty() {
             true => Ok(jobs.remove(0).1),
@@ -718,6 +733,22 @@ impl Hub {
         said.map_err(|why| self.refuse(remote, tool, why))
     }
 
+    /// The effect and the danger of a tool that the ordinary path may call. `looks` says why a tool
+    /// that only reads may not be called: its answer shows the neighbour.
+    fn judge(
+        &mut self,
+        remote: &str,
+        tool: &str,
+        looks: Result<(), String>,
+    ) -> Result<(Effect, Danger), String> {
+        let known = self.open_for_calls(remote)?.permitted(tool);
+        let judged = known.map(|t| (t.effect, t.danger)).and_then(|t| match t.0 {
+            Effect::Read => looks.map(|()| t),
+            _ => Ok(t),
+        });
+        self.judged(remote, tool, judged)
+    }
+
     fn open_for_calls(&mut self, remote: &str) -> Result<&mut Remote, String> {
         if !self.orchestrate {
             return Err(self.refuse(remote, "", "orchestrate mode is disabled"));
@@ -727,9 +758,8 @@ impl Hub {
 }
 
 impl Caller for Hub {
-    fn check(&mut self, remote: &str, tool: &str) -> Result<Danger, String> {
-        let judged = self.open_for_calls(remote)?.permitted(tool);
-        self.judged(remote, tool, judged)
+    fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
+        self.judge(remote, tool, self.looks.clone())
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
@@ -933,6 +963,43 @@ pub(crate) mod tests {
         assert!(seen[3].contains(r#""arguments":{}"#));
         let audit = std::fs::read_to_string(audit).unwrap();
         assert!(audit.contains("remote.call") && !audit.contains("t-1"));
+    }
+
+    /// The operator's word that a tool changes something holds in a rehearsal as well.
+    #[test]
+    fn a_rehearsal_makes_no_call_that_the_operator_says_changes() {
+        for (raised, made) in [(None, 1), (Some(Effect::Change), 0)] {
+            let (locals, seen) = inside(listing(), vec![told(json!({}))]);
+            let (mut hub, _) = hub("local:here", &["plan"], "REHEARSAL");
+            hub.locals = locals;
+            hub.endpoints[0].effects = raised.map(|e| ("plan".into(), e)).into_iter().collect();
+            let (audit, limits) = (hub.audit.clone(), crate::reactor::Limits::default());
+            let hub = std::rc::Rc::new(std::cell::RefCell::new(hub));
+            let script = r#"on("m.x", |e| { tool("m", "plan", #{}); });"#;
+            let reactor = crate::reactor::Reactor::load(script, hub, limits, false, audit);
+            let event = crate::reactor::Event::new("m", "x", json!({}));
+            let firings = reactor.unwrap().dispatch(event, 0);
+            assert_eq!(firings[0].calls[0].made, made == 1, "{raised:?}");
+            let seen = seen.lock().unwrap();
+            assert_eq!(
+                seen.iter().filter(|s| s.contains("tools/call")).count(),
+                made
+            );
+        }
+        // Made for good, its answer is kept, so that a watch learns which job it started.
+        let (locals, _) = inside(listing(), vec![told(json!({ "id": "j" }))]);
+        let (mut hub, _) = hub("local:here", &["plan"], "RAISED");
+        hub.locals = locals;
+        hub.endpoints[0]
+            .effects
+            .insert("plan".into(), Effect::Change);
+        let (audit, limits) = (hub.audit.clone(), crate::reactor::Limits::default());
+        let hub = std::rc::Rc::new(std::cell::RefCell::new(hub));
+        let script = r#"on("m.x", |e| { tool("m", "plan", #{}); });"#;
+        let reactor = crate::reactor::Reactor::load(script, hub, limits, true, audit);
+        let event = crate::reactor::Event::new("m", "x", json!({}));
+        let firings = reactor.unwrap().dispatch(event, 0);
+        assert_eq!(firings[0].calls[0].answer, Some(json!({ "id": "j" })));
     }
 
     #[test]
@@ -1143,7 +1210,8 @@ pub(crate) mod tests {
             Arc::<Mutex<Vec<_>>>::default(),
         );
         let (mut locals, asked) = (Locals::default(), Arc::clone(&seen));
-        let open = move |_: &RemoteMcp, _: &str| -> Result<Box<dyn Transport>, String> {
+        let open = move |_: &RemoteMcp, caller: &str| -> Result<Box<dyn Transport>, String> {
+            assert_eq!(caller, "test", "the server learns who asks");
             Ok(Box::new(Inside(
                 answers.clone(),
                 asked.clone(),
@@ -1606,8 +1674,25 @@ pub(crate) mod tests {
         let (out, seen, _) = listed(twins);
         let why = out.unwrap_err();
         assert!(why.starts_with("more than one job has the key"), "{why}");
-        assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
+        assert_eq!(count(&seen, "masscan_jobs_cancel"), 2);
         assert!(seen.last().unwrap().contains(r#""job":"wide""#));
+    }
+
+    /// Two runs of one permit send twice its rate, so only the one that began first goes on.
+    #[test]
+    fn of_two_jobs_with_one_key_the_later_is_cancelled() {
+        let twins: Jobs = Box::new(|label| {
+            let mut later = job(label, "f");
+            later["id"] = "later".into();
+            json!([later, job(label, "f")])
+        });
+        let (out, seen, audit) = listed(twins);
+        let why = out.unwrap_err();
+        assert!(why.starts_with("more than one job has the key"), "{why}");
+        assert!(why.ends_with("; \"j\" goes on"), "{why}");
+        assert_eq!(count(&seen, "masscan_jobs_cancel"), 1);
+        assert!(seen.last().unwrap().contains(r#""job":"later""#));
+        assert!(audit.contains("remote.emit.differs"), "{audit}");
     }
 
     /// The connection is made anew after a lost answer, and the server may say something else.

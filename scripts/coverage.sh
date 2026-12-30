@@ -11,13 +11,15 @@
 # Benchmarks are not production code and are excluded too.
 set -euo pipefail
 
-THRESHOLD="${WEAPON_COVERAGE_MIN:-100}"
 IGNORE='(crates/weapon/src/main\.rs|crates/weapon-core/src/plugin_ffi\.rs|/benches/)'
 
-echo "weapon coverage gate: >= ${THRESHOLD}% lines (ignoring ${IGNORE})"
+# The examples in the documentation, among them what must not compile. llvm-cov leaves them out.
+cargo test --workspace --doc
+
+echo "weapon coverage gate: 100% of the lines (ignoring ${IGNORE})"
 cargo llvm-cov --workspace \
     --ignore-filename-regex "${IGNORE}" \
-    --fail-under-lines "${THRESHOLD}" \
+    --fail-under-lines 100 \
     "$@" || {
     status=$?
     # A run that fails names the lines, also where the report itself went to a file.

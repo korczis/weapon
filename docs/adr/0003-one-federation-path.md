@@ -3,7 +3,7 @@ schema: adr/v1
 id: adr-0003
 kind: adr
 title: "One federation path: neighbours are data, one grant, nothing emits without it"
-status: proposed
+status: accepted
 date: 2026-12-27
 tags:
   - federation
@@ -105,11 +105,27 @@ This replaces the list above, which claimed too much.
   targets, ports, rate and exclusions, since the plan is asked of another tool.
 - **Built in part:** the proxy. It loses a request or an answer; it does not stall, garble, oversize or
   repeat. The benchmarks are not built.
+- **Beside this path:** the active programs of the arsenal, nmap first, run on this machine and not through
+  a neighbour. They are judged by the same engagement, need `modes.elevated`, and are not in `allow`
+  ([how](../arsenal.md)).
+
+**Accepted on 2026-12-30**, because the code follows it: the scan path, the effects, the single engagement
+and the comparison before and after the start are in force. These parts of the decision are not built:
+
+- a folder of neighbour records that is searched, and records in `.rhai` (1);
+- `weapon federation pin` and `federation.lock`, so an unpinned server is used and not refused (4);
+- the seed in the permit, and the engagement for `change` calls (5);
+- tools as records of the registry taken from the pin (7);
+- separate limits for connecting and calling, and the retry for `read` (8);
+- the benchmarks of the handshake, a call and the pin check, and a proxy that stalls, garbles, oversizes
+  or repeats.
 
 ## Proof and tests
 
 - Lean: a permit exists only for an action inside a live engagement; a planned range outside it is
-  refused; expiry holds at the start and not only at the decision.
+  refused; expiry holds at the start and not only at the decision. *(2026-12-30: the first two are
+  proven in `lean/Weapon/Egress.lean`. The third is not: that a run ends before the engagement does is
+  held by the tests of `engagement.rs`.)*
 - The real servers, built from the pinned submodules, in CI: masscan with an allowed scope equal to
   the test's, an in-scope plan that must be admitted and an out-of-scope one that must not, on a host
   that cannot send raw packets; waveglass with its simulated radio.
@@ -153,3 +169,6 @@ it. The home page said more: "Every action runs inside an explicit, signed scope
 action." Asked whether to change it, the owner chose "Upravit podle kódu" (change it to match the
 code). A public page therefore says that the scanner starts only inside the agreed scope, and does
 not say it of every action.
+
+Since 2026-12-30 the scope also binds the active programs of the arsenal. A script run through
+`weapon invoke` is still not compared with it.

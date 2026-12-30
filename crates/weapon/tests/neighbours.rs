@@ -14,11 +14,13 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde_json::{json, Value};
+use weapon_core::audit::Audit;
 use weapon_core::config::{Config, RemoteMcp, ScanTools};
 use weapon_core::engagement::{Action, Engagement};
 use weapon_core::jobs;
 use weapon_core::library::{hash, Library, LibraryEntry};
-use weapon_core::reactor::Event;
+
+use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
@@ -107,7 +109,7 @@ fn masscan_runs_a_permitted_scan_to_its_end() {
     let mut events = Vec::new();
     let table = tools().events.unwrap();
     let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &id, cursor);
-    jobs::follow("masscan", &id, &mut read, &mut |e| events.push(e)).unwrap();
+    jobs::follow(&mut read, &mut |e| events.push(e)).unwrap();
     assert!(!events.is_empty());
     let end = hub
         .call("masscan", "masscan_jobs_get", &json!({ "job": id }))
@@ -182,7 +184,7 @@ fn a_watch_follows_a_scan_that_starts_later_and_not_the_one_before() {
     let table = tools().events.unwrap();
     let before = scan(&mut hub);
     let mut read = |cursor| jobs::page(&mut hub, "masscan", &table, &before, cursor);
-    jobs::follow("masscan", &before, &mut read, &mut |_| ()).unwrap();
+    jobs::follow(&mut read, &mut |_| ()).unwrap();
 
     let cfg = Config {
         federation: vec![RemoteMcp {
@@ -372,6 +374,31 @@ fn the_library_of_waveglass_remembers_what_its_radio_showed() {
     assert!(wrong.is_err());
 }
 
+/// The example is read by people who will copy it, so it runs against the real masscan: one address
+/// inside its scope, one outside.
+#[test]
+#[ignore = "needs the neighbours: scripts/neighbours.sh"]
+fn the_example_reaction_asks_the_real_masscan() {
+    let (server, hub) = masscan();
+    let script = include_str!("../../../examples/reactions/look-closer.rhai");
+    let hub = std::rc::Rc::new(std::cell::RefCell::new(hub));
+    let log = server.dir.join("react.jsonl");
+    let audit = Audit::new(&log);
+    let mut reactor = Reactor::load(script, hub, Limits::default(), true, audit).unwrap();
+    let mut told = |ip: &str| {
+        let data = json!({ "ip": ip, "port": 443, "status": "open" });
+        json!(reactor.dispatch(Event::new("masscan", "record", data), 0))
+    };
+    let inside = told("192.0.2.1");
+    assert_eq!(inside.as_array().unwrap().len(), 2, "{inside}");
+    let outside = told("198.51.100.1");
+    assert_eq!(outside.as_array().unwrap().len(), 1, "{outside}");
+    assert!(!format!("{inside}{outside}").contains("masscan_scan_start"));
+    let log = std::fs::read_to_string(log).unwrap();
+    assert!(log.contains("192.0.2.1:443 is worth a closer look, 1 probes"));
+    assert!(log.contains("198.51.100.1 is outside the scope"));
+}
+
 /// The landing shows these runs. `WEAPON_RECORD=1` writes them; otherwise the committed record
 /// must still be what the real scanner does.
 #[test]
@@ -395,10 +422,10 @@ fn the_recorded_runs_are_what_happens() {
         let mut asked = action(target);
         asked.ports = ports.into();
         asked.rate = rate;
-        let mut run = json!({ "id": id, "action": asked });
         // masscan judges its own scope only for a scan that would transmit, so that case asks
         // for the plan alone.
         asked.offline = id != "scanner";
+        let mut run = json!({ "id": id, "action": asked, "only_planned": id == "scanner" });
         let outcome = granted
             .permit(asked, Utc::now())
             .map_err(|e| ("weapon", e))
@@ -421,13 +448,7 @@ fn the_recorded_runs_are_what_happens() {
                     let id = job["id"].as_str().unwrap();
                     jobs::page(&mut hub, "masscan", &table, id, cursor)
                 };
-                jobs::follow(
-                    "masscan",
-                    job["id"].as_str().unwrap(),
-                    &mut read,
-                    &mut |_| (),
-                )
-                .unwrap();
+                jobs::follow(&mut read, &mut |_| ()).unwrap();
                 let end = hub
                     .call("masscan", "masscan_jobs_get", &json!({ "job": job["id"] }))
                     .unwrap();
@@ -673,6 +694,7 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
 
 /// A program that stands in for masscan and sends nothing: it answers what masscand asks before a
 /// scan, and as a scan it prints records until it is interrupted, or five when it scans port 443.
+/// A test kills the server above it, so it ends as well when its parent is gone.
 #[cfg(unix)]
 fn scripted(dir: &std::path::Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
@@ -688,7 +710,7 @@ case "$last" in
 esac
 trap 'exit 0' INT TERM
 n=0
-while :; do
+while kill -0 $PPID 2>/dev/null; do
   n=$((n + 1)); echo '{line}' | sed "s/N/$((n % 14 + 1))/"
   case "$ports" in *443*) [ $n -ge 5 ] && exit 0;; esac
   sleep 0.05
@@ -892,8 +914,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     }
     let end = heard(&mut c, |_| false).await.pop().unwrap();
     assert_eq!(
-        (&end["type"], &end["state"]),
-        (&json!("followed"), &json!("cancelled")),
+        (&end["type"], &end["state"], &end["lost"]),
+        (&json!("followed"), &json!("cancelled"), &json!(false)),
         "{end}"
     );
     let found = weapon.everywhere("records", &input, &["records", "masscan", &id]);
@@ -920,9 +942,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         5,
         "{lines}"
     );
-    assert!(String::from_utf8(out.stderr)
-        .unwrap()
-        .contains("\"state\":\"succeeded\""));
+    let told = String::from_utf8(out.stderr).unwrap();
+    assert!(told.contains("\"state\":\"succeeded\"") && told.contains("\"lost\":false"));
     let script = dir.join("react.rhai");
     std::fs::write(
         &script,
@@ -966,10 +987,13 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     assert_eq!(told["result"], "5", "{told}");
 
     // A server that dies ends the follow with an error. Started again, it no longer has the events
-    // and would call the job finished; the job itself says that it was cut short.
+    // and calls the job finished; the job itself says that it was cut short, and the end of the
+    // follow that events were lost.
     let id = scan("80");
     say(&mut c, follow(&id, 0)).await;
-    let before = heard(&mut c, |f| record(f) && f.last().unwrap()["type"] == "at").await;
+    // Longer than the log that the server begins again with.
+    let many = |f: &[Value]| events(f).len() > 12 && f.last().unwrap()["type"] == "at";
+    let before = heard(&mut c, many).await;
     let cursor = before.last().unwrap()["cursor"].as_u64().unwrap();
     scanner.child.kill().unwrap();
     scanner.child.wait().unwrap();
@@ -993,10 +1017,21 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     say(&mut c, follow(&id, cursor)).await;
     let end = heard(&mut c, |_| false).await.pop().unwrap();
     assert_eq!(
-        (&end["type"], &end["state"]),
-        (&json!("followed"), &json!("interrupted")),
+        (&end["type"], &end["state"], &end["lost"]),
+        (&json!("followed"), &json!("interrupted"), &json!(true)),
         "{end}"
     );
+    for after in ["0", &cursor.to_string()] {
+        let out = Weapon::command(&weapon.config)
+            .args(["events", "masscan", &id, "--follow", "--after", after])
+            .output()
+            .unwrap();
+        let told = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            told.contains(&format!("`weapon records masscan {id}`")),
+            "{told}"
+        );
+    }
     let kept = weapon
         .http("records", &json!({ "remote": "masscan", "job": id }))
         .unwrap();

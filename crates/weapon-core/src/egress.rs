@@ -135,7 +135,7 @@ pub enum Denied {
 impl std::fmt::Display for Denied {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Denied::Expired => write!(f, "the scope token has expired"),
+            Denied::Expired => write!(f, "the engagement has expired"),
             Denied::NonceMismatch => write!(f, "the scope token is for a different request"),
             Denied::OutOfScope { range } => {
                 let (first, last) = (Ipv4Addr::from(range.start), Ipv4Addr::from(range.end));
@@ -243,10 +243,10 @@ mod tests {
             }
         );
         assert_eq!(
-            Ipv4Range::parse(" 10.0.0.1 - 10.0.0.3 ").unwrap(),
+            Ipv4Range::parse(" 192.0.2.1 - 192.0.2.3 ").unwrap(),
             Ipv4Range {
-                start: 0x0A00_0001,
-                end: 0x0A00_0003
+                start: 0xC000_0201,
+                end: 0xC000_0203
             }
         );
         let one = Ipv4Range::parse("203.0.113.7").unwrap();
@@ -278,7 +278,7 @@ mod tests {
             "1.2.3.4.5",
             "999.0.0.1",
             "ten.0.0.1",
-            "10.0.0.9-10.0.0.1",
+            "192.0.2.9-192.0.2.1",
         ] {
             assert!(Ipv4Range::parse(bad).is_err(), "{bad} should not parse");
         }

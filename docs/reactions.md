@@ -20,14 +20,14 @@ weapon react my-handlers.rhai --live                           # make the changi
 Without `--job`, weapon follows every job that is open or starts later, until it is interrupted.
 Jobs that were over before are left alone. An open one is followed from its first event, so a
 watch that is started again repeats the events of the jobs still open. `once` remembers over all
-jobs: add `"job"` to its fields to run once per job. The configuration says how the jobs are
+jobs, the last 10,000 values of each handler: add `"job"` to its fields to run once per job. The configuration says how the jobs are
 listed, in `[federation.scan.events.jobs]` (see `weapon.example.toml`).
 
 With more than one scanner configured, `--remote <name>` says which one to follow.
 
-Each firing is printed as a line of JSON and written to the audit log. Without `--live`, a tool that
-its server marks read-only is called, and every other call is only recorded, also when `effects` says
-`read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
+Each firing is printed as a line of JSON and written to the audit log. Without `--live`, a
+tool is called only when its server marks it read-only and `effects` does not say that it does more.
+Every other call is only recorded, also when `effects` says `read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
 | Function | Does |

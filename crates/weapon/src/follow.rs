@@ -4,27 +4,27 @@
 //! |---|---|
 //! | `event` {name, data} | one for each event, in order |
 //! | `at` {cursor} | after every page, also an empty one, so that silence means a dead link |
-//! | `followed` {job, cursor, state, records, partial, missed, stopped} | the end |
+//! | `followed` {job, cursor, state, records, partial, missed, lost, stopped} | the end |
 //! | `error` {message, cursor} | it broke; nothing is tried again here |
 //!
 //! The events before an `at` were all told, so a new `follow` with its cursor as `after` goes on
-//! exactly behind them (`lean/Weapon/Follow.lean`). A page is therefore told whole also when the
+//! exactly behind them (`lean/Weapon/Follow.lean`), as long as the scanner's log keeps its numbers.
+//! A scanner that is started again may number its events anew; `lost` then says so at the end. A page is therefore told whole also when the
 //! follow is ended in the middle of it; only a socket that is gone cuts one.
 
-use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
-use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::mpsc::Sender;
 use tokio::task::JoinError;
+use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
+use weapon_core::secret::Known;
 
 use crate::app::AppState;
 
@@ -35,18 +35,26 @@ const MOST_PER_SOCKET: usize = 4;
 /// The longest a scanner may keep a question, in milliseconds, so that a follow that is ended
 /// soon notices.
 const LONGEST_WAIT: u64 = 1000;
-/// The pause after a page that was not full: a busy job then tells more at once, and a scanner
-/// that does not wait is not asked without end.
-const PAUSE: Duration = Duration::from_millis(250);
+/// The seconds after which a scanner that does not answer has failed, however patient its entry is:
+/// one that hangs would otherwise hold a place of [`MOST`] all that time.
+const LONGEST_ANSWER: u64 = 10;
+
+/// The most questions between two frames: a server is met anew with three, and then asked.
+const QUESTIONS: u64 = 4;
+
+/// The seconds that a follow waits for one answer of this scanner.
+fn patience(entry: &RemoteMcp) -> u64 {
+    entry.timeout_seconds.min(LONGEST_ANSWER)
+}
+
+/// How many milliseconds may pass between two frames of a follow of this scanner that is alive.
+pub fn silence(entry: &RemoteMcp) -> u64 {
+    QUESTIONS * patience(entry) * 1000 + LONGEST_WAIT
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Asked {
-    #[serde(rename = "type")]
-    _type: IgnoredAny,
-    #[serde(rename = "local")]
-    _local: IgnoredAny,
-    id: Value,
+pub struct Follow {
     remote: String,
     job: String,
     after: Option<u64>,
@@ -89,14 +97,14 @@ impl Follows {
     /// Start one, or say why not. The audit log has a line when it begins and one when it ends.
     pub fn begin(
         &mut self,
+        _: &Known,
         state: &AppState,
         tell: &Sender<Value>,
-        asked: &Value,
+        id: &Value,
+        asked: Follow,
     ) -> Result<(), String> {
-        let asked: Asked = serde_json::from_value(asked.clone()).map_err(|e| e.to_string())?;
-        let Asked {
-            id, remote, job, ..
-        } = asked;
+        let Follow { remote, job, after } = asked;
+        let id = id.clone();
         let named = id.as_str().is_some_and(|s| (1..=64).contains(&s.len()));
         if !(named || id.is_i64() || id.is_u64()) {
             return Err("`id` is neither an integer nor a text of 1 to 64 bytes".into());
@@ -104,13 +112,14 @@ impl Follows {
         if job.is_empty() {
             return Err("`job` is empty".into());
         }
-        let mut cursor = asked.after.unwrap_or(0);
-        let detail = json!({ "remote": remote, "job": job, "after": cursor });
+        let mut heard = jobs::Heard::after(after.unwrap_or(0));
+        let detail = json!({ "remote": remote, "job": job, "after": heard.cursor });
         state.may_orchestrate("follow", "live", detail.clone())?;
+        let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
+        state.cfg.may_look().map_err(refuse)?;
         let mut table = state.cfg.job_events(&remote)?.clone();
         state.cfg.job_records(&remote)?;
         table.wait_ms = table.wait_ms.min(LONGEST_WAIT);
-        let refuse = |why: String| state.refuse("follow", "live", detail.clone(), &why);
         if self.0.len() == MOST_PER_SOCKET {
             let why = format!("a socket follows at most {MOST_PER_SOCKET} jobs at a time");
             return Err(refuse(why));
@@ -127,36 +136,30 @@ impl Follows {
         let audit = state.audit.clone();
         let read = move || {
             let _permit = permit;
-            let mut hub = Hub::new(&state.cfg, state.audit.clone(), "live");
-            let (full, missed) = (Cell::new(true), Cell::new(0));
+            let mut cfg = (*state.cfg).clone();
+            for entry in &mut cfg.federation {
+                entry.timeout_seconds = patience(entry);
+            }
+            let mut hub = Hub::new(&cfg, state.audit.clone(), "live");
             let on = || !stop.load(Ordering::Relaxed);
-            let mut read = |cursor| {
-                if !full.get() {
-                    std::thread::sleep(PAUSE);
-                }
-                jobs::page(&mut hub, &remote, &table, &job, cursor)
-            };
-            let lost = format!("{remote}.missed");
+            let mut read = |cursor| jobs::page(&mut hub, &remote, &table, &job, cursor);
             let say = |frame: Value| out.blocking_send(frame).is_ok();
             let each = |e: Event| {
-                let count = e.data["count"].as_u64().filter(|_| e.name == lost);
-                missed.set(missed.get() + count.unwrap_or(0));
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
             let mut page = |events: Vec<Event>, at: u64| {
-                full.set(events.len() as u64 >= table.page);
                 on() && events.into_iter().all(each)
                     && say(json!({ "type": "at", "id": tag, "cursor": at }))
             };
-            let ended = jobs::follow_from(&remote, &job, &mut cursor, &mut read, &mut page);
-            let end = ended.and_then(|whole| {
-                let mut end = json!(jobs::end(&mut hub, &state.cfg, &remote, &job)?);
+            let ended = jobs::follow_from(&mut heard, &mut read, &mut page);
+            let end = ended.and_then(|()| {
+                let mut end = json!(jobs::end(&mut hub, &state.cfg, &remote, &job, &heard)?);
                 (end["type"], end["job"]) = ("followed".into(), job.into());
-                (end["stopped"], end["missed"]) = (json!(!whole), missed.get().into());
+                end["stopped"] = (!heard.whole).into();
                 Ok(end)
             });
             let mut end = end.unwrap_or_else(|why| json!({ "type": "error", "message": why }));
-            end["cursor"] = cursor.into();
+            end["cursor"] = heard.cursor.into();
             end
         };
         let (thread, tell) = (tokio::task::spawn_blocking(read), tell.clone());
@@ -182,8 +185,8 @@ mod tests {
     use axum::response::{IntoResponse, Response};
     use axum::{routing::post, Json, Router};
     use std::sync::atomic::AtomicUsize;
-    use std::time::Instant;
-    use weapon_core::config::{Config, RemoteMcp, ScanTools};
+    use std::time::{Duration, Instant};
+    use weapon_core::config::{Config, ScanTools};
 
     /// A scanner that behaves by the name of the job, and counts how often it is asked for events.
     async fn scanner() -> (RemoteMcp, Arc<AtomicUsize>) {
@@ -191,7 +194,12 @@ mod tests {
         let count = asked.clone();
         let route = post(move |Json(said): Json<Value>| {
             let count = count.clone();
-            async move { reply(&said, &count) }
+            async move {
+                if said["params"]["arguments"]["job"] == "hung" {
+                    std::future::pending::<()>().await;
+                }
+                reply(&said, &count)
+            }
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/mcp", listener.local_addr().unwrap());
@@ -232,6 +240,9 @@ mod tests {
                     }
                     Some((after, most)) => page(job, after, most),
                     None if job == "nameless" => json!({}),
+                    None if job == "again" => {
+                        json!({ "state": "interrupted", "records": 30, "partial": true })
+                    }
                     None => json!({ "state": job, "records": 8, "partial": false }),
                 };
                 json!({ "structuredContent": answer, "content": [] })
@@ -245,9 +256,10 @@ mod tests {
         let last = match job {
             "quiet" => 0,
             "endless" => u64::MAX,
+            "again" => 1,
             _ => 8,
         };
-        let end = (after + most).min(last);
+        let end = (after + most).min(last.max(after));
         let text = if job == "endless" {
             "x".repeat(4096)
         } else {
@@ -255,7 +267,7 @@ mod tests {
         };
         let event = |n| json!({ "type": "record", "data": { "n": n, "text": text } });
         json!({ "events": (after..end).map(event).collect::<Vec<_>>(), "cursor": end,
-            "missed": if after == 0 { 2 } else { 0 }, "finished": job != "quiet" && end == last })
+            "missed": if after == 0 && end > 0 { 2 } else { 0 }, "finished": job != "quiet" && end >= last })
     }
 
     async fn all(name: &str) -> (String, std::path::PathBuf, Arc<AtomicUsize>) {
@@ -327,13 +339,12 @@ mod tests {
         );
         assert_eq!(cursors, [3, 6, 8]);
         let wanted = json!({ "type": "followed", "id": 1, "job": "short", "cursor": 8, "missed": 2,
-            "state": "short", "records": 8, "partial": false, "stopped": false });
+            "state": "short", "records": 8, "partial": false, "stopped": false, "lost": false });
         assert_eq!(end, wanted);
         let log = log(&root, "\"follow.end\"", 1).await;
         assert_eq!(log.matches("\"follow\"").count(), 1, "{log}");
         // The id is free again, and a job without news is told as such until it is let go.
         send(&mut c, follow(1, "quiet", 0)).await;
-        assert_eq!(next(&mut c).await["name"], "m.missed");
         assert_eq!(
             next(&mut c).await,
             json!({ "type": "at", "id": 1, "cursor": 0 })
@@ -351,6 +362,23 @@ mod tests {
         let end = next(&mut c).await;
         let why = end["message"].as_str().unwrap();
         assert!(why.contains("the state of nameless"), "{why}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A scanner that was started again numbers its events anew, so its log ends before the cursor.
+    #[tokio::test]
+    async fn a_follow_says_when_a_restart_took_its_events() {
+        let (host, root, _) = all("again").await;
+        let mut c = client(&host).await;
+        for (id, after) in [(1, 0), (2, 20), (3, 40)] {
+            send(&mut c, follow(id, "again", after)).await;
+            let end = word(&mut c).await;
+            assert_eq!(end["type"], "followed", "{end}");
+            assert_eq!(
+                (&end["missed"], &end["lost"]),
+                (&json!(if after == 0 { 2 } else { 0 }), &json!(true))
+            );
+        }
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -381,7 +409,7 @@ mod tests {
         send(&mut c, follow(1, "short", 0)).await;
         assert!(hear(&mut c, 99, &mut whole, &mut at).await);
         assert_eq!(whole.len(), 9);
-        for cut in 1..13 {
+        for cut in 1..=13 {
             let (mut kept, mut at) = (Vec::new(), 0);
             let mut c = client(&host).await;
             send(&mut c, follow(1, "short", 0)).await;
@@ -393,6 +421,41 @@ mod tests {
             assert!(hear(&mut c, 99, &mut kept, &mut at).await);
             assert_eq!(kept, whole, "cut after {cut} frames");
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A page that waits that long and no longer never leaves a living follow.
+    #[tokio::test]
+    async fn a_page_learns_how_long_a_scanner_may_be_silent() {
+        let mut told = Vec::new();
+        for timeout in [2, 5, 600] {
+            let (mut entry, _) = scanner().await;
+            entry.timeout_seconds = timeout;
+            let one = |cfg: &mut Config| cfg.federation = vec![entry.clone()];
+            let (host, root) = server(&format!("silence-{timeout}"), one).await;
+            let mut c = join(&host, None).await.unwrap();
+            told.push(
+                next(&mut c).await["scanners"][0]["silence_ms"]
+                    .as_u64()
+                    .unwrap(),
+            );
+            std::fs::remove_dir_all(root).unwrap();
+        }
+        let grows = told[0] < told[1] && told[1] < told[2];
+        assert!(told[0] > 2_000 && grows, "{told:?}");
+        // No longer than a follow waits itself, however patient the entry is.
+        assert!(told[2] < 60_000, "{told:?}");
+    }
+
+    /// A scanner that hangs keeps one of the 16 places only for a short time.
+    #[tokio::test]
+    async fn a_scanner_that_hangs_ends_the_follow_soon() {
+        let (host, root, _) = all("hung").await;
+        let mut c = client(&host).await;
+        let begun = Instant::now();
+        send(&mut c, follow(1, "hung", 0)).await;
+        assert_eq!(next(&mut c).await["type"], "error");
+        assert!(begun.elapsed() < Duration::from_secs(30));
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -451,6 +514,18 @@ mod tests {
             (&json!(why), &json!(why))
         );
         assert_eq!(ask(&mut c, follow(1, "short", 0)).await["message"], why);
+        log(&root, "\"asked\":\"follow\"", 1).await;
+        std::fs::remove_dir_all(root).unwrap();
+
+        let blind = |cfg: &mut Config| {
+            cfg.modes.introspect = false;
+            cfg.federation = vec![entry.clone()];
+        };
+        let (host, root) = server("blind-follow", blind).await;
+        let mut c = join(&host, None).await.unwrap();
+        next(&mut c).await;
+        let said = ask(&mut c, follow(1, "short", 0)).await;
+        assert_eq!(said["message"], "introspect mode is disabled");
         log(&root, "\"asked\":\"follow\"", 1).await;
         std::fs::remove_dir_all(root).unwrap();
 

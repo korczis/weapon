@@ -12,8 +12,8 @@ use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
-use weapon_core::remote::Caller;
-use weapon_core::rhai_engine::{check, run};
+use weapon_core::remote::{Caller, Effect};
+use weapon_core::rhai_engine::{check, run, By};
 use weapon_core::{Config, Registry};
 
 fn synthetic_tree(crates: usize) -> PathBuf {
@@ -91,7 +91,7 @@ fn bench_run(c: &mut Criterion) {
     c.bench_function("rhai_run_1000_events", |b| {
         b.iter(|| {
             let (reg, audit) = (reg.clone(), audit.clone());
-            run(&cfg, reg, audit, script, "bench", Default::default(), |e| {
+            run(&cfg, reg, audit, script, By::new("bench"), |e| {
                 std::hint::black_box(e);
             })
         })
@@ -150,8 +150,8 @@ fn bench_changes(c: &mut Criterion) {
 struct Job(Vec<serde_json::Value>);
 
 impl Caller for Job {
-    fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-        Ok(Danger::Low)
+    fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+        Ok((Effect::Read, Danger::Low))
     }
     fn call(
         &mut self,
@@ -229,6 +229,9 @@ fn bench_read_and_group(c: &mut Criterion) {
 /// One frame into waveglass's survey library, when scripts/neighbours.sh has built it.
 fn bench_library(c: &mut Criterion) {
     let Ok(path) = std::env::var("WEAPON_WAVEGLASS_SURVEY") else {
+        eprintln!(
+            "library_survey_frame_1024: SKIPPED, WEAPON_WAVEGLASS_SURVEY names no survey.wasm"
+        );
         return;
     };
     let entry = serde_json::json!({ "name": "survey", "entry": "wg_call",

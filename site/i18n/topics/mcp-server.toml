@@ -1,5 +1,5 @@
 lab = "rpc"
-sources = ["crates/weapon/src/mcp.rs", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
+sources = ["crates/weapon/src/mcp.rs", "crates/weapon/assets/webmcp.js", "crates/weapon-core/src/operations.rs", "crates/weapon/src/app.rs"]
 title = { en = "The MCP server: capabilities for an agent", cs = "Server MCP: schopnosti pro agenta" }
 about = { en = "How weapon speaks the Model Context Protocol over standard input and output: framing, the two kinds of failure, its tools and their gaps.", cs = "Jak weapon mluví protokolem Model Context Protocol přes standardní vstup a výstup: rámce, dva druhy selhání, jeho nástroje a jejich mezery." }
 [abstract]
@@ -14,12 +14,16 @@ id = "framing"
 title = { en = "One line, one message", cs = "Jeden řádek, jedna zpráva" }
 [sections.text]
 en = '''
-MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output each message takes one line, so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and gets none.
+MCP messages follow JSON-RPC 2.0 [@jsonrpc]. Over standard input and output [each message takes one line](test:weapon/mcp::tests::run_loop_over_pipe), so a new line is the frame and must not occur inside a message [@mcp-2024]. A message with an `id` is a request and gets exactly one reply with the same `id`. A message without one is a notification and [gets none](test:weapon/mcp::tests::notification_has_no_response).
+
+Every tool call runs on its own, so a ping or another call [is answered while a long one works](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). The replies may therefore come in another order than the requests; the `id` says which is which. The notification `notifications/cancelled` [ends a call without a reply](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). After the client closes the input, weapon still finishes the calls it has, except that a [script](topic:rhai-pipelines) is stopped after a few seconds, and then the process ends.
 
 Because standard output carries the protocol, everything else has to stay away from it: weapon writes its own log to standard error. The process inherits the rights of whoever started it, and no port is opened. The [local token](topic:http-openapi) of the HTTP server is therefore not asked for here: only the program that started the process can write to it.
 '''
 cs = '''
-Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup zabírá každá zpráva jeden řádek, takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a nedostane žádnou.
+Zprávy MCP se řídí JSON-RPC 2.0 [@jsonrpc]. Přes standardní vstup a výstup [zabírá každá zpráva jeden řádek](test:weapon/mcp::tests::run_loop_over_pipe), takže konec řádku tvoří rámec a uvnitř zprávy být nesmí [@mcp-2024]. Zpráva s `id` je požadavek a dostane právě jednu odpověď se stejným `id`. Zpráva bez něj je oznámení a [nedostane žádnou](test:weapon/mcp::tests::notification_has_no_response).
+
+Každé volání nástroje běží samostatně, takže ping nebo jiné volání [dostane odpověď, i když dlouhé ještě pracuje](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Odpovědi proto mohou přijít v jiném pořadí než požadavky a ke kterému patří, říká `id`. Oznámení `notifications/cancelled` [volání ukončí bez odpovědi](test:weapon/mcp::tests::a_ping_is_answered_while_a_script_runs_and_a_cancelled_one_ends). Když klient zavře vstup, weapon rozdělaná volání dokončí, jen [skript](topic:rhai-pipelines) po několika sekundách zastaví, a potom proces skončí.
 
 Standardní výstup nese protokol, takže nic jiného na něj nesmí: vlastní hlášení píše weapon na chybový výstup. Proces dědí práva toho, kdo ho spustil, a neotevírá žádný port. [Místní token](topic:http-openapi) serveru HTTP se tu proto nežádá: psát procesu může jen program, který ho spustil.
 '''
@@ -28,12 +32,12 @@ id = "failures"
 title = { en = "Two ways to fail", cs = "Dva způsoby selhání" }
 [sections.text]
 en = '''
-The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON has the code -32700, an unknown method -32601. A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command and an unknown tool end this way.
+The lab shows a distinction that is easy to blur. A **protocol error** means the message could not be served: unreadable JSON [has the code -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [an unknown method -32601](test:weapon/mcp::tests::unknown_method_errors). A **tool error** is a successful reply whose result says `isError: true`; an unknown capability, a refused command, an argument that is missing or misspelt and [an unknown tool end this way](test:weapon/mcp::tests::unknown_tool_errors).
 
 The difference decides who learns of it. A protocol error is handled by the client program. A tool error is text that the model reads and can act on, for example by listing the capabilities and choosing an existing one.
 '''
 cs = '''
-Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON má kód -32700, neznámá metoda -32601. **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz i neznámý nástroj.
+Laboratoř ukazuje rozdíl, který se snadno setře. **Chyba protokolu** znamená, že zprávu nešlo obsloužit: nečitelný JSON [má kód -32700](test:weapon/mcp::tests::the_rpc_lab_agrees), [neznámá metoda -32601](test:weapon/mcp::tests::unknown_method_errors). **Chyba nástroje** je úspěšná odpověď, jejíž výsledek říká `isError: true`. Tak končí neznámá schopnost, odmítnutý příkaz, chybějící nebo překlepnutý argument i [neznámý nástroj](test:weapon/mcp::tests::unknown_tool_errors).
 
 Na rozdílu záleží, kdo se o selhání dozví. Chybu protokolu zpracuje klientský program. Chyba nástroje je text, který čte model a může podle něj jednat, například vypsat schopnosti a vybrat existující.
 '''
@@ -45,10 +49,10 @@ en = '''
 - `weapon_summary`, `weapon_list` and `weapon_describe` read the [registry](topic:capability-contract); `weapon_discover` builds it again. All but the summary need introspection to be on. The list can be filtered by kind, tag and text, and an unknown kind is an error.
 - `weapon_invoke` runs a capability and `weapon_rhai` a [Rhai pipeline](topic:rhai-pipelines). Both need orchestration to be on, and a capability marked `high` also needs [elevated mode](topic:capability-contract).
 - `weapon_rhai_check` says where a script does not parse and `weapon_rhai_functions` lists what it may call. They serve an agent as the [live editor](topic:rhai-editor) serves a person.
-- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries. They come from one list that also gives the HTTP routes, the commands and the Rhai function. A scan starts only inside the [engagement](topic:scoped-recon), which no request can carry.
+- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` and `weapon_library` reach the [joined servers](topic:mcp-federation) and libraries. They come from one list that also gives the HTTP routes and the Rhai function; the commands are written by hand and call the same code. A scan starts only inside the [engagement](topic:scoped-recon), which no request can carry.
 - `weapon_exec` runs any command and stands behind the [exec gate](topic:exec-gate).
 
-A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading that succeeds leaves none.
+A request that one of these rules turns down leaves a `refused` line in the [audit log](topic:audit-log). Reading weapon's own registry leaves none when it succeeds. A call to a joined server or a library always leaves one, even when it only reads.
 
 The number of tools stays the same however many capabilities there are. An agent does not receive a hundred tool definitions in its context; it lists and then invokes. The price is that the arguments of a recipe are not described by a schema.
 '''
@@ -56,12 +60,46 @@ cs = '''
 - `weapon_summary`, `weapon_list` a `weapon_describe` čtou [registr](topic:capability-contract), `weapon_discover` ho sestaví znovu. Kromě souhrnu vyžadují zapnutou introspekci. Seznam lze filtrovat podle druhu, štítku a textu a neznámý druh je chyba.
 - `weapon_invoke` spustí schopnost a `weapon_rhai` [pipeline](topic:rhai-pipelines). Obojí vyžaduje zapnuté řízení schopností a schopnost se stupněm `high` navíc [režim `elevated`](topic:capability-contract).
 - `weapon_rhai_check` řekne, kde se skript nedá přečíst, a `weapon_rhai_functions` vypíše, co smí volat. Agentovi slouží tak jako člověku [editor](topic:rhai-editor).
-- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP, příkazy a funkce v Rhai. Sken se spustí jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
+- `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare` a `weapon_library` sahají na [připojené servery](topic:mcp-federation) a knihovny. Vycházejí z jednoho seznamu, ze kterého jsou i cesty HTTP a funkce v Rhai; příkazy jsou psané ručně a volají týž kód. Sken se spustí jen v [rozsahu zakázky](topic:scoped-recon) a ten žádný požadavek přinést nemůže.
 - `weapon_exec` spustí libovolný příkaz a stojí za [bránou exec](topic:exec-gate).
 
-Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení, které projde, žádný.
+Požadavek, který některé z těchto pravidel odmítne, zanechá v [auditním logu](topic:audit-log) řádek `refused`. Čtení vlastního registru weaponu, které projde, žádný. Volání připojeného serveru nebo knihovny ho zanechá vždy, i když jen čte.
 
 Počet nástrojů je stejný, ať je schopností kolik chce. Agent nedostane do kontextu sto definic, nejdřív si vypíše seznam a pak volá. Cenou je, že argumenty receptu nepopisuje žádné schéma.
+'''
+[[sections]]
+id = "webmcp"
+title = { en = "The agent of a browser", cs = "Agent v prohlížeči" }
+[sections.text]
+en = '''
+WebMCP is a draft by which a page offers tools to an agent that runs in the reader's browser [@webmcp]. The console of `weapon serve` at `/console` offers the operations that way: the same `weapon_*` tools, with the names, descriptions and schemas that `tools/list` gives.
+
+Such an agent works with the token of the page and also reads what scanned hosts wrote. A banner could try to give it orders. Therefore:
+
+- What only reads runs at once. Its answer says that it may hold the words of strangers.
+- `weapon_call`, `weapon_stop` and the start of a scan wait on the page until you press **Allow this once**. A scan must first be planned by the same agent with the same values, and one plan allows one start.
+- `weapon_exec`, `weapon_rhai` and `weapon_invoke` are not offered. They start programs.
+- The tools go when the connection to the server does. Without the local token each call is refused.
+- The server treats the call like one from the form, with the [engagement](topic:scoped-recon) and the [audit log](topic:audit-log), where the caller is `webmcp`.
+
+An agent that can also click in your browser can press the button itself. Against that one stand only the engagement and the list `allow`.
+
+The draft names the interface `window.toolManager`. Chrome 153 to 161 have `document.modelContext` instead, behind a flag or an origin trial. The console knows both; in a browser without either it says so, and the forms work as before. This public site offers no agent anything.
+'''
+cs = '''
+WebMCP je návrh, podle kterého stránka nabízí nástroje agentovi běžícímu v prohlížeči čtenáře [@webmcp]. Konzole serveru `weapon serve` na adrese `/console` tak nabízí operace: tytéž nástroje `weapon_*` se jmény, popisy a schématy, které dává `tools/list`.
+
+Takový agent pracuje s tokenem stránky a zároveň čte, co napsaly skenované stroje. Banner by se mu mohl pokusit dávat příkazy. Proto platí:
+
+- Co jen čte, proběhne hned. Odpověď říká, že může obsahovat slova cizích lidí.
+- `weapon_call`, `weapon_stop` a spuštění skenu čekají na stránce, dokud nestisknete **Tentokrát povolit**. Sken musí tentýž agent nejdřív naplánovat se stejnými hodnotami a jeden plán dovolí jedno spuštění.
+- `weapon_exec`, `weapon_rhai` a `weapon_invoke` se nenabízejí. Spouštějí programy.
+- Nástroje zmizí, jakmile se přeruší spojení se serverem. Bez místního tokenu se každé volání odmítne.
+- Server s voláním zachází jako s voláním z formuláře, včetně [rozsahu zakázky](topic:scoped-recon) a [auditního logu](topic:audit-log), kde je volající `webmcp`.
+
+Agent, který umí ve vašem prohlížeči i klikat, může tlačítko stisknout sám. Proti němu stojí jen rozsah zakázky a seznam `allow`.
+
+Návrh pojmenovává rozhraní `window.toolManager`. Chrome 153 až 161 má místo něj `document.modelContext`, a to za přepínačem nebo ve zkušebním provozu. Konzole zná obojí. V prohlížeči, který nemá ani jedno, to řekne a formuláře fungují jako dřív. Tento veřejný web žádnému agentovi nic nenabízí.
 '''
 [[sections]]
 id = "gaps"
