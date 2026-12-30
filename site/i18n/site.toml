@@ -558,6 +558,7 @@ claims = { en = "Rests on it", cs = "Stojí na něm" }
 rests = { en = "What this rests on", cs = "Na čem to stojí" }
 data = { en = "every test with its result, as JSON", cs = "všechny testy s výsledky ve formátu JSON" }
 ran = { en = "Run on", cs = "Spuštěno" }
+of = { en = "at commit", cs = "z commitu" }
 # {n} is how many there are. Czech has a form for one, for two to four and for more.
 [tests.counts]
 left = { en = "{passed} passed, {left} not run", cs = "prošlo {passed}, nespuštěno {left}" }

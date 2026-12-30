@@ -149,7 +149,7 @@ test remote::tests::a_name_is_read ... ok
 2026-12-30T02:22:33Z  INFO weapon: a program that a test started
 test jobs::tests::it_follows has been running for over 60 seconds
 test jobs::tests::it_follows ... ok
-test jobs::tests::inner::it_ends ... ok
+test jobs::tests::inner::it_ends - should panic ... ok
 test plugin::tests::it_loads ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 61.05s

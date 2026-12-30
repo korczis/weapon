@@ -175,7 +175,8 @@ fn one(line: &str, program: &str) -> Result<Option<Ran>, String> {
         Some(((file, _), (_, line))) => {
             format!("{file}:{}", line.split(')').next().unwrap_or_default())
         }
-        None => name.into(),
+        // `#[should_panic]` is said after the name.
+        None => name.trim_end_matches(" - should panic").into(),
     };
     let run = (program.to_string(), name);
     Ok(Some(Ran {
