@@ -24,6 +24,11 @@ replaced.
   (code, a graph, a form); prose is a row of text.
 - **Tokens.** A script that draws reads the colour from the page (`--color-*`), so a drawing follows
   the theme.
+- **The mark** and the share cards take their red from the dark half of the theme. The owner chose it on
+  2026-12-30 in session 730cd223-8743-41b1-8f6d-3d73c69ada43, through the question dialog: "Jakou barvu má mít logo weaponu? Teď je W v logu
+  jantarové, ale zvýrazňovací barva celého webu je červená, takže logo do ní nezapadá." Answer:
+  **"Červená jako web (Recommended)"**. `scripts/cards.mjs --check` refuses a drawing with a
+  strong colour that the theme does not have.
 - **Not by colour alone.** A risk has a shape and a word, a chosen item a heavier type.
 
 - **Code.** `Code` in `site/templates/partials/components.html` draws every block: fences, the tabs of the

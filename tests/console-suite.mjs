@@ -531,6 +531,15 @@ async function switched(r, l) {
     two.end(dry);
     await ended(r, w.end_offline);
 
+    // A reader who went on while the list was read is not taken back to the button.
+    const slow = await delay(page, 'jobs', (input) => input.remote === 'masscan');
+    await act('refresh').click();
+    await slow.asked;
+    await it('remote').focus();
+    slow.release();
+    await page.locator('[data-act=refresh]:enabled').waitFor();
+    assert.equal(await focused(page), 'select');
+
     // The jobs of the scanner before are gone at once, and an answer that is late does not return.
     const list = await delay(page, 'jobs', (input) => input.remote === 'masscan');
     await act('refresh').click();
