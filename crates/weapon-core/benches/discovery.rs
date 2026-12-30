@@ -228,6 +228,9 @@ fn bench_read_and_group(c: &mut Criterion) {
 /// One frame into waveglass's survey library, when scripts/neighbours.sh has built it.
 fn bench_library(c: &mut Criterion) {
     let Ok(path) = std::env::var("WEAPON_WAVEGLASS_SURVEY") else {
+        eprintln!(
+            "library_survey_frame_1024: SKIPPED, WEAPON_WAVEGLASS_SURVEY names no survey.wasm"
+        );
         return;
     };
     let entry = serde_json::json!({ "name": "survey", "entry": "wg_call",
