@@ -95,7 +95,7 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 
 | Mode | Default | Meaning |
 | --- | --- | --- |
-| `introspect` | on | discover, list, describe; read-only, refused when off |
+| `introspect` | on | discover, list, describe, and see joined servers; refused when off |
 | `orchestrate` | on | run discovered capabilities + Rhai pipelines |
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
