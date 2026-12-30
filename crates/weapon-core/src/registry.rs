@@ -263,6 +263,19 @@ mod tests {
     }
 
     #[test]
+    fn a_program_that_is_not_there_is_named() {
+        let mut gone = cap("gone", CapabilityKind::Script, "script");
+        gone.invocation = Some(Invocation {
+            program: "/no/such/program".into(),
+            args: vec![],
+            cwd: std::env::temp_dir(),
+            max_extra: None,
+        });
+        let why = invoke(&Registry::new(vec![gone]), &Modes::default(), "gone").unwrap_err();
+        assert!(why.starts_with("capability `gone`: "), "{why}");
+    }
+
+    #[test]
     fn a_call_that_cannot_be_made_is_turned_down_before_it_is_one() {
         let saved = cap("saved", CapabilityKind::RhaiPipeline, "rhai");
         let r = Registry::new([registry().caps, vec![saved]].concat());

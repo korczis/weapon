@@ -327,6 +327,14 @@ mod tests {
         assert!(site(&dir).unwrap().starts_with("site set: 1 pages"));
         assert_eq!(read(&dir.join("a/index.html")).unwrap(), "<p>5\u{a0}s</p>");
         assert_eq!(read(&dir.join("c.txt")).unwrap(), "5 s");
+        // One that cannot be written is named.
+        let closed = dir.join("closed.html");
+        std::fs::write(&closed, "<p>5 s</p>").unwrap();
+        let mut rights = std::fs::metadata(&closed).unwrap().permissions();
+        rights.set_readonly(true);
+        std::fs::set_permissions(&closed, rights).unwrap();
+        let why = site(&dir).unwrap_err();
+        assert!(why.contains("closed.html: "), "{why}");
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(site(&dir).is_err());
     }

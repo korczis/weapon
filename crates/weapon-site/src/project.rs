@@ -324,14 +324,7 @@ impl Lang<'_> {
             .into_iter()
             .flatten();
         let names: Vec<&str> = items.map(|i| s(i, "name")).collect();
-        names
-            .split_last()
-            .map_or_else(String::new, |(last, others)| {
-                if others.is_empty() {
-                    return last.to_string();
-                }
-                format!("{} {} {last}", others.join(", "), self.word("ui", "and"))
-            })
+        listed(&names, self.word("ui", "and"))
     }
 
     /// What the marks beside the use cases and applications mean: each that a list shows, once. The
@@ -1271,6 +1264,17 @@ pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
 
+/// Names as a sentence lists them.
+fn listed(names: &[&str], and: &str) -> String {
+    match names {
+        [others @ .., before, last] => {
+            let others: String = others.iter().map(|name| format!("{name}, ")).collect();
+            format!("{others}{before} {and} {last}")
+        }
+        _ => names.concat(),
+    }
+}
+
 /// A meta description within the 50-to-170-character window the gate asks for, from a longer
 /// `about`: the whole text when it already fits, else its first sentences up to the window, else
 /// a word-boundary cut with an ellipsis. Lengths are counted in characters, as the gate counts.
@@ -1313,7 +1317,19 @@ fn pretty(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::summary;
+    use super::{listed, summary};
+
+    #[test]
+    fn names_are_listed_as_a_sentence_lists_them() {
+        for (names, wanted) in [
+            (&[][..], ""),
+            (&["a"], "a"),
+            (&["a", "b"], "a and b"),
+            (&["a", "b", "c"], "a, b and c"),
+        ] {
+            assert_eq!(listed(names, "and"), wanted);
+        }
+    }
 
     #[test]
     fn a_short_about_is_its_own_description() {

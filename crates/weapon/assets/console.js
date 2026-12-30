@@ -457,6 +457,7 @@
       return told;
     };
     function stop() {
+      if (recorded) return;
       mine.abort();
       if (gap.leave()) said.focus();
       if (said.dataset.kind !== 'off') tell(said, 'off', words.agent_off);

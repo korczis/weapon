@@ -248,19 +248,7 @@ pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
         looks.then(|| at.reached()).flatten().map(Into::into)
     });
     let (at, open) = (end.clone(), RefCell::new(Vec::new()));
-    let read = move |token, _, _: &_| {
-        if at.reached().is_some() {
-            return cut_off();
-        }
-        if token == Token::Import {
-            return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
-        }
-        if crowded(&mut open.borrow_mut(), &token) {
-            let why = format!("a call takes at most {ARGUMENTS} arguments");
-            return Token::LexError(LexError::Runtime(why).into());
-        }
-        token
-    };
+    let read = move |token, _, _: &_| taken(&at, &mut open.borrow_mut(), token);
     // Rhai calls a hook deprecated that may change with a version, and says so itself.
     #[expect(deprecated)]
     engine.on_parse_token(read);
@@ -276,6 +264,22 @@ pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
 /// takes only a fault of that text, and panics at any other.
 fn cut_off() -> Token {
     Token::LexError(LexError::UnterminatedString.into())
+}
+
+/// A word of a script as the parser gets it: refused when the script is over, opens a file or gives a
+/// call too many arguments.
+fn taken(end: &End, open: &mut Vec<Option<usize>>, token: Token) -> Token {
+    if end.reached().is_some() {
+        return cut_off();
+    }
+    if token == Token::Import {
+        return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
+    }
+    if crowded(open, &token) {
+        let why = format!("a call takes at most {ARGUMENTS} arguments");
+        return Token::LexError(LexError::Runtime(why).into());
+    }
+    token
 }
 
 /// Whether this word begins an argument too many. `open` has the brackets that are open, and for a round
