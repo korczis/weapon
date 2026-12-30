@@ -21,6 +21,7 @@ A plugin only describes. Its capabilities are listed and started like all others
 ## What it does not do
 
 It is no sandbox. Loading a library runs its code with your rights, so no plugin loads by default.
+No test opens a real library: `crates/weapon-core/src/plugin_ffi.rs` is outside the coverage floor.
 
 ## Made of
 
@@ -28,4 +29,5 @@ It is no sandbox. Loading a library runs its code with your rights, so no plugin
 - Routes: /invoke
 - Tools: weapon_invoke
 - Functions: invoke
+- Source: crates/weapon-core/src/plugin.rs
 - Topic: native-plugins

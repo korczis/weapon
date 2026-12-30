@@ -42,8 +42,8 @@ cannot switch off both.
 No check sees these, and the reviewer looks for them:
 
 - a change to a gate itself, or to `SEEDS`, in the commit that needs it;
-- a reason after "not applicable" in a feature file that is not true: every run prints the list of them,
-  and the matrix shows each as `n/a`;
+- a reason after "not applicable" in a feature file that is not true: a new pair is a line in
+  `scripts/gates/not-applicable.json`, and the run names it;
 - what a listed action or a setup line does by itself, and a tag of an action that is moved;
 - the settings of GitHub, and a clone whose hooks were never installed (`just hooks`).
 

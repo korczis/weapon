@@ -54,7 +54,7 @@ test('no gate and no baseline stands outside these tests', () => {
   const own = readFileSync(import.meta.filename, 'utf8');
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
-  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), Object.keys(baseline.SEEDS));
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST].sort());
   // The floor of the Rust coverage has no switch either.
   const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
   assert.match(floor, /--fail-under-lines 100 /);
@@ -399,8 +399,9 @@ rules: [project.scoped]
 const page = '<section data-lab="x"><code>scan</code>';
 const SITE = { 'index.html': 'href="/weapon/topics/scan/"', 'cs/index.html': 'href="/weapon/cs/topics/scan/"', 'topics/scan/index.html': page,
   'cs/topics/scan/index.html': page, 'sitemap.xml': '/weapon/topics/scan/< /weapon/cs/topics/scan/<' };
-const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': 'rule', 'lib.rs': '#[cfg(test)]' };
-const TESTS = 'everywhere("scan" get("/jobs/1") operate(';
+const BINDS = 'class: blocking\nstatus: active\n[Scan](../../features/scan.md)';
+const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': BINDS, 'lib.rs': '#[cfg(test)]' };
+const TESTS = 'everywhere("scan", get(state, "/jobs/1") run("operate(1)")';
 function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } = {}) {
   const features = Object.entries(texts).map(([id, text]) => existence.feature(id, text));
   const { findings, matrix: table } = existence.judge(features, has, { file: (f) => files[f] ?? '', site: (f) => site[f] ?? '', tests });
@@ -420,9 +421,14 @@ test('existence: a new entry point without a feature, and a name nobody has, are
 
 test('existence: every missing surface is a gap of its own', () => {
   const without = (what) => matrix({ scan: SCAN }, what).said;
-  assert.deepEqual(without({ tests: 'everywhere("scan" operate(' }), ['scan.tested: no test uses /jobs/{id}']);
+  assert.deepEqual(without({ tests: 'everywhere("scan", run("operate(1)")' }), ['scan.tested: no test uses /jobs/{id}']);
   assert.deepEqual(without({ files: { ...FILES, 'README.md': '<!-- derived:surfaces -->`weapon scan`<!-- /derived -->' } }), ['scan.documented: README.md does not say how it is reached']);
-  assert.deepEqual(without({ files: { 'README.md': FILES['README.md'] } }), ['scan.enforced: no rule project.scoped']);
+  const ruled = (text) => without({ files: { ...FILES, '.ai/repo/rules/project/scoped.v1.md': text } });
+  const unbound = ['scan.enforced: the rule project.scoped is missing, is not blocking or does not name this feature'];
+  assert.deepEqual(ruled(''), unbound);
+  assert.deepEqual(ruled(BINDS.replace('blocking', 'advisory')), unbound);
+  // A rule about something else enforces nothing here, whatever words it holds.
+  assert.deepEqual(ruled(BINDS.replace('features/scan.md', 'features/look.md')), unbound);
   assert.deepEqual(without({ site: { ...SITE, 'cs/topics/scan/index.html': '<section data-lab="x">' } }), ['scan.explained: cs/topics/scan does not say how it is reached']);
   assert.deepEqual(without({ site: { ...SITE, 'index.html': '' } }), ['scan.landing: en landing does not link to it']);
   assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
@@ -430,6 +436,53 @@ test('existence: every missing surface is a gap of its own', () => {
   const bare = matrix({ scan: SCAN, bare: '- Source: lib.rs, old.rs' }, {}).said;
   assert.equal(bare.length, 11);
   assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
+});
+
+test('existence: a word in a test is no use of the entry point', () => {
+  const words = { command: ['jobs', '{"jobs": []}'], mcp: ['weapon_new', 'assert_eq!(names, ["weapon_new"])'], rhai: ['print', 'fn print(x) { print(x) }'], http: ['/jobs', 'let u = "/jobs"; get(u)'] };
+  for (const [kind, [name, text]] of Object.entries(words)) assert.equal(existence.used(kind, name, text), false, text);
+  const calls = { command: ['weapon(&["jobs", "x"])', 'c.args(["--root", ".", "jobs"])', 'c.arg("jobs")', '"$BIN" --root "$LAB" jobs)', 'everywhere(\n  "jobs", '],
+    mcp: ['call_tool(&s, "weapon_jobs", &x)', 'call("weapon_jobs", x)', 'json!({ "name": "weapon_jobs", "arguments": {} })', 'everywhere("jobs"'],
+    http: ['post(\n state(),\n "/jobs", x)', '("GET", "/jobs", None)', '.uri("/jobs?x=1")', 'format!("ws://{host}/jobs")', 'view.visitOwn(`${env.live}jobs?lang=cs`)', 'everywhere("jobs"'],
+    rhai: ['r#"let a = 1; jobs(a)"#', '"jobs()"', "type('print(jobs(1))')"] };
+  const names = { command: 'jobs', mcp: 'weapon_jobs', http: '/jobs', rhai: 'jobs' };
+  for (const [kind, texts] of Object.entries(calls)) for (const text of texts) assert.equal(existence.used(kind, names[kind], text), true, text);
+  // Two features of one command: the test of the command proves neither alone.
+  const twin = SCAN.replace('Scan', 'Twin');
+  assert.deepEqual(matrix({ scan: SCAN, twin }).said.filter((s) => s.includes('tested')), ['scan', 'twin'].map((id) => `${id}.tested: every entry point is also another feature's: name its Source`));
+  assert.deepEqual(matrix({ scan: SCAN, twin: `${twin}- Source: lib.rs\n` }).said.filter((s) => s.startsWith('twin.tested')), []);
+});
+
+test('existence: "not applicable" is listed, and never hides what was there', async () => {
+  const pairs = (list) => JSON.stringify({ pairs: list });
+  const readme = '.ai/repo/features/README.md';
+  const feature = '.ai/repo/features/scan.md';
+  const less = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, x\n`;
+  const root = folder({ ...FILES, ...Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text])), [feature]: less,
+    [readme]: '<!-- matrix -->\n<!-- /matrix -->\n', [KEPT]: list(), [existence.LIST]: pairs([]), 'crates/a.rs': TESTS, 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'no matrix yet'));
+  commit(root, 'two');
+  const has = { ...HAS, mcp: [], webmcp: [] };
+  const judged = () => heard(() => existence.main(['--write'], root, has));
+  assert.match((await judged()).said, /not listed: scan\.mcp: does not apply, and scripts\/gates\/not-applicable\.json does not hold it/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+  const { code, said } = await judged();
+  assert.equal(code, 0, said);
+  assert.match(said, /new since main, for the reviewer: scan\.mcp/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp', 'scan.lab']) });
+  assert.match((await judged()).said, /scan\.lab: is in scripts\/gates\/not-applicable\.json and applies/);
+  // What main had, as a surface or as a tolerated gap, is not explained away.
+  for (const [cell, on] of [['yes', 'main has it'], ['gap', 'main lists it as a gap']]) {
+    write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+    write(root, { [readme]: readFileSync(join(root, readme), 'utf8').replace('n/a', cell) });
+    git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'on main'));
+    commit(root, 'after');
+    const hidden = await judged();
+    assert.equal(hidden.code, 1);
+    assert.match(hidden.said, new RegExp(`scan\\.mcp: does not apply, and ${on}`));
+  }
+  assert.equal(existence.cellsOf('no table here').size, 0);
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
@@ -450,7 +503,7 @@ test('existence: the program is asked, and the gate refuses a new command and a 
   const site = Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text]));
   const readme = '.ai/repo/features/README.md';
   const root = folder({ ...FILES, '.ai/repo/features/scan.md': SCAN, [readme]: 'x\n<!-- matrix -->\n<!-- /matrix -->\ny\n',
-    'scripts/gates/existence-baseline.json': list(), 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
+    'scripts/gates/existence-baseline.json': list(), [existence.LIST]: '{ "pairs": [] }', 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
     'crates/a/tests/t.rs': '', 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
   assert.throws(() => existence.main([], root, HAS), /site\/public is not built/);
   write(root, site);

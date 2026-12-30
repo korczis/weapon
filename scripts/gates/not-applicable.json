@@ -1,0 +1,17 @@
+{
+  "description": "The surfaces that do not apply to a feature; its file in .ai/repo/features says why. A pair that main has as a surface or as a gap cannot be added.",
+  "pairs": [
+    "audit-log.command",
+    "audit-log.http",
+    "audit-log.mcp",
+    "exec-gate.command",
+    "http-api.mcp",
+    "http-api.rhai",
+    "http-api.lab",
+    "mcp-server.http",
+    "mcp-server.rhai",
+    "reactions.rhai",
+    "rhai-editor.mcp",
+    "rhai-editor.rhai"
+  ]
+}
