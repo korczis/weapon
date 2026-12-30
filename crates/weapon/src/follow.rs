@@ -171,7 +171,7 @@ impl Follows {
             if tell.send(end).await.is_err() {
                 told["end"] = "the socket closed".into();
             }
-            audit.record("follow.end", "live", told);
+            audit.after(weapon_core::audit::After::Follow, "live", told);
         });
         Ok(())
     }

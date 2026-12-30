@@ -42,6 +42,14 @@ fn texts(case: &Value, name: &str) -> Vec<String> {
 }
 
 #[test]
+fn the_default_modes_are_those_of_the_model() {
+    let modes = serde_json::to_value(Config::default().modes).unwrap();
+    asked("modes", |case| {
+        modes[case["mode"].as_str().unwrap()].clone()
+    });
+}
+
+#[test]
 fn the_exec_gate_answers_as_its_model() {
     asked("exec", |case| {
         let mut cfg = Config::default();

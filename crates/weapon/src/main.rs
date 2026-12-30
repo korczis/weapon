@@ -8,6 +8,7 @@ mod live;
 mod mcp;
 mod openapi;
 mod pages;
+mod routes;
 mod token;
 
 use std::cell::RefCell;

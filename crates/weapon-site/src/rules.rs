@@ -32,7 +32,10 @@ pub fn held(root: &Path, evidence: &Evidence) -> Result<Vec<Value>, String> {
     let names = entries
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned());
-    let mut names: Vec<String> = names.filter(|n| n.ends_with(".v1.md")).collect();
+    // Any version of a rule: its second one must not leave the page.
+    let mut names: Vec<String> = names
+        .filter(|n| n.ends_with(".md") && n != "README.md")
+        .collect();
     names.sort();
     let model = read(&root.join(".ai/repo/ci/gates.yaml"))?;
     let mut out = Vec::new();
@@ -58,11 +61,14 @@ pub fn held(root: &Path, evidence: &Evidence) -> Result<Vec<Value>, String> {
         for test in list("tests") {
             let (file, one) = test.split_once("::").unwrap_or((&test, ""));
             let row = evidence.at(file, one)?.map(|t| t.path());
+            if row.is_none() && !one.is_empty() {
+                return Err(format!("{RULES}/{name}: {file} holds no test `{one}`"));
+            }
             let short = test.rsplit('/').next().unwrap_or(&test);
             tests.push(json!({ "name": short, "file": file, "row": row }));
         }
         out.push(
-            json!({ "id": name.trim_end_matches(".v1.md"), "title": field(&text, "title"),
+            json!({ "id": name.split('.').next(), "title": field(&text, "title"),
             "about": field(&text, "statement"), "file": format!("{RULES}/{name}"),
             "gates": gates, "tests": tests }),
         );

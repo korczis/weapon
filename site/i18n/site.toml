@@ -456,7 +456,7 @@ title = { en = "The HTTP API", cs = "HTTP API" }
 description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
 raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
 # The paths that are no operation of the table; those have their words in labs.console.asks. The
-# English is the summary in crates/weapon/src/openapi.rs.
+# English is the summary in crates/weapon/src/routes.rs.
 # `of` marks the English a Czech text was made from. The build refuses the text when that English
 # has changed, shows both and names the new mark; read them before you write it.
 [api.asks]
@@ -465,7 +465,7 @@ raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument O
 "/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)", of = "e77d0f28" }
 "/capabilities" = { cs = "Seznam schopností (režim introspect)", of = "71542b87" }
 "/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)", of = "488197df" }
-"/invoke" = { cs = "Spustí schopnost (režim orchestrate)", of = "09d4c439" }
+"/invoke" = { cs = "Spustí schopnost (režim orchestrate); recept bere jen prostá slova, jiná potřebují režim exec a hlavičku x-weapon-token", of = "761a5e8b" }
 "/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token", of = "f823eac7" }
 "/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho", of = "84ef2430" }
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }

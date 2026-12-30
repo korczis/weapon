@@ -309,7 +309,7 @@ they are listed and not run.
 
 ## Quality bar (enforced from day one)
 
-`just verify` runs every gate below except the benchmarks. It needs, beside the pinned Rust: just 1.36, Majordomus,
+`just verify` runs what CI runs, but for the benchmarks, the real neighbours and production. It needs, beside the pinned Rust: just 1.36, Majordomus,
 `cargo install cargo-llvm-cov`, Lean through [elan](https://github.com/leanprover/elan) (`lean/lean-toolchain` pins it),
 Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for the browser tests. The site build fetches the Zola that `.zola-version` pins.
 
@@ -361,8 +361,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
-runs the neighbours too, and of the benchmarks only a short run of the core's.
+So `just verify` leaves out `just bench`, `just neighbours`, `just done` and the comparison of the site's results
+with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 

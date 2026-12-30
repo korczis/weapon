@@ -44,7 +44,8 @@ was renamed or removed.
 # Failure behaviour
 
 `weapon-site data`, which `scripts/site-build.sh` runs, exits 1 when a text names a test that no suite
-holds, and when the languages name different tests. When logs are there, or in CI, it also exits 1 on
+holds, when the languages name different tests, and when a rule
+names a Rust test that is not there. When logs are there, or in CI, it also exits 1 on
 a log that is missing, cut short or of another commit, on a count that differs from the lines above it,
 on a failed test, on a test that no log mentions and on one that no source holds.
 `weapon-site passed`, the gate `site-results`, exits 1 when a test the built site shows as passed is in no log

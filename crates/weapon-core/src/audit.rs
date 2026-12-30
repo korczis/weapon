@@ -6,6 +6,42 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+/// Names each kind of line once: a new one has its name and stands in `ALL`, or it does not compile.
+macro_rules! after {
+    ($($(#[$about:meta])* $kind:ident = $action:literal,)+) => {
+        /// A line that tells what became of something the log already holds. The topic of the site
+        /// about the log names every one, and a test compares the two (`tests/docs.rs`).
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        pub enum After { $($(#[$about])* $kind,)+ }
+
+        impl After {
+            pub const ALL: &'static [Self] = &[$(Self::$kind,)+];
+
+            /// The action of the line.
+            pub fn action(self) -> &'static str {
+                match self { $(Self::$kind => $action,)+ }
+            }
+        }
+    };
+}
+
+after! {
+    /// A program of the arsenal ended.
+    Arsenal = "arsenal.end",
+    /// A follow of a job over `/live` ended.
+    Follow = "follow.end",
+    /// A handler of `weapon react` ran, with its error.
+    Reaction = "reaction",
+    /// A scan has its job.
+    ScanStarted = "remote.emit.started",
+    /// The job is not what was planned.
+    ScanDiffers = "remote.emit.differs",
+    /// The answer was lost, and the job was found by its label.
+    ScanFound = "remote.emit.found",
+    /// The answer was lost, and no job was found.
+    ScanLost = "remote.emit.lost",
+}
+
 /// A thin writer around the audit log path.
 #[derive(Debug, Clone)]
 pub struct Audit {
@@ -27,6 +63,11 @@ impl Audit {
         if let Err(e) = self.write(action, caller, detail) {
             tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
         }
+    }
+
+    /// Record what became of something that is in the log already.
+    pub fn after(&self, what: After, caller: &str, detail: serde_json::Value) {
+        self.record(what.action(), caller, detail);
     }
 
     /// Record a request that weapon turned down, and give back the reason for the caller. It is

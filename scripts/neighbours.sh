@@ -80,11 +80,15 @@ bash scripts/site-deps.sh --browser
 cargo build --locked -p weapon
 # Each has a row on the site, by its name here, and the log says when it passed
 # (crates/weapon-site/src/scripts.rs and results.rs).
-asked() {
-    local began=$SECONDS
-    node "$@"
+# Each runs as a command of its own, so that the gates see it; an error stops the script before its line.
+passed() {
     echo "passed: $1 in $((SECONDS - began))s"
+    began=$SECONDS
 }
-asked tests/scanner-record.mjs --check
-asked tests/console-record.mjs --check
-asked tests/console.neighbours.mjs
+began=$SECONDS
+node tests/scanner-record.mjs --check
+passed tests/scanner-record.mjs
+node tests/console-record.mjs --check
+passed tests/console-record.mjs
+node tests/console.neighbours.mjs
+passed tests/console.neighbours.mjs

@@ -77,6 +77,65 @@ fn the_default_address_of_the_server_stands_once() {
     );
 }
 
+/// The addresses of this machine that a text names, each with its port: `127.0.0.1:8787`.
+fn loopback(text: &str) -> Vec<String> {
+    let hosts = ["127.0.0.1:", "localhost:", "[::1]:"];
+    let after = |host: &'static str| {
+        text.split(host).skip(1).map(move |rest| {
+            let port: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            (host, port)
+        })
+    };
+    let named = hosts.into_iter().flat_map(after);
+    named
+        .filter(|(_, port)| !port.is_empty())
+        .map(|(host, port)| format!("{host}{port}"))
+        .collect()
+}
+
+/// A text for a reader names the server where Config puts it, and a neighbour where the example of
+/// the configuration does. Any other port of this machine is a mistake or a second truth.
+fn other_ports(texts: &[(String, String)], bind: &str, example: &str) -> Vec<String> {
+    let neighbours = example.lines().filter(|l| l.starts_with("url = "));
+    let known: Vec<String> = neighbours.flat_map(loopback).collect();
+    let read = |f: &str| {
+        f == "README.md"
+            || (f.starts_with("docs/") && f.ends_with(".md"))
+            || (f.starts_with("site/i18n/") && f.ends_with(".toml"))
+    };
+    let odd = |(file, text): &(String, String)| {
+        let named = loopback(text).into_iter();
+        let odd = named.filter(|at| at != bind && !known.contains(at));
+        odd.map(|at| format!("{file}: {at}")).collect::<Vec<_>>()
+    };
+    texts
+        .iter()
+        .filter(|(f, _)| read(f))
+        .flat_map(odd)
+        .collect()
+}
+
+#[test]
+fn a_text_names_no_other_port_of_this_machine() {
+    let bind = weapon_core::Config::default().bind;
+    let all = tracked();
+    let text = |file: &str| all.iter().find(|(f, _)| f == file).expect(file).1.clone();
+    let example = text("weapon.example.toml");
+    assert_eq!(other_ports(&all, &bind, &example), Vec::<String>::new());
+    // The plant of the review: another port in each text that names the server.
+    let holds = |(f, t): &&(String, String)| {
+        t.contains(&bind) && (f.ends_with(".md") || f.starts_with("site/i18n/"))
+    };
+    let files: Vec<_> = all.iter().filter(holds).map(|(f, _)| f.clone()).collect();
+    assert!(files.len() > 5, "{files:?}");
+    for file in files.iter().filter(|f| *f != "docs/settings.md") {
+        let planted = [(file.clone(), text(file).replace(&bind, "127.0.0.1:9999"))];
+        assert!(!other_ports(&planted, &bind, &example).is_empty(), "{file}");
+    }
+    let said = "at localhost:80, [::1]:8787 and 127.0.0.1: nothing";
+    assert_eq!(loopback(said), ["localhost:80", "[::1]:8787"]);
+}
+
 /// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
 /// wherever it stands: a comment names one as well as a string does.
 const FIELDS: [&str; 2] = ["env.local", "T.local"];
@@ -156,11 +215,14 @@ fn nothing_private_is_published() {
     assert!(read > 100 && bad.is_empty(), "something private in {bad:?}");
 }
 
-/// The tests marked `#[ignore]` in a file that the script does not run.
+/// The files with a test that `#[ignore]` leaves out, wherever it stands, and that the script does not
+/// run: a test inside a source file is run by no script, so there it is always refused.
 fn left_out(tests: &[(String, String)], script: &str) -> Vec<String> {
-    let ignored = tests
-        .iter()
-        .filter(|(_, text)| text.lines().any(|l| l.starts_with("#[ignore")));
+    let leaves = |l: &str| {
+        let own = l.trim_start();
+        own.starts_with("#[ignore") || (own.starts_with("#[cfg_attr(") && own.contains("ignore"))
+    };
+    let ignored = tests.iter().filter(|(_, text)| text.lines().any(leaves));
     let stem = |file: &str| {
         Path::new(file)
             .file_stem()
@@ -176,8 +238,8 @@ fn left_out(tests: &[(String, String)], script: &str) -> Vec<String> {
         })
     };
     ignored
+        .filter(|(file, _)| file.contains("/src/") || !run(&stem(file)))
         .map(|(file, _)| stem(file))
-        .filter(|name| !run(name))
         .collect()
 }
 
@@ -191,6 +253,12 @@ fn every_ignored_test_runs_against_the_real_program() {
     assert_eq!(left_out(&made_up, ""), ["other"]);
     assert_eq!(left_out(&made_up, &format!("# {command}")), ["other"]);
     assert!(left_out(&made_up, command).is_empty());
+    // In a source file, indented as a module of tests is (the last remark of the review).
+    for mark in ["#[ignore = \"x\"]", "#[cfg_attr(all(), ignore)]"] {
+        let text = format!("mod tests {{\n    {mark}\n    fn t() {{}}\n}}");
+        let inside = [("a/src/other.rs".to_string(), text)];
+        assert_eq!(left_out(&inside, command), ["other"]);
+    }
 
     let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
     let rust = tracked()

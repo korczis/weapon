@@ -1,14 +1,12 @@
-//! HTTP surface: REST endpoints plus an OpenAPI document and Swagger UI.
+//! HTTP surface: what answers each address. The addresses stand in `routes.rs`.
 
 use std::collections::HashMap;
 use std::io::IsTerminal;
 
 use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::middleware;
 use axum::response::{Html, IntoResponse};
-use axum::routing::{get, post, MethodRouter};
-use axum::{Json, Router};
+use axum::Json;
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 use weapon_core::request::{Exec, Request as _, Script};
@@ -16,7 +14,8 @@ use weapon_core::secret::Shown;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{door, live, openapi, pages, token};
+pub(crate) use crate::routes::router;
+use crate::{door, openapi, token};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -44,10 +43,10 @@ pub(crate) async fn serve_on(
     Ok(())
 }
 
-type Answer = (StatusCode, Json<Value>);
+pub(crate) type Answer = (StatusCode, Json<Value>);
 
 /// The body of a request. One that cannot be read is answered like every other fault.
-struct Body(Value);
+pub(crate) struct Body(pub Value);
 
 #[axum::async_trait]
 impl<S: Send + Sync> FromRequest<S> for Body {
@@ -64,46 +63,20 @@ fn failed(status: StatusCode, why: String) -> Answer {
     (status, Json(json!({ "error": why })))
 }
 
-/// The route of one operation: its input is the body.
-fn operation(name: &'static str) -> MethodRouter<AppState> {
-    post(
-        move |State(state): State<AppState>, headers: HeaderMap, Body(input): Body| async move {
-            match state.operate(name, input, door::caller(&headers)).await {
-                Ok(v) => (StatusCode::OK, Json(v)),
-                Err(e) => refused(&state, e),
-            }
-        },
-    )
-}
-
-pub fn router(state: AppState) -> Router {
-    let mut routes = Router::new();
-    for o in &OPERATIONS {
-        routes = routes.route(&format!("/{}", o.name), operation(o.name));
+/// The answer to one operation.
+pub(crate) async fn operate(
+    state: AppState,
+    name: &'static str,
+    headers: HeaderMap,
+    input: Value,
+) -> Answer {
+    match state.operate(name, input, door::caller(&headers)).await {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => refused(&state, e),
     }
-    routes
-        .route("/", get(root))
-        .route("/healthz", get(|| async { "ok" }))
-        .route("/summary", get(summary))
-        .route("/openapi.json", get(openapi_json))
-        .route("/swagger", get(swagger))
-        .route("/discover", post(discover))
-        .route("/capabilities", get(list_caps))
-        .route("/capabilities/:id", get(describe_cap))
-        .route("/invoke", post(invoke))
-        .route("/rhai", post(rhai))
-        .route("/rhai/check", post(rhai_check))
-        .route("/rhai/functions", get(rhai_functions))
-        .route("/exec", post(exec))
-        .route("/live", get(live::upgrade))
-        .route("/editor", get(pages::editor))
-        .route("/console", get(pages::console))
-        .route("/editor/:file", get(pages::file))
-        .layer(middleware::from_fn_with_state(state.clone(), door::guard))
-        .with_state(state)
 }
 
-async fn root() -> Json<Value> {
+pub(crate) async fn root() -> Json<Value> {
     let operations: Vec<_> = OPERATIONS.iter().map(|o| format!("/{}", o.name)).collect();
     Json(json!({
         "operations": operations,
@@ -114,15 +87,15 @@ async fn root() -> Json<Value> {
     }))
 }
 
-async fn summary(State(state): State<AppState>) -> Json<Value> {
+pub(crate) async fn summary(State(state): State<AppState>) -> Json<Value> {
     Json(state.summary().await)
 }
 
-async fn openapi_json() -> Json<Value> {
+pub(crate) async fn openapi_json() -> Json<Value> {
     Json(openapi::document(env!("CARGO_PKG_VERSION")))
 }
 
-async fn swagger() -> Html<&'static str> {
+pub(crate) async fn swagger() -> Html<&'static str> {
     Html(openapi::SWAGGER_HTML)
 }
 
@@ -137,14 +110,14 @@ fn refused(state: &AppState, why: String) -> Answer {
     failed(status, why)
 }
 
-async fn discover(State(state): State<AppState>) -> impl IntoResponse {
+pub(crate) async fn discover(State(state): State<AppState>) -> impl IntoResponse {
     match state.discover("http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
     }
 }
 
-async fn list_caps(
+pub(crate) async fn list_caps(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
@@ -155,7 +128,10 @@ async fn list_caps(
     }
 }
 
-async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
+pub(crate) async fn describe_cap(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
     match state.describe_json(&id, "http").await {
         Ok(Some(v)) => (StatusCode::OK, Json(v)),
         Ok(None) => (
@@ -166,25 +142,33 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
     }
 }
 
-async fn invoke(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+pub(crate) async fn invoke(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
     match state.invoke(&body, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
-async fn rhai_check(Body(body): Body) -> Answer {
+pub(crate) async fn rhai_check(Body(body): Body) -> Answer {
     match Script::read(&body) {
         Ok(asked) => (StatusCode::OK, Json(openapi::checked(&asked.script))),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
-async fn rhai_functions() -> Json<Value> {
+pub(crate) async fn rhai_functions() -> Json<Value> {
     Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
-async fn rhai(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+pub(crate) async fn rhai(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
     let asked = match Script::read(&body) {
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
@@ -203,7 +187,11 @@ fn token(headers: &HeaderMap) -> Shown {
         .into()
 }
 
-async fn exec(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+pub(crate) async fn exec(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Body(body): Body,
+) -> Answer {
     let asked = match Exec::read(&body) {
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
@@ -761,5 +749,27 @@ mod tests {
         // What fails for another reason keeps its own status.
         let (st, _) = post(test_state(), "/tools", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn introspect_off_names_no_library_of_the_configuration() {
+        let entry = json!({ "name": "kept-quiet", "path": "l.wasm", "sha256": "0" });
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.libraries = vec![serde_json::from_value(entry).unwrap()];
+        for (introspect, wanted) in [
+            (
+                true,
+                "no library `x`; the configuration has kept-quiet in `[[library]]`",
+            ),
+            (false, "no library `x`"),
+        ] {
+            cfg.modes.introspect = introspect;
+            let ask = json!({ "name": "x", "questions": [] });
+            let (st, told) = post(AppState::new(cfg.clone()), "/library", ask, None).await;
+            assert_eq!(
+                (st, &told["error"]),
+                (StatusCode::BAD_REQUEST, &json!(wanted))
+            );
+        }
     }
 }

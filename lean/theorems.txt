@@ -1,43 +1,86 @@
 Weapon.Correlation.base_le_cap: none
+    Weapon.Correlation.base_le_cap (modelMatch : Bool) : Correlation.base modelMatch ≤ Correlation.cap
 Weapon.Correlation.penalty_mono: propext
+    Weapon.Correlation.penalty_mono {g₁ g₂ : Nat} (b window : Nat) (h : g₁ ≤ g₂) : Correlation.penalty g₁ b window ≤ Correlation.penalty g₂ b window
 Weapon.Correlation.score_antitone_in_gap: Quot.sound, propext
+    Weapon.Correlation.score_antitone_in_gap {g₁ g₂ : Nat} (b window : Nat) (h : g₁ ≤ g₂) : Correlation.score g₂ b window ≤ Correlation.score g₁ b window
 Weapon.Correlation.score_capped: none
+    Weapon.Correlation.score_capped (gap window : Nat) (modelMatch : Bool) : Correlation.score gap (Correlation.base modelMatch) window ≤ Correlation.cap
 Weapon.Correlation.score_le_cap: none
+    Weapon.Correlation.score_le_cap (gap b window : Nat) (hb : b ≤ Correlation.cap) : Correlation.score gap b window ≤ Correlation.cap
 Weapon.Findings.disjoint: none
+    Weapon.Findings.disjoint {Port : Type} (before after : Port → Prop) (p : Port) : ¬(Findings.opened before after p ∧ Findings.closed before after p)
 Weapon.Findings.read_counts: propext
+    Weapon.Findings.read_counts {Record : Type} (ask : Nat → Findings.Page Record) (count pages : Nat) (got all : List Record) (h : Findings.read ask count pages got = some all) : count ≤ all.length ∧ ∃ at_, (ask at_).next = none ∧ (ask at_).total = all.length
 Weapon.Findings.read_whole: propext
+    Weapon.Findings.read_whole {Record : Type} (ask : Nat → Findings.Page Record) (job : List Record) (count pages : Nat) (honest : ∀ (n : Nat), (ask n).records <+: List.drop n job) (total : ∀ (n : Nat), (ask n).next = none → (ask n).total = job.length) (got all : List Record) (start : got <+: job) (h : Findings.read ask count pages got = some all) : all = job
 Weapon.Findings.rebuilds: Classical.choice, Quot.sound, propext
+    Weapon.Findings.rebuilds {Port : Type} (before after : Port → Prop) (p : Port) : after p ↔ before p ∧ ¬Findings.closed before after p ∨ Findings.opened before after p
 Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
+    Weapon.Follow.kept_is_the_stretch {Event : Type} (log : List Event) (pages : List Nat) (cursor : Nat) : List.take cursor log ++ (Follow.follow log cursor pages).fst = List.take (Follow.follow log cursor pages).snd log
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
+    Weapon.Follow.resumed_is_whole {Event : Type} (log : List Event) (first second : List Nat) (ended : (Follow.follow log (Follow.follow log 0 first).snd second).snd = log.length) : (Follow.follow log 0 first).fst ++ (Follow.follow log (Follow.follow log 0 first).snd second).fst = log
 Weapon.Tools.nothing_shown_without_introspect: propext
+    Weapon.Tools.nothing_shown_without_introspect (m : Modes) (h : m.introspect = false) : Tools.met Tools.Needs.introspect m = false
 Weapon.Tools.nothing_without_orchestrate: propext
+    Weapon.Tools.nothing_without_orchestrate (n : Tools.Needs) (m : Modes) (h : m.orchestrate = false) : Tools.met n m = false
 Weapon.Tools.open_world_emits: Quot.sound, propext
+    Weapon.Tools.open_world_emits (r : Option Bool) (o : Option Tools.Effect) : Tools.effectOf r (some true) o = Tools.Effect.emit
 Weapon.Tools.open_world_never_runs: Quot.sound, propext
+    Weapon.Tools.open_world_never_runs (r : Option Bool) (o : Option Tools.Effect) (allowed : Bool) : Tools.runs (Tools.effectOf r (some true) o) allowed = false
 Weapon.Tools.operator_never_lowers: propext
+    Weapon.Tools.operator_never_lowers (r w : Option Bool) (o : Option Tools.Effect) (s : Tools.Effect) (h : Tools.said r w = some s) : s.rank ≤ (Tools.effectOf r w o).rank
 Weapon.Tools.silence_emits: propext
+    Weapon.Tools.silence_emits : Tools.effectOf none none none = Tools.Effect.emit
 Weapon.allowed_iff: propext
+    Weapon.allowed_iff (c : Config) : execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false
 Weapon.allowed_implies_flag: propext
+    Weapon.allowed_implies_flag (c : Config) (h : execAllowed c = true) : c.modes.exec = true
 Weapon.allowed_implies_token: propext
+    Weapon.allowed_implies_token (c : Config) (h : execAllowed c = true) : c.execToken.isEmpty = false
 Weapon.chain_bounded: Quot.sound, propext
+    Weapon.chain_bounded (g : Guard) {depth length : Nat} (h : Chain g depth length) : length ≤ g.maxDepth + 1
 Weapon.contained_in_budget_permits: none
+    Weapon.contained_in_budget_permits (t : Token) (r : Request) (now : Nat) (hexp : now < t.expiresAt) (hnonce : r.nonce = t.nonce) (htarget : r.ranges ≠ []) (hrate : r.ratePps ≤ t.ratePps) (hdl : r.deadline ≤ t.deadline) (hcontained : ∀ (rng : Range), rng ∈ r.ranges → ∃ g, g ∈ t.ranges ∧ within rng g) : permits t r now
 Weapon.deadline_exceeded_refused: Quot.sound, propext
+    Weapon.deadline_exceeded_refused (t : Token) (r : Request) (now : Nat) (h : t.deadline < r.deadline) : ¬permits t r now
 Weapon.default_exec_off: propext
+    Weapon.default_exec_off (t : String) : execAllowed { modes := defaultModes, execToken := t } = false
 Weapon.disabled_exec_stays_off: propext
+    Weapon.disabled_exec_stays_off (c : Config) (h : c.modes.exec = false) : execAllowed c = false
 Weapon.empty_token_blocks: propext
+    Weapon.empty_token_blocks (c : Config) (h : c.execToken.isEmpty = true) : execAllowed c = false
 Weapon.excluded_address_unplanned: none
+    Weapon.excluded_address_unplanned (scope excluded planned : List Range) (h : covers scope excluded planned) (e : Range) (he : e ∈ excluded) (x : Nat) (hx : holds e x) (p : Range) : p ∈ planned → ¬holds p x
 Weapon.expired_refused: Quot.sound, propext
+    Weapon.expired_refused (t : Token) (r : Request) (now : Nat) (h : t.expiresAt ≤ now) : ¬permits t r now
 Weapon.firings_bounded: Quot.sound, propext
+    Weapon.firings_bounded (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Reached g last state) {now : Nat} (later : last ≤ now) : (kept g now state.snd).length ≤ g.limit
 Weapon.foreign_page_refused: Classical.choice, Quot.sound, propext
+    Weapon.foreign_page_refused (ownPage : String → String → Bool) (loopback : String → Bool) (o h : String) (foreign : ownPage o h = false) : welcome ownPage loopback [] { origin := some o, host := h } = false
 Weapon.kept_kept: Quot.sound, propext
+    Weapon.kept_kept (g : Guard) {now later : Nat} (h : now ≤ later) (recent : List Nat) : kept g later (kept g now recent) = kept g later recent
 Weapon.listing_is_monotone: Classical.choice, Quot.sound, propext
+    Weapon.listing_is_monotone (ownPage : String → String → Bool) (loopback : String → Bool) (listed : List String) (more : String) (k : Knock) (h : welcome ownPage loopback listed k = true) : welcome ownPage loopback (more :: listed) k = true
 Weapon.no_targets_refused: none
+    Weapon.no_targets_refused (t : Token) (r : Request) (now : Nat) (h : r.ranges = []) : ¬permits t r now
 Weapon.nonce_mismatch_refused: none
+    Weapon.nonce_mismatch_refused (t : Token) (r : Request) (now : Nat) (h : r.nonce ≠ t.nonce) : ¬permits t r now
 Weapon.nothing_forgotten: Quot.sound, propext
+    Weapon.nothing_forgotten (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Reached g last state) {now : Nat} (later : last ≤ now) : kept g now state.fst = kept g now state.snd
 Weapon.out_of_scope_refused: none
+    Weapon.out_of_scope_refused (t : Token) (r : Request) (now : Nat) (rng : Range) (hmem : rng ∈ r.ranges) (hout : ∀ (g : Range), g ∈ t.ranges → ¬within rng g) : ¬permits t r now
 Weapon.page_welcome_iff: Classical.choice, Quot.sound, propext
+    Weapon.page_welcome_iff (ownPage : String → String → Bool) (loopback : String → Bool) (listed : List String) (o h : String) : welcome ownPage loopback listed { origin := some o, host := h } = true ↔ loopback h = true ∧ ownPage o h = true ∨ o ∈ listed
 Weapon.plan_stays_in_engagement: none
+    Weapon.plan_stays_in_engagement (t : Token) (r : Request) (now : Nat) (excluded planned : List Range) (hp : permits t r now) (hc : covers r.ranges excluded planned) (p : Range) (hm : p ∈ planned) (x : Nat) (hx : holds p x) : ∃ g, g ∈ t.ranges ∧ holds g x
 Weapon.planned_address_permitted: none
+    Weapon.planned_address_permitted (scope excluded planned : List Range) (h : covers scope excluded planned) (p : Range) (hp : p ∈ planned) (x : Nat) (hx : holds p x) : ∃ g, g ∈ scope ∧ holds g x
 Weapon.rate_exceeded_refused: Quot.sound, propext
+    Weapon.rate_exceeded_refused (t : Token) (r : Request) (now : Nat) (h : t.ratePps < r.ratePps) : ¬permits t r now
 Weapon.reached_bounded: Quot.sound, propext
+    Weapon.reached_bounded (g : Guard) {last : Nat} {state : List Nat × List Nat} (h : Reached g last state) : state.fst.length ≤ g.limit
 Weapon.rebinding_refused: Classical.choice, Quot.sound, propext
+    Weapon.rebinding_refused (ownPage : String → String → Bool) (loopback : String → Bool) (o h : String) (name : loopback h = false) : welcome ownPage loopback [] { origin := some o, host := h } = false
 Weapon.step_bounded: Quot.sound, propext
+    Weapon.step_bounded (g : Guard) (depth now : Nat) (recent : List Nat) (h : recent.length ≤ g.limit) : (step g depth now recent).length ≤ g.limit

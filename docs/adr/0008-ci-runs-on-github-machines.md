@@ -59,4 +59,6 @@ price: such a row shows no time, because the build cannot know it.
   run on `main` stands in a group of its own and ends by itself, and a deploy refuses to replace a newer site.
 - A pull request still needs the owner's machine once, for the experiments. When it is
   off, no pull request gets all its checks.
+- The job on the owner's machine takes the version of Rust from `rust-toolchain.toml` (note of 2026-12-30): it
+  was typed there, and a new pin would have measured with the old compiler.
 - GitHub's machines can be scarce too: on the same day jobs waited there for more than twenty minutes.

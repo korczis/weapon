@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+use weapon_core::audit::After;
 use weapon_core::config::Config;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::FUNCTIONS;
@@ -546,8 +547,9 @@ fn renewed(text: &str, derive: impl Fn(&str) -> String) -> String {
     out
 }
 
-/// Names a document has to hold, all of them, each with the place it comes from.
-fn complete() -> Vec<String> {
+/// Names a document has to hold, all of them, each with the place it comes from. `read` gives a
+/// file, so that a test can change one.
+fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
     let names = |folder: &str, end: &str| -> Vec<String> {
         let below = listed()
             .iter()
@@ -572,6 +574,12 @@ fn complete() -> Vec<String> {
         let limits = by.values().filter_map(|v| v.as_integer());
         limits.map(|n| format!(" {n} ")).collect()
     };
+    // The table itself, line by line, where a document shows it.
+    let table = read("federation/algoglyph.toml");
+    let table = table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let table = table.map(|l| format!("\n{l}\n"));
     let operations = OPERATIONS.iter().map(|o| format!("weapon {}`", o.name));
     let wanted: Vec<(&str, Vec<String>)> = vec![
         ("PAPER.md", operations.collect()),
@@ -579,6 +587,8 @@ fn complete() -> Vec<String> {
         ("docs/adr/0006-findings-are-computed-in-weapon.md", limits()),
         ("README.md", lists(&["surfaces", "functions"])),
         ("docs/federation.md", lists(&["operations"])),
+        ("docs/federation.md", table.collect()),
+        ("docs/arsenal.md", lists(&["arsenal"])),
         ("PAPER.md", names("lean/Weapon", ".lean")),
         ("PAPER.md", functions),
         ("README.md", names("crates", "")),
@@ -641,6 +651,10 @@ fn topics_are_whole(known: &Known) -> Vec<String> {
         ("http-openapi", keys(&api["paths"])),
         ("mcp-server", words(&api["x-mcp-tools"])),
         (
+            "audit-log",
+            After::ALL.iter().map(|a| a.action().into()).collect(),
+        ),
+        (
             "rhai-editor",
             words(&api["paths"]["/live"]["get"]["x-requests"]),
         ),
@@ -664,11 +678,38 @@ fn a_name_left_out_of_a_topic_is_told_with_its_language() {
     );
 }
 
+/// The plants of the review of 2026-12-30: each passed when only some of the documents were asked.
+#[test]
+fn a_changed_limit_and_a_list_without_its_marks_are_refused() {
+    let with = |file: &str, from: &str, to: &str| {
+        let planted = read(file).replacen(from, to, 1);
+        assert_ne!(planted, read(file), "{file} holds {from}");
+        complete(&|asked| match asked == file {
+            true => planted.clone(),
+            false => read(asked),
+        })
+    };
+    let limit = with(
+        "docs/federation.md",
+        "most_vertices = 400",
+        "most_vertices = 300",
+    );
+    assert_eq!(
+        limit,
+        ["docs/federation.md: does not hold `most_vertices = 400`"]
+    );
+    let marks = with("docs/arsenal.md", "<!-- derived:arsenal -->\n", "");
+    assert_eq!(
+        marks,
+        ["docs/arsenal.md: does not hold `<!-- derived:arsenal -->`"]
+    );
+}
+
 #[test]
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
-    let mut faults = complete();
+    let mut faults = complete(&read);
     faults.extend(topics_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));

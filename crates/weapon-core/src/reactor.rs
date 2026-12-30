@@ -226,7 +226,8 @@ impl Reactor {
             for index in 0..handlers {
                 let now_ms = now_ms.saturating_add((self.clock)().saturating_sub(began));
                 if let Some(firing) = self.fire(index, &event, now_ms, &mut queue) {
-                    self.audit.record("reaction", "reactor", json!(firing));
+                    let what = crate::audit::After::Reaction;
+                    self.audit.after(what, "reactor", json!(firing));
                     firings.push(firing);
                 }
             }

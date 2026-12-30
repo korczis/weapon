@@ -161,6 +161,6 @@ en = ["A map of the {mcp/tools} tools weapon advertises"]
 cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
 
 [[claim]]
-file = "site/i18n/topics/http-openapi.toml"
-en = ["each up to {door/logged} times a minute"]
-cs = ["každé nejvýš {door/logged}krát za minutu"]
+file = "site/i18n/topics/audit-log.toml"
+en = ["up to {door/logged} a minute"]
+cs = ["nejvýš {door/logged}krát za minutu"]
