@@ -39,8 +39,22 @@ events = "/events"
 finished = "/finished"
 kind = "/type"
 data = "/data"
+state = "/state"
+reason = "/reason"
+partial = "/partial"
 page = 500
 wait_ms = 5000
+
+[events.kinds]
+record = "record"
+state = "state"
+progress = "progress"
+
+[events.progress]
+percent = "/percent"
+sent = "/sent"
+total = "/total"
+found = "/found"
 
 [events.jobs]
 tool = "masscan_jobs_list"
@@ -76,4 +90,5 @@ banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
 steady = ["X509"]
+presence = ["arp", "icmp"]
 page = 500

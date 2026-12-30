@@ -1,0 +1,43 @@
+{
+  "discover": {
+    "entries": 38,
+    "content": 0,
+    "size": 0,
+    "mtime": 0,
+    "ctime": 0,
+    "atime": 7,
+    "records": 15
+  },
+  "serve": {
+    "entries": 38,
+    "content": 0,
+    "size": 0,
+    "mtime": 0,
+    "ctime": 0,
+    "atime": 7,
+    "records": 15,
+    "sockets": 1,
+    "exec": "refused"
+  },
+  "planted library": {
+    "entries": 40,
+    "content": 0,
+    "size": 0,
+    "mtime": 0,
+    "ctime": 0,
+    "atime": 7,
+    "ran": "no"
+  },
+  "planted folder named in the configuration": {
+    "refused": "yes",
+    "ran": "no"
+  },
+  "library in the operator's own folder": {
+    "wrong version": "yes",
+    "ran": "yes"
+  },
+  "sandbox": {
+    "discover records": 15,
+    "serve starts": "no"
+  }
+}

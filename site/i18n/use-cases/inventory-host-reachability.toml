@@ -203,7 +203,7 @@ We built a tree of 18 files with 24 entry points, listed them by hand beforehand
 
 **First run, revision a7d9c1f.** weapon reported 13 entries, all real: precision is 13/13 and recall 13/24, or 54 %. [tab:lab] assigns the 11 misses to rules. The most serious was `deploy`. Its header is `deploy target="stage":`, and the rule for recipe headers did not accept a default value. A recipe that takes the name of an environment, with a harmless one as the default, is a natural way to write a deployment. The inventory lost it without a word.
 
-**Second run, corrected rule.** The header is now [read with its default values](src:crates/weapon-core/src/discovery.rs). weapon reported 15 entries, again all real, and recall rose to 15/24, or 63 %. The nine that remain missed are the losses [tab:model] still names. Raising the depth to six levels recovered one of them and gave 16.
+**Second run, corrected rule.** The header is now [read with its default values](src:crates/weapon-core/src/discovery.rs). [weapon reported 15 entries](test:experiments/host-inventory), again all real, and recall rose to 15/24, or 63 %. The nine that remain missed are the losses [tab:model] still names. Raising the depth to six levels recovered one of them and gave 16.
 
 As a second list we asked `just --summary` in each of the six folders with recipes. It returned 10 names. The first run already knew 6 of them, the second 8. The union has 17 entries in both cases, 71 % of the truth, so the second list had made up for the faulty rule before anyone corrected it.
 
@@ -214,7 +214,7 @@ Sestavili jsme strom o 18 souborech s 24 vstupními body, předem je ručně vyp
 
 **První běh, revize a7d9c1f.** weapon uvedl 13 položek a všechny skutečné: přesnost je 13/13 a úplnost 13/24, tedy 54 %. [tab:lab] přiřazuje 11 přehlédnutých k pravidlům. Nejvážnější byl `deploy`. Jeho hlavička zní `deploy target="stage":` a pravidlo pro hlavičky receptů výchozí hodnotu nepřipouštělo. Recept, který bere název prostředí a jako výchozí má to neškodné, je přitom přirozený způsob, jak nasazení zapsat. Soupis ho ztratil bez jediného slova.
 
-**Druhý běh, opravené pravidlo.** Hlavička se teď [čte i s výchozími hodnotami](src:crates/weapon-core/src/discovery.rs). weapon uvedl 15 položek, opět samé skutečné, a úplnost stoupla na 15/24, tedy 63 %. Devět stále chybějících patří ke ztrátám, které [tab:model] uvádí dál. Zvýšení hloubky na šest úrovní vrátilo jednu z nich a dalo 16.
+**Druhý běh, opravené pravidlo.** Hlavička se teď [čte i s výchozími hodnotami](src:crates/weapon-core/src/discovery.rs). [weapon uvedl 15 položek](test:experiments/host-inventory), opět samé skutečné, a úplnost stoupla na 15/24, tedy 63 %. Devět stále chybějících patří ke ztrátám, které [tab:model] uvádí dál. Zvýšení hloubky na šest úrovní vrátilo jednu z nich a dalo 16.
 
 Jako druhý seznam jsme v každé ze šesti složek s recepty použili `just --summary`. Vrátil 10 názvů. První běh jich už znal 6, druhý 8. Sjednocení má v obou případech 17 položek, tedy 71 % skutečného počtu, takže druhý seznam vadu pravidla vyrovnal dřív, než ji někdo opravil.
 

@@ -4,11 +4,14 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::process::Command;
+use weapon_site::suites::{Evidence, State, Test};
 use weapon_site::{cases, check, model, project, run, topics};
 
 const WORDS: &str = r##"
 [ui]
 lang_name = { en = "English", cs = "Čeština" }
+data_api = { en = "Routes.", cs = "Cesty." }
+data_list = { en = "Found.", cs = "Nalezeno." }
 footer_note = { en = "Only yours.", cs = "Jen vaše." }
 explore = { en = "Explore", cs = "Prozkoumat" }
 [meta]
@@ -30,16 +33,46 @@ description = { en = "What we do", cs = "Co děláme" }
 all = { en = "All services", cs = "Všechny služby" }
 one = { en = "Service", cs = "Služba" }
 contact.email = { same = "desk@example.org" }
+[code.langs]
+sh = { same = "Shell" }
+rhai = { same = "Rhai" }
+[start]
+lang = "sh"
+code = "ls"
 [[surfaces.tabs]]
+lang = "rhai"
+example = "examples/pipelines/a.rhai"
 topic = "one"
 title = { en = "Tile", cs = "Dlaždice" }
 [[surfaces.tabs]]
+lang = "sh"
+code = "ls"
 topic = "two"
 title = { en = "Tile 2", cs = "Dlaždice 2" }
 [topics]
 title = { en = "Topics", cs = "Témata" }
 description = { en = "All topics", cs = "Všechna témata" }
 one = { en = "Topic", cs = "Téma" }
+[tests]
+title = { en = "Tested", cs = "Otestováno" }
+one = { en = "Tests", cs = "Testy" }
+description = { en = "Every test", cs = "Každý test" }
+data = { en = "The results", cs = "Výsledky" }
+[tests.counts]
+left = { en = "{passed} passed, {left} not run", cs = "prošlo {passed}, nespuštěno {left}" }
+[tests.counts.all]
+one = { en = "{n} check", cs = "{n} kontrola" }
+few = { en = "{n} checks", cs = "{n} kontroly" }
+many = { en = "{n} checks", cs = "{n} kontrol" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.counts.tests]
+one = { same = "{n} test" }
+few = { en = "{n} tests", cs = "{n} testy" }
+many = { en = "{n} tests", cs = "{n} testů" }
+passed = { en = "all passed", cs = "všechny prošly" }
+[tests.suites.proofs]
+label = { en = "Proofs", cs = "Důkazy" }
+about = { en = "Of a model", cs = "O modelu" }
 [list]
 gone = ["old"]
 title = { en = "All", cs = "Vše" }
@@ -99,8 +132,13 @@ abstract = { en = "Short [@book].", cs = "Krátce [@book]." }
 [[sections]]
 id = "s"
 title = { en = "Start", cs = "Začátek" }
-text = { en = "Text.", cs = "Věta." }
+text = { en = "Text [held](test:proofs/a).", cs = "Věta [drží](test:proofs/a)." }
 "#;
+
+/// The line of TOPIC that holds its one text.
+fn topic_text() -> &'static str {
+    TOPIC.lines().last().unwrap()
+}
 
 const USE_CASE: &str = r#"
 category = "recon"
@@ -114,8 +152,8 @@ about = { en = "About the job here.", cs = "O práci tady." }
 en = "A host [@book]."
 cs = "Hostitel [@book]."
 [outcome]
-en = "See [one](topic:one) and [code](src:a.rs)."
-cs = "Viz [one](topic:one) a [kód](src:a.rs)."
+en = "See [one](topic:one), [code](src:a.rs) and [proof](test:proofs/a)."
+cs = "Viz [one](topic:one), [kód](src:a.rs) a [důkaz](test:proofs/a)."
 [boundary]
 en = "Recon only."
 cs = "Jen recon."
@@ -267,6 +305,7 @@ fn caps() -> Value {
 fn openapi() -> Value {
     json!({
         "openapi": "3.0.3",
+        "x-mcp-tools": ["weapon_list", "weapon_scan"],
         "info": { "title": "weapon", "version": "0" },
         "paths": {
             "/invoke": { "post": { "summary": "Invoke a capability", "operationId": "invoke" } },
@@ -280,7 +319,24 @@ fn files(caps: &Value, about: &str) -> Result<BTreeMap<String, String>, String> 
 }
 
 fn files_of(caps: &Value, about: &str, words: &str) -> Result<BTreeMap<String, String>, String> {
-    let words = model::load(words).unwrap();
+    files_with(caps, about, words, &Evidence::default())
+}
+
+fn files_with(
+    caps: &Value,
+    about: &str,
+    words: &str,
+    evidence: &Evidence,
+) -> Result<BTreeMap<String, String>, String> {
+    files_in(caps, about, model::load(words).unwrap(), evidence)
+}
+
+fn files_in(
+    caps: &Value,
+    about: &str,
+    words: model::Words,
+    evidence: &Evidence,
+) -> Result<BTreeMap<String, String>, String> {
     let about = model::load(about).unwrap();
     let more = TOPIC.replace("First topic", "Second topic");
     let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
@@ -303,10 +359,48 @@ fn files_of(caps: &Value, about: &str, words: &str) -> Result<BTreeMap<String, S
         &topics,
         &cases,
         &openapi(),
+        evidence,
         "0123456789",
         "now",
     )
     .map(|f| f.into_iter().collect())
+}
+
+#[test]
+fn the_page_of_the_rules_leads_to_each_test_or_to_its_file() {
+    assert!(
+        !files(&caps(), ABOUT)
+            .unwrap()
+            .contains_key("content/rules/_index.md"),
+        "no rules, no page"
+    );
+
+    let mut words = model::load(WORDS).unwrap();
+    for lang in &mut words.by_lang {
+        lang["rules"] = json!({ "title": "Rules", "description": "What holds them", "all": [{
+            "title": "One", "file": ".ai/one.v1.md", "tests": [
+                { "file": "a.rs", "row": "tests/proofs/#a" }, { "file": "b.mjs", "row": null }] }] });
+    }
+    let files = files_in(&caps(), ABOUT, words, &Evidence::default()).unwrap();
+    for (page, here) in [
+        ("content/rules/_index.md", "/weapon/"),
+        ("content/rules/_index.cs.md", "/weapon/cs/"),
+    ] {
+        let front: toml::Table = files[page].trim_matches(['+', '\n']).parse().unwrap();
+        let rule = &front["extra"]["rules"][0];
+        let blob = |file: &str| format!("https://github.com/korczis/weapon/blob/0123456789/{file}");
+        assert_eq!(rule["url"].as_str(), Some(blob(".ai/one.v1.md").as_str()));
+        let [with, without] = &rule["tests"].as_array().unwrap()[..] else {
+            unreachable!()
+        };
+        assert_eq!(
+            with["url"].as_str(),
+            Some(format!("{here}tests/proofs/#a").as_str())
+        );
+        assert_eq!(with["row"].as_bool(), Some(true));
+        assert_eq!(without["url"].as_str(), Some(blob("b.mjs").as_str()));
+        assert_eq!(without["row"].as_bool(), Some(false));
+    }
 }
 
 #[test]
@@ -357,7 +451,10 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
     assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
-    assert_eq!(same, ["desk@example.org", "peer"]);
+    assert_eq!(
+        same,
+        ["Rhai", "Shell", "desk@example.org", "{n} test", "peer"]
+    );
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     assert_eq!(search.as_array().unwrap().len(), 11);
     assert_eq!(search[1]["kind"], "Služba");
@@ -377,11 +474,19 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         ld.contains("TechArticle") && ld.contains("\"citation\":[{"),
         "{ld}"
     );
-    assert!(files["static/llms.txt"].contains("/weapon/cs/c/run-sh/): Spustí to"));
+    let llms = &files["static/llms.txt"];
+    assert!(llms.contains("/weapon/cs/c/run-sh/): Spustí to"));
+    for file in ["openapi.json", "data/capabilities.json"] {
+        assert!(files.contains_key(format!("static/{file}").as_str()));
+        let link = format!("- [{file}](https://korczis.github.io/weapon/{file}): ");
+        assert_eq!(llms.matches(&link).count(), 2, "{llms}");
+    }
 
     // The OpenAPI document is served verbatim, and the API page lists every operation by anchor.
     let spec: Value = serde_json::from_str(&files["static/openapi.json"]).unwrap();
     assert_eq!(spec["openapi"], "3.0.3");
+    let shared: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
+    assert_eq!(shared["mcp_tools"], spec["x-mcp-tools"]);
     assert!(spec["paths"]["/invoke"].is_object());
     let api = &files["content/api/_index.cs.md"];
     let front: toml::Table = api.trim_matches(['+', '\n']).parse().unwrap();
@@ -396,6 +501,115 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(ops[1]["summary"].as_str(), Some("Invoke a capability"));
     let en: Value = serde_json::from_str(&files["data/en.json"]).unwrap();
     assert_eq!(en["api_url"], "/weapon/api/");
+}
+
+#[test]
+fn a_claim_and_its_test_lead_to_each_other() {
+    let test = |name: &str, state: State| Test {
+        suite: "proofs".into(),
+        name: name.into(),
+        about: "It holds.".into(),
+        note: None,
+        file: "lean/A.lean".into(),
+        line: 7,
+        run: ("lean".into(), name.into()),
+        kind: State::Model,
+        state,
+        took: Some("3s".into()),
+        why: None,
+    };
+    let mut evidence = Evidence {
+        tests: vec![test("a", State::Model), test("b", State::LeftOut)],
+        known: Some("2026-12-30".into()),
+    };
+    let of = |evidence: &Evidence| files_with(&caps(), ABOUT, WORDS, evidence);
+    let files = of(&evidence).unwrap();
+    let front =
+        |path: &str| -> toml::Table { files[path].trim_matches(['+', '\n']).parse().unwrap() };
+    // From the sentence to the row, in the language of the page.
+    let topic = &front("content/topics/one.cs.md")["extra"]["topic"]["sections"][0];
+    let url = "/weapon/cs/tests/proofs/#a";
+    assert!(topic["text"].to_string().contains(url), "{topic}");
+    assert_eq!(topic["rests"][0]["url"].as_str(), Some(url));
+    assert_eq!(topic["rests"][0]["state"].as_str(), Some("model"));
+    // From the row back to the sentence, and to the source at the commit.
+    let page = front("content/tests/proofs.cs.md");
+    let row = &page["extra"]["suite"]["tests"][0];
+    let back = "/weapon/cs/topics/one/#s";
+    assert_eq!(row["claims"][0]["url"].as_str(), Some(back));
+    let source = row["source_url"].as_str().unwrap();
+    assert!(
+        source.ends_with("/blob/0123456789/lean/A.lean#L7"),
+        "{source}"
+    );
+    assert_eq!(row["took"].as_str(), Some("3s"));
+    let states = page["extra"]["states"].to_string();
+    assert!(
+        states.contains("model") && states.contains("left_out"),
+        "{states}"
+    );
+    let all = front("content/tests/_index.md");
+    assert_eq!(all["extra"]["tests"].as_array().unwrap().len(), 2);
+    assert_eq!(all["extra"]["suites"][0]["count"].as_integer(), Some(2));
+    // How it ended stands in words, for all together, on the card and on the page of the suite.
+    let told = |lang: &str, evidence: &Evidence| {
+        let files = of(evidence).unwrap();
+        let read = |path: &str| -> Value {
+            let page: toml::Table = files[path].trim_matches(['+', '\n']).parse().unwrap();
+            json!(page["extra"])
+        };
+        let all = read(&format!("content/tests/_index{lang}.md"));
+        let suite = read(&format!("content/tests/proofs{lang}.md"));
+        assert_eq!(all["suites"][0]["ended"], suite["results"]["ended"]);
+        [&all["results"], &suite["results"]].map(|r| r["ended"].as_str().unwrap().to_string())
+    };
+    let results = &all["extra"]["results"];
+    assert_eq!(results["date"].as_str(), Some("2026-12-30"));
+    assert_eq!(results["commit"].as_str(), Some("0123456"));
+    let url = results["commit_url"].as_str().unwrap();
+    assert!(url.ends_with("/commit/0123456789"), "{url}");
+    let en = "2 checks, 1 passed, 1 not run";
+    assert_eq!(told("", &evidence), [en, "2 tests, 1 passed, 1 not run"]);
+    let cs = "prošlo 1, nespuštěno 1";
+    assert_eq!(
+        told(".cs", &evidence),
+        [format!("2 kontroly, {cs}"), format!("2 testy, {cs}")]
+    );
+    let many = Evidence {
+        tests: ["a", "b", "c", "d", "e"]
+            .map(|n| test(n, State::Model))
+            .into(),
+        known: evidence.known.clone(),
+    };
+    assert_eq!(
+        told(".cs", &many),
+        ["5 kontrol, všechny prošly", "5 testů, všechny prošly"]
+    );
+    let unknown = Evidence {
+        tests: vec![test("a", State::Unknown)],
+        known: None,
+    };
+    assert_eq!(told(".cs", &unknown), ["1 kontrola", "1 test"]);
+    // The same as data, in the search and for programs.
+    let data: Value = serde_json::from_str(&files["static/data/tests.json"]).unwrap();
+    assert_eq!(
+        (&data["results"], &data["ran_on"], &data["commit"]),
+        (&json!(true), &json!("2026-12-30"), &json!("0123456789"))
+    );
+    assert_eq!(
+        data["suites"][0]["tests"][0]["claims"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(files["static/data/search.en.json"].contains("/weapon/tests/proofs/"));
+    assert!(files["static/llms.txt"].contains("/weapon/data/tests.json"));
+    assert!(files["static/data/build.json"].contains("\"results\":true"));
+    // A suite has to say what it is.
+    evidence.tests[1].suite = "experiments".into();
+    let said = of(&evidence).unwrap_err();
+    assert!(said.contains("[tests.suites] lacks experiments"), "{said}");
 }
 
 #[test]
@@ -498,6 +712,7 @@ fn built() -> BTreeMap<String, String> {
         "assets/og-cs.png",
         "data/build.json",
         "data/capabilities.json",
+        "data/tests.json",
     ] {
         out.insert(file.into(), String::new());
     }
@@ -609,6 +824,8 @@ fn temp(name: &str) -> PathBuf {
         "theorem a : 1 = 1 := rfl\n",
     )
     .unwrap();
+    std::fs::create_dir_all(root.join("examples/pipelines")).unwrap();
+    std::fs::write(root.join("examples/pipelines/a.rhai"), "list()\n").unwrap();
     std::fs::create_dir_all(dir.join("i18n/topics")).unwrap();
     std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
@@ -633,6 +850,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
     let dir = temp("run");
     let (site, caps) = (dir.to_str().unwrap(), dir.join("caps.json"));
     let spec = dir.join("openapi.json");
+    let evidence = dir.join("evidence");
     let data = [
         "data",
         caps.to_str().unwrap(),
@@ -640,8 +858,26 @@ fn the_commands_write_the_data_and_judge_the_build() {
         "abc",
         "now",
         spec.to_str().unwrap(),
+        evidence.to_str().unwrap(),
     ];
     assert!(run(&data).unwrap().starts_with("site data: "));
+    // Without logs the build says that it has no results; where they are demanded, it stops.
+    let build = || std::fs::read_to_string(dir.join("static/data/build.json")).unwrap();
+    assert!(build().contains("\"results\":false"), "{}", build());
+    let demanded = [data.as_slice(), &["demanded"]].concat();
+    let said = run(&demanded).unwrap_err();
+    assert!(said.contains("no site without its results"), "{said}");
+    let said = run(&[data.as_slice(), &["perhaps"]].concat()).unwrap_err();
+    assert!(said.contains("usage"), "{said}");
+    // A sentence that rests on a test which is gone stops it too.
+    let lean = dir.join("../lean/Weapon/Basic.lean");
+    std::fs::write(&lean, "theorem b : 1 = 1 := rfl\n").unwrap();
+    let said = run(&data).unwrap_err();
+    assert!(
+        said.contains("topics/one: no suite holds the test `proofs/a`"),
+        "{said}"
+    );
+    std::fs::write(&lean, "theorem a : 1 = 1 := rfl\n").unwrap();
     std::fs::write(&spec, "{}").unwrap();
     assert!(run(&data).unwrap_err().contains("no paths object"));
     std::fs::write(&spec, openapi().to_string()).unwrap();
@@ -653,7 +889,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
     let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
     let job = &front["extra"]["item"];
     let model = &job["sections"][1];
-    assert!(model["text"]
+    assert!(model["text"][0]["text"]
         .as_str()
         .unwrap()
         .contains("[Obr. 1](#fig-model) [tab. 1]"));
@@ -668,7 +904,10 @@ fn the_commands_write_the_data_and_judge_the_build() {
         job["contributions"][2].as_str(),
         Some("Viz [rov. 1](#eq-model)")
     );
-    assert!(job["bibtex"].as_str().unwrap().contains("Revision abc"));
+    assert!(job["bibtex"]["code"]
+        .as_str()
+        .unwrap()
+        .contains("Revision abc"));
     assert!(front["extra"]["jsonld"]
         .as_str()
         .unwrap()
@@ -744,6 +983,7 @@ fn the_binary_answers_with_its_exit_code() {
     assert!(String::from_utf8_lossy(&help.stderr).contains("usage"));
     let caps = dir.join("caps.json");
     let spec = dir.join("openapi.json");
+    let evidence = dir.join("evidence");
     let data = [
         "data",
         caps.to_str().unwrap(),
@@ -751,7 +991,65 @@ fn the_binary_answers_with_its_exit_code() {
         "abc",
         "now",
         spec.to_str().unwrap(),
+        evidence.to_str().unwrap(),
     ];
     assert!(run(&data).unwrap().status.success());
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn code_comes_from_the_examples_or_names_its_language() {
+    let dir = temp("code");
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (caps, site, spec) = (path("caps.json"), path(""), path("openapi.json"));
+    let data = || run(&["data", &caps, &site, "abc", "now", &spec, "none"]);
+    let topic = |fence: &str| {
+        let body =
+            format!("text.en = '''\n{fence}\n```\n'''\ntext.cs = '''\nVěta.\n{fence}\n```\n'''");
+        let text = TOPIC.replace(topic_text(), &body);
+        let text = text.replace("lab = \"guard\"", "lab = \"editor\"");
+        std::fs::write(dir.join("i18n/topics/two.toml"), text).unwrap();
+    };
+    topic("```rhai examples/pipelines/a.rhai");
+    data().unwrap();
+    let page = std::fs::read_to_string(dir.join("content/topics/two.cs.md")).unwrap();
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    let told = &front["extra"]["topic"];
+    let (block, every) = (&told["sections"][0]["text"][1], &told["examples"][0]);
+    assert_eq!(block, every);
+    assert_eq!(block["code"].as_str(), Some("list()"));
+    let open = "/weapon/cs/topics/rhai-editor/?example=a.rhai#lab";
+    assert_eq!(block["open"].as_str(), Some(open));
+    let shared: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("data/en.json")).unwrap()).unwrap();
+    assert_eq!(shared["surfaces"]["tabs"][0]["block"]["name"], "a.rhai");
+    assert_eq!(
+        shared["start"]["block"],
+        json!({ "lang": "sh", "code": "ls" })
+    );
+
+    topic("```");
+    let said = data().unwrap_err();
+    assert!(
+        said.contains("i18n/topics/two.toml:11: the code names no language"),
+        "{said}"
+    );
+    topic("```sh");
+    for (from, to, why) in [
+        (
+            "lang = \"rhai\"",
+            "",
+            "surfaces.tabs: the code names no language",
+        ),
+        (
+            "[start]\nlang = \"sh\"",
+            "[start]\nlang = \"bash\"",
+            "start: site.toml, [code.langs]: no name for `bash`",
+        ),
+    ] {
+        std::fs::write(dir.join("i18n/site.toml"), WORDS.replace(from, to)).unwrap();
+        let said = data().unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
     std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

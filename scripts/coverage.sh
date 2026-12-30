@@ -13,6 +13,9 @@ set -euo pipefail
 
 IGNORE='(crates/weapon/src/main\.rs|crates/weapon-core/src/plugin_ffi\.rs|/benches/)'
 
+# The examples in the documentation, among them what must not compile. llvm-cov leaves them out.
+cargo test --workspace --doc
+
 echo "weapon coverage gate: 100% of the lines (ignoring ${IGNORE})"
 cargo llvm-cov --workspace \
     --ignore-filename-regex "${IGNORE}" \

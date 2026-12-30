@@ -30,22 +30,22 @@ id = "walk"
 title = { en = "The walk through the tree", cs = "Průchod stromem" }
 [sections.text]
 en = '''
-The walk starts at the configured root and descends to a bounded depth, four levels by default. It skips directories that hold products rather than sources, such as `.git`, `target` and `node_modules`. Three kinds of file matter:
+The walk starts at the configured root and descends to a bounded depth, four levels by default. It skips directories that hold products rather than sources, such as `.git`, `target` and `node_modules`. [Three kinds of file](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) matter:
 
 - a `justfile` contributes its recipes [@just];
 - a `Cargo.toml` contributes its binary targets: the declared ones, or the package's name when `src/main.rs` exists [@cargo-targets];
 - a file ending in `.sh`, `.bash`, `.mjs` or `.js` counts when one of its parent folders is called `scripts`, `bin` or `tools`.
 
-Submodules under `external/` are walked on their own, so that each capability names the module it came from.
+Submodules under `external/` are walked on their own, so that each capability [names the module it came from](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module).
 '''
 cs = '''
-Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho tři druhy souborů:
+Průchod začíná v nastaveném kořeni a sestupuje do omezené hloubky, ve výchozím stavu čtyř úrovní. Přeskakuje složky, v nichž jsou výsledky, a ne zdroje, například `.git`, `target` a `node_modules`. Zajímají ho [tři druhy souborů](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found):
 
 - `justfile` přispívá svými recepty [@just];
 - `Cargo.toml` přispívá binárními cíli: těmi, které deklaruje, nebo názvem balíčku, pokud existuje `src/main.rs` [@cargo-targets];
 - soubor s příponou `.sh`, `.bash`, `.mjs` nebo `.js` se počítá, když se některá z nadřazených složek jmenuje `scripts`, `bin` nebo `tools`.
 
-Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost uvádí modul, ze kterého pochází.
+Submoduly ve složce `external/` se procházejí zvlášť, takže každá schopnost [uvádí modul, ze kterého pochází](test:weapon-core/discovery::tests::a_submodule_is_found_once_and_names_its_module).
 '''
 [[sections]]
 id = "pattern"
@@ -55,18 +55,18 @@ formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
 en = '''
 A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
 
-An assignment stays out because its colon is followed by an equals sign. The header also says how many arguments the recipe takes. weapon refuses a word too many, because `just` would [run it as a second recipe](/weapon/use-cases/audit-mcp-agent-reach/).
+An assignment stays out because its colon is followed by an equals sign. The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](/weapon/use-cases/audit-mcp-agent-reach/).
 
-Where the text leaves that number uncertain, weapon passes fewer arguments rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer. The price is that some calls `just` would accept are refused.
+Where the text leaves that number uncertain, weapon [passes fewer arguments](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) rather than one too many. It passes none to a recipe marked `[arg(…)]`, none to a recipe written only for other systems, such as `[linux]` on a Mac, because the name may belong to an imported recipe or a module there, and none to any recipe of a file with a string that holds code. Of two recipes with one name the smaller number counts. As a second barrier weapon calls `just --one`, which refuses to start two recipes at once and needs just 1.36 or newer. The price is that some calls `just` would accept are refused.
 
 Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](/weapon/use-cases/inventory-host-reachability/) showed how much was lost.
 '''
 cs = '''
 Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
 
-Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, kolik argumentů recept bere. Slovo navíc weapon odmítne, protože `just` by ho [spustil jako druhý recept](/weapon/cs/use-cases/audit-mcp-agent-reach/).
+Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](/weapon/cs/use-cases/audit-mcp-agent-reach/).
 
-Kde text tento počet neurčuje jistě, předá weapon argumentů raději méně než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
+Kde text tento počet neurčuje jistě, [předá weapon argumentů raději méně](test:weapon-core/discovery::tests::an_uncertain_header_takes_no_argument) než o jeden víc. Žádný nedostane recept s označením `[arg(…)]` ani recept určený jen pro jiné systémy, třeba `[linux]` na Macu, protože totéž jméno tam může patřit importovanému receptu nebo modulu. Žádný nedostane ani recept ze souboru, v němž některý řetězec obsahuje kód. U dvou receptů stejného jména platí menší počet. Jako druhou pojistku volá weapon `just --one`, který odmítne spustit dva recepty najednou a vyžaduje just 1.36 nebo novější. Platí se za to tím, že weapon odmítne i některá volání, která by `just` přijal.
 
 Do konce roku 2026 výraz výchozí hodnotu vůbec nepřipouštěl a v [seznamu schopností](topic:capability-contract), z něhož je web sestaven, chyběly i `discover`, `serve` a `mcp` z tohoto repozitáře. Kolik se tím ztrácelo, ukázalo [měření na sestaveném stroji](/weapon/cs/use-cases/inventory-host-reachability/).
 '''
@@ -89,8 +89,8 @@ id = "exception"
 title = { en = "The source that is not only read", cs = "Zdroj, který se nejen čte" }
 [sections.text]
 en = '''
-The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). Loading a library runs its code. weapon therefore loads one only from a folder that you name in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
+The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). Loading a library runs its code. weapon therefore [loads one only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
 '''
 cs = '''
-Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Načtení knihovny spustí její kód. weapon ji proto načte jen ze složky, kterou uvedete v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
+Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Načtení knihovny spustí její kód. weapon ji proto [načte jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
 '''

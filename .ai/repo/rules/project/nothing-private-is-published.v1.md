@@ -36,3 +36,13 @@ and it does not see commit messages, pull requests or pictures: the author reads
 ```sh
 cargo test -p weapon --test rules
 ```
+
+```json
+{
+  "gates": ["coverage", "lockfiles"],
+  "tests": [
+    "crates/weapon/tests/rules.rs::nothing_private_is_published",
+    "scripts/lockfile-public.sh"
+  ]
+}
+```

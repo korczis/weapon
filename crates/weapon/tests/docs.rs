@@ -476,11 +476,25 @@ fn derived(name: &str) -> String {
             let answer = said(env!("CARGO_BIN_EXE_weapon"), &args, &format!("{ask}\n"));
             let answer: serde_json::Value = serde_json::from_str(answer.trim()).expect("JSON");
             let tools = answer["result"]["tools"].as_array().expect("tools");
+            let page = tools.iter().filter(|t| t["_meta"].is_object());
+            let page = page.map(|t| t["name"].as_str().expect("a name").into());
+            let page = marked(page.collect());
             let tools = tools
                 .iter()
                 .map(|t| t["name"].as_str().expect("a name").into());
             let api: serde_json::Value = serde_json::from_str(&weapon(&["openapi"])).expect("JSON");
-            let routes = api["paths"].as_object().expect("paths").keys().cloned();
+            let paths = api["paths"].as_object().expect("paths");
+            let page_of = |(path, how): (&String, &serde_json::Value)| {
+                let page = how["get"]["x-page"].is_boolean();
+                page.then(|| {
+                    format!(
+                        "`{path}` ({})",
+                        how["get"]["summary"].as_str().expect("words")
+                    )
+                })
+            };
+            let pages: Vec<String> = paths.iter().filter_map(page_of).collect();
+            let routes = paths.keys().cloned();
             [
                 "| Surface | How | Entry points |".into(),
                 "| --- | --- | --- |".into(),
@@ -490,7 +504,8 @@ fn derived(name: &str) -> String {
                     "| HTTP + Swagger | `weapon serve` | {}; the page is `/swagger`, and `weapon openapi` prints the document |",
                     marked(routes.collect())
                 ),
-                "| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |".into(),
+                format!("| Browser | `weapon serve` | {} |", pages.join("; ")),
+                format!("| WebMCP | `/console` in a browser that has it | {page} |"),
             ]
             .join("\n")
         }
@@ -511,6 +526,7 @@ fn derived(name: &str) -> String {
             let rows: Vec<String> = FUNCTIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
+        "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         other => panic!("nothing derives `{other}`"),
     }
 }
@@ -583,11 +599,77 @@ fn complete() -> Vec<String> {
     faults
 }
 
+/// What a topic of the site says in one language, all its texts together.
+fn told_in(topic: &toml::Value, lang: &str) -> String {
+    match topic {
+        toml::Value::Table(all) => {
+            let own = all.get(lang).and_then(|text| text.as_str());
+            let below = all.values().map(|v| told_in(v, lang));
+            own.map(String::from).into_iter().chain(below).collect()
+        }
+        toml::Value::Array(all) => all.iter().map(|v| told_in(v, lang)).collect(),
+        _ => String::new(),
+    }
+}
+
+/// Names that one language of a topic leaves out. A name ends its code mark or an argument follows.
+fn left_out(file: &str, topic: &toml::Value, names: &[String]) -> Vec<String> {
+    let of = |lang: &str| {
+        let spans: Vec<String> = spans(&told_in(topic, lang));
+        let says = |name: &str| spans.iter().any(|s| s.split(' ').any(|word| word == name));
+        let missing = names.iter().filter(|n| !says(n));
+        missing
+            .map(|n| format!("{file}: `{n}` is not named in {lang}"))
+            .collect::<Vec<_>>()
+    };
+    ["en", "cs"].into_iter().flat_map(of).collect()
+}
+
+/// The topics that list a surface name every part of it, in both languages.
+fn topics_are_whole(known: &Known) -> Vec<String> {
+    let api: serde_json::Value = serde_json::from_str(&weapon(&["openapi"])).expect("JSON");
+    let keys = |of: &serde_json::Value| -> Vec<String> {
+        let paths = of.as_object().expect("paths");
+        paths.keys().cloned().collect()
+    };
+    let words = |of: &serde_json::Value| -> Vec<String> {
+        let all = of.as_array().expect("a list").iter();
+        all.map(|w| w.as_str().expect("a word").into()).collect()
+    };
+    let lists = [
+        ("command-line", known.commands.keys().cloned().collect()),
+        ("http-openapi", keys(&api["paths"])),
+        ("mcp-server", words(&api["x-mcp-tools"])),
+        (
+            "rhai-editor",
+            words(&api["paths"]["/live"]["get"]["x-requests"]),
+        ),
+    ];
+    let judge = |(topic, names): (&str, Vec<String>)| {
+        let file = format!("site/i18n/topics/{topic}.toml");
+        assert!(names.len() > 5, "{file}: only {names:?}");
+        left_out(&file, &read(&file).parse().expect("TOML"), &names)
+    };
+    lists.into_iter().flat_map(judge).collect()
+}
+
+#[test]
+fn a_name_left_out_of_a_topic_is_told_with_its_language() {
+    let topic = "a = [{ en = 'see `GET /a` and `/bc`', cs = 'viz `/a`' }]\n[s.text]\nen = 'x `/b`'\ncs = '/b'";
+    let topic = topic.parse().unwrap();
+    let names = ["/a", "/b"].map(String::from);
+    assert_eq!(
+        left_out("t", &topic, &names),
+        ["t: `/b` is not named in cs"]
+    );
+}
+
 #[test]
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
     let mut faults = complete();
+    faults.extend(topics_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));
     let documents = documents();

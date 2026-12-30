@@ -12,7 +12,13 @@ for script in docs/experiments/*/*.mjs; do
   if grep -q '^export ' "$script"; then continue; fi
   echo "== $script"
   ran=$((ran + 1))
-  node "$script" "$weapon" || { echo "FAILED: $script"; failed=$((failed + 1)); }
+  began=$SECONDS
+  if node "$script" "$weapon"; then
+    echo "passed: $script in $((SECONDS - began))s"
+  else
+    echo "FAILED: $script"
+    failed=$((failed + 1))
+  fi
 done
 echo "$ran experiments, $failed failed"
 [ "$ran" -gt 0 ] && [ "$failed" -eq 0 ]

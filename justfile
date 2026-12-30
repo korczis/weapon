@@ -26,9 +26,10 @@ coverage:
 bench:
     cargo bench -p weapon-core -p weapon-arsenal
 
-# Build the Lean4 proofs.
+# Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:
-    cd lean && lake build
+    bash scripts/lean.sh
+    bash scripts/lean-refusals.sh
 
 # Refuse any Cargo.lock entry outside the public registries.
 lockfile-public:
@@ -37,6 +38,11 @@ lockfile-public:
 # Write the lists in the documents that the program can print, then judge the documents.
 docs:
     bash scripts/docs.sh --write
+
+# Write again what a program writes: scripts/gates/generated.json. `just generate --check` asks every
+# check instead; `--all` takes also what needs Lean, the real neighbours or some minutes.
+generate *options="--write":
+    node scripts/gates/generated.mjs {{options}}
 
 # Judge the documents against the program: links, paths, commands, options, variables, lists.
 docs-check:
@@ -62,6 +68,10 @@ site-e2e:
 gates:
     node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
+    node scripts/gates/proofs.mjs
+    node scripts/gates/rules.mjs
+    node scripts/gates/generated.mjs
+    node scripts/gates/numbers.mjs
     node scripts/gates/existence.mjs
 
 # Audit the built site as CI does before a deploy.

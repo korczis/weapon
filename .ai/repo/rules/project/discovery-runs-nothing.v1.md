@@ -41,3 +41,15 @@ recipe. Both run in CI.
 cargo test -p weapon-core
 just experiments
 ```
+
+```json
+{
+  "gates": ["coverage", "experiments"],
+  "tests": [
+    "crates/weapon-core/src/plugin.rs::only_a_folder_outside_the_examined_tree_is_trusted",
+    "crates/weapon-core/src/discovery.rs::a_plugin_loads_only_from_the_operators_folder",
+    "docs/experiments/quiet-reading/run.mjs",
+    "docs/experiments/agent-reach/run.mjs"
+  ]
+}
+```

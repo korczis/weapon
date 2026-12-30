@@ -71,6 +71,8 @@ pub struct Seen {
     pub transmits: bool,
     /// Records whose status the configuration does not name.
     pub unknown: usize,
+    /// The protocols that say only that a host is up.
+    pub presence: Vec<String>,
 }
 
 /// Hosts linked through what they have in common, directly or through one another.
@@ -100,14 +102,20 @@ pub fn read(
         let value = told.pointer(place).filter(|v| !v.is_null()).cloned();
         value.ok_or_else(|| format!("{remote} does not tell `{place}` of {job}"))
     };
+    let odd = |place: &str| format!("{remote} tells a `{place}` of {job} that makes no sense");
     let plan = |place: &str| part(&format!("{}{place}", scan.job_plan));
     let mut seen = Seen {
         ranges: plan(&scan.answer.ranges)?,
         ports: plan(&scan.answer.ports)?,
         fingerprint: plan(&scan.answer.fingerprint)?,
-        transmits: plan(&scan.answer.transmits)? == true,
-        created: part(&at.created)?.as_u64().unwrap_or(0),
+        transmits: plan(&scan.answer.transmits)?
+            .as_bool()
+            .ok_or_else(|| odd(&scan.answer.transmits))?,
+        created: part(&at.created)?
+            .as_u64()
+            .ok_or_else(|| odd(&at.created))?,
         done: part(&at.state)? == at.done.as_str(),
+        presence: at.presence.clone(),
         ..Seen::default()
     };
     // The job tells how many records it has. Fewer in the list means that some were lost.
@@ -144,6 +152,43 @@ pub fn read(
     Err(format!("{job} has more than {MOST_PAGES} pages of records"))
 }
 
+/// One page of a job's records after `offset`, as the scanner tells them; the texts are untrusted
+/// and a long one is cut.
+pub fn page(
+    caller: &mut dyn Caller,
+    remote: &str,
+    at: &JobRecords,
+    job: &str,
+    offset: u64,
+) -> Result<Value, String> {
+    let args = json!({ &at.job: job, &at.offset: offset, &at.limit: at.page });
+    let told = caller.read(remote, &at.tool, &args)?;
+    let records = told.pointer(&at.records).and_then(Value::as_array);
+    let total = told.pointer(&at.total).filter(|n| n.is_u64());
+    let next = told.pointer(&at.next).filter(|n| n.is_null() || n.is_u64());
+    let (Some(records), Some(total), Some(next)) = (records, total, next) else {
+        return Err(format!("{remote} answered no page of records of {job}"));
+    };
+    let record = |r: &Value| {
+        json!({
+            "ip": short(r, &at.ip), "port": short(r, &at.port), "proto": short(r, &at.proto),
+            "status": short(r, &at.status), "service": short(r, &at.service),
+            "untrusted_text": short(r, &at.banner),
+        })
+    };
+    let records: Vec<Value> = records.iter().map(record).collect();
+    Ok(json!({ "records": records, "total": total, "next": next }))
+}
+
+/// The word or number at a place, cut when it is long; null when neither stands there.
+pub fn short(from: &Value, place: &str) -> Value {
+    match from.pointer(place) {
+        Some(Value::String(text)) => text.chars().take(START).collect::<String>().into(),
+        Some(other) if other.is_number() || other.is_boolean() => other.clone(),
+        _ => Value::Null,
+    }
+}
+
 impl Seen {
     fn take(&mut self, at: &JobRecords, record: &Value) -> Option<()> {
         let ip: IpAddr = text(record, &at.ip).parse().ok()?;
@@ -177,8 +222,8 @@ impl Seen {
     /// The hosts, and what each one could share with another.
     fn traits(&self) -> BTreeMap<IpAddr, BTreeSet<Trait>> {
         let mut ports: BTreeMap<IpAddr, Vec<String>> = BTreeMap::new();
-        // An ARP or ICMP answer says that a host is up, which links nobody.
-        let service = |p: &&Port| !matches!(&*p.proto, "arp" | "icmp");
+        // An answer that says only that a host is up links nobody.
+        let service = |p: &&Port| !self.presence.contains(&p.proto);
         for p in self.open.iter().filter(service) {
             let name = format!("{}/{}", p.proto, p.port);
             ports.entry(p.ip).or_default().push(name);
@@ -353,12 +398,13 @@ pub fn groups(
 mod tests {
     use super::*;
     use crate::capability::Danger;
+    use crate::remote::Effect;
 
     struct Pages(Vec<Value>, Vec<Value>);
 
     impl Caller for Pages {
-        fn check(&mut self, _: &str, _: &str) -> Result<Danger, String> {
-            Ok(Danger::Low)
+        fn check(&mut self, _: &str, _: &str) -> Result<(Effect, Danger), String> {
+            Ok((Effect::Read, Danger::Low))
         }
         fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
             self.check(remote, tool)?;
@@ -423,6 +469,19 @@ mod tests {
             (&asked[1]["offset"], &asked[2]["offset"]),
             (&json!(0), &json!(2))
         );
+    }
+
+    /// Read as 0 or false, they would only add a caveat to a difference that means nothing.
+    #[test]
+    fn a_job_that_tells_no_time_or_not_whether_it_sent_is_an_error() {
+        let mut late = job("succeeded");
+        late["created"] = "yesterday".into();
+        let mut vague = job("succeeded");
+        vague["plan"]["transmits"] = "perhaps".into();
+        for (job, place) in [(late, "/created"), (vague, "/transmits")] {
+            let why = all(vec![job]).0.unwrap_err();
+            assert!(why.contains(place) && why.contains("no sense"), "{why}");
+        }
     }
 
     #[test]

@@ -48,3 +48,15 @@ wire or looks for a program that starts its own session. No test finds out wheth
 ```sh
 cargo test -p weapon-arsenal -p weapon-flow -p weapon
 ```
+
+```json
+{
+  "gates": ["coverage"],
+  "tests": [
+    "crates/weapon-arsenal/src/catalog.rs::an_active_program_is_handed_every_limit",
+    "crates/weapon-arsenal/src/gate.rs::every_refusal_says_why_and_is_logged",
+    "crates/weapon-arsenal/src/surroundings.rs::little_passes",
+    "crates/weapon/tests/arsenal.rs::whatever_ends_weapon_ends_the_program"
+  ]
+}
+```

@@ -175,7 +175,7 @@ role = "evaluation"
 title = { en = "Results", cs = "Výsledky" }
 [sections.text]
 en = '''
-[tab:results] lists the fifteen conditions. Within each, all twenty starts gave the same parent and the same state of the terminal. The outcome is decided by the mechanism, so the repetitions show stability and give no rate.
+[tab:results] lists the fifteen conditions. Within each, [all twenty starts gave the same parent](test:experiments/parent-process-callers) and the same state of the terminal. The outcome is decided by the mechanism, so the repetitions show stability and give no rate.
 
 The expected contrast is there: shells pass, weapon's servers are reported. The controls qualify it. The list of names also reported the hook and both forms of the `node` program, five of ten ordinary conditions. The absence of a terminal reported four of ten. Both together reported two of ten, namely the hook and the `node` program when they run in the background, which is how an editor or a scheduler would run them.
 
@@ -184,7 +184,7 @@ The combined rule pays for this. It misses two weapon conditions that ran in a t
 One more observation concerns the probe. It compares the name of the thread that starts the program, and on Linux threads of one process may carry different names [@comm]. weapon's servers start recipes on [worker threads](src:crates/weapon/src/app.rs), which the runtime library names `tokio-rt-worker` by default. From the source we expect the probe to miss those calls. We have not tested this on Linux.
 '''
 cs = '''
-[tab:results] uvádí všech patnáct podmínek. V každé z nich dalo všech dvacet spuštění stejného rodiče i stejný stav terminálu. O výsledku rozhoduje mechanismus, takže opakování ukazují stálost a žádnou míru z nich odvodit nelze.
+[tab:results] uvádí všech patnáct podmínek. V každé z nich [dalo všech dvacet spuštění stejného rodiče](test:experiments/parent-process-callers) i stejný stav terminálu. O výsledku rozhoduje mechanismus, takže opakování ukazují stálost a žádnou míru z nich odvodit nelze.
 
 Očekávaný protiklad se potvrdil: shelly projdou, servery weaponu se ohlásí. Kontroly ho ale zužují. Seznam jmen ohlásil i háček a obě podoby programu v `node`, tedy pět z deseti běžných podmínek. Chybějící terminál jich ohlásil čtyři z deseti. Obojí dohromady dvě z deseti, a to háček a program v `node`, když běží na pozadí. Právě tak by je spouštěl editor nebo plánovač.
 

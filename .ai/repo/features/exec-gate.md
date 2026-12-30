@@ -29,3 +29,4 @@ It does not contain a command that was let through. That command runs as your us
 - Functions: sh
 - Topic: exec-gate
 - command: not applicable, whoever starts weapon in a shell can already run any command there
+- webmcp: not applicable, an agent that reads what scanned hosts wrote is never offered a command line

@@ -4,13 +4,17 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
 
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::remote::Effect;
+use crate::secret::Secret;
+use crate::transport::Locals;
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,12 +54,34 @@ impl Modes {
     }
 }
 
+/// When a script ends that does not end by itself. A program or a call it waits for is not cut short:
+/// the bound holds from the script's next step.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScriptLimits {
+    /// The longest a script runs, waiting included.
+    pub seconds: NonZeroU64,
+    /// The most steps it takes, as Rhai counts them.
+    pub operations: NonZeroU64,
+}
+
+impl Default for ScriptLimits {
+    fn default() -> Self {
+        let most = |n| NonZeroU64::new(n).expect("a bound is not zero");
+        Self {
+            seconds: most(3600),
+            operations: most(100_000_000),
+        }
+    }
+}
+
 /// A federated MCP endpoint (e.g. a running Majordomus server) that weapon
 /// advertises alongside locally discovered capabilities.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
+    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon.
     pub url: String,
     #[serde(default)]
     pub description: String,
@@ -147,6 +173,8 @@ pub struct JobRecords {
     pub closed: Vec<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
+    /// The protocols of a record that says only that a host is up. That links no hosts.
+    pub presence: Vec<String>,
     pub page: u64,
 }
 
@@ -178,6 +206,18 @@ pub struct JobEvents {
     /// Pointers into one event.
     pub kind: String,
     pub data: String,
+    /// The kinds of event a page shows in its own way, and pointers into the data of the one that
+    /// tells a new state. `partial` stands in the job at the same place.
+    #[serde(default)]
+    pub kinds: Kinds,
+    #[serde(default)]
+    pub state: Option<String>,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub partial: Option<String>,
+    #[serde(default)]
+    pub progress: Progress,
     /// The most events of one page.
     pub page: u64,
     /// How long the server may wait for the first of them.
@@ -185,6 +225,48 @@ pub struct JobEvents {
     /// How the jobs themselves are found, for `weapon react` without `--job`.
     #[serde(default)]
     pub jobs: Option<JobList>,
+}
+
+/// The scanner's names for its kinds of event.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Kinds {
+    pub record: Option<String>,
+    pub state: Option<String>,
+    pub progress: Option<String>,
+}
+
+/// Pointers into the data of an event that tells how far a scan is.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Progress {
+    pub percent: Option<String>,
+    pub sent: Option<String>,
+    pub total: Option<String>,
+    pub found: Option<String>,
+}
+
+impl ScanTools {
+    /// Where a page finds what it shows of an event. What the table does not name is null.
+    pub fn places(&self) -> Value {
+        let (events, records) = (json!(self.events), json!(self.records));
+        let fields = ["ip", "port", "proto", "status", "service", "banner"];
+        let record: Map<_, _> = fields
+            .iter()
+            .map(|f| ((*f).into(), records[f].clone()))
+            .collect();
+        let kinds = self.events.as_ref().map(|e| e.kinds.clone());
+        let progress = self.events.as_ref().map(|e| e.progress.clone());
+        json!({
+            "kinds": kinds.unwrap_or_default(),
+            "record": record,
+            "open": records["open"],
+            "state": events["state"],
+            "reason": events["reason"],
+            "partial": events["partial"],
+            "progress": progress.unwrap_or_default(),
+        })
+    }
 }
 
 /// The tool that lists the jobs of a scanner, newest first: its arguments, and JSON pointers.
@@ -269,6 +351,9 @@ pub struct Config {
     /// The folder of the file this was read from; empty without one. It is not a setting.
     #[serde(skip)]
     pub base: PathBuf,
+    /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
+    #[serde(skip)]
+    pub locals: Locals,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
@@ -282,6 +367,8 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The bounds of a script, whoever starts it.
+    pub script: ScriptLimits,
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
@@ -293,12 +380,12 @@ pub struct Config {
     /// Maximum directory depth for discovery.
     pub max_depth: usize,
     /// Token required to use exec mode over HTTP (empty means exec stays off).
-    #[serde(default)]
-    pub exec_token: String,
+    #[serde(default, skip_serializing)]
+    pub exec_token: Secret,
     /// What a caller of the HTTP server shows for anything but a read. Empty: `weapon serve`
     /// makes a new one at each start and writes it beside the audit log.
-    #[serde(default)]
-    pub local_token: String,
+    #[serde(default, skip_serializing)]
+    pub local_token: Secret,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -312,18 +399,20 @@ impl Default for Config {
         Self {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
+            locals: Locals::default(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             groups: None,
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
             max_depth: 4,
-            exec_token: String::new(),
-            local_token: String::new(),
+            exec_token: Secret::default(),
+            local_token: Secret::default(),
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -429,7 +518,16 @@ impl Config {
             Some(p) => {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
-                let mut cfg: Config = toml::from_str(&text).map_err(|e| named(&e))?;
+                let mut cfg: Config = toml::from_str(&text).map_err(|e| {
+                    // A table copied from an older version lacks what weapon has learned to ask.
+                    let lacks = e.message().starts_with("missing field");
+                    let hint = "add it as weapon.example.toml has it";
+                    named(&if lacks {
+                        format!("{e}{hint}")
+                    } else {
+                        e.to_string()
+                    })
+                })?;
                 // The file itself, not a link to it: the paths in it were written for its folder.
                 let whole = p.canonicalize()?;
                 let folder = whole.parent().expect("a file lies in a folder");
@@ -458,13 +556,13 @@ impl Config {
             self.modes.exec = true;
         }
         if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
-            self.exec_token = v;
+            self.exec_token = v.into();
         }
         if env_flag("WEAPON_ELEVATED") {
             self.modes.elevated = true;
         }
         if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
-            self.local_token = v;
+            self.local_token = v.into();
         }
         if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
             self.live_origins = v.split_whitespace().map(String::from).collect();
@@ -486,6 +584,13 @@ impl Config {
     pub fn job_events(&self, remote: &str) -> Result<&JobEvents, String> {
         let events = self.scanner(remote).and_then(|s| s.events.as_ref());
         events.ok_or_else(|| format!("the configuration does not say how {remote} tells events"))
+    }
+
+    /// How this scanner's jobs are listed and stopped.
+    pub fn job_list(&self, remote: &str) -> Result<(&ScanTools, &JobList), String> {
+        let scan = self.scanner(remote);
+        let both = scan.and_then(|s| Some((s, s.events.as_ref()?.jobs.as_ref()?)));
+        both.ok_or_else(|| format!("the configuration does not say how {remote} lists its jobs"))
     }
 
     /// How this scanner's jobs and records are read.
@@ -516,6 +621,18 @@ impl Config {
         open.ok_or_else(|| "orchestrate mode is disabled".into())
     }
 
+    /// Refuses a tool that weapon chose and that changes a server, unless the operator allows it.
+    pub fn may_change(&self, remote: &str, tool: &str) -> Result<(), String> {
+        self.may_run()?;
+        let mut entries = self.federation.iter().filter(|r| r.name == remote);
+        if entries.any(|r| r.allow.iter().any(|t| t == tool)) {
+            return Ok(());
+        }
+        Err(format!(
+            "`{tool}` is not in `allow` for {remote}; the operator adds \"{tool}\" to `allow` of that [[federation]] entry"
+        ))
+    }
+
     /// The variables that hold weapon's own secrets. No program it starts gets them.
     pub fn secrets(&self) -> Vec<String> {
         let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
@@ -527,7 +644,7 @@ impl Config {
 
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
-        self.modes.exec && !self.exec_token.is_empty()
+        self.modes.exec && self.exec_token.is_set()
     }
 }
 
@@ -733,9 +850,9 @@ mod tests {
         assert_eq!(cfg.bind, "0.0.0.0:9");
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
-        assert_eq!(cfg.exec_token, "tok");
+        assert_eq!(cfg.exec_token.reveal(), "tok");
         assert!(cfg.modes.elevated);
-        assert_eq!(cfg.local_token, "door");
+        assert_eq!(cfg.local_token.reveal(), "door");
         assert_eq!(cfg.max_depth, 7);
         assert!(cfg.exec_allowed());
         for k in [
@@ -788,6 +905,20 @@ mod tests {
     }
 
     #[test]
+    fn an_older_table_is_refused_with_what_to_add() {
+        let file = std::env::temp_dir().join(format!("weapon-older-{}.toml", std::process::id()));
+        let example = include_str!("../../../weapon.example.toml");
+        let older = example.replace("\npresence = ", "\n# ");
+        assert_ne!(older, example);
+        std::fs::write(&file, older).unwrap();
+        let why = Config::load(Some(&file)).unwrap_err().to_string();
+        assert!(why.contains("[federation.scan.records]"), "{why}");
+        let wanted = "missing field `presence`\nadd it as weapon.example.toml has it";
+        assert!(why.ends_with(wanted), "{why}");
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
     fn load_reads_toml_file() {
         let _g = ENV_LOCK.lock().unwrap();
         let p = std::env::temp_dir().join(format!("weapon-cfg-{}.toml", std::process::id()));
@@ -824,16 +955,66 @@ mod tests {
     }
 
     #[test]
+    fn a_page_learns_every_place_from_the_table_and_null_for_the_rest() {
+        let mut scan: ScanTools =
+            toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
+        let place = |f: &str| (f.to_string(), json!(format!("/{f}")));
+        let all = |names: &[&str]| -> Map<_, _> { names.iter().map(|n| place(n)).collect() };
+        let told = json!({
+            "kinds": { "record": "record", "state": "state", "progress": "progress" },
+            "record": all(&["ip", "port", "proto", "status", "service", "banner"]),
+            "open": ["open", "up"], "state": "/state", "reason": "/reason", "partial": "/partial",
+            "progress": all(&["percent", "sent", "total", "found"]),
+        });
+        assert_eq!(scan.places(), told);
+        (scan.events, scan.records) = (None, None);
+        let none = scan.places();
+        assert_eq!(none["kinds"]["record"], Value::Null);
+        assert_eq!(
+            (&none["record"]["ip"], &none["open"]),
+            (&Value::Null, &Value::Null)
+        );
+        assert!(none["progress"]
+            .as_object()
+            .unwrap()
+            .values()
+            .all(Value::is_null));
+    }
+
+    #[test]
+    fn a_tool_that_changes_a_server_needs_the_operators_word() {
+        let mut cfg: Config = toml::from_str(include_str!("../../../weapon.example.toml")).unwrap();
+        let why = cfg.may_change("masscan", "halt").unwrap_err();
+        assert!(why.contains("adds \"halt\" to `allow`"), "{why}");
+        for entry in &mut cfg.federation {
+            entry.allow = vec!["halt".into()];
+        }
+        assert_eq!(cfg.may_change("masscan", "halt"), Ok(()));
+        assert!(cfg.may_change("nobody", "halt").is_err());
+        cfg.modes.orchestrate = false;
+        assert!(cfg
+            .may_change("masscan", "halt")
+            .unwrap_err()
+            .contains("orchestrate"));
+    }
+
+    #[test]
+    fn the_example_states_the_default_bounds_of_a_script() {
+        let text = include_str!("../../../weapon.example.toml");
+        assert!(text.contains("\n[script]\nseconds = "));
+        let cfg: Config = toml::from_str(text).unwrap();
+        assert_eq!(json!(cfg.script), json!(ScriptLimits::default()));
+    }
+
+    #[test]
     fn the_only_scanner_need_not_be_named() {
         let text = include_str!("../../../weapon.example.toml");
         let mut cfg: Config = toml::from_str(text).unwrap();
         assert_eq!(cfg.only_scanner(), Ok("masscan"));
         let copied: ScanTools =
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
-        let own = cfg.job_events("masscan").unwrap();
-        assert_eq!(format!("{own:?}"), format!("{:?}", copied.events.unwrap()));
-        let own = cfg.job_records("masscan").unwrap().1;
-        assert_eq!(format!("{own:?}"), format!("{:?}", copied.records.unwrap()));
+        let own = cfg.job_records("masscan").unwrap().0;
+        assert_eq!(format!("{own:?}"), format!("{copied:?}"));
         // The groups stand in the example as a comment: their lines are the file's own.
         let groups = include_str!("../../../federation/algoglyph.toml").lines();
         for line in groups.filter(|l| l.contains(" = ")) {

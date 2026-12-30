@@ -1,6 +1,11 @@
 /-
   Which web page may talk to the server.
 
+  Proven is what becomes of a request that names its page. A browser names it when a script sends the
+  request, and not for a picture, a link or another plain GET: such a request passes this rule, only
+  reads, and the browser keeps the answer from the page. The rule on the name of the host, which
+  `refusal` applies first, is not modelled.
+
   A page can send a request, or open a WebSocket, to any address, loopback included.
   `crates/weapon/src/door.rs` therefore decides by the `Origin` header before any route runs; only
   `/live` has a list of other origins, everywhere else `listed` is empty. The model
@@ -9,7 +14,8 @@
 
 namespace Weapon
 
-/-- What the server knows about a client that knocks. `none` is a client that is no browser. -/
+/-- What the server knows about a client that knocks. `none` is a client that names no page: a
+program that is no browser, or a browser with a plain GET. -/
 structure Knock where
   origin : Option String
   host : String
@@ -30,7 +36,7 @@ theorem page_welcome_iff (listed : List String) (o h : String) :
       (loopback h = true ∧ ownPage o h = true) ∨ o ∈ listed := by
   simp [welcome]
 
-/-- With nothing listed, a foreign page is refused, whatever it calls the host. -/
+/-- With nothing listed, a foreign page is refused when it is named, whatever it calls the host. -/
 theorem foreign_page_refused (o h : String) (foreign : ownPage o h = false) :
     welcome ownPage loopback [] ⟨some o, h⟩ = false := by
   simp [welcome, foreign]

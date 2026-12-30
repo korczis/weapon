@@ -39,8 +39,8 @@ hand-written English page and pages from a script, and no pull request built it.
 languages, a wrong `lang`, canonical or `hreflang`, a link that leads nowhere or leaves the
 language unmarked, an orphan, and missing metadata. `tests/site.e2e.mjs` exits 1 on a failed
 interaction in either language, an axe violation, sideways scrolling, a console error, a request
-to another host, and a line of `app.js`, `graph.js`, `labs.js` or `editor.js` no
-test ran.
+to another host, and a line of a script in its list `SCRIPTS`, the editor and the console of
+`weapon serve` among them, that no test ran.
 
 The gate compares the languages; it cannot judge a translation. A reviewer reads the Czech.
 
@@ -50,4 +50,15 @@ The gate compares the languages; it cannot judge a translation. A reviewer reads
 just site
 just site-e2e
 cargo test -p weapon-site
+```
+
+```json
+{
+  "gates": ["site", "site-browser", "site-audit", "production", "coverage"],
+  "tests": [
+    "crates/weapon-site/tests/site.rs::each_fault_is_refused",
+    "crates/weapon-site/tests/site.rs::every_capability_and_kind_gets_a_page_in_both_languages",
+    "tests/site-suite.mjs"
+  ]
+}
 ```

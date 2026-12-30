@@ -31,3 +31,4 @@ No test opens a real library: `crates/weapon-core/src/plugin_ffi.rs` is outside 
 - Functions: invoke
 - Source: crates/weapon-core/src/plugin.rs
 - Topic: native-plugins
+- webmcp: not applicable, a plugin is invoked, and invoking is not offered to a page

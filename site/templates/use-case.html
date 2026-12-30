@@ -20,35 +20,36 @@
     </header>
     <section id="abstract" class="panel mt-8 scroll-mt-24 p-6" aria-labelledby="abstract-t">
       <h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>
-      <div class="prose mt-2 max-w-none">{{ t.abstract | markdown | safe }}</div>
+      {{<Body parts={t.abstract} look="prose mt-2 max-w-none" d={d} />}}
       <p class="mt-4 text-sm"><strong class="text-heading">{{ d.paper.keywords }}:</strong> {{ t.keywords }}</p>
     </section>
     <section id="question" class="mt-8 scroll-mt-24 border-s-4 border-brand ps-5" aria-labelledby="question-t">
       <h2 id="question-t" class="text-lg font-bold text-heading">{{ d.paper.question }}</h2>
-      <div class="prose prose-lg mt-1 max-w-none">{{ t.question | markdown | safe }}</div>
+      {{<Body parts={t.question} look="prose prose-lg mt-1 max-w-none" d={d} />}}
       <h3 class="mt-4 font-bold text-heading">{{ d.paper.contributions }}</h3>
       <div class="prose max-w-none"><ol>{% for c in t.contributions %}<li>{{ c | markdown(inline=true) | safe }}</li>{% endfor %}</ol></div>
       <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
-      <div class="prose mt-1 max-w-none">{{ t.evidence | markdown | safe }}</div>
+      {{<Body parts={t.evidence} look="prose mt-1 max-w-none" d={d} />}}
     </section>
-    <section id="situation" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">1. {{ d.paper.introduction }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.situation | markdown | safe }}</div></section>
+    <section id="situation" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">1. {{ d.paper.introduction }}</h2>{{<Body parts={t.situation} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ loop.index + 1 }}. {{ s.title }}</h2>
-      <div class="prose prose-lg mt-3 max-w-none">{{ s.text | markdown | safe }}</div>
+      {{<Body parts={s.text} look="prose prose-lg mt-3 max-w-none" d={d} />}}
       {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="min-w-0">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
       {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
       {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table prose mt-2 max-w-none overflow-x-auto" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
+      {{<Rests s={s} d={d} />}}
     </section>{% endfor %}
-    <section id="boundary" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last }}. {{ d.paper.limits }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.boundary | markdown | safe }}</div></section>
-    <section id="outcome" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last + 1 }}. {{ d.paper.conclusion }}</h2><div class="prose prose-lg mt-3 max-w-none">{{ t.outcome | markdown | safe }}</div></section>
+    <section id="boundary" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last }}. {{ d.paper.limits }}</h2>{{<Body parts={t.boundary} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
+    <section id="outcome" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last + 1 }}. {{ d.paper.conclusion }}</h2>{{<Body parts={t.outcome} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
     <section id="references" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ d.topics.references }}</h2><ol class="mt-3">{% for r in t.refs %}<li id="ref-{{ loop.index }}" class="flex scroll-mt-24 gap-3 py-2"><span aria-hidden="true">[{{ loop.index }}]</span><span class="min-w-0" lang="en" translate="no">{{ r.by }}. <a class="text-fg-brand underline" href="{{ r.href }}">{{ r.work }}</a>.{% if r?.venue %} <cite>{{ r.venue }}</cite>.{% endif %}</span></li>{% endfor %}</ol></section>
-    <section id="cite" class="no-print mt-12 scroll-mt-24"><h2 class="mb-3 {{ h2 }}">{{ d.paper.cite }}</h2>{{<Code id="bibtex" code={t.bibtex} ui={d.ui} />}}</section>
+    <section id="cite" class="no-print mt-12 scroll-mt-24"><h2 class="mb-3 {{ h2 }}">{{ d.paper.cite }}</h2>{{<Code b={t.bibtex} d={d} />}}</section>
   </article>
   <aside class="no-print min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
     <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
       <li><a class="{{ toc }}" href="#abstract">{{ d.topics.abstract }}</a></li>
       <li><a class="{{ toc }}" href="#question">{{ d.paper.question }}</a></li>
       <li><a class="{{ toc }}" href="#situation">1. {{ d.paper.introduction }}</a></li>
-      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ loop.index + 1 }}. {{ s.title }}</a></li>{% endfor %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ loop.index + 1 }}. {{ s.title }}</a>{{<RestsLink s={s} look={toc} d={d} />}}</li>{% endfor %}
       <li><a class="{{ toc }}" href="#boundary">{{ last }}. {{ d.paper.limits }}</a></li>
       <li><a class="{{ toc }}" href="#outcome">{{ last + 1 }}. {{ d.paper.conclusion }}</a></li>
       <li><a class="{{ toc }}" href="#references">{{ d.topics.references }}</a></li>

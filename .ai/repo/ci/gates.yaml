@@ -34,8 +34,8 @@ gates:
     summary: the benchmarks compile and run
   - id: lean
     job: lean
-    runs: cd lean && lake build
-    summary: the Lean proofs build
+    runs: bash scripts/lean.sh && bash scripts/lean-refusals.sh
+    summary: the Lean proofs build and rest on Lean's own axioms, the shared cases are what the models answer, and a gap is refused
   - id: experiments
     job: experiments
     runs: bash scripts/experiments.sh
@@ -43,7 +43,7 @@ gates:
   - id: site
     job: site
     runs: bash scripts/site-build.sh
-    summary: the site builds, every page is whole in both languages and in one look
+    summary: the site builds with the result of every test in this run, each test a text names exists and passed, every page is whole in both languages and in one look
   - id: gates-tested
     job: site
     runs: node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
@@ -52,6 +52,22 @@ gates:
     job: site
     runs: node scripts/gates/ci-model.mjs
     summary: this file names what CI and the hooks run, finish asks for the publication, and no gate can be skipped or ignored
+  - id: proofs
+    job: site
+    runs: node scripts/gates/proofs.mjs
+    summary: every model in Lean shares cases with the Rust code, but for a list that only shrinks
+  - id: rules
+    job: site
+    runs: node scripts/gates/rules.mjs
+    summary: every project rule names gates and tests that hold it, they are there and run, and every gate has its rule
+  - id: generated
+    job: site
+    runs: node scripts/gates/generated.mjs
+    summary: everything a program writes stands in one list with its source, its command and a check that a gate runs
+  - id: numbers
+    job: site
+    runs: node scripts/gates/numbers.mjs
+    summary: a number in a published text is claimed, derived or cited, but for a list that only shrinks
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs
@@ -81,6 +97,10 @@ gates:
     stage: [pre-commit]
     runs: git diff --cached --check
     summary: no stray whitespace and no conflict marker is committed
+  - id: renewed
+    stage: [pre-commit]
+    runs: node scripts/gates/generated.mjs --staged
+    summary: what is made of a staged file is written again and staged, by path
   - id: documents
     stage: [pre-commit, pre-push]
     runs: bash scripts/docs.sh --check

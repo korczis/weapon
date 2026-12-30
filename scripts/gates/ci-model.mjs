@@ -28,8 +28,13 @@ const ENV = [
   'GH_TOKEN: ${{ github.token }}',
   'REPLACES: ${{ inputs.replaces }}',
 ];
-/** GitHub runs `bash` as bash -e -o pipefail; the other is the runner of our own. */
-const SHELLS = ['shell: bash', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}'];
+/**
+ * GitHub runs `bash` as bash -e -o pipefail; the second is the runner of our own. The others keep what
+ * the tests of a job said: scripts/evidence.sh stops at an error by itself.
+ */
+const SHELLS = ['shell: bash', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}',
+  ...['rust', 'neighbours', 'lean'].map((job) => `shell: bash scripts/evidence.sh ${job} -eo pipefail {0}`),
+  'shell: /usr/local/bin/bash scripts/evidence.sh experiments -eo pipefail {0}'];
 const RUNNERS = ['runs-on: ubuntu-latest', 'runs-on: [self-hosted, weapon]'];
 /** The only job that writes, and what. */
 const DEPLOY = ['permissions:', 'contents: read', 'deployments: read', 'pages: write', 'id-token: write',
@@ -39,6 +44,7 @@ const ACTIONS = {
   'actions/checkout@v4': ['fetch-depth: 0'],
   'actions/setup-node@v4': null,
   'actions/upload-artifact@v4': null,
+  'actions/download-artifact@v4': ['pattern: evidence-*', 'path: evidence', 'merge-multiple: true'],
   'actions/upload-pages-artifact@v3': ['path: site/public'],
   'actions/deploy-pages@v4': [],
   'Swatinem/rust-cache@v2': null,
@@ -92,7 +98,7 @@ export function gates(text) {
   return blocks(text, /^ {2}- id: (\S+)$/).filter((b) => b.lines.some((l) => /^ {4}runs: /.test(l))).map(({ key, lines }) => {
     const field = (name) => lines.map((l) => new RegExp(`^ {4}${name}: (.+)$`).exec(l)?.[1]).find(Boolean) ?? '';
     const runs = field('runs').split(' && ').filter((c) => !c.startsWith('cd '));
-    return { id: key, job: field('job'), stages: field('stage').match(/[a-z-]+/g) ?? [], finish: field('at-finish') === 'true', runs };
+    return { id: key, summary: field('summary'), job: field('job'), stages: field('stage').match(/[a-z-]+/g) ?? [], finish: field('at-finish') === 'true', runs };
   });
 }
 
@@ -124,6 +130,8 @@ export function steps(lines) {
     const text = line.trim().replace(/^- /, '');
     if (dash || indent(line) <= step.depth) {
       const [, key, value] = /^([a-z-]+):(?: (.*))?$/.exec(text) ?? [];
+      // Of two values for one key, the first is named: this reading would only see the second.
+      if (key && key in step.keys) step.odd.push(`${key}: ${step.keys[key]}`);
       if (key) Object.assign(step.keys, { [key]: value ?? '' });
       else step.odd.push(text);
       step.last = key;

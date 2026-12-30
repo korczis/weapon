@@ -3,7 +3,8 @@
 //! The server listens on loopback, and a page open in the operator's browser reaches loopback
 //! too. The page's origin is therefore judged before any route runs: only the server's own page
 //! is let in, and on `/live` also the origins in `live_origins`. A client that is no browser
-//! sends no `Origin` and passes this rule. `lean/Weapon/Live.lean` proves it on a model.
+//! sends no `Origin` and passes this rule. So does a browser with a plain GET, such as for a picture
+//! on a foreign page: a GET only reads, and the browser keeps the answer from the page. `lean/Weapon/Live.lean` proves it on a model.
 //!
 //! Then every request that is more than a read shows the server's local token (`token.rs`), so
 //! another program or user of this machine cannot drive the server. `/live` opens with a GET;
@@ -15,6 +16,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
+use weapon_core::secret::Shown;
 
 use crate::app::AppState;
 use crate::token;
@@ -52,12 +54,12 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
     };
     let name = request(asked.method(), asked.uri().path());
     if let Some(why) = refusal(asked.headers(), &state.cfg.bind, listed) {
-        state.turn_away(&name, "http", why);
+        state.turn_away(&name, caller(asked.headers()), why);
         return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
     let reads = [Method::GET, Method::HEAD].contains(asked.method());
-    if !reads && !token::same(bearer(asked.headers()), &state.cfg.local_token) {
-        state.turn_away(&name, "http", token::NEEDED);
+    if !reads && state.cfg.knows(&bearer(asked.headers())).is_none() {
+        state.turn_away(&name, caller(asked.headers()), token::NEEDED);
         let how = [(header::WWW_AUTHENTICATE, "Bearer")];
         let answer = Json(json!({ "error": token::NEEDED }));
         return (StatusCode::UNAUTHORIZED, how, answer).into_response();
@@ -96,16 +98,43 @@ fn request(method: &Method, path: &str) -> String {
     format!("{method} {path}")
 }
 
+/// How the log names who asks: the agent of a browser, when `/console` says that it passes on its
+/// call, else `http`. It is the client's own word, so nothing is allowed or refused by it.
+pub(crate) fn caller(headers: &HeaderMap) -> &'static str {
+    let passed_on = headers.get("x-weapon-caller");
+    match passed_on.is_some_and(|v| v == "webmcp") {
+        true => "webmcp",
+        false => "http",
+    }
+}
+
 /// The token a request shows, or nothing.
-fn bearer(headers: &HeaderMap) -> &str {
+fn bearer(headers: &HeaderMap) -> Shown {
     let shown = headers.get(header::AUTHORIZATION);
     let shown = shown.and_then(|v| v.to_str().ok()).unwrap_or_default();
-    shown.strip_prefix("Bearer ").unwrap_or_default()
+    shown.strip_prefix("Bearer ").unwrap_or_default().into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// lean/Check.lean puts the same cases to the model.
+    #[test]
+    fn the_door_answers_as_its_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["door"].as_array().unwrap() {
+            let (origin, host) = (case["in"]["origin"].as_str(), case["in"]["host"].as_str());
+            let (host, listed) = (host.unwrap(), case["in"]["listed"].as_array().unwrap());
+            let listed: Vec<_> = listed.iter().map(|o| o.as_str().unwrap().into()).collect();
+            // What the model is told of the host and the page is what they are.
+            assert_eq!(case["in"]["loopback"], loopback(host), "{case}");
+            let own = origin == Some(&format!("http://{host}"));
+            assert_eq!(case["in"]["own"], own, "{case}");
+            assert_eq!(case["out"], welcome(origin, host, &listed), "{case}");
+        }
+    }
 
     #[test]
     fn only_its_own_page_and_listed_origins_are_welcome() {
@@ -124,6 +153,16 @@ mod tests {
             (Some("http://evil.example:8787"), "evil.example:8787", false),
         ] {
             assert_eq!(welcome(origin, host, &listed), wanted, "{origin:?} {host}");
+        }
+    }
+
+    #[test]
+    fn a_caller_has_one_of_two_names_whatever_it_says() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(caller(&headers), "http");
+        for (said, wanted) in [("webmcp", "webmcp"), ("cli", "http")] {
+            headers.insert("x-weapon-caller", said.parse().unwrap());
+            assert_eq!(caller(&headers), wanted);
         }
     }
 

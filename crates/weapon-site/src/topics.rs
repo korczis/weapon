@@ -1,10 +1,11 @@
 //! The papers behind the tiles: one topic per file of `i18n/topics/`, in both languages.
 //!
-//! A text cites a work with `[@key]`, names another topic with `](topic:id)` and a file of the
-//! repository with `](src:path)`. Numbers, references, links back and the order are derived.
+//! A text cites a work with `[@key]`, names another topic with `](topic:id)`, a file of the
+//! repository with `](src:path)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
 
 use crate::model::{self, Words};
 use crate::project::{s, REPO};
+use crate::suites::Evidence;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -59,7 +60,7 @@ impl Topics {
                 let known = match mark {
                     Mark::Cite => self.works.contains_key(value),
                     Mark::Topic => value != id && self.all.contains_key(value),
-                    Mark::Source => true,
+                    Mark::Source | Mark::Test => true,
                 };
                 if !known {
                     out.push(format!("{id}: {value} is no known work or other topic"));
@@ -117,6 +118,7 @@ impl Topics {
         &self,
         lang: usize,
         order: &[String],
+        evidence: &Evidence,
         commit: &str,
         url: impl Fn(&str) -> String,
     ) -> Vec<Value> {
@@ -140,6 +142,7 @@ impl Topics {
             }
             let finish = |text: &str| {
                 let mut text = text.replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                text = evidence.linked(&text, &url);
                 for other in order {
                     let at = url(&format!("topics/{other}/"));
                     text = text.replace(&format!("](topic:{other})"), &format!("]({at})"));
@@ -152,6 +155,7 @@ impl Topics {
             };
             topic["abstract"] = finish(s(&topic, "abstract"));
             for section in topic["sections"].as_array_mut().into_iter().flatten() {
+                section["rests"] = evidence.rests(s(section, "text"), &url);
                 section["text"] = finish(s(section, "text"));
             }
             let words = text.split_whitespace().count();
@@ -173,6 +177,17 @@ impl Topics {
             topic
         };
         order.iter().map(tell).collect()
+    }
+
+    /// Every test a topic says it rests on, with the topic.
+    pub fn tests(&self) -> Vec<(String, String)> {
+        let named = |(id, words): (&String, &Words)| {
+            let at = format!("topics/{id}");
+            tests_of(&texts(&words.by_lang[0]))
+                .into_iter()
+                .map(move |t| (at.clone(), t))
+        };
+        self.all.iter().flat_map(named).collect()
     }
 
     /// Every file of the repository that a topic names.
@@ -199,6 +214,7 @@ pub(crate) enum Mark {
     Cite,
     Topic,
     Source,
+    Test,
 }
 
 /// The abstract and the sections, as one text.
@@ -224,11 +240,20 @@ pub(crate) fn cites(text: &str) -> Vec<String> {
     after(text, "[@", ']')
 }
 
+/// The tests a text names, in its order.
+pub(crate) fn tests_of(text: &str) -> Vec<String> {
+    after(text, "](test:", ')')
+}
+
 /// What a text cites and links, sorted, so that word order may differ between languages.
 pub(crate) fn marks(text: &str) -> Vec<(Mark, String)> {
     let mut out = Vec::new();
     out.extend(cites(text).into_iter().map(|v| (Mark::Cite, v)));
-    let links = [("](topic:", Mark::Topic), ("](src:", Mark::Source)];
+    let links = [
+        ("](topic:", Mark::Topic),
+        ("](src:", Mark::Source),
+        ("](test:", Mark::Test),
+    ];
     for (start, mark) in links {
         out.extend(after(text, start, ')').into_iter().map(|v| (mark, v)));
     }

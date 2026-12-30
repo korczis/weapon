@@ -3,10 +3,33 @@
 <h2 class="display mt-3 text-3xl md:text-4xl">{{ s.title }}</h2>{% if s?.lead %}
 <p class="mt-3 max-w-3xl text-lg">{{ s.lead | markdown(inline=true) | safe }}</p>{% endif %}</div>{% endcomponent Heading %}
 
-{% component Code(id, code, ui) %}<div class="well flex flex-col sm:flex-row sm:items-start" x-data="copier">
-  <pre id="{{ id }}" tabindex="0" class="min-w-0 flex-1 overflow-x-auto p-4 font-mono text-sm leading-6 text-heading -outline-offset-2"><code>{{ code }}</code></pre>
-  <button type="button" @click="copy('{{ id }}')" class="btn m-2 self-end bg-neutral-primary text-sm sm:self-start"><span x-show="!done">{{ ui.copy }}</span><span x-show="done" x-cloak role="status">{{ ui.copied }}</span></button>
-</div>{% endcomponent Code %}
+{# Every piece of code on the site. `b` is a block of crates/weapon-site/src/code.rs: its language, its text and,
+   when it is a file, the name, the address of its source and the way into the editor. #}
+{% component Code(b, d) %}{% set label = d.code.langs[b.lang] %}<figure class="code well min-w-0" x-data="code">
+  <figcaption class="flex flex-wrap items-center justify-end gap-2 border-b border-default p-2 ps-4">
+    <span class="mark me-auto min-w-0">{% if b?.name %}<a class="inline-flex min-h-11 items-center text-fg-brand underline" href="{{ b.url }}" translate="no"><code>{{ b.name }}</code></a>{% else %}<code translate="no">{{ label }}</code>{% endif %}</span>
+    <button type="button" class="btn px-3 text-sm" x-cloak x-show="cut" @click="wrapped = !wrapped" :aria-pressed="wrapped" data-wrap>{{ d.code.wrap }}</button>
+    <button type="button" class="btn px-3 text-sm" x-cloak x-show="ready" @click="copy()" data-copy><span x-show="!said">{{ d.code.copy }}</span>{% for k in ["copied", "refused"] %}<span x-show="said === '{{ k }}'" x-cloak data-said="{{ k }}">{{ d.code[k] }}</span>{% endfor %}</button>
+    <span class="sr-only" role="status" x-ref="told"></span>
+  </figcaption>
+  <pre class="overflow-x-auto p-4 font-mono text-sm leading-6 text-heading" :class="wrapped && 'wrapped'" x-ref="box" :tabindex="cut && !wrapped ? 0 : null" :role="cut && !wrapped ? 'region' : null" :aria-label="cut && !wrapped ? $el.dataset.label : null" data-label="{{ label }}{% if b?.name %}, {{ b.name }}{% endif %}" data-code="{{ b.lang }}" translate="no"><code class="inline-block min-w-full" x-ref="text">{{ b.code }}</code></pre>
+  {% if b?.open %}<p class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default p-2 pe-4 text-sm"><a class="btn text-sm" href="{{ b.open }}" data-open>{{ d.code.open }}</a><span class="ps-2">{{ d.code.open_note }}</span></p>{% endif %}
+</figure>{% endcomponent Code %}
+
+{# What the results stand for, or that there are none. #}
+{% component Results(r, d) %}<div class="mt-4 max-w-3xl border-s-4 border-default-strong ps-4" data-known="{{ r.known }}"><p class="text-lg font-semibold text-heading" data-ended>{{ r.ended }}</p>{% if r.known %}<p class="flex flex-wrap items-center gap-x-2"><span>{{ d.tests.ran }} <time datetime="{{ r.date }}">{{ r.date }}</time> {{ d.tests.of }}</span><a class="inline-flex min-h-11 items-center font-mono text-fg-brand hover:underline" href="{{ r.commit_url }}" translate="no">{{ r.commit }}</a></p>{% endif %}<p>{% if r.known %}{{ d.tests.known }}{% else %}{{ d.tests.unknown }}{% endif %} {{ d.tests.english }}</p></div>{% endcomponent Results %}
+
+{# The choice of how a test was run, for the filters of `table` and `suite`. #}
+{% component Ways(states, d) %}<div><label for="state" class="sr-only">{{ d.tests.state }}</label><select id="state" x-model="state" class="control"><option value="">{{ d.tests.any }}</option>{% for w in states %}<option value="{{ w.id }}">{{ d.tests.states[w.id].label }} ({{ w.count }})</option>{% endfor %}</select></div>{% endcomponent Ways %}
+
+{# The tests a section rests on, from the links in its text. #}
+{% component Rests(s, d) %}{% if s.rests | length > 0 %}<div id="{{ s.id }}-rests" class="scroll-mt-24 mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in s.rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span><span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
+
+{# That list among the contents of a page, below its section. #}
+{% component RestsLink(s, look, d) %}{% if s.rests | length > 0 %}<ul class="ps-4"><li><a class="{{ look }} text-sm" href="#{{ s.id }}-rests" data-to-rests>{{ d.tests.rests }}<span class="sr-only">: {{ s.title }}</span></a></li></ul>{% endif %}{% endcomponent RestsLink %}
+
+{# Running text with the code between its paragraphs. #}
+{% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
 
 {% component Graph(id, title, graph, ui) %}<figure class="panel p-4" x-data="graph" @keydown.escape.window="restore()" :class="full && 'fixed inset-0 z-50 flex flex-col overflow-y-auto'">
   <figcaption class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-heading">{{ title }}</h3>
@@ -57,7 +80,7 @@
 
 {% component More(url, about, label) %}<a class="inline-flex min-h-11 items-center gap-1 font-medium text-fg-brand hover:underline" href="{{ url }}">{{ label }}{% if about %}<span class="sr-only">: </span><span class="sr-only">{{ about }}</span>{% endif %}<svg class="h-4 w-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>{% endcomponent More %}
 
-{% component Gate(g) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
+{% component Gate(g, d) %}<form class="panel p-6 grid gap-6 lg:grid-cols-2" x-data="gate" @submit.prevent>
     <div class="space-y-5">
       <label class="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" class="peer sr-only" x-model="on" data-gate-flag><span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-quaternary-medium after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-neutral-primary after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5" aria-hidden="true"></span><span class="font-medium text-heading">{{ g.flag }}</span></label>
       <div><label for="gate-token" class="font-medium text-heading">{{ g.token }}</label><input id="gate-token" type="text" x-model="token" autocomplete="off" spellcheck="false" aria-describedby="gate-hint" class="control mt-2"><p id="gate-hint" class="mt-1 text-sm">{{ g.token_hint }}</p></div>
@@ -71,7 +94,7 @@
       <div class="mt-auto border-t-2 p-4" :class="answer === 'ok' ? 'border-success-subtle bg-success-soft' : 'border-danger-subtle bg-danger-soft'">
       <p class="mark">{{ g.answer }}</p>
       <output for="gate-token gate-sent" class="mt-1 block text-lg font-semibold text-heading" data-gate-answer>{% for a in ["off", "unset", "wrong", "ok"] %}<span x-show="answer === '{{ a }}'"{% if a != "off" %} x-cloak{% endif %}>{{ g[a] }}</span>{% endfor %}</output>
-      <div x-show="answer === 'ok'" x-cloak class="mt-3" data-gate-record><p>{{ g.record }}</p><pre class="mark mt-1 whitespace-pre-wrap text-heading [overflow-wrap:anywhere]" translate="no">{{ g.line }}</pre></div>
+      <div x-show="answer === 'ok'" x-cloak class="mt-3" data-gate-record><p>{{ g.record }}</p><div class="mt-2">{{<Code b={g.block} d={d} />}}</div></div>
       </div>
     </div>
   </form>{% endcomponent Gate %}
@@ -92,8 +115,8 @@
     <label for="registry-kind" class="sr-only">{{ d.list.kind_filter }}</label><select id="registry-kind" x-model="kind" class="control sm:w-48"><option value="">{{ r.every }}</option>{% for k in d.kinds %}<option value="{{ k.id }}">{{ k.label }}</option>{% endfor %}</select></div>
   <ul class="h-72 overflow-y-auto" tabindex="0" aria-labelledby="registry-title" x-ref="rows">{% for e in d.items %}<li x-show="shows($el)" data-kind-id="{{ e.kind }}" data-text="{{ e.name }} {{ e.about }}"><a href="{{ e.url }}" @click.prevent="pick('{{ e.id }}')" :aria-current="at === '{{ e.id }}'" data-pick="{{ e.id }}" class="pickable grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 -outline-offset-2"><span class="min-w-0"><span class="block truncate font-mono text-sm" translate="no">{{ e.name }}</span><span class="block truncate text-base font-normal sm:text-sm">{{ e.about }}</span></span>{{<Risk danger={e.danger} label={e.danger_label} />}}</a></li>{% endfor %}</ul>
   <p x-show="!found" x-cloak class="px-4 py-3" role="status">{{ d.list.none }}</p>
-  <div class="mt-auto border-t border-default bg-neutral-secondary-soft p-4" aria-live="polite">{% for e in d.items %}<div x-show="at === '{{ e.id }}'"{% if not loop.first %} x-cloak{% endif %} data-entry="{{ e.id }}"><p class="font-semibold text-heading">{{ e.about }}</p>
-    {% if e.runs %}<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">{% for k in ["cli", "mcp", "http"] %}<dt class="mark">{{ r[k] }}</dt><dd class="font-mono text-sm text-heading [overflow-wrap:anywhere]" translate="no">{{ e.calls[k] }}</dd>{% endfor %}</dl>{% else %}<p class="mt-2">{{ d.capability.endpoint }}</p>{% endif %}
+  <div class="mt-auto border-t border-default bg-neutral-secondary-soft p-4" aria-live="polite">{% for e in d.items %}<div x-show="at === '{{ e.id }}'"{% if not loop.first %} x-cloak{% endif %} data-entry="{{ e.id }}" data-file="{{ e.file }}"><p class="font-semibold text-heading">{{ e.about }}</p>
+    {% if e.runs %}<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">{% for k in ["cli", "mcp", "http"] %}<dt class="mark">{{ r[k] }}</dt><dd class="whitespace-pre-wrap font-mono text-sm text-heading [overflow-wrap:anywhere]" translate="no" data-call="{{ k }}">{{ e.calls[k] }}</dd>{% endfor %}</dl>{% else %}<p class="mt-2">{{ d.capability.endpoint }}</p>{% endif %}
     <p class="mt-1">{{<More url={e.url} about="" label={r.open} />}}</p></div>{% endfor %}</div>
   <p class="border-t border-default px-4 py-3 text-sm">{{ r.risk }}</p>
 </div>{% endcomponent Registry %}

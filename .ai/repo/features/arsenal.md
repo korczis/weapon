@@ -26,3 +26,4 @@ It does not install the programs, and it does not hold the rate itself: nmap has
 
 - Commands: arsenal
 - Topic: local-arsenal
+- webmcp: not applicable, only operations are offered to a page, and its command is none

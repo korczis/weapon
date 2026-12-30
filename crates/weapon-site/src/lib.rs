@@ -6,11 +6,15 @@
 
 pub mod cases;
 pub mod check;
+pub mod code;
 pub mod html;
 pub mod look;
 pub mod model;
 pub mod paper;
 pub mod project;
+pub mod results;
+pub mod rules;
+pub mod suites;
 pub mod topics;
 
 use std::collections::BTreeSet;
@@ -20,20 +24,24 @@ use std::path::Path;
 /// The languages, the default first. A language's pages live under its prefix.
 pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
 /// Where production serves the site.
+/// With `ROOT` it is the `base_url` of site/config.toml, which a test compares.
 pub const ORIGIN: &str = "https://korczis.github.io";
 /// The path of the site under its origin.
 pub const ROOT: &str = "/weapon/";
 
 const USAGE: &str =
-    "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json>
+    "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
        weapon-site check <site dir>
        weapon-site look <site dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
 pub fn run(args: &[&str]) -> Result<String, String> {
     match args {
-        ["data", caps, site, commit, built_at, openapi] => {
-            data(caps, Path::new(site), commit, built_at, openapi)
+        ["data", caps, site, commit, built_at, openapi, evidence, rest @ ..]
+            if matches!(rest, [] | ["demanded"]) =>
+        {
+            let evidence = (Path::new(evidence), !rest.is_empty());
+            data(caps, Path::new(site), commit, built_at, openapi, evidence)
         }
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
@@ -47,34 +55,54 @@ fn data(
     commit: &str,
     built_at: &str,
     openapi: &str,
+    (evidence, demanded): (&Path, bool),
 ) -> Result<String, String> {
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let openapi: serde_json::Value =
         serde_json::from_str(&read(Path::new(openapi))?).map_err(|e| format!("{openapi}: {e}"))?;
-    let mut words = model::load(&read(&site.join("i18n/site.toml"))?)?;
-    let proofs = theorems(&site.join("../lean/Weapon"))?;
-    for lang in &mut words.by_lang {
-        lang["proofs"] = proofs.into();
-    }
+    let words = read(&site.join("i18n/site.toml"))?;
+    let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
+    let root = site.join("..");
+    let shown = |path: &str| read(&root.join(path));
+    let mut tests = suites::found(&root)?;
+    let known = results::join(&mut tests, evidence, commit, demanded)?;
+    let evidence = suites::Evidence { tests, known };
+    let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
+    let langs = langs.unwrap_or_default();
+    showing(&mut words, &root, &langs)?;
+    let held = serde_json::Value::from(rules::held(&root, &evidence)?);
+    for lang in &mut words.by_lang {
+        lang["rules"]["all"] = held.clone();
+    }
+    type Held = Result<Vec<(String, String)>, String>;
+    let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
+        let one = |(id, text): (String, String)| {
+            let text = code::expand(&format!("i18n/{dir}/{id}.toml"), &text, &langs, shown)?;
+            Ok((id, text))
+        };
+        let list = held(&site.join("i18n").join(dir))?;
+        list.into_iter().map(one).collect()
+    };
     let references = read(&site.join("i18n/references.toml"))?;
-    let topic_texts = texts(&site.join("i18n/topics"))?;
+    let topic_texts = filled("topics", texts)?;
     let topic_ids: BTreeSet<String> = topic_texts.iter().map(|(id, _)| id.clone()).collect();
     let topics = topics::load(&references, &topic_texts)?;
     let cases = cases::load(
         &references,
         &topic_ids,
-        &maybe_texts(&site.join("i18n/use-cases"))?,
-        &maybe_texts(&site.join("i18n/applications"))?,
-        &maybe_texts(&site.join("i18n/services"))?,
+        &filled("use-cases", maybe_texts)?,
+        &filled("applications", maybe_texts)?,
+        &filled("services", maybe_texts)?,
     )?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
+    faults.extend(evidence.missing(topics.tests().into_iter().chain(cases.tests())));
     if !faults.is_empty() {
         return Err(format!("i18n:\n  {}", faults.join("\n  ")));
     }
     let files = project::files(
-        &caps, &words, &about, &topics, &cases, &openapi, commit, built_at,
+        &caps, &words, &about, &topics, &cases, &openapi, &evidence, commit, built_at,
     )?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
@@ -91,14 +119,35 @@ fn data(
     Ok(format!("site data: {} files", files.len()))
 }
 
-/// How many theorems the Lean files of a folder state.
-fn theorems(dir: &Path) -> Result<usize, String> {
-    let mut found = 0;
-    for entry in told(dir, fs::read_dir(dir))?.flatten() {
-        let text = read(&entry.path())?;
-        found += text.lines().filter(|l| l.starts_with("theorem ")).count();
+/// Give the landing the code of the examples it names, and the page of the editor all pipelines.
+fn showing(
+    words: &mut model::Words,
+    root: &Path,
+    langs: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(), String> {
+    let file = |path: &str| read(&root.join(path));
+    let pipelines = root.join("examples/pipelines");
+    let mut names: Vec<String> = Vec::new();
+    for entry in told(&pipelines, fs::read_dir(&pipelines))?.flatten() {
+        names.push(entry.file_name().to_string_lossy().into_owned());
     }
-    Ok(found)
+    names.sort();
+    let every = names.iter().map(|name| {
+        let path = format!("examples/pipelines/{name}");
+        Ok(serde_json::json!({ "path": path, "code": file(&path)?.trim_end() }))
+    });
+    let every: Vec<serde_json::Value> = every.collect::<Result<_, String>>()?;
+    for lang in &mut words.by_lang {
+        let tabs = lang["surfaces"]["tabs"].as_array_mut();
+        for tab in tabs.into_iter().flatten() {
+            let named = code::fill(tab, langs, file);
+            named.map_err(|why| format!("i18n/site.toml, surfaces.tabs: {why}"))?;
+        }
+        let named = code::fill(&mut lang["start"], langs, file);
+        named.map_err(|why| format!("i18n/site.toml, start: {why}"))?;
+        lang["examples"] = every.clone().into();
+    }
+    Ok(())
 }
 
 /// The TOML files of an optional folder, or nothing when the folder is not there: use cases,

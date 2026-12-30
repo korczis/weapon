@@ -25,3 +25,4 @@ No command, server or script calls it yet, so nobody can use it without writing 
 ## Made of
 
 - Source: crates/weapon-core/src/correlation.rs
+- webmcp: not applicable, only operations are offered to a page, and this is not one

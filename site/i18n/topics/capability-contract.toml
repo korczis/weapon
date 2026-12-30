@@ -1,7 +1,7 @@
 lab = "calls"
 sources = ["crates/weapon-core/src/capability.rs", "crates/weapon-core/src/registry.rs", "crates/weapon/src/app.rs"]
 title = { en = "One contract for every capability", cs = "Jeden kontrakt pro každou schopnost" }
-about = { en = "The record that describes a recipe, a binary, a script or a server in the same terms, and why three surfaces over one registry can still behave differently.", cs = "Záznam, který stejnými pojmy popisuje recept, binárku, skript i server, a proč se tři rozhraní nad jedním registrem přesto mohou chovat různě." }
+about = { en = "The record that describes a recipe, a binary, a script or a server in the same terms, and which of its guarantees every surface has to repeat.", cs = "Záznam, který stejnými pojmy popisuje recept, binárku, skript i server, a které jeho záruky musí každé rozhraní zopakovat." }
 [abstract]
 en = '''
 A workspace holds things that are started in different ways. weapon describes each of them by one record and keeps the records in one registry, so a caller needs to learn a single operation: invoke an identifier with arguments. The page defines the record, follows an invocation to the process it starts, and shows which guarantees belong to the registry and which to the surface in front of it.
@@ -40,29 +40,29 @@ Výsledek má čtyři pole: návratový kód, standardní výstup, chybový výs
 '''
 [[sections]]
 id = "surfaces"
-title = { en = "Same registry, different promises", cs = "Tentýž registr, jiné sliby" }
+title = { en = "One registry, checks in two places", cs = "Jeden registr, kontroly na dvou místech" }
 [sections.text]
 en = '''
-[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore refuse an invocation when orchestration is switched off. The [command line](topic:command-line) builds its own registry and calls it directly. It does not ask about orchestration. All three write the call to the [audit log](topic:audit-log) first, and all three refuse a capability marked `high`, because that check sits in the registry itself.
+[MCP](topic:mcp-server) and [HTTP](topic:http-openapi) share one state object. Both therefore [refuse an invocation when orchestration is switched off](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai). The [command line](topic:command-line) builds its own registry and asks the same question before it calls it. All three write the call to the [audit log](topic:audit-log) first, and all three refuse a capability marked `high`, because [that check sits in the registry itself](test:weapon-core/registry::tests::invoke_echo_capability).
 
-The difference has a reason, because a person at a shell could start the same recipe without weapon. It still matters to whoever relies on the switch: a contract covers the shape of a call, and a guarantee covers only the paths that pass the place where it is enforced.
+The place of a check matters to whoever relies on it. The check of danger is in the registry, so a new surface has it for free. The question about orchestration stands in front of it, so a new surface has to ask it, and a test holds each one to that. No switch stops a person at a shell from starting the recipe without weapon.
 '''
 cs = '''
-[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto volání odmítnou, když je řízení schopností vypnuté. [Příkazová řádka](topic:command-line) si sestaví vlastní registr a volá ho přímo. Na řízení schopností se neptá. Všechna tři rozhraní volání nejdřív zapíší do [auditního logu](topic:audit-log) a všechna odmítnou schopnost se stupněm `high`, protože tato kontrola je přímo v registru.
+[MCP](topic:mcp-server) a [HTTP](topic:http-openapi) sdílejí jeden stavový objekt. Obě proto [volání odmítnou, když je řízení schopností vypnuté](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai). [Příkazová řádka](topic:command-line) si sestaví vlastní registr a před voláním se ptá na totéž. Všechna tři rozhraní volání nejdřív zapíší do [auditního logu](topic:audit-log) a všechna odmítnou schopnost se stupněm `high`, protože [tato kontrola je přímo v registru](test:weapon-core/registry::tests::invoke_echo_capability).
 
-Rozdíl má důvod, protože člověk u shellu by stejný recept spustil i bez weapon. Pro toho, kdo na přepínač spoléhá, je přesto podstatný: kontrakt pokrývá tvar volání, záruka jen ty cesty, které procházejí místem, kde se vynucuje.
+Kdo na kontrolu spoléhá, měl by vědět, kde je. Stupeň nebezpečnosti hlídá registr, takže ho nové rozhraní dostane samo. Otázka na řízení schopností stojí před registrem, takže ji nové rozhraní musí položit samo, a každé k tomu drží test. Člověku u shellu žádný přepínač nezabrání spustit recept bez weaponu.
 '''
 [[sections]]
 id = "danger"
 title = { en = "One level that is a control", cs = "Jeden stupeň, který je kontrolou" }
 [sections.text]
 en = '''
-Each record carries a level of danger. Recipes, binaries and scripts found by [discovery](topic:read-only-discovery) are all `medium`, because their text says nothing reliable about their effect. Capabilities from [plugins](topic:native-plugins) are `high`. weapon refuses to invoke one marked `high` unless the operator turned on `modes.elevated`, and the refusal is logged. Until December 2026 nothing consulted the level; the paper listed that as finding F4.
+Each record carries a level of danger. Recipes, binaries and scripts found by [discovery](topic:read-only-discovery) are all `medium`, because their text says nothing reliable about their effect. Capabilities from [plugins](topic:native-plugins) are `high`. weapon [refuses to invoke one marked `high`](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode) unless the operator turned on `modes.elevated`, and the refusal is logged. Until December 2026 nothing consulted the level; the paper listed that as finding F4.
 
 The control is as good as the label. A recipe that deletes a database is `medium` like one that prints a line, so elevated mode does not tell them apart. It is also one switch for the whole configuration, not a question before each call. A tool of a [federated server](topic:mcp-federation) is judged separately, by its declared effect and the allow list.
 '''
 cs = '''
-Každý záznam nese stupeň nebezpečnosti. Recepty, binárky a skripty, které našlo [zjišťování](topic:read-only-discovery), mají všechny `medium`, protože z jejich textu se účinek spolehlivě nepozná. Schopnosti z [pluginů](topic:native-plugins) mají `high`. Schopnost se stupněm `high` weapon odmítne zavolat, dokud správce nezapne `modes.elevated`, a odmítnutí zapíše do logu. Do prosince 2026 na stupeň nic nehledělo a článek to uváděl jako nález F4.
+Každý záznam nese stupeň nebezpečnosti. Recepty, binárky a skripty, které našlo [zjišťování](topic:read-only-discovery), mají všechny `medium`, protože z jejich textu se účinek spolehlivě nepozná. Schopnosti z [pluginů](topic:native-plugins) mají `high`. Schopnost [se stupněm `high` weapon odmítne zavolat](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), dokud správce nezapne `modes.elevated`, a odmítnutí zapíše do logu. Do prosince 2026 na stupeň nic nehledělo a článek to uváděl jako nález F4.
 
 Kontrola je jen tak dobrá jako označení. Recept, který smaže databázi, má `medium` stejně jako ten, který vypíše řádek, takže je režim `elevated` nerozliší. Je to také jeden přepínač pro celou konfiguraci, ne otázka před každým voláním. Nástroj [propojeného serveru](topic:mcp-federation) se posuzuje zvlášť, podle deklarovaného účinku a seznamu povolených.
 '''

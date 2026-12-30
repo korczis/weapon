@@ -77,7 +77,9 @@
   }
 
   // mcp.rs, run and handle: the reply to one line, or null.
-  const TOOLS = ['summary', 'discover', 'list', 'describe', 'invoke', 'rhai', 'rhai_check', 'rhai_functions', 'exec', 'tools', 'call', 'scan', 'events', 'compare', 'library'].map((t) => 'weapon_' + t);
+  // Their names come from the program, through the site's data (templates/base.html).
+  const TOOLS = document.currentScript.dataset.mcpTools.split(' ');
+  const CASES = JSON.parse(document.currentScript.dataset.cases);
   function rpc(line) {
     if (!line.trim()) return null;
     const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -168,19 +170,10 @@
     });
   }
 
-  // app.rs and rhai_engine.rs: the records one action leaves, as [action, detail].
-  const RECORDS = {
-    invoke: [['invoke', { id: 'local-root-just-test', args: [] }]],
-    unknown: [['invoke', { id: 'no-such-id', args: [] }]],
-    script: [['rhai.invoke', { id: 'local-root-just-test', args: [] }]],
-    exec_ok: [['exec', { command: 'uname' }]],
-    exec_bad: [['refused', { asked: 'exec', request: { command: 'uname' }, why: 'invalid or missing exec token' }]],
-    list: [],
-  };
-  const audit = (action) => RECORDS[action];
-
-  // demo/detect/weapon-lotl.bt: the callers it reports.
-  const detect = (parent) => ['weapon', 'node', 'python3', 'sh'].includes(parent);
+  // app.rs and rhai_engine.rs: the records one action leaves, as [action, detail], and
+  // demo/detect/weapon-lotl.bt: the callers it reports. Both come from the cases the Rust tests judge.
+  const audit = (action) => CASES.records[action];
+  const detect = (parent) => CASES.callers.includes(parent);
 
   // Bayes: of the alerts a rule raises in a day, how many are real.
   function odds({ events, share, hit, noise }) {
@@ -246,16 +239,7 @@
       get found() { return recipes(this.text); },
     }),
     callsLab: lab({ id: 'local-root-just-test', args: '' }, {
-      get calls() {
-        const args = this.args.split(/\s+/).filter(Boolean);
-        const body = { id: this.id, args };
-        const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'weapon_invoke', arguments: body } };
-        return {
-          cli: ['weapon invoke', this.id, ...args].join(' '),
-          mcp: JSON.stringify(call),
-          http: `POST /invoke\ncontent-type: application/json\n\n${JSON.stringify(body)}`,
-        };
-      },
+      get calls() { return window.weaponShared.invocation(this.id, this.args.split(/\s+/).filter(Boolean)); },
     }),
     permissionLab: lab({ read_only: '', destructive: '', open_world: '', allowed: false }, {
       get answer() { return permission(this); },

@@ -1,0 +1,1151 @@
+{
+ "hello": {
+  "type": "hello",
+  "version": "0.1.0",
+  "introspect": true,
+  "operations": [
+   {
+    "about": "The tools a joined server publishes, what each does, and the hash of that contract",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "remote": "waveglass"
+      }
+     ],
+     "properties": {
+      "remote": {
+       "description": "The server's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote"
+     ],
+     "type": "object"
+    },
+    "name": "tools",
+    "needs": "introspect"
+   },
+   {
+    "about": "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "args": {
+        "points": 128
+       },
+       "remote": "waveglass",
+       "tool": "spectrum"
+      }
+     ],
+     "properties": {
+      "args": {
+       "description": "The tool's own arguments",
+       "type": "object"
+      },
+      "remote": {
+       "description": "The server's name in the configuration",
+       "type": "string"
+      },
+      "tool": {
+       "description": "The tool's name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "tool"
+     ],
+     "type": "object"
+    },
+    "name": "call",
+    "needs": "orchestrate"
+   },
+   {
+    "about": "Run one scan inside the engagement of the configuration, or only plan it",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "action": {
+        "ports": "80,443",
+        "rate": 100,
+        "seconds": 60,
+        "targets": [
+         "192.0.2.0/28"
+        ],
+        "offline": true
+       },
+       "plan": true,
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "action": {
+       "additionalProperties": false,
+       "properties": {
+        "exclude": {
+         "description": "Addresses inside them to leave out",
+         "items": {
+          "pattern": "^[^,\\s]+$",
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "offline": {
+         "description": "Do everything except transmit",
+         "type": "boolean"
+        },
+        "ports": {
+         "description": "Such as 80,443,8000-8099,U:53",
+         "type": "string"
+        },
+        "rate": {
+         "description": "Packets per second",
+         "type": "integer"
+        },
+        "seconds": {
+         "description": "The longest it may take",
+         "type": "integer"
+        },
+        "targets": {
+         "description": "IPv4 networks, ranges or addresses",
+         "items": {
+          "pattern": "^[^,\\s]+$",
+          "type": "string"
+         },
+         "type": "array"
+        }
+       },
+       "required": [
+        "targets",
+        "ports",
+        "rate",
+        "seconds"
+       ],
+       "type": "object"
+      },
+      "plan": {
+       "description": "Only say what it would do",
+       "type": "boolean"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "action"
+     ],
+     "type": "object"
+    },
+    "name": "scan",
+    "needs": "orchestrate"
+   },
+   {
+    "about": "The jobs a scanner lists, in its order, and which of them are not over",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote"
+     ],
+     "type": "object"
+    },
+    "name": "jobs",
+    "needs": "introspect"
+   },
+   {
+    "about": "One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "job": "j-1",
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "job": {
+       "description": "The job's id, from the answer of scan or jobs",
+       "type": "string"
+      },
+      "offset": {
+       "default": 0,
+       "description": "`next` of the page before",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "job"
+     ],
+     "type": "object"
+    },
+    "name": "records",
+    "needs": "introspect"
+   },
+   {
+    "about": "The engagement in force: what it grants and until when, or why there is none",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "engagement",
+    "needs": "introspect"
+   },
+   {
+    "about": "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "job": "j-1",
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "job": {
+       "description": "The job's id, from the answer of scan or jobs",
+       "type": "string"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "job"
+     ],
+     "type": "object"
+    },
+    "name": "stop",
+    "needs": "orchestrate"
+   },
+   {
+    "about": "One page of what a scan found, after a cursor",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "after": 0,
+       "job": "j-1",
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "after": {
+       "description": "The cursor of the page before",
+       "type": "integer"
+      },
+      "job": {
+       "description": "The job's id, from the answer of scan",
+       "type": "string"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "job"
+     ],
+     "type": "object"
+    },
+    "name": "events",
+    "needs": "introspect"
+   },
+   {
+    "about": "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "after": "j-2",
+       "before": "j-1",
+       "remote": "masscan"
+      }
+     ],
+     "properties": {
+      "after": {
+       "description": "The id of the later job",
+       "type": "string"
+      },
+      "before": {
+       "description": "The id of the earlier job",
+       "type": "string"
+      },
+      "remote": {
+       "description": "The scanner's name in the configuration",
+       "type": "string"
+      }
+     },
+     "required": [
+      "remote",
+      "before",
+      "after"
+     ],
+     "type": "object"
+    },
+    "name": "compare",
+    "needs": "introspect"
+   },
+   {
+    "about": "Ask a library that runs inside weapon; the questions share its memory",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "name": "survey",
+       "questions": [
+        {
+         "args": {},
+         "here": 0,
+         "op": "ask",
+         "question": "emissions"
+        }
+       ]
+      }
+     ],
+     "properties": {
+      "name": {
+       "description": "The library's name in the configuration",
+       "type": "string"
+      },
+      "questions": {
+       "description": "Asked in turn",
+       "items": {},
+       "type": "array"
+      }
+     },
+     "required": [
+      "name",
+      "questions"
+     ],
+     "type": "object"
+    },
+    "name": "library",
+    "needs": "orchestrate"
+   }
+  ],
+  "scanners": [
+   {
+    "name": "masscan",
+    "places": {
+     "kinds": {
+      "progress": "progress",
+      "record": "record",
+      "state": "state"
+     },
+     "open": [
+      "open",
+      "up"
+     ],
+     "partial": "/partial",
+     "progress": {
+      "found": "/found",
+      "percent": "/percent",
+      "sent": "/sent",
+      "total": "/total"
+     },
+     "reason": "/reason",
+     "record": {
+      "banner": "/banner",
+      "ip": "/ip",
+      "port": "/port",
+      "proto": "/proto",
+      "service": "/service",
+      "status": "/status"
+     },
+     "state": "/state"
+    },
+    "silence_ms": 41000,
+    "start": null,
+    "stop": null
+   }
+  ]
+ },
+ "answers": [
+  {
+   "name": "engagement",
+   "input": {},
+   "status": 200,
+   "told": {
+    "exclude": [
+     "192.0.2.250"
+    ],
+    "expires": "2999-01-01T00:00:00Z",
+    "ports": "22,80,443",
+    "rate": 100,
+    "reference": "letter 7",
+    "seconds": 60,
+    "state": "valid",
+    "targets": [
+     "192.0.2.0/24"
+    ],
+    "why": null
+   }
+  },
+  {
+   "name": "scan",
+   "input": {
+    "action": {
+     "ports": "80,443",
+     "rate": 100,
+     "seconds": 60,
+     "targets": [
+      "192.0.2.0/28"
+     ],
+     "offline": true
+    },
+    "plan": true,
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "exclude": [
+     "192.0.2.250"
+    ],
+    "fingerprint": "6f9af5b086d6eebe53a831f0f90ab76b0224a057e24f25826ec1fee0ca148f61",
+    "ports": "80,443",
+    "ranges": [
+     "192.0.2.0/28"
+    ],
+    "rate": 100,
+    "seconds": 60,
+    "transmits": false
+   }
+  },
+  {
+   "name": "scan",
+   "input": {
+    "action": {
+     "ports": "80,443",
+     "rate": 100,
+     "seconds": 60,
+     "targets": [
+      "198.51.100.0/28"
+     ],
+     "offline": true
+    },
+    "plan": true,
+    "remote": "masscan"
+   },
+   "status": 400,
+   "told": {
+    "error": "198.51.100.0-198.51.100.15 is outside the granted scope"
+   }
+  },
+  {
+   "name": "scan",
+   "input": {
+    "action": {
+     "ports": "80,8080",
+     "rate": 100,
+     "seconds": 60,
+     "targets": [
+      "192.0.2.0/28"
+     ],
+     "offline": true
+    },
+    "plan": true,
+    "remote": "masscan"
+   },
+   "status": 400,
+   "told": {
+    "error": "ports 80,8080 are not all within 22,80,443"
+   }
+  },
+  {
+   "when": "none",
+   "name": "jobs",
+   "input": {
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "jobs": [
+     {
+      "created": 1798629454743,
+      "id": "20261230111734-42c3eafc204c",
+      "open": false,
+      "ports": "22,80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "succeeded",
+      "transmits": false
+     }
+    ],
+    "more": false
+   }
+  },
+  {
+   "name": "records",
+   "input": {
+    "remote": "masscan",
+    "job": "20261230111734-42c3eafc204c",
+    "offset": 0
+   },
+   "status": 200,
+   "told": {
+    "next": null,
+    "records": [],
+    "total": 0
+   }
+  },
+  {
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111734-42c3eafc204c",
+    "after": "20261230111734-42c3eafc204c"
+   },
+   "status": 400,
+   "told": {
+    "error": "before and after name the same job"
+   }
+  },
+  {
+   "when": "idle",
+   "name": "scan",
+   "input": {
+    "action": {
+     "ports": "80,443",
+     "rate": 100,
+     "seconds": 60,
+     "targets": [
+      "192.0.2.0/28"
+     ],
+     "offline": true
+    },
+    "plan": false,
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "artifacts": [],
+    "caller": "mcp",
+    "created": 1798629467657,
+    "events": 1,
+    "finished": null,
+    "id": "20261230111747-b4cdf1d45c8f",
+    "label": "weapon-cc43f1e05b7635037fc7cdbcf73e2d6e",
+    "operation": "scan.start",
+    "partial": false,
+    "plan": {
+     "addresses": "16",
+     "admitted": true,
+     "fingerprint": "6f9af5b086d6eebe53a831f0f90ab76b0224a057e24f25826ec1fee0ca148f61",
+     "policy": "660111375e839435ab1cbfb8663dccfee5abe7b86e03e84868798600f4a800ac",
+     "ports": "80,443",
+     "probes": "32",
+     "ranges": [
+      "192.0.2.0/28"
+     ],
+     "rate": 100,
+     "refusal": null,
+     "seconds": 0.32,
+     "transmits": false
+    },
+    "progress": {
+     "found": 0,
+     "percent": 0,
+     "phase": "waiting",
+     "pps": 0,
+     "sent": 0,
+     "total": 0
+    },
+    "reason": null,
+    "records": 0,
+    "resumable": false,
+    "started": null,
+    "state": "queued"
+   }
+  },
+  {
+   "when": "running",
+   "name": "records",
+   "input": {
+    "remote": "masscan",
+    "job": "20261230111747-b4cdf1d45c8f",
+    "offset": 0
+   },
+   "status": 200,
+   "told": {
+    "next": null,
+    "records": [],
+    "total": 0
+   }
+  },
+  {
+   "when": "running",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111734-42c3eafc204c",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` sent nothing, so it found nothing",
+     "`after` did not run to its end",
+     "`after` sent nothing, so it found nothing",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "running",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111734-42c3eafc204c"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` did not run to its end",
+     "`before` sent nothing, so it found nothing",
+     "`after` sent nothing, so it found nothing",
+     "`before` was made after `after`: opened and closed are swapped",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "running",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 400,
+   "told": {
+    "error": "before and after name the same job"
+   }
+  },
+  {
+   "when": "running",
+   "name": "jobs",
+   "input": {
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "jobs": [
+     {
+      "created": 1798629467657,
+      "id": "20261230111747-b4cdf1d45c8f",
+      "open": true,
+      "ports": "80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "running",
+      "transmits": false
+     },
+     {
+      "created": 1798629454743,
+      "id": "20261230111734-42c3eafc204c",
+      "open": false,
+      "ports": "22,80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "succeeded",
+      "transmits": false
+     }
+    ],
+    "more": false
+   }
+  },
+  {
+   "when": "succeeded",
+   "name": "records",
+   "input": {
+    "remote": "masscan",
+    "job": "20261230111747-b4cdf1d45c8f",
+    "offset": 0
+   },
+   "status": 200,
+   "told": {
+    "next": null,
+    "records": [],
+    "total": 0
+   }
+  },
+  {
+   "when": "succeeded",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111734-42c3eafc204c",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` sent nothing, so it found nothing",
+     "`after` sent nothing, so it found nothing",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "succeeded",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111734-42c3eafc204c"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` sent nothing, so it found nothing",
+     "`after` sent nothing, so it found nothing",
+     "`before` was made after `after`: opened and closed are swapped",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "succeeded",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 400,
+   "told": {
+    "error": "before and after name the same job"
+   }
+  },
+  {
+   "when": "succeeded",
+   "name": "jobs",
+   "input": {
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "jobs": [
+     {
+      "created": 1798629467657,
+      "id": "20261230111747-b4cdf1d45c8f",
+      "open": false,
+      "ports": "80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "succeeded",
+      "transmits": false
+     },
+     {
+      "created": 1798629454743,
+      "id": "20261230111734-42c3eafc204c",
+      "open": false,
+      "ports": "22,80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "succeeded",
+      "transmits": false
+     }
+    ],
+    "more": false
+   }
+  },
+  {
+   "when": "running",
+   "name": "stop",
+   "input": {
+    "remote": "masscan",
+    "job": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 200,
+   "told": {
+    "job": "20261230111747-b4cdf1d45c8f",
+    "state": "cancelled"
+   }
+  },
+  {
+   "when": "cancelled",
+   "name": "records",
+   "input": {
+    "remote": "masscan",
+    "job": "20261230111747-b4cdf1d45c8f",
+    "offset": 0
+   },
+   "status": 200,
+   "told": {
+    "next": null,
+    "records": [],
+    "total": 0
+   }
+  },
+  {
+   "when": "cancelled",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111734-42c3eafc204c",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` sent nothing, so it found nothing",
+     "`after` did not run to its end",
+     "`after` sent nothing, so it found nothing",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "cancelled",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111734-42c3eafc204c"
+   },
+   "status": 200,
+   "told": {
+    "caveats": [
+     "`before` did not run to its end",
+     "`before` sent nothing, so it found nothing",
+     "`after` sent nothing, so it found nothing",
+     "`before` was made after `after`: opened and closed are swapped",
+     "the scans asked different addresses or ports"
+    ],
+    "closed": [],
+    "groups": [],
+    "not_grouped": "the configuration names no library for groups",
+    "opened": []
+   }
+  },
+  {
+   "when": "cancelled",
+   "name": "compare",
+   "input": {
+    "remote": "masscan",
+    "before": "20261230111747-b4cdf1d45c8f",
+    "after": "20261230111747-b4cdf1d45c8f"
+   },
+   "status": 400,
+   "told": {
+    "error": "before and after name the same job"
+   }
+  },
+  {
+   "when": "cancelled",
+   "name": "jobs",
+   "input": {
+    "remote": "masscan"
+   },
+   "status": 200,
+   "told": {
+    "jobs": [
+     {
+      "created": 1798629467657,
+      "id": "20261230111747-b4cdf1d45c8f",
+      "open": false,
+      "ports": "80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "cancelled",
+      "transmits": false
+     },
+     {
+      "created": 1798629454743,
+      "id": "20261230111734-42c3eafc204c",
+      "open": false,
+      "ports": "22,80,443",
+      "ranges": [
+       "192.0.2.0/28"
+      ],
+      "records": 0,
+      "state": "succeeded",
+      "transmits": false
+     }
+    ],
+    "more": false
+   }
+  }
+ ],
+ "run": [
+  {
+   "ms": 25,
+   "cursor": 2,
+   "frames": [
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "partial": false,
+      "reason": null,
+      "state": "queued"
+     },
+     "name": "masscan.state",
+     "type": "event"
+    },
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "partial": false,
+      "reason": null,
+      "state": "running"
+     },
+     "name": "masscan.state",
+     "type": "event"
+    },
+    {
+     "cursor": 2,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 281,
+   "cursor": 6,
+   "frames": [
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 11:17:47 GMT"
+     },
+     "name": "masscan.log",
+     "type": "event"
+    },
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "line": "Initiating SYN Stealth Scan"
+     },
+     "name": "masscan.log",
+     "type": "event"
+    },
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "line": "Scanning 16 hosts [2 ports/host]"
+     },
+     "name": "masscan.log",
+     "type": "event"
+    },
+    {
+     "data": {
+      "found": 0,
+      "job": "20261230111747-b4cdf1d45c8f",
+      "percent": 0,
+      "phase": "running",
+      "pps": 0,
+      "sent": 0,
+      "total": 32
+     },
+     "name": "masscan.progress",
+     "type": "event"
+    },
+    {
+     "cursor": 6,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 1794,
+   "cursor": 7,
+   "frames": [
+    {
+     "data": {
+      "found": 0,
+      "job": "20261230111747-b4cdf1d45c8f",
+      "percent": 100,
+      "phase": "listening",
+      "pps": 0,
+      "sent": 32,
+      "total": 32
+     },
+     "name": "masscan.progress",
+     "type": "event"
+    },
+    {
+     "cursor": 7,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 13025,
+   "cursor": 8,
+   "frames": [
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "partial": false,
+      "reason": null,
+      "state": "succeeded"
+     },
+     "name": "masscan.state",
+     "type": "event"
+    },
+    {
+     "cursor": 8,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 13026,
+   "cursor": 8,
+   "frames": [
+    {
+     "cursor": 8,
+     "job": "20261230111747-b4cdf1d45c8f",
+     "lost": false,
+     "missed": 0,
+     "partial": false,
+     "records": 0,
+     "state": "succeeded",
+     "stopped": false,
+     "type": "followed"
+    }
+   ]
+  }
+ ],
+ "unfollowed": {
+  "cursor": 7,
+  "job": "20261230111747-b4cdf1d45c8f",
+  "lost": false,
+  "missed": 0,
+  "partial": false,
+  "records": 0,
+  "state": "running",
+  "stopped": true,
+  "type": "followed"
+ },
+ "stopped": [
+  {
+   "ms": 1281,
+   "cursor": 8,
+   "frames": [
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "line": "waiting several seconds to exit..."
+     },
+     "name": "masscan.log",
+     "type": "event"
+    },
+    {
+     "cursor": 8,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 1679,
+   "cursor": 9,
+   "frames": [
+    {
+     "data": {
+      "job": "20261230111747-b4cdf1d45c8f",
+      "partial": true,
+      "reason": "cancelled",
+      "state": "cancelled"
+     },
+     "name": "masscan.state",
+     "type": "event"
+    },
+    {
+     "cursor": 9,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 1681,
+   "cursor": 9,
+   "frames": [
+    {
+     "cursor": 9,
+     "job": "20261230111747-b4cdf1d45c8f",
+     "lost": false,
+     "missed": 0,
+     "partial": true,
+     "records": 0,
+     "state": "cancelled",
+     "stopped": false,
+     "type": "followed"
+    }
+   ]
+  }
+ ]
+}

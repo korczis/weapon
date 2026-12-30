@@ -17,14 +17,14 @@
   <meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ description }}">
   <meta property="og:url" content="{{ x.canonical | safe }}">
-  <meta property="og:image" content="https://korczis.github.io{{ d.root }}{{ d.meta.og_image }}">
+  <meta property="og:image" content="{{ d.origin }}{{ d.root }}{{ d.meta.og_image }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{{ d.meta.og_alt }}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ title }}">
   <meta name="twitter:description" content="{{ description }}">
-  <meta name="twitter:image" content="https://korczis.github.io{{ d.root }}{{ d.meta.og_image }}">
+  <meta name="twitter:image" content="{{ d.origin }}{{ d.root }}{{ d.meta.og_image }}">
   <meta name="theme-color" content="#0a0d10">
   <link rel="icon" type="image/svg+xml" href="{{ d.root }}assets/icon.svg">
   <script type="application/ld+json">{{ x.jsonld | safe }}</script>
@@ -41,9 +41,11 @@
   {% include "partials/footer.html" %}
   {% include "partials/search.html" %}
   <script defer src="{{ d.root }}assets/vendor/flowbite.min.js?v={{ d.short }}"></script>
+  <script defer src="{{ d.root }}assets/shared.js?v={{ d.short }}" data-server="{{ d.server }}"></script>
   <script defer src="{{ d.root }}assets/app.js?v={{ d.short }}"></script>
-  {% if x?.topic?.lab == "editor" %}<script defer src="{{ d.root }}assets/editor.js?v={{ d.short }}"></script>
-  {% elif x?.topic?.lab %}<script defer src="{{ d.root }}assets/labs.js?v={{ d.short }}"></script>
+  {% if x?.topic?.lab == "editor" %}<script defer src="{{ d.root }}assets/live.js?v={{ d.short }}"></script><script defer src="{{ d.root }}assets/editor.js?v={{ d.short }}"></script>
+  {% elif x?.topic?.lab == "recorded" %}<script defer src="{{ d.root }}assets/live.js?v={{ d.short }}"></script><script defer src="{{ d.root }}assets/console-lab.js?v={{ d.short }}"></script>
+  {% elif x?.topic?.lab %}<script defer src="{{ d.root }}assets/labs.js?v={{ d.short }}" data-mcp-tools="{{ d.mcp_tools | join(sep=" ") }}" data-cases="{{ d.lab_cases | json_encode }}"></script>
   {% endif %}<script defer src="{{ d.root }}assets/vendor/alpine.min.js?v={{ d.short }}"></script>
 </body>
 </html>

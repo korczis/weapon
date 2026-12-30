@@ -53,16 +53,37 @@
     },
   });
 
-  const copier = () => ({
-    done: false,
-    async copy(id) {
-      await navigator.clipboard.writeText(document.getElementById(id).textContent);
-      this.done = true;
-      setTimeout(() => { this.done = false; }, 2000);
+  /** A block of code: it is copied, and wrapped when its lines are cut. */
+  const code = () => ({
+    ready: true,
+    cut: false,
+    wrapped: false,
+    said: '',
+    init() {
+      // The width changes with the window, a tab that opens and a font that arrives.
+      const seen = new ResizeObserver(() => this.measure());
+      [this.$refs.box, this.$refs.text].forEach((el) => seen.observe(el));
+    },
+    measure() {
+      const { box } = this.$refs;
+      if (!this.wrapped) this.cut = box.scrollWidth > box.clientWidth;
+    },
+    async copy() {
+      const { text, told } = this.$refs;
+      try {
+        await navigator.clipboard.writeText(text.textContent);
+        this.said = 'copied';
+      } catch {
+        getSelection().selectAllChildren(text); // the reader's own keys still copy it
+        this.said = 'refused';
+      }
+      told.textContent = this.$root.querySelector(`[data-said=${this.said}]`).textContent;
+      clearTimeout(this.waits);
+      this.waits = setTimeout(() => { this.said = told.textContent = ''; }, 4000);
     },
   });
 
-  const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const { matches } = window.weaponShared;
 
   const search = (index) => ({
     query: '',
@@ -75,10 +96,7 @@
       this.ready = true;
     },
     get hits() {
-      const words = plain(this.query).split(/\s+/);
-      return this.rows
-        .filter((r) => words.every((w) => plain(r.name + ' ' + r.kind + ' ' + r.about).includes(w)))
-        .slice(0, 12);
+      return this.rows.filter((r) => matches(this.query, r.name + ' ' + r.kind + ' ' + r.about)).slice(0, 12);
     },
     move(by) {
       this.at = (this.at + by + this.hits.length) % (this.hits.length || 1);
@@ -127,7 +145,7 @@
     },
     shows(row) {
       return (!this.kind || row.dataset.kindId === this.kind)
-        && plain(this.q).split(/\s+/).every((w) => plain(row.dataset.text).includes(w));
+        && matches(this.q, row.dataset.text);
     },
     get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
     pick(id) {
@@ -142,6 +160,7 @@
   const table = () => ({
     q: '',
     kinds: [],
+    state: '',
     sort: '',
     down: false,
     page: 1,
@@ -150,11 +169,13 @@
       const state = new URLSearchParams(location.search);
       this.q = state.get('q') || '';
       this.kinds = state.getAll('kind');
+      this.state = state.get('state') || '';
       this.sort = state.get('sort') || '';
       this.down = state.has('down');
       this.rows = [...this.$refs.rows.children];
       this.$watch('q', () => this.first());
       this.$watch('kinds', () => this.first());
+      this.$watch('state', () => this.first());
       this.$watch('page', () => this.show());
       this.show();
     },
@@ -166,7 +187,7 @@
       this.show();
     },
     clear() {
-      this.q = '';
+      this.q = this.state = '';
       this.kinds = [];
     },
     by(column) {
@@ -182,9 +203,9 @@
       return { none: '↕', ascending: '↑', descending: '↓' }[this.sorted(column)];
     },
     show() {
-      const words = plain(this.q).split(/\s+/);
       const rows = this.rows.filter((r) => (!this.kinds.length || this.kinds.includes(r.dataset.kindId))
-        && words.every((w) => plain(r.dataset.text).includes(w)));
+        && (!this.state || r.dataset.state === this.state)
+        && matches(this.q, r.dataset.text));
       const key = (r) => (this.sort === 'danger' ? String(RISK.indexOf(r.dataset.danger)) : r.dataset[this.sort]);
       if (this.sort) rows.sort((a, b) => key(a).localeCompare(key(b), root.lang) * (this.down ? -1 : 1));
       this.found = rows.length;
@@ -192,12 +213,44 @@
       const state = new URLSearchParams();
       if (this.q) state.set('q', this.q);
       this.kinds.forEach((k) => state.append('kind', k));
+      if (this.state) state.set('state', this.state);
       if (this.sort) state.set('sort', this.sort);
       if (this.down) state.set('down', '');
       history.replaceState(null, '', location.pathname + (state.size ? '?' + state : ''));
     },
   });
 
+  // The rows of one suite. All stay in the page, so an address with a test in it finds its row: the
+  // filter in the address gives way to that.
+  const suite = () => ({
+    q: '',
+    state: '',
+    init() {
+      const state = new URLSearchParams(location.search);
+      this.q = state.get('q') || '';
+      this.state = state.get('state') || '';
+      const reach = () => {
+        const row = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (row && !this.shows(row)) this.q = this.state = '';
+        this.$nextTick(() => row?.scrollIntoView());
+      };
+      addEventListener('hashchange', reach);
+      this.$watch('q', () => this.keep());
+      this.$watch('state', () => this.keep());
+      if (location.hash) reach();
+    },
+    shows(row) {
+      return (!this.state || row.dataset.state === this.state)
+        && matches(this.q, row.dataset.text);
+    },
+    get found() { return [...this.$refs.rows.children].some((row) => this.shows(row)); },
+    keep() {
+      const state = new URLSearchParams();
+      if (this.q) state.set('q', this.q);
+      if (this.state) state.set('state', this.state);
+      history.replaceState(null, '', location.pathname + (state.size ? '?' + state : '') + location.hash);
+    },
+  });
 
   // Every figure of the page, drawn on demand: a print needs those the reader never reached.
   const figures = [];
@@ -312,7 +365,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, registry, table, graph, paper })
+    Object.entries({ theme, language, code, search, gate, registry, table, suite, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

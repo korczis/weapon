@@ -162,16 +162,16 @@ Discovery walks the workspace to a configurable depth (default 4), skipping VCS
 and build directories. It recognizes three capability sources by file:
 
 - **`justfile`** — each non-assignment, non-reserved recipe becomes a
-  `JustRecipe` with invocation `just --one <name>` in the recipe's directory.
+  `just_recipe` with invocation `just --one <name>` in the recipe's directory.
 - **`Cargo.toml`** — each `[[bin]]` entry, or the package itself when it has none and
-  `src/main.rs` exists, becomes a `CargoBin`. Files in `src/bin/` are not found.
+  `src/main.rs` exists, becomes a `cargo_bin`. Files in `src/bin/` are not found.
 - **scripts** (`*.sh`, `*.bash`, `*.mjs`, `*.js`) under `scripts/`, `bin/` or
-  `tools/` become `Script`s.
+  `tools/` become a `script` each.
 
-Two further sources: **Rhai** pipelines in the scripts directory (`RhaiPipeline`, by default
+Two further sources: **Rhai** pipelines in the scripts directory (`rhai_pipeline`, by default
 `.weapon/scripts`) and, only when the operator names a folder, **native plugins**
-(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`Plugin`). Federated MCP endpoints are advertised
-as informational `McpServer` capabilities.
+(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`plugin`). Federated MCP endpoints are advertised
+as informational `mcp_server` capabilities.
 
 A design claim — "discovery parses files, it never executes anything" — holds for
 the file sources but **not** for native plugins, which are `dlopen`ed during the
@@ -369,7 +369,7 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | # | Stated property | Reality in source | Impact |
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | At audit, HTTP mounted `CorsLayer::permissive()`, and `/invoke` and `/rhai` required no auth; **fixed**: a foreign origin is refused, and every request other than GET or HEAD needs a local token | Any origin in the developer's browser, and any local process, could drive a running `weapon serve`; loopback is not a trust boundary |
-| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `cfg_for` now compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
+| F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `Config::shell` compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
 | F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, and only a folder the operator names outside the tree | An attacker-planted plugin would have run native code during a "read-only" scan |
 | F4 | "`danger` warns callers" | At audit, the field existed and nothing consulted it; **fixed**: `Registry::permitted` refuses a `High` capability on every surface unless `modes.elevated` is on. Recipes and scripts are still all `Medium` | A capability declared dangerous ran like any other. What remains: a destructive recipe is indistinguishable from a safe one |
 | F5 | "Everything is audited" | At audit, rejected exec attempts were not logged and a failed write was non-fatal; **fixed**: a request turned down leaves a `refused` line, and `invoke` and `exec` stop when their line cannot be written | Failed probes left no trace. What remains: a successful `list` or `discover` still leaves none |
@@ -392,8 +392,8 @@ contributor adds a surface.
   and writes it with mode 0600 beside the audit log; `WEAPON_LOCAL_TOKEN` sets it instead.
   *Limits:* a read needs no token, and a process of the same user can read the file.
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
-  test that a wrong/absent token fails *through the Rhai surface* (done: `cfg_for` in
-  `crates/weapon/src/app.rs`; `tests/lab-vectors.json`, `doors`).
+  test that a wrong/absent token fails *through the Rhai surface* (done: `Config::shell` in
+  `crates/weapon-core/src/secret.rs`; `tests/lab-vectors.json`, `doors`).
 - F3: make discovery parse-only by default; load native plugins only from a folder the operator
   names outside the scanned tree (done: `trusted` in `crates/weapon-core/src/plugin.rs`, which
   follows the links of the folder, of each library and of each module; measured by
@@ -476,7 +476,7 @@ difference between a promise and an architecture.
 
 *Implementation status (honest, per §8.6).* Four controls are proven on a model in
 Lean: the exec gate, the scan scope with the comparison of the scanner's plan, the bounds on
-reactions, and the rule that refuses foreign web pages (`lean/Weapon/Live.lean`). The scan scope
+reactions, and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
 server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a
@@ -597,7 +597,8 @@ precisely so the research artifact is not, by default, a turnkey remote shell.
 
 weapon is already a federated MCP client — `weapon tools` and `weapon call` list and
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
-engagement and read it, `weapon compare` says what changed between two scans and has algoglyph group
+engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
+jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, and `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). The same calls are served over HTTP and MCP. What v0.1
@@ -625,6 +626,8 @@ latent abuses as part of the record.
 
 ## Appendix A. Reproduce
 
+The README lists [what the gates need](README.md#quality-bar-enforced-from-day-one).
+
 ```sh
 git clone https://github.com/korczis/weapon && cd weapon
 just verify          # lint + tests + coverage (target 100%) + Lean + lockfile + site
@@ -639,7 +642,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

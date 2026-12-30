@@ -30,13 +30,16 @@ again, with spellings that the longer list of forbidden ones did not have.
 - A job on a hosted machine names nothing under `/usr/local`.
 - A baseline only shrinks. Its file is one of those in `SEEDS` of `scripts/gates/baseline.mjs`.
 - A file in `scripts/gates/` is imported by `tests/gates.test.mjs`, where every line of it runs.
+- A blocking rule ends its section *Verification* with one JSON block that names the gates and tests which
+  hold it. A new gate is named by a rule.
 - A site that is not older than the commit is replaced only by a person, who starts the workflow on main
   and names in `replaces` what may go.
 
 # Failure behaviour
 
 `cargo test` refuses the wrong order, a second writer and a loose step. `scripts/gates/ci-model.mjs`
-refuses the rest of the list for the jobs. Each looks at the step that runs the other, so one line
+refuses the rest of the list for the jobs. `scripts/gates/rules.mjs` refuses a rule without its block, a
+gate or a test in it that is gone, a test that none of the rule's gates runs, and a gate without a rule. Each looks at the step that runs the other, so one line
 cannot switch off both.
 
 No check sees these, and the reviewer looks for them:
@@ -45,6 +48,7 @@ No check sees these, and the reviewer looks for them:
 - a reason after "not applicable" in a feature file that is not true: a new pair is a line in
   `scripts/gates/not-applicable.json`, and the run names it;
 - what a listed action or a setup line does by itself, and a tag of an action that is moved;
+- whether a test that a rule names would fail when the rule is broken;
 - the settings of GitHub, and a clone whose hooks were never installed (`just hooks`).
 
 # Verification
@@ -52,4 +56,15 @@ No check sees these, and the reviewer looks for them:
 ```sh
 cargo test -p weapon --test rules
 just gates
+```
+
+```json
+{
+  "gates": ["ci-model", "gates-tested", "rules", "newer-than-live", "production", "done", "coverage"],
+  "tests": [
+    "tests/gates.test.mjs",
+    "crates/weapon/tests/rules.rs::only_what_passed_the_tests_is_published",
+    "crates/weapon/tests/rules.rs::the_step_that_judges_the_others_runs"
+  ]
+}
 ```

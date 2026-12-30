@@ -43,3 +43,15 @@ reviewer asks, for each one the change touches, which test puts the same questio
 cargo test -p weapon --test rules
 just neighbours
 ```
+
+```json
+{
+  "gates": ["neighbours", "coverage"],
+  "tests": [
+    "crates/weapon/tests/rules.rs::every_ignored_test_runs_against_the_real_program",
+    "crates/weapon/tests/neighbours.rs::the_recorded_runs_are_what_happens",
+    "tests/scanner-record.mjs",
+    "tests/console-record.mjs"
+  ]
+}
+```

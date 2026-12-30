@@ -10,18 +10,18 @@
       <span class="inline-flex items-center rounded-base border border-default bg-neutral-secondary px-2 py-0.5 font-medium text-heading">{{ d.services.status_label }}: {{ d.status[t.status] }}</span>
       <span>{{ t.minutes }} {{ d.topics.minutes }}</span>
     </div>
-    <div class="prose prose-lg mt-4 max-w-3xl">{{ t.abstract | markdown | safe }}</div>
-    <section id="context" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.context }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.context | markdown | safe }}</div></section>
-    <div class="mt-10 grid gap-4 md:grid-cols-2">{% for b in ["supplies", "deliverable"] %}<section id="{{ b }}" class="{{ card }} scroll-mt-24"><h2 class="display text-2xl">{{ d.services[b] }}</h2><div class="prose mt-2">{{ t[b] | markdown | safe }}</div></section>{% endfor %}</div>
-    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ s.title }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ s.text | markdown | safe }}</div></section>{% endfor %}
-    <section id="basis" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.basis }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.basis | markdown | safe }}</div></section>
-    <section id="does-not-fit" class="{{ card }} mt-10 scroll-mt-24 border-s-4 border-danger-subtle"><h2 class="display text-2xl md:text-3xl">{{ d.services.does_not_fit }}</h2><div class="prose prose-lg mt-2 max-w-3xl">{{ t.does_not_fit | markdown | safe }}</div></section>
+    {{<Body parts={t.abstract} look="prose prose-lg mt-4 max-w-3xl" d={d} />}}
+    <section id="context" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.context }}</h2>{{<Body parts={t.context} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}</section>
+    <div class="mt-10 grid gap-4 md:grid-cols-2">{% for b in ["supplies", "deliverable"] %}<section id="{{ b }}" class="{{ card }} scroll-mt-24"><h2 class="display text-2xl">{{ d.services[b] }}</h2>{{<Body parts={t[b]} look="prose mt-2" d={d} />}}</section>{% endfor %}</div>
+    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ s.title }}</h2>{{<Body parts={s.text} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}{{<Rests s={s} d={d} />}}</section>{% endfor %}
+    <section id="basis" class="mt-10 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.services.basis }}</h2>{{<Body parts={t.basis} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}</section>
+    <section id="does-not-fit" class="{{ card }} mt-10 scroll-mt-24 border-s-4 border-danger-subtle"><h2 class="display text-2xl md:text-3xl">{{ d.services.does_not_fit }}</h2>{{<Body parts={t.does_not_fit} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}</section>
     {{<Contact c={d.services.contact} subject={t.title} />}}
   </article>
   <aside class="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
     <nav aria-labelledby="toc"><h2 id="toc" class="font-semibold text-heading">{{ d.topics.contents }}</h2><ul class="mt-1 border-s border-default ps-4">
       {% for b in ["context", "supplies", "deliverable"] %}<li><a class="{{ toc }}" href="#{{ b }}">{{ d.services[b] }}</a></li>{% endfor %}
-      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a></li>{% endfor %}
+      {% for s in t.sections %}<li><a class="{{ toc }}" href="#{{ s.id }}">{{ s.title }}</a>{{<RestsLink s={s} look={toc} d={d} />}}</li>{% endfor %}
       <li><a class="{{ toc }}" href="#basis">{{ d.services.basis }}</a></li>
       <li><a class="{{ toc }}" href="#does-not-fit">{{ d.services.does_not_fit }}</a></li>
       <li><a class="{{ toc }}" href="#contact">{{ d.services.contact.title }}</a></li>

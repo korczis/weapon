@@ -51,6 +51,9 @@ const PAIRS: [(&str, &str); 9] = [
     ("body", "neutral-tertiary-medium"),
 ];
 
+/// What `weapon serve` carries of others. Any other script it serves is weapon's own.
+const LIBRARIES: [&str; 3] = ["codemirror.js", "cytoscape.js", "elk.js"];
+
 /// Judge the built pages of `<site>/public` and the styles and scripts they are made from.
 pub fn site(site: &Path) -> Result<String, String> {
     let styles = site.join("../styles");
@@ -64,12 +67,27 @@ pub fn site(site: &Path) -> Result<String, String> {
             if name != skip {
                 faults.extend(colours(&name, &text));
             }
+            if name.ends_with(".js") {
+                faults.extend(written(&name, &text));
+            }
         }
+    }
+    // The pages `weapon serve` carries wear the same look.
+    let own = site.join("../crates/weapon/src");
+    faults.extend(classes(
+        "page.html",
+        &read(&own.join("../assets/page.html"))?,
+    ));
+    for path in served(&read(&own.join("pages.rs"))?) {
+        let text = read(&own.join(path))?;
+        faults.extend(colours(path, &text));
+        faults.extend(written(path, &text));
     }
     let mut pages = 0;
     walk(&site.join("public"), &mut |path, html| {
         pages += 1;
         faults.extend(classes(path, html));
+        faults.extend(code(path, html));
     })?;
     if faults.is_empty() {
         return Ok(format!(
@@ -83,6 +101,26 @@ pub fn site(site: &Path) -> Result<String, String> {
         faults.len(),
         faults.join("\n  ")
     ))
+}
+
+/// The scripts of weapon's own that pages.rs embeds, as paths from its folder.
+pub fn served(pages: &str) -> Vec<&str> {
+    let named = pages.split("include_str!(\"").skip(1);
+    let named = named.filter_map(|rest| rest.split('"').next());
+    let library = |path: &str| LIBRARIES.iter().any(|name| path.ends_with(name));
+    named
+        .filter(|path| path.ends_with(".js") && !library(path))
+        .collect()
+}
+
+/// Every class a script writes that departs from the one look. It is found by its form anywhere in
+/// the text, because a script keeps classes in constants and puts them together from parts.
+pub fn written(name: &str, text: &str) -> Vec<String> {
+    let part = |c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_' | ':'));
+    let words = text.split(part).map(|word| word.trim_matches(':'));
+    let class = |word: &&str| word.contains(['-', ':']) || matches!(*word, "shadow" | "rounded");
+    let told = |word: &str| departs(word).map(|why| format!("{name}: `{word}`: {why}"));
+    words.filter(class).filter_map(told).collect()
 }
 
 /// The style sheets and scripts right inside a folder.
@@ -145,6 +183,30 @@ pub fn classes(path: &str, html: &str) -> Vec<String> {
             if let Some(why) = departs(class) {
                 out.push(format!("{path}: `{class}`: {why}"));
             }
+        }
+    }
+    out
+}
+
+/// Every `<pre>` that is not the component `Code`, names no language, or holds Rhai that
+/// `scripts/site-highlight.mjs` has not marked.
+pub fn code(path: &str, html: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rhai = false;
+    for piece in pieces(html) {
+        match piece {
+            Piece::Open(name, attrs) if name == "pre" => match attr(&attrs, "data-code") {
+                None => out.push(format!("{path}: a <pre> outside the component Code")),
+                Some("") => out.push(format!("{path}: a block of code names no language")),
+                Some(lang) => rhai = lang == "rhai",
+            },
+            Piece::Open(_, attrs) => {
+                rhai &= !attr(&attrs, "class").is_some_and(|c| c.starts_with("tok-"));
+            }
+            Piece::Close(name) if name == "pre" && std::mem::take(&mut rhai) => {
+                out.push(format!("{path}: a block of Rhai is not highlighted"));
+            }
+            _ => {}
         }
     }
     out

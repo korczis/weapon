@@ -29,7 +29,7 @@ title = { en = "One run", cs = "Jeden běh" }
 en = '''
 Start with `--plan`. It judges the run and prints the exact command line, and nothing starts:
 
-```
+```sh
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
@@ -38,7 +38,7 @@ Without `--plan` the program starts, and every event is one JSON object on a lin
 cs = '''
 Začněte s `--plan`. Běh se posoudí, vypíše se přesný příkaz a nic se nespustí:
 
-```
+```sh
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
@@ -49,31 +49,31 @@ id = "checks"
 title = { en = "What an active run has to pass", cs = "Čím musí aktivní běh projít" }
 [sections.text]
 en = '''
-1. **The switches.** Orchestration must be on, and so must elevated mode, because these programs are [marked `high`](topic:capability-contract).
-2. **The engagement.** Addresses, ports, rate and duration must lie inside it. The [decision](topic:scoped-recon) is the same as for `weapon scan`, and no option names another file.
-3. **Addresses only.** A host name is refused, since whoever holds the name decides where it leads. Excluded addresses are cut out before the program sees the target.
-4. **The log.** The start is written to the [audit log](topic:audit-log) first. If that fails, nothing starts. Refusals and ends are written too.
+1. **The switches.** Orchestration must be on, and [so must elevated mode](test:weapon-arsenal/gate::tests::each_switch_of_the_configuration_holds), because these programs are [marked `high`](topic:capability-contract).
+2. **The engagement.** Addresses, ports, rate and duration [must lie inside it](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). The [decision](topic:scoped-recon) is the same as for `weapon scan`, and no option names another file.
+3. **Addresses only.** A host name is refused, since whoever holds the name decides where it leads. Excluded addresses are [cut out before the program sees the target](test:weapon-arsenal/target::tests::an_exclusion_is_cut_out).
+4. **The log.** The start is written to the [audit log](topic:audit-log) first. [If that fails, nothing starts](test:weapon/arsenal::a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures). Refusals and ends are written too.
 
-The program then starts without your environment, your configuration files and your API keys, because any of them could add a target or an option. subfinder and gau therefore ask only sources that need no key.
+The program then [starts without your environment](test:weapon/arsenal::the_program_gets_a_clean_environment), your configuration files and your API keys, because any of them could add a target or an option. subfinder and gau therefore ask only sources that need no key.
 
-A second process of weapon guards the run. It kills the program and what the program started when the time is over, when the program ends and when weapon itself ends, even by force. It also does so while nobody reads the output.
+A second process of weapon guards the run. It kills the program and what the program started when the time is over, when the program ends and [when weapon itself ends, even by force](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). It also does so [while nobody reads the output](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
 '''
 cs = '''
-1. **Přepínače.** Musí být zapnuté řízení schopností a také režim `elevated`, protože tyto programy mají [stupeň `high`](topic:capability-contract).
-2. **Zakázka.** Adresy, porty, rychlost i doba musí ležet v jejím rozsahu. [Rozhoduje se](topic:scoped-recon) stejně jako u `weapon scan` a žádná volba neukáže na jiný soubor.
-3. **Jen adresy.** Jméno stroje weapon odmítne, protože o tom, kam vede, rozhoduje jeho držitel. Vyloučené adresy se z cíle odečtou dřív, než ho program uvidí.
-4. **Záznam.** Začátek se nejdřív zapíše do [auditního logu](topic:audit-log). Když to nejde, nic se nespustí. Zapisují se i odmítnutí a konce.
+1. **Přepínače.** Musí být zapnuté řízení schopností a také [režim `elevated`](test:weapon-arsenal/gate::tests::each_switch_of_the_configuration_holds), protože tyto programy mají [stupeň `high`](topic:capability-contract).
+2. **Zakázka.** Adresy, porty, rychlost i doba [musí ležet v jejím rozsahu](test:weapon-arsenal/gate::tests::every_refusal_says_why_and_is_logged). [Rozhoduje se](topic:scoped-recon) stejně jako u `weapon scan` a žádná volba neukáže na jiný soubor.
+3. **Jen adresy.** Jméno stroje weapon odmítne, protože o tom, kam vede, rozhoduje jeho držitel. Vyloučené adresy se z cíle [odečtou dřív, než ho program uvidí](test:weapon-arsenal/target::tests::an_exclusion_is_cut_out).
+4. **Záznam.** Začátek se nejdřív zapíše do [auditního logu](topic:audit-log). [Když to nejde, nic se nespustí](test:weapon/arsenal::a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures). Zapisují se i odmítnutí a konce.
 
-Program se pak spustí bez vašeho prostředí, konfiguračních souborů a klíčů k API, protože kterákoli z těch věcí by mohla přidat cíl nebo volbu. subfinder a gau se proto ptají jen zdrojů, které klíč nechtějí.
+Program se pak spustí [bez vašeho prostředí](test:weapon/arsenal::the_program_gets_a_clean_environment), konfiguračních souborů a klíčů k API, protože kterákoli z těch věcí by mohla přidat cíl nebo volbu. subfinder a gau se proto ptají jen zdrojů, které klíč nechtějí.
 
-Běh hlídá druhý proces weaponu. Program i s tím, co spustil, ukončí, když vyprší čas, když program skončí a když skončí sám weapon, třeba i násilně. Udělá to i tehdy, když výstup nikdo nečte.
+Běh hlídá druhý proces weaponu. Program i s tím, co spustil, ukončí, když vyprší čas, když program skončí a [když skončí sám weapon, třeba i násilně](test:weapon/arsenal::whatever_ends_weapon_ends_the_program). Udělá to i tehdy, [když výstup nikdo nečte](test:weapon/arsenal::a_stalled_reader_costs_no_time_and_little_memory).
 '''
 [[sections]]
 id = "limits"
 title = { en = "Where the control ends", cs = "Kde kontrola končí" }
 [sections.text]
 en = '''
-- The program itself has to hold the rate. weapon hands it over and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
+- The program itself has to hold the rate. [weapon hands it over](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit) and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
 - The rate holds for one run. Two runs at once may each use all of it.
 - weapon trusts the program that `PATH` finds under that name.
 - A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
@@ -81,7 +81,7 @@ en = '''
 - The arsenal exists on the [command line](topic:command-line) only.
 '''
 cs = '''
-- Rychlost musí dodržet sám program. weapon mu ji předá, ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
+- Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
 - Rychlost platí pro jeden běh. Dva současné běhy ji mohou využít každý celou.
 - weapon věří programu, který pod daným jménem najde `PATH`.
 - Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.

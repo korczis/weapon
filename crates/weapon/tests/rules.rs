@@ -22,6 +22,61 @@ fn tracked() -> Vec<(String, String)> {
     listed.lines().filter_map(text).collect()
 }
 
+/// The site's address stands in site/config.toml. The build in Rust and robots.txt repeat it and have to
+/// agree; every script, browser test and template asks for it.
+#[test]
+fn the_address_of_the_site_stands_once() {
+    let all = tracked();
+    let text = |file: &str| &all.iter().find(|(f, _)| f == file).expect(file).1;
+    let line = text("site/config.toml")
+        .lines()
+        .find_map(|l| l.strip_prefix("base_url = "));
+    let base = line.expect("a base_url").trim_matches('"');
+    let (host, folder) = base.rsplit_once('/').expect("a folder");
+    let library = text("crates/weapon-site/src/lib.rs");
+    assert!(library.contains(&format!("ORIGIN: &str = \"{host}\"")));
+    assert!(library.contains(&format!("ROOT: &str = \"/{folder}/\"")));
+    assert!(text("site/static/robots.txt").contains(&format!("Sitemap: {base}/sitemap.xml")));
+    let asks = |f: &str| {
+        f.starts_with("scripts/") || f.starts_with("site/templates/") || f.starts_with("tests/")
+    };
+    let typed =
+        |(f, text): &&(String, String)| asks(f) && !f.ends_with(".test.mjs") && text.contains(base);
+    let typed: Vec<&String> = all.iter().filter(typed).map(|(f, _)| f).collect();
+    assert!(
+        typed.is_empty(),
+        "the address is typed in {typed:?}; ask scripts/gates/address.mjs or `d.origin`"
+    );
+}
+
+/// The default address of the server is Config's. A script, page or browser test takes it from
+/// `server` in the data of the site or of the program's pages.
+#[test]
+fn the_default_address_of_the_server_stands_once() {
+    let bind = weapon_core::Config::default().bind;
+    let folders = [
+        "site/static/",
+        "site/templates/",
+        "site/editor/",
+        "scripts/",
+        "tests/",
+    ];
+    let asks = |f: &str| {
+        let own = folders.iter().any(|folder| f.starts_with(folder));
+        own && !f.ends_with(".test.mjs") && !f.ends_with(".json")
+    };
+    let typed = |(f, text): &&(String, String)| asks(f) && text.contains(&bind);
+    let typed: Vec<String> = tracked()
+        .iter()
+        .filter(typed)
+        .map(|(f, _)| f.clone())
+        .collect();
+    assert!(
+        typed.is_empty(),
+        "{bind} is typed in {typed:?}; take `server` from the data"
+    );
+}
+
 /// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
 /// wherever it stands: a comment names one as well as a string does.
 const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
@@ -211,7 +266,22 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
         lines.iter().any(own)
     };
     let writers: Vec<_> = jobs.iter().filter(writes).map(|(name, _)| *name).collect();
+    // The site is built from what each of these jobs said, in this run.
+    let kept = |name: &&str| {
+        let (shell, artifact) = (
+            format!("scripts/evidence.sh {name} -eo pipefail {{0}}"),
+            format!("name: evidence-{name}"),
+        );
+        place(name, &shell).is_some() && place(name, &artifact).is_some()
+    };
+    let taken = place("site", "pattern: evidence-*");
     let rules = [
+        (
+            tests.iter().all(kept)
+                && taken.is_some()
+                && taken < place("site", "uses: ./.github/actions/site"),
+            "the site is built without what a job said",
+        ),
         (
             head.contains("\nname: ci\n"),
             "the workflow is not called ci",
@@ -276,6 +346,10 @@ const JUDGE: &str = "
         node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
 --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
+        node scripts/gates/proofs.mjs
+        node scripts/gates/rules.mjs
+        node scripts/gates/generated.mjs
+        node scripts/gates/numbers.mjs
         node scripts/gates/existence.mjs
     - name: ";
 
@@ -395,6 +469,10 @@ fn only_what_passed_the_tests_is_published() {
     let all: Vec<_> = tracked().into_iter().filter(publishes).collect();
     assert_eq!(all.len(), 1);
 
+    // And the build in CI stops without the results (crates/weapon-site/src/results.rs).
+    let build = std::fs::read_to_string(root().join("scripts/site-build.sh")).unwrap();
+    assert!(build.contains("    evidence ${CI:+demanded}\n"));
+
     let needs = "    needs: [rust, neighbours, lean, experiments]\n";
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
@@ -412,6 +490,21 @@ fn only_what_passed_the_tests_is_published() {
             "github.event_name == 'pull_request' && github.ref || github.run_id",
             "github.ref",
             "cancel a run",
+        ),
+        (
+            "scripts/evidence.sh lean -eo pipefail {0}",
+            "{0}",
+            "without what a job said",
+        ),
+        (
+            "name: evidence-experiments",
+            "name: experiments",
+            "without what a job said",
+        ),
+        (
+            "          pattern: evidence-*\n",
+            "",
+            "without what a job said",
         ),
         (needs, "", "wait for the tests"),
         (

@@ -1,10 +1,13 @@
-// Run the first script capability and read its answer.
-let scripts = list().filter(|id| id.ends_with("-sh"));
+// Run one script of the workspace and read its answer. Name it here; until then this only lists them.
+let wanted = "";
 
-if scripts.is_empty() {
-    print("This workspace has no shell script");
-} else {
-    let answer = parse_json(invoke(scripts[0]));
-    print(`exit ${answer.exit} after ${answer.duration_ms} ms`);
-    print(answer.stdout);
+if wanted == "" {
+    let scripts = list().filter(|id| id.ends_with("-sh"));
+    print(`shell scripts: ${scripts.len()}; put the id of one into wanted to run it`);
+    for id in scripts { print(id); }
+    return ();
 }
+let answer = parse_json(invoke(wanted));
+print(`exit ${answer.exit} after ${answer.duration_ms} ms`);
+print(answer.stdout);
+answer.exit
