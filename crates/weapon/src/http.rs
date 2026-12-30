@@ -14,7 +14,7 @@ use weapon_core::operations::OPERATIONS;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{door, editor, live, openapi, token};
+use crate::{door, live, openapi, pages, token};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -74,8 +74,9 @@ pub fn router(state: AppState) -> Router {
         .route("/rhai/functions", get(rhai_functions))
         .route("/exec", post(exec))
         .route("/live", get(live::upgrade))
-        .route("/editor", get(editor::page))
-        .route("/editor/:file", get(editor::file))
+        .route("/editor", get(pages::editor))
+        .route("/console", get(pages::console))
+        .route("/editor/:file", get(pages::file))
         .layer(middleware::from_fn_with_state(state.clone(), door::guard))
         .with_state(state)
 }
@@ -86,7 +87,7 @@ async fn root() -> Json<Value> {
         "operations": operations,
         "name": "weapon",
         "version": env!("CARGO_PKG_VERSION"),
-        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/openapi.json", "/swagger"],
+        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/console", "/openapi.json", "/swagger"],
         "mcp": "run `weapon mcp` for the stdio MCP surface",
     }))
 }

@@ -1,11 +1,14 @@
-/* The styles of the server's own editor page, `/editor`; the site's are app.css. */
+/* The styles of the server's own pages, `/editor` and `/console`; the site's are app.css. */
 @import "tailwindcss" source(none);
 @import "flowbite/src/themes/default";
 @import "./theme.css";
 @plugin "flowbite/plugin";
 @import "./rhai.css";
-@source "../crates/weapon/assets/editor.html";
+@source "../crates/weapon/assets/page.html";
+@source "../crates/weapon/assets/console.js";
+@source "../crates/weapon/src/pages.rs";
 @source "../site/static/assets/editor.js";
+@source "../site/static/assets/live.js";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

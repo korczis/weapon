@@ -303,7 +303,7 @@ fn derived(name: &str) -> String {
                     "| HTTP + Swagger | `weapon serve` | {}; the page is `/swagger`, and `weapon openapi` prints the document |",
                     marked(routes.collect())
                 ),
-                "| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |".into(),
+                "| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |".into(),
             ]
             .join("\n")
         }

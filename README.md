@@ -117,8 +117,8 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 | --- | --- | --- |
 | CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `compare`, `react`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_events`, `weapon_compare`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
-| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |
 <!-- /derived -->
 
 ## Rhai editor

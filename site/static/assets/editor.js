@@ -4,9 +4,12 @@
  * One component for two pages: `/editor` of `weapon serve`, which talks to its own server, and
  * the site's topic, where the reader connects it to a server on their machine. It speaks the
  * protocol of crates/weapon/src/live.rs. CodeMirror loads when the editor comes near the view.
+ * live.js, which holds the socket, is loaded before it.
  */
 (function () {
   'use strict';
+
+  const { make, field, connection, given, load, theme, own: server } = window.weaponLive;
 
   const set = (text) => new Set(text.split(' '));
   const KEYWORDS = set('let const if else switch do while until loop for in continue break return throw try catch fn private import export as');
@@ -87,49 +90,9 @@
     return 'string';
   }
 
-  /** The socket: requests are numbered, and `ask` waits for the answer with its number. */
-  function connection(url, hear) {
-    const waiting = new Map();
-    let last = 0;
-    const socket = new WebSocket(url);
-    const send = (request) => {
-      last += 1;
-      socket.send(JSON.stringify({ ...request, id: last }));
-      return last;
-    };
-    socket.onmessage = (event) => {
-      const frame = JSON.parse(event.data);
-      const answer = waiting.get(frame.id);
-      waiting.delete(frame.id);
-      if (answer) answer(frame);
-      else hear(frame);
-    };
-    socket.onclose = () => {
-      waiting.forEach((answer) => answer({ type: 'closed' }));
-      hear({ type: 'closed' });
-    };
-    return {
-      send,
-      ask: (request) => new Promise((answer) => { waiting.set(send(request), answer); }),
-      open: () => socket.readyState === WebSocket.OPEN,
-      close: () => socket.close(),
-    };
-  }
-
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';
   const FIELD = 'control';
-
-  function make(tag, props, ...children) {
-    const { data, ...rest } = props;
-    const el = Object.assign(document.createElement(tag), rest);
-    Object.assign(el.dataset, data);
-    el.append(...children);
-    return el;
-  }
-
-  const field = (label, control) => make('label', { className: 'block text-sm font-medium text-heading' },
-    make('span', { className: 'mb-1 block' }, label), control);
 
   function mount(root, { words, examples, url, key }) {
     const cm = window.weaponCodeMirror;
@@ -350,27 +313,12 @@
     root.editor = view;
   }
 
-  const load = (src) => new Promise((done, fail) => {
-    document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: fail }));
-  });
-
-  /** The server's token, from the address `weapon serve` printed. This tab keeps it over a reload,
-      and the address loses it, so that it is not copied with a link. */
-  function given() {
-    const [, fresh] = /^#local=(\w+)$/.exec(location.hash) || [];
-    if (fresh) {
-      sessionStorage.setItem('weapon-local', fresh);
-      history.replaceState(null, '', location.pathname + location.search);
-    }
-    return sessionStorage.getItem('weapon-local') || '';
-  }
-
   function begin() {
     const root = document.querySelector('[data-rhai-editor]');
     const own = root.dataset.own !== undefined;
-    if (own) document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
-    const { words, examples } = JSON.parse(document.querySelector('[data-editor-data]').textContent);
-    const url = !own ? '' : `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
+    if (own) theme();
+    const { words, examples } = JSON.parse(document.querySelector('[data-page-data]').textContent);
+    const url = own ? server() : '';
     const key = own ? given() : '';
     const near = new IntersectionObserver(async (seen) => {
       if (seen.some((s) => s.isIntersecting)) {
