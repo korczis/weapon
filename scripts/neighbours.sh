@@ -7,7 +7,8 @@
 # (majordomus). A missing one is an error, never a skip. Nothing is transmitted.
 #
 # Last, the console of `weapon serve` runs in a browser against the real masscan and algoglyph, and the
-# record that its other tests answer with (tests/scanner.json) is compared with the real scanner.
+# record that its other tests answer with (tests/scanner.json) is compared with the real scanner, and so
+# is the recording that the site plays (site/scan-recording.json).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -78,4 +79,5 @@ cargo test --locked -p weapon --test examples -- --ignored "$@"
 bash scripts/site-deps.sh --browser
 cargo build --locked -p weapon
 node tests/scanner-record.mjs --check
+node tests/console-record.mjs --check
 node tests/console.neighbours.mjs

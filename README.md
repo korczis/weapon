@@ -137,7 +137,8 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 ## Console
 
 `weapon serve` also carries a page at `/console` (`?lang=cs` for Czech): open the address printed after
-`console:`.
+`console:`. [Try it on the site](https://korczis.github.io/weapon/topics/scan-console/), over a recorded scan
+that sends nothing.
 
 - **Scan** shows the engagement, plans a scan and starts it only from a plan of exactly the values you
   see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the

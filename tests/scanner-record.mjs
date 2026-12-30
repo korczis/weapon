@@ -16,7 +16,9 @@ try {
   const listed = await real.ask('tools/list', {});
   // The tools of the table, one that scans at once and one that changes something.
   const wanted = JSON.stringify(at) + 'masscan_scan_run masscan_jobs_delete';
-  out.tools = listed.tools.filter((tool) => wanted.includes(tool.name));
+  // The scanner's own examples name a private network; what is published here names a documentation one.
+  const example = (text) => text.replaceAll('10.0.0.', '198.51.100.');
+  out.tools = JSON.parse(example(JSON.stringify(listed.tools.filter((tool) => wanted.includes(tool.name)))));
   const keep = async (name, tool, args) => {
     out[name] = await real.call(tool, args);
     return out[name].structuredContent;
