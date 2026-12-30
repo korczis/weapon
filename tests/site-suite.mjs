@@ -6,18 +6,19 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { consoles } from './console-suite.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
 const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
   { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
-async function open(browser, options, env) {
+export async function open(browser, options, env) {
   const context = await browser.newContext(options);
   const errors = [];
   if (env.prepare) await env.prepare(context, errors);
@@ -45,17 +46,17 @@ async function open(browser, options, env) {
       await leave();
       await page.goto(url, { waitUntil: 'load' });
     },
-    async close(what) {
+    async close(what, expected) {
       await keep();
       await context.close();
-      assert.deepEqual(errors, [], `${what}: errors in the console`);
+      assert.deepEqual(errors.filter((text) => !expected?.test(text)), [], `${what}: errors in the console`);
     },
   };
 }
 
 // Alpine draws after the event, so what an action changes is awaited, never read at once.
 /** How long something may take to appear. Only a failing test waits so long. */
-const WAIT = 20_000;
+export const WAIT = 20_000;
 const shown = (locator) => locator.waitFor({ timeout: WAIT });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
 async function count(rows, wanted) {
@@ -63,7 +64,7 @@ async function count(rows, wanted) {
   assert.equal(await rows.count(), wanted);
 }
 
-const overflow = (page) => page.evaluate(() =>
+export const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** An open menu covers what lies under it: axe does not see a ground that is missing. */
@@ -91,7 +92,7 @@ async function sigils(page, what) {
   assert.deepEqual(faint, [], `${what}: a sigil fades into its card`);
 }
 
-async function accessible(page, what) {
+export async function accessible(page, what) {
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -1357,7 +1358,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
