@@ -170,7 +170,10 @@ keeper and in the guard. The keeper refuses when its configuration is not the on
 asked, whether a file, a variable or an option makes the difference. The guard asks the same.
 
 - **Where.** Each job is a folder in `<name of the audit log>.jobs/` beside that log, readable by you only: who asked for what,
-  every event, and the end. Nothing removes them yet.
+  every event, and the end. They stay until you delete them. With `keep_jobs_days` in the
+  configuration, the start of an nmap scan as a job, or of a flow, deletes the jobs of both that ended longer ago, and the
+  log gets `jobs.forget` for each. A job of which something may still run stays, whatever its age.
+  A key gives the same job only as long as that job is there.
 - **States.** `running`, `succeeded`, `failed`, `cancelled` and `lost`. A job with missing events has failed,
   whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end.
   When somebody killed the guard as well, with `kill -9`, nobody holds its program to the limit any more. The

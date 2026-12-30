@@ -111,6 +111,7 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `groups.library` | has to be there |
 | `groups.most_edges` | has to be there |
 | `groups.most_vertices` | has to be there |
+| `keep_jobs_days` | none |
 | `library` | none |
 | `library.alloc` | none |
 | `library.begin` | none |
