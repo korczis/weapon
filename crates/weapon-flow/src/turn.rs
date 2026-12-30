@@ -150,8 +150,19 @@ pub(crate) fn started(pid: Pid) -> io::Result<Option<String>> {
     let told = ps
         .args(["-o", "lstart=", "-p", &pid.to_string()])
         .output()?;
-    let told = String::from_utf8_lossy(&told.stdout).trim().to_string();
-    Ok(Some(told).filter(|t| !t.is_empty()))
+    start_told(&told)
+}
+
+/// The start in what `ps` told. It says nothing of a process that is gone, and one that failed says why
+/// or was killed.
+#[cfg(not(target_os = "linux"))]
+fn start_told(told: &std::process::Output) -> io::Result<Option<String>> {
+    let text = |bytes| String::from_utf8_lossy(bytes).trim().to_string();
+    if told.status.code().is_none() || !told.stderr.is_empty() {
+        let why = format!("ps: {}: {}", told.status, text(&told.stderr));
+        return Err(io::Error::other(why));
+    }
+    Ok(Some(text(&told.stdout)).filter(|t| !t.is_empty()))
 }
 
 /// The program of a run, as the guard wrote it down.
@@ -542,5 +553,19 @@ mod tests {
                 .ok_or("held".into())
         });
         assert!(why.to_string().contains("again and again"));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn a_ps_that_failed_does_not_say_that_a_process_is_gone() {
+        let told = |script: &str| {
+            let mut shell = std::process::Command::new("/bin/sh");
+            start_told(&shell.args(["-c", script]).output().unwrap())
+        };
+        assert_eq!(told("echo ' Wed '").unwrap().unwrap(), "Wed");
+        assert_eq!(told("exit 1").unwrap(), None);
+        let why = told("echo no room >&2; exit 1").unwrap_err().to_string();
+        assert!(why.contains("no room"), "{why}");
+        assert!(told("kill -9 $").is_err());
     }
 }

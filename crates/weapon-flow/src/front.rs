@@ -171,7 +171,9 @@ pub(crate) fn watch(
             Ok(Word::Group(program)) => {
                 // Only now the program may start, since only now somebody else can kill it.
                 group = program;
-                let _ = (&wire).write_all(b"\n");
+                if group.is_some() {
+                    let _ = (&wire).write_all(b"\n");
+                }
             }
             Ok(Word::Killed) => {
                 killed = true;
@@ -230,9 +232,20 @@ pub(crate) fn watch(
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
 /// not told was not allowed to start.
 fn finish(program: Option<(Pid, String)>) -> String {
-    let left = program.and_then(|(group, born)| end(group, &born, started(group)));
+    let left = program.and_then(|(group, born)| end(group, &born, patiently(|| started(group))));
     let program = left.unwrap_or("no program is left".into());
     format!("the guard of the program was killed; {program}")
+}
+
+/// Ask again for about a second: a busy system may have no room for a moment.
+fn patiently<T>(mut ask: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for _ in 1..crate::QUESTIONS {
+        if let Ok(told) = ask() {
+            return Ok(told);
+        }
+        std::thread::sleep(crate::BETWEEN);
+    }
+    ask()
 }
 
 /// Kill a group whose first process started when the guard says, and tell why it may still run.
@@ -354,5 +367,31 @@ mod tests {
         assert!(other.try_wait().unwrap().is_none());
         finish(Some((group, born)));
         assert!(!other.wait().unwrap().success());
+    }
+
+    #[test]
+    fn a_question_is_asked_again_for_a_while() {
+        let mut asked = 0;
+        let mut until = |good: u32| {
+            asked = 0;
+            let told = patiently(|| {
+                asked += 1;
+                let told = (asked == good).then_some(good);
+                told.ok_or_else(|| io::ErrorKind::WouldBlock.into())
+            });
+            (told.ok(), asked)
+        };
+        assert_eq!(until(3), (Some(3), 3));
+        assert_eq!(until(crate::QUESTIONS + 1), (None, crate::QUESTIONS));
+    }
+
+    #[test]
+    fn a_group_that_cannot_be_read_is_none() {
+        for line in ["group 12", "group x Wed", "group 0 Wed"] {
+            assert!(matches!(word(line), Word::Group(None)), "{line}");
+        }
+        assert!(
+            matches!(word("group 12 Wed Dec"), Word::Group(Some((_, born))) if born == "Wed Dec")
+        );
     }
 }
