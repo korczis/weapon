@@ -533,9 +533,9 @@ fn theorems(file: &str, text: &str) -> Vec<Test> {
 }
 
 /// An experiment, by its folder and, where the folder has more than one, its script. A module that
-/// experiments share exports something and is none.
+/// experiments share says so in its name and is none, as in scripts/experiments.sh.
 fn experiment(file: &str, text: &str) -> Option<Test> {
-    if text.lines().any(|l| l.starts_with("export ")) {
+    if file.ends_with(".shared.mjs") {
         return None;
     }
     let path = file.strip_prefix("docs/experiments/")?;

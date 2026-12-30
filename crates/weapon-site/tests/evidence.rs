@@ -132,10 +132,10 @@ mod tests {
     ),
     (
         "docs/experiments/log/lines.mjs",
-        "// Which calls leave a line.\n// Usage: node lines.mjs\n",
+        "// Which calls leave a line.\n// Usage: node lines.mjs\nexport const a = 1;\n",
     ),
     (
-        "docs/experiments/log/tree.mjs",
+        "docs/experiments/log/tree.shared.mjs",
         "// Shared.\nexport const a = 1;\n",
     ),
 ];
@@ -549,7 +549,8 @@ fn the_tests_of_this_repository_are_all_found() {
     let tests = found(&root).unwrap();
     let count = |kind: State| tests.iter().filter(|t| t.kind == kind).count();
     let listed = std::fs::read_to_string(root.join("lean/theorems.txt")).unwrap();
-    let names = listed.lines().filter_map(|l| l.split_once(": "));
+    let names = listed.lines().filter(|l| !l.starts_with(' '));
+    let names = names.filter_map(|l| l.split_once(": "));
     let mut names: Vec<&str> = names.map(|(name, _)| name).collect();
     let mut models: Vec<&str> = tests
         .iter()
