@@ -205,7 +205,7 @@ async function landing(browser, l, env) {
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-desktop.png`), fullPage: true });
 
   // The promise about a scan leads to what it does not cover, and to a section that is there.
-  const beside = await page.locator('[data-promise] a').getAttribute('href');
+  const beside = await page.locator('#surfaces a[href$="#beside"]').getAttribute('href');
   assert.ok(await sectionOf(page, beside), `the promise leads to no section: ${beside}`);
   // Every mark beside an entry of the lists is explained under them: a category or state in the list
   // of marks, a shade by its own panel.

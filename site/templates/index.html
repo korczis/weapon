@@ -10,7 +10,7 @@
       <a href="#use-cases" class="btn btn-main min-h-12 px-6">{{ d.hero.primary }}</a>
       <a href="#tools" class="btn min-h-12 px-6">{{ d.hero.secondary }}</a>
     </div>
-    <p class="prose-links mt-7 border-s-2 border-brand ps-4" data-promise>{{ d.hero.note | markdown(inline=true) | safe }}</p>
+    <p class="prose-links mt-7 border-s-2 border-brand ps-4">{{ d.hero.note | markdown(inline=true) | safe }}</p>
     <p class="mt-3">{{<More url={d.tests_url} about="" label={d.tests.title} />}}</p>
   </div>
 </section>
