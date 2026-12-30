@@ -1334,9 +1334,14 @@ mod tests {
                 ")".repeat(20)
             );
             let input = json!({ "remote": "m", "job": "j", "script": script });
-            let why = run(&scanner(&dir, vec![]), "react", input).unwrap_err();
-            std::fs::remove_dir_all(dir).unwrap();
+            let mut cfg = scanner(&dir, vec![]);
+            let why = run(&cfg, "react", input.clone()).unwrap_err();
             assert!(why.contains("call each other more than"), "{why}");
+            // A script that nobody can look up later is not run.
+            cfg.audit_log = dir.clone();
+            let why = run(&cfg, "react", input).unwrap_err();
+            assert!(why.starts_with("not run, the audit log"), "{why}");
+            std::fs::remove_dir_all(dir).unwrap();
         };
         let small = std::thread::Builder::new().stack_size(256 << 10);
         small.spawn(ask).unwrap().join().unwrap();

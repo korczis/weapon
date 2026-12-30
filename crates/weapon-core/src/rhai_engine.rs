@@ -326,8 +326,12 @@ fn literal_too_large(error: &ParseErrorType) -> bool {
 
 /// Do this on a thread with the stack of a script, whatever thread asks, and wait for it.
 pub fn on_its_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    on_a_stack(STACK, work)
+}
+
+fn on_a_stack<T: Send>(size: usize, work: impl FnOnce() -> T + Send) -> Result<T, String> {
     std::thread::scope(|all| {
-        let thread = std::thread::Builder::new().stack_size(STACK);
+        let thread = std::thread::Builder::new().stack_size(size);
         let begun = thread.spawn_scoped(all, work);
         let begun = begun.map_err(|why| format!("no thread for a script: {why}"))?;
         Ok(begun.join().unwrap_or_else(|why| resume_unwind(why)))
@@ -338,9 +342,10 @@ pub fn on_its_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, Strin
 pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
     let look = || {
         let end = End::new(limits.of_a_run(), stop);
-        compile(&engine(&end, |_| ()), &end, script).err()
+        compile(&engine(&end, |_| ()), &end, script).map(|_| ())
     };
-    on_its_stack(look).unwrap_or_else(|why| Some(why.into()))
+    let read = on_its_stack(look).map_err(Fault::from);
+    read.and_then(|read| read).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -1480,6 +1485,16 @@ mod tests {
     fn the_deepest_script_fits_its_stack() {
         let small = std::thread::Builder::new().stack_size(256 << 10);
         small.spawn(deepest_scripts).unwrap().join().unwrap();
+    }
+
+    /// A machine without room for the stack is an answer, and a fault of weapon is not hidden.
+    #[test]
+    fn a_thread_that_is_refused_or_panics_is_told() {
+        let why = on_a_stack(1 << 60, || ()).unwrap_err();
+        assert!(why.starts_with("no thread for a script: "), "{why}");
+        let broken = std::thread::spawn(|| on_its_stack(|| panic!("a fault of weapon")));
+        let why = broken.join().unwrap_err();
+        assert_eq!(why.downcast_ref(), Some(&"a fault of weapon"));
     }
 
     fn deepest_scripts() {
