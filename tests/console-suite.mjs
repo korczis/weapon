@@ -502,6 +502,13 @@ async function strange(r, l, { scan, server }) {
   ws.send(JSON.stringify({ type: 'refused', id: asked.id, message: 'no room' }));
   await said('follow', 'error', 'no room');
   scan.end(job, 'pondering', 'why not');
+  // A state without a word is heard as the scanner says it.
+  const two = scan.add();
+  await act('refresh').click();
+  await it('job', two.view.id).locator('[data-act=follow]').click();
+  await said('follow', 'following');
+  scan.end(two, 'musing');
+  await ended(r, 'musing');
 
   // Records that cannot be read, or that nobody waits for any more.
   const forgotten = () => {
