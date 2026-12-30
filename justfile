@@ -64,6 +64,7 @@ gates:
     node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
     node scripts/gates/proofs.mjs
+    node scripts/gates/rules.mjs
     node scripts/gates/existence.mjs
 
 # Audit the built site as CI does before a deploy.

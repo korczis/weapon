@@ -56,6 +56,10 @@ gates:
     job: site
     runs: node scripts/gates/proofs.mjs
     summary: every model in Lean shares cases with the Rust code, but for a list that only shrinks
+  - id: rules
+    job: site
+    runs: node scripts/gates/rules.mjs
+    summary: every project rule names gates and tests that hold it, they are there and run, and every gate has its rule
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs

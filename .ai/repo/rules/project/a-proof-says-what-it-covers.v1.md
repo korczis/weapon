@@ -58,3 +58,15 @@ just lean
 cargo test -p weapon --test claims
 just experiments
 ```
+
+```json
+{
+  "gates": ["lean", "proofs", "coverage", "experiments", "bench"],
+  "tests": [
+    "scripts/lean-refusals.sh",
+    "crates/weapon-core/tests/proof_cases.rs",
+    "crates/weapon/tests/claims.rs::a_text_states_the_numbers_the_repository_knows",
+    "crates/weapon/tests/claims.rs::a_theorem_that_a_text_names_exists_and_rests_on_what_it_says"
+  ]
+}
+```

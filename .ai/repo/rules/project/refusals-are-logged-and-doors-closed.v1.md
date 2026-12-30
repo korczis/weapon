@@ -54,3 +54,16 @@ by itself: the author adds its refusal to the tests, and the reviewer asks for i
 cargo test -p weapon-core -p weapon
 just experiments
 ```
+
+```json
+{
+  "gates": ["coverage", "experiments", "demo"],
+  "tests": [
+    "crates/weapon/src/http.rs::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged",
+    "crates/weapon/src/app.rs::a_capability_marked_high_waits_for_elevated_mode",
+    "crates/weapon/tests/log_first.rs::what_cannot_be_logged_does_not_start",
+    "docs/experiments/invocation-log/requests.mjs",
+    "demo/tests/e2e.test.sh"
+  ]
+}
+```

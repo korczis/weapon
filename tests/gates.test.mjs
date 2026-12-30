@@ -14,6 +14,7 @@ import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
 import * as proofs from '../scripts/gates/proofs.mjs';
+import * as rules from '../scripts/gates/rules.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -566,6 +567,50 @@ test('proofs: every model shares cases with the code, or its reason is listed', 
     assert.equal(code, refused ? 1 : 0, said);
     if (refused) assert.match(said, refused);
   }
+});
+
+/** A rule file with what holds it. */
+const RULE = (held, head = 'class: blocking') => `---\nid: project.x\ntitle: X\nstatus: active\n${head}\n---\n\n# Verification\n\n\`\`\`json\n${JSON.stringify(held)}\n\`\`\`\n`;
+
+test('rules: a rule names what holds it, and a gate its rule', async () => {
+  assert.equal((await heard(() => rules.main([], ROOT))).code, 0);
+  const files = {
+    '.ai/repo/ci/gates.yaml': 'gates:\n  - id: all\n    runs: bash scripts/all.sh\n    summary: s\n  - id: real\n    runs: bash scripts/real.sh\n    summary: r\n',
+    'scripts/all.sh': 'cargo llvm-cov --workspace\nnode tests/a.mjs\nfor f in docs/*/run*.mjs; do node "$f"; done\n', 'scripts/real.sh': 'cargo test --test b -- --ignored\n',
+    'tests/a.mjs': "import './b.mjs';", 'tests/b.mjs': "import './a.mjs';", 'tests/alone.mjs': '', 'docs/x/run.mjs': '',
+    'crates/a.rs': 'fn holds() {}\n#[ignore = "real"]\nfn asks() {}\n',
+    '.ai/repo/rules/project/README.md': '<!-- held-by -->\n<!-- /held-by -->\n',
+    'scripts/gates/rules-baseline.json': JSON.stringify({ entries: [] }),
+  };
+  const good = { gates: ['all', 'real'], tests: ['crates/a.rs::holds', 'crates/a.rs::asks', 'tests/b.mjs', 'docs/x/run.mjs', 'crates/a.rs'] };
+  const file = '.ai/repo/rules/project/x.v1.md';
+  const root = folder({ ...files, [file]: RULE(good) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  const judged = (options = ['--write']) => heard(() => rules.main(options, root));
+  const { code, said } = await judged();
+  assert.equal(code, 0, said);
+  assert.match(readFileSync(join(root, '.ai/repo/rules/project/README.md'), 'utf8'), /\| \[X\]\(x\.v1\.md\) \| all, real \|[\s\S]*\| real \| r \| \[X\]\(x\.v1\.md\) \|/);
+  assert.equal((await judged([])).code, 0);
+  const cases = [
+    [RULE(good).replace(/```json[\s\S]*/, ''), /project\.x: does not say which gates and tests hold it/],
+    [RULE({ gates: ['all', 'real'], tests: [] }), /does not say which gates and tests hold it/],
+    [RULE({ ...good, gates: ['all', 'real', 'gone'] }), /names the gate gone, which gates\.yaml does not have/],
+    [RULE({ ...good, tests: ['tests/gone.mjs'] }), /names tests\/gone\.mjs, which is not there/],
+    [RULE({ ...good, tests: ['crates/a.rs::hold'] }), /names hold, which crates\/a\.rs does not hold/],
+    [RULE({ ...good, tests: ['tests/alone.mjs'] }), /names tests\/alone\.mjs, which none of its gates runs/],
+    [RULE({ ...good, gates: ['all'] }), /names crates\/a\.rs::asks, which none of its gates runs[\s\S]*real: no project rule names this gate/],
+    [RULE(good, 'class: advisory'), /all: no project rule names this gate/],
+  ];
+  for (const [text, why] of cases) {
+    write(root, { [file]: text });
+    const told = await judged();
+    assert.equal(told.code, 1, `${why}`);
+    assert.match(told.said, why);
+  }
+  write(root, { [file]: RULE(good).replace('title: X', 'title: Y') });
+  assert.match((await judged([])).said, /README\.md is stale: node scripts\/gates\/rules\.mjs --write/);
 });
 
 test('ci model: this repository agrees with itself', async () => {

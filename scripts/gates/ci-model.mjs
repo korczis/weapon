@@ -98,7 +98,7 @@ export function gates(text) {
   return blocks(text, /^ {2}- id: (\S+)$/).filter((b) => b.lines.some((l) => /^ {4}runs: /.test(l))).map(({ key, lines }) => {
     const field = (name) => lines.map((l) => new RegExp(`^ {4}${name}: (.+)$`).exec(l)?.[1]).find(Boolean) ?? '';
     const runs = field('runs').split(' && ').filter((c) => !c.startsWith('cd '));
-    return { id: key, job: field('job'), stages: field('stage').match(/[a-z-]+/g) ?? [], finish: field('at-finish') === 'true', runs };
+    return { id: key, summary: field('summary'), job: field('job'), stages: field('stage').match(/[a-z-]+/g) ?? [], finish: field('at-finish') === 'true', runs };
   });
 }
 

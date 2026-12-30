@@ -55,3 +55,14 @@ just hooks        # once per clone
 just docs-check
 cargo test -p weapon --test examples
 ```
+
+```json
+{
+  "gates": ["documents", "coverage", "existence"],
+  "tests": [
+    "crates/weapon/tests/docs.rs::the_documents_follow_the_code",
+    "crates/weapon/tests/examples.rs::every_example_says_what_it_is_for",
+    "crates/weapon/tests/examples.rs::the_page_about_rhai_names_every_function"
+  ]
+}
+```

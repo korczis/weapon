@@ -292,6 +292,7 @@ const JUDGE: &str = "
 --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
         node scripts/gates/proofs.mjs
+        node scripts/gates/rules.mjs
         node scripts/gates/existence.mjs
     - name: ";
 

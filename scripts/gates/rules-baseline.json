@@ -1,0 +1,35 @@
+{
+  "description": "Gates that no project rule names, with the reason. A new one is refused.",
+  "entries": [
+    {
+      "check": "format",
+      "finding": "no project rule names this gate",
+      "reason": "Only the look of the sources: rustfmt has no rule of this repository behind it.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    },
+    {
+      "check": "clippy",
+      "finding": "no project rule names this gate",
+      "reason": "The general advice of the compiler: no rule of this repository stands behind it.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    },
+    {
+      "check": "whitespace",
+      "finding": "no project rule names this gate",
+      "reason": "It guards the commit itself; git decides what is stray.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    },
+    {
+      "check": "doctor",
+      "finding": "no project rule names this gate",
+      "reason": "The vendored rules of Majordomus stand behind it, not one of this repository.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    },
+    {
+      "check": "finish-contract",
+      "finding": "no project rule names this gate",
+      "reason": "The vendored rules of Majordomus stand behind it, not one of this repository.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    }
+  ]
+}
