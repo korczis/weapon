@@ -2,14 +2,12 @@
 //! address. The last step of the build writes it into the pages, whoever wrote the text, and the gate
 //! refuses a page it would still change.
 
-use crate::html::{attr, is_void, pieces, tag_end, Piece};
+use crate::html::{attr, cut, is_void, name, pieces, Piece, Raw};
 use crate::read;
 use std::path::Path;
 
-/// Elements whose text stays as it is.
-const APART: [&str; 7] = [
-    "script", "style", "title", "pre", "textarea", "option", "svg",
-];
+/// Elements whose text stays as it is, beside the script and the style, which hold no text.
+const APART: [&str; 5] = ["title", "pre", "textarea", "option", "svg"];
 /// The words that count or measure, in both languages.
 const UNITS: &str = "s ms % px b kb mb gb kib mib gib hz khz mhz ghz \
     second seconds minute minutes hour hours day days address addresses port ports packet packets \
@@ -54,6 +52,9 @@ pub fn faults(html: &str) -> Vec<String> {
     if set(html) != html {
         out.push("a number, an address or a piece of code is not set (weapon-site set)".into());
     }
+    if !read_whole(html, &pieces(html)) {
+        out.push("the reader of the page lost its way, so the rest of it was not judged".into());
+    }
     // Per open element: its name, whether its text is code, whether it scrolls in its own place.
     let mut open: Vec<(String, bool, bool)> = Vec::new();
     for piece in pieces(html) {
@@ -96,30 +97,36 @@ pub fn faults(html: &str) -> Vec<String> {
     out
 }
 
+/// Whether the reader came to the end. It is held against the page as it is written, not against
+/// another reading: a reader out of step swallows the end of a script, and the end of the page.
+fn read_whole(html: &str, pieces: &[Piece]) -> bool {
+    let close = |p: &&Piece| matches!(p, Piece::Close(n) if n == "script");
+    let scripts = pieces.iter().filter(close).count() >= html.matches("</script>").count();
+    let last = pieces.last() == Some(&Piece::Close("html".into()));
+    scripts && (last || !html.trim_end().ends_with("</html>"))
+}
+
 /// A page with its numbers and addresses held together. Doing it again changes nothing.
 pub fn set(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
     // The element whose text stays as it is, and whether the text stands in code or is held already.
     let (mut apart, mut code, mut held) = (None::<String>, false, false);
-    while let Some(at) = rest.find('<') {
-        let (text, tag) = rest.split_at(at);
-        let end = if tag.starts_with("<!--") {
-            tag.find("-->").map_or(tag.len(), |i| i + 3)
-        } else {
-            (tag_end(tag) + 1).min(tag.len())
+    let mut all = cut(html).into_iter().peekable();
+    while let Some(raw) = all.next() {
+        let tag = match raw {
+            Raw::Text(text) if apart.is_none() && !held && !code => {
+                out.push_str(&said(text));
+                continue;
+            }
+            Raw::Text(text) | Raw::Apart(text) => {
+                out.push_str(text);
+                continue;
+            }
+            Raw::Tag(tag) => tag,
         };
-        let keep = apart.is_some() || held;
-        out.push_str(&if keep || code {
-            text.into()
-        } else {
-            said(text)
-        });
-        let (tag, after) = tag.split_at(end);
-        let name = tag.trim_start_matches(['<', '/']);
-        let name = name.split(|c: char| !c.is_alphanumeric()).next();
-        let name = name.unwrap_or_default().to_lowercase();
-        let closes = tag.starts_with("</");
+        let named = name(tag);
+        let closes = named.starts_with('/');
+        let name = named.trim_start_matches('/').to_string();
         let mut tag = tag.to_string();
         if let Some(open) = &apart {
             if closes && *open == name {
@@ -129,7 +136,10 @@ pub fn set(html: &str) -> String {
             apart = Some(name);
         } else if name == "code" {
             code = !closes;
-            let inside = after.split('<').next().unwrap_or_default();
+            let inside = match all.peek() {
+                Some(Raw::Text(text)) => text,
+                _ => "",
+            };
             if code && !held && address(inside) == Some(inside.len()) && tag == "<code>" {
                 tag = format!("<code class=\"{WHOLE}\">");
             }
@@ -137,13 +147,7 @@ pub fn set(html: &str) -> String {
             held = !closes && tag.contains(&format!("\"{WHOLE}\""));
         }
         out.push_str(&tag);
-        rest = after;
     }
-    out.push_str(&if apart.is_some() {
-        rest.into()
-    } else {
-        said(rest)
-    });
     out
 }
 
@@ -257,6 +261,33 @@ mod tests {
             assert_eq!(set(text), wanted);
             assert_eq!(set(wanted), wanted, "a second time");
         }
+    }
+
+    /// Data in a script, as the page of the editor holds it: a `<` and an odd number of quotes.
+    const ODD: &str = r#"<html><p>5 s</p><script type="application/json">{"a": "if n < 2 { \"x"}</script><p>6 s</p><SCRIPT>a </scripts> "</SCRIPT ><p>7 s</p></html>"#;
+
+    #[test]
+    fn a_script_does_not_end_the_setting_of_a_page() {
+        let done = set(ODD);
+        for text in ["5\u{a0}s", "6\u{a0}s", "7\u{a0}s"] {
+            assert!(done.contains(text), "{text}: {done}");
+        }
+        assert_eq!(done.replace('\u{a0}', " "), ODD, "a script is changed");
+        assert!(faults(&done).is_empty(), "{:?}", faults(&done));
+        // The first half is set, the rest is not: the gate sees past the script.
+        let half = ODD.replacen("5 s", "5\u{a0}s", 1);
+        assert_eq!(faults(&half).len(), 1, "{:?}", faults(&half));
+    }
+
+    #[test]
+    fn a_reader_that_stops_early_is_told() {
+        assert!(read_whole(ODD, &pieces(ODD)));
+        // Out of step in the script, and before the end of the page.
+        for stop in ["2 { ", "7 s"] {
+            let seen = pieces(&ODD[..ODD.find(stop).unwrap()]);
+            assert!(!read_whole(ODD, &seen), "{stop}");
+        }
+        assert!(faults("<html><script>a = '</html>'</script></html>").is_empty());
     }
 
     #[test]
