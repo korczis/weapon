@@ -31,6 +31,11 @@ programs whose ports and rate nobody bounded.
   first process closes; the first process does it when the guard is killed or does not answer. The program
   starts only after both know its group.
   Nothing that reads, parses or writes runs in the thread that decides this.
+- A job outlives whoever asked for it and never its limit. Its keeper takes the place of the first process
+  and refuses a configuration that differs from the one of the process that asked.
+- Active programs inside one engagement take turns. A job whose events are not all there has failed.
+- An active program is asked over HTTP, MCP and Rhai only as a server in `Config.locals`, so the checks of
+  a federated scanner hold for it too.
 - That a new active program holds its limits, and that no file or variable adds to them, is tried on the
   loopback address before it is added, and `docs/arsenal.md` says with which version.
 

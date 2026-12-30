@@ -120,13 +120,13 @@
     if (kind !== 'error') write(el, ...rich(message));
     else write(el, `${server ? words.refused : words.failed}: `, server ? quoted(message) : message, more);
   }
-  /** No second press while the first is answered. The focus stays where the reader had it. */
+  /** No second press while the first is answered. The focus comes back, unless the reader went on. */
   function hold(el, within = el) {
     const had = within.contains(document.activeElement);
     el.disabled = true;
     return () => {
       el.disabled = false;
-      if (had) el.focus();
+      if (had && [document.body, el].includes(document.activeElement)) el.focus();
     };
   }
   /** Name and value, side by side. What nobody told is left out. */
@@ -1119,9 +1119,10 @@
         const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
         if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { data: { caveat: one.code } }, caveat(one)))));
         if (answer.not_grouped) parts.push(note(make('span', {}, `${words.not_grouped}: `, quoted(answer.not_grouped)), 'ungrouped'));
-        for (const name of ['opened', 'closed']) {
+        // Only some scanners tell that a port gave no answer.
+        for (const name of ['opened', 'closed', ...(answer.unanswered.length ? ['unanswered'] : [])]) {
           const ports = table(name, words[name]);
-          ports.add(answer[name]);
+          ports.add(name === 'unanswered' ? answer[name].map((one) => ({ ...one, open_in: words[one.open_in] })) : answer[name]);
           parts.push(under(`${words[name]}: ${number(answer[name].length)}`), answer[name].length ? ports.el : note(words.none_changed, 'none'));
         }
         const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });

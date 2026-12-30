@@ -571,6 +571,15 @@ async function switched(r, l) {
     two.end(dry);
     await ended(r, w.end_offline);
 
+    // A reader who went on while the list was read is not taken back to the button.
+    const slow = await delay(page, 'jobs', (input) => input.remote === 'masscan');
+    await act('refresh').click();
+    await slow.asked;
+    await it('remote').focus();
+    slow.release();
+    await page.locator('[data-act=refresh]:enabled').waitFor();
+    assert.equal(await focused(page), 'select');
+
     // The jobs of the scanner before are gone at once, and an answer that is late does not return.
     const list = await delay(page, 'jobs', (input) => input.remote === 'masscan');
     await act('refresh').click();
@@ -948,6 +957,12 @@ async function compares(r, l, { scan, server }) {
   // A reason this page has no words for stands in the server's, as such.
   assert.deepEqual(await it('caveats').locator('li').evaluateAll((all) => all.map((one) => [one.textContent, one.querySelector('[lang=en]') !== null])),
     [['one', true], [filled(w.caveat.cut, { list: w.closed, told: 10000, all: 10001, hosts: 9, all_hosts: 12 }, l), false]]);
+  assert.equal(await page.locator('[data-table=unanswered]').count(), 0, 'masscan tells no silent ports');
+  await told({ unanswered: [{ ip: '192.0.2.9', port: 443, proto: 'tcp', open_in: 'before' }] });
+  await act('compare').click();
+  await until(async () => await page.locator('[data-table=unanswered]').count() === 1 && await count('unanswered') === '2', 'the port without an answer');
+  const row = await page.locator('[data-table=unanswered] table').innerText();
+  assert.ok(row.includes(w.facts.open_in) && row.includes(w.before) && !/open_in/.test(row), row);
   const [{ hosts, shared: [one] }] = real.groups;
   await told({ groups: [{ hosts, shared: [{ banner: { ...one.banner, service: 'x\u202Ey\u0007' } }] }] });
   await act('compare').click();

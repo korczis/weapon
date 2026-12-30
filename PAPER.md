@@ -284,6 +284,13 @@ Lean 4 proves:
   `no_targets_refused`, `rate_exceeded_refused`, `deadline_exceeded_refused`, and
   `out_of_scope_refused` (the containment half the confused-deputy closure relies on).
 
+A program on this machine, such as nmap, gets networks on its command line and no list of
+exceptions, so weapon cuts the excluded addresses out before (`lean/Weapon/Exclusion.lean`).
+`handed_exact` proves of that model that an address is handed over exactly when the target holds it
+and no exclusion does; with `handed_stays_in_engagement` it is also inside the engagement. The Rust
+code is asked the same for every target and every two exclusions of eight addresses, at both ends of
+the address space. What the program then does with its arguments is outside the proof.
+
 As with the exec gate, Lean binds the *predicate*; that the I/O layer actually
 consults it is carried here not by prose but by the type-level chokepoint — the
 permit cannot be constructed off the checked path — and its
@@ -643,7 +650,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

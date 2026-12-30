@@ -46,6 +46,16 @@ export function mark(png) {
   return at < 0 ? undefined : png.subarray(at + KEY.length + 5, at + KEY.length + 69).toString('latin1');
 }
 
+/** The colours of a drawing that are no grey and not in the theme. */
+export function foreign(svg, theme) {
+  const strong = (hex) => {
+    const parts = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return Math.max(...parts) - Math.min(...parts) > 48;
+  };
+  const used = new Set((svg.match(/#[0-9a-f]{6}\b/gi) ?? []).map((hex) => hex.toLowerCase()));
+  return [...used].filter((hex) => strong(hex) && !theme.toLowerCase().includes(hex));
+}
+
 /** Why the card of a language is not in order. */
 export function faults({ lang, svg, png, site }) {
   const found = [];
@@ -76,7 +86,12 @@ async function render(svg) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const site = readFileSync(join(ROOT, 'site/i18n/site.toml'), 'utf8');
+  const theme = readFileSync(join(ROOT, 'styles/theme.css'), 'utf8');
   const found = [];
+  for (const name of ['icon', ...Object.values(CARDS)]) {
+    const own = foreign(readFileSync(join(ROOT, 'site/static/assets', `${name}.svg`), 'utf8'), theme);
+    if (own.length) found.push(`${name}.svg has ${own.join(', ')}, which styles/theme.css does not`);
+  }
   for (const [lang, name] of Object.entries(CARDS)) {
     const at = join(ROOT, 'site/static/assets', name);
     const svg = readFileSync(`${at}.svg`, 'utf8');

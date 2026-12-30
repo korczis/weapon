@@ -38,8 +38,8 @@
     <div id="{{ id }}" x-ref="box" role="application" tabindex="0" aria-label="{{ title }}" aria-describedby="{{ id }}-help" class="h-96 w-full touch-pan-y overflow-hidden rounded-base bg-neutral-primary"><p class="flex h-full items-center justify-center text-sm">{{ ui.graph.loading }}</p></div>
   </div>
   <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">{% for l in graph.legend %}<li class="inline-flex items-center gap-2"><span class="edge edge-{{ l.kind }}" aria-hidden="true"></span>{{ l.label }}</li>{% endfor %}</ul>
-  <p id="{{ id }}-help" class="mt-2 text-sm noscript:hidden">{{ ui.graph.light }} {{ ui.graph.open }} {{ ui.graph.help }}</p>
-  <details class="mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center font-medium text-heading">{{ ui.graph.text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
+  <p id="{{ id }}-help" class="mt-2 text-sm noscript:hidden">{{ ui.graph.light }} {{ ui.graph.help }}{% for n in graph.text %}{% if n.href %} {{ ui.graph.open }}{% break %}{% endif %}{% endfor %}</p>
+  <details class="group mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-heading"><svg class="h-4 w-4 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m10 7 5 5-5 5"/></svg>{{ ui.graph.text }}</summary><ul class="list-disc ps-5">{% for n in graph.text %}<li class="py-1">{% if n.href %}<a class="text-fg-brand underline" href="{{ n.href }}">{{ n.label }}</a>{% else %}{{ n.label }}{% endif %}{% if n.to | length > 0 %} <span>{{ ui.leads_to }}</span> {{ n.to | join(sep=", ") }}{% endif %}</li>{% endfor %}</ul></details>
   <script type="application/json" data-graph="{{ id }}">{{ graph.data | json_encode | safe }}</script>
 </figure>{% endcomponent Graph %}
 

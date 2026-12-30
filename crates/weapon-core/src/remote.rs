@@ -292,6 +292,10 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
         value.ok_or_else(|| format!("the scanner's answer has no text at `{place}`"))
     };
     let ranges = read(&at.ranges)?.clone();
+    let steps = at.steps.as_ref().and_then(|place| answer.pointer(place));
+    let steps = steps
+        .cloned()
+        .map_or(Ok(Vec::new()), serde_json::from_value);
     Ok(Planned {
         ranges: serde_json::from_value(ranges).map_err(|e| format!("the planned ranges: {e}"))?,
         ports: text(&at.ports)?,
@@ -302,6 +306,7 @@ fn planned(answer: &Value, at: &ScanAnswer) -> Result<Planned, String> {
             .as_bool()
             .ok_or("the scanner does not say whether it transmits")?,
         fingerprint: text(&at.fingerprint)?,
+        steps: steps.map_err(|e| format!("the planned steps: {e}"))?,
     })
 }
 
@@ -325,6 +330,14 @@ fn content(result: &Value) -> Value {
     serde_json::from_str(&text).unwrap_or(Value::String(text))
 }
 
+/// Why a scan was not started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotStarted {
+    pub why: String,
+    /// Whether the start was sent and nobody knows what became of it: a job of it may still begin.
+    pub unsure: bool,
+}
+
 /// Every configured server, connected when it is first used.
 pub struct Hub {
     endpoints: Vec<RemoteMcp>,
@@ -337,6 +350,8 @@ pub struct Hub {
     caller: String,
     /// The reference of the engagement whose permit is being used, for the audit log.
     engagement: Option<String>,
+    /// Whether a start was sent and not answered, see [`NotStarted`].
+    unsure: bool,
     /// How long to wait before a lost job is looked for again.
     pause: Duration,
     /// How long it is looked for. A question under way when the time is over is still answered.
@@ -399,6 +414,7 @@ impl Hub {
             audit,
             caller: caller.into(),
             engagement: None,
+            unsure: false,
             pause: Duration::from_secs(1),
             patience: Duration::from_secs(10),
             gone: Arc::default(),
@@ -451,6 +467,21 @@ impl Hub {
         Ok(self.open_for_calls(remote)?.contract.clone())
     }
 
+    /// Whether a start can be given a label that finds its job again.
+    pub fn takes_label(&mut self, remote: &str) -> Result<(), String> {
+        let server = self.open_for_calls(remote)?;
+        let tools = server.scanner()?;
+        let label = &tools.arguments.label;
+        let known = &server.tool(&tools.start)?.input_schema["properties"];
+        let why = || {
+            format!(
+                "`{}` of {remote} takes no label, so a job of it could be lost",
+                tools.start
+            )
+        };
+        known.get(label).map(drop).ok_or_else(why)
+    }
+
     /// Ask a scanner what it would do, and judge the answer. Nothing is started.
     pub fn plan(&mut self, remote: &str, permit: &Permit) -> Result<Planned, String> {
         self.engagement = Some(permit.reference().into());
@@ -488,13 +519,32 @@ impl Hub {
     /// job it started, and a job that differs is cancelled. A start is never sent twice: when its
     /// answer is lost, or refuses, the job is looked for by its label and judged the same way.
     pub fn scan(&mut self, remote: &str, permit: Permit) -> Result<Value, String> {
-        self.engagement = Some(permit.reference().into());
-        let job = self.start(remote, &permit);
-        self.engagement = None;
-        job
+        let job = self.scan_unless(remote, permit, &|| Ok(()));
+        job.map_err(|none| none.why)
     }
 
-    fn start(&mut self, remote: &str, permit: &Permit) -> Result<Value, String> {
+    /// [`Hub::scan`], with a last word right before the start is sent: the questions before it can
+    /// take long, and somebody may want no scan by then.
+    pub fn scan_unless(
+        &mut self,
+        remote: &str,
+        permit: Permit,
+        last: &dyn Fn() -> Result<(), String>,
+    ) -> Result<Value, NotStarted> {
+        self.engagement = Some(permit.reference().into());
+        self.unsure = false;
+        let job = self.start(remote, &permit, last);
+        self.engagement = None;
+        let unsure = self.unsure;
+        job.map_err(|why| NotStarted { why, unsure })
+    }
+
+    fn start(
+        &mut self,
+        remote: &str,
+        permit: &Permit,
+        last: &dyn Fn() -> Result<(), String>,
+    ) -> Result<Value, String> {
         let server = self.open_for_calls(remote)?;
         let tools = server.scanner()?;
         // A permit is for the targets. The operator still lists the tool.
@@ -529,7 +579,11 @@ impl Hub {
         self.judged(remote, &tools.start, permit.in_time(Utc::now()))?;
         // Asked last. The plan may have taken long, and whoever cancelled meanwhile believes that
         // nothing runs.
-        self.judged(remote, &tools.start, self.waited_for())?;
+        self.judged(
+            remote,
+            &tools.start,
+            last().and_then(|()| self.waited_for()),
+        )?;
         let detail = json!({
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
             "engagement": permit.reference(),
@@ -537,6 +591,9 @@ impl Hub {
         self.log("remote.emit", detail)?;
         let key = permit.key();
         let looked = |looks| (looks, args.get(&tools.arguments.label).is_some());
+        // Without a server nothing is sent.
+        self.remote(remote)?;
+        self.unsure = true;
         let mut jobs = match self.remote(remote)?.ask(&tools.start, &args) {
             Ok(answer) => match said(&answer) {
                 Ok(job) => {
@@ -572,11 +629,11 @@ impl Hub {
             let same = job.pointer(&tools.job_plan);
             let same = same.ok_or_else(|| "the job names no plan".to_string());
             let why = match same.and_then(|p| planned(p, &tools.answer)) {
-                Ok(p) if p == plan && n == first => {
+                Ok(p) if p.is(&plan) && n == first => {
                     goes_on = Some(id);
                     continue;
                 }
-                Ok(p) if p == plan => format!("the job {id} runs beside the first one"),
+                Ok(p) if p.is(&plan) => format!("the job {id} runs beside the first one"),
                 Ok(_) => "the job is not what was planned".into(),
                 Err(why) => why,
             };
@@ -638,7 +695,14 @@ impl Hub {
         why: &str,
     ) -> Result<Vec<Started>, String> {
         let list = job_list(tools).filter(|l| label && !l.label.is_empty());
-        let nothing = match list.map(|list| (list, self.look(remote, list, key, looks))) {
+        // Asked now: the look below meets the server anew.
+        let sent = self.open.get(remote).is_none_or(|server| server.way.sent());
+        let found = list.filter(|_| sent);
+        let nothing = match found.map(|list| (list, self.look(remote, list, key, looks))) {
+            _ if !sent => {
+                self.unsure = false;
+                "it was not sent, since no connection was made".into()
+            }
             Some((list, Ok(jobs))) if !jobs.is_empty() => {
                 let name = |job: &Value| job.pointer(&list.id).cloned().unwrap_or_default();
                 let jobs: Vec<Started> = jobs.into_iter().map(|j| (name(&j), j)).collect();
@@ -648,7 +712,10 @@ impl Hub {
                 self.audit.after(After::ScanFound, &self.caller, detail);
                 return Ok(jobs);
             }
-            Some((_, Ok(_))) if looks == 1 => "the scanner lists no such job".into(),
+            Some((_, Ok(_))) if looks == 1 => {
+                self.unsure = false;
+                "the scanner lists no such job".into()
+            }
             Some((_, Ok(_))) => "the scanner lists no such job yet, and it may still start".into(),
             Some((_, Err(e))) => format!("whether it started is not known: {e}"),
             None => "whether it started is not known: the configuration does not say how a job is found by its label".to_string(),
@@ -683,7 +750,7 @@ impl Hub {
         found
     }
 
-    /// What cannot be recorded is not sent.
+    /// What cannot be recorded is not sent. Only a stop is, see `call`.
     fn log(&self, action: &str, detail: Value) -> Result<(), String> {
         self.audit
             .write(action, &self.caller, detail)
@@ -744,7 +811,12 @@ impl Caller for Hub {
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
-        self.log("remote.call", detail)?;
+        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(|s| s.cancel == tool);
+        match self.endpoints.iter().any(|e| e.name == remote && stops(e)) {
+            // A stop is never held up by a log that cannot be written.
+            true => self.audit.record("remote.call", &self.caller, detail),
+            false => self.log("remote.call", detail)?,
+        }
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
         self.remote(remote)?.send(tool, args)
@@ -1227,11 +1299,15 @@ pub(crate) mod tests {
     }
 
     /// A server inside weapon, named `here`: each call takes the next answer, however often the
-    /// server is met. What it was asked is kept.
+    /// server is met. What it was asked is kept. When the answers run out, nobody is there any more.
     pub(crate) fn inside(tools: Value, answers: Vec<Value>) -> (Locals, Arc<Mutex<Vec<String>>>) {
-        struct Inside(Arc<Mutex<Vec<Value>>>, Arc<Mutex<Vec<String>>>, Value);
+        struct Inside(Arc<Mutex<Vec<Value>>>, Arc<Mutex<Vec<String>>>, Value, bool);
         impl Transport for Inside {
             fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+                self.3 = method != "tools/call" || !self.0.lock().unwrap().is_empty();
+                if !self.3 {
+                    return Err("nobody is there".into());
+                }
                 let asked = json!({ "method": method, "params": params }).to_string();
                 self.1.lock().unwrap().push(asked);
                 match method {
@@ -1239,6 +1315,10 @@ pub(crate) mod tests {
                     "tools/list" => Ok(self.2.clone()),
                     _ => Ok(self.0.lock().unwrap().remove(0)),
                 }
+            }
+
+            fn sent(&self) -> bool {
+                self.3
             }
         }
         let (answers, seen) = (
@@ -1252,6 +1332,7 @@ pub(crate) mod tests {
                 answers.clone(),
                 asked.clone(),
                 tools.clone(),
+                true,
             )))
         };
         locals.add("here", Arc::new(open));
@@ -1459,6 +1540,31 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_plan_names_the_steps_and_a_job_may_leave_them_out() {
+        let scan: ScanTools =
+            toml::from_str(include_str!("../../../federation/flow.toml")).unwrap();
+        let said = |steps: Value| {
+            let mut plan = plan("192.0.2.0/25", "f");
+            plan["steps"] = steps;
+            planned(&plan, &scan.answer)
+        };
+        let step = |rate: u64| json!([{ "scanner": "a", "ports": "80", "rate": rate }]);
+        let two = said(step(25)).unwrap();
+        assert_eq!(
+            json!(two)["steps"],
+            json!([{ "scanner": "a", "ports": "80", "rate": 25.0 }])
+        );
+        let none = planned(&plan("192.0.2.0/25", "f"), &scan.answer).unwrap();
+        assert_eq!(json!(none).get("steps"), None);
+        assert!(two.is(&two) && none.is(&two));
+        // One that names steps nobody planned is another plan.
+        assert!(!said(step(26)).unwrap().is(&two) && !two.is(&none));
+        for odd in [json!("a"), json!([{ "scanner": "a" }]), Value::Null] {
+            assert!(said(odd).unwrap_err().contains("the planned steps"));
+        }
+    }
+
+    #[test]
     fn a_job_that_differs_from_its_plan_is_cancelled() {
         for (job, wanted) in [
             (
@@ -1643,11 +1749,11 @@ pub(crate) mod tests {
             events.unwrap().jobs.as_mut().unwrap().label.clear();
         };
         for (known, set) in [(&ALL[..7], (|_| ()) as fn(&mut Hub)), (&ALL[..], bare)] {
-            let answers = vec![told(plan("192.0.2.0/25", "f"))];
+            let answers = vec![told(plan("192.0.2.0/25", "f")), told(Value::Null)];
             let (out, seen, _) = scan(usual(known), answers, set);
             let why = out.unwrap_err();
             assert!(why.contains("found by its label") && why.contains("its key is weapon-"),);
-            assert_eq!(seen.len(), 4);
+            assert_eq!(seen.len(), 5);
         }
     }
 
@@ -1773,11 +1879,31 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_lost_answer_is_not_sent_again_and_names_the_run() {
-        let (out, seen, audit) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], |_| ());
-        assert!(out.unwrap_err().contains("its key is weapon-"));
-        assert_eq!(seen.len(), 4);
+    fn a_start_that_finds_no_server_is_known_not_to_be_sent() {
+        // Inside weapon, because a closed port may still take a connection while another test starts
+        // a program.
+        let started = |answers: Vec<Value>, name: &str| {
+            let (locals, seen) = inside(usual(&ALL), answers);
+            let (mut hub, audit) = hub("local:here", &["masscan_scan_start"], name);
+            hub.endpoints[0].scan = Some(tools_of_a_scanner());
+            (hub.locals, hub.pause) = (locals, Duration::ZERO);
+            let none = hub.scan_unless("m", permit(false), &|| Ok(())).unwrap_err();
+            let sent = seen
+                .lock()
+                .unwrap()
+                .join("\n")
+                .matches("masscan_scan_start")
+                .count();
+            (none, sent, std::fs::read_to_string(audit).unwrap())
+        };
+        let plan = || told(plan("192.0.2.0/25", "f"));
+        let (none, sent, audit) = started(vec![plan()], "UNSENT");
+        assert!(none.why.contains("its key is weapon-") && none.why.contains("it was not sent"));
+        assert_eq!((none.unsure, sent), (false, 0));
         assert_eq!(audit.matches("\"remote.emit\"").count(), 1);
+        // The answer names no job, so nobody knows.
+        let (none, sent, _) = started(vec![plan(), told(Value::Null)], "UNNAMED");
+        assert_eq!((none.unsure, sent), (true, 1));
     }
 
     #[test]

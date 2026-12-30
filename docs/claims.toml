@@ -6,7 +6,7 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs and door.rs, and the
-# defaults of `[script]`; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# defaults of `[script]`; `arsenal/` and `flows/` from those of their two crates; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 
 [[claim]]
@@ -32,10 +32,26 @@ cs = [
 ]
 
 [[claim]]
+file = "docs/arsenal.md"
+says = [
+  "Up to {arsenal/targets} addresses, networks and ranges can be given",
+  "Since version {arsenal/version} nmap says which they are",
+  "A job keeps {arsenal/mib} MiB of events",
+]
+
+[[claim]]
+file = "docs/flows.md"
+says = [
+  "A step takes at most {flows/hosts} hosts at once",
+  "cannot be asked** for {flows/patience} seconds ends the flow",
+]
+
+[[claim]]
 file = "docs/federation.md"
 says = [
   "at most {findings/MOST_PORTS} of each",
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
+  "more than {findings/MOST_RANGES} ranges of ports without an answer",
   "may take {findings/minutes:w} minutes",
 ]
 

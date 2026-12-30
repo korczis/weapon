@@ -58,6 +58,18 @@
     seen.observe(box);
   }
 
+  /** Tab goes round inside a part that covers the page, and never to what lies behind it. */
+  function stay(box, event) {
+    if (event.key !== 'Tab') return;
+    const all = [...box.querySelectorAll('a[href], button:enabled, input, summary, [tabindex="0"]')]
+      .filter((el) => el.checkVisibility());
+    const [end, next] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+    const at = document.activeElement; // the box itself takes the focus when its text is clicked
+    if (at !== box && at !== end && box.contains(at)) return;
+    event.preventDefault();
+    next.focus();
+  }
+
   /**
    * A graph in its figure. The figure holds a `[data-graph-tools]` for the controls and a
    * `[data-graph-frame]` around the box that is drawn in. The site adds this to an Alpine component,
@@ -68,6 +80,8 @@
     full: false,
     drawing: null,
     drawn: false,
+    /** Whether something lies over the figure and has the keys. */
+    covered: () => false,
     /** `load` brings ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */
     mount(figure, { box, data, words, load }) {
       Object.assign(this, { figure, box, data, words, load });
@@ -93,7 +107,11 @@
         clearTimeout(this.quiet);
         this.quiet = setTimeout(() => { this.hint.hidden = true; }, 1500);
       }, { passive: true });
-      addEventListener('keydown', (event) => { if (event.key === 'Escape') this.restore(); });
+      addEventListener('keydown', (event) => {
+        if (!this.full || this.covered()) return;
+        if (event.key === 'Escape') this.maximize();
+        else stay(figure, event);
+      });
       this.update();
       whenSeen(box, () => {
         this.draw();
@@ -147,13 +165,11 @@
     },
     maximize() {
       this.full = !this.full;
+      document.documentElement.classList.toggle('overflow-hidden', this.full); // the page behind it stands still
       this.update();
       this.draw();
     },
-    restore() {
-      if (this.full) this.maximize();
-    },
   });
 
-  window.weaponParts = { isDark, graph };
+  window.weaponParts = { isDark, stay, graph };
 })();

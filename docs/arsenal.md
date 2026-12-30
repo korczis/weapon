@@ -9,6 +9,9 @@ weapon arsenal run whois example.com       # a passive program
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
+An active program is also a scanner, for everything weapon does with one: see
+[nmap as a scanner](#nmap-as-a-scanner).
+
 With `--plan` the run is judged and its command line is printed. Without it the program starts, and
 every event is one JSON object on a line: `started`, `finding`, `line`, and at the end `exited` or
 `failed`. weapon does not install the programs. It looks them up on `PATH`, and one that is missing is
@@ -24,7 +27,7 @@ an error, also with `--plan`.
 | `subfinder` | passive | Subdomains that public sources know | `subfinder -silent -duc -d NAME` |
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
-| `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn -p PORTS --max-rate RATE -oX - NETWORKS` |
+| `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn --disable-arp-ping -p PORTS --max-rate RATE -oX - NETWORKS` |
 <!-- /derived -->
 
 The table is derived from `TOOLS` in
@@ -50,13 +53,23 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 ([`engagement.example.toml`](../engagement.example.toml)). No option of `arsenal` names another.
 
 - **Addresses.** An active program takes IPv4 addresses and no host name: an engagement names
-  addresses, and whoever holds a name decides where it leads. Excluded addresses are cut out of the
-  target before the program sees it.
+  addresses, and whoever holds a name decides where it leads. Up to 256 addresses, networks and ranges
+  can be given with commas between them, `192.0.2.4,192.0.2.6`. Each address is scanned once, and one
+  outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them;
+  a part of the list, as it was written, that is excluded as a whole refuses the list.
+  An active program takes no URL: only its host would be asked, whatever else stands there.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
   does not see those packets. So there are more packets on the wire than the rate says, most of all
-  towards silent ports. The rate also holds for one run: two runs at once may each use all of it.
+  towards silent ports.
+- **One run at a time.** Every run may use the whole rate, so a second active program inside the same
+  engagement is refused until the first is over and its program is dead. The turn belongs to the
+  file of the engagement, also when two configurations name it, and it stays the same when the file is
+  moved, linked or written anew in its place. Moved and written anew while a run goes on, or while the program
+  of one that lost its guards does, it is a new engagement with a turn of its own. A copy of that file, another user of
+  this machine and a scan by `weapon scan` have turns of their own, so together they can exceed the rate.
+  The locks lie in `/tmp/weapon-UID`.
 - **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
   whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
   second. A run may not outlast the engagement, and this is asked again at the start.
@@ -114,15 +127,76 @@ second and then leaves; what was not read by then is lost, and the log has the e
   the group can be killed twice. The second kill could meet a new group with the same number, but only
   one of the same user.
 
-The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
-how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
+## When a scan is whole
+
+An exit code of 0 is not enough for nmap: weapon also needs the element `finished` with `exit="success"` that
+nmap writes last. Without it, when an element could not be read, or when nmap reports fewer addresses than it was
+given, the exit code of `arsenal run` is 1 and a job has failed. What is missing would read as nothing found.
+The event `exited` and the entry `arsenal.end` in the audit log say only how the program ended; the log then
+gets a second entry, `arsenal.cut`, with what is missing.
+
+A port in the state `filtered` gave no answer. That is not the same as closed: the machine may be gone, or
+something on the way drops the packets. weapon counts those ports and tells which they are, as a finding
+`no-answer` with the ports and ranges of ports of one host, `1-21,23-60/tcp`.
+Since version 7.92 nmap says which they are when it tells many together. With an older one such a scan is not whole, and
+weapon says so with the version it needs.
+
+As root, nmap asks machines in a local network by ARP even with `-Pn` and leaves out the silent
+ones. `--disable-arp-ping` turns that off, so every address is probed on every port.
+
+Most tests start weapon with a shell script in the place of nmap. It speaks like the record of a real run,
+`crates/weapon-arsenal/tests/nmap.xml`. `just neighbours` starts the real nmap against this machine
+and refuses an output without an element or attribute that weapon reads in an ordinary scan; it names those that the record does not have.
+
+## nmap as a scanner
+
+The server `local:nmap` is a part of weapon. With the entry below, nmap is asked as masscan is: `weapon scan
+nmap`, `jobs`, `events`, `records`, `compare`, `stop` and `react`, and the same operations over HTTP, MCP and
+Rhai ([`federation.md`](federation.md)).
+
+```toml
+[[federation]]
+name = "nmap"
+url = "local:nmap"
+allow = ["nmap_scan_start", "nmap_jobs_cancel"]
+```
+
+Below it come the lines of [`federation/nmap.toml`](../federation/nmap.toml) as `[federation.scan]`.
+
+A scan is a job of its own. weapon starts itself again as its keeper, in a session of its own, and the
+keeper starts the guard. So a job goes on when the server or the terminal that asked for it ends, until
+its time is over or somebody stops it. The gate judges it four times: for the plan, for the start, in the
+keeper and in the guard. The keeper refuses when its configuration is not the one of the process that
+asked, whether a file, a variable or an option makes the difference. The guard asks the same.
+
+- **Where.** Each job is a folder in `<name of the audit log>.jobs/` beside that log, readable by you only: who asked for what,
+  every event, and the end. Nothing removes them yet.
+- **States.** `running`, `succeeded`, `failed`, `cancelled` and `lost`. A job with missing events has failed,
+  whatever nmap said: they would read as nothing found. A lost one has no keeper any more and left no end.
+  When somebody killed the guard as well, with `kill -9`, nobody holds its program to the limit any more. The
+  next run is refused while that program lives, and `weapon stop` with the lost job ends it.
+- **Stop.** `weapon stop` waits three seconds for the end and tells the state after that. The log has
+  `arsenal.stop`, and `arsenal.end` with the process group when the stop itself ended the program. A stop
+  also ends the program that a failed job left. When a group is there and its record is gone, the stop kills
+  nothing: it names the group, and you decide.
+- **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.
+- **What differs from masscan.** No `offline`, since nmap cannot scan without sending. A job tells no closed
+  ports and no banners, so `compare` groups hosts by their ports. `unanswered` in the answer of a job counts
+  the ports without an answer: nobody knows whether they are open. When such a port is open in the other
+  scan, `compare` lists it under `unanswered`, neither opened nor closed. There is no progress in percent.
+- **Rate.** A second job of nmap is refused while one runs. A job of masscan beside it is not: together they
+  can send twice the rate of the engagement.
+
+weapon computes the plan itself: nmap is not asked what it would do. What is judged is the command line that
+nmap gets.
 
 ## How it is built
 
 - `weapon-arsenal` decides. `clear` gives a `Cleared`, which cannot be built elsewhere or copied; it
   holds the `Permit` of `weapon-core`, whose decision is proven on a model in
   [`Egress.lean`](../lean/Weapon/Egress.lean). The crate starts nothing.
-- `weapon-flow` runs. `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
+- `weapon-flow` runs. `server.rs` answers as a scanner does, `keep.rs` keeps a job, `store.rs` is its folder.
+  `guard` takes a `Cleared` and nothing else, and spends it; `follow` is the process
   in front of it. The guard is started with the same arguments and judges them itself, so starting it by
   hand is no way around the engagement.
 
@@ -136,5 +210,5 @@ how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
 - **Host names in an engagement**, which web tools need.
 - **masscan** as a local program: `weapon scan` runs it through its server.
 - **amass** 5 works through a separate engine process that weapon could not stop.
-- **HTTP, MCP, Rhai and the editor.** The arsenal is on the command line only.
+- **Passive programs over HTTP, MCP and Rhai.** They are on the command line only.
 - Everything [ADR 0002](adr/0002-composable-streaming-box-engine.md) lists as planned.

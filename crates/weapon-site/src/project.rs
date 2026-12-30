@@ -1069,6 +1069,22 @@ impl Lang<'_> {
                     "kind": self.word("ui", "explore") })
             })
             .collect();
+        // The API page and what the foot of every page links to.
+        rows.push(
+            json!({ "name": self.word("api", "title"), "about": self.word("api", "description"),
+                "url": self.url("api/"), "kind": self.word("api", "one") }),
+        );
+        for column in self.words["footer"].as_array().into_iter().flatten() {
+            let links = column["links"].as_array().into_iter().flatten();
+            rows.extend(links.filter(|l| s(l, "href") != "api/").map(|l| {
+                json!({ "name": l["label"], "about": "", "url": self.href(s(l, "href")),
+                        "kind": column["title"] })
+            }));
+        }
+        let contact = &self.words["services"]["contact"];
+        rows.push(json!({ "name": contact["title"], "about": contact["text"],
+            "url": format!("{}#contact", self.url("services/")),
+            "kind": self.word("services", "one") }));
         for (group, family) in [
             ("services", &cases.services),
             ("usecases", &cases.use_cases),

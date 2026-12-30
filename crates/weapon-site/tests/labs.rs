@@ -3,6 +3,7 @@
 
 use serde_json::{json, Value};
 use std::cell::RefCell;
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use weapon_core::audit::Audit;
@@ -12,6 +13,7 @@ use weapon_core::guard::{Guard, Verdict};
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect};
 use weapon_core::{plugin, Config, Registry};
+use weapon_flow::steps::Line;
 
 const VECTORS: &str = include_str!("../../../tests/lab-vectors.json");
 
@@ -53,22 +55,30 @@ fn recipes_are_what_discovery_reads() {
 }
 
 fn scope(asked: &Value) -> &'static str {
-    let number = |key: &str, or: u64| asked[key].as_u64().unwrap_or(or);
+    let number = |key: &str, or: u64| asked.get(key).map_or(Some(or), Value::as_u64);
     let range = |key: &str| Ipv4Range::parse(asked[key].as_str().unwrap());
     let (Ok(granted), Ok(target)) = (range("granted"), range("target")) else {
         return "invalid";
     };
+    let (Some(rate_max), Some(rate), Some(time_max), Some(time)) = (
+        number("rate_max", 1000),
+        number("rate", 100),
+        number("time_max", 600),
+        number("time", 60),
+    ) else {
+        return "invalid";
+    };
     let token = ScopeToken {
         ranges: vec![granted],
-        rate_pps: number("rate_max", 1000),
-        deadline_s: number("time_max", 600),
+        rate_pps: rate_max,
+        deadline_s: time_max,
         expires_at_s: if asked["expired"] == true { 0 } else { 1 },
         nonce: "this".into(),
     };
     let request = Request {
         ranges: vec![target],
-        rate_pps: number("rate", 100),
-        deadline_s: number("time", 60),
+        rate_pps: rate,
+        deadline_s: time,
         nonce: if asked["other"] == true {
             "other"
         } else {
@@ -91,6 +101,64 @@ fn scope(asked: &Value) -> &'static str {
 fn a_scope_is_judged_as_the_egress_gate_judges_it() {
     for (asked, wanted) in cases("scope") {
         assert_eq!(scope(&asked), wanted, "{asked}");
+    }
+}
+
+/// What becomes of each line of a history: a host that waits, is known or was not asked for, or the
+/// hosts of a job.
+fn flow(asked: &Value) -> Vec<String> {
+    let text = |key: &str| asked[key].as_str().unwrap().trim();
+    let part = |key: &str| match text(key) {
+        "" => Ok(Vec::new()),
+        range => Ipv4Range::parse(range).map(|r| vec![r]),
+    };
+    let (Ok(targets), Ok(excluded)) = (part("targets"), part("excluded")) else {
+        return Vec::new();
+    };
+    let host = |line: &str| {
+        let range = Ipv4Range::parse(line).ok()?;
+        (!line.contains(['/', '-'])).then_some(range.start.into())
+    };
+    let fresh = || Line::new(targets.clone(), excluded.clone());
+    let mut line = fresh();
+    let told = |line: &mut Line, one: &str| {
+        if one == "idle" {
+            let job = line.next(asked["most"].as_u64().unwrap() as usize);
+            let named = |r: &Ipv4Range| match (Ipv4Addr::from(r.start), Ipv4Addr::from(r.end)) {
+                (first, last) if first == last => first.to_string(),
+                (first, last) => format!("{first}-{last}"),
+            };
+            let job: Vec<String> = job.iter().map(named).collect();
+            return if job.is_empty() {
+                "nothing".into()
+            } else {
+                job.join(", ")
+            };
+        }
+        match host(one) {
+            None => "invalid",
+            Some(host) if line.found(host) => "waits",
+            Some(host) if fresh().found(host) => "known",
+            Some(_) => "outside",
+        }
+        .into()
+    };
+    let lines = text("found").lines().map(str::trim);
+    let mut all: Vec<String> = lines
+        .filter(|l| !l.is_empty())
+        .map(|l| told(&mut line, l))
+        .collect();
+    // A host that nobody permitted ends the flow, so nothing after it counts.
+    if let Some(end) = all.iter().position(|one| one == "outside") {
+        all[end + 1..].fill("ended".into());
+    }
+    all
+}
+
+#[test]
+fn a_history_of_findings_is_handed_on_as_a_flow_does() {
+    for (asked, wanted) in cases("flow") {
+        assert_eq!(json!(flow(&asked)), wanted, "{asked}");
     }
 }
 

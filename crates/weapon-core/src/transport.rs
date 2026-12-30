@@ -18,7 +18,7 @@ const MAX_REPLY: u64 = 16 * 1024 * 1024;
 /// pages count as one. Each has the `timeout_seconds` of its entry.
 pub const MEETING: u64 = 3;
 /// How the `url` of a server inside weapon begins; its name follows.
-const LOCAL: &str = "local:";
+pub const LOCAL: &str = "local:";
 
 /// The way to one MCP server. Its errors need not name the server.
 pub trait Transport: Send {
@@ -29,6 +29,12 @@ pub trait Transport: Send {
     /// The server answered `initialize` with this.
     fn greeted(&mut self, _hello: &Value) -> Result<(), String> {
         Ok(())
+    }
+
+    /// Whether the last question may have reached the server. Only a connection that was never made is
+    /// a no.
+    fn sent(&self) -> bool {
+        true
     }
 
     /// Whether the server has to be met, and its tools judged, anew before the next question.
@@ -91,6 +97,8 @@ struct Http {
     next_id: u64,
     /// Set when the server could not be reached or refused the connection's session.
     lost: bool,
+    /// Cleared when no connection was made for the last question.
+    sent: bool,
 }
 
 impl Http {
@@ -115,6 +123,7 @@ impl Http {
             version: PROTOCOL_VERSION.into(),
             next_id: 0,
             lost: false,
+            sent: true,
         })
     }
 
@@ -146,6 +155,8 @@ impl Http {
         }
         let sent = request.send_json(body);
         self.lost = sent.is_err();
+        let none = [ureq::ErrorKind::ConnectionFailed, ureq::ErrorKind::Dns];
+        self.sent = !sent.as_ref().is_err_and(|e| none.contains(&e.kind()));
         let response = sent.map_err(|e| e.to_string())?;
         if let Some(session) = response.header("Mcp-Session-Id") {
             self.session = Some(session.into());
@@ -179,6 +190,10 @@ impl Transport for Http {
 
     fn lost(&self) -> bool {
         self.lost
+    }
+
+    fn sent(&self) -> bool {
+        self.sent
     }
 }
 
@@ -227,6 +242,20 @@ mod tests {
         assert_eq!(why, "its list of tools took longer than 5s");
         assert_eq!(way.left("tools/call"), Ok(way.patience));
         assert!(way.left("tools/list").is_ok());
+    }
+
+    /// Nothing listens on the first port of this machine, so no connection is ever made there.
+    #[test]
+    fn a_question_without_a_connection_is_known_not_to_be_sent() {
+        let mut way = Http::new(&RemoteMcp {
+            url: "http://127.0.0.1:1/mcp".into(),
+            timeout_seconds: 10,
+            ..RemoteMcp::default()
+        })
+        .unwrap();
+        assert!(way.sent() && !way.lost());
+        assert!(way.request("tools/call", json!({})).is_err());
+        assert!(!way.sent() && way.lost());
     }
 
     #[test]

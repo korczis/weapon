@@ -127,15 +127,53 @@
     return first === null || last === null || last < first ? null : [first, last];
   }
 
+  // A rate, a time and a count are whole and never below zero: u64 in Rust.
+  const whole = (value) => Number.isSafeInteger(value) && value >= 0;
+
   // egress.rs, authorize: the first condition that fails, in its order.
   function scope(asked) {
     const [granted, target] = [range(asked.granted), range(asked.target)];
     if (!granted || !target) return 'invalid';
+    if (![asked.rate_max, asked.rate, asked.time_max, asked.time].every(whole)) return 'invalid';
     if (asked.expired) return 'is_expired';
     if (asked.other) return 'nonce_mismatch';
     if (asked.rate > asked.rate_max) return 'rate_exceeded';
     if (asked.time > asked.time_max) return 'deadline_exceeded';
     return granted[0] <= target[0] && target[1] <= granted[1] ? 'permit' : 'out_of_scope';
+  }
+
+  // steps.rs, Line: what becomes of each host the first scanner names, and the jobs of the second.
+  // flow.rs, asked_for: a host that nobody permitted ends the flow, and nothing after it counts.
+  const dotted = (at) => [24, 16, 8, 0].map((bits) => (at / 2 ** bits) & 255).join('.');
+  function flow({ targets, excluded, most, found }) {
+    const [asked, hole] = [range(targets), range(excluded)];
+    if (!asked || (excluded.trim() && !hole)) return [];
+    const inside = (of, at) => of && of[0] <= at && at <= of[1];
+    const known = new Set();
+    let waiting = [];
+    let over = false;
+    return found.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+      if (over) return { text: line, verdict: 'ended' };
+      if (line === 'idle') {
+        const job = waiting.slice(0, Math.max(most, 0)).sort((a, b) => a - b);
+        waiting = waiting.slice(job.length);
+        const parts = [];
+        for (const at of job) {
+          if (parts.at(-1)?.[1] === at - 1) parts.at(-1)[1] = at;
+          else parts.push([at, at]);
+        }
+        const text = parts.map(([low, high]) => (low === high ? dotted(low) : dotted(low) + '-' + dotted(high))).join(', ');
+        return job.length ? { text, verdict: 'job' } : { text: line, verdict: 'nothing' };
+      }
+      const at = address(line);
+      if (at === null) return { text: line, verdict: 'invalid' };
+      over = !inside(asked, at) || inside(hole, at);
+      if (over) return { text: line, verdict: 'outside' };
+      if (known.has(at)) return { text: line, verdict: 'known' };
+      known.add(at);
+      waiting.push(at);
+      return { text: line, verdict: 'waits' };
+    });
   }
 
   // guard.rs, Guard::admit without keys: which of `count` events run.
@@ -199,7 +237,10 @@
     }
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, guard, reactions, audit, detect, odds, doors, plugin };
+  window.weaponLabs = { recipes, permission, rpc, scope, flow, guard, reactions, audit, detect, odds, doors, plugin };
+
+  /** What an address says of a number: null when it is none, as an emptied field gives. */
+  const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
 
   const number = (value) => value.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 });
 
@@ -213,11 +254,11 @@
         const said = state.get(name);
         if (said === null) this[name] = first;
         else if (typeof first === 'boolean') this[name] = said === 'true';
-        else this[name] = typeof first === 'number' ? Number(said) || 0 : said;
+        else this[name] = typeof first === 'number' ? read(said) : said;
         this.$watch(name, (value) => {
           const next = new URLSearchParams(location.search);
           if (value === first) next.delete(name);
-          else next.set(name, value);
+          else next.set(name, value ?? '');
           history.replaceState(null, '', location.pathname + (next.size ? '?' + next : '') + location.hash);
         });
       }
@@ -252,12 +293,16 @@
       granted: '192.0.2.0/24', target: '192.0.2.128/25', rate_max: 1000, rate: 100, time_max: 600, time: 60,
       ports: 100, expired: false, other: false,
     }, {
-      get answer() { return scope(this); },
+      get answer() { return whole(this.ports) ? scope(this) : 'invalid'; },
       get addresses() {
         const target = range(this.target);
         return target ? target[1] - target[0] + 1 : 0;
       },
       get seconds() { return this.rate ? this.addresses * this.ports / this.rate : Infinity; },
+    }),
+    flowLab: lab({ targets: '192.0.2.0/27', excluded: '192.0.2.20', most: 256, found: '' }, {
+      preset: (found) => ({ found }),
+      get told() { return flow(this); },
     }),
     reactionsLab: lab({ pattern: 'masscan.record', once: 'ip, port', limit: 5, events: '' }, {
       preset: (events) => ({ events }),

@@ -8,7 +8,22 @@ use crate::suites::{said, State, Test};
 
 /// The parts of the browser suite, those of the console among them.
 const SITE: &str = "tests/site-suite.mjs";
-const CONSOLE: &str = "tests/console-suite.mjs";
+/// The lists that the suite takes from other scripts: how it names one, where it is, how it begins there,
+/// and what the suite puts before the name of each part.
+const LISTS: [[&str; 4]; 2] = [
+    [
+        "...consoles",
+        "tests/console-suite.mjs",
+        "export const consoles = [",
+        "console-",
+    ],
+    [
+        "...readers",
+        "tests/reader-suite.mjs",
+        "export const readers = [",
+        "",
+    ],
+];
 const NEIGHBOURS: &str = "scripts/neighbours.sh";
 pub(crate) const DEMO: &str = "demo/tests/e2e.test.sh";
 
@@ -94,13 +109,12 @@ fn parts(files: &Files) -> Result<Vec<Test>, String> {
     let mut out = Vec::new();
     for start in ["const ONCE = [", "const EACH = ["] {
         for name in list(site, SITE, start)? {
-            if name != "...consoles" {
+            let Some([_, file, start, before]) = LISTS.iter().find(|of| of[0] == name) else {
                 out.push(part(files, SITE, "", name)?);
                 continue;
-            }
-            let console = text_of(files, CONSOLE).unwrap_or_default();
-            for name in list(console, CONSOLE, "export const consoles = [")? {
-                out.push(part(files, CONSOLE, "console-", name)?);
+            };
+            for name in list(text_of(files, file).unwrap_or_default(), file, start)? {
+                out.push(part(files, file, before, name)?);
             }
         }
     }
