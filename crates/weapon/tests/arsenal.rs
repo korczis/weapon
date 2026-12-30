@@ -837,6 +837,56 @@ fn a_program_that_lost_both_its_guards_holds_the_next_run_back_until_it_is_stopp
 }
 
 #[test]
+fn a_stop_ends_what_a_failed_job_left() {
+    let desk = Desk::new("failedleft", LONG);
+    desk.federate();
+    let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+    let pid = desk.number("pid");
+    orphan(&pid);
+    let job = desk.store().job(&id).unwrap();
+    assert_eq!(over(&job), State::Lost);
+    job.finish(&json!({ "event": "failed", "why": "its start cannot be read" }))
+        .unwrap();
+    let stopped = desk.ask(&["stop", "nmap", &id]).unwrap();
+    assert_eq!(stopped["state"], "failed");
+    dies(&pid);
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    assert!(log.contains(&format!("\"group\":{pid}")), "{log}");
+}
+
+#[test]
+fn a_group_whose_record_is_gone_is_named_and_not_killed() {
+    let desk = Desk::new("norecord", "exit 3");
+    let first = desk.job(30).unwrap();
+    over(&first);
+    let mut sleep = Command::new("/bin/sleep");
+    let mut other = sleep.arg("60").process_group(0).spawn().unwrap();
+    let mut kept = desk.store().create(&first.request().unwrap()).unwrap();
+    let began = json!({ "event": "began", "pid": other.id() });
+    writeln!(kept.events, "{began}").unwrap();
+    let job = kept.job.clone();
+    drop(kept);
+    until("the loss", || job.state() == Ok(State::Lost));
+    let mut server = desk.server();
+    let ask = json!({ "job": job.id });
+    let why = call(&mut server, "jobs_cancel", ask.clone()).unwrap_err();
+    assert!(why.contains(&format!("kill -9 -{}", other.id())), "{why}");
+    assert_eq!(other.try_wait().unwrap(), None);
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert_eq!(
+        call(&mut server, "jobs_cancel", ask).unwrap()["state"],
+        "cancelled"
+    );
+    // This stop ended nothing, and the log does not say that it did.
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    let ends = log
+        .lines()
+        .filter(|l| l.contains("arsenal.end") && l.contains(&job.id));
+    assert_eq!(ends.count(), 0, "{log}");
+}
+
+#[test]
 fn a_stop_waits_for_no_log() {
     let desk = Desk::new("nolog", LONG);
     desk.federate();

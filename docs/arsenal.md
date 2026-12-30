@@ -64,8 +64,8 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 - **One run at a time.** Every run may use the whole rate, so a second active program inside the same
   engagement is refused until the first is over and its program is dead. The turn belongs to the
   file of the engagement, also when two configurations name it, and it stays the same when the file is
-  moved, linked or written anew in its place. Moved and written anew, both during one run, it is a new
-  engagement with a turn of its own. A copy of that file, another user of
+  moved, linked or written anew in its place. Moved and written anew while a run goes on, or while the program
+  of one that lost its guards does, it is a new engagement with a turn of its own. A copy of that file, another user of
   this machine and a scan by `weapon scan` have turns of their own, so together they can exceed the rate.
   The locks lie in `/tmp/weapon-UID`.
 - **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
@@ -174,7 +174,9 @@ asked, whether a file, a variable or an option makes the difference. The guard a
   When somebody killed the guard as well, with `kill -9`, nobody holds its program to the limit any more. The
   next run is refused while that program lives, and `weapon stop` with the lost job ends it.
 - **Stop.** `weapon stop` waits three seconds for the end and tells the state after that. The log has
-  `arsenal.stop`, and `arsenal.end` with the process group when the stop itself ended a lost program.
+  `arsenal.stop`, and `arsenal.end` with the process group when the stop itself ended the program. A stop
+  also ends the program that a failed job left. When a group is there and its record is gone, the stop kills
+  nothing: it names the group, and you decide.
 - **Size.** A job keeps 64 MiB of events. One that has more is stopped and has failed.
 - **What differs from masscan.** No `offline`, since nmap cannot scan without sending. A job tells no closed
   ports and no banners, so `compare` groups hosts by their ports. `unanswered` in its answer counts the

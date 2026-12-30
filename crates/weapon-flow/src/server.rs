@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use rustix::process::{test_kill_process_group, Pid};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -591,25 +592,36 @@ impl Server {
         while job.state()? == State::Running && Instant::now() < until {
             std::thread::sleep(LOOK);
         }
-        // Its keeper was killed. When its guard was killed too, nobody but this ends the program.
-        while job.state()? == State::Lost {
+        // Its keeper was killed. When its guard was killed too, nobody but this ends the program. A job
+        // that failed can have left one as well, and a flow its scans.
+        loop {
+            let state = job.state()?;
+            if matches!(state, State::Running | State::Succeeded) {
+                break;
+            }
             match self.end_left(&job) {
                 Ok(ran) => {
-                    let also = if ran { "" } else { ", and so was its program" };
+                    let also = match self.what {
+                        _ if ran => "",
+                        What::Flow { .. } => ", and none of its scans ran",
+                        What::Program(_) => ", and so was its program",
+                    };
                     let end = json!({ "event": "failed",
                         "why": format!("stopped; the processes that kept it were gone{also}") });
-                    let detail = json!({ "job": id, "group": group(&job), "end": end });
-                    audit.record(self.what.log(), &self.caller, detail);
-                    job.finish(&end)?;
+                    // What ended before was told by whoever ended it.
+                    if ran {
+                        let detail = json!({ "job": id, "group": group(&job), "end": end });
+                        audit.record(self.what.log(), &self.caller, detail);
+                    }
+                    if state == State::Lost {
+                        job.finish(&end)?;
+                    }
+                    break;
                 }
                 // The guard may be at work on it.
                 Err(why) if Instant::now() >= until => return Err(why),
                 Err(_) => std::thread::sleep(LOOK),
             }
-        }
-        // A flow can end and not know whether a job of it did.
-        if matches!(self.what, What::Flow { .. }) && job.state()? != State::Running {
-            self.end_left(&job)?;
         }
         self.told(&job)
     }
@@ -618,8 +630,20 @@ impl Server {
         if let What::Flow { .. } = &self.what {
             return flow::end_left(&self.cfg, &self.caller, job);
         }
+        let group = group(job);
+        let lives = || group.filter(|group| lives(*group));
+        if lives().is_none() && job.end()?.is_some() {
+            return Ok(false);
+        }
         let engagement = job.request()?.engagement;
-        engagement.map_or(Ok(false), |file| end_left(&file, group(job)))
+        let ended = engagement.map_or(Ok(false), |file| end_left(&file, group))?;
+        // Its record can be gone while it runs, and a number can belong to somebody else by now.
+        match lives().filter(|_| !ended) {
+            Some(group) => Err(format!(
+                "the process group {group}, which the job started, is there, and nothing tells whether it is still its program; look with `ps -g {group}`, and end it with `kill -9 -{group}`"
+            )),
+            None => Ok(ended),
+        }
     }
 }
 
@@ -627,6 +651,12 @@ impl Server {
 fn group(job: &Job) -> Option<i64> {
     let began = job.page(0, 1).ok()?.events;
     began.first()?["pid"].as_i64()
+}
+
+/// Whether a process group of this user is there.
+fn lives(group: i64) -> bool {
+    let group = i32::try_from(group).ok().and_then(Pid::from_raw);
+    group.is_some_and(|group| test_kill_process_group(group).is_ok())
 }
 
 impl Transport for Server {

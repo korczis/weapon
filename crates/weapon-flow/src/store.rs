@@ -13,6 +13,7 @@ use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -258,8 +259,10 @@ impl Job {
 
     /// Write the last event. It appears whole or not at all.
     pub fn finish(&self, end: &Value) -> Result<(), String> {
-        // Of its own: two processes can write an end at once, and one that was killed left a part.
-        let unnamed = self.folder.join(format!(".end-{}", std::process::id()));
+        // Of its own: two can write an end at once, and one that was killed left a part.
+        static ENDS: AtomicU64 = AtomicU64::new(0);
+        let (process, n) = (std::process::id(), ENDS.fetch_add(1, Ordering::Relaxed));
+        let unnamed = self.folder.join(format!(".end-{process}-{n}"));
         let written = private(&unnamed).and_then(|mut file| {
             file.write_all(end.to_string().as_bytes())?;
             // Or the name could be there after a crash and the text not.
