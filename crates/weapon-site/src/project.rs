@@ -669,7 +669,7 @@ impl Lang<'_> {
                 "suite.html",
                 &format!("tests/{id}/"),
                 &format!("{}: {}", self.word("tests", "one"), s(suite, "label")),
-                s(suite, "about"),
+                &summary(s(suite, "about")),
                 std::slice::from_ref(&list),
                 json!({ "suite": suite, "results": results(id, &tests), "states": states(&tests.iter().collect::<Vec<_>>()) }),
                 json!([]),

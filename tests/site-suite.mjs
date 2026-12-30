@@ -1463,6 +1463,11 @@ const LABS = {
     // An excluded machine ends the flow earlier, before the second job.
     await page.locator('#lab-excluded').fill('192.0.2.12');
     await count(page.locator('[data-verdict=job]'), 1);
+    // So does what is no IPv4 address.
+    await page.locator('#lab-found').fill('192.0.2.10\nnas\nidle');
+    await count(page.locator('[data-verdict=invalid]'), 1);
+    await count(page.locator('[data-verdict=ended]'), 1);
+    await count(page.locator('[data-verdict=job]'), 0);
     await page.locator('#lab-targets').fill('nonsense');
     await count(page.locator('[data-verdict]'), 0);
   },

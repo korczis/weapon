@@ -152,7 +152,8 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - A surface for joining a radio observation with a network one. The function exists in
   [`correlation.rs`](../crates/weapon-core/src/correlation.rs), with low confidence by design; nothing
   calls it.
-- Typed boxes joined by wires in a visual editor, and the arsenal on HTTP, MCP and Rhai.
+- Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
+  and Rhai.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).

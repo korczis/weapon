@@ -166,7 +166,7 @@ The permit speaks about what was asked. [fig:protocol] adds what was understood.
 
 A start whose answer is lost is not repeated. weapon looks for the job in the scanner's list by the label it gave it, three times at most, and compares it with the plan as in step 5. If no job is found, the error says that the scan may still start and names the label.
 
-The path is closed from the side as well. Under the [Model Context Protocol](topic:mcp-federation) a tool can declare whether it only reads and whether it reaches beyond its server; the specification lets a client assume the worst of a tool that declares nothing [@mcp-tools]. weapon refuses every tool that may reach the network on its ordinary call path, including those that stay silent, and tells the caller to use the scan path.
+The path is closed from the side as well. Under the [Model Context Protocol](topic:mcp-federation) a tool can declare whether it only reads and whether it reaches beyond its server; the specification lets a client assume the worst of a tool that declares nothing [@mcp-tools]. On its ordinary call path weapon refuses every tool whose server says neither that it only reads nor that it stays inside, unless the operator's configuration speaks for a silent one, and tells the caller to use the scan path.
 '''
 cs = '''
 Povolení mluví o tom, co se žádalo. [fig:protocol] doplňuje, co bylo pochopeno.
@@ -179,7 +179,7 @@ Povolení mluví o tom, co se žádalo. [fig:protocol] doplňuje, co bylo pochop
 
 Spuštění, na něž se ztratila odpověď, se neopakuje. weapon úlohu hledá v seznamu skeneru podle označení, které jí dal, nejvýš třikrát, a porovná ji s plánem jako v kroku 5. Když ji nenajde, chyba řekne, že sken ještě může začít, a označení uvede.
 
-Cesta je uzavřená i ze strany. V [Model Context Protocolu](topic:mcp-federation) může nástroj ohlásit, zda jen čte a zda sahá mimo svůj server; o nástroji, který neohlásí nic, smí klient podle specifikace předpokládat to nejhorší [@mcp-tools]. Na běžné cestě volání weapon odmítne každý nástroj, který může sáhnout do sítě, včetně těch, které mlčí, a odkáže volajícího na cestu pro skeny.
+Cesta je uzavřená i ze strany. V [Model Context Protocolu](topic:mcp-federation) může nástroj ohlásit, zda jen čte a zda sahá mimo svůj server; o nástroji, který neohlásí nic, smí klient podle specifikace předpokládat to nejhorší [@mcp-tools]. Na běžné cestě volání weapon odmítne každý nástroj, o kterém jeho server neřekne ani to, že jen čte, ani to, že nesahá ven, a odkáže volajícího na cestu pro skeny. Za nástroj, o kterém server mlčí, může promluvit konfigurace provozovatele.
 '''
 [sections.figure]
 caption = { en = "Path of one scan from the signed letter to the running job", cs = "Cesta jednoho skenu od podepsaného dopisu k běžící úloze" }

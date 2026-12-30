@@ -310,7 +310,7 @@ en = '''
 | Permitted scan about to start | arguments, plan, reference of the letter | the scan does not start |
 | Job cancelled because it differs | job, reason, result | a warning only |
 | Answer to the start lost, the job found by its label | jobs, reason | a warning only |
-| Answer to the start lost, no job found | key, reason, what is not known | a warning only |
+| Answer to the start lost, no job found | key, reason, what the search showed | a warning only |
 | Request refused by the engagement | request, reason | the request stays refused, with a warning |
 | Plan refused after comparison | the planning call, then the refusal with its reason | the scan stays refused, with a warning |
 | Scanning tool called directly | tool, reason of the refusal | the call stays refused, with a warning |
@@ -322,7 +322,7 @@ cs = '''
 | Povolený sken těsně před spuštěním | argumenty, plán, odkaz na dopis | sken se nespustí |
 | Úloha zrušená kvůli odchylce | úloha, důvod, výsledek | jen varování |
 | Odpověď na spuštění se ztratila, úloha se našla podle štítku | úlohy, důvod | jen varování |
-| Odpověď na spuštění se ztratila, úloha se nenašla | klíč, důvod, co se neví | jen varování |
+| Odpověď na spuštění se ztratila, úloha se nenašla | klíč, důvod, co ukázalo hledání | jen varování |
 | Žádost odmítnutá zakázkou | žádost, důvod | žádost zůstane odmítnutá, s varováním |
 | Plán odmítnutý po porovnání | dotaz na plán a po něm odmítnutí s důvodem | sken zůstane odmítnutý, s varováním |
 | Přímé volání skenovacího nástroje | nástroj, důvod odmítnutí | volání zůstane odmítnuté, s varováním |

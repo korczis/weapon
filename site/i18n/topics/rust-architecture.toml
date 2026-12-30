@@ -27,7 +27,7 @@ Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jede
 
 - `weapon-core` obsahuje zjišťování, [registr](topic:capability-contract), brány, auditní log, skriptování a klienta federace;
 - `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
-- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a vede [flow](topic:scan-flows);
+- `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a [vede flow](topic:scan-flows);
 - `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
 
 Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.

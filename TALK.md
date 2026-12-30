@@ -81,7 +81,7 @@ hands it over through one call.
                         ▼
                   Rhai pipelines           ── compose capabilities
                         ▼
-                   audit log (JSONL)        ── every invoke, exec, call, arsenal run, refusal
+                   audit log (JSONL)        ── every invoke, exec, call, arsenal run, flow, refusal
                         ╎
                         ╌╌▶ federated MCP (masscan, waveglass, majordomus)
                         ╌╌▶ libraries, WebAssembly (algoglyph, waveglass's survey)

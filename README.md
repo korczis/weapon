@@ -66,7 +66,8 @@ For your **own** systems, or ones you are contracted to test.
   --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
   permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
   top of it. A second process of weapon kills nmap when its time is over or when weapon ends. As
-  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface. Programs
+  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface, and goes on
+  when the weapon that asked for it ends, until its time is over or it is stopped. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
   engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
@@ -76,7 +77,7 @@ For your **own** systems, or ones you are contracted to test.
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
 - **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
-  waveglass, majordomus, algoglyph and nmap. Nothing leaves the machine.
+  waveglass, majordomus, algoglyph and nmap. No packet of a scan leaves the machine.
 - **Cross-layer correlation, with a capped score (ADR 0001 §3).** The core library has a function,
   which no command or server calls yet, that can join a physical (RF)
   [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +

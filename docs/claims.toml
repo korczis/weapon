@@ -46,9 +46,14 @@ says = [
 [[claim]]
 file = "docs/flows.md"
 says = [
-  "A step takes at most {flows/hosts} hosts at once",
+  "A step after the first takes at most {flows/hosts} hosts at once",
   "cannot be asked** for {flows/patience} seconds ends the flow",
 ]
+
+[[claim]]
+file = "site/i18n/topics/scan-flows.toml"
+en = ["at most {flows/hosts} at once and no more than the rate allows"]
+cs = ["najednou nejvýš {flows/hosts} a ne víc, než kolik jich"]
 
 [[claim]]
 file = "docs/federation.md"
@@ -265,7 +270,7 @@ Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
 Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
 Findings = { en = "difference of two scans", cs = "rozdíl dvou skenů" }
-Flow = { en = "hosts a flow hands on", cs = "předávané flow" }
+Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }

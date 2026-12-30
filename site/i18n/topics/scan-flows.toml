@@ -38,7 +38,7 @@ steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
 # Below come the lines of federation/flow.toml as [federation.scan].
 ```
 
-Both scanners need an entry of their own whose `allow` names start and cancel. Orchestration must be on, and for nmap elevated mode as well.
+Both scanners need an entry of their own whose `allow` names start and cancel. Orchestration and introspection must be on, as they are by default, and for nmap elevated mode as well.
 
 To weapon a flow is a scanner like any other. It takes the same commands, and the same [operations over HTTP](topic:http-openapi), [MCP](topic:mcp-server) and [Rhai](topic:rhai-pipelines). With `--plan` it [names its steps](test:weapon/flow::a_plan_over_http_names_the_steps) and [starts nothing](test:weapon/flow::a_plan_tells_the_steps_and_starts_nothing):
 
@@ -61,7 +61,7 @@ steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
 # Below come the lines of federation/flow.toml as [federation.scan].
 ```
 
-Oba skenery potřebují vlastní záznam, jehož `allow` povolí spuštění i zrušení. Zapnuté musí být řízení schopností a kvůli nmapu také režim `elevated`.
+Oba skenery potřebují vlastní záznam, jehož `allow` povolí spuštění i zrušení. Zapnuté musí být řízení schopností i introspekce, což je výchozí stav, a kvůli nmapu také režim `elevated`.
 
 Pro weapon je flow skener jako každý jiný. Přijímá stejné příkazy a stejné [operace přes HTTP](topic:http-openapi), [MCP](topic:mcp-server) a [Rhai](topic:rhai-pipelines). S `--plan` [vyjmenuje kroky](test:weapon/flow::a_plan_over_http_names_the_steps) a [nic nespustí](test:weapon/flow::a_plan_tells_the_steps_and_starts_nothing):
 
@@ -76,12 +76,12 @@ id = "stream"
 title = { en = "The second step does not wait for the first", cs = "Druhý krok nečeká na první" }
 [sections.text]
 en = '''
-There is no timer. Whenever nmap is idle, it gets machines that wait, as many as the rate allows in the time that is left, and [a machine is looked at while the first scan still runs](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). In the lab above, a line `idle` is such a moment. While nmap works, the next machines collect, so that they go out as one job.
+There is no timer. Whenever nmap is idle, it gets machines that wait, at most 256 at once and no more than the rate allows in the time that is left, and [a machine is looked at while the first scan still runs](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). In the lab above, a line `idle` is such a moment. While nmap works, the next machines collect, so that they go out as one job.
 
 Finding services by scanning is a technique that attackers use as well [@t1046]. The order of the two tools is an old one: a fast scan for the wide range [@masscan] and a thorough one for what it found.
 '''
 cs = '''
-Žádný časovač tu není. Kdykoli nmap nic nedělá, dostane čekající stroje, nejvýš tolik, kolik jich při dané rychlosti stihne ve zbývajícím čase, a [na stroj se podívá ještě za běhu prvního skenu](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). V laboratoři nahoře je takovou chvílí řádek `idle`. Dokud nmap pracuje, další stroje se hromadí a odejdou jako jedna úloha.
+Žádný časovač tu není. Kdykoli nmap nic nedělá, dostane čekající stroje, najednou nejvýš 256 a ne víc, než kolik jich při dané rychlosti stihne ve zbývajícím čase, a [na stroj se podívá ještě za běhu prvního skenu](test:weapon/flow::a_host_is_looked_at_while_the_first_scanner_still_runs). V laboratoři nahoře je takovou chvílí řádek `idle`. Dokud nmap pracuje, další stroje se hromadí a odejdou jako jedna úloha.
 
 Hledání služeb skenováním používají i útočníci [@t1046]. Pořadí obou nástrojů je staré: rychlý sken na široký rozsah [@masscan] a důkladný na to, co našel.
 '''
@@ -109,13 +109,13 @@ title = { en = "When something breaks", cs = "Když se něco pokazí" }
 [sections.text]
 en = '''
 - **A stop** [ends every scanner and starts no other](test:weapon/flow::a_stop_ends_every_scanner_and_starts_no_other). One that does not answer [does not hold up the others](test:weapon/flow::a_scanner_that_does_not_answer_holds_up_neither_the_stop_nor_the_others).
-- **weapon is killed.** A second process, the guard, [ends the open scans by itself](test:weapon/flow::a_flow_whose_process_is_killed_ends_its_scans_itself). When both are killed, a scan may go on until you run `weapon stop`.
+- **weapon is killed.** A second process, the guard, [ends the open scans by itself](test:weapon/flow::a_flow_whose_process_is_killed_ends_its_scans_itself). When both are killed, a scan may go on until its time is over or you run `weapon stop`.
 - **A start gets no answer.** The scan may have begun. [No other flow starts](test:weapon/flow::a_start_without_an_answer_holds_the_next_flow_back_until_its_job_is_ended) until that is settled.
 - **Not everything was looked at.** The flow [says how many machines were left over](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps) and does not call itself a success.
 '''
 cs = '''
 - **Zastavení** [ukončí všechny skenery a žádný další nespustí](test:weapon/flow::a_stop_ends_every_scanner_and_starts_no_other). Ten, který neodpovídá, [nezdrží ostatní](test:weapon/flow::a_scanner_that_does_not_answer_holds_up_neither_the_stop_nor_the_others).
-- **weapon někdo násilně ukončí.** Druhý proces, hlídač, [ukončí rozběhnuté skeny sám](test:weapon/flow::a_flow_whose_process_is_killed_ends_its_scans_itself). Když někdo ukončí oba, sken může běžet dál, dokud nespustíte `weapon stop`.
+- **weapon někdo násilně ukončí.** Druhý proces, hlídač, [ukončí rozběhnuté skeny sám](test:weapon/flow::a_flow_whose_process_is_killed_ends_its_scans_itself). Když někdo ukončí oba, sken může běžet dál, dokud nevyprší jeho čas nebo nespustíte `weapon stop`.
 - **Na spuštění nepřijde odpověď.** Sken už mohl začít. Dokud se to nevyjasní, [žádný další flow nezačne](test:weapon/flow::a_start_without_an_answer_holds_the_next_flow_back_until_its_job_is_ended).
 - **Na některé stroje nedošlo.** Flow [řekne, kolik jich zbylo](test:weapon/flow::the_time_of_a_flow_is_that_of_all_its_steps), a za úspěch se neoznačí.
 '''
@@ -133,7 +133,7 @@ en = '''
 '''
 cs = '''
 - masscan hledá otevřené porty, ne stroje. Stroj, který nemá otevřený žádný z požadovaných portů, se nenajde a nmap ho neuvidí.
-- Kvůli [portu bez odpovědi](test:weapon/flow::ports_without_an_answer_are_counted_in_every_step) se stroj nepovažuje za nalezený. Může ho blokovat filtr, nebo se odpověď ztratila. nmap takové porty hlásí a flow je počítá; masscan je nehlásí, takže u jeho kroku žádné číslo není.
+- [Port bez odpovědi](test:weapon/flow::ports_without_an_answer_are_counted_in_every_step) ještě neznamená, že se stroj našel. Port může blokovat filtr, nebo se odpověď ztratila. nmap takové porty hlásí a flow je počítá; masscan je nehlásí, takže u jeho kroku žádné číslo není.
 - Na některé stroje se nmap dostat nemusí. Kolik jich stihne, určuje rychlost a čas, a zbytek flow ohlásí jako nezpracovaný.
 - Flow je řada: bez podmínek, bez větví a bez dalšího flow uvnitř.
 - Nejde zkusit nanečisto. nmap neumí skenovat bez odesílání, takže se `offline` odmítne a bez spuštění skenu funguje jen `--plan`.

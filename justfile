@@ -83,7 +83,7 @@ site-audit:
 done commit="HEAD":
     node scripts/gates/done.mjs {{commit}}
 
-# weapon against the real masscan and the real waveglass. Nothing is transmitted.
+# weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. No scan leaves the machine.
 neighbours:
     bash scripts/neighbours.sh
 
