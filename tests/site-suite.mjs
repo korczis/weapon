@@ -214,6 +214,15 @@ async function landing(browser, l, env) {
   await says('200');
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
+  // The same cases the server answers, tests/lab-vectors.json.
+  const doors = await page.locator('#gate [x-data=gate]').evaluate((el, cases) => {
+    const gate = window.Alpine.$data(el);
+    return cases.map(({ in: { on, set, sent } }) => {
+      Object.assign(gate, { on, token: set ? 't' : '', sent: sent ? 't' : '' });
+      return gate.answer === 'ok';
+    });
+  }, VECTORS.doors);
+  assert.deepEqual(doors, VECTORS.doors.map((one) => one.out.exec), 'the gate and the server differ');
   await register(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
