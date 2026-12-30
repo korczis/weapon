@@ -27,13 +27,13 @@ const FINDING: &[u8] = b"{\"event\":\"finding\"";
 
 /// The events of a job, up to a size. Nothing is written after the first failure, so that no event
 /// follows a part of another on the same line.
-struct Events<W> {
-    to: W,
+struct Events {
+    to: Box<dyn Write + Send>,
     left: u64,
     found: Arc<AtomicU64>,
 }
 
-impl<W: Write + Send + 'static> Sink for Events<W> {
+impl Sink for Events {
     fn event(&mut self, line: &[u8]) -> io::Result<()> {
         let left = self.left.checked_sub(line.len() as u64);
         self.left = left.ok_or_else(|| io::Error::other("the job has too many events"))?;
@@ -67,7 +67,7 @@ pub fn keep(
     let asked = job.clone();
     let found = Arc::default();
     let sink = Events {
-        to: events,
+        to: Box::new(events),
         left: LARGEST,
         found: Arc::clone(&found),
     };
@@ -141,18 +141,21 @@ pub fn ask(mut keeper: Command) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     /// Takes some bytes and is then full, in the middle of a line.
-    struct Disk(Vec<u8>);
+    #[derive(Clone)]
+    struct Disk(Arc<Mutex<Vec<u8>>>, usize);
 
     impl Write for Disk {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            let room = 6 - self.0.len();
+            let mut held = self.0.lock().unwrap();
+            let room = self.1 - held.len();
             if room == 0 {
                 return Err(io::Error::other("full"));
             }
             let some = &bytes[..room.min(bytes.len())];
-            self.0.extend_from_slice(some);
+            held.extend_from_slice(some);
             Ok(some.len())
         }
 
@@ -161,34 +164,32 @@ mod tests {
         }
     }
 
+    fn events(room: usize, left: u64) -> (Events, Disk) {
+        let disk = Disk(Arc::default(), room);
+        let (to, found) = (Box::new(disk.clone()), Arc::default());
+        (Events { to, left, found }, disk)
+    }
+
     #[test]
     fn nothing_follows_a_part_of_an_event() {
-        let to = Disk(Vec::new());
-        let mut events = Events {
-            to,
-            left: 100,
-            found: Arc::default(),
-        };
+        let (mut events, disk) = events(6, 100);
         events.event(b"one\n").unwrap();
         assert!(events.event(b"two\n").is_err());
         events.to.flush().unwrap();
-        events.to.0.clear();
+        disk.0.lock().unwrap().clear();
         assert!(events.event(b"three\n").is_err());
-        assert!(events.to.0.is_empty());
+        assert!(disk.0.lock().unwrap().is_empty());
     }
 
     #[test]
     fn a_job_has_a_largest_size() {
-        let to = Vec::new();
-        let mut events = Events {
-            to,
-            left: 5,
-            found: Arc::default(),
-        };
+        let (mut events, disk) = events(100, 5);
         events.event(b"one\n").unwrap();
         let why = events.event(b"two\n").unwrap_err();
         assert!(why.to_string().contains("too many events"));
-        assert_eq!(events.to, b"one\n");
+        // The end is not one of them, so it needs no room here.
+        events.last(b"said", "end").unwrap();
+        assert_eq!(*disk.0.lock().unwrap(), b"one\n");
     }
 
     #[test]
@@ -198,6 +199,9 @@ mod tests {
         let mut keeper = Command::new("/bin/sh");
         keeper.args(["-c", "echo 'Error: not today' >&2; exit 1"]);
         assert_eq!(ask(keeper).unwrap_err(), "not today");
+        let mut keeper = Command::new("/bin/sh");
+        keeper.args(["-c", "echo '{\"job\":\"n-1-1\"}'"]);
+        assert_eq!(ask(keeper).unwrap(), "n-1-1");
         let mut keeper = Command::new("/bin/sh");
         keeper.args(["-c", "exit 7"]);
         let why = ask(keeper).unwrap_err();

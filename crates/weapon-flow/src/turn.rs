@@ -90,7 +90,7 @@ fn open(path: &Path) -> io::Result<File> {
 
 /// Lock the file at a path. When it was removed or replaced since it was opened, the lock would hold
 /// nobody back, so the file that is there now is taken.
-fn hold(path: &Path, open: impl Fn(&Path) -> io::Result<File>) -> io::Result<Option<File>> {
+fn hold(path: &Path, open: &dyn Fn(&Path) -> io::Result<File>) -> io::Result<Option<File>> {
     for _ in 0..TRIES {
         let file = open(path)?;
         if !lock(&file)? {
@@ -110,7 +110,7 @@ fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
     let path = path.map_err(|e| format!("{}: {e}", engagement.display()))?;
     let name = format!("{:x}", Sha256::digest(path.as_os_str().as_bytes()));
     let files = ["turn", "guard"].map(|whose| locks.join(format!("{name}.{whose}")));
-    let lock = own_folder(locks).and_then(|()| hold(&files[whose], open));
+    let lock = own_folder(locks).and_then(|()| hold(&files[whose], &open));
     let lock = lock.map_err(|e| format!("no lock in {}: {e}", locks.display()))?;
     let why = "a run inside this engagement is not over yet, and one runs at a time";
     let _lock = lock.ok_or(why)?;
@@ -213,9 +213,9 @@ mod tests {
                 Ok(file)
             }
         };
-        assert!(hold(&path, replaced(1)).unwrap().is_some());
+        assert!(hold(&path, &replaced(1)).unwrap().is_some());
         assert_eq!(times.get(), 2);
-        let why = hold(&path, replaced(usize::MAX)).unwrap_err();
+        let why = hold(&path, &replaced(usize::MAX)).unwrap_err();
         assert!(why.to_string().contains("again and again"));
     }
 }

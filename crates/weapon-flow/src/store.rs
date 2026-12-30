@@ -209,6 +209,12 @@ impl Job {
         serde_json::from_slice(&text).map_err(|e| format!("the job {}: {e}", self.id))
     }
 
+    /// The cursor behind the last event.
+    pub fn length(&self) -> Result<u64, String> {
+        let events = std::fs::metadata(self.folder.join("events.jsonl"));
+        self.told(events.map(|f| f.len()))
+    }
+
     /// Ask for its end. A job that is over is left as it is.
     pub fn stop(&self) -> Result<(), String> {
         if self.end()?.is_some() {

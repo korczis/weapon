@@ -6,6 +6,7 @@ use std::net::Shutdown;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -611,17 +612,22 @@ impl Desk {
         Store::new(self.0.join("jobs"))
     }
 
-    /// Ask for a run that is kept as a job.
-    fn job(&self, seconds: u64) -> Result<Job, String> {
-        let mut command = self.command(seconds);
+    /// The process that keeps a job, before it is started.
+    fn keeper(&self, seconds: u64) -> Command {
         let cfg = Config::load(Some(&self.0.join("weapon.toml"))).unwrap();
         let keeping = Keeping {
             caller: "test".into(),
             label: None,
             config: fingerprint(&cfg),
         };
+        let mut command = self.command(seconds);
         command.args(["--kept", &json!(keeping).to_string()]);
-        self.store().job(&weapon_flow::ask(command)?)
+        command
+    }
+
+    /// Ask for a run that is kept as a job.
+    fn job(&self, seconds: u64) -> Result<Job, String> {
+        self.store().job(&weapon_flow::ask(self.keeper(seconds))?)
     }
 
     fn log(&self) -> String {
@@ -1161,6 +1167,38 @@ fn a_job_that_failed_or_was_lost_says_why() {
         told.contains("lost") && told.contains("may still run"),
         "{told}"
     );
+    // The end is told once: whoever goes on from the cursor hears nothing again.
+    let next = json!({ "job": id, "after": page["cursor"] });
+    let rest = call(&mut server, "jobs_events", next).unwrap();
+    assert_eq!(
+        (&rest["events"], &rest["cursor"]),
+        (&json!([]), &page["cursor"])
+    );
+    assert_eq!(rest["finished"], true);
+}
+
+/// Without a session of its own a job would end with the terminal, and without somebody who knows its
+/// id nobody could stop it.
+#[test]
+fn a_keeper_that_cannot_do_its_work_starts_nothing() {
+    let desk = Desk::new("unkept", LONG);
+    let mut leader = desk.keeper(30);
+    // The first process of a group cannot begin a session.
+    leader.process_group(0);
+    let why = weapon_flow::ask(leader).unwrap_err();
+    assert!(why.contains("no session"), "{why}");
+    assert!(!desk.0.join("jobs").exists());
+
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    drop(ours);
+    let mut keeper = desk.keeper(30);
+    keeper.stdout(OwnedFd::from(theirs));
+    keeper.status().unwrap();
+    let job = &desk.store().jobs().unwrap()[0];
+    assert_eq!(job.state(), Ok(State::Failed));
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(end.contains("nobody waits"), "{end}");
+    assert!(!desk.0.join("pid").exists());
 }
 
 /// The guard alone, with the test as the first process.

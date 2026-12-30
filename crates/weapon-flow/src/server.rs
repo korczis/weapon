@@ -431,6 +431,11 @@ impl Server {
 
     fn events(&self, asked: &Events) -> Result<Value, String> {
         let job = self.job(&asked.job)?;
+        // The end stands in no line, so it moves the cursor by one.
+        if job.state()? != State::Running && asked.after == job.length()? + 1 {
+            let (cursor, none) = (asked.after, json!([]));
+            return Ok(json!({ "events": none, "cursor": cursor, "missed": 0, "finished": true }));
+        }
         let until = Instant::now() + Duration::from_millis(asked.wait_ms.min(LONGEST_WAIT));
         let limit = asked.limit.unwrap_or(MOST);
         let mut page = job.page(asked.after, limit)?;
@@ -447,7 +452,7 @@ impl Server {
         }
         // Every event stays in the file, so none is ever missed.
         Ok(json!({
-            "events": events, "cursor": page.cursor, "missed": 0, "finished": page.finished,
+            "events": events, "cursor": page.cursor + u64::from(page.finished), "missed": 0, "finished": page.finished,
         }))
     }
 
