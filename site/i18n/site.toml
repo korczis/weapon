@@ -568,7 +568,7 @@ lab_note = { en = "The model runs in your browser and sends nothing. Its answers
 title = { en = "What was tested", cs = "Co je otestováno" }
 one = { en = "Tests", cs = "Testy" }
 description = { en = "Every test, theorem and experiment behind this site: what it proves, where it stands in the source, how it ended and which sentences rest on it.", cs = "Všechny testy, důkazy a experimenty, o které se tento web opírá: co dokládají, kde jsou ve zdrojovém kódu, jak dopadly a která tvrzení na nich stojí." }
-known = { en = "These passed before this version of the site was published. They ran on the code, not on this website, and they say nothing about your network. The site itself was published only after its own browser tests passed.", cs = "Vše prošlo dřív, než tato verze webu vyšla. Testoval se kód, ne tento web, a o vaší síti výsledky nic neříkají. Samotný web vyšel, až když prošly jeho vlastní testy v prohlížeči." }
+known = { en = "All of these passed before this version of the site was published. They ran on the code and on this build of the site, and they say nothing about your network.", cs = "Vše prošlo dřív, než tato verze webu vyšla. Testoval se kód a toto sestavení webu, o vaší síti výsledky nic neříkají." }
 unknown = { en = "No results in this build: it was made without the logs of the tests. The published site always has them.", cs = "Toto sestavení nemá výsledky, protože vzniklo bez logů z testů. Zveřejněný web je má vždy." }
 english = { en = "What a test proves is the comment in its source, or its name read as a sentence.", cs = "Co test dokazuje, říká anglicky komentář v jeho zdrojovém kódu, nebo jeho název přečtený jako věta." }
 all = { en = "All tests", cs = "Všechny testy" }
@@ -612,6 +612,7 @@ neighbour = { label = { en = "with the real neighbour, nothing sent", cs = "se s
 stand_in = { label = { en = "with a stand-in", cs = "s náhradou" }, about = { en = "The test answered in place of the program weapon works with.", cs = "Za program, se kterým weapon pracuje, odpovídal test." } }
 model = { label = { en = "proven for a model", cs = "dokázáno pro model" }, about = { en = "Lean proved it of a model of the code, not of the code.", cs = "Lean to dokázal o modelu kódu, ne o kódu samotném." } }
 measured = { label = { en = "measured", cs = "změřeno" }, about = { en = "An experiment ran again and gave the published result.", cs = "Experiment proběhl znovu a dal zveřejněný výsledek." } }
+published = { label = { en = "passed before publication", cs = "prošlo před zveřejněním" }, about = { en = "It ran in the same run that built this page. The page is published only if it passes.", cs = "Běželo při stejném běhu, který sestavil tuto stránku. Ta se zveřejní, jen když test projde." } }
 left_out = { label = { en = "not run", cs = "nespuštěno" }, about = { en = "It was left out, for the reason beside it.", cs = "Test se vynechal z uvedeného důvodu." } }
 unknown = { label = { en = "no results in this build", cs = "bez výsledků v tomto sestavení" }, about = { en = "This build was made without the logs of the tests.", cs = "Sestavení vzniklo bez logů z testů." } }
 [tests.suites]
@@ -623,6 +624,8 @@ neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, a
 proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope, the limits of reactions and the reading of findings.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu, limitů reakcí a čtení nálezů." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
+browser = { label = { en = "In a browser", cs = "V prohlížeči" }, about = { en = "What a reader does on this site and in the console of weapon, in Czech and in English, in a real browser.", cs = "Co čtenář dělá na tomto webu a v konzoli weaponu, česky i anglicky, ve skutečném prohlížeči." } }
+scripts = { label = { en = "Release checks and the demo", cs = "Kontroly před vydáním a ukázka" }, about = { en = "The scripts that judge a change and publish this site, each put to what it has to refuse, and the demo on its synthetic lab.", cs = "Skripty, které posuzují změny a zveřejňují tento web, a každý musí odmítnout, co odmítnout má. K tomu ukázka v syntetické laboratoři." } }
 
 [rules]
 title = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }

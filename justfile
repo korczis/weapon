@@ -66,7 +66,7 @@ site-e2e:
 
 # Judge the gates themselves, the CI model and the features against every surface, on a built site.
 gates:
-    node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     node scripts/gates/ci-model.mjs
     node scripts/gates/proofs.mjs
     node scripts/gates/rules.mjs

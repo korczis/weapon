@@ -257,7 +257,8 @@ by the address `test:<suite>/<name>`, and the test links back. Every one has a r
 [What was tested](https://korczis.github.io/weapon/tests/), with its source, how it ran and how it
 ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
 the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
-failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). A build on
+failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). The browser
+suite runs on the finished site; its log is compared with the page before the deploy. A build on
 your machine has no such logs, and its pages say so.
 
 Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.

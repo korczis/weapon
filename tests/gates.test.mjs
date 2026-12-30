@@ -784,6 +784,7 @@ test('ci model: each way out is refused', async () => {
     // The five switches of the review of 2026-12-30, and their kin.
     [action, ...step('Test both languages in a real browser', 'if: false'), loose],
     [action, ...step(JUDGE, 'continue-on-error: true'), loose],
+    [action, '      run: cargo run -q -p weapon-site -- passed site evidence\n', '      run: "true"\n', /does not run `cargo run -q -p weapon-site -- passed site evidence` of the gate site-results/],
     [flow, ...inJob('Test + 100% coverage gate', 'if: false'), loose],
     [flow, ...inJob('Verify production in a real browser', 'if: false'), loose],
     [action, audited, '      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n        true\n', more],
