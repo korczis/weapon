@@ -133,13 +133,15 @@ gets a second entry, `arsenal.cut`, with what is missing.
 A port in the state `filtered` gave no answer. That is not the same as closed: the machine may be gone, or
 something on the way drops the packets. weapon counts those ports and tells which they are, as a finding
 `no-answer` with the ports and ranges of ports of one host, `1-21,23-60/tcp`.
+Since version 7.92 nmap says which they are when it tells many together. With an older one such a scan is not whole, and
+weapon says so with the version it needs.
 
 As root, nmap asks machines in a local network by ARP even with `-Pn` and leaves out the silent
 ones. `--disable-arp-ping` turns that off, so every address is probed on every port.
 
 Most tests start weapon with a shell script in the place of nmap. It speaks like the record of a real run,
 `crates/weapon-arsenal/tests/nmap.xml`. `just neighbours` starts the real nmap against this machine
-and refuses an output that has an element or attribute the record does not have.
+and refuses an output without an element or attribute that weapon reads; it names those that the record does not have.
 
 ## nmap as a scanner
 

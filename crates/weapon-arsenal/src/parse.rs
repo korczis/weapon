@@ -39,6 +39,7 @@ const ELEMENTS: [&str; 8] = [
 /// The most ranges of ports in one finding, so that no event gets long.
 const MOST: usize = 500;
 
+const OLD: &str = "this nmap does not say which ports gave no answer; nmap 7.92 and newer ones do";
 const UNREAD: &str = "a part of the program's output could not be read";
 const NO_END: &str = "the program did not say that it was done";
 const HOSTS: &str = "the program did not report every address it was given";
@@ -198,6 +199,7 @@ impl Parser {
                     }
                 }
                 "extrareasons" if self.answered => {}
+                "extrareasons" if !element.contains(" ports=") => self.lose(OLD),
                 "extrareasons" => {
                     let of = |key| attribute(element, key);
                     self.silent(of("ports"), of("proto"), &mut out);
@@ -397,12 +399,13 @@ mod tests {
             r#"<port protocol="tcp" portid="1"><state state='open'/></port>"#,
             r#"<port protocol="tcp" portid="x"><state state="open"/></port>"#,
             r#"<port portid="1"><state state="open"/></port>"#,
-            &format!(r#"{silent}<extrareasons reason="no-response" count="2"/>"#),
             &format!(r#"{silent}<extrareasons proto="tcp" ports="1-x"/>"#),
             &format!(r#"{silent}<extrareasons ports="1-2"/>"#),
         ] {
             assert_eq!(read(&[host, odd, DONE]).missing(), Some(UNREAD), "{odd}");
         }
+        let old = format!(r#"{silent}<extrareasons reason="no-responses" count="2"/>"#);
+        assert_eq!(read(&[host, &old, DONE]).missing(), Some(OLD));
         for odd in [
             r#"<target specification="x" status="skipped" reason="invalid"/>"#,
             r#"<host timedout="true"><address addr="192.0.2.1"/></host>"#,
