@@ -30,6 +30,21 @@ cover. Each had been true once.
 - A decision record in `docs/adr/` keeps its history. What became of it goes in a dated note.
 - A document is deleted only when nothing links to it and its content stands elsewhere.
 
+# Sentences no program can compare
+
+Decided and not built yet. On 2026-12-30, in session 730cd223-8743-41b1-8f6d-3d73c69ada43, the owner
+was asked through the question dialog:
+
+> Jak má pravidlo "vždy synced" hlídat běžné věty v dokumentech a na webu? Čísla a seznamy odvozené
+> z kódu (příkazy, funkce, cesty API) budou blokovat vždy. U ostatních vět jsem zkusil kontrolu "kód
+> se změnil, projdi text" na historii: v 16 posouzených případech změna ani jednou neudělala z textu
+> nepravdu a ve 2 v něm po ní něco chybělo.
+
+Answer: **"Čtení před vydáním (Recommended)"**. In English: before each release a reader who did not
+write the texts compares them with the code, and without a dated record of that reading there is no release. Cost:
+between releases a sentence can be out of date for a while. Turned down: a confirmation of every text that names
+changed code, which would have stopped 13 of the last 26 merges, and no check of prose at all.
+
 # Failure behaviour
 
 `crates/weapon/tests/docs.rs` fails and names the file and the words: a link or anchor that leads
