@@ -27,7 +27,8 @@ machines, and what was once public stays public.
 # Failure behaviour
 
 `crates/weapon/tests/rules.rs` fails on a private IPv4 address, a name that ends in `.local` or
-`.ts.net` and a home folder in any tracked text file. It knows no names of clients, people or hosts,
+`.ts.net` and a home folder in any tracked text file, in code and its comments as well. The fields of
+our code that are called `local` are listed there. It knows no names of clients, people or hosts,
 and it does not see commit messages, pull requests or pictures: the author reads those before sending.
 
 # Verification

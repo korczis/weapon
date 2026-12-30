@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -54,7 +54,11 @@ test('no gate and no baseline stands outside these tests', () => {
   const own = readFileSync(import.meta.filename, 'utf8');
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
-  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), Object.keys(baseline.SEEDS));
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST].sort());
+  // The floor of the Rust coverage has no switch either.
+  const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
+  assert.match(floor, /--fail-under-lines 100 /);
+  assert.doesNotMatch(floor, /WEAPON_/);
 });
 
 test('a baseline entry needs every field, and stands once', () => {
@@ -395,8 +399,9 @@ rules: [project.scoped]
 const page = '<section data-lab="x"><code>scan</code>';
 const SITE = { 'index.html': 'href="/weapon/topics/scan/"', 'cs/index.html': 'href="/weapon/cs/topics/scan/"', 'topics/scan/index.html': page,
   'cs/topics/scan/index.html': page, 'sitemap.xml': '/weapon/topics/scan/< /weapon/cs/topics/scan/<' };
-const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': 'rule', 'lib.rs': '#[cfg(test)]' };
-const TESTS = 'everywhere("scan" get("/jobs/1") operate(';
+const BINDS = 'class: blocking\nstatus: active\n[Scan](../../features/scan.md)';
+const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': BINDS, 'lib.rs': '#[cfg(test)]' };
+const TESTS = 'everywhere("scan", get(state, "/jobs/1") run("operate(1)")';
 function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } = {}) {
   const features = Object.entries(texts).map(([id, text]) => existence.feature(id, text));
   const { findings, matrix: table } = existence.judge(features, has, { file: (f) => files[f] ?? '', site: (f) => site[f] ?? '', tests });
@@ -416,9 +421,14 @@ test('existence: a new entry point without a feature, and a name nobody has, are
 
 test('existence: every missing surface is a gap of its own', () => {
   const without = (what) => matrix({ scan: SCAN }, what).said;
-  assert.deepEqual(without({ tests: 'everywhere("scan" operate(' }), ['scan.tested: no test uses /jobs/{id}']);
+  assert.deepEqual(without({ tests: 'everywhere("scan", run("operate(1)")' }), ['scan.tested: no test uses /jobs/{id}']);
   assert.deepEqual(without({ files: { ...FILES, 'README.md': '<!-- derived:surfaces -->`weapon scan`<!-- /derived -->' } }), ['scan.documented: README.md does not say how it is reached']);
-  assert.deepEqual(without({ files: { 'README.md': FILES['README.md'] } }), ['scan.enforced: no rule project.scoped']);
+  const ruled = (text) => without({ files: { ...FILES, '.ai/repo/rules/project/scoped.v1.md': text } });
+  const unbound = ['scan.enforced: the rule project.scoped is missing, is not blocking or does not name this feature'];
+  assert.deepEqual(ruled(''), unbound);
+  assert.deepEqual(ruled(BINDS.replace('blocking', 'advisory')), unbound);
+  // A rule about something else enforces nothing here, whatever words it holds.
+  assert.deepEqual(ruled(BINDS.replace('features/scan.md', 'features/look.md')), unbound);
   assert.deepEqual(without({ site: { ...SITE, 'cs/topics/scan/index.html': '<section data-lab="x">' } }), ['scan.explained: cs/topics/scan does not say how it is reached']);
   assert.deepEqual(without({ site: { ...SITE, 'index.html': '' } }), ['scan.landing: en landing does not link to it']);
   assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
@@ -427,6 +437,53 @@ test('existence: every missing surface is a gap of its own', () => {
   assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, webmcp: [] } }).said, ['scan.webmcp: none of its tools is offered to the agent of a browser (WebMCP)']);
   assert.equal(bare.length, 12);
   assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
+});
+
+test('existence: a word in a test is no use of the entry point', () => {
+  const words = { command: ['jobs', '{"jobs": []}'], mcp: ['weapon_new', 'assert_eq!(names, ["weapon_new"])'], rhai: ['print', 'fn print(x) { print(x) }'], http: ['/jobs', 'let u = "/jobs"; get(u)'] };
+  for (const [kind, [name, text]] of Object.entries(words)) assert.equal(existence.used(kind, name, text), false, text);
+  const calls = { command: ['weapon(&["jobs", "x"])', 'c.args(["--root", ".", "jobs"])', 'c.arg("jobs")', '"$BIN" --root "$LAB" jobs)', 'everywhere(\n  "jobs", '],
+    mcp: ['call_tool(&s, "weapon_jobs", &x)', 'call("weapon_jobs", x)', 'json!({ "name": "weapon_jobs", "arguments": {} })', 'everywhere("jobs"'],
+    http: ['post(\n state(),\n "/jobs", x)', '("GET", "/jobs", None)', '.uri("/jobs?x=1")', 'format!("ws://{host}/jobs")', 'view.visitOwn(`${env.live}jobs?lang=cs`)', 'everywhere("jobs"'],
+    rhai: ['r#"let a = 1; jobs(a)"#', '"jobs()"', "type('print(jobs(1))')"] };
+  const names = { command: 'jobs', mcp: 'weapon_jobs', http: '/jobs', rhai: 'jobs' };
+  for (const [kind, texts] of Object.entries(calls)) for (const text of texts) assert.equal(existence.used(kind, names[kind], text), true, text);
+  // Two features of one command: the test of the command proves neither alone.
+  const twin = SCAN.replace('Scan', 'Twin');
+  assert.deepEqual(matrix({ scan: SCAN, twin }).said.filter((s) => s.includes('tested')), ['scan', 'twin'].map((id) => `${id}.tested: every entry point is also another feature's: name its Source`));
+  assert.deepEqual(matrix({ scan: SCAN, twin: `${twin}- Source: lib.rs\n` }).said.filter((s) => s.startsWith('twin.tested')), []);
+});
+
+test('existence: "not applicable" is listed, and never hides what was there', async () => {
+  const pairs = (list) => JSON.stringify({ pairs: [...list, 'scan.webmcp'] });
+  const readme = '.ai/repo/features/README.md';
+  const feature = '.ai/repo/features/scan.md';
+  const less = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, x\n- webmcp: not applicable, x\n`;
+  const root = folder({ ...FILES, ...Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text])), [feature]: less,
+    [readme]: '<!-- matrix -->\n<!-- /matrix -->\n', [KEPT]: list(), [existence.LIST]: pairs([]), 'crates/a.rs': TESTS, 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'no matrix yet'));
+  commit(root, 'two');
+  const has = { ...HAS, mcp: [], webmcp: [] };
+  const judged = () => heard(() => existence.main(['--write'], root, has));
+  assert.match((await judged()).said, /not listed: scan\.mcp: does not apply, and scripts\/gates\/not-applicable\.json does not hold it/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+  const { code, said } = await judged();
+  assert.equal(code, 0, said);
+  assert.match(said, /new since main, for the reviewer: scan\.mcp/);
+  write(root, { [existence.LIST]: pairs(['scan.mcp', 'scan.lab']) });
+  assert.match((await judged()).said, /scan\.lab: is in scripts\/gates\/not-applicable\.json and applies/);
+  // What main had, as a surface or as a tolerated gap, is not explained away.
+  for (const [cell, on] of [['yes', 'main has it'], ['gap', 'main lists it as a gap']]) {
+    write(root, { [existence.LIST]: pairs(['scan.mcp']) });
+    write(root, { [readme]: readFileSync(join(root, readme), 'utf8').replace('n/a', cell) });
+    git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'on main'));
+    commit(root, 'after');
+    const hidden = await judged();
+    assert.equal(hidden.code, 1);
+    assert.match(hidden.said, new RegExp(`scan\\.mcp: does not apply, and ${on}`));
+  }
+  assert.equal(existence.cellsOf('no table here').size, 0);
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
@@ -447,7 +504,7 @@ test('existence: the program is asked, and the gate refuses a new command and a 
   const site = Object.fromEntries(Object.entries(SITE).map(([f, text]) => [`site/public/${f}`, text]));
   const readme = '.ai/repo/features/README.md';
   const root = folder({ ...FILES, '.ai/repo/features/scan.md': SCAN, [readme]: 'x\n<!-- matrix -->\n<!-- /matrix -->\ny\n',
-    'scripts/gates/existence-baseline.json': list(), 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
+    'scripts/gates/existence-baseline.json': list(), [existence.LIST]: '{ "pairs": [] }', 'crates/a/src/lib.rs': `"scan"\n#[cfg(test)]\n${TESTS}`, 'crates/a/benches/b.rs': '',
     'crates/a/tests/t.rs': '', 'tests/a.mjs': '', 'demo/tests/a.sh': '' });
   assert.throws(() => existence.main([], root, HAS), /site\/public is not built/);
   write(root, site);
@@ -471,8 +528,16 @@ function changed(file, from, to) {
   const root = folder({});
   for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
   const text = readFileSync(join(root, file), 'utf8');
-  assert.ok(text.includes(from), `${file} holds ${from}`);
+  assert.ok(typeof from === 'string' ? text.includes(from) : from.test(text), `${file} holds ${from}`);
   writeFileSync(join(root, file), text.replace(from, () => to));
+  return heard(() => ci.main(root));
+}
+
+/** The gate on this repository's own files after `change`, which gets the folder. */
+function altered(change) {
+  const root = folder({});
+  for (const path of CI) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+  change(root);
   return heard(() => ci.main(root));
 }
 
@@ -481,7 +546,7 @@ test('ci model: this repository agrees with itself', async () => {
   assert.match((await heard(() => ci.main(TMP))).said, /gates\.yaml is missing/);
 });
 
-const SITE_CHECKOUT = '          fetch-depth: 0\n      - uses: ./.github/actions/site\n';
+const SITE_CHECKOUT = '          fetch-depth: 0\n      - name: What the tests of this run said\n';
 
 test('ci model: each way out is refused', async () => {
   const [model, policy, action, flow, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/ci.yml', '.githooks/pre-push'];
@@ -490,6 +555,7 @@ test('ci model: each way out is refused', async () => {
   const more = /the step "[^"]+" of the job \w+ does more than its gates/;
   const step = (name, line, in_ = '    ') => [`${in_}- name: ${name}\n`, `${in_}- name: ${name}\n${in_}  ${line}\n`];
   const inJob = (name, line) => step(name, line, '      ');
+  const nobody = (line) => new RegExp(`has a line nobody agreed to: \`${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``);
   const JUDGE = 'Judge the features, the CI model and the gates themselves';
   const cases = [
     [policy, '    - publication_current\n', '', /finish without publication_current/],
@@ -499,7 +565,7 @@ test('ci model: each way out is refused', async () => {
     [model, 'runs: node scripts/gates/existence.mjs', 'runs: node scripts/gates/other.mjs', /the job site does not run `node scripts\/gates\/other\.mjs`/],
     [action, '        node scripts/gates/existence.mjs\n', '', /does not run `node scripts\/gates\/existence\.mjs` of the gate existence/],
     [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
-    [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /no gate names `majordomus watch` of the hook pre-push/],
+    [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /the hook pre-push is not what its gates make of it, at `majordomus watch/],
     [action, audited, '      run: "true"\n', /the job site does not audit the build/],
     [flow, 'run: node scripts/gates/production.mjs', 'run: "true"', /the job verify does not audit production/],
     // The five switches of the review of 2026-12-30, and their kin.
@@ -512,7 +578,29 @@ test('ci model: each way out is refused', async () => {
     [action, audited, '      run: node scripts/gates/site-audit.mjs || true\n', /does not run `node scripts\/gates\/site-audit\.mjs`/],
     [flow, '      - uses: ./.github/actions/site\n', '      - uses: ./.github/actions/site\n        continue-on-error: true\n', loose],
     [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    if: false\n', /the job lean may be skipped or ignored/],
-    [flow, '        run: bash scripts/neighbours.sh\n', '        shell: bash {0}\n        run: bash scripts/neighbours.sh\n', /a shell that goes on after an error/],
+    [flow, 'shell: bash scripts/evidence.sh neighbours -eo pipefail {0}', 'shell: bash {0}', /the job neighbours has a line nobody agreed to: `shell: bash \{0\}`/],
+    [flow, '          pattern: evidence-*\n', '          pattern: other-*\n', nobody('pattern: other-*')],
+    // The second review: what is allowed is listed, because each of these was a new spelling.
+    [flow, ...inJob('Test + 100% coverage gate', 'env:\n          WEAPON_COVERAGE_MIN: "0"'), nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '  CARGO_TERM_COLOR: always\n', '  CARGO_TERM_COLOR: always\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    env: { WEAPON_COVERAGE_MIN: 0 }\n', nobody('env: { WEAPON_COVERAGE_MIN: 0 }')],
+    [flow, '    name: rust gates\n', '    name: rust gates\n    container: somebody/else\n', nobody('container: somebody/else')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: bash -n -eo pipefail {0}'), nobody('shell: bash -n -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', 'shell: true -eo pipefail {0}'), nobody('shell: true -eo pipefail {0}')],
+    [flow, '  run:\n    shell: bash\n', '  run:\n    shell: true -eo pipefail {0}\n', nobody('shell: true -eo pipefail {0}')],
+    [flow, ...inJob('Test + 100% coverage gate', '"continue-on-error": true'), nobody('"continue-on-error": true')],
+    [flow, ...inJob('Test + 100% coverage gate', '<<: *quiet'), nobody('<<: *quiet')],
+    [flow, ...inJob('Test + 100% coverage gate', 'working-directory: demo'), nobody('working-directory: demo')],
+    [flow, '        run: rustup toolchain install\n', '        run: echo WEAPON_COVERAGE_MIN=0 >> "$GITHUB_ENV"\n', /no gate names `echo WEAPON_COVERAGE_MIN=0/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        run: >\n          true\n          bash scripts/neighbours.sh\n', nobody('run: >')],
+    [flow, '      - uses: actions/checkout@v4\n', '      - uses: actions/checkout@v4\n        with:\n          ref: old\n', nobody('ref: old')],
+    [flow, '      - uses: Swatinem/rust-cache@v2\n', '      - uses: somebody/else@v1\n', nobody('uses: somebody/else@v1')],
+    [flow, /$/, '\nenv:\n  WEAPON_COVERAGE_MIN: "0"\n', nobody('WEAPON_COVERAGE_MIN: "0"')],
+    [action, /BEFORE: .*/, 'BEFORE: HEAD', nobody('BEFORE: HEAD')],
+    // Who may write.
+    [flow, '  contents: read\n\n', '  contents: write\n\n', nobody('contents: write')],
+    [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    permissions: write-all\n', nobody('permissions: write-all')],
+    [flow, '      pages: write\n', '      pages: write\n      contents: write\n', nobody('contents: write')],
     // A hosted machine has no Homebrew.
     [action, 'shell: bash\n', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}\n', /the job site names \/usr\/local, and a hosted machine has no such programs/],
     [flow, '    name: site in both languages\n', '    name: site in both languages\n    env:\n      NODE: /usr/local/bin/node\n', /the job site names \/usr\/local/],
@@ -522,6 +610,31 @@ test('ci model: each way out is refused', async () => {
   const passed = [];
   for (const [file, from, to, why] of cases) {
     const { code, said } = await changed(file, from, to);
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
+  }
+  assert.deepEqual(passed, []);
+});
+
+test('ci model: a second workflow and a hook that does nothing are refused', async () => {
+  const flow = (root, text) => write(root, { '.github/workflows/more.yml': text });
+  const pushes = `name: more\non:\n  push:\npermissions:\n  contents: write\njobs:\n  out:\n    runs-on: ubuntu-latest\n    steps:\n      - run: git push origin HEAD:gh-pages --force\n`;
+  const cases = [
+    [(root) => flow(root, pushes), /\.github\/workflows\/more\.yml is no workflow of this repository[\s\S]*nobody agreed to: `contents: write`[\s\S]*no gate names `git push/],
+    // Without the block the token has whatever the repository's settings give it.
+    [(root) => flow(root, pushes.replace('permissions:\n  contents: write\n', '')), /the workflow more does not say that it only reads/],
+    [(root) => writeFileSync(join(root, '.github/workflows/ci.yml'), readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace('permissions:\n  contents: read\n\n', '')), /the workflow ci does not say that it only reads/],
+    ...['pre-commit', 'pre-push'].flatMap((hook) => {
+      const put = (from, to) => (root) => { const file = join(root, '.githooks', hook); writeFileSync(file, readFileSync(file, 'utf8').replace(from, () => to)); };
+      const off = new RegExp(`the hook ${hook} is not what its gates make of it`);
+      return [[put('set -euo pipefail\n', 'exit 0\nset -euo pipefail\n'), off], [put('set -euo pipefail\n', ''), off], [put('#!/usr/bin/env bash', '#!/usr/bin/true'), off],
+        [put('exit 1; }\n', 'exit 0; }\n'), off], [(root) => chmodSync(join(root, '.githooks', hook), 0o644), new RegExp(`git does not run the hook ${hook}`)]];
+    }),
+    [(root) => rmSync(join(root, '.githooks/pre-push')), /the hook pre-push is missing/],
+    [(root) => write(root, { '.githooks/post-checkout': '#!/bin/sh\n' }), /no gate names the hook post-checkout/],
+  ];
+  const passed = [];
+  for (const [change, why] of cases) {
+    const { code, said } = await altered(change);
     if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
   }
   assert.deepEqual(passed, []);

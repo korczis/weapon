@@ -15,7 +15,8 @@ tags: [ci, deploy, site]
 
 Until December 2026 the deploy ran beside the tests, and every merge cancelled the tests of the one
 before, so commits went live that no test had passed. A review of the workflow that replaced it switched
-five gates off with one line each, and both checks of its shape stayed green.
+five gates off with one line each, and both checks of its shape stayed green. A second review did it
+again, with spellings that the longer list of forbidden ones did not have.
 
 # Required behaviour
 
@@ -23,6 +24,9 @@ five gates off with one line each, and both checks of its shape stayed green.
   *Verify production*. Only `deploy` may write.
 - A step that holds a gate runs gates and nothing else, without `if` and `continue-on-error`, in a shell
   that stops at an error. A check that is added goes into `.ai/repo/ci/gates.yaml` in the same commit.
+- `ci-model.mjs` lists what a workflow may hold beside its gates: variables with their values, shells,
+  runners, actions, setup lines. A new one is a line in that list. `ci.yml` is the only workflow.
+- A hook is what `gates.yaml` makes of it, line for line, and it is executable.
 - A job on a hosted machine names nothing under `/usr/local`.
 - A baseline only shrinks. Its file is one of those in `SEEDS` of `scripts/gates/baseline.mjs`.
 - A file in `scripts/gates/` is imported by `tests/gates.test.mjs`, where every line of it runs.
@@ -38,9 +42,10 @@ cannot switch off both.
 No check sees these, and the reviewer looks for them:
 
 - a change to a gate itself, or to `SEEDS`, in the commit that needs it;
-- a reason after "not applicable" in a feature file that is not true: every run prints the list of them,
-  and the matrix shows each as `n/a`;
-- a job or a step that is no gate and changes files or the environment before a gate runs.
+- a reason after "not applicable" in a feature file that is not true: a new pair is a line in
+  `scripts/gates/not-applicable.json`, and the run names it;
+- what a listed action or a setup line does by itself, and a tag of an action that is moved;
+- the settings of GitHub, and a clone whose hooks were never installed (`just hooks`).
 
 # Verification
 

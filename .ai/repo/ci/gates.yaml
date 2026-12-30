@@ -1,7 +1,7 @@
 # What CI and the hooks of this repository run, for Majordomus to plan and to ask at finish.
 # scripts/gates/ci-model.mjs refuses a gate here that no job or hook runs, and a check there that
-# no gate here names, may be skipped or runs beside something else. The jobs are those of
-# .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
+# no gate here names, may be skipped or runs beside something else. It also lists every other line a
+# workflow or a hook may hold. The jobs are those of .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
 version: 1
 gates:
   - id: lockfiles
@@ -20,6 +20,10 @@ gates:
     job: rust
     runs: bash scripts/coverage.sh --lcov --output-path lcov.info
     summary: every Rust test passes and runs every line outside the listed exemptions; the documents follow the code
+  - id: demo
+    job: rust
+    runs: bash demo/tests/e2e.test.sh
+    summary: the demo finds the synthetic lab, runs both Rhai pipelines on it and leaves its audit trail
   - id: neighbours
     job: neighbours
     runs: bash scripts/neighbours.sh
@@ -72,15 +76,15 @@ gates:
     network: true
     runs: node scripts/gates/production.mjs
     summary: production serves the commit, and its site passes the browser suite in both languages and the site audit
-  # Run by the hooks. CI judges the documents inside the coverage gate.
-  - id: documents
-    stage: [pre-commit, pre-push]
-    runs: bash scripts/docs.sh --check
-    summary: the documents follow the code
+  # Run by the hooks, in this order. CI judges the documents inside the coverage gate.
   - id: whitespace
     stage: [pre-commit]
     runs: git diff --cached --check
     summary: no stray whitespace and no conflict marker is committed
+  - id: documents
+    stage: [pre-commit, pre-push]
+    runs: bash scripts/docs.sh --check
+    summary: the documents follow the code
   - id: doctor
     stage: [pre-commit]
     runs: MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor

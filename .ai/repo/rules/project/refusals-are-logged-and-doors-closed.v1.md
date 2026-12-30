@@ -33,6 +33,14 @@ route or one early return that goes around the check.
   `Registry::invoke`; it asks `Registry::permitted` as well.
 - A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
 
+The features this rule binds: [Audit log](../../features/audit-log.md),
+[Exec gate](../../features/exec-gate.md), [Federation](../../features/federation.md),
+[HTTP API](../../features/http-api.md), [Invocation](../../features/invocation.md),
+[Libraries](../../features/libraries.md), [MCP server](../../features/mcp-server.md),
+[Reactions](../../features/reactions.md), [Rhai editor](../../features/rhai-editor.md),
+[Rhai pipelines](../../features/rhai-pipelines.md), [Console](../../features/scan-console.md),
+[Scoped scan](../../features/scoped-scan.md).
+
 # Failure behaviour
 
 `cargo test` fails when a request without the token is answered, when a refusal leaves no line or
