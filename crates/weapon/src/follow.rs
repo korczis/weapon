@@ -20,6 +20,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::mpsc::Sender;
 use tokio::task::JoinError;
+use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
@@ -34,6 +35,22 @@ const MOST_PER_SOCKET: usize = 4;
 /// The longest a scanner may keep a question, in milliseconds, so that a follow that is ended
 /// soon notices.
 const LONGEST_WAIT: u64 = 1000;
+/// The seconds after which a scanner that does not answer has failed, however patient its entry is:
+/// one that hangs would otherwise hold a place of [`MOST`] all that time.
+const LONGEST_ANSWER: u64 = 10;
+
+/// The most questions between two frames: a server is met anew with three, and then asked.
+const QUESTIONS: u64 = 4;
+
+/// The seconds that a follow waits for one answer of this scanner.
+fn patience(entry: &RemoteMcp) -> u64 {
+    entry.timeout_seconds.min(LONGEST_ANSWER)
+}
+
+/// How many milliseconds may pass between two frames of a follow of this scanner that is alive.
+pub fn silence(entry: &RemoteMcp) -> u64 {
+    QUESTIONS * patience(entry) * 1000 + LONGEST_WAIT
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,7 +136,11 @@ impl Follows {
         let audit = state.audit.clone();
         let read = move || {
             let _permit = permit;
-            let mut hub = Hub::new(&state.cfg, state.audit.clone(), "live");
+            let mut cfg = (*state.cfg).clone();
+            for entry in &mut cfg.federation {
+                entry.timeout_seconds = patience(entry);
+            }
+            let mut hub = Hub::new(&cfg, state.audit.clone(), "live");
             let on = || !stop.load(Ordering::Relaxed);
             let mut read = |cursor| jobs::page(&mut hub, &remote, &table, &job, cursor);
             let say = |frame: Value| out.blocking_send(frame).is_ok();
@@ -165,7 +186,7 @@ mod tests {
     use axum::{routing::post, Json, Router};
     use std::sync::atomic::AtomicUsize;
     use std::time::{Duration, Instant};
-    use weapon_core::config::{Config, RemoteMcp, ScanTools};
+    use weapon_core::config::{Config, ScanTools};
 
     /// A scanner that behaves by the name of the job, and counts how often it is asked for events.
     async fn scanner() -> (RemoteMcp, Arc<AtomicUsize>) {
@@ -173,7 +194,12 @@ mod tests {
         let count = asked.clone();
         let route = post(move |Json(said): Json<Value>| {
             let count = count.clone();
-            async move { reply(&said, &count) }
+            async move {
+                if said["params"]["arguments"]["job"] == "hung" {
+                    std::future::pending::<()>().await;
+                }
+                reply(&said, &count)
+            }
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/mcp", listener.local_addr().unwrap());
@@ -395,6 +421,43 @@ mod tests {
             assert!(hear(&mut c, 99, &mut kept, &mut at).await);
             assert_eq!(kept, whole, "cut after {cut} frames");
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A page that waits that long and no longer never leaves a living follow.
+    #[tokio::test]
+    async fn a_page_learns_how_long_a_scanner_may_be_silent() {
+        let mut told = Vec::new();
+        for timeout in [2, 5, 600] {
+            let (mut entry, _) = scanner().await;
+            entry.timeout_seconds = timeout;
+            let one = |cfg: &mut Config| cfg.federation = vec![entry.clone()];
+            let (host, root) = server(&format!("silence-{timeout}"), one).await;
+            let mut c = join(&host, None).await.unwrap();
+            told.push(
+                next(&mut c).await["scanners"][0]["silence_ms"]
+                    .as_u64()
+                    .unwrap(),
+            );
+            std::fs::remove_dir_all(root).unwrap();
+        }
+        assert!(
+            told[0] > 2_000 && told[0] < told[1] && told[1] < told[2],
+            "{told:?}"
+        );
+        // No longer than a follow waits itself, however patient the entry is.
+        assert!(told[2] < 60_000, "{told:?}");
+    }
+
+    /// A scanner that hangs keeps one of the 16 places only for a short time.
+    #[tokio::test]
+    async fn a_scanner_that_hangs_ends_the_follow_soon() {
+        let (host, root, _) = all("hung").await;
+        let mut c = client(&host).await;
+        let begun = Instant::now();
+        send(&mut c, follow(1, "hung", 0)).await;
+        assert_eq!(next(&mut c).await["type"], "error");
+        assert!(begun.elapsed() < Duration::from_secs(30));
         std::fs::remove_dir_all(root).unwrap();
     }
 

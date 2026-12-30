@@ -51,7 +51,9 @@ not see which jobs there are, and could not stop one. The owner asked for the wh
 ## Limits
 
 - One socket follows at most 4 jobs and all sockets together 16. Each follow holds a thread while it
-  waits for the scanner. A reader that does not read holds its follow back; nothing piles up.
+  waits for the scanner, 10 seconds at most for one answer. A reader that does not read holds its follow
+  back; nothing piles up.
+- A server keeps at most 64 sockets, and closes one that never showed the token after 10 silent minutes.
 - A follow notices that it is to end after the page it is at, about a second when there is no news.
 - What a scanner forgot is told as a number in `missed`. The records themselves are in `records`.
 - Going on from a cursor assumes that the scanner's log keeps its numbers. masscan's does not over a
