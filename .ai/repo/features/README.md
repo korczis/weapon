@@ -81,6 +81,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Exec gate](exec-gate.md) | n/a | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Federation](federation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Flows](flows.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [HTTP API](http-api.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | n/a | yes |
 | [Invocation](invocation.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | yes | gap | gap | gap | gap |

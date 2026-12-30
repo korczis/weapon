@@ -116,7 +116,7 @@
    "asking": "Asking…",
    "asks": {
     "call": "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
-    "compare": "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
+    "compare": "What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted)",
     "engagement": "The engagement in force: what it grants and until when, or why there is none",
     "events": "One page of what a scan found, after a cursor",
     "jobs": "The jobs a scanner lists, in its order, and which of them are not over",
@@ -135,7 +135,7 @@
    "choose_both": "choose an earlier and a later job first",
    "closed": "Closed",
    "compare": "Compare",
-   "compare_about": "Which ports opened and closed between two jobs of one scanner, and which hosts of the later one answered alike.",
+   "compare_about": "Which ports opened, closed or gave no answer between two jobs of one scanner, and which hosts of the later one answered alike.",
    "compared": "From job {before} to job {after} on {remote}",
    "connected": "Connected to weapon {version}.",
    "connecting": "Connecting…",
@@ -177,6 +177,7 @@
     "job": "Job",
     "line": "Line",
     "made": "Probes made, none sent",
+    "open_in": "Open in",
     "percent": "Percent",
     "port": "Port",
     "ports": "Ports",
@@ -321,6 +322,7 @@
    "title": "Console",
    "too_many": "{n} cards would be too many to read in a drawing; the table has them all.",
    "two_counts": "The scanner reports open ports, a moment late. The table has a line for every record, and a text a host sent is a record of its own.",
+   "unanswered": "No answer in the other scan",
    "unfollow": "Stop following",
    "unlisted": "a job the scanner no longer lists",
    "unreachable": "the server does not answer",
@@ -350,7 +352,7 @@
    "asking": "Ptám se…",
    "asks": {
     "call": "Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne",
-    "compare": "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)",
+    "compare": "Co se mezi dvěma skeny otevřelo, zavřelo nebo zůstalo bez odpovědi a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)",
     "engagement": "Platná zakázka: co povoluje a do kdy, nebo proč žádná není",
     "events": "Jedna stránka toho, co sken našel, od kurzoru dál",
     "jobs": "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily",
@@ -369,7 +371,7 @@
    "choose_both": "nejdřív vyberte dřívější a pozdější úlohu",
    "closed": "Zavřené",
    "compare": "Porovnat",
-   "compare_about": "Které porty se mezi dvěma úlohami jednoho skeneru otevřely a zavřely a které stroje z té pozdější odpověděly stejně.",
+   "compare_about": "Které porty se mezi dvěma úlohami jednoho skeneru otevřely, zavřely nebo zůstaly bez odpovědi a které stroje z té pozdější odpověděly stejně.",
    "compared": "Od úlohy {before} k úloze {after}, skener {remote}",
    "connected": "Připojeno k weaponu {version}.",
    "connecting": "Připojuji…",
@@ -411,6 +413,7 @@
     "job": "Úloha",
     "line": "Řádek",
     "made": "Vytvořeno sond, žádná neodeslána",
+    "open_in": "Otevřený v",
     "percent": "Procent",
     "port": "Port",
     "ports": "Porty",
@@ -555,6 +558,7 @@
    "title": "Konzole",
    "too_many": "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny.",
    "two_counts": "Skener hlásí otevřené porty, a to se zpožděním. Tabulka má řádek pro každý záznam a text, který stroj poslal, je samostatný záznam.",
+   "unanswered": "Ve druhém skenu bez odpovědi",
    "unfollow": "Přestat sledovat",
    "unlisted": "úloha, kterou už skener neuvádí",
    "unreachable": "server neodpovídá",
@@ -570,7 +574,7 @@
   },
   {
    "name": "compare-scans.rhai",
-   "script": "// What changed between the last two scans that ended? Reads only.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet ended = [];\ntry {\n    ended = operate(\"jobs\", #{ remote: remote }).jobs.filter(|job| !job.open);\n} catch (why) {\n    print(`no scanner to ask: ${why}`);\n}\nif ended.len() < 2 {\n    print(\"two scans that ended are needed; run them one after the other\");\n    return \"nothing to compare\";\n}\nended.sort(|a, b| b.created - a.created);\nlet after = ended[0].id;\nlet before = ended[1].id;\nlet change = operate(\"compare\", #{ remote: remote, before: before, after: after });\n\nprint(`${before} compared with ${after}`);\nfor port in change.opened { print(`opened ${port.ip} ${port.port}/${port.proto}`); }\nfor port in change.closed { print(`closed ${port.ip} ${port.port}/${port.proto}`); }\nfor group in change.groups { print(`answered alike: ${group.hosts}`); }\nif change.not_grouped != () { print(`not grouped: ${change.not_grouped}`); }\nfor caveat in change.caveats { print(`mind: ${caveat}`); }\nchange.to_json()\n"
+   "script": "// What changed between the last two scans that ended? Reads only.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet ended = [];\ntry {\n    ended = operate(\"jobs\", #{ remote: remote }).jobs.filter(|job| !job.open);\n} catch (why) {\n    print(`no scanner to ask: ${why}`);\n}\nif ended.len() < 2 {\n    print(\"two scans that ended are needed; run them one after the other\");\n    return \"nothing to compare\";\n}\nended.sort(|a, b| b.created - a.created);\nlet after = ended[0].id;\nlet before = ended[1].id;\nlet change = operate(\"compare\", #{ remote: remote, before: before, after: after });\n\nprint(`${before} compared with ${after}`);\nfor port in change.opened { print(`opened ${port.ip} ${port.port}/${port.proto}`); }\nfor port in change.closed { print(`closed ${port.ip} ${port.port}/${port.proto}`); }\nfor port in change.unanswered { print(`no answer in the other scan: ${port.ip} ${port.port}/${port.proto}, open in ${port.open_in}`); }\nfor group in change.groups { print(`answered alike: ${group.hosts}`); }\nif change.not_grouped != () { print(`not grouped: ${change.not_grouped}`); }\nfor caveat in change.caveats { print(`mind: ${caveat}`); }\nchange.to_json()\n"
   },
   {
    "name": "count.rhai",

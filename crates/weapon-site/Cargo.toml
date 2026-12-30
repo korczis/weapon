@@ -14,3 +14,6 @@ serde_json.workspace = true
 sha2.workspace = true
 toml.workspace = true
 weapon-core = { path = "../weapon-core" }
+
+[dev-dependencies]
+weapon-flow = { path = "../weapon-flow" }

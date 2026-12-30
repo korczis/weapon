@@ -217,6 +217,7 @@ mod tests {
         let mut facts = vec![
             json!(Progress::default()),
             json!(Planned {
+                steps: Vec::new(),
                 ranges: vec![],
                 ports: "80".into(),
                 rate: 1.0,

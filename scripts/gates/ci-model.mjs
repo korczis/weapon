@@ -61,7 +61,7 @@ const SETUP = [
   'cargo build --locked -p weapon',
   'git submodule update --init --depth 1 external/masscan external/waveglass external/algoglyph',
   'rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown',
-  'sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev',
+  'sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev nmap',
   'curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \\',
   '-o elan-init.sh',
   'sh elan-init.sh -y --default-toolchain none',

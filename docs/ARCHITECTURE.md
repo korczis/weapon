@@ -109,7 +109,8 @@ of yours that touches a network is not checked against it.** weapon starts it li
 what it reaches is your responsibility.
 
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
-(`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
+(`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
+addresses are cut out (`Exclusion`), the bounds on reactions (`Guard`), the origins of web pages
 (`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
 a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
 cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of

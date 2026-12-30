@@ -27,7 +27,7 @@ gates:
   - id: neighbours
     job: neighbours
     runs: bash scripts/neighbours.sh
-    summary: weapon works with the real masscan, waveglass, majordomus and algoglyph; nothing is transmitted
+    summary: weapon works with the real masscan, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
     runs: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10

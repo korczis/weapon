@@ -1021,9 +1021,10 @@
         const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
         if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { lang: 'en' }, one))));
         if (answer.not_grouped) parts.push(note(make('span', {}, `${words.not_grouped}: `, quoted(answer.not_grouped)), 'ungrouped'));
-        for (const name of ['opened', 'closed']) {
+        // Only some scanners tell that a port gave no answer.
+        for (const name of ['opened', 'closed', ...(answer.unanswered.length ? ['unanswered'] : [])]) {
           const ports = table(name, words[name]);
-          ports.add(answer[name]);
+          ports.add(name === 'unanswered' ? answer[name].map((one) => ({ ...one, open_in: words[one.open_in] })) : answer[name]);
           parts.push(under(`${words[name]}: ${number(answer[name].length)}`), answer[name].length ? ports.el : note(words.none_changed, 'none'));
         }
         const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });

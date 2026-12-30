@@ -25,6 +25,7 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `federation.scan.answer.ranges` | has to be there |
 | `federation.scan.answer.rate` | has to be there |
 | `federation.scan.answer.refusal` | has to be there |
+| `federation.scan.answer.steps` | none |
 | `federation.scan.answer.transmits` | has to be there |
 | `federation.scan.arguments.exclude` | has to be there |
 | `federation.scan.arguments.key` | has to be there |
@@ -86,17 +87,23 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 | `federation.scan.records.open` | has to be there |
 | `federation.scan.records.page` | has to be there |
 | `federation.scan.records.port` | has to be there |
+| `federation.scan.records.ports` | none |
 | `federation.scan.records.presence` | has to be there |
 | `federation.scan.records.proto` | has to be there |
 | `federation.scan.records.records` | has to be there |
 | `federation.scan.records.service` | has to be there |
+| `federation.scan.records.silent` | none |
 | `federation.scan.records.state` | has to be there |
 | `federation.scan.records.status` | has to be there |
 | `federation.scan.records.steady` | has to be there |
 | `federation.scan.records.tool` | has to be there |
 | `federation.scan.records.total` | has to be there |
+| `federation.scan.records.unanswered` | none |
 | `federation.scan.start` | has to be there |
 | `federation.sources` | none |
+| `federation.steps` | none |
+| `federation.steps.ports` | none |
+| `federation.steps.scanner` | has to be there |
 | `federation.timeout_seconds` | `60` |
 | `federation.token_env` | none |
 | `federation.url` | has to be there |
