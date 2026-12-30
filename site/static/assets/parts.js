@@ -78,6 +78,34 @@
   }
 
   /**
+   * What stands where something could not be loaded: a sentence, and a button that calls `retry`.
+   * `again` is the word on the button.
+   */
+  function gap(again, retry) {
+    const told = document.createElement('p');
+    told.setAttribute('role', 'status');
+    const ask = button('btn', { again: '' }, retry);
+    ask.textContent = again;
+    const el = Object.assign(document.createElement('div'), { hidden: true, className: 'well grid justify-items-start gap-3 p-4' });
+    el.dataset.missing = '';
+    el.append(told, ask);
+    return {
+      el,
+      say(text) {
+        el.hidden = false;
+        told.textContent = text;
+      },
+      /** Takes it away, and answers whether the keyboard stood there and needs another place. */
+      leave() {
+        const had = el.contains(document.activeElement);
+        el.hidden = true;
+        told.textContent = '';
+        return had;
+      },
+    };
+  }
+
+  /**
    * A graph in its figure. The figure holds a `[data-graph-tools]` for the controls and a
    * `[data-graph-frame]` around the box that is drawn in. The site adds this to an Alpine component,
    * the console uses it as it is.
@@ -105,14 +133,8 @@
       this.hint.dataset.hint = '';
       figure.querySelector('[data-graph-tools]').append(...this.moves, this.turn, this.fill);
       this.frame = figure.querySelector('[data-graph-frame]');
-      this.told = document.createElement('p');
-      this.told.setAttribute('role', 'status');
-      this.retry = button('btn', { again: '' }, () => this.draw());
-      this.retry.textContent = words.again;
-      this.gap = Object.assign(document.createElement('div'), { hidden: true, className: 'well grid justify-items-start gap-3 p-4' });
-      this.gap.dataset.missing = '';
-      this.gap.append(this.told, this.retry);
-      this.frame.append(this.hint, this.gap);
+      this.gap = gap(words.again, () => this.draw());
+      this.frame.append(this.hint, this.gap.el);
       // A plain wheel scrolls the page past the graph; a note says what zooms it.
       this.frame.addEventListener('wheel', (event) => {
         this.hint.hidden = !this.drawn || event.ctrlKey || event.metaKey;
@@ -157,17 +179,16 @@
     act(name) { window.weaponGraph.act(this.box, name); },
     /** Without its libraries there is no drawing: the figure says so, and where the same is found. */
     missing(is) {
-      const had = this.gap.contains(document.activeElement);
-      this.gap.hidden = !is;
-      this.told.textContent = is ? `${this.words.missing} ${this.words.instead}` : '';
+      const had = !is && this.gap.leave();
+      if (is) this.gap.say(`${this.words.missing} ${this.words.instead}`);
       // How a drawing is moved is no help while there is none.
       for (const el of [this.box, document.getElementById(this.box.getAttribute('aria-describedby'))]) el.hidden = is;
-      if (had && !is) this.box.focus();
+      if (had) this.box.focus();
     },
     // One drawing after another: some take two layouts, so side by side an older one could end last.
     // One that failed is waited for too, and does not stop the next.
     draw() {
-      if (!this.gap.hidden) this.told.textContent = this.words.bringing;
+      if (!this.gap.el.hidden) this.gap.say(this.words.bringing);
       this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...this.files.map(load)]).then(async () => {
         this.missing(false);
         this.width = this.box.clientWidth;
@@ -192,5 +213,5 @@
     },
   });
 
-  window.weaponParts = { isDark, load, graph };
+  window.weaponParts = { isDark, load, gap, graph };
 })();

@@ -172,7 +172,8 @@ that sends nothing.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
-planned, waits until you allow it on the page.
+planned, waits until you allow it on the page. The rest of the page does not need it: when its script cannot
+be loaded, the page says so and offers another try.
 [How that was decided](docs/ARCHITECTURE.md#the-agent-of-a-browser).
 
 Names, banners and errors come from strangers and are shown as text only. The page loads and asks nothing
@@ -185,7 +186,7 @@ address the server prints after `editor:`; it brings the local token, which `run
 The address is printed only in a terminal. Otherwise open `/editor#local=<token>` with the token from
 the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
-run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
+run, stop and save. When CodeMirror cannot be loaded, a plain box takes its place and runs and saves the same. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
 is at the top of `crates/weapon/src/live.rs`. The same socket [follows a scan](docs/federation.md#following-a-scan) while it runs. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
 exec mode and the caller's token.

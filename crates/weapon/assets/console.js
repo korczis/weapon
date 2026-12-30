@@ -420,8 +420,15 @@
   const agent = (() => {
     // The lab of the public site plays a recording: it has no server, so it offers no agent anything.
     const { recorded } = window.weaponLive;
-    const ready = recorded ? Promise.resolve() : load('/editor/webmcp.js');
     const said = status('agent');
+    said.tabIndex = -1; // the keyboard stands here when the button beside it goes
+    const gap = window.weaponParts.gap(words.graph.again, () => {
+      gap.say(words.agent_bringing);
+      start();
+    });
+    // Resolved once webmcp.js is there; the rest of the page never waits for it.
+    let arrived;
+    const here = new Promise((done) => { arrived = done; });
     const calls = make('div', { className: 'grid min-w-0 gap-4', data: { agent: '' } });
     calls.setAttribute('aria-live', 'assertive');
     let mine = new AbortController();
@@ -449,22 +456,33 @@
       if (name === 'scan' && !input.plan) jobs.read();
       return told;
     };
-    const stop = () => mine.abort();
+    function stop() {
+      mine.abort();
+      gap.leave();
+    }
     /** Offered while the page is connected, and to nobody else than this browser. */
     async function start() {
       if (recorded) return;
-      stop();
+      mine.abort();
       mine = new AbortController();
       const { signal } = mine;
       const { page_tools: tools, operations: all } = link.hello;
-      await ready;
-      const told = await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
+      try {
+        await load('/editor/webmcp.js');
+      } catch {
+        if (!signal.aborted) gap.say(words.agent_missing);
+        return;
+      }
+      arrived();
+      // The connection may have ended meanwhile, before the script came or before the browser answered.
+      const told = !signal.aborted && await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
       if (signal.aborted) return;
+      if (gap.leave()) said.focus();
       if (!told) tell(said, 'none', words.agent_none);
       else if (told.refused.length) tell(said, 'error', told.refused.join('; '));
       else tell(said, 'on', say(words.agent_on, { n: number(tools.length), api: told.api }));
     }
-    return { ready, said, calls, start, stop };
+    return { here, said, gap: gap.el, calls, start, stop };
   })();
 
   /* ---- A table that draws only the lines in view ---- */
@@ -1162,15 +1180,19 @@
       const found = Object.fromEntries(names.filter((key) => here[key]).map((key) => [key, here[key]]));
       return names.every((key) => key in found) ? { ...example, ...found } : found;
     }
-    /** The same call on every surface. */
+    /** The same call on every surface, as webmcp.js writes it: shown as soon as that is there. */
     function calls(name, value) {
-      const tool = window.weaponTools && link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
-      const every = tool ? Object.entries(window.weaponTools.samples(name, tool.name, value)) : [];
-      return make('details', { className: 'well min-w-0', hidden: !tool, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls),
-        ...every.map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } }, make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+      const el = make('details', { className: 'well min-w-0', hidden: true, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls));
+      agent.here.then(() => {
+        const tool = link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
+        el.append(...Object.entries(window.weaponTools.samples(name, tool.name, value)).map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } },
+          make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+        el.hidden = false;
+      });
+      return el;
     }
     const every = make('a', { className: 'inline-flex min-h-11 items-center font-medium text-fg-brand underline', href: root.dataset.api, data: { api: '' } }, words.operations_every);
-    return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
+    return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, agent.gap, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
       const { properties = {}, examples: [example = {}] = [] } = one.input;
       const value = known(example);
       return [shut(one) || form({
@@ -1215,7 +1237,6 @@
 
   /** The first `hello` says what there is; the page is made from it once. */
   async function begin() {
-    await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
     jobs.offer(scannerOf(asked.get('remote'))?.name);
