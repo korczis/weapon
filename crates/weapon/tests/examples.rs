@@ -101,6 +101,12 @@ fn every_example_says_what_it_is_for() {
         .status
         .success());
 
+    // A tool is named after its folder only when the folder was named: these ids are published.
+    std::fs::write(dir.join("justfile"), "build:\n").unwrap();
+    let out = weapon(&dir, &["--root", ".", "list"]);
+    let listed = String::from_utf8(out.stdout).unwrap();
+    assert!(listed.contains("local-root-just-build"), "{listed}");
+
     let out = weapon(&dir, &["--root", "nowhere", "list"]);
     let why = String::from_utf8(out.stderr).unwrap();
     assert!(why.contains("nowhere is not a folder"), "{why}");

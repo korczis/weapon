@@ -61,6 +61,9 @@ pub struct Keeping {
 /// The hash of a configuration. Its tokens are never written, so they are not in it: others see the hash in the list of
 /// processes, that of a short token could be reversed, and no run depends on one.
 pub fn fingerprint(cfg: &Config) -> String {
+    let mut cfg = cfg.clone();
+    // One process has it as it was typed, and one that weapon starts gets the whole path.
+    cfg.root = std::path::absolute(&cfg.root).unwrap_or(cfg.root);
     hash(&json!(cfg))
 }
 

@@ -74,17 +74,17 @@ title = { en = "Where the control ends", cs = "Kde kontrola končí" }
 [sections.text]
 en = '''
 - The program itself has to hold the rate. [weapon hands it over](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit) and does not count packets. nmap counts connections, and the kernel repeats the first packet of one that gets no answer, so more packets leave than the rate says.
-- The rate holds for one run. Two runs at once may each use all of it.
+- One active run at a time is allowed in an engagement, and [a second one is refused](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes), so two never share the rate. A copy of the file and another user of the machine count separately, and scans that masscan runs for `weapon scan` are not covered.
 - weapon trusts the program that `PATH` finds under that name.
 - A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
 - Scanners of web applications are not included. The engagement speaks of addresses, ports and packets, and it cannot bound what they do.
-- The arsenal exists on the [command line](topic:command-line) only.
+- The passive programs are on the [command line](topic:command-line) only. nmap can also be asked as a scanner over HTTP, MCP and Rhai, alone or as a step of a [flow](topic:scan-flows).
 '''
 cs = '''
 - Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::an_active_program_is_handed_every_limit), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
-- Rychlost platí pro jeden běh. Dva současné běhy ji mohou využít každý celou.
+- V jedné zakázce smí běžet jen jeden aktivní běh a [druhý weapon odmítne](test:weapon-flow/turn::tests::the_next_run_waits_for_both_processes), takže se o rychlost nikdy nedělí dva. Kopie souboru a jiný uživatel počítače se počítají zvlášť a na skeny, které pro `weapon scan` provádí masscan, se to nevztahuje.
 - weapon věří programu, který pod daným jménem najde `PATH`.
 - Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.
 - Skenery webových aplikací tu nejsou. Zakázka mluví o adresách, portech a paketech a jejich činnost omezit neumí.
-- Arzenál je jen na [příkazové řádce](topic:command-line).
+- Pasivní programy jsou jen na [příkazové řádce](topic:command-line). nmap lze použít i jako skener přes HTTP, MCP a Rhai, samostatně nebo jako krok [řetězu skenerů](topic:scan-flows).
 '''

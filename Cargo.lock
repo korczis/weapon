@@ -1950,6 +1950,7 @@ dependencies = [
  "sha2",
  "toml",
  "weapon-core",
+ "weapon-flow",
 ]
 
 [[package]]

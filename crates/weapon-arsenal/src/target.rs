@@ -303,8 +303,6 @@ mod tests {
         assert!(why.contains("at most 256"), "{why}");
     }
 
-    /// What `joined_exact` and `joined_apart` prove of the model, asked of this code: for every
-    /// three ranges of six addresses, at both ends of the address space.
     /// The cases of `lean/Check.lean` are answered as its models answer them.
     #[test]
     fn targets_are_cut_and_joined_as_in_the_model() {
@@ -317,11 +315,8 @@ mod tests {
                 .collect()
         };
         for case in all["joined"].as_array().unwrap() {
-            assert_eq!(
-                joined(ranges(&case["in"]["of"])),
-                ranges(&case["out"]),
-                "{case}"
-            );
+            let of = joined(ranges(&case["in"]["of"]));
+            assert_eq!(of, ranges(&case["out"]), "{case}");
         }
         for case in all["handed"].as_array().unwrap() {
             let left = without(&ranges(&case["in"]["of"]), &ranges(&case["in"]["without"]));
@@ -331,6 +326,8 @@ mod tests {
         }
     }
 
+    /// What `joined_exact` and `joined_apart` prove of the model, asked of this code: for every
+    /// three ranges of six addresses, at both ends of the address space.
     #[test]
     fn joined_ranges_hold_the_same_addresses_and_do_not_touch() {
         for base in [0, u32::MAX - 5] {

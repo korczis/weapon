@@ -378,7 +378,7 @@ title = { en = "How each part works, and where it ends", cs = "Jak jednotlivé �
 lead = { en = "Each paper names its sources, its limits and the code it describes. Most have a lab.", cs = "Každý výklad uvádí zdroje, meze a kód, který popisuje. Většina má laboratoř." }
 [[papers.groups]]
 title = { en = "Reach", cs = "Dosah" }
-tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
+tiles = [{ topic = "scoped-recon" }, { topic = "scan-console" }, { topic = "scan-flows" }, { topic = "local-arsenal" }, { topic = "mcp-federation" }, { topic = "event-reactions" }, { topic = "purple-team-detection" }, { topic = "workspace-attack-surface" }]
 [[papers.groups]]
 title = { en = "Control", cs = "Kontrola" }
 tiles = [{ topic = "exec-gate" }, { topic = "audit-log" }, { topic = "bounded-automation" }, { topic = "proofs-and-measurements" }]
@@ -608,7 +608,7 @@ many = { en = "{n} experiments", cs = "{n} experimentů" }
 passed = { en = "all gave the published result", cs = "všechny daly zveřejněný výsledek" }
 [tests.states]
 code = { label = { en = "tested on the real code", cs = "testováno na skutečném kódu" }, about = { en = "The code of weapon itself ran.", cs = "Běžel přímo kód weapon." } }
-neighbour = { label = { en = "with the real neighbour, nothing sent", cs = "se skutečným sousedem, nic se neodeslalo" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }
+neighbour = { label = { en = "with the real neighbour, nothing sent outside", cs = "se skutečným sousedem, nic neodešlo ven" }, about = { en = "The code ran against the real program it works with, such as masscan.", cs = "Kód běžel proti skutečnému programu, se kterým pracuje, například masscan." } }
 stand_in = { label = { en = "with a stand-in", cs = "s náhradou" }, about = { en = "The test answered in place of the program weapon works with.", cs = "Za program, se kterým weapon pracuje, odpovídal test." } }
 model = { label = { en = "proven for a model", cs = "dokázáno pro model" }, about = { en = "Lean proved it of a model of the code, not of the code.", cs = "Lean to dokázal o modelu kódu, ne o kódu samotném." } }
 measured = { label = { en = "measured", cs = "změřeno" }, about = { en = "An experiment ran again and gave the published result.", cs = "Experiment proběhl znovu a dal zveřejněný výsledek." } }
@@ -618,8 +618,8 @@ unknown = { label = { en = "no results in this build", cs = "bez výsledků v to
 weapon-core = { label = { en = "Core library", cs = "Jádro" }, about = { en = "The rules weapon decides by: scope, permission, limits, the audit log, discovery, and what scripts may do.", cs = "Pravidla, podle kterých weapon rozhoduje: rozsah, oprávnění, limity, auditní log, hledání nástrojů a co smějí skripty." } }
 weapon = { label = { en = "Program and servers", cs = "Program a servery" }, about = { en = "The command line, the HTTP and MCP servers and the live console, and whether the documents follow the code.", cs = "Příkazový řádek, servery HTTP a MCP, živá konzole a to, zda dokumentace odpovídá kódu." } }
 weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
-weapon-flow = { label = { en = "Arsenal: the run", cs = "Arzenál: běh" }, about = { en = "Starting such a program, passing on what it says and ending it in time.", cs = "Spuštění takového programu, předávání toho, co vypisuje, a včasné ukončení." } }
-neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, waveglass, Majordomus and algoglyph. masscan scans offline here, so nothing is sent.", cs = "weapon proti skutečným programům masscan, waveglass, Majordomus a algoglyph. masscan tu skenuje offline, takže nic neodejde." } }
+weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
+neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline nebo v uzavřené síti, takže žádný paket neopustí počítač." } }
 proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope, the limits of reactions and the reading of findings.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu, limitů reakcí a čtení nálezů." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
@@ -1124,6 +1124,21 @@ duplicate = { en = "duplicate", cs = "duplicita" }
 rate_limited = { en = "over the rate", cs = "nad limit četnosti" }
 ignored = { en = "another event", cs = "jiná událost" }
 invalid = { en = "not JSON", cs = "není JSON" }
+
+[labs.flow]
+title = { en = "Which machine reaches the second scanner?", cs = "Který stroj se dostane k druhému skeneru?" }
+targets = { en = "Targets", cs = "Cíle" }
+excluded = { en = "Excluded, or empty", cs = "Vyloučeno, nebo prázdné" }
+most = { en = "Machines in one job at most", cs = "Nejvýše strojů v jedné úloze" }
+found = { en = "What the first scanner reports, an address per line. A line `idle` means that the second scanner is free", cs = "Co hlásí první skener, na řádku jedna adresa. Řádek `idle` znamená, že druhý skener má volno" }
+waits = { en = "waits for a job", cs = "čeká na úlohu" }
+known = { en = "known already", cs = "už je známý" }
+outside = { en = "not permitted: the flow ends here", cs = "není povolený: flow tady skončí" }
+ended = { en = "never reached", cs = "už se nezpracuje" }
+invalid = { en = "not an address", cs = "není adresa" }
+nothing = { en = "nothing waits", cs = "nic nečeká" }
+job = { en = "one job", cs = "jedna úloha" }
+none = { en = "The targets cannot be read, or nothing was reported.", cs = "Cíle nelze přečíst, nebo nic nebylo nahlášeno." }
 
 [labs.guard]
 title = { en = "A burst of events against the guard", cs = "Dávka událostí proti pojistce" }
