@@ -109,6 +109,25 @@ def grow (g : Guard) : Nat → { at_ : Nat × Nat // Chain g at_.1 at_.2 }
     if bound : depth + 1 ≤ g.maxDepth then ⟨(depth + 1, length + 1), .next chain bound⟩
     else ⟨(depth, length), chain⟩
 
+def effectName : Tools.Effect → String
+  | .read => "read"
+  | .change => "change"
+  | .emit => "emit"
+
+/-- The effect of a name. An empty one says that the operator has no word on the tool. -/
+def effectNamed : String → Except String (Option Tools.Effect)
+  | "" => .ok none
+  | "read" => .ok (some .read)
+  | "change" => .ok (some .change)
+  | "emit" => .ok (some .emit)
+  | other => .error s!"no effect: {other}"
+
+/-- A hint that is not `true` or `false` is absent. -/
+def hint : String → Option Bool
+  | "true" => some true
+  | "false" => some false
+  | _ => none
+
 /-- Every question. A border stands beside what lies on either side of it. -/
 def questions : List Question := [
   { name := "score"
@@ -131,6 +150,26 @@ def questions : List Question := [
     answer := fun case => do
       let modes := { defaultModes with exec := ← field Bool case "on" }
       return toJson (execAllowed { modes, execToken := ← field String case "token" }) },
+  { name := "effect"
+    cases := ["true", "false", ""].flatMap fun reads => ["true", "false", ""].flatMap fun opens =>
+      ["read", "change", "emit", ""].flatMap fun word => [true, false].map fun allowed =>
+        json% { "read_only": $(reads), "open_world": $(opens), "operator": $(word),
+          "allowed": $(allowed) }
+    answer := fun case => do
+      let word ← effectNamed (← field String case "operator")
+      let reads := hint (← field String case "read_only")
+      let effect := Tools.effectOf reads (hint (← field String case "open_world")) word
+      let allowed ← field Bool case "allowed"
+      return json% { "effect": $(effectName effect), "runs": $(Tools.runs effect allowed) } },
+  { name := "needs"
+    cases := [true, false].flatMap fun shows => [true, false].flatMap fun introspect =>
+      [true, false].map fun orchestrate =>
+        json% { "shows": $(shows), "introspect": $(introspect), "orchestrate": $(orchestrate) }
+    answer := fun case => do
+      let needs := if ← field Bool case "shows" then .introspect else .orchestrate
+      let modes := { defaultModes with
+        introspect := ← field Bool case "introspect", orchestrate := ← field Bool case "orchestrate" }
+      return toJson (Tools.met needs modes) },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

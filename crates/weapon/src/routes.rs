@@ -112,7 +112,8 @@ pub(crate) fn all() -> Vec<Route> {
             "responses": { "200": { "description": "capability" }, "403": { "description": "introspect mode is off" }, "404": { "description": "unknown id" } }
         })),
         post("/invoke", http::invoke).told(json!({
-            "summary": "Invoke a capability (orchestrate mode)",
+            "summary": "Invoke a capability (orchestrate mode); a recipe takes plain words only, any other needs exec mode and the header x-weapon-token",
+            "parameters": [ { "name": "X-Weapon-Token", "in": "header", "schema": { "type": "string" } } ],
             "requestBody": { "required": true, "content": { "application/json": { "schema": Invoke::schema() } } },
             "responses": { "200": { "description": "invocation result" }, "400": { "description": "disabled, not understood or failed; `error` says why" } }
         })),
@@ -148,17 +149,24 @@ pub(crate) fn all() -> Vec<Route> {
         get(PAGES[0].path, pages::editor).told(page(&PAGES[0])),
         get(PAGES[1].path, pages::console).told(page(&PAGES[1])),
     ];
-    // The route of an operation: its input is the body.
+    // The route of an operation: its input is the body, and the modes it needs are those the desk asks.
     all.extend(OPERATIONS.iter().map(|o| {
         let answer = move |State(state): State<AppState>, headers: HeaderMap, Body(input): Body| {
             http::operate(state, o.name, headers, input)
         };
-        post(&format!("/{}", o.name), answer).told(json!({
+        let modes = o.needs.modes();
+        let mut words = json!({
             "summary": o.about,
+            "description": format!("Needs {} mode.", modes.join(" and ")),
             "x-effect": o.effect,
+            "x-needs": o.needs,
             "requestBody": { "required": true, "content": { "application/json": { "schema": (o.input)() } } },
-            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" }, "403": { "description": "introspect mode is off, for an operation that shows what there is" } }
-        }))
+            "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
+        });
+        if modes.contains(&"introspect") {
+            words["responses"]["403"] = json!({ "description": "introspect mode is off" });
+        }
+        post(&format!("/{}", o.name), answer).told(words)
     }));
     all
 }

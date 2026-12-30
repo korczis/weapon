@@ -5,7 +5,7 @@
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# constants of findings.rs; `door/` from the constant of door.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 
 [[claim]]
@@ -29,6 +29,11 @@ cs = [
   "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
   "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
 ]
+
+[[claim]]
+file = "site/i18n/topics/audit-log.toml"
+en = ["up to {door/logged} a minute"]
+cs = ["nejvýš {door/logged}krát za minutu"]
 
 [[claim]]
 file = "docs/federation.md"

@@ -81,7 +81,8 @@ impl Default for ScriptLimits {
 #[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
-    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon.
+    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon. It is shown to
+    /// callers and written to the log, so it holds no user and no password.
     pub url: String,
     #[serde(default)]
     pub description: String,
@@ -342,6 +343,24 @@ impl Default for RemoteMcp {
     }
 }
 
+impl RemoteMcp {
+    /// Refuses an address with a user or a password in it. The reason does not repeat it.
+    fn bare(&self) -> Result<(), String> {
+        let rest = self
+            .url
+            .split_once("://")
+            .map_or(&*self.url, |(_, rest)| rest);
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        match host.contains('@') {
+            false => Ok(()),
+            true => Err(format!(
+                "the `url` of the server {} holds a user or a password, and an address is shown to callers; name the variable that holds its token in `token_env`",
+                self.name
+            )),
+        }
+    }
+}
+
 /// Full configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -354,7 +373,8 @@ pub struct Config {
     /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
     #[serde(skip)]
     pub locals: Locals,
-    /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
+    /// The file with the authorization of the test (`engagement.example.toml`). Empty: no scan and
+    /// no active program of the arsenal starts. Recipes, scripts and passive programs do not ask it.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
     #[serde(rename = "library")]
@@ -461,6 +481,7 @@ impl Config {
     /// A source that is not there is an error: it would close nothing, and the scanner it was meant
     /// for would run.
     fn settle(&mut self, base: &Path) -> Result<(), String> {
+        self.federation.iter().try_for_each(RemoteMcp::bare)?;
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -755,6 +776,38 @@ mod tests {
         let cfg = Config::load(None).unwrap();
         assert_eq!(cfg.audit_log, PathBuf::from(".weapon/audit.jsonl"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_address_with_a_password_is_refused_and_not_repeated() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let file = std::env::temp_dir().join(format!("weapon-url-{}.toml", std::process::id()));
+        let read = |url: &str| {
+            let text = format!("[[federation]]\nname = 'm'\nurl = '{url}'\n");
+            std::fs::write(&file, text).unwrap();
+            Config::load(Some(&file)).map_err(|e| e.to_string())
+        };
+        for url in [
+            "http://user:pw9@127.0.0.1:1/mcp",
+            "http://pw9@127.0.0.1/mcp",
+            "http://:pw9@127.0.0.1?x",
+            "user:pw9@127.0.0.1",
+        ] {
+            let why = read(url).unwrap_err();
+            assert!(
+                why.contains("server m") && why.contains("token_env"),
+                "{why}"
+            );
+            assert!(!why.contains("pw9"), "{why}");
+        }
+        for url in [
+            "http://127.0.0.1:1/a@b",
+            "http://a.example?u=a@b",
+            "local:x",
+        ] {
+            assert_eq!(read(url).unwrap().federation[0].url, url);
+        }
+        std::fs::remove_file(file).unwrap();
     }
 
     #[cfg(unix)]

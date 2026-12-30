@@ -454,7 +454,7 @@ raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument O
 "/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)", of = "e77d0f28" }
 "/capabilities" = { cs = "Seznam schopností (režim introspect)", of = "71542b87" }
 "/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)", of = "488197df" }
-"/invoke" = { cs = "Spustí schopnost (režim orchestrate)", of = "09d4c439" }
+"/invoke" = { cs = "Spustí schopnost (režim orchestrate); recept bere jen prostá slova, jiná potřebují režim exec a hlavičku x-weapon-token", of = "761a5e8b" }
 "/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token", of = "f823eac7" }
 "/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho", of = "84ef2430" }
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }

@@ -19,8 +19,8 @@ use crate::audit::Audit;
 use crate::capability::{execute_raw, Capability, InvokeResult};
 use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
-use crate::registry::Registry;
-use crate::request::{Invoke, Request};
+use crate::registry::{Call, Registry};
+use crate::request::{Invoke, Request, UNREAD};
 use crate::secret::Shell;
 
 /// One function weapon gives to a script.
@@ -295,6 +295,7 @@ struct Host {
     reg: Arc<Registry>,
     audit: Audit,
     caller: String,
+    shell: Option<Shell>,
     end: End,
     tell: Box<dyn Fn(Event)>,
 }
@@ -354,12 +355,15 @@ impl Host {
         self.goes_on()?;
         let detail = json!({ "id": id, "args": args });
         let open = modes.orchestrate.then_some(());
-        open.ok_or_else(|| "orchestrate mode is disabled".to_string())
-            .and_then(|()| self.reg.permitted(modes, id))
-            .map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
-        self.call("rhai.invoke", detail, id, args, || {
-            self.reg.invoke(modes, id, args)
-        })
+        let judged = open
+            .ok_or_else(|| "orchestrate mode is disabled".to_string())
+            .and_then(|()| self.reg.judge(modes, id, args, self.shell.as_ref()))
+            .and_then(|call| match call {
+                Call::Program(program) => Ok(program),
+                Call::Script(_) => Err(format!("`{id}` is a script and no script runs another")),
+            });
+        let program = judged.map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
+        self.call("rhai.invoke", detail, id, args, || program.run())
     }
 }
 
@@ -398,6 +402,7 @@ pub fn run(
         reg,
         audit,
         caller: caller.into(),
+        shell,
         end: end.clone(),
         tell: Box::new(tell),
     });
@@ -442,8 +447,9 @@ pub fn run(
     engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
         let args: serde_json::Value = rhai::serde::from_dynamic(&args.into())?;
         let input = json!({ "id": id, "args": args });
-        let read = Invoke::read(&input);
-        let asked = read.map_err(|why| h.refuse("rhai.invoke", input, why))?;
+        let asked = Invoke::read(&input).inspect_err(|_| {
+            drop(h.refuse("rhai.invoke", json!({ "id": id }), UNREAD.into()));
+        })?;
         h.invoke(&modes, &asked.id, &asked.args)
     });
 
@@ -452,7 +458,7 @@ pub fn run(
     engine.register_fn("sh", move |command: &str| -> Answer {
         h.goes_on()?;
         let detail = json!({ "command": command });
-        let Some(shell) = &shell else {
+        let Some(shell) = &h.shell else {
             let why = "exec mode is disabled (set modes.exec and an exec token)".into();
             return Err(h.refuse("rhai.sh", detail, why));
         };
@@ -473,6 +479,7 @@ pub fn run(
             cfg: &whole,
             audit: h.audit.clone(),
             caller: &h.caller,
+            gone: h.end.stop.clone(),
         };
         rhai::serde::to_dynamic(desk.run(name, input)?)
     });
@@ -755,6 +762,7 @@ mod tests {
             reg: echo_registry(),
             audit: audit(),
             caller: "test".into(),
+            shell: None,
             end: End {
                 stop: Arc::new(AtomicBool::new(true)),
                 began: Instant::now(),
@@ -809,7 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn an_argument_that_is_no_text_is_refused_and_logged_as_it_was_asked() {
+    fn an_argument_that_is_no_text_is_refused_and_not_logged() {
         let path = std::env::temp_dir().join(format!("weapon-rhai-args-{}", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let ask = r#"invoke("echo", ["--ports", 80, "x"])"#;
@@ -820,8 +828,50 @@ mod tests {
         let log = std::fs::read_to_string(&path).unwrap();
         let line: serde_json::Value = serde_json::from_str(&log).unwrap();
         assert_eq!(line["action"], "refused");
-        let asked = json!({ "id": "echo", "args": ["--ports", 80, "x"] });
-        assert_eq!(line["detail"]["request"], asked);
+        assert_eq!(line["detail"]["request"], json!({ "id": "echo" }));
+        assert_eq!(line["detail"]["why"], UNREAD);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// What `invoke` turns down is a refusal in the log and no call, and a recipe gets no word that
+    /// its shell would read as more, unless the script itself has a shell.
+    #[test]
+    fn a_script_gives_a_recipe_plain_words_and_its_refusals_are_logged_as_such() {
+        let path = std::env::temp_dir().join(format!("weapon-rhai-plain-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let recipe = Capability {
+            id: "recipe".into(),
+            kind: CapabilityKind::JustRecipe,
+            ..echo_registry().all()[0].clone()
+        };
+        let saved = Capability {
+            id: "saved".into(),
+            kind: CapabilityKind::RhaiPipeline,
+            ..recipe.clone()
+        };
+        let reg = Arc::new(Registry::new(vec![recipe, saved]));
+        let ask = |cfg: &Config, script: &str| {
+            let end = run_script(cfg, reg.clone(), Audit::new(&path), script, "test");
+            let log = std::fs::read_to_string(&path).unwrap();
+            let last: serde_json::Value =
+                serde_json::from_str(log.lines().last().unwrap()).unwrap();
+            (end.map_err(|e| e.to_string()), last["action"].clone())
+        };
+        let shut = Config::default();
+        for (script, wanted) in [
+            (r#"invoke("recipe", ["x; id"])"#, "puts it into a shell"),
+            (r#"invoke("saved")"#, "no script runs another"),
+            (r#"invoke("nobody")"#, "unknown capability"),
+        ] {
+            let (end, action) = ask(&shut, script);
+            assert!(end.unwrap_err().contains(wanted), "{script}");
+            assert_eq!(action, "refused", "{script}");
+        }
+        for (cfg, word) in [(shut, "x"), (with_shell(), "x; id")] {
+            let (end, action) = ask(&cfg, &format!("invoke(\"recipe\", [\"{word}\"])"));
+            assert!(end.unwrap().result.contains(&format!("hi {word}")));
+            assert_eq!(action, "rhai.invoke");
+        }
         std::fs::remove_file(path).unwrap();
     }
 

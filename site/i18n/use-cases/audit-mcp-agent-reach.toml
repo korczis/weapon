@@ -194,17 +194,17 @@ en = '''
 | `summary`, `rhai_check`, `rhai_functions` | the modes and descriptions of scripts | none |
 | `list`, `describe` | descriptions of the workspace | introspect mode |
 | `discover` | a new pass over the workspace | introspect mode |
-| `invoke` | one capability with arguments | orchestrate mode; elevated mode for a capability marked `high`; the number of arguments a recipe takes |
+| `invoke` | one capability with arguments | orchestrate mode; elevated mode for a capability marked `high`; the number of arguments a recipe takes, and plain words in them, or the exec flag and token |
 | `rhai` | a script over all capabilities and operations | orchestrate mode; exec flag and token for the shell |
 | `exec` | any command | exec flag and token value |
-| `tools` | the tool list of a remote server | introspect mode, configured server |
-| `call` | a tool of a remote server | orchestrate mode, declared effect, operator's list |
-| `scan` | a network scan | engagement and permit, orchestrate mode, operator's list |
+| `tools` | the tool list of a remote server | introspect and orchestrate mode, configured server |
+| `call` | a tool of a remote server | introspect and orchestrate mode, declared effect, operator's list |
+| `scan` | a network scan | engagement and permit, introspect and orchestrate mode, operator's list |
 | `jobs`, `records` | the jobs of a scanner and what one found | introspect and orchestrate mode, configured scanner |
-| `events` | the events of a scan | orchestrate mode, configured scanner |
-| `stop` | the end of a job, also of another client's | orchestrate mode, operator's list |
-| `engagement` | what the operator's engagement grants | introspect mode |
-| `compare` | the results of two scans | orchestrate mode, configured scanner and records |
+| `events` | the events of a scan | introspect and orchestrate mode, configured scanner |
+| `stop` | the end of a job, also of another client's | introspect and orchestrate mode, operator's list |
+| `engagement` | what the operator's engagement grants | introspect and orchestrate mode |
+| `compare` | the results of two scans | introspect and orchestrate mode, configured scanner and records |
 | `library` | questions to a loaded library | orchestrate mode, configured library |
 '''
 cs = '''
@@ -213,17 +213,17 @@ cs = '''
 | `summary`, `rhai_check`, `rhai_functions` | režimy a popis skriptů | žádná |
 | `list`, `describe` | popis pracovního prostoru | režim introspect |
 | `discover` | nový průchod prostorem | režim introspect |
-| `invoke` | jednu schopnost s argumenty | režim orchestrate, u schopnosti označené `high` režim elevated, počet argumentů, které recept bere |
+| `invoke` | jednu schopnost s argumenty | režim orchestrate, u schopnosti označené `high` režim elevated, počet argumentů, které recept bere, a jen prostá slova v nich, nebo přepínač exec a token |
 | `rhai` | skript nad všemi schopnostmi a operacemi | režim orchestrate, u shellu přepínač exec a token |
 | `exec` | libovolný příkaz | přepínač exec a hodnota tokenu |
-| `tools` | seznam nástrojů vzdáleného serveru | režim introspect, nastavený server |
-| `call` | nástroj vzdáleného serveru | režim orchestrate, deklarovaný účinek, seznam provozovatele |
-| `scan` | sken sítě | zakázka a povolení, režim orchestrate, seznam provozovatele |
+| `tools` | seznam nástrojů vzdáleného serveru | režimy introspect a orchestrate, nastavený server |
+| `call` | nástroj vzdáleného serveru | režimy introspect a orchestrate, deklarovaný účinek, seznam provozovatele |
+| `scan` | sken sítě | zakázka a povolení, režimy introspect a orchestrate, seznam provozovatele |
 | `jobs`, `records` | úlohy skeneru a co jedna z nich našla | režimy introspect a orchestrate, nastavený skener |
-| `events` | události skenu | režim orchestrate, nastavený skener |
-| `stop` | konec úlohy, i té od jiného klienta | režim orchestrate, seznam provozovatele |
-| `engagement` | co povoluje zakázka provozovatele | režim introspect |
-| `compare` | výsledky dvou skenů | režim orchestrate, nastavený skener a jeho záznamy |
+| `events` | události skenu | režimy introspect a orchestrate, nastavený skener |
+| `stop` | konec úlohy, i té od jiného klienta | režimy introspect a orchestrate, seznam provozovatele |
+| `engagement` | co povoluje zakázka provozovatele | režimy introspect a orchestrate |
+| `compare` | výsledky dvou skenů | režimy introspect a orchestrate, nastavený skener a jeho záznamy |
 | `library` | dotazy na načtenou knihovnu | režim orchestrate, nastavená knihovna |
 '''
 

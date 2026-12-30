@@ -148,6 +148,9 @@ mod tests {
         for o in &OPERATIONS {
             let post = &doc["paths"][format!("/{}", o.name)]["post"];
             assert_eq!(post["summary"], o.about);
+            assert_eq!(post["x-needs"], json!(o.needs));
+            let looks = o.needs.modes().contains(&"introspect");
+            assert_eq!(post["responses"]["403"].is_object(), looks);
         }
     }
 }

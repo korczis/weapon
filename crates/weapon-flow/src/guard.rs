@@ -53,7 +53,8 @@ pub fn guard(cleared: Cleared) -> Result<i32, String> {
         }
     };
     let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "end": end });
-    run.audit.record("arsenal.end", &run.caller, detail);
+    run.audit
+        .after(weapon_core::audit::After::Arsenal, &run.caller, detail);
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     settle(&inbox, rest);

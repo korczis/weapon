@@ -1,8 +1,9 @@
 //! The in-memory capability registry and the invocation entry point.
 
-use crate::capability::{execute, Capability, CapabilityKind, InvokeResult};
+use crate::capability::{execute, Capability, CapabilityKind, Extra, Invocation, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::discovery;
+use crate::secret::Shell;
 
 /// A filter for listing capabilities.
 #[derive(Debug, Default, Clone)]
@@ -22,6 +23,33 @@ impl Filter {
             tag: word("tag").map(String::from),
             query: word("query").map(String::from),
         })
+    }
+}
+
+/// A call that was judged and may be made. Whoever has one writes the call to the audit log and then
+/// makes it; what [`Registry::judge`] turns down is logged as refused and never as a call.
+#[derive(Debug)]
+pub enum Call<'a> {
+    /// A program, for [`Program::run`].
+    Program(Program<'a>),
+    /// A saved script, for [`crate::rhai_engine::run_saved`].
+    Script(&'a Capability),
+}
+
+/// A program with the arguments it gets.
+#[derive(Debug)]
+pub struct Program<'a> {
+    id: &'a str,
+    invocation: &'a Invocation,
+    extra: Extra,
+    hidden: &'a [String],
+}
+
+impl Program<'_> {
+    /// Start it and wait for its end. Blocking.
+    pub fn run(&self) -> anyhow::Result<InvokeResult> {
+        let ran = execute(self.invocation, &self.extra, self.hidden);
+        ran.map_err(|e| anyhow::anyhow!("capability `{}`: {e}", self.id))
     }
 }
 
@@ -98,37 +126,48 @@ impl Registry {
             .collect()
     }
 
-    /// Why this capability may not be invoked, if it may not: one marked `high` needs
-    /// `modes.elevated`, and one that `sources` closed runs only through its server. An unknown id
-    /// is no refusal; invoking it fails.
-    pub fn permitted(&self, modes: &Modes, id: &str) -> Result<(), String> {
-        let Some(cap) = self.get(id) else {
-            return Ok(());
-        };
-        modes.permit(id, cap.danger)?;
-        match cap.tags.iter().any(|t| t == "federated") {
-            true => Err(format!(
-                "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
-            )),
-            false => Ok(()),
-        }
-    }
-
-    /// Invoke a capability by id with extra arguments. Blocking.
-    pub fn invoke(
+    /// The one gate of every door that runs a capability: the call, or why it is not made. One
+    /// marked `high` needs `modes.elevated`, one that `sources` closed runs only through its server,
+    /// one without a way to run it is only described, and the arguments are judged for its runner
+    /// ([`Extra::judged`]). `shell` is the caller's right to a shell.
+    pub fn judge(
         &self,
         modes: &Modes,
         id: &str,
-        extra: &[String],
-    ) -> anyhow::Result<InvokeResult> {
-        self.permitted(modes, id).map_err(anyhow::Error::msg)?;
-        let cap = self
-            .get(id)
-            .ok_or_else(|| anyhow::anyhow!("unknown capability: {id}"))?;
-        let inv = cap.invocation.as_ref().ok_or_else(|| {
-            anyhow::anyhow!("capability `{id}` is descriptive only and cannot be invoked")
+        args: &[String],
+        shell: Option<&Shell>,
+    ) -> Result<Call<'_>, String> {
+        let cap = self.get(id);
+        let cap = cap.ok_or_else(|| format!("unknown capability: {id}"))?;
+        modes.permit(id, cap.danger)?;
+        if cap.tags.iter().any(|t| t == "federated") {
+            return Err(format!(
+                "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
+            ));
+        }
+        if cap.kind == CapabilityKind::RhaiPipeline {
+            let bare = args.is_empty().then_some(Call::Script(cap));
+            return bare.ok_or_else(|| format!("`{id}` is a script and takes no arguments"));
+        }
+        let invocation = cap.invocation.as_ref().ok_or_else(|| {
+            format!("capability `{id}` is descriptive only and cannot be invoked")
         })?;
-        execute(inv, extra, &self.hidden).map_err(|e| anyhow::anyhow!("capability `{id}`: {e}"))
+        let extra = Extra::judged(cap.kind, invocation.max_extra, args, shell);
+        Ok(Call::Program(Program {
+            id: &cap.id,
+            invocation,
+            extra: extra.map_err(|why| format!("capability `{id}`: {why}"))?,
+            hidden: &self.hidden,
+        }))
+    }
+}
+
+/// What a test runs: judged, and then made.
+#[cfg(test)]
+pub(crate) fn invoke(reg: &Registry, modes: &Modes, id: &str) -> Result<InvokeResult, String> {
+    match reg.judge(modes, id, &[], None)? {
+        Call::Program(program) => program.run().map_err(|e| e.to_string()),
+        Call::Script(saved) => Err(format!("{} is a script", saved.id)),
     }
 }
 
@@ -136,7 +175,6 @@ impl Registry {
 mod tests {
     use super::*;
     use crate::capability::Danger;
-    use crate::capability::Invocation;
     use std::path::PathBuf;
 
     fn cap(id: &str, kind: CapabilityKind, tag: &str) -> Capability {
@@ -210,25 +248,35 @@ mod tests {
         });
         let modes = Modes::default();
         let r = Registry::new(vec![c.clone()]);
-        let out = r.invoke(&modes, "echo", &[]).unwrap();
+        let out = invoke(&r, &modes, "echo").unwrap();
         assert_eq!(out.stdout.trim(), "weaponized");
         // The same capability marked high runs only in elevated mode.
         c.danger = Danger::High;
         let r = Registry::new(vec![c]);
-        let why = r.invoke(&modes, "echo", &[]).unwrap_err().to_string();
+        let why = invoke(&r, &modes, "echo").unwrap_err();
         assert!(why.contains("elevated mode"), "{why}");
         let elevated = Modes {
             elevated: true,
             ..modes
         };
-        assert!(r.invoke(&elevated, "echo", &[]).unwrap().success());
+        assert!(invoke(&r, &elevated, "echo").unwrap().success());
     }
 
     #[test]
-    fn invoke_descriptive_only_fails() {
-        let r = registry();
-        assert!(r.invoke(&Modes::default(), "a-just", &[]).is_err());
-        assert!(r.invoke(&Modes::default(), "does-not-exist", &[]).is_err());
+    fn a_call_that_cannot_be_made_is_turned_down_before_it_is_one() {
+        let saved = cap("saved", CapabilityKind::RhaiPipeline, "rhai");
+        let r = Registry::new([registry().caps, vec![saved]].concat());
+        let modes = Modes::default();
+        for (id, wanted) in [
+            ("a-just", "descriptive only"),
+            ("does-not-exist", "unknown capability: does-not-exist"),
+            ("saved", "saved is a script"),
+        ] {
+            let why = invoke(&r, &modes, id).unwrap_err();
+            assert!(why.contains(wanted), "{id}: {why}");
+        }
+        let why = r.judge(&modes, "saved", &["x".into()], None).unwrap_err();
+        assert_eq!(why, "`saved` is a script and takes no arguments");
     }
 
     #[test]

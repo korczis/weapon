@@ -26,6 +26,7 @@ use weapon_core::capability::CapabilityKind;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
+use weapon_core::registry::Call;
 use weapon_core::remote::Hub;
 use weapon_core::rhai_engine;
 use weapon_core::{Config, Registry};
@@ -226,7 +227,15 @@ fn arsenal(cfg: &Config, asked: &Asked, only_plan: bool, guarded: bool) -> anyho
 /// Run an operation of weapon and print its answer.
 fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
-    let run = || Desk { cfg, audit, caller }.run(name, input);
+    // Whoever ends the command ends this process too.
+    let gone = Default::default();
+    let desk = Desk {
+        cfg,
+        audit,
+        caller,
+        gone,
+    };
+    let run = || desk.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
     println!("{}", serde_json::to_string_pretty(&answer)?);
     Ok(())
@@ -415,27 +424,22 @@ async fn main() -> anyhow::Result<()> {
                 Audit::new(&cfg.audit_log),
                 json!({ "id": id, "args": args }),
             );
-            if let Err(why) = reg.permitted(&cfg.modes, &id) {
-                anyhow::bail!(audit.refuse("invoke", "cli", detail, why));
-            }
+            // Whoever types the command has a shell already; exec mode still has to be on.
+            let (reg, shell) = (Arc::new(reg), cfg.operators_shell());
+            let call = match reg.judge(&cfg.modes, &id, &args, shell.as_ref()) {
+                Ok(call) => call,
+                Err(why) => anyhow::bail!(audit.refuse("invoke", "cli", detail, why)),
+            };
             audit.write("invoke", "cli", detail)?;
-            if let Some(saved) = reg
-                .get(&id)
-                .filter(|c| c.kind == CapabilityKind::RhaiPipeline)
-            {
-                let (saved, reg) = (saved.clone(), Arc::new(reg));
-                let told = rhai_engine::run_saved(
-                    &cfg,
-                    reg,
-                    audit,
-                    &saved,
-                    &args,
-                    rhai_engine::By::new("cli"),
-                )?;
-                println!("{}", serde_json::to_string_pretty(&told)?);
-                return Ok(());
-            }
-            let result = reg.invoke(&cfg.modes, &id, &args)?;
+            let result = match call {
+                Call::Program(program) => program.run()?,
+                Call::Script(saved) => {
+                    let by = rhai_engine::By::new("cli");
+                    let told = rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by)?;
+                    println!("{}", serde_json::to_string_pretty(&told)?);
+                    return Ok(());
+                }
+            };
             println!("{}", serde_json::to_string_pretty(&result)?);
             if !result.success() {
                 std::process::exit(result.exit.unwrap_or(1));
