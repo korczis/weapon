@@ -8,6 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { patient } from './ask.mjs';
 import * as baseline from '../scripts/gates/baseline.mjs';
 import * as ci from '../scripts/gates/ci-model.mjs';
 import * as done from '../scripts/gates/done.mjs';
@@ -525,4 +526,26 @@ test('ci model: each way out is refused', async () => {
     if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
   }
   assert.deepEqual(passed, []);
+});
+
+test('production: a page is asked again after a fault of the server, and only then', async () => {
+  const asked = async (...codes) => {
+    const told = [];
+    let asks = 0;
+    const one = async () => {
+      const code = codes[asks++];
+      if (typeof code === 'string') throw new Error(code);
+      return { status: () => code };
+    };
+    const end = await patient('a/', one, { pause: 1, say: (line) => told.push(line) }).then((a) => a.status(), (e) => e.message);
+    return { end, asks, told };
+  };
+  assert.deepEqual(await asked(200), { end: 200, asks: 1, told: [] });
+  assert.deepEqual(await asked(404, 200), { end: 404, asks: 1, told: [] });
+  assert.deepEqual(await asked(503, 200), { end: 200, asks: 2, told: ['  again a/: HTTP 503'] });
+  assert.deepEqual(await asked('net::ERR_CONNECTION_RESET', 503, 200), { end: 200, asks: 3, told: ['  again a/: net::ERR_CONNECTION_RESET', '  again a/: HTTP 503'] });
+  assert.deepEqual(await asked(503, 502, 500, 200), { end: 500, asks: 3, told: ['  again a/: HTTP 503', '  again a/: HTTP 502'] });
+  assert.deepEqual(await asked('lost', 'lost', 'lost', 200), { end: 'lost', asks: 3, told: ['  again a/: lost', '  again a/: lost'] });
+  // A move within one page has no answer and is none to ask for again.
+  assert.equal(await patient('#a', async () => null), null);
 });

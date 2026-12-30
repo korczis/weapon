@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
 import { firstScan } from './first-scan.mjs';
 import { shownCalls } from './shown-calls.mjs';
@@ -40,7 +41,11 @@ export async function open(browser, options, env) {
     leave,
     async visit(path) {
       await leave();
-      const answer = await page.goto(env.base + path, { waitUntil: 'load' });
+      const before = errors.length;
+      const answer = await patient(path, () => {
+        errors.length = before; // the browser tells the fault of a try that is made again
+        return page.goto(env.base + path, { waitUntil: 'load' });
+      });
       assert.ok(answer === null || answer.ok(), `${path}: HTTP ${answer?.status()}`);
       await page.waitForFunction(() => window.Alpine?.version && window.FlowbiteInstances);
     },
