@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::IsTerminal;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware;
 use axum::response::{Html, IntoResponse};
@@ -11,6 +11,7 @@ use axum::routing::{get, post, MethodRouter};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
+use weapon_core::request::{Exec, Request as _, Script};
 use weapon_core::Config;
 
 use crate::app::AppState;
@@ -42,13 +43,33 @@ pub(crate) async fn serve_on(
     Ok(())
 }
 
+type Answer = (StatusCode, Json<Value>);
+
+/// The body of a request. One that cannot be read is answered like every other fault.
+struct Body(Value);
+
+#[axum::async_trait]
+impl<S: Send + Sync> FromRequest<S> for Body {
+    type Rejection = Answer;
+
+    async fn from_request(asked: Request, state: &S) -> Result<Self, Answer> {
+        let read = Json::from_request(asked, state).await;
+        read.map(|Json(body)| Self(body))
+            .map_err(|e| failed(e.status(), e.body_text()))
+    }
+}
+
+fn failed(status: StatusCode, why: String) -> Answer {
+    (status, Json(json!({ "error": why })))
+}
+
 /// The route of one operation: its input is the body.
 fn operation(name: &'static str) -> MethodRouter<AppState> {
     post(
-        move |State(state): State<AppState>, headers: HeaderMap, Json(input): Json<Value>| async move {
+        move |State(state): State<AppState>, headers: HeaderMap, Body(input): Body| async move {
             match state.operate(name, input, door::caller(&headers)).await {
                 Ok(v) => (StatusCode::OK, Json(v)),
-                Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+                Err(e) => refused(&state, e),
             }
         },
     )
@@ -104,13 +125,15 @@ async fn swagger() -> Html<&'static str> {
     Html(openapi::SWAGGER_HTML)
 }
 
-/// A caller that may not look is forbidden; what it asked wrongly is its own fault.
-fn refused(state: &AppState, why: String) -> (StatusCode, Json<Value>) {
-    let status = match state.cfg.may_look() {
-        Ok(()) => StatusCode::BAD_REQUEST,
-        Err(_) => StatusCode::FORBIDDEN,
+/// A caller that may not look is forbidden, on every route; what it asked wrongly is its own fault.
+fn refused(state: &AppState, why: String) -> Answer {
+    let blind = state.cfg.may_look().is_err_and(|closed| closed == why);
+    let status = if blind {
+        StatusCode::FORBIDDEN
+    } else {
+        StatusCode::BAD_REQUEST
     };
-    (status, Json(json!({ "error": why })))
+    failed(status, why)
 }
 
 async fn discover(State(state): State<AppState>) -> impl IntoResponse {
@@ -142,62 +165,32 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
     }
 }
 
-async fn invoke(State(state): State<AppState>, Json(body): Json<Value>) -> impl IntoResponse {
-    let id = body
-        .get("id")
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string();
-    if id.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "missing id" })),
-        );
-    }
-    let args = body
-        .get("args")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
-    match state.invoke(id, args, "http").await {
+async fn invoke(State(state): State<AppState>, Body(body): Body) -> Answer {
+    match state.invoke(&body, "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+        Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
-async fn rhai_check(Json(body): Json<Value>) -> Json<Value> {
-    Json(openapi::checked(
-        body["script"].as_str().unwrap_or_default(),
-    ))
+async fn rhai_check(Body(body): Body) -> Answer {
+    match Script::read(&body) {
+        Ok(asked) => (StatusCode::OK, Json(openapi::checked(&asked.script))),
+        Err(e) => failed(StatusCode::BAD_REQUEST, e),
+    }
 }
 
 async fn rhai_functions() -> Json<Value> {
     Json(json!(weapon_core::rhai_engine::FUNCTIONS))
 }
 
-async fn rhai(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(body): Json<Value>,
-) -> impl IntoResponse {
-    let script = body
-        .get("script")
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string();
-    if script.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "missing script" })),
-        );
-    }
-    match state.rhai(script, token(&headers), "http").await {
+async fn rhai(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+    let asked = match Script::read(&body) {
+        Ok(asked) => asked,
+        Err(e) => return failed(StatusCode::BAD_REQUEST, e),
+    };
+    match state.rhai(asked.script, token(&headers), "http").await {
         Ok(said) => (StatusCode::OK, Json(json!(said))),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+        Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
@@ -207,33 +200,22 @@ fn token(headers: &HeaderMap) -> &str {
     sent.and_then(|v| v.to_str().ok()).unwrap_or_default()
 }
 
-async fn exec(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(body): Json<Value>,
-) -> impl IntoResponse {
-    let command = body
-        .get("command")
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string();
-    if command.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "missing command" })),
-        );
-    }
-    match state.exec(command, token(&headers), "http").await {
+async fn exec(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+    let asked = match Exec::read(&body) {
+        Ok(asked) => asked,
+        Err(e) => return failed(StatusCode::BAD_REQUEST, e),
+    };
+    match state.exec(asked.command, token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
-        Err(e) => (StatusCode::FORBIDDEN, Json(json!({ "error": e }))),
+        Err(e) => failed(StatusCode::FORBIDDEN, e),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::body::Body;
-    use axum::http::Request;
+    // The tests build requests; the handlers read them.
+    use axum::{body::Body, http::Request};
     use tower::ServiceExt;
 
     fn test_state() -> AppState {
@@ -615,5 +597,90 @@ mod tests {
         let (st, b) = post(AppState::new(cfg), "/exec", body, Some("secret")).await;
         assert_eq!(st, StatusCode::OK);
         assert_eq!(b["stdout"], "ok");
+    }
+
+    #[tokio::test]
+    async fn an_invocation_that_is_mistyped_runs_nothing() {
+        use weapon_core::request::Invoke;
+        let state = test_state();
+        for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
+            let (st, told) = post(state.clone(), "/invoke", wrong.clone(), None).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{wrong}: {told}");
+            assert!(told["error"].as_str().unwrap().contains(word), "{told}");
+            let kept = crate::app::tests::last_refusal(&state, "invoke");
+            assert_eq!(kept, Invoke::asked(&wrong));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_script_ends_when_its_caller_hangs_up() {
+        use tokio::io::AsyncWriteExt;
+        let state = test_state();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = axum::serve(listener, router(state.clone()));
+        let server = tokio::spawn(async move { server.await });
+        let body = json!({ "script": crate::app::tests::BUSY }).to_string();
+        let asked = format!(
+            "POST /rhai HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
+             content-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let mut caller = tokio::net::TcpStream::connect(addr).await.unwrap();
+        caller.write_all(asked.as_bytes()).await.unwrap();
+        while !state.cfg.audit_log.exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        drop(caller);
+        let rests = crate::app::tests::rests(&state).await;
+        server.abort();
+        assert!(rests, "the script goes on without its caller");
+    }
+
+    /// Every route with a body, read from the document, so that a new one is held to it too.
+    #[tokio::test]
+    async fn a_body_that_is_no_json_is_answered_with_an_error() {
+        let doc = openapi::document("0");
+        let paths = doc["paths"].as_object().unwrap();
+        let with_body = paths
+            .iter()
+            .filter(|(_, how)| how["post"]["requestBody"].is_object());
+        for (path, _) in with_body {
+            for (kind, body, wanted) in [
+                ("application/json", "{\"id\":", StatusCode::BAD_REQUEST),
+                ("text/plain", "{}", StatusCode::UNSUPPORTED_MEDIA_TYPE),
+            ] {
+                let asked = Request::post(path)
+                    .header("content-type", kind)
+                    .header("authorization", "Bearer local");
+                let asked = asked.body(Body::from(body)).unwrap();
+                let answer = router(test_state()).oneshot(asked).await.unwrap();
+                assert_eq!(answer.status(), wanted, "{path}");
+                let told = axum::body::to_bytes(answer.into_body(), usize::MAX).await;
+                let told: Value = serde_json::from_slice(&told.unwrap()).unwrap_or_default();
+                assert!(told["error"].is_string(), "{path}: {told}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn introspect_off_has_one_status_on_every_route() {
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.modes.introspect = false;
+        let state = AppState::new(cfg);
+        for (path, input) in [
+            ("/discover", json!({})),
+            ("/engagement", json!({})),
+            ("/tools", json!({ "remote": "m" })),
+            ("/jobs", json!({ "remote": "m" })),
+            ("/records", json!({ "remote": "m", "job": "j" })),
+        ] {
+            let (st, told) = post(state.clone(), path, input, None).await;
+            assert_eq!(told["error"], "introspect mode is disabled", "{path}");
+            assert_eq!(st, StatusCode::FORBIDDEN, "{path}");
+        }
+        // What fails for another reason keeps its own status.
+        let (st, _) = post(state, "/tools", json!({}), None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
     }
 }

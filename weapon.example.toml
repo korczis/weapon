@@ -37,6 +37,12 @@ orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
 elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
 
+# When a script ends that does not end by itself, over every surface. These are the defaults. A
+# program or a call that the script waits for is not cut short: the script ends after it.
+[script]
+seconds = 3600           # the longest it runs, waiting included
+operations = 100000000   # the most steps it takes, as Rhai counts them
+
 # Exec also needs a non-empty token, supplied out of band.
 # Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
 # exec_token = ""

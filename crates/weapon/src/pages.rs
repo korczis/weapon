@@ -230,7 +230,7 @@ mod tests {
         for example in examples {
             let audit = Audit::new(root.join("audit.jsonl"));
             let script = example["script"].as_str().unwrap();
-            let said = run_script(&cfg, reg.clone(), audit, script, "test");
+            let said = run_script(&cfg, reg.clone(), audit, script, "test", Default::default());
             assert!(said.is_ok(), "{}: {said:?}", example["name"]);
         }
         std::fs::remove_dir_all(root).unwrap();

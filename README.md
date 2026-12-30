@@ -106,8 +106,8 @@ weapon --root . mcp                   # MCP over stdio
 
 The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
 
-Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
-log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
+Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
+federation and the audit log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
 path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`, which start at
 `root`. git ignores both `weapon.toml` and `engagement.toml`.

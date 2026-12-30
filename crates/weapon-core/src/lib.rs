@@ -25,6 +25,7 @@ pub mod plugin_ffi;
 pub mod reactor;
 pub mod registry;
 pub mod remote;
+pub mod request;
 pub mod rhai_engine;
 pub mod scripts;
 pub mod transport;
