@@ -7,32 +7,13 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use weapon_core::secret::Secret;
 use weapon_core::Config;
 
 /// Why a caller without the token is refused, and where the token is.
 pub const NEEDED: &str = "this needs the server's local token: \
     `Authorization: Bearer <token>` over HTTP, the field `local` on /live. \
     `weapon serve` says at its start where the token is";
-
-/// Are the two the same token? The time does not depend on where they differ, and an empty
-/// token opens nothing.
-pub fn same(shown: &str, kept: &str) -> bool {
-    let differ = shown
-        .bytes()
-        .zip(kept.bytes())
-        .fold(0, |d, (a, b)| d | (a ^ b));
-    !kept.is_empty() && shown.len() == kept.len() && differ == 0
-}
-
-/// That a caller showed the local token. Only the comparison makes one, so what asks for it cannot
-/// be reached by a caller that did not.
-pub struct Known(());
-
-impl Known {
-    pub fn by(shown: &str, kept: &str) -> Option<Self> {
-        same(shown, kept).then_some(Self(()))
-    }
-}
 
 /// The file of the token, beside the audit log.
 fn file(cfg: &Config) -> PathBuf {
@@ -42,15 +23,16 @@ fn file(cfg: &Config) -> PathBuf {
 /// Give the server its token. One the operator set is kept and written nowhere; otherwise a new
 /// one is made, and the answer is the file it was written to.
 pub fn prepare(cfg: &mut Config) -> anyhow::Result<Option<PathBuf>> {
-    if !cfg.local_token.is_empty() {
+    if cfg.local_token.is_set() {
         return Ok(None);
     }
     cfg.log_stays().map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes).map_err(anyhow::Error::msg)?;
-    cfg.local_token = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    cfg.local_token = token.into();
     let path = file(cfg);
-    keep(&path, &cfg.local_token)?;
+    keep(&path, cfg.local_token.reveal())?;
     Ok(Some(path))
 }
 
@@ -73,11 +55,12 @@ fn keep(path: &Path, token: &str) -> std::io::Result<()> {
 
 /// What `serve` says about the token it made. The address with the token goes to a terminal
 /// only: an output kept in a file would keep the token too.
-pub fn told(addr: &str, path: &Path, token: &str, terminal: bool) -> String {
+pub fn told(addr: &str, path: &Path, token: &Secret, terminal: bool) -> String {
     let file = format!("local token: {}", path.display());
     if !terminal {
         return file;
     }
+    let token = token.reveal();
     // The part after `#` stays in the browser: it is sent to no server and to no log.
     format!("{file}\neditor: http://{addr}/editor#local={token}\nconsole: http://{addr}/console#local={token}")
 }
@@ -88,7 +71,7 @@ mod tests {
 
     #[test]
     fn the_token_itself_is_shown_on_a_terminal_only() {
-        let told = |terminal| told("h:1", Path::new("p/local-token"), "s3", terminal);
+        let told = |terminal| told("h:1", Path::new("p/local-token"), &"s3".into(), terminal);
         assert_eq!(told(false), "local token: p/local-token");
         assert!(told(true).contains("\neditor: http://h:1/editor#local=s3\n"));
         assert!(told(true).ends_with("\nconsole: http://h:1/console#local=s3"));
@@ -112,20 +95,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_whole_token_is_the_same() {
-        assert!(same("abc", "abc"));
-        for (shown, kept) in [
-            ("", ""),
-            ("a", ""),
-            ("", "abc"),
-            ("ab", "abc"),
-            ("abd", "abc"),
-        ] {
-            assert!(!same(shown, kept), "{shown} {kept}");
-        }
-    }
-
-    #[test]
     fn a_new_token_is_made_at_each_start_for_this_user_alone() {
         let dir = std::env::temp_dir().join(format!("weapon-token-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -135,9 +104,10 @@ mod tests {
                 ..Config::default()
             };
             let path = prepare(&mut cfg).unwrap().unwrap();
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), cfg.local_token);
-            assert_eq!(cfg.local_token.len(), 64);
-            (path, cfg.local_token)
+            let token = cfg.local_token.reveal().to_string();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), token);
+            assert_eq!(token.len(), 64);
+            (path, token)
         };
         let (path, first) = start();
         // A link in its place is replaced, and the file it named is left alone.
@@ -167,6 +137,6 @@ mod tests {
             ..Config::default()
         };
         assert_eq!(prepare(&mut cfg).unwrap(), None);
-        assert_eq!(cfg.local_token, "mine");
+        assert_eq!(cfg.local_token.reveal(), "mine");
     }
 }

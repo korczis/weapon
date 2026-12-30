@@ -12,6 +12,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
 use weapon_core::request::{Exec, Request as _, Script};
+use weapon_core::secret::Shown;
 use weapon_core::Config;
 
 use crate::app::AppState;
@@ -188,16 +189,18 @@ async fn rhai(State(state): State<AppState>, headers: HeaderMap, Body(body): Bod
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
     };
-    match state.rhai(asked.script, token(&headers), "http").await {
+    match state.rhai(asked.script, &token(&headers), "http").await {
         Ok(said) => (StatusCode::OK, Json(json!(said))),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
 }
 
 /// The exec token the caller sent.
-fn token(headers: &HeaderMap) -> &str {
+fn token(headers: &HeaderMap) -> Shown {
     let sent = headers.get("x-weapon-token");
-    sent.and_then(|v| v.to_str().ok()).unwrap_or_default()
+    sent.and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .into()
 }
 
 async fn exec(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
@@ -205,7 +208,7 @@ async fn exec(State(state): State<AppState>, headers: HeaderMap, Body(body): Bod
         Ok(asked) => asked,
         Err(e) => return failed(StatusCode::BAD_REQUEST, e),
     };
-    match state.exec(asked.command, token(&headers), "http").await {
+    match state.exec(asked.command, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::FORBIDDEN, e),
     }

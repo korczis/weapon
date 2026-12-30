@@ -6,6 +6,8 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::secret::Shell;
+
 /// Kind of a discovered capability.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -183,6 +185,7 @@ fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult>
 /// Run a raw command line through the system shell, without the variables named in `hidden`.
 /// Exec mode only; callers must enforce the gate before calling this.
 pub fn execute_raw(
+    _: &Shell,
     line: &str,
     cwd: &std::path::Path,
     hidden: &[String],
@@ -199,6 +202,7 @@ pub fn execute_raw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::secret::tests::with_shell;
 
     #[test]
     fn slug_is_stable_and_safe() {
@@ -239,9 +243,10 @@ mod tests {
 
     #[test]
     fn a_program_does_not_get_a_hidden_variable() {
+        let shell = with_shell().operators_shell().unwrap();
         let told = |hidden: &[String]| {
             let line = "printf %s \"${CARGO_PKG_NAME-none}\"";
-            let run = execute_raw(line, &std::env::temp_dir(), hidden);
+            let run = execute_raw(&shell, line, &std::env::temp_dir(), hidden);
             run.unwrap().stdout
         };
         assert_eq!(told(&[]), "weapon-core");
@@ -250,8 +255,11 @@ mod tests {
 
     #[test]
     fn a_missing_folder_is_named_and_a_missing_program_is_not_taken_for_it() {
+        let shell = with_shell().operators_shell().unwrap();
         let gone = std::env::temp_dir().join("weapon-no-such-folder");
-        let why = execute_raw("true", &gone, &[]).unwrap_err().to_string();
+        let why = execute_raw(&shell, "true", &gone, &[])
+            .unwrap_err()
+            .to_string();
         assert_eq!(why, format!("the folder {} does not exist", gone.display()));
         let inv = Invocation {
             program: "weapon-no-such-program".into(),
@@ -265,7 +273,8 @@ mod tests {
 
     #[test]
     fn execute_raw_runs_shell() {
-        let r = execute_raw("printf 'x%sz' y", &std::env::temp_dir(), &[]).unwrap();
+        let shell = with_shell().operators_shell().unwrap();
+        let r = execute_raw(&shell, "printf 'x%sz' y", &std::env::temp_dir(), &[]).unwrap();
         assert!(r.success());
         assert_eq!(r.stdout, "xyz");
     }

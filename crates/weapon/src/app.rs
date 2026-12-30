@@ -14,11 +14,12 @@ use weapon_core::capability::{execute_raw, CapabilityKind};
 use weapon_core::operations::Desk;
 use weapon_core::registry::Filter;
 use weapon_core::request::{Invoke, Request};
-use weapon_core::rhai_engine::{self, Event, Fault, Said};
+use weapon_core::rhai_engine::{self, By, Event, Fault, Said};
+use weapon_core::secret::{Known, Shown};
 use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
-use crate::token::{self, Known};
+use crate::token;
 
 /// The scripts whose callers wait for the answer.
 #[derive(Default)]
@@ -111,8 +112,8 @@ impl AppState {
 
     /// Refuse a caller of the server that does not show its local token. A server without one
     /// lets nobody in.
-    pub fn knows(&self, shown: &str, asked: &str, caller: &str) -> Result<Known, String> {
-        let known = Known::by(shown, &self.cfg.local_token);
+    pub fn knows(&self, shown: &Shown, asked: &str, caller: &str) -> Result<Known, String> {
+        let known = self.cfg.knows(shown);
         known.ok_or_else(|| self.turn_away(asked, caller, token::NEEDED))
     }
 
@@ -214,7 +215,13 @@ impl AppState {
                 let wait = self.wait();
                 let stop = wait.0.clone();
                 return tokio::task::spawn_blocking(move || {
-                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, &caller, stop)
+                    let (caller, shell) = (caller.as_str(), None);
+                    let by = By {
+                        caller,
+                        shell,
+                        stop,
+                    };
+                    rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, by)
                 })
                 .await
                 .map_err(message)?
@@ -230,25 +237,24 @@ impl AppState {
         serde_json::to_value(result).map_err(message)
     }
 
-    /// The configuration as a caller with this exec token has it. A script's `sh()` asks it,
-    /// so a script opens no way to the shell that `exec` keeps closed.
-    fn cfg_for(&self, token: &str) -> Config {
-        let mut cfg = (*self.cfg).clone();
-        cfg.modes.exec &= token == cfg.exec_token;
-        cfg
-    }
-
-    /// Run a script to its end, or until its caller no longer waits for it. Its `sh()` works only for a caller that knows the exec token.
-    pub async fn rhai(&self, script: String, token: &str, caller: &str) -> Result<Said, String> {
+    /// Run a script to its end, or until its caller no longer waits for it. Its `sh()` works only for
+    /// a caller that knows the exec token.
+    pub async fn rhai(&self, script: String, token: &Shown, caller: &str) -> Result<Said, String> {
         self.may_orchestrate("rhai", caller, json!({}))?;
         let reg = self.registry().await;
-        let cfg = self.cfg_for(token);
+        let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
         let audit = self.audit.clone();
         let caller = caller.to_string();
         let wait = self.wait();
         let stop = wait.0.clone();
         tokio::task::spawn_blocking(move || {
-            rhai_engine::run_script(&cfg, reg, audit, &script, &caller, stop)
+            let caller = caller.as_str();
+            let by = By {
+                caller,
+                shell,
+                stop,
+            };
+            rhai_engine::run_script(&cfg, reg, audit, &script, by)
         })
         .await
         .map_err(message)?
@@ -277,15 +283,21 @@ impl AppState {
         &self,
         _: &Known,
         script: String,
-        token: &str,
+        token: &Shown,
         stop: Arc<AtomicBool>,
         tell: impl Fn(Event) + Send + 'static,
     ) -> Result<JoinHandle<Result<String, Fault>>, String> {
         self.may_orchestrate("rhai", "live", json!({}))?;
-        let cfg = self.cfg_for(token);
+        let (cfg, shell) = (self.cfg.clone(), self.cfg.shell(token));
         let (reg, audit) = (self.registry().await, self.audit.clone());
         Ok(tokio::task::spawn_blocking(move || {
-            rhai_engine::run(&cfg, reg, audit, &script, "live", stop, tell)
+            let caller = "live";
+            let by = By {
+                caller,
+                shell,
+                stop,
+            };
+            rhai_engine::run(&cfg, reg, audit, &script, by, tell)
         }))
     }
 
@@ -300,21 +312,27 @@ impl AppState {
         Ok(())
     }
 
-    pub async fn exec(&self, command: String, token: &str, caller: &str) -> Result<Value, String> {
+    pub async fn exec(
+        &self,
+        command: String,
+        token: &Shown,
+        caller: &str,
+    ) -> Result<Value, String> {
         let detail = json!({ "command": command });
         if !self.cfg.exec_allowed() {
             let why = "exec mode is disabled (set modes.exec and an exec token)";
             return Err(self.refuse("exec", caller, detail, why));
         }
-        if token.is_empty() || token != self.cfg.exec_token {
+        let Some(shell) = self.cfg.shell(token) else {
             return Err(self.refuse("exec", caller, detail, "invalid or missing exec token"));
-        }
+        };
         self.audit.write("exec", caller, detail).map_err(message)?;
         let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
-        let result = tokio::task::spawn_blocking(move || execute_raw(&command, &root, &hidden))
-            .await
-            .map_err(message)?
-            .map_err(message)?;
+        let result =
+            tokio::task::spawn_blocking(move || execute_raw(&shell, &command, &root, &hidden))
+                .await
+                .map_err(message)?
+                .map_err(message)?;
         serde_json::to_value(result).map_err(message)
     }
 }
@@ -355,7 +373,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_script_runs_an_operation() {
         let ask = "operate(\"library\", #{ name: \"l\", questions: [1, 2] })[1]";
-        let told = with_library().rhai(ask.into(), "", "t").await;
+        let told = with_library().rhai(ask.into(), &"".into(), "t").await;
         assert_eq!(told.unwrap().result, "7");
     }
 
@@ -408,7 +426,7 @@ pub(crate) mod tests {
             "",
         );
         assert!(s.invoke(&json!({ "id": "x" }), "t").await.is_err());
-        assert!(s.rhai("count()".into(), "", "t").await.is_err());
+        assert!(s.rhai("count()".into(), &"".into(), "t").await.is_err());
     }
 
     #[tokio::test]
@@ -423,7 +441,7 @@ pub(crate) mod tests {
             },
             "",
         );
-        assert!(s.exec("echo x".into(), "", "t").await.is_err());
+        assert!(s.exec("echo x".into(), &"".into(), "t").await.is_err());
         // enabled but wrong token
         let s = state_with(
             Modes {
@@ -434,9 +452,12 @@ pub(crate) mod tests {
             },
             "secret",
         );
-        assert!(s.exec("echo x".into(), "wrong", "t").await.is_err());
+        assert!(s.exec("echo x".into(), &"wrong".into(), "t").await.is_err());
         // enabled, right token
-        let ok = s.exec("printf ok".into(), "secret", "t").await.unwrap();
+        let ok = s
+            .exec("printf ok".into(), &"secret".into(), "t")
+            .await
+            .unwrap();
         assert_eq!(ok["stdout"], "ok");
     }
 
@@ -450,7 +471,7 @@ pub(crate) mod tests {
         });
         let n = s.rediscover().await;
         assert!(n >= 1);
-        let out = s.rhai("count()".into(), "", "t").await.unwrap();
+        let out = s.rhai("count()".into(), &"".into(), "t").await.unwrap();
         assert!(out.result.parse::<i64>().unwrap() >= 1);
         assert!(s.describe_json("does-not-exist", "t").await == Ok(None));
         // invoke an unknown id surfaces an error through the orchestrate path
@@ -501,7 +522,7 @@ pub(crate) mod tests {
         }
         assert_eq!(lines(), 61 + 60);
         assert!(blind.may_look("discover", "http").is_err());
-        assert!(blind.knows("guess", "run", "live").is_err());
+        assert!(blind.knows(&"guess".into(), "run", "live").is_err());
         for _ in 0..70 {
             assert!(blind.may_look("list", "mcp").is_err());
         }
@@ -569,9 +590,12 @@ pub(crate) mod tests {
             match case["in"].as_str().unwrap() {
                 "invoke" => drop(s.invoke(&json!({ "id": id }), "http").await),
                 "unknown" => drop(s.invoke(&json!({ "id": "no-such-id" }), "http").await),
-                "script" => drop(s.rhai(format!("invoke(\"{id}\")"), "", "http").await),
-                "exec_ok" => drop(s.exec("true".into(), "t", "http").await),
-                "exec_bad" => drop(s.exec("true".into(), "x", "http").await),
+                "script" => drop(
+                    s.rhai(format!("invoke(\"{id}\")"), &"".into(), "http")
+                        .await,
+                ),
+                "exec_ok" => drop(s.exec("true".into(), &"t".into(), "http").await),
+                "exec_bad" => drop(s.exec("true".into(), &"x".into(), "http").await),
                 _ => drop(s.list_json(|_| None, "http").await),
             }
             let lines = std::fs::read_to_string(&log).unwrap_or_default();
@@ -585,8 +609,11 @@ pub(crate) mod tests {
             let set = |key: &str| case["in"][key] == true;
             let s = state(set("on"), if set("set") { "t" } else { "" });
             let sent = if set("sent") { "t" } else { "" };
-            let exec = s.exec("true".into(), sent, "http").await.is_ok();
-            let sh = s.rhai("sh(\"true\")".into(), sent, "http").await.is_ok();
+            let exec = s.exec("true".into(), &sent.into(), "http").await.is_ok();
+            let sh = s
+                .rhai("sh(\"true\")".into(), &sent.into(), "http")
+                .await
+                .is_ok();
             assert_eq!(json!({ "exec": exec, "sh": sh }), case["out"], "{case}");
         }
         std::fs::remove_dir_all(root).unwrap();

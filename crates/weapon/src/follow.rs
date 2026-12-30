@@ -23,9 +23,9 @@ use tokio::task::JoinError;
 use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
+use weapon_core::secret::Known;
 
 use crate::app::AppState;
-use crate::token::Known;
 
 /// Jobs that all sockets together may follow at a time; each holds a thread.
 pub const MOST: usize = 16;

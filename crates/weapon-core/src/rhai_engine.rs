@@ -2,8 +2,8 @@
 //!
 //! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
 //! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
-//! what it does while it runs, ends at the bounds of the configuration and can be stopped, [`run_script`] answers its value with what it
-//! printed, and [`run_saved`] does so for a script that is a capability.
+//! what it does while it runs, ends at the bounds of the configuration and can be stopped,
+//! [`run_script`] answers its value with what it printed, and [`run_saved`] does so for a script that is a capability.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -21,6 +21,7 @@ use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::Registry;
 use crate::request::{Invoke, Request};
+use crate::secret::Shell;
 
 /// One function weapon gives to a script.
 #[derive(Debug, Clone, Serialize)]
@@ -192,14 +193,31 @@ impl Said {
     }
 }
 
-/// Run a Rhai pipeline to its end, or until `stop` is set. Blocking; call from a blocking context.
+/// Who starts a script, whether it may use the shell, and what stops it.
+pub struct By<'a> {
+    pub caller: &'a str,
+    pub shell: Option<Shell>,
+    pub stop: Arc<AtomicBool>,
+}
+
+impl<'a> By<'a> {
+    /// A caller without a shell, whom nothing stops.
+    pub fn new(caller: &'a str) -> Self {
+        Self {
+            caller,
+            shell: None,
+            stop: Arc::default(),
+        }
+    }
+}
+
+/// Run a Rhai pipeline to its end, or until it is stopped. Blocking; call from a blocking context.
 pub fn run_script(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
     script: &str,
-    caller: &str,
-    stop: Arc<AtomicBool>,
+    by: By,
 ) -> anyhow::Result<Said> {
     let said = Rc::new(RefCell::new(Said::default()));
     let sink = said.clone();
@@ -208,7 +226,7 @@ pub fn run_script(
             sink.borrow_mut().print(text);
         }
     };
-    let value = run(cfg, reg, audit, script, caller, stop, hear);
+    let value = run(cfg, reg, audit, script, by, hear);
     let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
     let said = said.take();
     Ok(Said { result, ..said })
@@ -222,8 +240,7 @@ pub fn run_saved(
     audit: Audit,
     saved: &Capability,
     args: &[String],
-    caller: &str,
-    stop: Arc<AtomicBool>,
+    by: By,
 ) -> anyhow::Result<serde_json::Value> {
     anyhow::ensure!(
         args.is_empty(),
@@ -231,9 +248,8 @@ pub fn run_saved(
         saved.id
     );
     let script = std::fs::read_to_string(&saved.source)?;
-    let mut cfg = cfg.clone();
-    cfg.modes.exec = false;
-    let mut told = json!(run_script(&cfg, reg, audit, &script, caller, stop)?);
+    let by = By { shell: None, ..by };
+    let mut told = json!(run_script(cfg, reg, audit, &script, by)?);
     told["kind"] = json!(saved.kind);
     Ok(told)
 }
@@ -356,17 +372,21 @@ pub(crate) fn write_real_json(engine: &mut Engine) {
     });
 }
 
-/// Run a script and `tell` what it does. Setting `stop` ends it at its next step, and so do the
+/// Run a script and `tell` what it does. Setting `by.stop` ends it at its next step, and so do the
 /// bounds of the configuration; a capability that already runs is waited for, never killed. Blocking.
 pub fn run(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
     script: &str,
-    caller: &str,
-    stop: Arc<AtomicBool>,
+    by: By,
     tell: impl Fn(Event) + 'static,
 ) -> Result<String, Fault> {
+    let By {
+        caller,
+        shell,
+        stop,
+    } = by;
     let mut engine = engine();
     write_real_json(&mut engine);
     let end = End {
@@ -427,18 +447,17 @@ pub fn run(
         h.invoke(&modes, &asked.id, &asked.args)
     });
 
-    let exec_allowed = cfg.exec_allowed();
     let (root, hidden) = (cfg.root.clone(), cfg.secrets());
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
         h.goes_on()?;
         let detail = json!({ "command": command });
-        if !exec_allowed {
+        let Some(shell) = &shell else {
             let why = "exec mode is disabled (set modes.exec and an exec token)".into();
             return Err(h.refuse("rhai.sh", detail, why));
-        }
+        };
         h.call("rhai.sh", detail, "sh", &[command.into()], || {
-            Ok(execute_raw(command, &root, &hidden)?)
+            Ok(execute_raw(shell, command, &root, &hidden)?)
         })
     });
 
@@ -473,10 +492,11 @@ pub fn run(
 mod tests {
     use super::*;
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
+    use crate::secret::tests::with_shell;
     use std::path::PathBuf;
     use std::sync::Mutex;
 
-    /// Nobody stops these.
+    /// As the command line runs one: nobody stops it, and the mode alone opens the shell.
     fn run_script(
         cfg: &Config,
         reg: Arc<Registry>,
@@ -484,7 +504,9 @@ mod tests {
         script: &str,
         caller: &str,
     ) -> anyhow::Result<Said> {
-        super::run_script(cfg, reg, audit, script, caller, Arc::default())
+        let shell = cfg.operators_shell();
+        let by = By::new(caller);
+        super::run_script(cfg, reg, audit, script, By { shell, ..by })
     }
 
     fn echo_registry() -> Arc<Registry> {
@@ -559,12 +581,11 @@ mod tests {
             source: source.clone(),
             ..echo_registry().all()[0].clone()
         };
-        let mut cfg = Config::default();
-        cfg.modes.exec = true;
-        cfg.exec_token = "t".into();
-        let stop = Arc::default;
+        let cfg = with_shell();
         let ask = |args: &[String]| {
-            run_saved(&cfg, echo_registry(), audit(), &saved, args, "test", stop())
+            let (shell, by) = (cfg.operators_shell(), By::new("test"));
+            let by = By { shell, ..by };
+            run_saved(&cfg, echo_registry(), audit(), &saved, args, by)
         };
         let told = ask(&[]).unwrap();
         assert_eq!(
@@ -607,8 +628,9 @@ mod tests {
         let ask = r#"operate("tools", #{ remote: "nobody" })"#;
         let end = run_script(&cfg, echo_registry(), audit(), ask, "test");
         assert!(end.unwrap_err().to_string().contains("nobody"));
-        let stop = Arc::new(AtomicBool::new(true));
-        let end = run(&cfg, echo_registry(), audit(), ask, "test", stop, drop);
+        let by = By::new("test");
+        by.stop.store(true, Ordering::Relaxed);
+        let end = run(&cfg, echo_registry(), audit(), ask, by, drop);
         assert!(end.unwrap_err().message.contains("terminated"));
     }
 
@@ -688,25 +710,18 @@ mod tests {
 
     fn told(cfg: &Config, script: &str) -> (Result<String, Fault>, Vec<Event>) {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let (sink, stop) = (seen.clone(), Arc::new(AtomicBool::new(false)));
-        let flag = stop.clone();
-        let said = run(
-            cfg,
-            echo_registry(),
-            audit(),
-            script,
-            "test",
-            stop,
-            move |e| {
-                // The script itself says when the reader presses Stop.
-                let halt = e
-                    == Event::Log {
-                        message: "halt".into(),
-                    };
-                flag.fetch_or(halt, Ordering::Relaxed);
-                sink.lock().unwrap().push(e);
-            },
-        );
+        let (sink, mut by) = (seen.clone(), By::new("test"));
+        by.shell = cfg.operators_shell();
+        let flag = by.stop.clone();
+        let said = run(cfg, echo_registry(), audit(), script, by, move |e| {
+            // The script itself says when the reader presses Stop.
+            let halt = e
+                == Event::Log {
+                    message: "halt".into(),
+                };
+            flag.fetch_or(halt, Ordering::Relaxed);
+            sink.lock().unwrap().push(e);
+        });
         let seen = seen.lock().unwrap().clone();
         (said, seen)
     }

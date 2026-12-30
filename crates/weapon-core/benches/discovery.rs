@@ -13,7 +13,7 @@ use weapon_core::findings::{changes, groups, read, Port, Seen, MOST_TIME};
 use weapon_core::library::{hash, Library};
 use weapon_core::registry::Filter;
 use weapon_core::remote::{Caller, Effect};
-use weapon_core::rhai_engine::{check, run};
+use weapon_core::rhai_engine::{check, run, By};
 use weapon_core::{Config, Registry};
 
 fn synthetic_tree(crates: usize) -> PathBuf {
@@ -91,7 +91,7 @@ fn bench_run(c: &mut Criterion) {
     c.bench_function("rhai_run_1000_events", |b| {
         b.iter(|| {
             let (reg, audit) = (reg.clone(), audit.clone());
-            run(&cfg, reg, audit, script, "bench", Default::default(), |e| {
+            run(&cfg, reg, audit, script, By::new("bench"), |e| {
                 std::hint::black_box(e);
             })
         })

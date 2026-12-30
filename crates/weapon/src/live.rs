@@ -38,10 +38,10 @@ use weapon_core::config::RemoteMcp;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::{check, Fault, FUNCTIONS};
 use weapon_core::scripts;
+use weapon_core::secret::{Known, Shown};
 
 use crate::app::AppState;
 use crate::follow::{Follow, Follows};
-use crate::token::Known;
 
 /// The largest frame a client may send, and so the largest script.
 const MAX_FRAME: usize = 256 * 1024;
@@ -89,7 +89,7 @@ struct Check {
 struct Run {
     script: String,
     /// The exec token, only for `sh()`.
-    token: Option<String>,
+    token: Option<Shown>,
 }
 
 #[derive(Deserialize)]
@@ -107,7 +107,7 @@ struct Save {
 
 /// A request that needs the server's local token. What it asks can be read only by showing it.
 struct Locked<T> {
-    shown: String,
+    shown: Shown,
     asked: Map<String, Value>,
     takes: PhantomData<T>,
 }

@@ -28,6 +28,7 @@ pub mod remote;
 pub mod request;
 pub mod rhai_engine;
 pub mod scripts;
+pub mod secret;
 pub mod transport;
 
 pub use capability::{Capability, CapabilityKind, Danger, Invocation, InvokeResult};
