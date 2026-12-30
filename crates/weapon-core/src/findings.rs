@@ -1023,10 +1023,24 @@ mod tests {
         for reason in every {
             let told = json!(Caveat::from(reason));
             assert!(told["says"].as_str().is_some_and(|says| says.len() > 20));
-            assert!(
-                told["code"].is_string() && told["values"].is_object(),
-                "{told}"
-            );
+            assert!(told["code"].is_string(), "{told}");
+            assert!(told["values"].is_object(), "{told}");
+        }
+        // Each list that can be cut has a name of its own.
+        for (list, name) in [
+            (List::Opened, "opened"),
+            (List::Closed, "closed"),
+            (List::Unanswered, "unanswered"),
+        ] {
+            let (told, all, hosts, all_hosts) = (1, 2, 1, 2);
+            let cut = Reason::Cut {
+                list,
+                told,
+                all,
+                hosts,
+                all_hosts,
+            };
+            assert!(cut.to_string().starts_with(&format!("{name} tells 1 of 2")));
         }
     }
 

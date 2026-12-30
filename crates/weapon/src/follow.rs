@@ -495,10 +495,8 @@ mod tests {
         let said = tokio::time::timeout(Duration::from_millis(silence), next(&mut c)).await;
         let said = said.expect("nothing was said within silence_ms");
         let why = said["message"].as_str().unwrap();
-        assert!(
-            why.contains("timed out") || why.contains("took longer"),
-            "{why}"
-        );
+        let late = why.contains("timed out") || why.contains("took longer");
+        assert!(late, "{why}");
         std::fs::remove_dir_all(root).unwrap();
     }
 

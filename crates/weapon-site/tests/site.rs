@@ -742,6 +742,7 @@ fn a_name_and_a_mark_stand_in_one_place() {
             "[edges]\npeer = { en = \"not yet\", cs = \"zatím ne\" }\n",
         )
         .replace("[ui]\n", "[ui]\nand = { en = \"and\", cs = \"a\" }\n");
+    let words = format!("{words}\n[[usecases.bands]]\ncode = \"triage\"\n");
     let cs = shared(&words);
     assert_eq!(cs["nav"][1]["label"], "Služby");
     assert_eq!(cs["nav"][2]["about"], "a a b");
@@ -754,8 +755,9 @@ fn a_name_and_a_mark_stand_in_one_place() {
     assert_eq!(node("b")["role"], "peer");
     let legend = flow["legend"].as_array().unwrap();
     assert!(legend.contains(&json!({ "kind": "peer", "label": "zatím ne" })));
-    // Each mark of the lists has its meaning, once.
+    // Each mark of the lists has its meaning, once; a shade is explained by its own panel.
     let marks = cs["marks"].as_array().unwrap();
+    assert!(marks.iter().all(|mark| mark["label"] != "Třídění"));
     assert!(marks.contains(&json!({ "group": "category", "label": "Hledání", "about": "Hledat" })));
     for (from, to, why) in [
         (
@@ -1163,6 +1165,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
+    run(&["set", site]).unwrap();
     assert!(run(&["check", site]).unwrap().contains("4 pages"));
     std::fs::remove_file(dir.join("public/llms.txt")).unwrap();
     assert!(run(&["check", site])

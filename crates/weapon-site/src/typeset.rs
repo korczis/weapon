@@ -288,6 +288,8 @@ mod tests {
             assert!(!read_whole(ODD, &seen), "{stop}");
         }
         assert!(faults("<html><script>a = '</html>'</script></html>").is_empty());
+        let lost = faults("<html><!-- </script> --></html>").join("\n");
+        assert!(lost.contains("lost its way"), "{lost}");
     }
 
     #[test]

@@ -324,13 +324,14 @@ impl Lang<'_> {
             .into_iter()
             .flatten();
         let names: Vec<&str> = items.map(|i| s(i, "name")).collect();
-        match names.split_last() {
-            Some((last, [])) => last.to_string(),
-            Some((last, others)) => {
+        names
+            .split_last()
+            .map_or_else(String::new, |(last, others)| {
+                if others.is_empty() {
+                    return last.to_string();
+                }
                 format!("{} {} {last}", others.join(", "), self.word("ui", "and"))
-            }
-            None => String::new(),
-        }
+            })
     }
 
     /// What the marks beside the use cases and applications mean: each that a list shows, once. The
