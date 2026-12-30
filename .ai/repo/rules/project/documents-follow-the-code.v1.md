@@ -31,14 +31,17 @@ cover. Each had been true once.
 # Failure behaviour
 
 `crates/weapon/tests/docs.rs` fails and names the file and the words: a link or anchor that leads
-nowhere, a path of this repository that does not exist, a `weapon` command or option, a `just` recipe
-or a `WEAPON_` variable that nothing knows, a TOML example the program refuses, a stale derived list,
-and a crate, submodule, proof, script function or workflow that its document leaves out. The hooks run
-it before each commit and push, and CI runs it with the tests, so a clone without the hooks is judged
-too. Decision records are held to their links only.
+to nothing git tracks, a path in code marks that starts with a folder of this repository and does not
+exist, a `weapon` command or long option, a `just` recipe or a `WEAPON_` variable that nothing reads,
+a TOML example the program refuses, a stale derived list, and a crate, submodule, proof, script
+function or workflow that its document leaves out. The hooks run it before each commit and push, and CI
+runs it with the tests, so a clone without the hooks is judged too. Decision records are held to their links only.
 
-The hook reads the working tree, not the staged one; CI reads the commit. No check can tell whether a
-sentence is true. The author reads the documents a change touches, and the reviewer asks for it.
+Commands are read in code marks and in blocks marked `sh`, `bash`, `zsh`, `shell`, `console` or not
+marked at all; a drawing is marked `text`. A setting named in a sentence is not checked, only one in a
+TOML example. The hook reads the working tree, not the staged one; CI reads the commit. No check can
+tell whether a sentence is true. The author reads the documents a change touches, and the reviewer asks
+for it.
 
 # Verification
 

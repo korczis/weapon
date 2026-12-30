@@ -37,8 +37,9 @@ For your **own** systems, or ones you are contracted to test.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
-- **High danger is refused by default.** A capability marked `high`, today those of native plugins,
-  runs only with `modes.elevated`. Recipes and scripts are all marked `medium`, whatever they do.
+- **High danger is refused by default.** A capability marked `high`, today those of native plugins
+  and the active programs of the arsenal, runs only with `modes.elevated`. Recipes and scripts are
+  all marked `medium`, whatever they do.
 - **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the
@@ -53,6 +54,12 @@ For your **own** systems, or ones you are contracted to test.
   ports. Scans that weapon starts ask for no certificates, so their hosts are grouped by ports. weapon reads the records from masscan and refuses a list with a gap; algoglyph groups the
   hosts and sees numbers only, never an address or a text of a host
   ([how](docs/federation.md#comparing-two-scans)).
+- **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
+  --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
+  permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
+  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. Programs
+  start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
+  engagement. Command line only, limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
@@ -92,9 +99,9 @@ weapon --root ~/dev mcp               # MCP over stdio
 
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
-itself, and stops when the file you name cannot be read. `WEAPON_ROOT`, `WEAPON_MODULES_DIR`,
-`WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`, `WEAPON_EXEC` and `WEAPON_ELEVATED`
-override it from the environment. Recipes need just 1.36 or newer.
+itself, and stops when the file you name cannot be read or holds a key it does not know.
+`WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
+`WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
 `WEAPON_ELEVATED` permits capabilities marked `high`. Both switches only turn a mode on.
 
@@ -115,7 +122,7 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `compare`, `react`, `serve`, `mcp` |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_events`, `weapon_compare`, `weapon_library` |
 | HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/events`, `/exec`, `/healthz`, `/invoke`, `/library`, `/live`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
@@ -232,7 +239,7 @@ they are listed and not run.
   (argument parsing and the stdin/stdout + socket bootstrap) and the `dlopen` FFI
   boundary; everything they call is tested.
 - **Benchmarks** — `just bench` (Criterion: discovery, slug, filtering, Rhai, the engagement, the
-  reading, difference and grouping of scans, and the library).
+  reading, difference and grouping of scans, the library and the arsenal).
 - **Lean4 proofs** — `just lean` builds `lean/`; the exec safety gate is proven
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
@@ -259,6 +266,8 @@ they are listed and not run.
 
 ```
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
+crates/weapon-arsenal/ the programs of this machine as data, and the gate before them
+crates/weapon-flow/   runs one of them, stops it and streams what it does
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 crates/weapon-site/   derives the website's data and checks the built site
