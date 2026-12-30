@@ -10,7 +10,7 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 The sizes under `[script]` hold for one value: `script.text_bytes` for its text and `script.items` for its
 entries, with everything inside it. All variables of a script therefore hold at most `script.variables` such
 values, and as many again for each of its functions that runs, 16 deep at most. With the defaults that is
-1088 MiB of text. The values of an expression that is being computed come on top; a call takes at most 32
+1,088 MiB of text. The values of an expression that is being computed come on top; a call takes at most 32
 of them. A script that goes past one of these bounds ends, and the error names the setting. A
 value is counted anew at each change, so to fill a very long list entry by entry takes long.
 
