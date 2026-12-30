@@ -32,7 +32,7 @@ A token that was shown is never written. A request stopped [at the door of the H
 
 A script adds a line of its own with `log(message)`.
 
-The caller is the surface, `mcp`, `http`, `live` or `cli`, not a person. Several agents behind one server look alike.
+The caller is the surface, `mcp`, `http`, `webmcp`, `live` or `cli`, not a person. [`webmcp`](topic:mcp-server) is what the console says of a call by the agent of a browser; another client could say it too. Several agents behind one server look alike.
 '''
 cs = '''
 Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a podrobnostmi:
@@ -53,7 +53,7 @@ Předložený token se nikdy nezapíše. Z požadavku, který se zastaví [u dve
 
 Skript přidá vlastní řádek voláním `log(message)`.
 
-Volajícím je rozhraní, `mcp`, `http`, `live` nebo `cli`, ne člověk. Několik agentů za jedním serverem vypadá stejně.
+Volajícím je rozhraní, `mcp`, `http`, `webmcp`, `live` nebo `cli`, ne člověk. [`webmcp`](topic:mcp-server) říká konzole o volání agenta v prohlížeči; mohl by to o sobě říct i jiný klient. Několik agentů za jedním serverem vypadá stejně.
 '''
 [[sections]]
 id = "silence"

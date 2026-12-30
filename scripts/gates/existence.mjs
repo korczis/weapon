@@ -21,7 +21,8 @@ const BASELINE = 'scripts/gates/existence-baseline.json';
 const MARKS = ['<!-- matrix -->', '<!-- /matrix -->'];
 /** The entry points, by the surface they belong to and the word a feature lists them under. */
 const KINDS = { command: 'Commands', http: 'Routes', mcp: 'Tools', rhai: 'Functions' };
-const COLUMNS = [...Object.keys(KINDS), 'tested', 'documented', 'enforced', 'explained', 'landing', 'lab', 'production'];
+/** `webmcp` has no list of its own: a feature is there when one of its tools is offered to a page. */
+const COLUMNS = [...Object.keys(KINDS), 'webmcp', 'tested', 'documented', 'enforced', 'explained', 'landing', 'lab', 'production'];
 
 /** What the program says it has. */
 export function program(root) {
@@ -40,6 +41,7 @@ export function program(root) {
     command: [...listed.matchAll(/^ {2}([a-z]\S*)/gm)].map((m) => m[1]).filter((c) => c !== 'help'),
     http: Object.keys(JSON.parse(weapon(['openapi'])).paths),
     mcp: answers[0].tools.map((t) => t.name),
+    webmcp: answers[0].tools.filter((t) => t._meta?.['weapon/operation']).map((t) => t.name),
     rhai: JSON.parse(answers[1].content[0].text).map((f) => f.name),
   };
 }
@@ -94,6 +96,7 @@ export function row(one, has, seen) {
   const cells = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, one.parts[kind].length ? '' : `no entry point on this surface (${KINDS[kind]})`]));
   const untested = [...Object.entries(one.parts).flatMap(([kind, names]) => names.filter((n) => !used(kind, n, seen.tests))),
     ...one.sources.filter((file) => !seen.file(file).includes('#[cfg(test)]'))];
+  cells.webmcp = one.parts.mcp.some((name) => has.webmcp.includes(name)) ? '' : 'none of its tools is offered to the agent of a browser (WebMCP)';
   cells.tested = untested.length ? `no test uses ${untested.join(', ')}` : '';
   // A list the program writes names everything, so it proves nothing about a document.
   const written = (file) => seen.file(file).replace(/<!-- derived:[\s\S]*?<!-- \/derived -->/g, '');
@@ -111,7 +114,8 @@ export function row(one, has, seen) {
 export function judge(features, has, seen) {
   const findings = [];
   const add = (check, finding) => findings.push({ check, finding });
-  for (const [kind, names] of Object.entries(has)) {
+  for (const kind of Object.keys(KINDS)) {
+    const names = has[kind];
     for (const name of names) {
       if (!features.some((f) => f.parts[kind].includes(name))) add(`registry.${kind}`, `no feature names ${name}`);
     }

@@ -125,6 +125,7 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 | HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
 <!-- /derived -->
 
 ## Console
@@ -138,7 +139,12 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
-  of a joined server.
+  of a joined server. It shows the same call over HTTP, MCP, Rhai and WebMCP.
+
+In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
+to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
+planned, waits until you allow it on the page.
+[How that was decided](docs/ARCHITECTURE.md#the-agent-of-a-browser).
 
 Names, banners and errors come from strangers and are shown as text only. The page loads and asks nothing
 but its own server. [docs/federation.md](docs/federation.md#in-the-browser) says more.

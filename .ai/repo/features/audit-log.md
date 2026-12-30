@@ -29,3 +29,4 @@ It does not record a read that succeeds, and it does not prove that nobody edite
 - command: not applicable, the log is a file of the operator, read with their own tools
 - http: not applicable, the log names every call and refusal, so no server hands it out
 - mcp: not applicable, the log names every call and refusal, so no server hands it out
+- webmcp: not applicable, nothing in it is called; it records the calls that come over WebMCP under the caller `webmcp`

@@ -30,3 +30,4 @@ The token does not keep out a program that runs as you.
 - mcp: not applicable, an agent has tools/list, which describes the MCP tools in the same way
 - rhai: not applicable, a script runs inside weapon and needs no HTTP
 - lab: not applicable, a static site has no server to ask; a request is tried on /swagger of a running weapon
+- webmcp: not applicable, WebMCP calls these routes; it is not one of them

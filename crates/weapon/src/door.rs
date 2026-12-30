@@ -53,12 +53,12 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
     };
     let name = request(asked.method(), asked.uri().path());
     if let Some(why) = refusal(asked.headers(), &state.cfg.bind, listed) {
-        state.turn_away(&name, "http", why);
+        state.turn_away(&name, caller(asked.headers()), why);
         return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
     let reads = [Method::GET, Method::HEAD].contains(asked.method());
     if !reads && !token::same(bearer(asked.headers()), &state.cfg.local_token) {
-        state.turn_away(&name, "http", token::NEEDED);
+        state.turn_away(&name, caller(asked.headers()), token::NEEDED);
         let how = [(header::WWW_AUTHENTICATE, "Bearer")];
         let answer = Json(json!({ "error": token::NEEDED }));
         return (StatusCode::UNAUTHORIZED, how, answer).into_response();
@@ -95,6 +95,16 @@ impl Knocks {
 fn request(method: &Method, path: &str) -> String {
     let path: String = path.chars().take(200).collect();
     format!("{method} {path}")
+}
+
+/// How the log names who asks: the agent of a browser, when `/console` says that it passes on its
+/// call, else `http`. It is the client's own word, so nothing is allowed or refused by it.
+pub(crate) fn caller(headers: &HeaderMap) -> &'static str {
+    let passed_on = headers.get("x-weapon-caller");
+    match passed_on.is_some_and(|v| v == "webmcp") {
+        true => "webmcp",
+        false => "http",
+    }
 }
 
 /// The token a request shows, or nothing.
@@ -142,6 +152,16 @@ mod tests {
             (Some("http://evil.example:8787"), "evil.example:8787", false),
         ] {
             assert_eq!(welcome(origin, host, &listed), wanted, "{origin:?} {host}");
+        }
+    }
+
+    #[test]
+    fn a_caller_has_one_of_two_names_whatever_it_says() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(caller(&headers), "http");
+        for (said, wanted) in [("webmcp", "webmcp"), ("cli", "http")] {
+            headers.insert("x-weapon-caller", said.parse().unwrap());
+            assert_eq!(caller(&headers), wanted);
         }
     }
 

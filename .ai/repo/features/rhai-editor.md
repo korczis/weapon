@@ -29,3 +29,4 @@ It accepts no foreign web page unless the operator names its origin.
 - Topic: rhai-editor
 - mcp: not applicable, the editor is a page for a person; an agent runs and checks the same scripts with weapon_rhai and weapon_rhai_check
 - rhai: not applicable, a script does not open the page it is written in
+- webmcp: not applicable, a script may start programs, so no agent of a browser is offered one

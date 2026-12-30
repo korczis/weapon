@@ -214,7 +214,7 @@ test('site audit: a fault, an unbuilt site, a changed audit and a broken run are
   assert.match((await run()).said, /is not the file VERSION records/);
 });
 
-const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], rhai: ['operate'] };
+const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], webmcp: ['weapon_scan'], rhai: ['operate'] };
 const SCAN = `short_title: Scan
 docs: [README.md]
 rules: [project.scoped]
@@ -238,7 +238,7 @@ function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } 
 test('existence: a feature on every surface has no finding', () => {
   const { said, table } = matrix({ scan: SCAN });
   assert.deepEqual(said, []);
-  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){11}$/);
+  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){12}$/);
 });
 
 test('existence: a new entry point without a feature, and a name nobody has, are refused', () => {
@@ -256,7 +256,8 @@ test('existence: every missing surface is a gap of its own', () => {
   assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
   assert.deepEqual(without({ site: { ...SITE, 'sitemap.xml': '' } }), ['scan.production: topics/scan is not in the sitemap production is checked by']);
   const bare = matrix({ scan: SCAN, bare: '- Source: lib.rs, old.rs' }, {}).said;
-  assert.equal(bare.length, 11);
+  assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, webmcp: [] } }).said, ['scan.webmcp: none of its tools is offered to the agent of a browser (WebMCP)']);
+  assert.equal(bare.length, 12);
   assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
 });
 
