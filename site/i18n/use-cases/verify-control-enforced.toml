@@ -245,7 +245,7 @@ Three rows carried no enforcement when the review was made, at revision a7d9c1f.
 
 All three are enforced now. With the flag off, the [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over MCP, over HTTP and on the command line, a script can neither list nor count, and the editor receives no names. An invocation by a known name still works, because it belongs to another mode. A request that weapon turns down [leaves a line](src:crates/weapon-core/src/audit.rs) with the action `refused`, the caller, the request and the reason. If that line cannot be written, the request stays refused and weapon gives a warning. A capability marked `high` is [refused on every surface](src:crates/weapon-core/src/registry.rs) unless the operator turns elevated mode on.
 
-The third control is narrower than its name. Only the capabilities of native plugins are marked `high` today. Every recipe and script is marked `medium`, whatever it does, so the check does not tell a destructive recipe from a harmless one.
+The third control is narrower than its name. Only the capabilities of native plugins, and nmap in the arsenal, are marked `high` today. Every recipe and script is marked `medium`, whatever it does, so the check does not tell a destructive recipe from a harmless one.
 '''
 cs = '''
 [tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
@@ -256,7 +256,7 @@ U tří řádků vynucení v době posouzení, v revizi a7d9c1f, chybělo. Odmí
 
 Dnes se vynucují všechna tři. Při vypnutém přepínači se [výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) odmítnou přes MCP, přes HTTP i na příkazové řádce, skript nemůže schopnosti vypsat ani spočítat a editor nedostane jejich jména. Volání podle známého jména funguje dál, protože patří k jinému režimu. Žádost, kterou weapon odmítne, [zanechá řádek](src:crates/weapon-core/src/audit.rs) s akcí `refused`, volajícím, žádostí a důvodem. Když řádek nejde zapsat, žádost zůstane odmítnutá a weapon vypíše varování. Schopnost označená `high` se [odmítne na každém rozhraní](src:crates/weapon-core/src/registry.rs), dokud provozovatel nezapne režim elevated.
 
-Třetí opatření je užší než jeho název. Označení `high` mají dnes jen schopnosti nativních pluginů. Všechny recepty a skripty nesou `medium`, ať dělají cokoli, takže kontrola neodliší ničivý recept od neškodného.
+Třetí opatření je užší než jeho název. Označení `high` mají dnes jen schopnosti nativních pluginů a nmap v arzenálu. Všechny recepty a skripty nesou `medium`, ať dělají cokoli, takže kontrola neodliší ničivý recept od neškodného.
 '''
 [sections.table]
 caption = { en = "Controls of weapon with their evidence and remaining gap", cs = "Opatření weaponu, jejich doklady a zbývající mezera" }
