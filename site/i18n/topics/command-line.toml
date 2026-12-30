@@ -19,6 +19,7 @@ en = '''
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `events` prints a page of what a scan found, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
+- `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `react` follows every masscan job until it is interrupted, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
 - `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and an address that opens the [browser editor](topic:rhai-editor) with it.
@@ -33,6 +34,7 @@ cs = '''
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `events` vypíše stránku toho, co sken našel, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
+- `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
 - `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresu, která s ním otevře [editor v prohlížeči](topic:rhai-editor).

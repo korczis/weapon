@@ -61,6 +61,7 @@ every page of it. After a change run `node scripts/gates/existence.mjs --write`.
 <!-- matrix -->
 | Feature | command | http | mcp | rhai | tested | documented | enforced | explained | landing | lab | production |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Arsenal](arsenal.md) | yes | gap | gap | gap | yes | yes | yes | yes | yes | gap | yes |
 | [Audit log](audit-log.md) | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Correlation](correlation.md) | gap | gap | gap | gap | yes | yes | yes | gap | gap | gap | gap |
 | [Discovery](discovery.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |

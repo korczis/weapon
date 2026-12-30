@@ -24,7 +24,7 @@ coverage:
 
 # Criterion benchmarks for the core.
 bench:
-    cargo bench -p weapon-core
+    cargo bench -p weapon-core -p weapon-arsenal
 
 # Build the Lean4 proofs.
 lean:
