@@ -44,7 +44,10 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
 
 - `plan`, `start`, `cancel`: the names of the tools.
 - `sources` (in `[[federation]]` itself): folders with the scanner's own programs. weapon lists what
-  it finds there and does not run it, so `invoke` cannot start the scanner past the engagement.
+  it finds there and does not run it, so `invoke` does not start the scanner past the engagement. A
+  relative path starts at the folder of the configuration file, and a folder that is not there is an
+  error. Name every copy of the scanner under `root`: only a copy with the same id is closed with
+  the one you named. A script of yours that starts the scanner is not closed.
 - `[federation.scan.arguments]`: what this scanner calls the targets, the ports, the rate and the
   other parts of a scan. The tool that starts scans has to take the targets,
   the ports, the rate, a duration and a key, the exclusions when there are any, and `offline` for an

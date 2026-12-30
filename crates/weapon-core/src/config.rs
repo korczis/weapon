@@ -212,7 +212,8 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
-    /// JSONL audit log path (relative paths resolve against the current dir).
+    /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
+    /// without a file at the current folder.
     pub audit_log: PathBuf,
     /// Directory of Rhai pipeline scripts (relative paths resolve under `root`).
     pub rhai_dir: PathBuf,
@@ -262,7 +263,10 @@ impl Config {
     /// Read the relative paths of a file from its folder `base`, wherever weapon was started.
     /// Read from the current folder, the same file would close the sources of a scanner here and
     /// leave them open there. `modules_dir` and `rhai_dir` lie in `root` as before.
-    fn settle(&mut self, base: &Path) {
+    ///
+    /// A source that is not there is an error: it would close nothing, and the scanner it was meant
+    /// for would run.
+    fn settle(&mut self, base: &Path) -> Result<(), String> {
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -271,12 +275,40 @@ impl Config {
                 *path = base.join(expand_tilde(path));
             }
         }
-        for source in self.federation.iter().flat_map(|f| &f.sources) {
-            if !source.exists() {
-                tracing::warn!(source = %source.display(), "this folder of `sources` does not exist, so it closes nothing");
-            }
+        for source in self.federation.iter_mut().flat_map(|f| &mut f.sources) {
+            let missing = |e| {
+                let source = source.display();
+                format!("`sources` names {source}, which would close nothing: {e}")
+            };
+            *source = source.canonicalize().map_err(missing)?;
         }
         self.base = base.into();
+        Ok(())
+    }
+
+    /// Whether the audit log, and the local token beside it, stay where the configuration puts
+    /// them. The examined tree may have planted a link that leads them elsewhere; a link above the
+    /// tree and the configuration is the operator's own.
+    pub fn log_stays(&self) -> Result<(), String> {
+        let here = Path::new(".");
+        let whole = |p: &Path| p.canonicalize().ok();
+        let mut trees = vec![whole(&self.root)];
+        if !self.base.as_os_str().is_empty() {
+            trees.push(whole(&self.base));
+        }
+        if self.audit_log.is_relative() {
+            trees.push(whole(here));
+        }
+        for link in self.audit_log.ancestors().filter(|p| p.is_symlink()) {
+            let folder = link.parent().filter(|p| !p.as_os_str().is_empty());
+            let folder = whole(folder.unwrap_or(here));
+            let within = |tree: &PathBuf| folder.as_ref().is_some_and(|f| f.starts_with(tree));
+            if trees.iter().flatten().any(within) {
+                let link = link.display();
+                return Err(format!("the audit log would be written through the link {link}; name another place in `audit_log`"));
+            }
+        }
+        Ok(())
     }
 
     /// Whether there is a folder to look in. Without it every list would be empty.
@@ -296,8 +328,10 @@ impl Config {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
                 let mut cfg: Config = toml::from_str(&text).map_err(|e| named(&e))?;
-                let whole = std::path::absolute(p)?;
-                cfg.settle(whole.parent().expect("a file lies in a folder"));
+                // The file itself, not a link to it: the paths in it were written for its folder.
+                let whole = p.canonicalize()?;
+                let folder = whole.parent().expect("a file lies in a folder");
+                cfg.settle(folder).map_err(|e| named(&e))?;
                 cfg
             }
             None => Config::default(),
@@ -455,19 +489,15 @@ mod tests {
         let _g = ENV_LOCK.lock().unwrap();
         let dir = std::env::temp_dir().join(format!("weapon-settle-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("scanner")).unwrap();
+        let dir = dir.canonicalize().unwrap();
         let file = dir.join("weapon.toml");
         let text = "root = '.'\nengagement = 'letter.toml'\n\
-            [[federation]]\nname = 'm'\nurl = 'u'\nsources = ['scanner', 'gone', '/abs', '~/own']\n\
+            [[federation]]\nname = 'm'\nurl = 'u'\nsources = ['scanner', '~']\n\
             [[library]]\nname = 'l'\npath = 'l.wasm'\nsha256 = ''\n\
             entry = 'ask'\nalloc = 'a'\nfree = 'f'\n";
         std::fs::write(&file, text).unwrap();
         let cfg = Config::load(Some(&file)).unwrap();
-        let sources = [
-            dir.join("scanner"),
-            dir.join("gone"),
-            "/abs".into(),
-            home_dir().join("own"),
-        ];
+        let sources = [dir.join("scanner"), home_dir().canonicalize().unwrap()];
         assert_eq!(cfg.federation[0].sources, sources);
         assert_eq!(
             (&cfg.engagement, &cfg.base),
@@ -476,6 +506,21 @@ mod tests {
         assert_eq!(cfg.audit_log, dir.join(".weapon/audit.jsonl"));
         assert_eq!(cfg.libraries[0].path, dir.join("l.wasm"));
         assert!(cfg.has_root().is_ok());
+        // A link to the file elsewhere means the same file.
+        #[cfg(unix)]
+        {
+            std::fs::create_dir_all(dir.join("etc")).unwrap();
+            let link = dir.join("etc/w.toml");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            assert_eq!(Config::load(Some(&link)).unwrap().base, dir);
+        }
+        // A source that is not there would close nothing.
+        for gone in ["gone", "gone/../scanner", ""] {
+            let text = format!("[[federation]]\nname = 'm'\nurl = 'u'\nsources = ['{gone}']");
+            std::fs::write(&file, text).unwrap();
+            let why = Config::load(Some(&file)).unwrap_err().to_string();
+            assert!(why.contains("would close nothing"), "{why}");
+        }
         // An empty setting stays empty, and without a file nothing moves.
         std::fs::write(&file, "root = 'gone'").unwrap();
         let cfg = Config::load(Some(&file)).unwrap();
@@ -484,6 +529,56 @@ mod tests {
         let cfg = Config::load(None).unwrap();
         assert_eq!(cfg.audit_log, PathBuf::from(".weapon/audit.jsonl"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_planted_in_the_tree_does_not_lead_the_log_away() {
+        use std::os::unix::fs::symlink;
+        let top = std::env::temp_dir().join(format!("weapon-planted-{}", std::process::id()));
+        for dir in ["tree/own", "conf/logs", "loot"] {
+            std::fs::create_dir_all(top.join(dir)).unwrap();
+        }
+        symlink(top.join("loot"), top.join("tree/.weapon")).unwrap();
+        symlink(top.join("loot/victim"), top.join("tree/own/audit.jsonl")).unwrap();
+        symlink(top.join("tree"), top.join("way")).unwrap();
+        let stays = |base: &str, log: PathBuf| {
+            let cfg = Config {
+                root: top.join("tree"),
+                base: if base.is_empty() {
+                    PathBuf::new()
+                } else {
+                    top.join(base)
+                },
+                audit_log: log,
+                ..Config::default()
+            };
+            cfg.log_stays()
+        };
+        for (base, log) in [
+            ("conf", "tree/.weapon/audit.jsonl"),
+            ("tree", "tree/.weapon/audit.jsonl"),
+            ("", "way/.weapon/audit.jsonl"),
+            ("way", "way/.weapon/audit.jsonl"),
+            ("conf", "tree/own/audit.jsonl"),
+        ] {
+            let why = stays(base, top.join(log)).unwrap_err();
+            assert!(why.contains("through the link"), "{why}");
+        }
+        for (base, log) in [
+            ("conf", "conf/logs/audit.jsonl"),
+            ("way", "way/new/audit.jsonl"),
+        ] {
+            stays(base, top.join(log)).unwrap();
+        }
+        // A relative log lies in the current folder.
+        let link = PathBuf::from(format!("linked-log-{}", std::process::id()));
+        symlink(top.join("loot"), &link).unwrap();
+        let near = stays("", link.join("audit.jsonl"));
+        std::fs::remove_file(&link).unwrap();
+        assert!(near.is_err());
+        stays("", ".weapon/audit.jsonl".into()).unwrap();
+        std::fs::remove_dir_all(&top).unwrap();
     }
 
     #[test]

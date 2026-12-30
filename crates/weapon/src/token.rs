@@ -35,27 +35,20 @@ pub fn prepare(cfg: &mut Config) -> anyhow::Result<Option<PathBuf>> {
     if !cfg.local_token.is_empty() {
         return Ok(None);
     }
+    cfg.log_stays().map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes).map_err(anyhow::Error::msg)?;
     cfg.local_token = bytes.iter().map(|b| format!("{b:02x}")).collect();
     let path = file(cfg);
-    keep(&path, &cfg.base, &cfg.local_token)?;
+    keep(&path, &cfg.local_token)?;
     Ok(Some(path))
 }
 
 /// Write the token to a new file of this user alone. What was there is replaced, never written
 /// through: a link would lead the token elsewhere.
-fn keep(path: &Path, base: &Path, token: &str) -> std::io::Result<()> {
+fn keep(path: &Path, token: &str) -> std::io::Result<()> {
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
     let folder = folder.unwrap_or(Path::new("."));
-    // A folder that is relative, or lies below the configuration's, can be in the examined tree,
-    // which may have put a link there. What is above it is the operator's.
-    let named = !base.as_os_str().is_empty() && folder.starts_with(base);
-    let inside = folder.ancestors().take_while(|a| !named || *a != base);
-    if (named || folder.is_relative()) && inside.into_iter().any(Path::is_symlink) {
-        let why = "the folder of the audit log is a link; name another in `audit_log`";
-        return Err(std::io::Error::other(why));
-    }
     std::fs::create_dir_all(folder)?;
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
@@ -93,18 +86,17 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_linked_folder_in_the_tree_gets_no_token() {
-        let to = std::env::temp_dir();
+        let to = std::env::temp_dir().join(format!("weapon-loot-{}", std::process::id()));
+        std::fs::create_dir_all(&to).unwrap();
         let link = std::path::PathBuf::from(format!("linked-{}", std::process::id()));
         std::os::unix::fs::symlink(&to, &link).unwrap();
-        let none = Path::new("");
-        let kept = keep(&link.join("local-token"), none, "t");
-        // The same link, met by the whole path a configuration file gives.
-        let here = std::env::current_dir().unwrap();
-        let below = keep(&here.join(&link).join("local-token"), &here, "t");
+        let mut cfg = Config {
+            audit_log: link.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let kept = prepare(&mut cfg);
         std::fs::remove_file(&link).unwrap();
-        for kept in [kept, below] {
-            assert!(kept.unwrap_err().to_string().contains("is a link"));
-        }
+        assert!(kept.unwrap_err().to_string().contains("through the link"));
         assert!(!to.join("local-token").exists());
     }
 
@@ -153,7 +145,7 @@ mod tests {
         // A folder in its place stops the server.
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
-        assert!(keep(&path, &dir, "t").is_err());
+        assert!(keep(&path, "t").is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

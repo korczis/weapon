@@ -215,6 +215,13 @@ async fn main() -> anyhow::Result<()> {
         cfg.may_run().map_err(why).map_err(anyhow::Error::msg)?;
     }
 
+    // These three only read; everything else writes to the log.
+    if !matches!(
+        cli.command,
+        Command::Discover | Command::List { .. } | Command::Openapi
+    ) {
+        cfg.log_stays().map_err(anyhow::Error::msg)?;
+    }
     match (cfg.has_root(), &cli.command) {
         (Err(why), Command::Discover | Command::List { .. } | Command::Invoke { .. }) => {
             anyhow::bail!(why)

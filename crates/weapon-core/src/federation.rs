@@ -3,6 +3,7 @@
 //!
 //! Their tools are called by [`crate::remote`].
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::capability::{slug, Capability, CapabilityKind, Danger};
@@ -31,19 +32,27 @@ pub fn as_capabilities(remotes: &[RemoteMcp]) -> Vec<Capability> {
 }
 
 /// A program that has a federated server is reached through that server, where its calls are
-/// judged. The same program found among the sources stays in the list and is not run.
+/// judged. The same program found among the sources stays in the list and is not run: neither when
+/// the way to it leads through a source and out again by a link, nor under the same id elsewhere.
 pub fn close_sources(remotes: &[RemoteMcp], caps: &mut [Capability]) {
     let full = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    for remote in remotes {
-        for source in &remote.sources {
-            let source = full(&expand_tilde(source));
-            for cap in caps.iter_mut() {
-                if full(&cap.source).starts_with(&source) {
-                    cap.invocation = None;
-                    cap.tags.push("federated".into());
-                }
-            }
-        }
+    let sources = remotes.iter().flat_map(|r| &r.sources);
+    let sources: Vec<_> = sources.map(|s| full(&expand_tilde(s))).collect();
+    if sources.is_empty() {
+        return;
+    }
+    let mut whole: HashMap<PathBuf, bool> = HashMap::new();
+    let mut inside = |p: &Path| {
+        let known = whole.entry(p.to_path_buf());
+        *known.or_insert_with(|| sources.iter().any(|s| full(p).starts_with(s)))
+    };
+    let closed = caps
+        .iter()
+        .filter(|c| c.source.ancestors().any(&mut inside));
+    let closed: HashSet<String> = closed.map(|c| c.id.clone()).collect();
+    for cap in caps.iter_mut().filter(|c| closed.contains(&c.id)) {
+        cap.invocation = None;
+        cap.tags.push("federated".into());
     }
 }
 
@@ -79,6 +88,42 @@ mod tests {
             .unwrap_err();
         assert!(why.to_string().contains("cannot be invoked"));
         assert!(of("scanner-notes").invocation.is_some());
+    }
+
+    /// A link in the source that leads out of it, and a second copy of the program.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_or_a_copy_does_not_open_a_closed_program() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let root = std::env::temp_dir().join(format!("weapon-copies-{}", std::process::id()));
+        for dir in ["a/tool", "z/tool/scripts", "shared"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for dir in ["a/tool", "z/tool"] {
+            std::fs::write(root.join(dir).join("justfile"), "go:\n\techo hi\n").unwrap();
+        }
+        let script = root.join("shared/impl");
+        std::fs::write(&script, "#!/bin/sh\necho out\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(&script, root.join("z/tool/scripts/out.sh")).unwrap();
+        for source in ["a/tool", "z/tool"] {
+            let cfg = crate::Config {
+                root: root.clone(),
+                federation: vec![RemoteMcp {
+                    sources: vec![root.join(source)],
+                    ..RemoteMcp::default()
+                }],
+                ..crate::Config::default()
+            };
+            let found = crate::Registry::discover(&cfg);
+            let runs = |name: &str| {
+                let named = |c: &&Capability| c.id.contains(name) && !c.id.starts_with("mcp-");
+                found.all().iter().find(named).unwrap().invocation.is_some()
+            };
+            assert!(!runs("go"), "{source}");
+            assert_eq!(runs("out"), source == "a/tool");
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

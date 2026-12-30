@@ -89,7 +89,8 @@ weapon --root . mcp                   # MCP over stdio
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
-path in it starts at the folder of the file. git ignores both `weapon.toml` and `engagement.toml`.
+path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`, which start at
+`root`. git ignores both `weapon.toml` and `engagement.toml`.
 `WEAPON_ROOT`, `WEAPON_MODULES_DIR`, `WEAPON_BIND`, `WEAPON_LIVE_ORIGINS`, `WEAPON_MAX_DEPTH`,
 `WEAPON_EXEC` and `WEAPON_ELEVATED` override it from the environment. Recipes need just 1.36 or newer.
 `exec` mode additionally requires `WEAPON_EXEC_TOKEN` (never store it in a tracked file).
