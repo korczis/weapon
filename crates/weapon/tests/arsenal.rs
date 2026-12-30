@@ -156,10 +156,10 @@ fn dies(pid: &str) {
     until("the program to die", || gone(state().unwrap().stdout));
 }
 
-/// A program with a child, both of which would go on for a minute.
 /// What nmap writes last, when it has done everything.
 const DONE: &str = r#"echo '<finished exit="success"/>'"#;
 
+/// A program with a child, both of which would go on for a minute.
 const LONG: &str = "sleep 60 & echo $! > $D/child; echo $$ > $D/pid; echo on; wait";
 
 #[test]
@@ -1000,6 +1000,17 @@ fn a_scan_that_does_not_say_that_it_is_done_has_failed() {
     assert_eq!(out.status.code(), Some(1));
     let said = String::from_utf8(out.stderr).unwrap();
     assert!(said.contains("did not say that it was done"), "{said}");
+    // The program ended with 0, and the log does not leave it at that.
+    let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
+    let cut: Vec<_> = log.lines().filter(|l| l.contains("arsenal.cut")).collect();
+    assert_eq!(cut.len(), 2, "{log}");
+    assert!(cut[0].contains("did not say that it was done"), "{log}");
+    // Neither is a report about fewer addresses than nmap was given whole.
+    let desk = Desk::new("fewer", &format!("echo '<hosts total=\"0\"/>'; {DONE}"));
+    let job = desk.job(30).unwrap();
+    assert_eq!(over(&job), State::Failed);
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(end.contains("did not report every address"), "{end}");
     // One that failed gives its own reason.
     let desk = Desk::new("halfcode", &format!("{half}; exit 4"));
     let job = desk.job(30).unwrap();
@@ -1492,7 +1503,7 @@ fn a_guard_that_gives_up_output_says_so_after_the_end() {
             true => drop(guard.process.stdout.take()),
             false => guard.wire.shutdown(Shutdown::Write).unwrap(),
         }
-        assert_eq!(guard.word(), "cut");
+        assert_eq!(guard.word(), "cut not all of the output was read");
         guard.process.wait().unwrap();
     }
 }
@@ -1572,20 +1583,21 @@ fn a_script_and_a_model_start_nmap_through_the_same_gate() {
 #[test]
 #[ignore = "needs nmap; it connects to this machine"]
 fn the_real_nmap_reads_the_plan_as_it_is_meant() {
-    let open = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    // nmap has a name for the service of this port, so the record shows one.
+    let bind = |port: u16| std::net::TcpListener::bind(("127.0.0.1", port));
+    let open = bind(10_000).or_else(|_| bind(0)).unwrap();
     let port = open.local_addr().unwrap().port();
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let silent = closed.local_addr().unwrap().port();
-    drop(closed);
+    // So many that nmap tells those of the same state together.
+    let ports = format!("{}-{port}", port - 39);
     let desk = Desk::new("real", "");
     desk.federate();
     std::fs::remove_file(desk.0.join("bin/nmap")).unwrap();
     let grant = format!(
         "reference = 'this machine'\ntargets = ['127.0.0.0/29']\nexclude = ['127.0.0.2']\n\
-         ports = '{port},{silent}'\nrate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'"
+         ports = '{ports}'\nrate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'"
     );
     std::fs::write(desk.0.join("engagement.toml"), grant).unwrap();
-    let action = json!({ "targets": ["127.0.0.0/30"], "ports": format!("{port},{silent}"),
+    let action = json!({ "targets": ["127.0.0.0/30"], "ports": ports,
         "rate": 100, "seconds": 60, "exclude": ["127.0.0.3"] });
     let mut command = desk.weapon(&["scan", "nmap", &action.to_string()]);
     command.env("PATH", std::env::var("PATH").unwrap());
@@ -1597,25 +1609,108 @@ fn the_real_nmap_reads_the_plan_as_it_is_meant() {
     let events = kept.page(0, 500).unwrap();
     assert_eq!(kept.state(), Ok(State::Succeeded), "{events:?}");
     let records = desk.ask(&["records", "nmap", id]).unwrap();
-    assert_eq!(
-        (&records["total"], &records["records"][0]["port"]),
-        (&1.into(), &port.into())
-    );
-    assert_eq!(records["records"][0]["ip"], "127.0.0.1");
+    let records = records["records"].as_array().unwrap();
+    let (open, silent): (Vec<_>, Vec<_>) = records.iter().partition(|r| r["status"] == "open");
+    let found: Vec<_> = open.iter().map(|r| (&r["ip"], &r["port"])).collect();
+    assert_eq!(found, [(&json!("127.0.0.1"), &json!(port))], "{records:?}");
+    // The other address answers nothing, and nobody reads that as closed.
+    let told =
+        |r: &&Value| r["status"] == "filtered" && r["ports"].is_string() && r["port"].is_null();
+    assert!(!silent.is_empty() && silent.iter().all(told), "{records:?}");
     // What nmap itself says it scanned: two addresses, neither of them an excluded one.
-    let text = |e: &Value| e["text"].as_str().unwrap_or_default().to_string();
-    let output: String = events.events.iter().map(text).collect();
+    let text = |e: &Value| e["text"].as_str().map(String::from);
+    let lines: Vec<_> = events.events.iter().filter_map(text).collect();
+    let output = lines.join("\n");
     assert!(output.contains("total=\"2\""), "{output}");
-    assert!(output.contains("numservices=\"2\""), "{output}");
+    assert!(output.contains("numservices=\"40\""), "{output}");
     assert!(
         !output.contains("127.0.0.2") && !output.contains("127.0.0.3"),
         "{output}"
+    );
+    // The script in nmap's place speaks as this one does, or the other tests prove nothing.
+    if std::env::var_os("WEAPON_RECORD").is_some() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../weapon-arsenal/tests/nmap.xml"
+        );
+        std::fs::write(file, output.trim_start().to_string() + "\n").unwrap();
+    }
+    let (now, recorded) = (shape(&output), shape(RECORDED));
+    let new: Vec<_> = now.difference(&recorded).collect();
+    assert!(
+        new.is_empty(),
+        "nmap writes what the record does not have: {new:?}"
+    );
+    for needed in [
+        "host",
+        "address@addr",
+        "port@portid",
+        "state@state",
+        "finished@exit",
+        "hosts@total",
+    ] {
+        assert!(now.contains(needed), "{needed} is gone: {output}");
+    }
+}
+
+/// What the real nmap answered to the test above, written by it with `WEAPON_RECORD=1`.
+const RECORDED: &str = include_str!("../../weapon-arsenal/tests/nmap.xml");
+
+/// The names of the elements of an output, each also with the names of its attributes.
+fn shape(output: &str) -> std::collections::BTreeSet<String> {
+    let mut all = std::collections::BTreeSet::new();
+    for element in output.split('<').skip(1) {
+        let element = element.split('>').next().unwrap_or_default();
+        let name: String = element
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect();
+        if name.is_empty() {
+            continue;
+        }
+        // The names stand before each `="`; a value holds no quote.
+        let mut parts: Vec<_> = element.split("=\"").collect();
+        parts.pop();
+        let names = parts.iter().filter_map(|p| p.split([' ', '"']).next_back());
+        all.extend(names.map(|key| format!("{name}@{key}")));
+        all.insert(name);
+    }
+    all
+}
+
+#[test]
+fn the_script_in_the_place_of_nmap_speaks_like_nmap() {
+    let recorded = shape(RECORDED);
+    for script in [FOUND, DONE] {
+        let odd: Vec<_> = shape(script)
+            .into_iter()
+            .filter(|s| !recorded.contains(s))
+            .collect();
+        assert!(odd.is_empty(), "{odd:?}");
+    }
+    // The whole record, through weapon.
+    let desk = Desk::new("recorded", "cat $D/nmap.xml");
+    let ours = RECORDED.replace("127.0.0.", "192.0.2.");
+    let ours = ours.replace("total=\"2\"", "total=\"16\"");
+    std::fs::write(desk.0.join("nmap.xml"), ours).unwrap();
+    let job = desk.job(30).unwrap();
+    assert_eq!(over(&job), State::Succeeded);
+    let events = job.page(0, 500).unwrap().events;
+    let found = |kind: &str| {
+        events
+            .iter()
+            .filter(|e| e["finding"]["kind"] == kind)
+            .count()
+    };
+    assert!(
+        found("open-port") > 0 && found("no-answer") > 0,
+        "{events:?}"
     );
 }
 
 #[test]
 fn ports_without_an_answer_are_counted_and_not_taken_for_closed() {
-    let silent = r#"echo '<host><address addr="192.0.2.1"/><ports><extraports state="filtered" count="1"/></ports></host>'
+    let silent = r#"echo '<host><address addr="192.0.2.1"/><ports><extraports state="filtered" count="1"><extrareasons reason="no-response" count="1" proto="tcp" ports="80"/></extraports></ports></host>'
     echo '<finished exit="success"/>'"#;
     let desk = Desk::new("silent", silent);
     desk.federate();
@@ -1627,6 +1722,18 @@ fn ports_without_an_answer_are_counted_and_not_taken_for_closed() {
         (&told["state"], &told["unanswered"]),
         (&"succeeded".into(), &1.into()),
         "{told}"
+    );
+    let id = job["id"].as_str().unwrap();
+    let records = &desk.ask(&["records", "nmap", id]).unwrap()["records"];
+    assert_eq!(
+        (
+            &records[0]["status"],
+            &records[0]["port"],
+            &records[0]["ports"],
+            &records[1]
+        ),
+        (&"filtered".into(), &Value::Null, &"80".into(), &Value::Null),
+        "{records}"
     );
     let events = call(
         &mut desk.server(),

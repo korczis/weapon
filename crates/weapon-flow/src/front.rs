@@ -244,10 +244,9 @@ fn hear(from: UnixStream, to: &Sender<Word>) {
 fn word(line: &str) -> Word {
     match line.split_once(' ') {
         Some(("group", id)) => Word::Group(id.parse().ok().and_then(Pid::from_raw)),
+        Some(("cut", why)) => Word::Cut(why.into()),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
         None if line == "whole" => Word::Whole,
-        None if line == "short" => Word::Cut("the program did not say that it was done".into()),
-        None if line == "cut" => Word::Cut("not all of the output was read".into()),
         None => Word::Killed,
     }
 }
@@ -303,11 +302,9 @@ mod tests {
             assert_eq!(some.cut.as_deref(), Some("no room"));
         }
         // The guard gave up what this process never saw.
-        let guard = went(&good.replace("whole", "cut"), 3).await;
-        assert_eq!(guard.cut.as_deref(), Some("not all of the output was read"));
+        let guard = went(&good.replace("whole", "cut it was not read"), 3).await;
+        assert_eq!(guard.cut.as_deref(), Some("it was not read"));
         // It told the end and was killed before it had told the rest.
-        let short = went(&good.replace("whole", "short"), 3).await;
-        assert!(short.cut.unwrap().contains("did not say"));
         let killed = went(&good.replace("; echo whole >&0", ""), 3).await;
         let why = killed.cut.unwrap();
         assert!(why.contains("the guard was killed"), "{why}");

@@ -4,10 +4,13 @@
 #
 # A program is taken from WEAPON_MASSCAND, WEAPON_WAVEGLASS, WEAPON_MAJORDOMUS and
 # WEAPON_ALGOGLYPH_LAB, else built from the pinned submodule under external/ (masscan, waveglass, algoglyph) or installed as a pinned release
-# (majordomus). A missing one is an error, never a skip. Nothing is transmitted.
+# (majordomus). A missing one is an error, never a skip. nmap has to be
+# installed; it is asked for this machine only (crates/weapon/tests/arsenal.rs), and nothing leaves it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
+
+nmap --version | head -1 || { echo "nmap is missing: install it with brew or apt" >&2; exit 1; }
 
 source_of() {
     [ -e "external/$1/.git" ] || git submodule update --init --depth 1 "external/$1"
@@ -70,3 +73,4 @@ fi
 cargo test --locked -p weapon --test neighbours -- --ignored "$@"
 cargo test --locked -p weapon --test majordomus -- --ignored "$@"
 cargo test --locked -p weapon --test algoglyph -- --ignored "$@"
+cargo test --locked -p weapon --test arsenal -- --ignored "$@"

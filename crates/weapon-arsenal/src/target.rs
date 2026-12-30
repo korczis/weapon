@@ -62,11 +62,20 @@ impl Target {
 
     /// Read one target, or addresses, networks and ranges with commas between them.
     pub fn list(text: &str) -> Result<Self, String> {
-        if !text.contains(',') {
+        // A URL is one target, and a comma in it is its own.
+        if !text.contains(',')
+            || text
+                .trim_start()
+                .split_once("://")
+                .is_some_and(|(s, _)| !s.contains(','))
+        {
             return Self::parse(text);
         }
         let mut all = Vec::new();
         for one in text.split(',') {
+            if one.contains("://") {
+                return Err(format!("`{one}` is a URL, and a list holds IPv4 addresses"));
+            }
             match Self::parse(one)? {
                 Self::Ranges(ranges) => all.extend(ranges),
                 Self::Name(name) => {
@@ -263,12 +272,16 @@ mod tests {
             ("192.0.2.5,192.0.2.4,192.0.2.4", "192.0.2.4/31"),
             ("192.0.2.0/30,192.0.2.1-192.0.2.8", "192.0.2.0-192.0.2.8"),
             ("0.0.0.0/0,255.255.255.255", "0.0.0.0/0"),
+            (" https://example.com/a,b", "example.com"),
+            ("http://192.0.2.4/x,192.0.2.7", "192.0.2.4"),
         ] {
             assert_eq!(list(text).unwrap(), wanted);
         }
         assert!(list("192.0.2.1,example.com")
             .unwrap_err()
             .contains("is a name"));
+        let why = list("192.0.2.1,http://192.0.2.4/x").unwrap_err();
+        assert!(why.contains("is a URL"), "{why}");
         assert!(list("192.0.2.1,").unwrap_err().contains("neither"));
         assert!(list("192.0.2.1,-oN").unwrap_err().contains("neither"));
         let many = vec!["192.0.2.1"; MOST];
