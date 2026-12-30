@@ -1,17 +1,20 @@
 //! Rhai is weapon's extensibility layer: pipelines that compose capabilities.
 //!
 //! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
-//! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
+//! registry is shared read-only. Every engine of weapon, the reactor's too, comes from [`engine`], so
+//! none is without a bound. [`check`] says where a script does not parse, [`run`] tells
 //! what it does while it runs, ends at the bounds of the configuration and can be stopped,
 //! [`run_script`] answers its value with what it printed, and [`run_saved`] does so for a script that is a capability.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rhai::{Array, Engine, EvalAltResult, Map, Position};
+use rhai::module_resolvers::DummyModuleResolver;
+use rhai::{Array, Engine, EvalAltResult, ImmutableString, LexError, Map, OptimizationLevel};
+use rhai::{ParseErrorType, Position, Token, AST};
 use serde::Serialize;
 use serde_json::json;
 
@@ -153,16 +156,185 @@ impl From<String> for Fault {
 type Answer = Result<String, Box<EvalAltResult>>;
 type Value = Result<rhai::Dynamic, Box<EvalAltResult>>;
 
-fn engine() -> Engine {
+/// How deep a script nests and how deep its functions call each other. They are no settings: more
+/// would not fit the stack of a thread, and that ends the whole program.
+const DEPTH: usize = 64;
+const CALLS: usize = 16;
+/// The most arguments of one call. Each is a value of its own, and no variable.
+const ARGUMENTS: usize = 32;
+const NO_IMPORT: &str =
+    "`import` is refused: a script runs no other file, because it could name any file \
+    that the user of weapon can read";
+
+/// The bounds of one engine.
+#[derive(Debug, Clone)]
+pub struct Bounds {
+    /// How long it goes on, reading the script and waiting included.
+    pub time: Duration,
+    /// The most steps, as Rhai counts them.
+    pub operations: u64,
+    text_bytes: usize,
+    items: usize,
+    variables: usize,
+    /// What the settings of the first two are called.
+    named: [&'static str; 2],
+}
+
+impl Bounds {
+    fn too_large(&self) -> String {
+        format!(
+            "a value holds more than {} bytes of text (script.text_bytes) \
+            or {} entries (script.items)",
+            self.text_bytes, self.items
+        )
+    }
+}
+
+impl ScriptLimits {
+    fn bounds(&self, seconds: u64, operations: u64, named: [&'static str; 2]) -> Bounds {
+        Bounds {
+            time: Duration::from_secs(seconds),
+            operations,
+            text_bytes: self.text_bytes.get(),
+            items: self.items.get(),
+            variables: self.variables.get(),
+            named,
+        }
+    }
+
+    /// The bounds of a script that somebody starts, and of looking for its faults.
+    pub fn of_a_run(&self) -> Bounds {
+        let named = ["script.seconds", "script.operations"];
+        self.bounds(self.seconds.get(), self.operations.get(), named)
+    }
+
+    /// The bounds of one handler and one event, and of loading the handlers.
+    pub fn of_a_reaction(&self) -> Bounds {
+        let named = ["script.reaction_seconds", "script.reaction_operations"];
+        let operations = self.reaction_operations.get();
+        self.bounds(self.reaction_seconds.get(), operations, named)
+    }
+}
+
+/// The one way to an engine. It carries every bound, and a `sleep` that keeps to them: Rhai's own would
+/// wait past every end.
+pub(crate) fn engine(end: &End) -> Engine {
+    let bounds = &end.bounds;
     let mut engine = Engine::new();
-    engine.set_max_expr_depths(128, 128);
+    // Folding the constants of a script runs it while it is read: a few lines made a gigabyte of
+    // text, and each `switch` in another doubled the time.
+    engine.set_optimization_level(OptimizationLevel::None);
+    engine.set_max_expr_depths(DEPTH, DEPTH);
+    engine.set_max_call_levels(CALLS);
+    engine.set_max_operations(bounds.operations);
+    engine.set_max_variables(bounds.variables);
+    engine.set_max_string_size(bounds.text_bytes);
+    engine.set_max_array_size(bounds.items);
+    engine.set_max_map_size(bounds.items);
+    // Rhai's own resolver opens files. The parser refuses the word already, and says why.
+    engine.set_module_resolver(DummyModuleResolver::new());
+    write_real_json(&mut engine);
+
+    let at = end.clone();
+    engine.on_progress(move |step| {
+        let looks = step % STEPS == 0 || at.stop.load(Ordering::Relaxed);
+        looks.then(|| at.reached()).flatten().map(Into::into)
+    });
+    let (at, open) = (end.clone(), RefCell::new(Vec::new()));
+    let read = move |token, _, _: &_| {
+        if at.reached().is_some() {
+            return cut_off();
+        }
+        if token == Token::Import {
+            return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
+        }
+        if crowded(&mut open.borrow_mut(), &token) {
+            let why = format!("a call takes at most {ARGUMENTS} arguments");
+            return Token::LexError(LexError::Runtime(why).into());
+        }
+        token
+    };
+    // Rhai calls a hook deprecated that may change with a version, and says so itself.
+    #[expect(deprecated)]
+    engine.on_parse_token(read);
+
+    let at = end.clone();
+    engine.register_fn("sleep", move |seconds: i64| at.sleep(seconds as f64));
+    let at = end.clone();
+    engine.register_fn("sleep", move |seconds: f64| at.sleep(seconds));
+    let most = bounds.text_bytes;
+    let filled = move |text: &mut ImmutableString, len: i64, with: &str| pad(text, len, with, most);
+    engine.register_fn("pad", filled);
     engine
 }
 
-/// Parse a script without running it.
-pub fn check(script: &str) -> Option<Fault> {
-    let parsed = engine().compile(script);
-    parsed.err().map(|e| Fault::new(&e, e.position()))
+/// Rhai's own never ends when there is nothing to pad with, and no bound reaches into it.
+fn pad(
+    text: &mut ImmutableString,
+    len: i64,
+    with: &str,
+    most: usize,
+) -> Result<(), Box<EvalAltResult>> {
+    let wanted = usize::try_from(len).unwrap_or(0);
+    if wanted <= most {
+        let missing = wanted.saturating_sub(text.chars().count());
+        *text += with.chars().cycle().take(missing).collect::<String>();
+    }
+    if wanted.max(text.len()) > most {
+        let what = "Length of string".into();
+        return Err(EvalAltResult::ErrorDataTooLarge(what, Position::NONE).into());
+    }
+    Ok(())
+}
+
+/// What the parser gets for a word once it has to end. After the inside of a text such as `\`${1}\`` it
+/// takes only a fault of that text, and panics at any other.
+fn cut_off() -> Token {
+    Token::LexError(LexError::UnterminatedString.into())
+}
+
+/// Whether this word begins an argument too many. `open` has the brackets that are open, and for a round
+/// one how many commas came.
+fn crowded(open: &mut Vec<Option<usize>>, token: &Token) -> bool {
+    match token {
+        Token::LeftParen => open.push(Some(0)),
+        Token::LeftBracket | Token::QuestionBracket | Token::LeftBrace | Token::MapStart => {
+            open.push(None);
+        }
+        Token::RightParen | Token::RightBracket | Token::RightBrace => {
+            open.pop();
+        }
+        Token::Comma => {
+            if let Some(Some(commas)) = open.last_mut() {
+                *commas += 1;
+                return *commas >= ARGUMENTS;
+            }
+        }
+        _ => {}
+    }
+    false
+}
+
+/// Read a script. It ends like a run does, because the parser asks at each word.
+pub(crate) fn compile(engine: &Engine, end: &End, script: &str) -> Result<AST, Fault> {
+    let read = engine.compile(script);
+    read.map_err(|e| match end.reached() {
+        Some(why) => Fault::new(&terminated(&why), e.position()),
+        None if literal_too_large(&e.0) => {
+            Fault::new(&terminated(&end.bounds.too_large()), e.position())
+        }
+        None => Fault::new(&e, e.position()),
+    })
+}
+
+fn literal_too_large(error: &ParseErrorType) -> bool {
+    matches!(error, ParseErrorType::LiteralTooLarge(..))
+}
+
+/// Parse a script without running it, until `stop` is set. Blocking.
+pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
+    let end = End::new(limits.of_a_run(), stop);
+    compile(&engine(&end), &end, script).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -254,36 +426,90 @@ pub fn run_saved(
     Ok(told)
 }
 
-/// Why a run may not go on.
+/// Why a script may not go on.
 #[derive(Clone)]
-struct End {
+pub(crate) struct End {
     stop: Arc<AtomicBool>,
-    began: Instant,
-    limits: ScriptLimits,
+    began: Rc<Cell<Instant>>,
+    bounds: Bounds,
+}
+
+fn terminated(why: &str) -> String {
+    format!("Script terminated: {why}")
 }
 
 impl End {
+    pub(crate) fn new(bounds: Bounds, stop: Arc<AtomicBool>) -> Self {
+        Self {
+            stop,
+            began: Rc::new(Cell::new(Instant::now())),
+            bounds,
+        }
+    }
+
+    /// The time counts from now, for everything that holds this end.
+    pub(crate) fn begin(&self) {
+        self.began.set(Instant::now());
+    }
+
     fn reached(&self) -> Option<String> {
         if self.stop.load(Ordering::Relaxed) {
             return Some("stopped".into());
         }
-        let seconds = self.limits.seconds;
-        let over = self.began.elapsed() >= Duration::from_secs(seconds.get());
-        over.then(|| format!("it ran longer than {seconds} seconds (script.seconds)"))
+        let Bounds { time, named, .. } = &self.bounds;
+        let over = self.began.get().elapsed() >= *time;
+        over.then(|| {
+            format!(
+                "it ran longer than {} seconds ({})",
+                time.as_secs(),
+                named[0]
+            )
+        })
     }
 
-    /// The fault of a run. Rhai's own text of an end leaves out which one it was.
-    fn fault(&self, error: &EvalAltResult) -> Fault {
+    fn goes_on(&self) -> Result<(), Box<EvalAltResult>> {
+        let end = self.reached().map(rhai::Dynamic::from);
+        end.map_or(Ok(()), |why| {
+            Err(EvalAltResult::ErrorTerminated(why, Position::NONE).into())
+        })
+    }
+
+    fn sleep(&self, seconds: f64) -> Result<(), Box<EvalAltResult>> {
+        const SLICE: Duration = Duration::from_millis(50);
+        let wanted = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX);
+        let began = Instant::now();
+        while let Some(left) = wanted.checked_sub(began.elapsed()) {
+            self.goes_on()?;
+            std::thread::sleep(left.min(SLICE));
+        }
+        Ok(())
+    }
+
+    /// The fault of a run. Rhai's own text leaves out which bound it was, and what to set.
+    pub(crate) fn fault(&self, error: &EvalAltResult) -> Fault {
+        let Bounds {
+            operations,
+            variables,
+            named,
+            ..
+        } = &self.bounds;
         let why = match error.unwrap_inner() {
             EvalAltResult::ErrorTerminated(why, _) => why.to_string(),
             EvalAltResult::ErrorTooManyOperations(_) => {
-                let most = self.limits.operations;
-                format!("it took more than {most} steps (script.operations)")
+                format!("it took more than {operations} steps ({})", named[1])
             }
+            EvalAltResult::ErrorTooManyVariables(_) => {
+                format!("it has more than {variables} variables (script.variables)")
+            }
+            EvalAltResult::ErrorStackOverflow(_) => {
+                format!("its functions call each other more than {CALLS} deep")
+            }
+            EvalAltResult::ErrorDataTooLarge(..) => self.bounds.too_large(),
+            // The script is read when `eval` reads it.
+            EvalAltResult::ErrorParsing(e, _) if literal_too_large(e) => self.bounds.too_large(),
             _ => return Fault::new(error, error.position()),
         };
-        let told = format!("Script terminated: {why}");
-        Fault::new(&told, error.position())
+        Fault::new(&terminated(&why), error.position())
     }
 }
 
@@ -301,25 +527,6 @@ struct Host {
 }
 
 impl Host {
-    fn goes_on(&self) -> Result<(), Box<EvalAltResult>> {
-        let end = self.end.reached().map(rhai::Dynamic::from);
-        end.map_or(Ok(()), |why| {
-            Err(EvalAltResult::ErrorTerminated(why, Position::NONE).into())
-        })
-    }
-
-    /// Rhai's own `sleep` would wait past every end.
-    fn sleep(&self, seconds: f64) -> Result<(), Box<EvalAltResult>> {
-        const SLICE: Duration = Duration::from_millis(50);
-        let wanted = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX);
-        let began = Instant::now();
-        while let Some(left) = wanted.checked_sub(began.elapsed()) {
-            self.goes_on()?;
-            std::thread::sleep(left.min(SLICE));
-        }
-        Ok(())
-    }
-
     /// Record a call, tell it, run it and tell its end. A stopped run starts nothing more.
     fn call(
         &self,
@@ -329,7 +536,7 @@ impl Host {
         args: &[String],
         work: impl FnOnce() -> anyhow::Result<InvokeResult>,
     ) -> Answer {
-        self.goes_on()?;
+        self.end.goes_on()?;
         self.audit
             .write(action, &self.caller, detail)
             .map_err(|e| e.to_string())?;
@@ -352,7 +559,7 @@ impl Host {
     }
 
     fn invoke(&self, modes: &Modes, id: &str, args: &[String]) -> Answer {
-        self.goes_on()?;
+        self.end.goes_on()?;
         let detail = json!({ "id": id, "args": args });
         let open = modes.orchestrate.then_some(());
         let judged = open
@@ -369,7 +576,7 @@ impl Host {
 
 /// Rhai's own `to_json` writes a control character as `\u{0}`, which is no JSON, and a banner of
 /// a scanned host holds such characters.
-pub(crate) fn write_real_json(engine: &mut Engine) {
+fn write_real_json(engine: &mut Engine) {
     engine.register_fn("to_json", |map: Map| -> Answer {
         let told = serde_json::to_string(&rhai::Dynamic::from_map(map));
         Ok(told.as_ref().map_err(ToString::to_string).cloned()?)
@@ -391,13 +598,8 @@ pub fn run(
         shell,
         stop,
     } = by;
-    let mut engine = engine();
-    write_real_json(&mut engine);
-    let end = End {
-        stop,
-        began: Instant::now(),
-        limits: cfg.script.clone(),
-    };
+    let end = End::new(cfg.script.of_a_run(), stop);
+    let mut engine = engine(&end);
     let host = Rc::new(Host {
         reg,
         audit,
@@ -406,17 +608,6 @@ pub fn run(
         end: end.clone(),
         tell: Box::new(tell),
     });
-    engine.set_max_operations(end.limits.operations.get());
-    let at = end.clone();
-    engine.on_progress(move |step| {
-        let looks = step % STEPS == 0 || at.stop.load(Ordering::Relaxed);
-        looks.then(|| at.reached()).flatten().map(Into::into)
-    });
-
-    let h = host.clone();
-    engine.register_fn("sleep", move |seconds: i64| h.sleep(seconds as f64));
-    let h = host.clone();
-    engine.register_fn("sleep", move |seconds: f64| h.sleep(seconds));
 
     let h = host.clone();
     engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
@@ -456,7 +647,7 @@ pub fn run(
     let (root, hidden) = (cfg.root.clone(), cfg.secrets());
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
-        h.goes_on()?;
+        h.end.goes_on()?;
         let detail = json!({ "command": command });
         let Some(shell) = &h.shell else {
             let why = "exec mode is disabled (set modes.exec and an exec token)".into();
@@ -469,7 +660,7 @@ pub fn run(
 
     let (h, whole) = (host.clone(), cfg.clone());
     engine.register_fn("operate", move |name: &str, input: Map| -> Value {
-        h.goes_on()?;
+        h.end.goes_on()?;
         let input = rhai::serde::from_dynamic(&input.into())?;
         (h.tell)(Event::Call {
             name: name.into(),
@@ -491,7 +682,8 @@ pub fn run(
         (host.tell)(Event::Log { message });
     });
 
-    let value = engine.eval::<rhai::Dynamic>(script);
+    let read = compile(&engine, &end, script)?;
+    let value = engine.eval_ast::<rhai::Dynamic>(&read);
     value.map(|v| v.to_string()).map_err(|e| end.fault(&e))
 }
 
@@ -763,11 +955,10 @@ mod tests {
             audit: audit(),
             caller: "test".into(),
             shell: None,
-            end: End {
-                stop: Arc::new(AtomicBool::new(true)),
-                began: Instant::now(),
-                limits: ScriptLimits::default(),
-            },
+            end: End::new(
+                ScriptLimits::default().of_a_run(),
+                Arc::new(AtomicBool::new(true)),
+            ),
             tell: Box::new(|_| {}),
         };
         (host.tell)(Event::Print { text: "".into() });
@@ -789,8 +980,9 @@ mod tests {
 
     #[test]
     fn a_fault_says_where() {
-        assert_eq!(check("let a = 1;\na + 1"), None);
-        let fault = check("let a = 1;\nlet = 2;").unwrap();
+        let look = |script| check(&ScriptLimits::default(), script, Arc::default());
+        assert_eq!(look("let a = 1;\na + 1"), None);
+        let fault = look("let a = 1;\nlet = 2;").unwrap();
         assert_eq!((fault.line, fault.column), (Some(2), Some(5)));
         let (value, _) = told(&Config::default(), "let a = 1;\nnope(a)");
         assert_eq!(value.unwrap_err().line, Some(2));
@@ -873,6 +1065,232 @@ mod tests {
             assert_eq!(action, "rhai.invoke");
         }
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// How a script ends under these lines of `[script]`.
+    fn bounded(bounds: &str, script: &str) -> Result<String, String> {
+        let cfg: Config = toml::from_str(&format!("[script]\n{bounds}")).unwrap();
+        let end = run_script(&cfg, echo_registry(), audit(), script, "test");
+        end.map(|s| s.result).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn reading_a_script_takes_no_longer_than_it_is_long() {
+        let begun = Instant::now();
+        let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
+        assert_eq!(bounded("seconds = 60", &nested).unwrap(), "1");
+        assert!(
+            begun.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            begun.elapsed()
+        );
+    }
+
+    /// Folding constants made a gigabyte of 459 bytes, before the first step of the script.
+    #[test]
+    fn a_value_has_a_largest_size() {
+        let chain = (1..20).map(|i| format!("const A{i} = A{0} + A{0};", i - 1));
+        let folded = format!(
+            "const A0 = \"xxxxxxxx\";{} A19.len()",
+            chain.collect::<String>()
+        );
+        for script in [
+            &*folded,
+            r#"let s = "xxxxxxxx"; for i in 0..18 { s += s } s.len()"#,
+            r#"let s = "x"; s.pad(2000000, "x"); 1"#,
+            r#"let s = "x"; s.pad(1000000, "č"); 1"#,
+            r#"let s = "x"; s.pad(9000, "x"); let a = []; loop { a.push(s) }"#,
+            "let b = blob(2000000); 1",
+        ] {
+            let why = bounded("", script).unwrap_err();
+            assert!(
+                why.contains("script.text_bytes") && why.contains("script.items"),
+                "{why}"
+            );
+        }
+        for script in [
+            "[1, 2, 3, 4, [5, 6]]",
+            "[1, 2, 3, 4, 5, 6]",
+            "eval(`[1, 2, 3, 4, 5, 6]`)",
+        ] {
+            let why = bounded("items = 5", script).unwrap_err();
+            assert!(why.contains("5 entries (script.items)"), "{script}: {why}");
+        }
+        let wide = r#"let s = "x"; s.pad(2000000, "x"); s.len()"#;
+        assert_eq!(bounded("text_bytes = 4000000", wide).unwrap(), "2000000");
+    }
+
+    /// Rhai's own `pad` went round for good with nothing to pad with, and held its thread.
+    #[test]
+    fn a_text_is_padded_and_padding_ends() {
+        for (padded, wanted) in [
+            (r#"s.pad(5, "")"#, "ab"),
+            (r#"s.pad(-1, "x")"#, "ab"),
+            (r#"s.pad(1, "x")"#, "ab"),
+            (r#"s.pad(7, "čd")"#, "abčdčdč"),
+        ] {
+            let (told, end) = std::sync::mpsc::channel();
+            let script = format!(r#"let s = "ab"; {padded}; s"#);
+            std::thread::spawn(move || told.send(bounded("seconds = 5", &script)));
+            let end = end.recv_timeout(Duration::from_secs(20)).expect(padded);
+            assert_eq!(end.unwrap(), wanted, "{padded}");
+        }
+    }
+
+    /// The parser asks at each word, so a script ends while it is read as well.
+    #[test]
+    fn reading_a_script_ends_when_it_has_to() {
+        let long = "let a = 1;".repeat(100);
+        let stopped = Arc::new(AtomicBool::new(true));
+        let why = check(&ScriptLimits::default(), &long, stopped).unwrap();
+        assert_eq!(why.message, "Script terminated: stopped");
+        let mut bounds = ScriptLimits::default().of_a_run();
+        bounds.time = Duration::ZERO;
+        let end = End::new(bounds, Arc::default());
+        let why = compile(&engine(&end), &end, &long).unwrap_err();
+        assert!(why.message.contains("(script.seconds)"), "{}", why.message);
+    }
+
+    /// Wherever the parser is, it ends with a fault and does not panic.
+    #[test]
+    fn a_script_may_be_cut_off_at_every_word() {
+        let odd = r#"let a = #{ b: [1, -2, !true], c: `x${1 + a?.b?[0]}y${"z"}` }; const D = 0x1f;
+            switch a { 1 | 2 if true => 3, 4..5 => {}, _ => { throw 1 } }
+            fn f(x) { do { x += 1; continue; } until x > 2; return x ?? 4; }
+            for (v, i) in 0..=3 { while f.call(|y| y) { break } } if a { } else if b { } else { }
+            try { a.b[0] = f(); } catch (e) { loop { } } import "m" as m; export a as z; m::g();"#;
+        let example = include_str!("../../../examples/pipelines/compare-scans.rhai");
+        for script in [odd, example] {
+            for most in 0.. {
+                let mut engine = engine(&End::new(
+                    ScriptLimits::default().of_a_run(),
+                    Arc::default(),
+                ));
+                let seen = Rc::new(Cell::new(0));
+                let count = seen.clone();
+                #[expect(deprecated)]
+                engine.on_parse_token(move |token, _, _| {
+                    count.set(count.get() + 1);
+                    if count.get() > most {
+                        cut_off()
+                    } else {
+                        token
+                    }
+                });
+                let read = engine.compile(script);
+                if seen.get() <= most {
+                    assert!(read.is_ok(), "{read:?}");
+                    break;
+                }
+                assert!(read.is_err(), "{most}");
+            }
+        }
+    }
+
+    /// The most a script holds is its variables, times the functions that run, times one value.
+    #[test]
+    fn what_a_script_holds_has_an_end() {
+        let small = "variables = 4\ntext_bytes = 1000";
+        let big = &*format!("\"{}\"", "x".repeat(900));
+        let deep = format!("fn f() {{ let a = {big}; let b = {big}; f() }} f()");
+        let wide = format!("fn f() {{ let a = {big}; let b = {big}; {{ let c = {big}; let d = {big}; let e = 1; }} }} f()");
+        let list = format!("let a = []; loop {{ a.push({big}) }}");
+        let many = format!("let a = 1; a.f({})", [big; ARGUMENTS + 1].join(", "));
+        let text = format!(
+            "let a = 1; a.f(`${{{big}}}`, {})",
+            [big; ARGUMENTS].join(", ")
+        );
+        let hidden = format!(
+            "let a = 1; eval(`a.f({})`)",
+            ["a"; ARGUMENTS + 1].join(", ")
+        );
+        for (script, wanted) in [
+            (deep, "more than 16 deep"),
+            (wide, "4 variables (script.variables)"),
+            (list, "1000 bytes of text (script.text_bytes)"),
+            (many, "at most 32 arguments"),
+            (text, "at most 32 arguments"),
+            (hidden, "at most 32 arguments"),
+        ] {
+            let why = bounded(small, &script).unwrap_err();
+            assert!(why.contains(wanted), "{script}: {why}");
+        }
+    }
+
+    /// Too deep a script is refused by the parser. A deeper stack would end the program itself.
+    #[test]
+    fn the_deepest_script_fits_the_stack_of_a_thread() {
+        for (open, close) in [
+            ("(", ")"),
+            ("[", "]"),
+            ("{", "}"),
+            ("#{a:", "}"),
+            ("if true {", "}"),
+            ("if ", "{ true }"),
+            ("switch 1 { _ => ", "}"),
+            ("try { ", "} catch {}"),
+            ("(|x| { ", " }).call(1)"),
+            ("`${", "}`"),
+            ("- ", ""),
+        ] {
+            let look = |script: &str| check(&ScriptLimits::default(), script, Arc::default());
+            let nested = |inner, n| format!("{}{inner}{}", open.repeat(n), close.repeat(n));
+            assert!(look(&nested("1", 4000)).is_some(), "{open}");
+            // A function that calls itself has as many of these on the stack as it may.
+            let own = |n| format!("fn f(n) {{ {} }} f(1000)", nested("f(n - 1)", n));
+            let deepest = (1..=DEPTH)
+                .rev()
+                .find(|n| look(&own(*n)).is_none())
+                .unwrap();
+            assert!(deepest >= 4, "{open}: {deepest}");
+            let script = own(deepest);
+            assert!(bounded("", &script).is_err(), "{open}");
+        }
+    }
+
+    #[test]
+    fn a_script_has_a_largest_number_of_variables() {
+        let script = (0..9)
+            .map(|i| format!("let a{i} = {i};"))
+            .collect::<String>();
+        let why = bounded("variables = 8", &script).unwrap_err();
+        assert!(why.contains("8 variables (script.variables)"), "{why}");
+        assert!(bounded("variables = 9", &script).is_ok());
+    }
+
+    /// `import` ran any script file that the user can read, also for a caller over HTTP and MCP.
+    #[test]
+    fn a_script_runs_no_other_file() {
+        let folder = std::env::temp_dir().join(format!("weapon-import-{}", std::process::id()));
+        let root = folder.join("workspace");
+        std::fs::create_dir_all(&root).unwrap();
+        for held in [&folder, &root] {
+            std::fs::write(held.join("other.rhai"), "fn told() { 7 }").unwrap();
+        }
+        let up = "../".repeat(std::env::current_dir().unwrap().components().count() - 1);
+        let relative = format!(
+            "{up}{}",
+            folder.display().to_string().trim_start_matches('/')
+        );
+        let inside = root.display().to_string();
+        let cfg = Config {
+            root,
+            ..Config::default()
+        };
+        let mut ran = Vec::new();
+        for place in [folder.display().to_string(), inside, relative] {
+            let import = format!("import \"{place}/other\" as o; o::told()");
+            let text = format!("`${{{import}}}`");
+            for script in [format!("eval({import:?})"), import, text] {
+                let end = run_script(&cfg, echo_registry(), audit(), &script, "test");
+                let told = end.map_or_else(|e| e.to_string(), |s| s.result);
+                if !told.contains("a script runs no other file") {
+                    ran.push((script, told));
+                }
+            }
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+        assert!(ran.is_empty(), "{ran:#?}");
     }
 
     #[test]

@@ -4,9 +4,10 @@
 # number in words.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
-# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `door/` from those of door.rs; `lean/`, `bench/` and `mcp/` counted in the
-# proofs, the benchmarks and the tools.
+# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
+# `script/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs and door.rs, and the
+# defaults of `[script]`; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# tools.
 
 [[claim]]
 file = "docs/reactions.md"
@@ -37,6 +38,22 @@ says = [
   "has more than {findings/MOST_RECORDS} records or {findings/MOST_PAGES} pages",
   "may take {findings/minutes:w} minutes",
 ]
+
+[[claim]]
+file = "docs/settings.md"
+says = [
+  "each of its functions that runs, {script/CALLS} deep at most",
+  "With the defaults that is {script/mib} MiB of text",
+  "a call takes at most {script/ARGUMENTS} of them",
+]
+
+[[claim]]
+file = "docs/federation.md"
+says = ["does not take a frame within {live/READS} seconds is closed"]
+
+[[claim]]
+file = "docs/adr/0007-a-scan-is-followed-over-one-socket.md"
+says = ["A socket that does not take a frame within {live/READS} seconds is closed"]
 
 [[claim]]
 file = "site/i18n/topics/proofs-and-measurements.toml"

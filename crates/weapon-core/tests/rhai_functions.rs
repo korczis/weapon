@@ -5,7 +5,7 @@ use weapon_core::rhai_engine::FUNCTIONS;
 
 /// Functions of Rhai itself that the engine puts a guarded one in place of. The reader finds them in
 /// the book of Rhai.
-const GUARDED: [&str; 2] = ["sleep", "to_json"];
+const GUARDED: [&str; 3] = ["pad", "sleep", "to_json"];
 
 /// What a source gives to scripts: the name of each `register_fn`, and any other way whole.
 fn registered(source: &str) -> Vec<String> {

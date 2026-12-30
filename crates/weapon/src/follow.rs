@@ -18,15 +18,16 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::sync::mpsc::Sender;
 use tokio::task::JoinError;
 use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::Hub;
 use weapon_core::secret::Known;
+use weapon_core::transport::MEETING;
 
 use crate::app::AppState;
+use crate::outbox::Tell;
 
 /// Jobs that all sockets together may follow at a time; each holds a thread.
 pub const MOST: usize = 16;
@@ -39,8 +40,8 @@ const LONGEST_WAIT: u64 = 1000;
 /// one that hangs would otherwise hold a place of [`MOST`] all that time.
 const LONGEST_ANSWER: u64 = 10;
 
-/// The most questions between two frames: a server is met anew with three, and then asked.
-const QUESTIONS: u64 = 4;
+/// The most questions between two frames: a server is met, and then asked.
+const QUESTIONS: u64 = MEETING + 1;
 
 /// The seconds that a follow waits for one answer of this scanner.
 fn patience(entry: &RemoteMcp) -> u64 {
@@ -99,7 +100,7 @@ impl Follows {
         &mut self,
         _: &Known,
         state: &AppState,
-        tell: &Sender<Value>,
+        tell: &Tell,
         id: &Value,
         asked: Follow,
     ) -> Result<(), String> {
@@ -143,7 +144,7 @@ impl Follows {
             let mut hub = Hub::new(&cfg, state.audit.clone(), "live");
             let on = || !stop.load(Ordering::Relaxed);
             let mut read = |cursor| jobs::page(&mut hub, &remote, &table, &job, cursor);
-            let say = |frame: Value| out.blocking_send(frame).is_ok();
+            let say = |frame: Value| out.blocking_send(frame);
             let each = |e: Event| {
                 say(json!({ "type": "event", "id": tag, "name": e.name, "data": e.data }))
             };
@@ -168,7 +169,7 @@ impl Follows {
             end["id"] = id;
             let mut told = detail;
             told["end"] = end.clone();
-            if tell.send(end).await.is_err() {
+            if !tell.send(end).await {
                 told["end"] = "the socket closed".into();
             }
             audit.after(weapon_core::audit::After::Follow, "live", told);
@@ -255,15 +256,15 @@ mod tests {
     fn page(job: &str, after: u64, most: u64) -> Value {
         let last = match job {
             "quiet" => 0,
-            "endless" => u64::MAX,
+            "endless" | "wide" => u64::MAX,
             "again" => 1,
             _ => 8,
         };
         let end = (after + most).min(last.max(after));
-        let text = if job == "endless" {
-            "x".repeat(4096)
-        } else {
-            String::new()
+        let text = match job {
+            "endless" => "x".repeat(4096),
+            "wide" => "x".repeat(256 * 1024),
+            _ => String::new(),
         };
         let event = |n| json!({ "type": "record", "data": { "n": n, "text": text } });
         json!({ "events": (after..end).map(event).collect::<Vec<_>>(), "cursor": end,
@@ -445,6 +446,60 @@ mod tests {
         assert!(told[0] > 2_000 && grows, "{told:?}");
         // No longer than a follow waits itself, however patient the entry is.
         assert!(told[2] < 60_000, "{told:?}");
+    }
+
+    /// A scanner may answer a page with megabytes, so what waits for a reader is bounded in bytes too.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_reader_that_does_not_read_holds_the_scanner_back() {
+        let (host, root, asked) = all("wide").await;
+        let mut c = client(&host).await;
+        send(&mut c, follow(1, "wide", 0)).await;
+        let mut before = usize::MAX;
+        while before != asked.load(Ordering::Relaxed) {
+            before = asked.load(Ordering::Relaxed);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        // A page has 768 KiB of text; the system's own buffers take a few of them.
+        assert!((1..=16).contains(&before), "{before} pages were read ahead");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A server may cut its tools into pages without end, each of them quick. Its list has the time of
+    /// one question all the same, so the follow ends before a page takes the link for dead.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_follow_is_never_silent_for_longer_than_it_says() {
+        let route = post(|Json(said): Json<Value>| async move {
+            let result = match said["method"].as_str().unwrap() {
+                "tools/list" => {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    json!({ "tools": [], "nextCursor": "more" })
+                }
+                _ => json!({ "protocolVersion": "2025-06-18" }),
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": said["id"], "result": result }))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+        tokio::spawn(
+            async move { axum::serve(listener, Router::new().route("/mcp", route)).await },
+        );
+        let (mut entry, _) = scanner().await;
+        (entry.url, entry.timeout_seconds) = (url, 2);
+        let one = |cfg: &mut Config| cfg.federation = vec![entry.clone()];
+        let (host, root) = server("pages", one).await;
+        let mut c = join(&host, None).await.unwrap();
+        let silence = next(&mut c).await["scanners"][0]["silence_ms"]
+            .as_u64()
+            .unwrap();
+        send(&mut c, follow(1, "short", 0)).await;
+        let said = tokio::time::timeout(Duration::from_millis(silence), next(&mut c)).await;
+        let said = said.expect("nothing was said within silence_ms");
+        let why = said["message"].as_str().unwrap();
+        assert!(
+            why.contains("timed out") || why.contains("took longer"),
+            "{why}"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// A scanner that hangs keeps one of the 16 places only for a short time.

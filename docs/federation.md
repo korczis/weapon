@@ -216,11 +216,15 @@ again. The end then says `lost`: weapon was told fewer records than the job coun
 before the cursor. A log that has grown past the cursor again is noticed only by that count. `weapon
 events --follow` says the same on stderr and names the command that reads the records.
 A living follow is never silent for long: `hello`, the first frame of the socket, names for each scanner in
-`scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead.
+`scanners` the milliseconds as `silence_ms`, from its `timeout_seconds`. After that the link is dead. The
+number holds for a scanner that cuts its list of tools into many pages: the pages together have the time
+of one question, everywhere in weapon.
 `{ "type": "unfollow", "id": 1 }` ends a follow after the page it is at.
 One socket follows 4 jobs at most, and the server 16. A scanner that does not answer a follow within 10
 seconds has failed, also when `timeout_seconds` is longer. The server keeps 64 sockets at most, and closes
-one that never showed the token when nothing was said on it for 10 minutes. masscan keeps the last 10,000 events of a job in
+one that never showed the token when nothing was said on it for 10 minutes. What waits for a reader is
+bounded in frames and in bytes, so one that does not read holds its follows back, and a socket that does
+not take a frame within 30 seconds is closed. masscan keeps the last 10,000 events of a job in
 memory only; after its restart `records` still has what was found. ADR
 [0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
 

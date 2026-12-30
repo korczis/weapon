@@ -55,11 +55,17 @@ orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
 exec = false         # arbitrary command execution — off by default
 elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
 
-# When a script ends that does not end by itself, over every surface. These are the defaults. A
-# program or a call that the script waits for is not cut short: the script ends after it.
+# When a script ends that does not end by itself, and how large a value of it may grow, over every
+# surface. These are the defaults. Reading the script counts as well. A program or a call that the
+# script waits for is not cut short: the script ends after it.
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
+reaction_seconds = 120        # the same two for one handler of `weapon react` and one event
+reaction_operations = 1000000
+text_bytes = 1048576     # the most text in one value, with everything inside it
+items = 100000           # the most entries of lists, and of maps, in one value
+variables = 64           # the most variables of the script, and of each function that runs
 
 # Federated MCP endpoints advertised alongside local capabilities. The `url` is shown to callers, so one
 # with a user or a password in it is refused; `token_env` names the variable that holds a token.

@@ -50,6 +50,8 @@ pub struct AppState {
     /// nothing.
     pub sockets: Arc<Semaphore>,
     pub idle: Duration,
+    /// How long a socket may take for one frame.
+    pub reads: Duration,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     awaited: Arc<Mutex<Awaited>>,
@@ -67,6 +69,7 @@ impl AppState {
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             sockets: Arc::new(Semaphore::new(crate::live::MOST)),
             idle: crate::live::IDLE,
+            reads: crate::live::READS,
             knocks: Arc::default(),
             awaited: Arc::default(),
             began: Instant::now(),
@@ -272,6 +275,17 @@ impl AppState {
         .await
         .map_err(message)?
         .map_err(message)
+    }
+
+    /// The faults of a script. It asks for no token, so it holds none of the threads that answer
+    /// requests, and it ends when its caller goes, as a run does.
+    pub async fn check(&self, script: String) -> Vec<Fault> {
+        let (cfg, wait) = (self.cfg.clone(), self.wait());
+        let stop = wait.0.clone();
+        let look = move || rhai_engine::check(&cfg.script, &script, stop);
+        let found = tokio::task::spawn_blocking(look).await;
+        let found = found.unwrap_or_else(|e| Some(Fault::from(e.to_string())));
+        found.into_iter().collect()
     }
 
     /// Run one of weapon's own operations (`weapon_core::operations`). When its caller goes before a

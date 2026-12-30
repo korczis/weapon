@@ -284,7 +284,12 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
             }
         }
         "weapon_rhai_check" => match Script::read(args) {
-            Ok(asked) => (crate::openapi::checked(&asked.script).to_string(), false),
+            Ok(asked) => (
+                crate::openapi::checked(state, asked.script)
+                    .await
+                    .to_string(),
+                false,
+            ),
             Err(e) => (e, true),
         },
         "weapon_rhai_functions" => (pretty(&json!(weapon_core::rhai_engine::FUNCTIONS)), false),

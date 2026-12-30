@@ -7,6 +7,7 @@ mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod outbox;
 mod pages;
 mod routes;
 mod token;
@@ -280,7 +281,7 @@ fn react(
     let audit = Audit::new(&cfg.audit_log);
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
+    let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
     let started = Instant::now();
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");
@@ -448,7 +449,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Rhai { file, check } => {
             let script = script(&file)?;
             if check {
-                let fault = rhai_engine::check(&script);
+                let fault = rhai_engine::check(&cfg.script, &script, Arc::default());
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));
