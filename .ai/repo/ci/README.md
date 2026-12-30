@@ -27,6 +27,11 @@ builds and audits the site; `bench` holds nothing up. On main `deploy` publishes
 replaces the older run of a pull request, never a run on main.
 `crates/weapon/tests/rules.rs` holds this order.
 
+The four jobs before `site` keep what they said as the artifacts `evidence-<job>`, and `site` builds the
+pages of the test results from them ([the rule](../rules/project/a-claim-shows-its-test.v1.md)). A
+missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
+command itself stays the one `gates.yaml` names.
+
 `deploy` refuses a commit that does not descend from the live one, so an old run started again cannot
 replace a newer site. A live commit that this history does not know, or that cannot be read, is refused
 too: after a rewritten history a person starts the workflow on main and names the live commit in

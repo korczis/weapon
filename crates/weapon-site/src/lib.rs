@@ -12,6 +12,8 @@ pub mod look;
 pub mod model;
 pub mod paper;
 pub mod project;
+pub mod results;
+pub mod suites;
 pub mod topics;
 
 use std::collections::BTreeSet;
@@ -26,15 +28,18 @@ pub const ORIGIN: &str = "https://korczis.github.io";
 pub const ROOT: &str = "/weapon/";
 
 const USAGE: &str =
-    "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json>
+    "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
        weapon-site check <site dir>
        weapon-site look <site dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
 pub fn run(args: &[&str]) -> Result<String, String> {
     match args {
-        ["data", caps, site, commit, built_at, openapi] => {
-            data(caps, Path::new(site), commit, built_at, openapi)
+        ["data", caps, site, commit, built_at, openapi, evidence, rest @ ..]
+            if matches!(rest, [] | ["demanded"]) =>
+        {
+            let evidence = (Path::new(evidence), !rest.is_empty());
+            data(caps, Path::new(site), commit, built_at, openapi, evidence)
         }
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
@@ -48,6 +53,7 @@ fn data(
     commit: &str,
     built_at: &str,
     openapi: &str,
+    (evidence, demanded): (&Path, bool),
 ) -> Result<String, String> {
     let caps = serde_json::from_str(&read(Path::new(caps))?).map_err(|e| format!("{caps}: {e}"))?;
     let openapi: serde_json::Value =
@@ -56,6 +62,9 @@ fn data(
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
     let root = site.join("..");
     let shown = |path: &str| read(&root.join(path));
+    let mut tests = suites::found(&root)?;
+    let known = results::join(&mut tests, evidence, commit, demanded)?;
+    let evidence = suites::Evidence { tests, known };
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
@@ -81,11 +90,12 @@ fn data(
     )?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
+    faults.extend(evidence.missing(topics.tests().into_iter().chain(cases.tests())));
     if !faults.is_empty() {
         return Err(format!("i18n:\n  {}", faults.join("\n  ")));
     }
     let files = project::files(
-        &caps, &words, &about, &topics, &cases, &openapi, commit, built_at,
+        &caps, &words, &about, &topics, &cases, &openapi, &evidence, commit, built_at,
     )?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);

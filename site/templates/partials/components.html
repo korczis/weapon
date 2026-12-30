@@ -16,6 +16,15 @@
   {% if b?.open %}<p class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default p-2 pe-4 text-sm"><a class="btn text-sm" href="{{ b.open }}" data-open>{{ d.code.open }}</a><span class="ps-2">{{ d.code.open_note }}</span></p>{% endif %}
 </figure>{% endcomponent Code %}
 
+{# What the results stand for, or that there are none. #}
+{% component Results(known, d) %}<p class="mt-4 max-w-3xl border-s-4 border-default-strong ps-4" data-known="{{ known }}">{% if known %}{{ d.tests.known }}{% else %}{{ d.tests.unknown }}{% endif %} {{ d.tests.english }}</p>{% endcomponent Results %}
+
+{# The choice of how a test was run, for the filters of `table` and `suite`. #}
+{% component Ways(states, d) %}<div><label for="state" class="sr-only">{{ d.tests.state }}</label><select id="state" x-model="state" class="control"><option value="">{{ d.tests.any }}</option>{% for w in states %}<option value="{{ w.id }}">{{ d.tests.states[w.id].label }} ({{ w.count }})</option>{% endfor %}</select></div>{% endcomponent Ways %}
+
+{# The tests a section rests on, from the links in its text. #}
+{% component Rests(rests, d) %}{% if rests | length > 0 %}<div class="mt-5 max-w-3xl border-s-4 border-default ps-4" data-rests><h3 class="font-semibold text-heading">{{ d.tests.rests }}</h3><ul>{% for t in rests %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ t.url }}"><span lang="en" class="text-fg-brand">{{ t.about }}</span><span class="text-sm">{{ d.tests.states[t.state].label }}</span></a></li>{% endfor %}</ul></div>{% endif %}{% endcomponent Rests %}
+
 {# Running text with the code between its paragraphs. #}
 {% component Body(parts, look, d) %}{% for p in parts %}{% if p?.lang %}<div class="my-6 max-w-3xl">{{<Code b={p} d={d} />}}</div>{% else %}<div class="{{ look }}">{{ p.text | markdown | safe }}</div>{% endif %}{% endfor %}{% endcomponent Body %}
 

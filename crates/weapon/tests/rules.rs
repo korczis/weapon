@@ -176,7 +176,22 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
     };
     let writes = |(_, lines): &&(&str, Vec<&str>)| lines.iter().any(|l| l.ends_with(": write"));
     let writers: Vec<_> = jobs.iter().filter(writes).map(|(name, _)| *name).collect();
+    // The site is built from what each of these jobs said, in this run.
+    let kept = |name: &&str| {
+        let (shell, artifact) = (
+            format!("scripts/evidence.sh {name} {{0}}"),
+            format!("name: evidence-{name}"),
+        );
+        place(name, &shell).is_some() && place(name, &artifact).is_some()
+    };
+    let taken = place("site", "pattern: evidence-*");
     let rules = [
+        (
+            tests.iter().all(kept)
+                && taken.is_some()
+                && taken < place("site", "uses: ./.github/actions/site"),
+            "the site is built without what a job said",
+        ),
         (
             head.contains("\nname: ci\n"),
             "the workflow is not called ci",
@@ -237,6 +252,10 @@ fn only_what_passed_the_tests_is_published() {
     let all: Vec<_> = tracked().into_iter().filter(publishes).collect();
     assert_eq!(all.len(), 1);
 
+    // And the build in CI stops without the results (crates/weapon-site/src/results.rs).
+    let build = std::fs::read_to_string(root().join("scripts/site-build.sh")).unwrap();
+    assert!(build.contains("    evidence ${CI:+demanded}\n"));
+
     let needs = "    needs: [rust, neighbours, lean, experiments]\n";
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
@@ -254,6 +273,21 @@ fn only_what_passed_the_tests_is_published() {
             "github.event_name == 'pull_request' && github.ref || github.run_id",
             "github.ref",
             "cancel a run",
+        ),
+        (
+            "scripts/evidence.sh lean {0}",
+            "{0}",
+            "without what a job said",
+        ),
+        (
+            "name: evidence-experiments",
+            "name: experiments",
+            "without what a job said",
+        ),
+        (
+            "          pattern: evidence-*\n",
+            "",
+            "without what a job said",
         ),
         (needs, "", "wait for the tests"),
         (

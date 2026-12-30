@@ -6,6 +6,7 @@ use crate::cases::{Cases, Told, CLOSING, OPENING};
 use crate::code;
 use crate::model::Words;
 use crate::paper;
+use crate::suites::{Evidence, State, Test, SUITES};
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
@@ -37,6 +38,7 @@ pub fn files(
     topics: &Topics,
     cases: &Cases,
     openapi: &Value,
+    evidence: &Evidence,
     commit: &str,
     built_at: &str,
 ) -> Result<Vec<(String, String)>, String> {
@@ -48,6 +50,7 @@ pub fn files(
     let operations = api_operations(openapi)?;
     let mut out = Vec::new();
     let mut llms = String::from("# weapon\n");
+    let mut results = None;
     for (i, (lang, prefix)) in LANGS.iter().enumerate() {
         let site = Lang {
             lang,
@@ -59,8 +62,8 @@ pub fn files(
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
-        let told = topics.told(i, &order, commit, |path| site.url(path));
-        let cases = cases.told(i, &topic_ids, commit, |path| site.url(path));
+        let told = topics.told(i, &order, evidence, commit, |path| site.url(path));
+        let cases = cases.told(i, &topic_ids, evidence, commit, |path| site.url(path));
         out.push((
             format!("data/{lang}.json"),
             site.shared(&entries, &kinds, &told, &cases)?,
@@ -89,11 +92,14 @@ pub fn files(
             &cases.services,
         ));
         out.push(site.api_page(&operations));
+        let suites = site.suites(evidence, &told, &cases)?;
+        out.extend(site.test_pages(&suites, evidence.known));
+        results.get_or_insert_with(|| published(&suites, evidence, commit));
         out.push((
             format!("static/data/search.{lang}.json"),
-            site.search(&entries, &kinds, &told, &cases),
+            site.search(&entries, &kinds, &told, &cases, &suites),
         ));
-        llms.push_str(&site.llms(&entries, &told, &cases));
+        llms.push_str(&site.llms(&entries, &told, &cases, &suites));
     }
     let servers = caps.iter().filter(|c| c["kind"] == "mcp_server");
     let terms = words.same.iter().chain(&about.same).map(String::as_str);
@@ -103,8 +109,9 @@ pub fn files(
     out.push(("static/openapi.json".into(), pretty(openapi)));
     out.push((
         "static/data/build.json".into(),
-        json!({ "commit": commit, "built_at": built_at }).to_string(),
+        json!({ "commit": commit, "built_at": built_at, "results": evidence.known }).to_string(),
     ));
+    out.push(("static/data/tests.json".into(), results.unwrap_or_default()));
     out.push(("static/llms.txt".into(), llms));
     Ok(out)
 }
@@ -232,6 +239,7 @@ impl Lang<'_> {
         all["use_cases_url"] = json!(self.url("use-cases/"));
         all["applications_url"] = json!(self.url("applications/"));
         all["api_url"] = json!(self.url("api/"));
+        all["tests_url"] = json!(self.url("tests/"));
         all["services_url"] = json!(self.url("services/"));
         let short = |t: &Value| json!({ "title": t["title"], "about": t["about"], "url": t["url"], "lab": t["lab"] });
         all["topics_list"] = topics.iter().map(short).collect();
@@ -484,6 +492,123 @@ impl Lang<'_> {
         )
     }
 
+    /// Every suite with its tests, each with the claims of this language that rest on it.
+    fn suites(
+        &self,
+        evidence: &Evidence,
+        topics: &[Value],
+        cases: &Told,
+    ) -> Result<Vec<Value>, String> {
+        let mut claims: Vec<(&str, Value)> = Vec::new();
+        let told = topics.iter().chain(&cases.use_cases);
+        for e in told.chain(&cases.applications).chain(&cases.services) {
+            for section in e["sections"].as_array().into_iter().flatten() {
+                let title = format!("{}: {}", s(e, "title"), s(section, "title"));
+                let claim = json!({ "title": title, "url": format!("{}#{}", s(e, "url"), s(section, "id")) });
+                let rests = section["rests"].as_array().into_iter().flatten();
+                claims.extend(rests.map(|r| (s(r, "id"), claim.clone())));
+            }
+        }
+        let row = |t: &Test| {
+            let id = t.id();
+            let cites = claims.iter().filter(|(of, _)| *of == id);
+            let mut row = json!({
+                "name": t.name, "about": t.about, "suite": t.suite, "state": t.state.key(),
+                "source": format!("{}:{}", t.file, t.line),
+                "source_url": format!("{REPO}/blob/{}/{}#L{}", self.commit, t.file, t.line),
+                "url": self.url(&t.path()),
+                "claims": cites.map(|(_, c)| c.clone()).collect::<Vec<_>>(),
+            });
+            for (key, value) in [("note", &t.note), ("took", &t.took), ("why", &t.why)] {
+                if let Some(value) = value {
+                    row[key] = json!(value);
+                }
+            }
+            row
+        };
+        let mut out = Vec::new();
+        for id in SUITES {
+            let own = evidence.tests.iter().filter(|t| t.suite == id);
+            let tests: Vec<Value> = own.map(row).collect();
+            if tests.is_empty() {
+                continue;
+            }
+            let words = &self.words["tests"]["suites"][id];
+            if words.is_null() {
+                return Err(format!(
+                    "i18n/site.toml: [tests.suites] lacks {id} (en and cs)"
+                ));
+            }
+            out.push(
+                json!({ "id": id, "label": words["label"], "about": words["about"],
+                             "url": self.url(&format!("tests/{id}/")), "tests": tests }),
+            );
+        }
+        Ok(out)
+    }
+
+    /// The table of all tests, and a page for each suite, where every test has its row.
+    fn test_pages(&self, suites: &[Value], known: bool) -> Vec<(String, String)> {
+        let list = (self.word("tests", "title"), "tests/".to_string());
+        let states = |tests: &[&Value]| -> Value {
+            let all = [
+                State::Code,
+                State::Neighbour,
+                State::StandIn,
+                State::Model,
+                State::Measured,
+                State::LeftOut,
+            ];
+            let count = |state: State| {
+                (
+                    state,
+                    tests.iter().filter(|t| t["state"] == state.key()).count(),
+                )
+            };
+            let there = all.into_iter().map(count).filter(|(_, n)| *n > 0);
+            there
+                .map(|(state, n)| json!({ "id": state.key(), "count": n }))
+                .collect()
+        };
+        let of = |suite: &'_ Value| -> Vec<Value> {
+            suite["tests"].as_array().cloned().unwrap_or_default()
+        };
+        let every: Vec<Value> = suites.iter().flat_map(of).collect();
+        let short: Vec<Value> = suites
+            .iter()
+            .map(|x| {
+                json!({ "id": x["id"], "label": x["label"], "about": x["about"], "url": x["url"],
+                             "count": of(x).len() })
+            })
+            .collect();
+        let mut out = vec![self.page(
+            "tests/_index",
+            "tests.html",
+            "tests/",
+            list.0,
+            self.word("tests", "description"),
+            &[],
+            json!({ "tests": every, "suites": short, "known": known,
+                    "states": states(&every.iter().collect::<Vec<_>>()) }),
+            json!([]),
+        )];
+        for suite in suites {
+            let id = s(suite, "id");
+            let tests = of(suite);
+            out.push(self.page(
+                &format!("tests/{id}"),
+                "suite.html",
+                &format!("tests/{id}/"),
+                &format!("{}: {}", self.word("tests", "one"), s(suite, "label")),
+                s(suite, "about"),
+                std::slice::from_ref(&list),
+                json!({ "suite": suite, "known": known, "states": states(&tests.iter().collect::<Vec<_>>()) }),
+                json!([]),
+            ));
+        }
+        out
+    }
+
     /// A use case, application or service list and a page for each, with its neighbours and cross-links.
     /// `group` is the i18n group with the index title and description, `kind` the route segment.
     fn case_pages(
@@ -706,7 +831,14 @@ impl Lang<'_> {
         ])
     }
 
-    fn search(&self, entries: &[Value], kinds: &[Value], topics: &[Value], cases: &Told) -> String {
+    fn search(
+        &self,
+        entries: &[Value],
+        kinds: &[Value],
+        topics: &[Value],
+        cases: &Told,
+        suites: &[Value],
+    ) -> String {
         let nav = self.words["nav"].as_array().into_iter().flatten();
         let mut rows: Vec<Value> = nav
             .map(|n| {
@@ -728,6 +860,10 @@ impl Lang<'_> {
             json!({ "name": t["title"], "about": t["about"], "url": t["url"],
                     "kind": self.word("topics", "one") })
         }));
+        rows.extend(suites.iter().map(|x| {
+            json!({ "name": x["label"], "about": x["about"], "url": x["url"],
+                    "kind": self.word("tests", "one") })
+        }));
         rows.extend(kinds.iter().map(|k| {
             json!({ "name": k["label"], "about": k["about"], "url": k["url"],
                     "kind": self.word("list", "kind") })
@@ -739,7 +875,7 @@ impl Lang<'_> {
         json!(rows).to_string()
     }
 
-    fn llms(&self, entries: &[Value], topics: &[Value], cases: &Told) -> String {
+    fn llms(&self, entries: &[Value], topics: &[Value], cases: &Told, suites: &[Value]) -> String {
         let mut out = format!(
             "\n## {}\n\n> {}\n\n{}\n\n",
             self.word("ui", "lang_name"),
@@ -755,12 +891,29 @@ impl Lang<'_> {
             let (name, about) = (s(t, "title"), s(t, "about"));
             out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(t, "url")));
         }
+        for x in suites {
+            let (name, about) = (s(x, "label"), s(x, "about"));
+            let one = self.word("tests", "one");
+            out.push_str(&format!(
+                "- [{one}: {name}]({ORIGIN}{}): {about}\n",
+                s(x, "url")
+            ));
+        }
+        let data = self.word("tests", "data");
+        out.push_str(&format!(
+            "- [tests.json]({ORIGIN}{ROOT}data/tests.json): {data}\n"
+        ));
         for e in entries {
             let (name, about) = (s(e, "name"), s(e, "about"));
             out.push_str(&format!("- [{name}]({ORIGIN}{}): {about}\n", s(e, "url")));
         }
         out
     }
+}
+
+/// The results as data, in the default language.
+fn published(suites: &[Value], evidence: &Evidence, commit: &str) -> String {
+    pretty(&json!({ "commit": commit, "results": evidence.known, "suites": suites }))
 }
 
 fn edge(source: &str, target: &str, kind: &str) -> Value {

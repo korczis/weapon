@@ -78,6 +78,18 @@ one side fails. For `Egress` an [exhaustive comparison](experiments/scope-gate/R
 code against plain sets of addresses. `Findings` and
 `Follow` have unit tests of the same facts, and nobody but a reader compares their models.
 
+## From a sentence to its test
+
+The site shows what its sentences rest on. `crates/weapon-site` reads the tests, theorems and
+experiments from their sources (`suites.rs`) and how they ended from the logs that the jobs of the same
+CI run kept (`results.rs`). The two have to hold the same tests, so neither a new test nor a lost line
+goes unnoticed. A text names a test, and the page of its suite lists the sentences that do.
+
+A result says how it was won: on the real code, with the real neighbour, with a stand-in, for a model,
+or measured. It says that the test passed before this version was published. It does not say that the
+sentence follows from the test, which a reviewer judges, or that anything was tried on a reader's
+network.
+
 ## Not built
 
 - A surface for joining a radio observation with a network one. The function exists in

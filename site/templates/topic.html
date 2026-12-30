@@ -13,7 +13,7 @@
     </section>{% endif %}
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2>
       {% if s?.formula %}<p class="formula mb-4 max-w-3xl rounded-base border-s-4 border-brand bg-brand-softer p-4 text-lg text-heading" translate="no">{{ s.formula }}</p>{% endif %}
-      {{<Body parts={s.text} look="prose prose-lg max-w-3xl" d={d} />}}</section>
+      {{<Body parts={s.text} look="prose prose-lg max-w-3xl" d={d} />}}{{<Rests rests={s.rests} d={d} />}}</section>
     {% endfor %}
     {% if t?.examples %}<section id="examples" class="mt-12 scroll-mt-24"><h2 class="mb-5 display text-2xl md:text-3xl">{{ d.labs.editor.examples }}</h2><div class="max-w-3xl space-y-8">{% for e in t.examples %}{{<Code b={e} d={d} />}}{% endfor %}</div></section>{% endif %}
     <section id="sources" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.topics.sources }}</h2><ul class="mt-2">{% for f in t.sources %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ f.url }}" translate="no">{{ f.path }}</a></li>{% endfor %}</ul></section>

@@ -7,6 +7,9 @@
 *.local.json
 capabilities.local.json
 
+# What the jobs of CI said, for the site (scripts/evidence.sh)
+/evidence/
+
 # Lean build
 /lean/.lake
 /lean/build

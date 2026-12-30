@@ -39,7 +39,7 @@ gates:
   - id: site
     job: site
     runs: bash scripts/site-build.sh
-    summary: the site builds, every page is whole in both languages and in one look
+    summary: the site builds with the result of every test in this run, each test a text names exists and passed, every page is whole in both languages and in one look
   - id: gates-tested
     job: site
     runs: node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs

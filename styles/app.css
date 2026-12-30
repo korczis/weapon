@@ -61,6 +61,9 @@ main { counter-reset: part; }
 /* A target as tall as a finger is as wide as one, however short its word. */
 .min-h-11 { min-width: 2.75rem; }
 
+/* The test an address names stands out in its suite. */
+.test:target { background: var(--color-brand-softer); }
+
 /* A tile's title link takes the whole tile; links and code inside stay their own targets. */
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .stretched:focus-visible { outline: none; }

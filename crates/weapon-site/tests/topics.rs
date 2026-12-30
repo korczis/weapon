@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 use std::path::Path;
+use weapon_site::suites::Evidence;
 use weapon_site::{model, topics};
 
 const WORKS: &str = "[book]\nby = \"A\"\nwork = \"B\"\nhref = \"https://example.org/\"\n\
@@ -41,7 +42,9 @@ fn marks_become_links_numbers_and_ways_back() {
     let topics = topics::load(WORKS, &pair()).unwrap();
     let order = topics.order(&tiles(&["two", "one", "two"])).unwrap();
     assert_eq!(order, ["two", "one"]);
-    let told = topics.told(1, &order, "abc", |path| format!("/x/cs/{path}"));
+    let told = topics.told(1, &order, &Evidence::default(), "abc", |path| {
+        format!("/x/cs/{path}")
+    });
     let one = &told[1];
     assert_eq!(one["url"], "/x/cs/topics/one/");
     let text = one["sections"][0]["text"].as_str().unwrap();
