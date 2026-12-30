@@ -38,5 +38,6 @@ node --test --test-reporter=spec --experimental-test-coverage --test-coverage-li
     --test-coverage-include=site/editor/rhai.mjs --test-coverage-include=scripts/site-highlight.mjs \
     tests/highlight.test.mjs
 node scripts/site-highlight.mjs site/public
+cargo run -q -p weapon-site -- set site
 cargo run -q -p weapon-site -- check site
 cargo run -q -p weapon-site -- look site

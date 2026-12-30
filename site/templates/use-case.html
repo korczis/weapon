@@ -6,7 +6,7 @@
 <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="paper min-w-0 max-w-3xl" x-data="paper">
     <header>
-      <p class="mark">{{ d.paper.kind }} · {{ d.category[t.category] }}</p>
+      <p class="mark">{{ d.usecases.one }} · {{ d.category[t.category] }}</p>
       <h1 class="display mt-2 text-4xl md:text-5xl">{{ t.title }}</h1>
       <p class="mt-4 text-lg">{{ t.about }}</p>
       <p class="mt-4 font-semibold text-heading" translate="no">Tomas Korcak</p>
@@ -16,7 +16,7 @@
         <div><dt>{{ d.usecases.audience_label }}</dt><dd class="font-medium text-heading">{{ d.audience[t.audience] }}</dd></div>
         <div><dt>{{ d.paper.length }}</dt><dd class="font-medium text-heading">{{ t.minutes }} {{ d.topics.minutes }}</dd></div>
       </dl>
-      <p class="no-print mt-4 flex flex-wrap gap-3"><button type="button" class="btn" @click="print()" data-print>{{ d.paper.print }}</button><a class="btn" href="#cite">{{ d.paper.cite }}</a></p>
+      <p class="no-print mt-4 flex flex-wrap gap-3"><button type="button" class="btn noscript:hidden" @click="print()" data-print>{{ d.paper.print }}</button><a class="btn" href="#cite">{{ d.paper.cite }}</a></p>
     </header>
     <section id="abstract" class="panel mt-8 scroll-mt-24 p-6" aria-labelledby="abstract-t">
       <h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>
@@ -34,9 +34,9 @@
     <section id="situation" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">1. {{ d.paper.introduction }}</h2>{{<Body parts={t.situation} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>
     {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ loop.index + 1 }}. {{ s.title }}</h2>
       {{<Body parts={s.text} look="prose prose-lg mt-3 max-w-none" d={d} />}}
-      {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="min-w-0">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
+      {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="wide min-w-0" role="group" tabindex="0" aria-label="{{ s.eq.name }}">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
       {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
-      {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table prose mt-2 max-w-none overflow-x-auto" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
+      {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table wide prose mt-2 max-w-none" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
       {{<Rests s={s} d={d} />}}
     </section>{% endfor %}
     <section id="boundary" class="mt-12 scroll-mt-24"><h2 class="{{ h2 }}">{{ last }}. {{ d.paper.limits }}</h2>{{<Body parts={t.boundary} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>

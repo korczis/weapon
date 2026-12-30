@@ -17,6 +17,7 @@ pub mod rules;
 pub mod scripts;
 pub mod suites;
 pub mod topics;
+pub mod typeset;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -34,6 +35,7 @@ const USAGE: &str =
     "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
        weapon-site check <site dir>
        weapon-site look <site dir>
+       weapon-site set <site dir>
        weapon-site passed <site dir> <evidence dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
@@ -47,6 +49,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
         }
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
+        ["set", site] => typeset::site(&Path::new(site).join("public")),
         ["passed", site, evidence] => passed(Path::new(site), Path::new(evidence)),
         _ => Err(USAGE.into()),
     }

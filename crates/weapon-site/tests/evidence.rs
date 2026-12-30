@@ -163,7 +163,7 @@ mod tests {
     ),
     (
         "scripts/neighbours.sh",
-        "asked() {\n    node \"$@\"\n}\nasked tests/record.mjs --check\n",
+        "passed() {\n    echo \"passed: $1\"\n}\nnode tests/record.mjs --check\npassed tests/record.mjs\n",
     ),
     (
         "demo/tests/e2e.test.sh",
@@ -664,8 +664,8 @@ fn a_script_that_cannot_be_read_as_a_test_is_refused() {
         ),
         (
             "scripts/neighbours.sh",
-            "asked tests/record.mjs",
-            "asked tests/lost.mjs",
+            "passed tests/record.mjs",
+            "passed tests/lost.mjs",
             "no tests/lost.mjs",
         ),
     ] {

@@ -21,7 +21,7 @@ pub fn found(files: &Files) -> Result<Vec<Test>, String> {
         out.extend(node(file, text));
     }
     let run = text_of(files, NEIGHBOURS).unwrap_or_default().lines();
-    for file in run.filter_map(|l| l.strip_prefix("asked ")?.split(' ').next()) {
+    for file in run.filter_map(|l| l.strip_prefix("passed ")?.split(' ').next()) {
         let about = heading(text_of(files, file).ok_or(format!("{NEIGHBOURS}: no {file}"))?);
         let name = file.trim_start_matches("tests/").trim_end_matches(".mjs");
         let run = ("node", file);

@@ -60,9 +60,9 @@
     "connected": "Connected to weapon {version}.",
     "connecting": "Connecting…",
     "disconnect": "Disconnect",
-    "token": "Local token of the server",
     "lost": "The connection is closed; trying again in {n} s.",
-    "offline": "Not connected."
+    "offline": "Not connected.",
+    "token": "Local token of the server"
    },
    "theme": "Switch between light and dark"
   },
@@ -126,9 +126,9 @@
     "connected": "Připojeno k weaponu {version}.",
     "connecting": "Připojuji…",
     "disconnect": "Odpojit",
-    "token": "Místní token serveru",
     "lost": "Spojení je zavřené; nový pokus za {n} s.",
-    "offline": "Nepřipojeno."
+    "offline": "Nepřipojeno.",
+    "token": "Místní token serveru"
    },
    "theme": "Přepnout světlý a tmavý režim"
   }
@@ -396,9 +396,9 @@
     "connected": "Connected to weapon {version}.",
     "connecting": "Connecting…",
     "disconnect": "Disconnect",
-    "token": "Local token of the server",
     "lost": "The connection is closed; trying again in {n} s.",
-    "offline": "Not connected."
+    "offline": "Not connected.",
+    "token": "Local token of the server"
    },
    "theme": "Switch between light and dark"
   },
@@ -664,9 +664,9 @@
     "connected": "Připojeno k weaponu {version}.",
     "connecting": "Připojuji…",
     "disconnect": "Odpojit",
-    "token": "Místní token serveru",
     "lost": "Spojení je zavřené; nový pokus za {n} s.",
-    "offline": "Nepřipojeno."
+    "offline": "Nepřipojeno.",
+    "token": "Místní token serveru"
    },
    "theme": "Přepnout světlý a tmavý režim"
   }

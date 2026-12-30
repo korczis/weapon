@@ -6,8 +6,9 @@
 
 **Your pentest tools, run as one.** `weapon` is a penetration testing tool in Rust. It drives
 scanners such as masscan, a software radio and your own scripts from one command line, and opens
-all of it to programs over HTTP and to agents over MCP. A scan starts only inside the
-addresses, ports, rate and time the client agreed to, and what weapon runs is logged.
+all of it to programs over HTTP and to agents over MCP. A scan you ask weapon for starts
+only inside the addresses, ports, rate and time the client agreed to, and what weapon runs is logged.
+[A recipe of yours that starts a scanner by itself](docs/federation.md#limits) is not held to them.
 
 For your **own** systems, or ones you are contracted to test.
 
@@ -40,13 +41,14 @@ For your **own** systems, or ones you are contracted to test.
   that is turned down is logged as `refused`, an unknown capability too, and an input that cannot be read
   leaves nothing of itself in the log. Only your user can read the file. A flood of callers without a
   token is only counted after 60 a minute. The exec gate is proven in Lean4.
-- **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
-  but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
-  token, and a program that runs as you can read the file it is in.
+- **The HTTP server asks who is calling.** A request that names a web page of a foreign origin
+  is refused, and anything but a GET or HEAD needs the local token that `weapon serve` makes at each
+  start. A request without `Origin` is let in: a program sends none, and neither does a browser that
+  only loads a picture. Reads need no token, and a program that runs as you can read the file it is in.
 - **High danger is refused by default.** A capability marked `high`, today those of native plugins
   and the active programs of the arsenal, runs only with `modes.elevated`. Recipes and scripts are
   all marked `medium`, whatever they do.
-- **A scan only inside an engagement (ADR 0003).** weapon drives the real masscan server:
+- **A scan asked of weapon only inside an engagement (ADR 0003).** weapon drives the real masscan server:
   `weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'`.
   It needs a running masscan server and a configuration, see [docs/federation.md](docs/federation.md).
   The operator's file (`engagement.example.toml`) says which addresses, ports, rate and time the

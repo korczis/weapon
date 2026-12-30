@@ -13,6 +13,31 @@ fn invoke(dir: &Path, words: &[&str]) -> Output {
     weapon.args(words).current_dir(dir).output().unwrap()
 }
 
+/// The exception to "a scan starts only inside the engagement", which every page that promises it links to.
+#[test]
+fn a_script_of_yours_runs_without_an_engagement() {
+    let dir = std::env::temp_dir().join(format!("weapon-beside-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    // It would start a scanner; here it only says so, and nothing is sent.
+    let script = "echo \"scanner --rate 100 192.0.2.0/28\"\n";
+    std::fs::write(dir.join("scripts/scan.sh"), script).unwrap();
+    let config = "audit_log = \"audit.jsonl\"\n";
+    std::fs::write(dir.join("weapon.toml"), config).unwrap();
+
+    let out = invoke(&dir, &["local-scan-sh"]);
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{said}");
+    let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(told["stdout"], "scanner --rate 100 192.0.2.0/28\n");
+    let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+    let actions = log.lines().map(|line| {
+        let line: Value = serde_json::from_str(line).unwrap();
+        line["action"].as_str().unwrap().to_string()
+    });
+    assert_eq!(actions.collect::<Vec<_>>(), ["invoke"], "{log}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
     let dir = std::env::temp_dir().join(format!("weapon-invoke-{}", std::process::id()));

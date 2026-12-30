@@ -57,6 +57,20 @@ Mezeru zavírají tři opatření. Žádný požadavek si zakázku nepřinese: j
 Jak se skeneru ptát, říká [tabulka](src:federation/masscan.toml): jména nástrojů a argumentů a místa v odpovědi. Argument, který v té tabulce není, se nikdy neodešle. [Běžná cesta](topic:mcp-federation) [odmítá každý nástroj](test:neighbours/neighbours::every_tool_of_masscan_that_reaches_the_network_is_closed), o kterém jeho server neřekne, že jen čte nebo že nesahá ven. Váš vlastní skript, který skener spustí sám, bránou neprochází.
 '''
 [[sections]]
+id = "beside"
+title = { en = "What does not pass the gate", cs = "Co bránou neprochází" }
+[sections.text]
+en = '''
+The gate stands in front of the scans you ask weapon for: with `weapon scan`, over HTTP, over MCP, from a script with `operate`, in the console, and from the active programs of the arsenal. It does not stand in front of your own programs. A recipe or a script of your workspace that starts a scanner is an ordinary capability. [weapon runs it without any engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) and logs it as a call, not as a scan. The same holds for a command run through the [exec gate](topic:exec-gate).
+
+weapon cannot tell what such a program will do, because it only reads its name and its parameters. So before you give a workspace to an agent, read what stands in it. Folders with a scanner's own programs can be named in the configuration, and [what is found there is listed and not run](src:crates/weapon-core/src/federation.rs).
+'''
+cs = '''
+Brána stojí před skeny, o které weapon požádáte: příkazem `weapon scan`, přes HTTP, přes MCP, ze skriptu voláním `operate`, v konzoli a z aktivních programů arzenálu. Před vašimi vlastními programy nestojí. Recept nebo skript z vašeho pracovního adresáře, který spouští skener, je běžná schopnost. [weapon ho spustí bez jakékoli zakázky](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) a zapíše ho jako volání, ne jako sken. Totéž platí pro příkaz spuštěný přes [bránu exec](topic:exec-gate).
+
+Co takový program udělá, weapon poznat neumí, protože čte jen jeho jméno a parametry. Než tedy pracovní adresář svěříte agentovi, přečtěte si, co v něm je. Složky s programy samotného skeneru lze uvést v konfiguraci a [co se v nich najde, to se vypíše, ale nespustí](src:crates/weapon-core/src/federation.rs).
+'''
+[[sections]]
 id = "proof"
 title = { en = "What is proven, tested and open", cs = "Co je dokázáno, otestováno a otevřeno" }
 [sections.text]

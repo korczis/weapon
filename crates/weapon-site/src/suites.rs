@@ -629,11 +629,14 @@ impl Evidence {
 
     /// What a text rests on: each test it names, once, in the order of the text.
     pub fn rests(&self, text: &str, url: &dyn Fn(&str) -> String) -> Value {
+        let named = self.named(text);
+        // Two that say the same are told apart by their names.
+        let twin = |t: &Test| named.iter().filter(|o| o.about == t.about).count() > 1;
         let row = |t: &&Test| {
             json!({ "id": t.id(), "name": t.name, "about": t.about, "state": t.state.key(),
-                    "url": url(&t.path()) })
+                    "twin": twin(t), "url": url(&t.path()) })
         };
-        self.named(text).iter().map(row).collect()
+        named.iter().map(row).collect()
     }
 
     fn named(&self, text: &str) -> Vec<&Test> {
