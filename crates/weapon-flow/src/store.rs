@@ -248,7 +248,12 @@ impl Job {
 
     /// Whether somebody asked for its end. Without its folder nobody could, so that asks for it too.
     pub fn asked_to_stop(&self) -> bool {
-        !self.folder.is_dir() || self.folder.join("stop").exists()
+        !self.is_there() || self.folder.join("stop").exists()
+    }
+
+    /// Whether nobody removed it.
+    pub(crate) fn is_there(&self) -> bool {
+        self.folder.is_dir()
     }
 
     /// Write the last event. It appears whole or not at all.

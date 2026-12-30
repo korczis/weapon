@@ -1258,11 +1258,14 @@ const ALL: &str = "reference = 'letter'\ntargets = ['192.0.2.0/24']\nports = '1-
 fn a_step_with_nmap_waits_for_another_run_of_it() {
     let desk = Desk::with_nmap("beside", ALL);
     let go = desk.dir.join("go");
-    let nmap = format!(
-        "#!/bin/sh\nfor last; do :; done\ncase $last in 192.0.2.12*) while [ ! -e {} ]; do sleep 0.1; \
-        done;; esac\necho '<runstats><finished exit=\"success\"/><hosts up=\"0\" down=\"1\" total=\"1\"/></runstats>'\n",
-        go.display()
-    );
+    let nmap = r#"#!/bin/sh
+for last; do :; done
+n=2
+case $last in 192.0.2.12*) n=1; while [ ! -e GO ]; do sleep 0.1; done;; esac
+echo '<runstats><finished exit="success"/>'
+echo "<hosts up=\"0\" down=\"$n\" total=\"$n\"/></runstats>"
+"#;
+    let nmap = nmap.replace("GO", &go.display().to_string());
     let path = desk.program(&nmap);
     let start = |scanner: &str, action: &Value| {
         let mut command = desk.command(&["scan", scanner, &action.to_string()]);
@@ -1272,21 +1275,25 @@ fn a_step_with_nmap_waits_for_another_run_of_it() {
         let told: Value = serde_json::from_slice(&out.stdout).unwrap();
         told["id"].as_str().unwrap().to_string()
     };
-    let id = start("look", &action());
+    let mut asked = action();
+    asked["exclude"] = json!([ip(2)]);
+    let id = start("look", &asked);
     desk.jobs("wide", 1);
     let mut one = action();
     one["targets"] = json!([ip(12)]);
     start("deep", &one);
-    desk.set("wide", 0, vec![record(&ip(1), 22)], "succeeded");
-    // The first scan is over, and the host waits for as long as the other run goes on.
-    desk.wrote(&id, r#""unanswered":0,"waiting":1"#);
+    // nmap refuses a list with an excluded address, so that one must not be in it.
+    let found = [1, 2, 3].map(|n| record(&ip(n), 22)).to_vec();
+    desk.set("wide", 0, found, "succeeded");
+    // The first scan is over, and the hosts wait for as long as the other run goes on.
+    desk.wrote(&id, r#""unanswered":0,"waiting":2"#);
     std::thread::sleep(Duration::from_secs(1));
     let events = std::fs::read_to_string(desk.events(&id)).unwrap();
     assert_eq!(events.matches("\"began\"").count(), 1, "{events}");
     std::fs::write(go, "").unwrap();
     let end = desk.end(&id);
     assert_eq!(end["state"], "succeeded", "{end}");
-    assert_eq!(end["end"]["steps"][1]["done"], 1);
+    assert_eq!(end["end"]["steps"][1]["done"], 2);
 }
 
 #[test]

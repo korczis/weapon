@@ -20,9 +20,8 @@ pub struct Finding {
     pub title: String,
 }
 
-/// The most of an unfinished element that is kept. It is looked at again with every line, so it
-/// is short; an element of a port has a few hundred bytes.
-const LONGEST: usize = 1 << 14;
+/// The most of an unfinished element that is kept. A list of all 65,535 ports has 382,104 bytes.
+const LONGEST: usize = 1 << 19;
 
 /// The elements of nmap that are read, by their whole names: `hostnames` is no `host`.
 const ELEMENTS: [&str; 8] = [
@@ -50,6 +49,8 @@ pub struct Parser {
     tool: &'static str,
     /// nmap: the text after the last element that was read.
     rest: String,
+    /// nmap: how much of it was searched for its end already, so that no byte is read twice.
+    searched: usize,
     /// nmap: the host that the next ports belong to.
     host: Option<Target>,
     unanswered: u64,
@@ -68,6 +69,7 @@ impl Parser {
         Self {
             tool,
             rest: String::new(),
+            searched: 0,
             host: None,
             unanswered: 0,
             answered: true,
@@ -139,7 +141,9 @@ impl Parser {
     /// walked once, so that no output takes more time than its length.
     fn nmap(&mut self, line: &str) -> Vec<Finding> {
         self.rest.push_str(line);
-        let text = std::mem::take(&mut self.rest);
+        let mut text = std::mem::take(&mut self.rest);
+        let mut searched = std::mem::take(&mut self.searched);
+        let mut keep = None;
         let (mut rest, mut out) = (&*text, Vec::new());
         while let Some(start) = rest.find('<') {
             rest = &rest[start..];
@@ -147,7 +151,7 @@ impl Parser {
             let Some(length) = after.find(|c: char| !c.is_ascii_alphanumeric()) else {
                 // The name may go on in the next piece.
                 if ELEMENTS.iter().any(|name| name.starts_with(after)) {
-                    self.rest = rest.into();
+                    keep = Some(rest.len());
                 }
                 break;
             };
@@ -157,9 +161,14 @@ impl Parser {
                 continue;
             }
             let closing = if name == "port" { "</port>" } else { ">" };
-            let Some(length) = rest.find(closing) else {
+            let mut from = std::mem::take(&mut searched).saturating_sub(closing.len());
+            while !rest.is_char_boundary(from) {
+                from -= 1;
+            }
+            let Some(length) = rest[from..].find(closing).map(|at| from + at) else {
                 if rest.len() <= LONGEST {
-                    self.rest = rest.into();
+                    keep = Some(rest.len());
+                    self.searched = rest.len();
                 } else {
                     self.lose(UNREAD);
                 }
@@ -207,6 +216,10 @@ impl Parser {
                 "finished" => self.done = attribute(element, "exit") == "success",
                 _ => self.port(element, &mut out),
             }
+        }
+        if let Some(length) = keep {
+            text.drain(..text.len() - length);
+            self.rest = text;
         }
         out
     }
@@ -389,6 +402,39 @@ mod tests {
         let found = told("nmap", &[host, &which]);
         assert_eq!(found.len(), 3);
         assert_eq!(found[2], "no-answer 192.0.2.1 2002/tcp");
+    }
+
+    /// Every second port, on one line, in the pieces in which long lines come.
+    #[test]
+    fn the_longest_list_of_ports_is_read() {
+        let ports: Vec<_> = (1..=65_535).map(|p| p.to_string()).collect();
+        let host = r#"<address addr="192.0.2.1"/><extraports state="filtered" count="65535">"#;
+        let line = format!(
+            r#"{host}<extrareasons reason="é" proto="tcp" ports="{}"/>"#,
+            ports.join(",")
+        );
+        let started = std::time::Instant::now();
+        for size in [1 << 16, 100] {
+            let mut parser = Parser::new("nmap");
+            let pieces = line.as_bytes().chunks(size);
+            let found: usize = pieces
+                .map(|piece| parser.push(&String::from_utf8_lossy(piece)).len())
+                .sum();
+            parser.push(DONE);
+            assert_eq!((found, parser.missing()), (132, None));
+        }
+        assert!(started.elapsed().as_secs() < 10);
+    }
+
+    /// The search goes on a few bytes before the end of the last piece, here inside of the `é`.
+    #[test]
+    fn a_search_goes_on_at_a_whole_letter() {
+        let pieces = [
+            r#"<address addr="192.0.2.1"/>"#,
+            r#"<port protocol="tcp" portid="1"><state state="open"/>é123456"#,
+            "</port>",
+        ];
+        assert_eq!(told("nmap", &pieces), ["open-port 192.0.2.1 1/tcp"]);
     }
 
     #[test]

@@ -13,7 +13,7 @@ use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 
-use crate::turn::{touch, Turn};
+use crate::turn::{started, touch, Turn};
 use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
 /// How long a guard that was told to stop may take. It needs [`crate::LAST_WORDS`] at most,
@@ -156,6 +156,7 @@ pub(crate) fn watch(
     apart(print).map_err(failed)?;
 
     let (mut group, mut killed, mut end) = (None, false, None);
+    let mut born = None;
     let (mut ended, mut hung_up, mut lost) = (false, false, None);
     let mut all = false;
     let (mut stop, mut rest) = (None, Rest::Slow);
@@ -171,6 +172,7 @@ pub(crate) fn watch(
             Ok(Word::Group(program)) => {
                 // Only now the program may start, since only now somebody else can kill it.
                 group = program;
+                born = program.and_then(|p| started(p).ok().flatten());
                 let _ = (&wire).write_all(b"\n");
             }
             Ok(Word::Killed) => {
@@ -192,13 +194,14 @@ pub(crate) fn watch(
             _ => {}
         }
     }
+    let logged = lost.is_some();
     if end.is_some() && !all && lost.is_none() {
         lost = Some("the guard was killed before it had told all of the output".into());
     }
     let status = child.wait().map_err(failed)?;
     if end.is_none() && (group.is_some() || status.code().is_none()) {
         // The guard is gone, so this process does the last of its work, before anything waits.
-        let why = finish(group.filter(|_| !killed));
+        let why = finish(group.filter(|_| !killed), born);
         let told = json!({ "event": "failed", "why": why });
         audit.record("arsenal.end", caller, json!({ "end": told }));
         end = Some(told);
@@ -210,6 +213,10 @@ pub(crate) fn watch(
     let whole = settle(&inbox, rest);
     let given_up = || (!whole).then(|| "not all of the output was read".into());
     let cut = cut.try_recv().ok().or(lost).or_else(given_up);
+    if let (Some(why), false, Some(_)) = (&cut, logged, &end) {
+        // The guard logs what it sees itself, and this is what it could not see.
+        audit.record("arsenal.cut", caller, json!({ "why": why }));
+    }
     // A run without an end was refused, and its guard says so with its own code.
     let code = end.as_ref();
     let code = code.map_or(status.code().map(i64::from), |end| end["code"].as_i64());
@@ -223,9 +230,14 @@ pub(crate) fn watch(
 }
 
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
-/// not told was not allowed to start.
-fn finish(group: Option<Pid>) -> String {
+/// not told was not allowed to start. When this process stood still for long, the number may belong
+/// to another program by now, which has another start than the one it was `born` with.
+fn finish(group: Option<Pid>, born: Option<String>) -> String {
     let left = group.and_then(|group| {
+        let now = started(group).ok().flatten();
+        if now.is_some() && born.is_some() && now != born {
+            return None;
+        }
         let killed = kill_process_group(group, Signal::KILL);
         trouble(killed, group, test_kill_process_group)
     });
@@ -319,6 +331,18 @@ mod tests {
 
     #[test]
     fn a_program_that_was_not_allowed_to_start_is_not_left() {
-        assert!(finish(None).ends_with("no program is left"));
+        assert!(finish(None, None).ends_with("no program is left"));
+    }
+
+    #[test]
+    fn a_number_that_belongs_to_another_program_is_left_alone() {
+        let mut other = Command::new("/bin/sleep");
+        let mut other = other.arg("60").process_group(0).spawn().unwrap();
+        let group = Pid::from_child(&other);
+        let born = started(group).unwrap();
+        assert!(finish(Some(group), Some("earlier".into())).ends_with("no program is left"));
+        assert!(other.try_wait().unwrap().is_none());
+        finish(Some(group), born);
+        assert!(!other.wait().unwrap().success());
     }
 }

@@ -10,7 +10,7 @@ use weapon_core::Ipv4Range;
 /// One target. It is written, and serialized, the way it is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
-    /// In order, and no address twice.
+    /// In order and no address twice, except as [`Target::parts`] gives them.
     Ranges(Vec<Ipv4Range>),
     /// A host name in lower case.
     Name(String),
@@ -62,6 +62,19 @@ impl Target {
 
     /// Read one target, or addresses, networks and ranges with commas between them.
     pub fn list(text: &str) -> Result<Self, String> {
+        Self::parts(text).map(Self::joined)
+    }
+
+    /// The same addresses in order, each once.
+    pub fn joined(self) -> Self {
+        match self {
+            Self::Ranges(ranges) => Self::Ranges(joined(ranges)),
+            name => name,
+        }
+    }
+
+    /// The parts of a list as they were written: joined, an excluded one would hide in its neighbour.
+    pub fn parts(text: &str) -> Result<Self, String> {
         // A URL is one target, and a comma in it is its own.
         if !text.contains(',')
             || text
@@ -88,7 +101,7 @@ impl Target {
                 return Err(format!("a list holds at most {MOST} ranges"));
             }
         }
-        Ok(Self::Ranges(joined(all)))
+        Ok(Self::Ranges(all))
     }
 }
 

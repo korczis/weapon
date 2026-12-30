@@ -168,7 +168,7 @@ pub fn guard(cfg: &Config, keeping: &Keeping, from: impl Read) -> Result<(), Str
     let first = unfinished(&flow).and_then(|left| end_all(cfg, &mut hub(cfg, caller), &left));
     thread::sleep(LATE);
     let mut ended = end_left(cfg, caller, &flow);
-    while ended.is_err() && Instant::now() < until {
+    while ended.is_err() && flow.is_there() && Instant::now() < until {
         thread::sleep(PATIENCE);
         ended = end_left(cfg, caller, &flow);
     }
