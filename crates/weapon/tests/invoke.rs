@@ -31,8 +31,38 @@ fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
 
     let out = invoke(&dir, &["local-say-sh", "x", "3"]);
     assert_eq!(out.status.code(), Some(3));
+    let last = || -> Value { serde_json::from_str(log().lines().last().unwrap()).unwrap() };
     let out = invoke(&dir, &["no-such-capability"]);
     assert!(!out.status.success() && out.stdout.is_empty());
+    assert_eq!(last()["action"], "refused");
+    // No shell reads what a script gets, and one reads what a recipe gets.
+    let out = invoke(&dir, &["local-say-sh", "x; echo injected", "0"]);
+    let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(told["stdout"], "said x; echo injected\n");
+    let greet = "local-proj-just-greet";
+    std::fs::create_dir_all(dir.join("proj")).unwrap();
+    std::fs::write(
+        dir.join("proj/justfile"),
+        "greet name:\n\t@echo hello {{name}}\n",
+    )
+    .unwrap();
+    let out = invoke(&dir, &[greet, "world"]);
+    let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(told["stdout"], "hello world\n");
+    let out = invoke(&dir, &[greet, "x; echo injected"]);
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        out.stdout.is_empty() && said.contains("puts it into a shell"),
+        "{said}"
+    );
+    assert_eq!(last()["action"], "refused");
+    // With exec mode on, whoever types the command has the shell already.
+    let open = "audit_log = \"audit.jsonl\"\nexec_token = \"t\"\n[modes]\nexec = true\n";
+    std::fs::write(&config, open).unwrap();
+    let out = invoke(&dir, &[greet, "x; echo injected"]);
+    let told: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(told["stdout"], "hello x\ninjected\n");
+    assert_eq!(last()["action"], "invoke");
 
     let off = "audit_log = \"audit.jsonl\"\n[modes]\norchestrate = false\n";
     std::fs::write(&config, off).unwrap();

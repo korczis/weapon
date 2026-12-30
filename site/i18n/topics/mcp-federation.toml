@@ -40,15 +40,15 @@ Volat lze jen adresy `http://`. Záznam jako `stdio://algoglyph` je v seznamu a 
 [[sections]]
 id = "rule"
 title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
-formula = "effect(t) = read,    if readOnlyHint(t) = true\n          change,  if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
+formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
 [sections.text]
 en = '''
-MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A server that says nothing about a tool therefore cannot have it called.
+MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A server that says nothing about a tool therefore cannot have it called. Nor can one that says of a tool that it only reads and also that it reaches the outside world: [the reach decides](test:proofs/Tools.open_world_emits), and [no word of the operator lowers it](test:proofs/Tools.operator_never_lowers).
 
 This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
 '''
 cs = '''
-MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat.
+MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat. A nejde ani ten, o kterém server říká, že jen čte, a zároveň že sahá do okolního světa: [rozhoduje dosah](test:proofs/Tools.open_world_emits) a [správce ho nemůže zmírnit](test:proofs/Tools.operator_never_lowers).
 
 Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
 '''

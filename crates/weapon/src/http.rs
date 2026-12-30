@@ -166,8 +166,8 @@ async fn describe_cap(State(state): State<AppState>, Path(id): Path<String>) -> 
     }
 }
 
-async fn invoke(State(state): State<AppState>, Body(body): Body) -> Answer {
-    match state.invoke(&body, "http").await {
+async fn invoke(State(state): State<AppState>, headers: HeaderMap, Body(body): Body) -> Answer {
+    match state.invoke(&body, &token(&headers), "http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => failed(StatusCode::BAD_REQUEST, e),
     }
@@ -607,33 +607,95 @@ mod tests {
 
     #[tokio::test]
     async fn an_invocation_that_is_mistyped_runs_nothing() {
-        use weapon_core::request::Invoke;
         let state = test_state();
         for (wrong, word) in crate::app::tests::mistyped("local-say-sh") {
             let (st, told) = post(state.clone(), "/invoke", wrong.clone(), None).await;
             assert_eq!(st, StatusCode::BAD_REQUEST, "{wrong}: {told}");
             assert!(told["error"].as_str().unwrap().contains(word), "{told}");
             let kept = crate::app::tests::last_refusal(&state, "invoke");
-            assert_eq!(kept, Invoke::asked(&wrong));
+            assert_eq!(kept, json!({}), "nothing of what cannot be read");
         }
     }
 
     #[tokio::test]
-    async fn a_script_ends_when_its_caller_hangs_up() {
+    async fn a_recipe_gets_plain_words_and_a_refusal_is_logged_as_one() {
+        use crate::app::tests::{answers, asked_of_a_recipe, with_a_recipe};
+        let state = with_a_recipe();
+        for (input, token, wanted) in asked_of_a_recipe() {
+            let (st, told) = post(state.clone(), "/invoke", input.clone(), Some(token)).await;
+            let told = match st {
+                StatusCode::OK => Ok(told),
+                _ => Err(told["error"].to_string().replace("\\\"", "\"")),
+            };
+            answers(&state, &input, wanted, told);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_field_never_reaches_the_log() {
+        use crate::app::tests::{keeps, last_refusal, looks, with_a_secret};
+        for state in [looks(false, true), looks(true, false)] {
+            for (name, input) in with_a_secret() {
+                let (st, _) = post(state.clone(), &format!("/{name}"), input, None).await;
+                assert_ne!(st, StatusCode::OK, "{name}");
+            }
+            assert!(!keeps(&state, "s3cret"));
+            assert_eq!(
+                last_refusal(
+                    &state,
+                    if state.cfg.modes.introspect {
+                        "library"
+                    } else {
+                        "scan"
+                    }
+                ),
+                json!({})
+            );
+        }
+    }
+
+    /// The caller hangs up while the scanner still plans.
+    #[tokio::test]
+    async fn a_scan_whose_caller_hangs_up_is_not_started() {
+        use crate::app::tests::{a_scan, nothing_started, plans, slow_scanner};
+        let (state, seen) = slow_scanner();
+        let (caller, server) = hanging(&state, "/scan", &a_scan()).await;
+        plans(&seen).await;
+        drop(caller);
+        nothing_started(&state, &seen).await;
+        server.abort();
+    }
+
+    /// A caller on a real connection that has asked and not yet read the answer, and the server.
+    async fn hanging(
+        state: &AppState,
+        path: &str,
+        body: &Value,
+    ) -> (
+        tokio::net::TcpStream,
+        tokio::task::JoinHandle<std::io::Result<()>>,
+    ) {
         use tokio::io::AsyncWriteExt;
-        let state = test_state();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = axum::serve(listener, router(state.clone()));
         let server = tokio::spawn(async move { server.await });
-        let body = json!({ "script": crate::app::tests::BUSY }).to_string();
+        let body = body.to_string();
         let asked = format!(
-            "POST /rhai HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
+            "POST {path} HTTP/1.1\r\nhost: {addr}\r\nauthorization: Bearer local\r\n\
              content-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
             body.len()
         );
         let mut caller = tokio::net::TcpStream::connect(addr).await.unwrap();
         caller.write_all(asked.as_bytes()).await.unwrap();
+        (caller, server)
+    }
+
+    #[tokio::test]
+    async fn a_script_ends_when_its_caller_hangs_up() {
+        let state = test_state();
+        let busy = json!({ "script": crate::app::tests::BUSY });
+        let (caller, server) = hanging(&state, "/rhai", &busy).await;
         while !state.cfg.audit_log.exists() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
@@ -686,6 +748,9 @@ mod tests {
                 "/compare",
                 json!({ "remote": "m", "before": "j", "after": "k" }),
             ),
+            ("/scan", crate::app::tests::a_scan()),
+            ("/call", json!({ "remote": "m", "tool": "t", "args": {} })),
+            ("/stop", json!({ "remote": "m", "job": "j" })),
             // The mode is asked before the input is read.
             ("/tools", json!({})),
         ] {

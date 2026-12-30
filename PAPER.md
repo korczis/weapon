@@ -216,7 +216,7 @@ At the time of the audit the entire trust model reduced to three booleans and on
 
 | Mode | Default | Grants |
 | --- | --- | --- |
-| `introspect` | on | discover, list, describe (read-only); refused on every surface when off, the command line and the editor included |
+| `introspect` | on | discover, list, describe (read-only), and every answer that shows a joined server or the engagement; refused on every surface when off, the command line and the editor included |
 | `orchestrate` | on | invoke discovered capabilities; run Rhai pipelines |
 | `exec` | **off** | run an arbitrary shell command |
 
@@ -474,9 +474,10 @@ lives in prose decays (§6); the same safeguard compiled onto the execution path
 tested against the violation, and observable when exercised, holds. That is the
 difference between a promise and an architecture.
 
-*Implementation status (honest, per §8.6).* Four controls are proven on a model in
+*Implementation status (honest, per §8.6).* Five controls are proven on a model in
 Lean: the exec gate, the scan scope with the comparison of the scanner's plan, the bounds on
-reactions, and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
+reactions, the effect of a joined server's tool with the modes an operation needs
+(`lean/Weapon/Tools.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
 server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a
@@ -642,7 +643,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

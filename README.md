@@ -28,13 +28,18 @@ For your **own** systems, or ones you are contracted to test.
   it is loaded, so none is loaded unless `plugins_dir` names a folder outside the workspace.
 - **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
   recipe; weapon refuses it.
+- **A recipe's arguments are plain words.** `just` writes them into the text of a shell. weapon
+  passes only ASCII letters, digits and `_-.,:/@+`, with no dash first, and refuses the rest. Another
+  word needs exec mode and its token: `x-weapon-token` over HTTP, `token` over MCP. Scripts,
+  binaries and plugins get their arguments as a list, which no shell reads.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a gate is written to an append-only audit log, and
   so is every call to a joined server or library. A successful read of weapon's own registry is not, nor is a
-  request that weapon cannot read or that names an operation or a server it does not know. An unknown capability
-  is logged like any other invocation, and a flood of callers without a token is only counted after 60 a
-  minute. The exec gate is proven in Lean4.
+  request that weapon cannot read or that names an operation or a server it does not know. An invocation
+  that is turned down is logged as `refused`, an unknown capability too, and an input that cannot be read
+  leaves nothing of itself in the log. Only your user can read the file. A flood of callers without a
+  token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
@@ -320,7 +325,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
   at a low confidence and that a wider temporal gap never raises it. `Guard.lean` bounds how deep and
   how often reactions fire, `Follow.lean` proves that a follow gone on from its cursor hears every
-  event once while the scanner's log keeps its numbers, and `Live.lean` proves that a request which names
+  event once while the scanner's log keeps its numbers, `Tools.lean` that no hint
+  opens a tool which says it reaches outside its server, and `Live.lean` proves that a request which names
   a foreign page is refused.
 - **Public and clean** — no data of yours is committed; `scripts/lockfile-public.sh`
   refuses any source outside crates.io and the public npm registry.

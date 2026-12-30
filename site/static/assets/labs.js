@@ -71,7 +71,7 @@
     if (read_only === 'true') danger = 'low';
     else if (destructive === 'false') danger = 'medium';
     let effect = 'emit';
-    if (read_only === 'true') effect = 'read';
+    if (read_only === 'true' && open_world !== 'true') effect = 'read';
     else if (open_world === 'false') effect = 'change';
     return { danger, effect, permitted: effect === 'read' || (effect === 'change' && allowed) };
   }

@@ -9,6 +9,12 @@ Weapon.Findings.read_whole: propext
 Weapon.Findings.rebuilds: Classical.choice, Quot.sound, propext
 Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
+Weapon.Tools.nothing_shown_without_introspect: propext
+Weapon.Tools.nothing_without_orchestrate: propext
+Weapon.Tools.open_world_emits: Quot.sound, propext
+Weapon.Tools.open_world_never_runs: Quot.sound, propext
+Weapon.Tools.operator_never_lowers: propext
+Weapon.Tools.silence_emits: propext
 Weapon.allowed_iff: propext
 Weapon.allowed_implies_flag: propext
 Weapon.allowed_implies_token: propext
