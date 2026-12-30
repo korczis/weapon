@@ -69,9 +69,9 @@ one](federation.md) is configuration.
 5. **The audit log.** The intent is written first; if it cannot be written, nothing starts.
 
 The engagement covers these two and nothing else. The passive programs of the arsenal, such as `whois`,
-ask third parties without it. **A recipe or a script of yours that touches a network is
-not checked against it.** weapon starts it like any other program, so what it reaches is your
-responsibility.
+ask third parties without it. **A recipe, a script or a compiled program
+of yours that touches a network is not checked against it.** weapon starts it like any other program, so
+what it reaches is your responsibility.
 
 Lean proves models of five of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages

@@ -108,6 +108,9 @@ second and then leaves; what was not read by then is lost, and the log has the e
   the program goes on.
 - A guard that is stopped with SIGSTOP does not count the time. Ctrl-C still ends the run.
 - A program that weapon failed to kill is named in the end of the run.
+- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, and
+  the group can be killed twice. The second kill could meet a new group with the same number, but only
+  one of the same user.
 
 The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
 how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
