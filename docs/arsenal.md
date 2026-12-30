@@ -53,7 +53,8 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 - **Addresses.** An active program takes IPv4 addresses and no host name: an engagement names
   addresses, and whoever holds a name decides where it leads. Up to 256 addresses, networks and ranges
   can be given with commas between them, `192.0.2.4,192.0.2.6`. Each address is scanned once, and one
-  outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them.
+  outside the engagement refuses the whole list. Excluded addresses are cut out before the program sees them;
+  a part of the list that is excluded as a whole refuses the list.
 - **Ports.** TCP only. `U:53,80` means other ports to nmap than to an engagement, so it is refused.
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
@@ -124,17 +125,21 @@ second and then leaves; what was not read by then is lost, and the log has the e
 ## When a scan is whole
 
 An exit code of 0 is not enough for nmap: weapon also needs the element `finished` with `exit="success"` that
-nmap writes last. Without it, or when an element could not be read, the exit code of `arsenal run` is 1 and
-a job has failed. What is missing would read as nothing found.
+nmap writes last. Without it, when an element could not be read, or when nmap reports fewer addresses than it was
+given, the exit code of `arsenal run` is 1 and a job has failed. What is missing would read as nothing found.
+The event `exited` and the entry `arsenal.end` in the audit log say only how the program ended; the log then
+gets a second entry, `arsenal.cut`, with what is missing.
 
 A port in the state `filtered` gave no answer. That is not the same as closed: the machine may be gone, or
-something on the way drops the packets. weapon counts those ports.
+something on the way drops the packets. weapon counts those ports and tells which they are, as a finding
+`no-answer` with the ports and ranges of ports of one host, `1-21,23-60/tcp`.
 
 As root, nmap asks machines in a local network by ARP even with `-Pn` and leaves out the silent
 ones. `--disable-arp-ping` turns that off, so every address is probed on every port.
 
-The tests start weapon with a shell script in the place of nmap, so they show what weapon does and not
-how nmap behaves. nmap 7.993 was tried by hand on the loopback address.
+Most tests start weapon with a shell script in the place of nmap. It speaks like the record of a real run,
+`crates/weapon-arsenal/tests/nmap.xml`. `just neighbours` starts the real nmap against this machine
+and refuses an output that has an element or attribute the record does not have.
 
 ## nmap as a scanner
 

@@ -281,7 +281,7 @@ other descriptions or other annotations is refused until you look at it again an
 
 `just neighbours` starts the real masscan, waveglass and majordomus servers, loads the libraries of
 waveglass and algoglyph, and runs the paths above against them. CI does it on each change, from the pinned submodules.
-Nothing is transmitted. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
+nmap is asked for the machine itself; nothing leaves it. Its scan results are kept in [`site/runs.json`](../site/runs.json) and
 compared on every run. One of the tests runs the built `weapon` itself and
 asks each operation through all four ways in: the answers agree, each scan is logged with its
 engagement, and a target outside it is refused everywhere.

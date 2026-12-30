@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
@@ -21,6 +21,9 @@ use weapon_arsenal::{Cleared, Parser, Run};
 use crate::pipe::{line, Pipe};
 use crate::turn::Turn;
 use crate::{apart, hear_end, hear_signals, settle, tell, trouble, BoxEvent, Channel, Rest, Word};
+
+/// Why output is missing that nobody read.
+const UNREAD: &str = "not all of the output was read";
 
 /// How often the clocks are read.
 const TICK: Duration = Duration::from_millis(200);
@@ -76,14 +79,16 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let read = settle(&inbox, rest);
     // One that failed says why, and that its output is short as well is no news.
     let ended = matches!(end, BoxEvent::Exited { code: Some(0) });
-    let short = ended && short.load(Ordering::SeqCst);
+    let short = short.get().filter(|_| ended).copied();
+    let missing = if read { short } else { Some(UNREAD) };
+    if let Some(why) = missing {
+        // The end in the log says only how the program ended.
+        let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "why": why });
+        run.audit.record("arsenal.cut", &run.caller, detail);
+    }
     say(
         &wire,
-        match (read, short) {
-            (false, _) => "cut",
-            (true, true) => "short",
-            (true, false) => "whole",
-        },
+        &missing.map_or("whole".into(), |why| format!("cut {why}")),
     );
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
@@ -137,7 +142,7 @@ fn start(
     run: &Run,
     home: &Home,
     child: &mut Option<Child>,
-    (over, short): (&Arc<AtomicBool>, &Arc<AtomicBool>),
+    (over, short): (&Arc<AtomicBool>, &Arc<OnceLock<&'static str>>),
     (wire, to): (&UnixStream, Sender<Word>),
     turn: Option<&Turn>,
 ) -> io::Result<()> {
@@ -154,14 +159,15 @@ fn start(
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     say(wire, &format!("group {}", child.id()));
     let (plan, pid) = (run.plan.clone(), child.id());
-    let (mut parser, short) = (Parser::new(plan.tool), Arc::clone(short));
+    let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
     let err = child.stderr.take().map(|err| Pipe::new(err, over));
     apart(move || {
         let told = tell(&BoxEvent::Started { plan, pid }).and_then(|()| {
             let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
             results(out, &mut parser)?;
-            short.store(!parser.whole(), Ordering::SeqCst);
+            // Nobody else sets it.
+            let _ = parser.missing().map(|why| short.set(why));
             remarks.join().unwrap_or(Ok(()))
         });
         let _ = to.send(match told {

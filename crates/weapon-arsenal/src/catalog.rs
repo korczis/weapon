@@ -9,7 +9,7 @@ use serde::Serialize;
 use weapon_core::engagement::Action;
 use weapon_core::{Danger, Ipv4Range};
 
-use crate::target::{blocks, without, Target};
+use crate::target::{blocks, without, written, Target};
 
 /// Whether a program sends anything to its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -187,14 +187,29 @@ impl Tool {
     }
 }
 
+/// The most bytes of networks on a command line. macOS takes 1 MiB with the environment.
+const LONGEST: usize = 1 << 19;
+
 /// The networks an action leaves of its target.
 fn networks(ranges: &[Ipv4Range], action: &Action) -> Result<Vec<String>, String> {
     let excluded: Result<Vec<_>, _> = action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect();
-    let left = without(ranges, &excluded?);
-    if left.is_empty() {
-        return Err("every address of the target is excluded".into());
+    let excluded = excluded?;
+    // One that is left out as a whole would look like one where nothing was found.
+    if let Some(range) = ranges
+        .iter()
+        .find(|r| without(&[**r], &excluded).is_empty())
+    {
+        return Err(format!("every address of {} is excluded", written(range)));
     }
-    Ok(left.iter().flat_map(blocks).collect())
+    let networks: Vec<_> = without(ranges, &excluded).iter().flat_map(blocks).collect();
+    let length: usize = networks.iter().map(|n| n.len() + 1).sum();
+    if length > LONGEST {
+        return Err(format!(
+            "the target without what is excluded has {} networks, too many for a command line",
+            networks.len()
+        ));
+    }
+    Ok(networks)
 }
 
 /// Every program as a Markdown table, the one in `docs/arsenal.md`.
@@ -215,6 +230,27 @@ pub fn table() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn a_target_that_is_excluded_or_too_long_is_refused() {
+        let ranges = |text| match Target::list(text).unwrap() {
+            Target::Ranges(ranges) => ranges,
+            Target::Name(name) => panic!("{name}"),
+        };
+        // The rest of the list would run, and nothing would say that this one did not.
+        let why = networks(&ranges("192.0.2.6,192.0.2.0/30"), &action()).unwrap_err();
+        assert_eq!(why, "every address of 192.0.2.0/30 is excluded");
+        let holes = |n: u32| (0..n).map(|i| Ipv4Addr::from(0x0a00_0001 + 2 * i).to_string());
+        let with = |n| Action {
+            exclude: holes(n).collect(),
+            ..action()
+        };
+        let all = ranges("10.0.0.0/8");
+        assert!(networks(&all, &with(1000)).is_ok());
+        let why = networks(&all, &with(50_000)).unwrap_err();
+        assert!(why.ends_with("too many for a command line"), "{why}");
+    }
 
     fn action() -> Action {
         Action {

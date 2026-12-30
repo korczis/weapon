@@ -261,9 +261,9 @@ mod tests {
         // The engagement's own exclusion is left out as well.
         assert_eq!(cleared.plan().networks, ["192.0.2.0", "192.0.2.2/31"]);
         assert!(log(&cfg).is_empty());
-        let list = scan(|a, _| a.target = "192.0.2.9,192.0.2.0/31,192.0.2.5".into());
+        let list = scan(|a, _| a.target = "192.0.2.7-192.0.2.9,192.0.2.0/31".into());
         let networks = ask(&cfg, &list).unwrap().plan().networks.clone();
-        assert_eq!(networks, ["192.0.2.0", "192.0.2.9"]);
+        assert_eq!(networks, ["192.0.2.0", "192.0.2.8/31"]);
         let run = cleared.begin(at(NOW)).unwrap();
         assert_eq!(run.limit, Some((60, at("2030-01-01T00:01:00Z"))));
         assert_eq!(run.env[0].0, "PATH");
@@ -284,6 +284,10 @@ mod tests {
             (scan(|a, _| a.target = "198.51.100.1".into()), "outside"),
             (scan(|a, _| a.target = "192.0.0.0/16".into()), "outside"),
             (scan(|a, _| a.target = "192.0.2.1".into()), "is excluded"),
+            (
+                scan(|a, _| a.target = "192.0.2.9,192.0.2.1".into()),
+                "every address of 192.0.2.1 is excluded",
+            ),
             // One address outside refuses the whole list; none is dropped.
             (
                 scan(|a, _| a.target = "192.0.2.8,198.51.100.1".into()),

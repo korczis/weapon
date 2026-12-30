@@ -69,7 +69,7 @@ For your **own** systems, or ones you are contracted to test.
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
 - **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
-  waveglass, majordomus and algoglyph. Nothing is transmitted.
+  waveglass, majordomus, algoglyph and nmap. Nothing leaves the machine.
 - **Cross-layer correlation, with a capped score (ADR 0001 §3).** The core library has a function,
   which no command or server calls yet, that can join a physical (RF)
   [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +
