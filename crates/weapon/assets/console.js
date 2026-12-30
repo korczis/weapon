@@ -162,6 +162,10 @@
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
       return [el, () => el.value];
     },
+    script(schema, value) {
+      const el = make('textarea', { className: 'control py-2 font-mono', rows: 8, spellcheck: false, value: value ?? '' });
+      return [el, () => el.value];
+    },
     json(schema, value, name) {
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 3, spellcheck: false, value: value === undefined ? '' : JSON.stringify(value) });
       return [el, () => {
@@ -176,6 +180,7 @@
   function kindOf(schema) {
     const type = [schema.type].flat().find((t) => t !== 'null');
     if (schema.enum) return 'choice';
+    if (schema.contentMediaType) return 'script';
     if (type === 'array' && schema.items?.type === 'string') return 'lines';
     if (type === 'integer') return 'number';
     return CONTROLS[type] ? type : 'json';

@@ -639,6 +639,7 @@ async function models(page) {
       permission: labs.permission,
       rpc: (x) => facts(labs.rpc(x)),
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
+      correlate: labs.correlate,
       flow: (x) => labs.flow(x).map((e) => (e.verdict === 'job' ? e.text : e.verdict)),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
@@ -1464,6 +1465,17 @@ const LABS = {
     await count(page.locator('[data-verdict=duplicate]'), 2);
     await page.locator('#lab-events').fill('masscan.record {');
     await count(page.locator('[data-verdict=invalid]'), 1);
+  },
+  async correlate(page) {
+    await says(page, '[data-score]', '20');
+    // The other maker joins nothing, a rehearsal beside the world is refused, an emptied field is no number.
+    await page.locator('#lab-network_vendor').fill('globex');
+    await page.locator('[data-score]').waitFor({ state: 'hidden' });
+    await page.locator('#lab-network_vendor').fill('acme');
+    await page.locator('#lab-gap').fill('0');
+    await says(page, '[data-score]', '25');
+    await page.locator('#lab-gap').fill('');
+    await page.locator('[data-score]').waitFor({ state: 'hidden' });
   },
   async flow(page) {
     await count(page.locator('[data-verdict=job]'), 2);
