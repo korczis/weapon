@@ -25,7 +25,8 @@
      ],
      "type": "object"
     },
-    "name": "tools"
+    "name": "tools",
+    "needs": "introspect"
    },
    {
     "about": "Call a tool of a joined server; one that may reach the network is refused",
@@ -61,7 +62,8 @@
      ],
      "type": "object"
     },
-    "name": "call"
+    "name": "call",
+    "needs": "orchestrate"
    },
    {
     "about": "Run one scan inside the engagement of the configuration, or only plan it",
@@ -141,7 +143,8 @@
      ],
      "type": "object"
     },
-    "name": "scan"
+    "name": "scan",
+    "needs": "orchestrate"
    },
    {
     "about": "The jobs a scanner lists, in its order, and which of them are not over",
@@ -164,7 +167,8 @@
      ],
      "type": "object"
     },
-    "name": "jobs"
+    "name": "jobs",
+    "needs": "introspect"
    },
    {
     "about": "One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted",
@@ -199,7 +203,8 @@
      ],
      "type": "object"
     },
-    "name": "records"
+    "name": "records",
+    "needs": "introspect"
    },
    {
     "about": "The engagement in force: what it grants and until when, or why there is none",
@@ -213,7 +218,8 @@
      "required": [],
      "type": "object"
     },
-    "name": "engagement"
+    "name": "engagement",
+    "needs": "introspect"
    },
    {
     "about": "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
@@ -242,7 +248,8 @@
      ],
      "type": "object"
     },
-    "name": "stop"
+    "name": "stop",
+    "needs": "orchestrate"
    },
    {
     "about": "One page of what a scan found, after a cursor",
@@ -276,7 +283,8 @@
      ],
      "type": "object"
     },
-    "name": "events"
+    "name": "events",
+    "needs": "introspect"
    },
    {
     "about": "What opened and closed between two scans, and which hosts of the later answered alike (their texts are untrusted)",
@@ -311,7 +319,8 @@
      ],
      "type": "object"
     },
-    "name": "compare"
+    "name": "compare",
+    "needs": "introspect"
    },
    {
     "about": "Ask a library that runs inside weapon; the questions share its memory",
@@ -348,7 +357,8 @@
      ],
      "type": "object"
     },
-    "name": "library"
+    "name": "library",
+    "needs": "orchestrate"
    }
   ],
   "scanners": [
@@ -425,12 +435,16 @@
    },
    "status": 200,
    "told": {
+    "exclude": [
+     "192.0.2.250"
+    ],
     "fingerprint": "6f9af5b086d6eebe53a831f0f90ab76b0224a057e24f25826ec1fee0ca148f61",
     "ports": "80,443",
     "ranges": [
      "192.0.2.0/28"
     ],
     "rate": 100,
+    "seconds": 60,
     "transmits": false
    }
   },
@@ -484,8 +498,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798596838561,
-      "id": "20261230021358-d838313cb461",
+      "created": 1798609158209,
+      "id": "20261230053918-562beab3e411",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -503,7 +517,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230021358-d838313cb461",
+    "job": "20261230053918-562beab3e411",
     "offset": 0
    },
    "status": 200,
@@ -517,8 +531,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021358-d838313cb461",
-    "after": "20261230021358-d838313cb461"
+    "before": "20261230053918-562beab3e411",
+    "after": "20261230053918-562beab3e411"
    },
    "status": 400,
    "told": {
@@ -545,11 +559,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798596850750,
+    "created": 1798609170854,
     "events": 1,
     "finished": null,
-    "id": "20261230021410-4dd287dc58db",
-    "label": null,
+    "id": "20261230053930-5c2c82f40aaf",
+    "label": "weapon-83c07ae104c69b9953e8a4fc38df8f87",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -587,7 +601,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230021410-4dd287dc58db",
+    "job": "20261230053930-5c2c82f40aaf",
     "offset": 0
    },
    "status": 200,
@@ -602,8 +616,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021358-d838313cb461",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053918-562beab3e411",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 200,
    "told": {
@@ -624,8 +638,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021358-d838313cb461"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053918-562beab3e411"
    },
    "status": 200,
    "told": {
@@ -647,8 +661,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 400,
    "told": {
@@ -665,8 +679,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798596850750,
-      "id": "20261230021410-4dd287dc58db",
+      "created": 1798609170854,
+      "id": "20261230053930-5c2c82f40aaf",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -677,8 +691,8 @@
       "transmits": false
      },
      {
-      "created": 1798596838561,
-      "id": "20261230021358-d838313cb461",
+      "created": 1798609158209,
+      "id": "20261230053918-562beab3e411",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -697,7 +711,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230021410-4dd287dc58db",
+    "job": "20261230053930-5c2c82f40aaf",
     "offset": 0
    },
    "status": 200,
@@ -712,8 +726,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021358-d838313cb461",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053918-562beab3e411",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 200,
    "told": {
@@ -733,8 +747,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021358-d838313cb461"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053918-562beab3e411"
    },
    "status": 200,
    "told": {
@@ -755,8 +769,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 400,
    "told": {
@@ -773,8 +787,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798596850750,
-      "id": "20261230021410-4dd287dc58db",
+      "created": 1798609170854,
+      "id": "20261230053930-5c2c82f40aaf",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -785,8 +799,8 @@
       "transmits": false
      },
      {
-      "created": 1798596838561,
-      "id": "20261230021358-d838313cb461",
+      "created": 1798609158209,
+      "id": "20261230053918-562beab3e411",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -805,11 +819,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261230021410-4dd287dc58db"
+    "job": "20261230053930-5c2c82f40aaf"
    },
    "status": 200,
    "told": {
-    "job": "20261230021410-4dd287dc58db",
+    "job": "20261230053930-5c2c82f40aaf",
     "state": "cancelled"
    }
   },
@@ -818,7 +832,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230021410-4dd287dc58db",
+    "job": "20261230053930-5c2c82f40aaf",
     "offset": 0
    },
    "status": 200,
@@ -833,8 +847,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021358-d838313cb461",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053918-562beab3e411",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 200,
    "told": {
@@ -855,8 +869,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021358-d838313cb461"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053918-562beab3e411"
    },
    "status": 200,
    "told": {
@@ -878,8 +892,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230021410-4dd287dc58db",
-    "after": "20261230021410-4dd287dc58db"
+    "before": "20261230053930-5c2c82f40aaf",
+    "after": "20261230053930-5c2c82f40aaf"
    },
    "status": 400,
    "told": {
@@ -896,8 +910,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798596850750,
-      "id": "20261230021410-4dd287dc58db",
+      "created": 1798609170854,
+      "id": "20261230053930-5c2c82f40aaf",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -908,8 +922,8 @@
       "transmits": false
      },
      {
-      "created": 1798596838561,
-      "id": "20261230021358-d838313cb461",
+      "created": 1798609158209,
+      "id": "20261230053918-562beab3e411",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -926,12 +940,12 @@
  ],
  "run": [
   {
-   "ms": 56,
-   "cursor": 5,
+   "ms": 28,
+   "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -941,7 +955,7 @@
     },
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -950,16 +964,26 @@
      "type": "event"
     },
     {
+     "cursor": 2,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 285,
+   "cursor": 6,
+   "frames": [
+    {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 02:14:10 GMT"
+      "job": "20261230053930-5c2c82f40aaf",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 05:39:30 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -967,26 +991,16 @@
     },
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
-     "cursor": 5,
-     "type": "at"
-    }
-   ]
-  },
-  {
-   "ms": 311,
-   "cursor": 6,
-   "frames": [
-    {
      "data": {
       "found": 0,
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -1003,13 +1017,13 @@
    ]
   },
   {
-   "ms": 1819,
+   "ms": 1797,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -1026,12 +1040,12 @@
    ]
   },
   {
-   "ms": 12781,
+   "ms": 12775,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -1046,12 +1060,13 @@
    ]
   },
   {
-   "ms": 12783,
+   "ms": 12777,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261230021410-4dd287dc58db",
+     "job": "20261230053930-5c2c82f40aaf",
+     "lost": false,
      "missed": 0,
      "partial": false,
      "records": 0,
@@ -1064,7 +1079,8 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261230021410-4dd287dc58db",
+  "job": "20261230053930-5c2c82f40aaf",
+  "lost": false,
   "missed": 0,
   "partial": false,
   "records": 0,
@@ -1074,12 +1090,12 @@
  },
  "stopped": [
   {
-   "ms": 1280,
+   "ms": 1285,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -1092,12 +1108,12 @@
    ]
   },
   {
-   "ms": 1853,
+   "ms": 1647,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261230021410-4dd287dc58db",
+      "job": "20261230053930-5c2c82f40aaf",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -1112,12 +1128,13 @@
    ]
   },
   {
-   "ms": 1855,
+   "ms": 1648,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261230021410-4dd287dc58db",
+     "job": "20261230053930-5c2c82f40aaf",
+     "lost": false,
      "missed": 0,
      "partial": true,
      "records": 0,

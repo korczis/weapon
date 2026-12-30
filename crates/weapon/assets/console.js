@@ -890,30 +890,26 @@
     return { el: make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { engagement: '' } }, under(words.engagement), said, out), read };
   })();
 
-  /**
-   * What a scan would do, whole: the scanner's answer, and what goes to it beside the ranges. The
-   * engagement leaves out addresses as well. Without it there is no plan to show.
-   */
-  async function asScan(input) {
-    const answer = await operate('scan', input);
-    if (!input.plan) return answer;
-    const { exclude: always } = await operate('engagement', {});
-    const { seconds, exclude = [] } = input.action;
-    return { remote: input.remote, ...answer, seconds, exclude: [...new Set([...always, ...exclude])] };
+  /** A plan names its scanner first. */
+  async function ask(name, input) {
+    const answer = await operate(name, input);
+    return input.plan ? { remote: input.remote, ...answer } : answer;
   }
+  /** What the server would refuse whatever is asked, because a mode is off, is told and not offered. */
+  const shut = ({ needs }) => link.hello[needs] === false && note(say(words.mode_off, { mode: needs }), 'shut');
 
   function scan(operation) {
     const place = make('div', { className: 'min-w-0' });
     /** A form belongs to one scanner, from the plan to the job it starts. */
     function draw() {
       const remote = jobs.pick.value;
-      place.replaceChildren(form({
+      place.replaceChildren(shut(operation) || form({
         schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: () => scannerOf(remote)?.start,
         async send(input) {
           // While a scan starts its form stays, so that the answer is read where it was asked for.
           const free = input.plan ? () => {} : hold(jobs.pick);
           try {
-            return await asScan({ ...input, remote });
+            return await ask(operation.name, { ...input, remote });
           } finally {
             free();
           }
@@ -1081,8 +1077,8 @@
     return [make('p', { className: 'text-sm' }, words.operations_about), agent.said, ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
       const { properties = {}, examples: [example = {}] = [] } = one.input;
       const value = known(example);
-      return [form({
-        schema: one.input, value, op: one.name, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: one.name === 'scan' ? asScan : (input) => operate(one.name, input),
+      return [shut(one) || form({
+        schema: one.input, value, op: one.name, effect: one.effect, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => ask(one.name, input),
         // What asks for nothing is told by weapon itself; the rest brings answers of other programs.
         show: (told) => [...(Object.keys(properties).length ? [strangers()] : []), ...(Array.isArray(told.tools) ? tools(told) : [code(told)])],
       }), calls(one.name, { ...example, ...value })];

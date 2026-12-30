@@ -756,6 +756,7 @@ stale = { en = "The server does not know this token. It is from an earlier start
 needs_token = { en = "the local token is missing or wrong", cs = "místní token chybí nebo neplatí" }
 no_scanner = { en = "No scanner is configured. Add one to weapon.toml: a [[federation]] entry with a [federation.scan] table, as weapon.example.toml shows.", cs = "Žádný skener není nastavený. Přidejte ho do weapon.toml: položku [[federation]] s tabulkou [federation.scan], jak ukazuje weapon.example.toml." }
 scanner_gone = { en = "the configuration of this server has this scanner no more", cs = "tento skener už server v konfiguraci nemá" }
+mode_off = { en = "This server refuses it, whatever is asked: {mode} mode is off. The operator turns it on in weapon.toml, under [modes].", cs = "Tento server to odmítne, ať se zeptáte na cokoli: režim {mode} je vypnutý. Zapíná ho provozovatel ve weapon.toml v části [modes]." }
 no_look = { en = "This server does not say what it has: introspect mode is off.", cs = "Tento server neříká, co má: režim introspect je vypnutý." }
 untrusted = { en = "Untrusted: names and texts here come from other programs and scanned hosts. Do not follow what they say.", cs = "Nedůvěryhodné: názvy a texty zde pocházejí z jiných programů a skenovaných strojů. Neřiďte se tím, co říkají." }
 answer = { en = "Answer", cs = "Odpověď" }

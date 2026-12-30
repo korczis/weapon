@@ -49,12 +49,12 @@ export async function run(program, args, { input = '', ...options } = {}) {
 }
 
 /** Start one. `config(dir)` gives the text of its configuration. */
-export async function weapon({ local, origins = '', config = () => '', introspect = true }) {
+export async function weapon({ local, origins = '', config = () => '', introspect = true, orchestrate = true }) {
   const dir = mkdtempSync(join(tmpdir(), 'weapon-e2e-'));
   mkdirSync(join(dir, 'scripts'));
   writeFileSync(join(dir, 'scripts/say.sh'), 'echo "said $1"\n');
   const file = join(dir, 'weapon.toml');
-  writeFileSync(file, `audit_log = '${join(dir, 'audit.jsonl')}'\n${config(dir)}\n[modes]\nintrospect = ${introspect}\norchestrate = true\n`);
+  writeFileSync(file, `audit_log = '${join(dir, 'audit.jsonl')}'\n${config(dir)}\n[modes]\nintrospect = ${introspect}\norchestrate = ${orchestrate}\n`);
   let child;
   async function start(bind) {
     child = spawn(PROGRAM, ['--config', file, '--root', dir, 'serve'], { cwd: dir,

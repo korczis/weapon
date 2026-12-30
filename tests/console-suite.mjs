@@ -84,9 +84,9 @@ const found = (r, n) => until(async () => await rows(r) === n, `${n} records`);
 const ended = (r, text) => until(async () => (await r.it('end').textContent()).includes(text), `the end says ${text}`);
 
 /** A scanner and a weapon that may start and stop its jobs, and has a second one that is not there. */
-async function whole(allow = Object.values(TOOLS)) {
+async function whole(allow = Object.values(TOOLS), modes = {}) {
   const scan = await scanner();
-  const server = await weapon({ local: LOCAL, config: (dir) => {
+  const server = await weapon({ local: LOCAL, ...modes, config: (dir) => {
     writeFileSync(join(dir, 'engagement.toml'), grant(VALID));
     return `engagement = '${join(dir, 'engagement.toml')}'\n${library(dir, GROUPS)}${joined('masscan', scan.url, allow)}\n${joined('away', 'http://127.0.0.1:9/mcp', [])}`;
   } });
@@ -387,6 +387,41 @@ async function closed(r, l) {
     const w = await r.go(lone);
     await said('engagement', 'none', w.engagements.none);
   } finally { lone.end(); }
+}
+
+/** What a mode that is off refuses is not offered, and all the rest works. */
+async function modes(r, l) {
+  const { page, it, act } = r;
+  const asked = [];
+  page.on('request', (one) => { if (one.method() === 'POST') asked.push(new URL(one.url()).pathname.slice(1)); });
+  const blind = await whole(undefined, { introspect: false });
+  try {
+    // Without a look at anything a plan is still whole: what is left out comes with it.
+    const w = await r.go(blind.server, '&view=operations');
+    const entry = (name) => it('entry', name);
+    for (const name of ['tools', 'events', 'compare', 'engagement']) {
+      await entry(name).locator('summary').first().click();
+      assert.equal(await entry(name).locator('[data-shut]').textContent(), w.mode_off.replace('{mode}', 'introspect'));
+      assert.equal(await entry(name).locator('form').count(), 0);
+    }
+    await entry('scan').locator('summary').first().click();
+    await entry('scan').locator('[data-field=remote]').fill('masscan');
+    await entry('scan').locator('[data-field=targets]').fill('192.0.2.0/28');
+    await entry('scan').locator('[data-field=ports]').fill('80');
+    await entry('scan').locator('[data-field=rate]').fill('100');
+    await entry('scan').locator('[data-field=seconds]').fill('60');
+    await entry('scan').locator('[data-field=exclude]').fill('192.0.2.99');
+    await entry('scan').locator('[data-act=plan]').click();
+    await act('start').waitFor();
+    for (const [name, text] of [['remote', 'masscan'], ['seconds', '60'], ['exclude', '192.0.2.250, 192.0.2.99']]) assert.equal(await entry('scan').locator(`[data-fact=${name}]`).textContent(), text);
+    assert.deepEqual(asked, ['scan'], 'nothing is asked that would be refused');
+  } finally { blind.end(); }
+  const still = await whole(undefined, { orchestrate: false });
+  try {
+    const w = await r.go(still.server);
+    assert.equal(await it('new').locator('[data-shut]').textContent(), w.mode_off.replace('{mode}', 'orchestrate'));
+    assert.equal(await act('plan').count(), 0);
+  } finally { still.end(); }
 }
 
 /** An answer that comes when `release` is called, the server's or this one; `asked` waits until it is asked for. */
@@ -1250,10 +1285,10 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, switched, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
-    const place = [closed, laboratory, switched].includes(part) ? null : await whole();
+    const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();
     // Chrome has its WebMCP behind this flag, the pinned browser of CI (153) as well.
     const own = part === agents || part === laboratory ? await launch(browser.browserType(), ['--enable-blink-features=WebMCP']) : browser;
     const r = await reader(own, l, part === phone ? PHONE : {}, env);
