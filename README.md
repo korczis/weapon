@@ -30,9 +30,10 @@ For your **own** systems, or ones you are contracted to test.
   recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation, every exec and every refused request is written to an append-only audit log;
-  a read that succeeds is not, and a flood of callers without a token is only counted after 60 a
-  minute. The exec gate is proven in Lean4.
+  Every invocation, every exec and every refusal of a known operation is written to an append-only
+  audit log. A read that succeeds is not, nor is a request that weapon cannot read or that names an
+  operation or a server it does not know. An unknown capability is logged like any other invocation, and a
+  flood of callers without a token is only counted after 60 a minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
   token, and a program that runs as you can read the file it is in.
@@ -96,6 +97,8 @@ weapon --root . discover              # list capabilities as JSON
 weapon --root . serve                 # HTTP + Swagger UI at /swagger
 weapon --root . mcp                   # MCP over stdio
 ```
+
+weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.
 
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, federation and the audit
 log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
@@ -279,7 +282,8 @@ they are listed and not run.
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench` and `just neighbours`, which CI runs as well.
+`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
+runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 
