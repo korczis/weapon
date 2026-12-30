@@ -36,11 +36,11 @@ pub fn page(
     let next = number(&at.cursor).ok_or_else(|| format!("{remote} answered no cursor"))?;
     // Read on without them, a scan that lost records would look like one that found less.
     let lacks = |what: &str| format!("{remote} answered no `{what}` for {job}");
-    let missed = number(&at.missed).ok_or_else(|| lacks("missed"))?;
+    let missed = number(&at.missed).ok_or_else(|| lacks(&at.missed))?;
     let told = answer.pointer(&at.events).and_then(Value::as_array);
-    let told = told.ok_or_else(|| lacks("events"))?;
+    let told = told.ok_or_else(|| lacks(&at.events))?;
     let finished = answer.pointer(&at.finished).and_then(Value::as_bool);
-    let finished = finished.ok_or_else(|| lacks("finished"))?;
+    let finished = finished.ok_or_else(|| lacks(&at.finished))?;
     let mut events = Vec::new();
     if missed > 0 {
         let data = json!({ "job": job, "count": missed });
@@ -141,31 +141,56 @@ pub struct Listed {
     pub open: bool,
 }
 
-/// Hand every job to `each`, in the order of the scanner and as it told it, and say whether there
-/// are more than the pages that are read.
+const TOO_MANY: &str = " lists too many jobs";
+
+/// Give the list page by page to `each`, until it says that it has seen enough.
+fn search(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    each: &mut dyn FnMut(&[Value]) -> Result<bool, String>,
+) -> Result<(), String> {
+    let mut args = json!({ &list.limit: list.page });
+    for _ in 0..MAX_PAGES {
+        let answer = caller.read(remote, &list.tool, &args)?;
+        let jobs = answer.pointer(&list.jobs).and_then(Value::as_array);
+        if each(jobs.ok_or_else(|| format!("{remote} listed no jobs"))?)? {
+            return Ok(());
+        }
+        match answer.pointer(&list.next).and_then(Value::as_str) {
+            Some(next) => args[&list.after] = next.into(),
+            None => return Ok(()),
+        }
+    }
+    Err(format!("{remote}{TOO_MANY}"))
+}
+
+fn listed(remote: &str, list: &JobList, job: &Value) -> Result<Listed, String> {
+    let text = |place: &str| job.pointer(place)?.as_str().map(String::from);
+    let id = text(&list.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
+    let state = text(&list.state);
+    let open = state.as_ref().is_some_and(|s| list.open.contains(s));
+    Ok(Listed { id, state, open })
+}
+
+/// Hand every job to `each` as the scanner told it, in its order, and say whether there are more
+/// than were read. The last page that may be read only answers that.
 pub fn list(
     caller: &mut dyn Caller,
     remote: &str,
-    at: &JobList,
+    list: &JobList,
     each: &mut dyn FnMut(Listed, &Value),
 ) -> Result<bool, String> {
-    let mut args = json!({ &at.limit: at.page });
-    for _ in 0..MAX_PAGES {
-        let answer = caller.read(remote, &at.tool, &args)?;
-        let jobs = answer.pointer(&at.jobs).and_then(Value::as_array);
-        for job in jobs.ok_or_else(|| format!("{remote} listed no jobs"))? {
-            let text = |place: &str| job.pointer(place)?.as_str().map(String::from);
-            let id = text(&at.id).ok_or_else(|| format!("{remote} listed a job without id"))?;
-            let state = text(&at.state);
-            let open = state.as_ref().is_some_and(|s| at.open.contains(s));
-            each(Listed { id, state, open }, job);
+    let (mut left, mut more) = (MAX_PAGES, false);
+    search(caller, remote, list, &mut |jobs| {
+        left -= 1;
+        more = left == 0 && !jobs.is_empty();
+        for job in jobs.iter().filter(|_| left > 0) {
+            each(listed(remote, list, job)?, job);
         }
-        match answer.pointer(&at.next).and_then(Value::as_str) {
-            Some(next) => args[&at.after] = next.into(),
-            None => return Ok(false),
-        }
-    }
-    Ok(true)
+        Ok(left == 0)
+    })?;
+    Ok(more)
 }
 
 /// What the watch remembers of a job, for as long as the scanner lists it.
@@ -261,14 +286,19 @@ impl Watch {
 
     /// Every job of the scanner, and whether it is open.
     fn listed(&self, caller: &mut dyn Caller) -> Result<BTreeMap<String, bool>, String> {
+        let (list, remote) = (&self.list, &self.remote);
         let mut all = BTreeMap::new();
-        let mut each = |job: Listed, _: &Value| {
-            all.insert(job.id, job.open);
-        };
-        if list(caller, &self.remote, &self.list, &mut each)? {
-            let remote = &self.remote;
-            return Err(format!("{remote} lists too many jobs; name one with --job"));
-        }
+        search(caller, remote, list, &mut |jobs| {
+            for job in jobs {
+                let job = listed(remote, list, job)?;
+                all.insert(job.id, job.open);
+            }
+            Ok(false)
+        })
+        .map_err(|why| match why.ends_with(TOO_MANY) {
+            true => format!("{why}; name one with --job"),
+            false => why,
+        })?;
         Ok(all)
     }
 
@@ -419,7 +449,7 @@ mod tests {
             let mut answer = quiet(1).unwrap();
             answer.as_object_mut().unwrap().remove(part);
             let why = all(vec![answer]).0.unwrap_err();
-            assert!(why.contains(&format!("no `{part}` for j1")), "{why}");
+            assert!(why.contains(&format!("no `/{part}` for j1")), "{why}");
         }
     }
 
