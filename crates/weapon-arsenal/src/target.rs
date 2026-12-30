@@ -82,13 +82,6 @@ impl Target {
                 .split_once("://")
                 .is_some_and(|(s, _)| !s.contains(','))
         {
-            // An address behind it would be left out without a word.
-            let address = |part: &str| Ipv4Range::parse(part.trim()).is_ok();
-            if let Some(more) = text.split(',').skip(1).find(|part| address(part)) {
-                return Err(format!(
-                    "`{more}` stands behind a URL, and a URL is a target alone"
-                ));
-            }
             return Self::parse(text);
         }
         let mut all = Vec::new();
@@ -302,8 +295,6 @@ mod tests {
             .contains("is a name"));
         let why = list("192.0.2.1,http://192.0.2.4/x").unwrap_err();
         assert!(why.contains("is a URL"), "{why}");
-        let why = list("http://192.0.2.4/x, 192.0.2.7").unwrap_err();
-        assert!(why.contains("a target alone"), "{why}");
         assert!(list("192.0.2.1,").unwrap_err().contains("neither"));
         assert!(list("192.0.2.1,-oN").unwrap_err().contains("neither"));
         let many = vec!["192.0.2.1"; MOST];

@@ -135,8 +135,15 @@ pub fn clear(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> Result<Cleared, String> {
     let (tool, target) = (get(&asked.tool)?, Target::parts(&asked.target)?);
-    let (mut plan, permit) = judge(cfg, tool, target, asked.limits.as_ref(), now)
-        .map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
+    // Only its host would be asked, and what stands behind it left out without a word.
+    let judged = match tool.mode {
+        Mode::Active if asked.target.contains("://") => {
+            Err(format!("`{}` takes IPv4 addresses, not a URL", tool.id))
+        }
+        _ => judge(cfg, tool, target, asked.limits.as_ref(), now),
+    };
+    let (mut plan, permit) =
+        judged.map_err(|why| audit.refuse("arsenal", caller, json!(asked), why))?;
     let env = passed(vars);
     plan.program = find(tool.program, &env)?;
     Ok(Cleared {
@@ -290,6 +297,14 @@ mod tests {
             (
                 scan(|a, _| a.target = "192.0.2.9,192.0.2.1".into()),
                 "every address of 192.0.2.1 is excluded",
+            ),
+            (
+                scan(|a, _| a.target = "http://192.0.2.4/,http://192.0.2.7/".into()),
+                "not a URL",
+            ),
+            (
+                scan(|a, _| a.target = "http://192.0.2.4/x 192.0.2.7:80".into()),
+                "not a URL",
             ),
             // Not hidden in its neighbour.
             (
