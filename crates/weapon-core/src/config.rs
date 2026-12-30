@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::remote::Effect;
+use crate::secret::Secret;
 use crate::transport::Locals;
 
 /// Which exposure modes the server offers.
@@ -379,12 +380,12 @@ pub struct Config {
     /// Maximum directory depth for discovery.
     pub max_depth: usize,
     /// Token required to use exec mode over HTTP (empty means exec stays off).
-    #[serde(default)]
-    pub exec_token: String,
+    #[serde(default, skip_serializing)]
+    pub exec_token: Secret,
     /// What a caller of the HTTP server shows for anything but a read. Empty: `weapon serve`
     /// makes a new one at each start and writes it beside the audit log.
-    #[serde(default)]
-    pub local_token: String,
+    #[serde(default, skip_serializing)]
+    pub local_token: Secret,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -410,8 +411,8 @@ impl Default for Config {
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
             max_depth: 4,
-            exec_token: String::new(),
-            local_token: String::new(),
+            exec_token: Secret::default(),
+            local_token: Secret::default(),
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -555,13 +556,13 @@ impl Config {
             self.modes.exec = true;
         }
         if let Ok(v) = std::env::var("WEAPON_EXEC_TOKEN") {
-            self.exec_token = v;
+            self.exec_token = v.into();
         }
         if env_flag("WEAPON_ELEVATED") {
             self.modes.elevated = true;
         }
         if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
-            self.local_token = v;
+            self.local_token = v.into();
         }
         if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
             self.live_origins = v.split_whitespace().map(String::from).collect();
@@ -643,7 +644,7 @@ impl Config {
 
     /// True when exec mode is both enabled and protected by a non-empty token.
     pub fn exec_allowed(&self) -> bool {
-        self.modes.exec && !self.exec_token.is_empty()
+        self.modes.exec && self.exec_token.is_set()
     }
 }
 
@@ -849,9 +850,9 @@ mod tests {
         assert_eq!(cfg.bind, "0.0.0.0:9");
         assert_eq!(cfg.modules_dir, PathBuf::from("mods"));
         assert!(cfg.modes.exec);
-        assert_eq!(cfg.exec_token, "tok");
+        assert_eq!(cfg.exec_token.reveal(), "tok");
         assert!(cfg.modes.elevated);
-        assert_eq!(cfg.local_token, "door");
+        assert_eq!(cfg.local_token.reveal(), "door");
         assert_eq!(cfg.max_depth, 7);
         assert!(cfg.exec_allowed());
         for k in [

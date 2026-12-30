@@ -16,6 +16,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
+use weapon_core::secret::Shown;
 
 use crate::app::AppState;
 use crate::token;
@@ -57,7 +58,7 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
         return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
     let reads = [Method::GET, Method::HEAD].contains(asked.method());
-    if !reads && !token::same(bearer(asked.headers()), &state.cfg.local_token) {
+    if !reads && state.cfg.knows(&bearer(asked.headers())).is_none() {
         state.turn_away(&name, caller(asked.headers()), token::NEEDED);
         let how = [(header::WWW_AUTHENTICATE, "Bearer")];
         let answer = Json(json!({ "error": token::NEEDED }));
@@ -108,10 +109,10 @@ pub(crate) fn caller(headers: &HeaderMap) -> &'static str {
 }
 
 /// The token a request shows, or nothing.
-fn bearer(headers: &HeaderMap) -> &str {
+fn bearer(headers: &HeaderMap) -> Shown {
     let shown = headers.get(header::AUTHORIZATION);
     let shown = shown.and_then(|v| v.to_str().ok()).unwrap_or_default();
-    shown.strip_prefix("Bearer ").unwrap_or_default()
+    shown.strip_prefix("Bearer ").unwrap_or_default().into()
 }
 
 #[cfg(test)]

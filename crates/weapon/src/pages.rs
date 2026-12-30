@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn every_example_runs() {
-        use weapon_core::{audit::Audit, rhai_engine::run_script, Config, Registry};
+        use weapon_core::{audit::Audit, rhai_engine, Config, Registry};
         let data: Value = serde_json::from_str(DATA).unwrap();
         let examples = data["examples"].as_array().unwrap();
         assert!(examples.len() >= 4);
@@ -299,7 +299,13 @@ mod tests {
         for example in examples {
             let audit = Audit::new(root.join("audit.jsonl"));
             let script = example["script"].as_str().unwrap();
-            let said = run_script(&cfg, reg.clone(), audit, script, "test", Default::default());
+            let said = rhai_engine::run_script(
+                &cfg,
+                reg.clone(),
+                audit,
+                script,
+                rhai_engine::By::new("test"),
+            );
             assert!(said.is_ok(), "{}: {said:?}", example["name"]);
         }
         std::fs::remove_dir_all(root).unwrap();
