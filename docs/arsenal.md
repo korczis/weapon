@@ -16,6 +16,7 @@ an error, also with `--plan`.
 
 ## The programs
 
+<!-- derived:arsenal -->
 | Tool | Mode | What it tells | Command |
 | --- | --- | --- | --- |
 | `whois` | passive | Who registered a domain or an address, from the registry | `whois TARGET` |
@@ -24,9 +25,10 @@ an error, also with `--plan`.
 | `gau` | passive | Addresses of pages that web archives know | `gau NAME` |
 | `dnstwist` | passive | Registered domains that look like a name | `dnstwist --registered --format csv NAME` |
 | `nmap` | active | Open TCP ports, by connecting to them | `nmap -sT -n -Pn -p PORTS --max-rate RATE -oX - NETWORKS` |
+<!-- /derived -->
 
 The table is derived from `TOOLS` in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), and a test refuses this page when it differs.
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs), `just docs` writes it, and a test refuses a stale one.
 
 - **Passive** programs ask registries, web archives or a name server, and those learn what was
   asked. The target may be asked too, in two cases: a name server on this machine that resolves by itself

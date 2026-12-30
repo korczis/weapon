@@ -60,6 +60,10 @@ gates:
     job: site
     runs: node scripts/gates/rules.mjs
     summary: every project rule names gates and tests that hold it, they are there and run, and every gate has its rule
+  - id: generated
+    job: site
+    runs: node scripts/gates/generated.mjs
+    summary: everything a program writes stands in one list with its source, its command and a check that a gate runs
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs
@@ -89,6 +93,10 @@ gates:
     stage: [pre-commit]
     runs: git diff --cached --check
     summary: no stray whitespace and no conflict marker is committed
+  - id: renewed
+    stage: [pre-commit]
+    runs: node scripts/gates/generated.mjs --staged
+    summary: what is made of a staged file is written again and staged, by path
   - id: documents
     stage: [pre-commit, pre-push]
     runs: bash scripts/docs.sh --check

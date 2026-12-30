@@ -15,6 +15,7 @@ import * as existence from '../scripts/gates/existence.mjs';
 import * as production from '../scripts/gates/production.mjs';
 import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
+import * as generated from '../scripts/gates/generated.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -56,7 +57,7 @@ test('no gate and no baseline stands outside these tests', () => {
   const own = readFileSync(import.meta.filename, 'utf8');
   const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
   for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
-  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST].sort());
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), [...Object.keys(baseline.SEEDS), existence.LIST, generated.LIST].sort());
   // The floor of the Rust coverage has no switch either.
   const floor = readFileSync(join(ROOT, 'scripts/coverage.sh'), 'utf8');
   assert.match(floor, /--fail-under-lines 100 /);
@@ -620,6 +621,76 @@ test('rules: a rule names what holds it, and a gate its rule', async () => {
   rmSync(join(root, '.ai/repo/rules/project/other.md'));
   write(root, { [file]: RULE(good).replace('title: X', 'title: Y') });
   assert.match((await judged([])).said, /README\.md is stale: node scripts\/gates\/rules\.mjs --write/);
+});
+
+test('generated: the list names everything a program writes, writes it again and asks its checks', async () => {
+  const judged = await heard(() => generated.main([], ROOT));
+  assert.equal(judged.code, 0, judged.said);
+  assert.ok(generated.shape('a/**')('a/b/c.rs') && generated.shape('**Cargo.toml')('x/Cargo.toml') && !generated.shape('a/*.md')('a/b/c.md'));
+
+  const entry = { files: ['a.md#list', 'b.json'], from: ['src/*.txt'], write: 'bash make.sh --write', check: 'bash make.sh --check', gate: 'made', hook: true };
+  const far = { files: ['far.json'], from: ['src/*.txt'], measured: 'by hand', check: 'bash make.sh --far', gate: 'made', needs: 'a radio' };
+  const make = '#!/usr/bin/env bash\nif [ "$1" == "--write" ]; then { echo "<!-- list -->"; cat src/one.txt; echo "<!-- /list -->"; } > a.md; cp src/one.txt b.json; exit; fi\n[ "$1" == "--check" ] && cmp -s src/one.txt b.json\n';
+  const files = {
+    'scripts/gates/generated.json': JSON.stringify({ entries: [entry, far] }),
+    '.ai/repo/ci/gates.yaml': 'gates:\n  - id: made\n    runs: bash make.sh --check\n    summary: s\n  - id: far\n    runs: bash make.sh --far\n    summary: s\n',
+    'make.sh': make, 'src/one.txt': 'one\n', 'a.md': '<!-- list -->\none\n<!-- /list -->\n', 'b.json': 'one\n', 'far.json': '{}',
+  };
+  const list = (...entries) => JSON.stringify({ entries });
+  const cases = [
+    [{}, null],
+    [{ 'scripts/gates/generated.json': list(entry, { ...far, measured: '' }) }, /far\.json: needs one of write and measured/],
+    [{ 'scripts/gates/generated.json': list({ files: ['a.md#list', 'b.json'], write: 'x', check: 'y', gate: 'z' }) }, /a\.md#list: needs from/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, files: ['a.md#list', 'a.md#other', 'b.json', 'gone.json'] }, far) }, /a\.md#other is not there[\s\S]*gone\.json is not there/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, from: ['lib/*'] }, far) }, /its source lib\/\* is not there/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, write: 'bash other.sh' }, far) }, /other\.sh is not there/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, gate: 'far' }, far) }, /the gate far does not run `bash make\.sh --check`/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, gate: 'gone' }, far) }, /the gate gone does not run/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, check: 'cargo check' }, far) }, /the gate made does not run `cargo check`/],
+    [{ 'new.md': '<!-- table -->\n1\n<!-- /table -->\n' }, /new\.md#table is generated, and no entry names it/],
+    [{ 'scripts/gates/generated.json': list({ ...entry, files: ['**.md#li*', 'b.json'] }, far), 'new.md': '<!-- list -->\n1\n<!-- /list -->\n' }, null],
+    [{ 'new.json': '{ "about": "Written by make.sh --write" }' }, /new\.json is generated, and no entry names it/],
+    [{ 'new.mjs': "if (process.argv.includes('--write')) go();" }, /new\.mjs writes or checks something, and no entry names it/],
+  ];
+  const at = (change) => {
+    const root = folder({ ...files, ...change });
+    git(root, 'init', '-q', '-b', 'main');
+    commit(root, 'one');
+    return root;
+  };
+  for (const [change, why] of cases) {
+    const { code, said } = await heard(() => generated.main([], at(change)));
+    assert.equal(code, why ? 1 : 0, `${why}: ${said}`);
+    if (why) assert.match(said, why);
+  }
+
+  const root = at({});
+  const asked = async (...options) => heard(() => generated.main(options, root));
+  assert.equal((await asked('--check')).code, 0);
+  write(root, { 'b.json': 'by hand\n' });
+  const refused = await asked('--check');
+  assert.equal(refused.code, 1);
+  assert.match(refused.said, /bash make\.sh --check refuses/);
+  assert.match(refused.said, /not done, far\.json needs a radio/);
+  assert.equal((await asked('--write')).code, 0);
+  assert.equal(readFileSync(join(root, 'b.json'), 'utf8'), 'one\n');
+  assert.match((await asked('--check', '--all')).said, /bash make\.sh --far refuses/);
+
+  // The hook: nothing due, a source staged, a file its author has not staged whole, a writer that fails.
+  assert.equal((await asked('--staged')).code, 0);
+  write(root, { 'src/one.txt': 'two\n' });
+  git(root, 'add', 'src/one.txt');
+  assert.match((await asked('--staged')).said, /b\.json written again and staged/);
+  assert.equal(git(root, 'show', ':b.json'), 'two');
+  write(root, { 'src/one.txt': 'three\n' });
+  git(root, 'add', 'src/one.txt');
+  write(root, { 'b.json': 'mine\n' });
+  const mixed = await asked('--staged');
+  assert.equal(mixed.code, 1);
+  assert.match(mixed.said, /b\.json is generated and holds changes that are not staged/);
+  assert.equal(git(root, 'show', ':b.json'), 'two');
+  write(root, { 'make.sh': 'exit 3\n' });
+  assert.match((await asked('--staged')).said, /bash make\.sh --write failed/);
 });
 
 test('ci model: this repository agrees with itself', async () => {

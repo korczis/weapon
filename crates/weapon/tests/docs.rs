@@ -515,6 +515,7 @@ fn derived(name: &str) -> String {
             let rows: Vec<String> = FUNCTIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
+        "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         other => panic!("nothing derives `{other}`"),
     }
 }

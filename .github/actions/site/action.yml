@@ -23,6 +23,7 @@ runs:
         node scripts/gates/ci-model.mjs
         node scripts/gates/proofs.mjs
         node scripts/gates/rules.mjs
+        node scripts/gates/generated.mjs
         node scripts/gates/existence.mjs
     - name: Test both languages in a real browser
       shell: bash
