@@ -1,4 +1,4 @@
-sources = ["lean/Weapon/Basic.lean", "lean/Weapon/Guard.lean", "lean/Weapon/Egress.lean", "lean/Weapon/Correlation.lean", "scripts/coverage.sh", "crates/weapon-core/benches/discovery.rs", ".github/workflows/ci.yml"]
+sources = ["lean/Weapon/Basic.lean", "lean/Weapon/Guard.lean", "lean/Weapon/Egress.lean", "lean/Weapon/Correlation.lean", "lean/Weapon/Findings.lean", "scripts/coverage.sh", "crates/weapon-core/benches/discovery.rs", ".github/workflows/ci.yml"]
 title = { en = "Proven and measured: what each method shows", cs = "Dokázáno a změřeno: co která metoda ukazuje" }
 about = { en = "Proofs, tests, coverage and benchmarks answer different questions. What each says about weapon, what it cannot say, and where a proof still left a hole.", cs = "Důkazy, testy, pokrytí a benchmarky odpovídají na různé otázky. Co která metoda o weapon říká, co říct nemůže a kde i po důkazu zůstala díra." }
 [abstract]
@@ -14,12 +14,12 @@ title = { en = "Proof: all inputs, one model", cs = "Důkaz: všechny vstupy, je
 formula = "∀ c, execAllowed c = true ↔ c.modes.exec = true ∧ c.execToken.isEmpty = false"
 [sections.text]
 en = '''
-A theorem in Lean 4 [@lean4] holds for every input, including those nobody thought of, and a small kernel checks the proof. weapon proves statements about the [exec gate](topic:exec-gate), about the [guard of reactions](topic:bounded-automation), about the [scope gate](topic:scoped-recon) and about the confidence of a link between radio and network observations.
+A theorem in Lean 4 [@lean4] holds for every input, including those nobody thought of, and a small kernel checks the proof. weapon proves statements about the [exec gate](topic:exec-gate), about the [guard of reactions](topic:bounded-automation), about the [scope gate](topic:scoped-recon), about the [difference of two scans](topic:mcp-federation) and the reading of their records, and about the confidence of a link between radio and network observations.
 
 The theorems speak of a **model** written in Lean, not of the Rust program. That the two agree is an assumption kept up by reading and by tests of the same facts. If the code changes and the model does not, the proof stays green and stops meaning what it did.
 '''
 cs = '''
-Věta v Leanu 4 [@lean4] platí pro každý vstup včetně těch, na které nikdo nepomyslel, a důkaz kontroluje malé jádro. weapon dokazuje tvrzení o [bráně exec](topic:exec-gate), o [pojistce reakcí](topic:bounded-automation), o [bráně rozsahu](topic:scoped-recon) a o míře jistoty, s jakou lze spojit pozorování z rádia a ze sítě.
+Věta v Leanu 4 [@lean4] platí pro každý vstup včetně těch, na které nikdo nepomyslel, a důkaz kontroluje malé jádro. weapon dokazuje tvrzení o [bráně exec](topic:exec-gate), o [pojistce reakcí](topic:bounded-automation), o [bráně rozsahu](topic:scoped-recon), o [rozdílu dvou skenů](topic:mcp-federation) a čtení jejich záznamů a o míře jistoty, s jakou lze spojit pozorování z rádia a ze sítě.
 
 Věty mluví o **modelu** napsaném v Leanu, ne o programu v Rustu. Že se oba shodují, je předpoklad, který udržuje čtení kódu a testy týchž skutečností. Když se změní kód a model ne, důkaz zůstane zelený a přestane znamenat, co znamenal.
 '''
@@ -42,12 +42,12 @@ id = "benchmarks"
 title = { en = "Benchmarks: a duration with its spread", cs = "Benchmarky: doba i s rozptylem" }
 [sections.text]
 en = '''
-Five operations are measured: making an identifier, [discovering](topic:read-only-discovery) a generated tree of fifty crates, filtering the registry, and for the [live editor](topic:rhai-editor) parsing a script of 200 lines and running one that prints a thousand. Criterion repeats each many times and reports an interval instead of a single number [@criterion].
+Nine operations are measured: making an identifier, [discovering](topic:read-only-discovery) a generated tree of fifty crates, filtering the registry, judging a scan by its [engagement](topic:scoped-recon), comparing two scans of ten thousand open ports, reading a scan of ten thousand records, preparing three hundred hosts for grouping, and for the [live editor](topic:rhai-editor) parsing a script of 200 lines and running one that prints a thousand. Criterion repeats each many times and reports an interval instead of a single number [@criterion].
 
 The page gives no figures, because a duration without its machine means little. Run `just bench` twice, once before a change and once after it, on the same quiet machine: the comparison is what the method is for. In CI the benchmarks run briefly, which shows that they work and is too short to judge speed.
 '''
 cs = '''
-Měří se pět operací: vytvoření identifikátoru, [zjišťování](topic:read-only-discovery) nad vygenerovaným stromem s padesáti balíčky, filtrování registru a pro [editor](topic:rhai-editor) čtení skriptu o 200 řádcích a běh skriptu, který jich tisíc vypíše. Criterion každou mnohokrát zopakuje a místo jednoho čísla vydá interval [@criterion].
+Měří se devět operací: vytvoření identifikátoru, [zjišťování](topic:read-only-discovery) nad vygenerovaným stromem s padesáti balíčky, filtrování registru, posouzení skenu podle [zakázky](topic:scoped-recon), porovnání dvou skenů po deseti tisících otevřených portů, načtení skenu o deseti tisících záznamech, příprava tří set hostitelů k seskupení a pro [editor](topic:rhai-editor) čtení skriptu o 200 řádcích a běh skriptu, který jich tisíc vypíše. Criterion každou mnohokrát zopakuje a místo jednoho čísla vydá interval [@criterion].
 
 Stránka čísla neuvádí, protože doba bez údaje o stroji mnoho neznamená. Spusťte `just bench` dvakrát, před změnou a po ní, na stejném nezatíženém stroji: metoda je určená právě k porovnání. V CI běží benchmarky jen krátce, což ukáže, že fungují, ale na posouzení rychlosti to nestačí.
 '''

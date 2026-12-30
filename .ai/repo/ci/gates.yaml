@@ -1,7 +1,7 @@
 # What CI and the hooks of this repository run, for Majordomus to plan and to ask at finish.
 # scripts/gates/ci-model.mjs refuses a gate here that no job or hook runs, and a check there that
-# no gate here names. A job is one of .github/workflows/ci.yml, or `verify` of pages.yml. The
-# deploy builds and judges the site with the same action as the job `site`.
+# no gate here names. The jobs are those of .github/workflows/ci.yml: the
+# tests, then `site`, then on main `deploy` and `verify`.
 version: 1
 gates:
   - id: lockfiles
@@ -60,6 +60,12 @@ gates:
     job: site
     runs: node scripts/gates/site-audit.mjs
     summary: the owner's site audit passes on the build, but for a baseline that only shrinks
+  - id: newer-than-live
+    job: deploy
+    on-demand: true
+    network: true
+    runs: node scripts/gates/served.mjs may-publish
+    summary: the commit descends from the one production serves, so an old run cannot replace a newer site
   - id: production
     job: verify
     on-demand: true

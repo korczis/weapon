@@ -181,6 +181,7 @@ impl Reactor {
         engine.set_max_string_size(1024 * 1024);
         engine.set_max_array_size(100_000);
         engine.set_max_map_size(100_000);
+        crate::rhai_engine::write_real_json(&mut engine);
         let state = shared.clone();
         engine.on_progress(move |_| {
             (Instant::now() > state.borrow().until).then(|| "the deadline passed".into())
@@ -354,7 +355,7 @@ mod tests {
         fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
             match tool {
                 "plan" | "masscan_scan_plan" => Ok(Danger::Low),
-                "scan" | "masscan_scan_start" => Ok(Danger::Medium),
+                "scan" => Ok(Danger::Medium),
                 other => Err(format!("no `{other}`")),
             }
         }
@@ -381,7 +382,7 @@ mod tests {
         Event::new(
             "masscan",
             "record",
-            json!({ "ip": "192.0.2.1", "port": port }),
+            json!({ "ip": "192.0.2.1", "port": port, "status": "open" }),
         )
     }
 
@@ -395,6 +396,18 @@ mod tests {
             tool("m", "scan", #{ probes: event.data.probes });
         });
     "#;
+
+    /// A banner holds control characters, and Rhai's own `to_json` writes them as no JSON.
+    #[test]
+    fn a_handler_writes_real_json() {
+        let script = r#"on("masscan.record", |e| tool("m", "plan", #{ text: e.data.to_json() }));"#;
+        let (reactor, _) = load(script, false, Limits::default());
+        let mut event = open(80);
+        event.data["banner"] = json!("\0 \u{1b}[0m");
+        let firings = reactor.unwrap().dispatch(event.clone(), 0);
+        let text = firings[0].calls[0].args["text"].as_str().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(text).unwrap(), event.data);
+    }
 
     #[test]
     fn an_event_leads_to_calls_and_further_events() {
@@ -434,8 +447,10 @@ mod tests {
         let firings = reactor.unwrap().dispatch(open(80), 0);
         assert_eq!(firings.len(), 2);
         assert!(firings.iter().all(|f| f.error.is_none()));
-        assert_eq!(firings[0].calls[1].tool, "masscan_scan_start");
-        assert!(!firings[0].calls[1].made);
+        // It asks for a plan and starts nothing. neighbours.rs runs it against the real masscan.
+        let made: Vec<_> = firings.iter().flat_map(|f| &f.calls).collect();
+        assert_eq!(made.len(), 1);
+        assert!(made[0].made && made[0].tool == "masscan_scan_plan");
         assert_eq!(fake.borrow().0.len(), 1);
     }
 

@@ -1,20 +1,22 @@
-// An open port is asked for its banner, once per address and port, at most five a minute.
+// An open port is worth a closer look: once per address and port, at most five a minute.
 //
-// `masscan_scan_start` can send packets, so weapon refuses it in a handler, also with `--live`.
-// The firing then names the way that is open, `weapon scan`, and the last line does not run.
+// A handler starts no scan, also with `--live`. It asks the scanner whether the look would be
+// admitted, which sends nothing, and leaves the operator a line to act on with `weapon scan`.
 on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
     let found = event.data;
+    if found.status != "open" {
+        return;
+    }
     let scan = #{ range: [found.ip], ports: `${found.port}`, rate: 100 };
     let plan = tool("masscan", "masscan_scan_plan", scan);
     if !plan.admitted {
-        log(`${found.ip} is outside the scope`);
+        log(`${found.ip} is outside the scope: ${plan.refusal}`);
         return;
     }
-    scan.banners = true;
-    tool("masscan", "masscan_scan_start", scan);
-    emit("followed", #{ ip: found.ip, port: found.port });
+    emit("worth-a-look", #{ ip: found.ip, port: found.port, probes: plan.probes });
 });
 
-on("local.followed", |event| {
-    log(`looked closer at ${event.data.ip}:${event.data.port}`);
+on("local.worth-a-look", |event| {
+    let look = event.data;
+    log(`${look.ip}:${look.port} is worth a closer look, ${look.probes} probes`);
 });

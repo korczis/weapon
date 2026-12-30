@@ -121,6 +121,30 @@ state = "/state"
 open = ["queued", "running"]
 page = 500
 
+[federation.scan.records]
+job_tool = "masscan_jobs_get"
+tool = "masscan_jobs_results"
+job = "job"
+offset = "offset"
+limit = "limit"
+state = "/state"
+done = "succeeded"
+created = "/created"
+count = "/records"
+records = "/records"
+next = "/next"
+total = "/total"
+ip = "/ip"
+port = "/port"
+proto = "/proto"
+status = "/status"
+service = "/service"
+banner = "/banner"
+open = ["open", "up"]
+closed = ["closed"]
+steady = ["X509"]
+page = 500
+
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.
 [[federation]]
@@ -151,3 +175,10 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # output = "ag_lab_output"
 # fuel = 200000000000           # the lab builds a large registry; the default 2e9 is too little
 # memory_mib = 512
+#
+# With it, `weapon compare` groups hosts that answered alike. The limits are the capability's own.
+# [groups]
+# library = "algoglyph"
+# capability = "algoglyph.connected-components"
+# most_vertices = 400
+# most_edges = 4000

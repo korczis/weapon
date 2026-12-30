@@ -24,8 +24,8 @@ It does not bind a script of yours that starts a scanner by itself.
 
 ## Made of
 
-- Commands: scan, events
-- Routes: /scan, /events
-- Tools: weapon_scan, weapon_events
+- Commands: scan, events, compare
+- Routes: /scan, /events, /compare
+- Tools: weapon_scan, weapon_events, weapon_compare
 - Functions: operate
 - Topic: scoped-recon

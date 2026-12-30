@@ -12,6 +12,7 @@ import * as baseline from '../scripts/gates/baseline.mjs';
 import * as ci from '../scripts/gates/ci-model.mjs';
 import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
+import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -102,7 +103,7 @@ test('done: only a commit that is merged, served and verified passes', () => {
   assert.match(asked({ [LIVE]: { status: 1 } }), /^10 FAIL not yet: production serves bbbbbbbb, which does not contain aaaaaaaa/);
   assert.match(asked({ jobs: { stdout: 'failure\n' } }), /^10 FAIL not yet: Verify production of bbbbbbbb is failure/);
   assert.match(asked({ runs: {} }), /^10 .* is missing/);
-  for (const [fact, why] of [['fetch', 'could not fetch'], ['rev-parse', 'no commit here'], ['curl', 'names no commit'], ['runs', 'the deploys'], ['jobs', 'jobs of run 7']]) {
+  for (const [fact, why] of [['fetch', 'could not fetch'], ['rev-parse', 'no commit here'], ['curl', 'names no commit'], ['runs', 'the runs'], ['jobs', 'jobs of run 7']]) {
     assert.match(asked({ [fact]: { status: 128 } }), new RegExp(`^12 could not tell: .*${why}`));
   }
   assert.match(asked({ curl: { stdout: '<html>' } }), /^12 /);
@@ -121,6 +122,39 @@ test('done: the program answers with the exit code finish reads', async () => {
   git(root, 'init', '-q', '-b', 'main');
   const run = spawnSync(process.execPath, ['scripts/gates/done.mjs'], { cwd: root, encoding: 'utf8' });
   assert.deepEqual([run.status, run.stdout], [12, 'could not tell: git could not fetch origin/main\n']);
+});
+
+const OLD = 'c'.repeat(40);
+/** Production serves `there`, GitHub's active deployment is `active`; `status` is what git says of two commits. */
+const world = ({ there = LIVE, active = LIVE, status = 0, gh = 0 }) => ([program, verb]) => ({
+  git: { status: verb === 'fetch' ? 0 : status, stdout: '' }, gh: { status: gh, stdout: `${active}\n` },
+  curl: { status: 0, stdout: JSON.stringify({ commit: there }) } })[program];
+
+test('served: only a descendant of the live commit is published', async () => {
+  const asked = (facts, env = {}) => heard(() => served.main(['may-publish'], { GITHUB_SHA: HEAD, ...env }, world(facts)));
+  assert.deepEqual(await asked({}), { code: 0, said: `served: ${HEAD} may be published` });
+  const refused = async (facts, why) => { const { code, said } = await asked(facts); assert.equal(code, 1); assert.match(said, why); };
+  await refused({ status: 1 }, /does not descend from it.*replaces=b{40}/);
+  await refused({ status: 128 }, /unknown in this history/);
+  await refused({ there: '' }, /does not say which commit.*replaces=unknown/);
+  await refused({ gh: 1 }, /did not say which deployment is active/);
+  // The site can lag behind the deployment, so either one is enough to refuse.
+  const lagging = (argv) => (argv[0] === 'git' ? { status: argv[3] === LIVE ? 1 : 0, stdout: '' } : world({ there: OLD })(argv));
+  assert.match(served.older(lagging, HEAD), /^b{40} is live/);
+  // A person can name what is live, and nothing else.
+  assert.equal((await asked({ status: 1 }, { REPLACES: LIVE })).code, 0);
+  assert.equal((await asked({ status: 1 }, { REPLACES: OLD })).code, 1);
+});
+
+test('served: production is waited for until it contains the commit', async () => {
+  const wait = { seconds: 0.05, pause: 0.02 };
+  const asked = (facts) => heard(() => served.main(['holds'], { GITHUB_SHA: HEAD }, world(facts), wait));
+  assert.deepEqual(await asked({}), { code: 0, said: LIVE });
+  assert.deepEqual(await asked({ status: 1 }), { code: 1, said: `served: refused, production does not serve ${HEAD}` });
+  await assert.rejects(served.main(['else'], { GITHUB_SHA: HEAD }), /may-publish or holds/);
+  await assert.rejects(served.main(['holds'], {}), /names no commit/);
+  assert.equal(served.shell(['git', '--version']).status, 0);
+  assert.equal(served.shell(['no-such-program']).stdout, '');
 });
 
 const FAKE = `const fs = require('node:fs'); const a = process.argv.slice(2); const out = a[a.indexOf('--out') + 1];
@@ -271,7 +305,7 @@ test('ci model: this repository agrees with itself', async () => {
 });
 
 test('ci model: each way out is refused', async () => {
-  const [model, policy, action, pages, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/pages.yml', '.githooks/pre-push'];
+  const [model, policy, action, flow, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/ci.yml', '.githooks/pre-push'];
   const audited = '      run: node scripts/gates/site-audit.mjs\n';
   const cases = [
     [policy, '    - publication_current\n', '', /finish without publication_current/],
@@ -282,11 +316,10 @@ test('ci model: each way out is refused', async () => {
     [action, '        node scripts/gates/existence.mjs\n', '', /does not run `node scripts\/gates\/existence\.mjs` of the gate existence/],
     [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
     [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /no gate names `majordomus watch` of the hook pre-push/],
-    [action, audited, '      run: "true"\n', /the deploy does not wait for the audit of its build/],
-    [action, audited, `      continue-on-error: true\n${audited}`, /the audit in the job build may be skipped/],
-    [pages, '    needs: build\n', '', /the deploy does not wait for the audit/],
-    [pages, '    needs: deploy\n', '', /production is not audited after the deploy/],
-    [pages, '      - name: Audit production\n', '      - name: Audit production\n        if: false\n', /the audit in the job verify may be skipped/],
+    [action, audited, '      run: "true"\n', /the job site does not audit the build/],
+    [action, audited, `      continue-on-error: true\n${audited}`, /the audit in the job site may be skipped/],
+    [flow, '        run: node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/\n', '        run: "true"\n', /the job verify does not audit production/],
+    [flow, '      - name: Audit production\n', '      - name: Audit production\n        if: false\n', /the audit in the job verify may be skipped/],
   ];
   for (const [file, from, to, why] of cases) {
     const { code, said } = await changed(file, from, to);

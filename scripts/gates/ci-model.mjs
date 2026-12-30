@@ -2,8 +2,9 @@
 // it with the workflows, the hooks and the policy.
 //
 // Refused: a gate whose command its job or hook does not run; a check in a workflow or a hook that
-// no gate names; a policy that lets a task finish without the publication gate; a deploy that does
-// not wait for the audit of its build, or is not audited afterwards; an audit that may be skipped.
+// no gate names; a policy that lets a task finish without the publication gate; a site that is not
+// audited before the deploy or on production after it; an audit that may be skipped. The order of the
+// jobs is held by crates/weapon/tests/rules.rs.
 //
 //   node scripts/gates/ci-model.mjs     exit 0 they agree, 1 refused
 
@@ -68,7 +69,6 @@ export function judge({ model, workflows, hooks, policy }) {
   const known = (command, where) => all.some((g) => where(g) && g.runs.includes(command));
   for (const job of every) {
     const checks = commands(job.lines).filter((c) => CHECK.test(c) && !PREPARES.test(c));
-    // The deploy builds the site with the same action as the job of a pull request.
     for (const c of checks.filter((k) => !known(k, () => true))) refused.push(`no gate names \`${c}\` of the job ${job.id}`);
   }
   for (const [stage, lines] of Object.entries(hooks)) {
@@ -79,11 +79,10 @@ export function judge({ model, workflows, hooks, policy }) {
   if (!required.some((l) => l.trim() === '- publication_current')) refused.push('the policy lets a task finish without publication_current');
   if (!all.some((g) => g.finish && g.runs.includes('node scripts/gates/done.mjs'))) refused.push('no gate asks scripts/gates/done.mjs at finish');
 
-  const page = (id) => workflows.pages.find((j) => j.id === id)?.lines ?? [];
-  const needs = (id, other) => page(id).some((l) => l.trim() === `needs: ${other}`);
   const audits = (lines) => commands(lines).some((c) => c.startsWith(AUDIT));
-  if (!audits(page('build')) || !needs('deploy', 'build')) refused.push('the deploy does not wait for the audit of its build');
-  if (!audits(page('verify')) || !needs('verify', 'deploy')) refused.push('production is not audited after the deploy');
+  for (const [id, what] of [['site', 'the build'], ['verify', 'production']]) {
+    if (!every.some((j) => j.id === id && audits(j.lines))) refused.push(`the job ${id} does not audit ${what}`);
+  }
   for (const job of every.filter((j) => audits(j.lines))) {
     const steps = job.lines.join('\n').split(/\n\s*- (?=name:|uses:|run:)/);
     const loose = steps.filter((s) => s.includes(AUDIT) && /^\s*(if|continue-on-error):/m.test(s));

@@ -39,8 +39,8 @@ export function judge(run, commit) {
   if (holds === 1) return notYet(`production serves ${short(served)}, which does not contain ${short(sha)}`);
   if (holds !== 0) return unknown(`production serves ${short(served)}, which is unknown here`);
 
-  const runs = run(['gh', 'api', `${REPO}/workflows/pages.yml/runs?head_sha=${served}`, '--jq', '.workflow_runs[].id']);
-  if (runs.status !== 0) return unknown('GitHub did not list the deploys');
+  const runs = run(['gh', 'api', `${REPO}/runs?head_sha=${served}`, '--jq', '.workflow_runs[].id']);
+  if (runs.status !== 0) return unknown('GitHub did not list the runs');
   const results = [];
   for (const id of lines(runs)) {
     const jobs = run(['gh', 'api', `${REPO}/runs/${id}/jobs`, '--jq', `.jobs[] | select(.name == "${JOB}") | .conclusion // .status`]);

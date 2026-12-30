@@ -35,6 +35,16 @@ in:
   - AGENTS.md
   - Makefile
   - justfile
+  - PAPER.md
+  - TALK.md
+  - crates/**
+  - federation/**
+  - lean/**
+  - scripts/**
+  - site/i18n/**
+  - .github/workflows/**
+  - weapon.example.toml
+  - engagement.example.toml
   # stack: rust (Cargo.toml)
   - Cargo.toml
   - Cargo.lock

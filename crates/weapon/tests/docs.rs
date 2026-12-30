@@ -534,7 +534,17 @@ fn complete() -> Vec<String> {
             .map(|n| format!("\n<!-- derived:{n} -->"))
             .collect()
     };
-    let wanted: [(&str, Vec<String>); 7] = [
+    // What a neighbour takes stands in one file; a text that states it states the same.
+    let limits = || -> Vec<String> {
+        let by: toml::Table = read("federation/algoglyph.toml").parse().expect("TOML");
+        let limits = by.values().filter_map(|v| v.as_integer());
+        limits.map(|n| format!(" {n} ")).collect()
+    };
+    let operations = OPERATIONS.iter().map(|o| format!("weapon {}`", o.name));
+    let wanted: Vec<(&str, Vec<String>)> = vec![
+        ("PAPER.md", operations.collect()),
+        ("site/i18n/topics/mcp-federation.toml", limits()),
+        ("docs/adr/0006-findings-are-computed-in-weapon.md", limits()),
         ("README.md", lists(&["surfaces", "functions"])),
         ("docs/federation.md", lists(&["operations"])),
         ("PAPER.md", names("lean/Weapon", ".lean")),

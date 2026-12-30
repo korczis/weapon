@@ -19,6 +19,19 @@ job or a check that is added, renamed or dropped is changed there in the same co
 `node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/` and
 `.ai/repo/policy.yaml`, and CI refuses a difference in either direction.
 
+## From a change to the live site
+
+One workflow, `ci`. The jobs `rust`, `neighbours`, `lean` and `experiments` have to pass before `site`
+builds and audits the site; `bench` holds nothing up. On main `deploy` publishes that build and
+*Verify production* reads the live site as a reader does. A pull request stops after `site`. A new push
+replaces the older run of a pull request, never a run on main.
+`crates/weapon/tests/rules.rs` holds this order.
+
+`deploy` refuses a commit that does not descend from the live one, so an old run started again cannot
+replace a newer site. A live commit that this history does not know, or that cannot be read, is refused
+too: after a rewritten history a person starts the workflow on main and names the live commit in
+`replaces`.
+
 ## When a task is done
 
 `majordomus finish --outcome completed` runs the gate `done`, `node scripts/gates/done.mjs`. It
