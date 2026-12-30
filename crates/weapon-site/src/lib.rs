@@ -112,6 +112,7 @@ fn showing(
     root: &Path,
     langs: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<(), String> {
+    let file = |path: &str| read(&root.join(path));
     let pipelines = root.join("examples/pipelines");
     let mut names: Vec<String> = Vec::new();
     for entry in told(&pipelines, fs::read_dir(&pipelines))?.flatten() {
@@ -120,16 +121,16 @@ fn showing(
     names.sort();
     let every = names.iter().map(|name| {
         let path = format!("examples/pipelines/{name}");
-        Ok(serde_json::json!({ "path": path, "code": read(&root.join(&path))?.trim_end() }))
+        Ok(serde_json::json!({ "path": path, "code": file(&path)?.trim_end() }))
     });
     let every: Vec<serde_json::Value> = every.collect::<Result<_, String>>()?;
     for lang in &mut words.by_lang {
         let tabs = lang["surfaces"]["tabs"].as_array_mut();
         for tab in tabs.into_iter().flatten() {
-            let named = code::fill(tab, langs, |path| read(&root.join(path)));
+            let named = code::fill(tab, langs, file);
             named.map_err(|why| format!("i18n/site.toml, surfaces.tabs: {why}"))?;
         }
-        let named = code::fill(&mut lang["start"], langs, |path| read(&root.join(path)));
+        let named = code::fill(&mut lang["start"], langs, file);
         named.map_err(|why| format!("i18n/site.toml, start: {why}"))?;
         lang["examples"] = every.clone().into();
     }
