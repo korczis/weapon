@@ -1009,6 +1009,64 @@ async function tokens(page) {
   }
 }
 
+/** Text that is saved nowhere is replaced only when the reader says so, and an example has no name. */
+async function replacing(page, own) {
+  const pick = page.locator('[data-pick]');
+  const name = page.locator('[data-name]');
+  const question = page.locator('[data-question]');
+  const script = () => page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString());
+  const holds = (text) => page.waitForFunction((wanted) => document.querySelector('[data-rhai-editor]').editor.state.doc.toString().includes(wanted), text, { timeout: WAIT });
+  // The text was saved as `own`: an example replaces it at once and takes that name away from Save.
+  await name.fill(own);
+  await pick.selectOption('example:count.rhai');
+  await holds('count');
+  assert.ok(await question.isHidden());
+  assert.equal(await name.inputValue(), 'scratch.rhai');
+  await name.fill('mine.rhai');
+  await pick.selectOption('example:careful.rhai');
+  assert.equal(await name.inputValue(), 'mine.rhai', 'a name of the reader stays');
+
+  // Unsaved text, with the keyboard alone: the safe answer has the focus, Escape gives it too.
+  await write(page, 'only here');
+  await pick.selectOption(`file:${own}`);
+  await question.waitFor({ timeout: WAIT });
+  assert.ok((await question.textContent()).includes(own));
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), 'keep');
+  await accessible(page, 'the question before replacing');
+  await page.keyboard.press('Enter');
+  assert.ok(await question.isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.className.includes('cm-content')), true);
+  await pick.selectOption('example:count.rhai');
+  await question.waitFor();
+  await page.keyboard.press('x');
+  await page.keyboard.press('Escape');
+  assert.ok(await question.isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.pick), '');
+  assert.equal(await script(), 'only here');
+  assert.equal(await name.inputValue(), 'mine.rhai');
+  await pick.selectOption(`file:${own}`);
+  await question.waitFor();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await holds('6 * 7');
+  assert.equal(await script(), '6 * 7');
+  assert.equal(await name.inputValue(), own);
+
+  // With the mouse; and a file that cannot be opened leaves the text alone.
+  await write(page, 'only here');
+  await pick.selectOption('example:count.rhai');
+  await question.locator('[data-act=replace]').click();
+  await holds('count');
+  const errors = await page.locator('[data-line=error]').count();
+  await pick.evaluate((el) => {
+    el.append(new Option('gone', 'file:gone.rhai'));
+    el.value = 'file:gone.rhai';
+    el.dispatchEvent(new Event('change'));
+  });
+  await page.waitForFunction((n) => document.querySelectorAll('[data-line=error]').length === n + 1, errors, { timeout: WAIT });
+  await holds('count');
+}
+
 /** The editor and a real `weapon serve` on this machine: its own page, then the site's. */
 async function live(browser, l, env) {
   if (!env.live) return;
@@ -1102,12 +1160,13 @@ async function live(browser, l, env) {
   await printed(page, 'error', await page.locator('[data-state]').innerText());
   await act('connect').click();
   await shows(page, 'on');
-  await page.locator('[data-pick]').selectOption('example:count.rhai');
-  assert.equal(await page.locator('[data-name]').inputValue(), 'count.rhai');
-  await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);
-  await page.waitForFunction(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString() === '6 * 7');
+  await replacing(page, `answer-${l.lang}.rhai`);
   await act('connect').click();
   await shows(page, 'off');
+  // The list is still there; a script of a server that is gone is not.
+  const kept = await page.locator('[data-line=error]').count();
+  await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);
+  await page.waitForFunction((n) => document.querySelectorAll('[data-line=error]').length === n + 1, kept, { timeout: WAIT });
   await page.setViewportSize(PHONE.viewport);
   assert.ok(await overflow(page) <= 0, 'the editor page scrolls sideways');
   if (env.shots) await page.screenshot({ path: join(env.shots, `editor-${l.lang}-phone.png`), fullPage: true });
@@ -1136,6 +1195,7 @@ const LABS = {
     await page.keyboard.press('ControlOrMeta+Enter');
     await page.keyboard.press('ControlOrMeta+s');
     await page.locator('[data-pick]').selectOption('example:careful.rhai');
+    await page.locator('[data-question] [data-act=replace]').click();
     await page.locator('.cm-line', { hasText: 'attempt' }).first().waitFor();
     await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.focus());
     // A new line after an opening brace is one step deeper; before a closing one it is not.
