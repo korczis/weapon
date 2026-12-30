@@ -73,8 +73,9 @@ ask third parties without it. **A recipe, a script or a compiled program
 of yours that touches a network is not checked against it.** weapon starts it like any other program, so
 what it reaches is your responsibility.
 
-Lean proves models of five of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
-(`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
+Lean proves models of six of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
+(`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
+addresses are cut out (`Exclusion`), the bounds on reactions (`Guard`), the origins of web pages
 (`Live`) and the cap on a correlation's score (`Correlation`). The proofs are about the models; tests
 tie them to the code.
 

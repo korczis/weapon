@@ -79,7 +79,8 @@ impl Serialize for Target {
     }
 }
 
-/// The networks that make up a range exactly, the only notation every scanner reads alike.
+/// The networks that make up a range exactly, the only notation every scanner reads alike. That they
+/// do is proven on a model, `blocks_exact` in `lean/Weapon/Exclusion.lean`.
 pub fn blocks(range: &Ipv4Range) -> Vec<String> {
     let (mut next, end) = (u64::from(range.start), u64::from(range.end));
     let mut out = Vec::new();
@@ -99,7 +100,7 @@ pub fn blocks(range: &Ipv4Range) -> Vec<String> {
     out
 }
 
-/// What is left of a range without the excluded ones.
+/// What is left of a range without the excluded ones, proven on a model as `without_exact`.
 pub fn without(range: Ipv4Range, excluded: &[Ipv4Range]) -> Vec<Ipv4Range> {
     let mut left = vec![range];
     for hole in excluded {
@@ -202,5 +203,42 @@ mod tests {
         let inner = ["192.0.2.1", "192.0.2.4/30"];
         assert_eq!(left(&inner), ["192.0.2.0", "192.0.2.2/31"]);
         assert!(left(&["0.0.0.0/0"]).is_empty());
+    }
+
+    /// What `handed_exact` and `blocks_aligned` prove of the model, asked of this code: for every
+    /// target and every two exclusions of eight addresses, at both ends of the address space.
+    #[test]
+    fn a_program_gets_every_permitted_address_and_no_excluded_one() {
+        for base in [0, u32::MAX - 7] {
+            let at = |start, end| Ipv4Range {
+                start: base + start,
+                end: base + end,
+            };
+            let every = (0..8).flat_map(|s| (s..8).map(move |e| (s, e)));
+            let every: Vec<_> = every.map(|(s, e)| at(s, e)).collect();
+            for target in &every {
+                for (n, one) in every.iter().enumerate() {
+                    for two in &every[n..] {
+                        let left = without(*target, &[*one, *two]);
+                        let handed: Vec<_> = left.iter().flat_map(blocks).collect();
+                        let handed: Vec<_> = handed.iter().map(|text| range(text)).collect();
+                        for x in base..=base + 7 {
+                            let holds = |r: &Ipv4Range| r.start <= x && x <= r.end;
+                            let wanted = holds(target) && !holds(one) && !holds(two);
+                            let times = handed.iter().filter(|r| holds(r)).count();
+                            assert_eq!(
+                                times,
+                                usize::from(wanted),
+                                "{x} {target:?} {one:?} {two:?}"
+                            );
+                        }
+                        for network in &handed {
+                            let size = network.end - network.start + 1;
+                            assert!(size.is_power_of_two() && network.start % size == 0);
+                        }
+                    }
+                }
+            }
+        }
     }
 }
