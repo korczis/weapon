@@ -328,7 +328,15 @@ fn files_with(
     words: &str,
     evidence: &Evidence,
 ) -> Result<BTreeMap<String, String>, String> {
-    let words = model::load(words).unwrap();
+    files_in(caps, about, model::load(words).unwrap(), evidence)
+}
+
+fn files_in(
+    caps: &Value,
+    about: &str,
+    words: model::Words,
+    evidence: &Evidence,
+) -> Result<BTreeMap<String, String>, String> {
     let about = model::load(about).unwrap();
     let more = TOPIC.replace("First topic", "Second topic");
     let topics = [("one".into(), TOPIC.into()), ("two".into(), more)];
@@ -356,6 +364,43 @@ fn files_with(
         "now",
     )
     .map(|f| f.into_iter().collect())
+}
+
+#[test]
+fn the_page_of_the_rules_leads_to_each_test_or_to_its_file() {
+    assert!(
+        !files(&caps(), ABOUT)
+            .unwrap()
+            .contains_key("content/rules/_index.md"),
+        "no rules, no page"
+    );
+
+    let mut words = model::load(WORDS).unwrap();
+    for lang in &mut words.by_lang {
+        lang["rules"] = json!({ "title": "Rules", "description": "What holds them", "all": [{
+            "title": "One", "file": ".ai/one.v1.md", "tests": [
+                { "file": "a.rs", "row": "tests/proofs/#a" }, { "file": "b.mjs", "row": null }] }] });
+    }
+    let files = files_in(&caps(), ABOUT, words, &Evidence::default()).unwrap();
+    for (page, here) in [
+        ("content/rules/_index.md", "/weapon/"),
+        ("content/rules/_index.cs.md", "/weapon/cs/"),
+    ] {
+        let front: toml::Table = files[page].trim_matches(['+', '\n']).parse().unwrap();
+        let rule = &front["extra"]["rules"][0];
+        let blob = |file: &str| format!("https://github.com/korczis/weapon/blob/0123456789/{file}");
+        assert_eq!(rule["url"].as_str(), Some(blob(".ai/one.v1.md").as_str()));
+        let [with, without] = &rule["tests"].as_array().unwrap()[..] else {
+            unreachable!()
+        };
+        assert_eq!(
+            with["url"].as_str(),
+            Some(format!("{here}tests/proofs/#a").as_str())
+        );
+        assert_eq!(with["row"].as_bool(), Some(true));
+        assert_eq!(without["url"].as_str(), Some(blob("b.mjs").as_str()));
+        assert_eq!(without["row"].as_bool(), Some(false));
+    }
 }
 
 #[test]
