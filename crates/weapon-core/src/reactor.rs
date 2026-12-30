@@ -181,7 +181,8 @@ fn options(options: &Map, limits: &Limits) -> Fallible<(Vec<String>, usize)> {
 }
 
 impl Reactor {
-    /// Compile a script and let it register its handlers.
+    /// Compile a script and let it register its handlers. Load it and use it inside
+    /// [`on_its_stack`](rhai_engine::on_its_stack), because its functions nest as deep as any script's.
     pub fn load(
         script: &str,
         caller: Rc<RefCell<dyn Caller>>,
