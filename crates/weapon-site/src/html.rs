@@ -66,7 +66,7 @@ fn text(raw: &str, out: &mut Vec<Piece>) {
 }
 
 /// The `>` that ends the tag, not one inside a quoted value.
-fn tag_end(tag: &str) -> usize {
+pub(crate) fn tag_end(tag: &str) -> usize {
     let mut quote = None;
     for (i, c) in tag.char_indices() {
         match quote {

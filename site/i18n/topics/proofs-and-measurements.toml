@@ -34,12 +34,12 @@ title = { en = "Tests and coverage: the real code, some inputs", cs = "Testy a p
 en = '''
 A test runs the real program, on the inputs its author chose. It can show the presence of errors, never their absence [@ewd249]. Coverage measures the opposite: not what is right, but which lines no test has run at all [@llvm-cov].
 
-The build fails when a line is not covered. Two files are exempt and named in the [script](src:scripts/coverage.sh): the start of the program, and the [plugin loader](topic:native-plugins), which cannot be run without a compiled library. Note which one it is: the exempt file is also the riskiest. Full coverage of the rest says only that every line ran, not that anything was checked while it did.
+The build fails when a line is not covered. Two files are exempt and named in the [coverage script](src:scripts/coverage.sh): the start of the program, and the [plugin loader](topic:native-plugins), which cannot be run without a compiled library. Note which one it is: the exempt file is also the riskiest. Full coverage of the rest says only that every line ran, not that anything was checked while it did.
 '''
 cs = '''
 Test spouští skutečný program na vstupech, které vybral jeho autor. Umí ukázat přítomnost chyb, nikdy jejich nepřítomnost [@ewd249]. Pokrytí měří opak: ne co je správně, ale které řádky žádný test vůbec nespustil [@llvm-cov].
 
-Sestavení selže, když některý řádek není pokrytý. Výjimku mají dva soubory a [skript](src:scripts/coverage.sh) je jmenuje: start programu a [načítání pluginů](topic:native-plugins), které se bez přeložené knihovny spustit nedá. Všimněte si, který to je: soubor s výjimkou je zároveň nejrizikovější. Plné pokrytí zbytku říká jen, že každý řádek proběhl, ne že se při tom něco ověřilo.
+Sestavení selže, když některý řádek není pokrytý. Výjimku mají dva soubory a [skript pokrytí](src:scripts/coverage.sh) je jmenuje: start programu a [načítání pluginů](topic:native-plugins), které se bez přeložené knihovny spustit nedá. Všimněte si, který to je: soubor s výjimkou je zároveň nejrizikovější. Plné pokrytí zbytku říká jen, že každý řádek proběhl, ne že se při tom něco ověřilo.
 '''
 [[sections]]
 id = "benchmarks"

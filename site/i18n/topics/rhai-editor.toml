@@ -79,7 +79,7 @@ WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kte
 - `files`, `open` a `save` pracují se skripty ve workspace;
 - `follow` sděluje události skenu, jak přicházejí, každou stránku uzavře `at` s kurzorem a končí `followed` nebo `error`; `unfollow` ho ukončí dřív.
 
-Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [žádná událost nechybí a žádná nepřijde dvakrát](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
+Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [žádná událost nechybí a žádná nepřijde dvakrát](test:weapon/follow::tests::a_dropped_socket_costs_no_event_and_doubles_none). [Model sledování skenu v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Po novém spuštění čísluje události znovu; `followed` pak nese `lost` a nálezy zůstávají v záznamech. Takto sleduje sken [konzole](topic:scan-console).
 
 `run`, `save` a `follow` nesou místní token v poli `local`. Požadavek, kterému pole chybí nebo má nějaké navíc, se odmítne, takže překlep v `save` nechá soubor beze změny. S vypnutou introspekcí server [neprozradí názvy schopností ani skriptů](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off) a `open` odmítne.
 
@@ -102,7 +102,7 @@ A client that sends no `Origin` is no browser, and this rule lets it in. A liste
 cs = '''
 Prohlížeč dovolí kterékoli stránce otevřít WebSocket na libovolnou adresu. Pravidlo stejného původu, které hlídá běžné požadavky, tu neplatí. Prohlížeč jen uvede stránku v hlavičce `Origin` a rozhodnutí nechá na serveru [@websocket]. Server, který nerozhoduje, dává každé otevřené kartě moc spouštět skripty.
 
-weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá cizí](test:proofs/foreign_page_refused).
+weapon pustí vlastní stránku a původy, které vypíšete. Podmínka na jména loopbacku zavírá postranní dveře: nepřátelské jméno se dá nasměrovat na váš stroj a stránka s hostitelem se pak shodují. [Model živého spojení v Leanu](src:lean/Weapon/Live.lean) dokazuje, že [taková stránka je odmítnutá](test:proofs/rebinding_refused) a že [při prázdném seznamu je odmítnutá každá cizí](test:proofs/foreign_page_refused).
 
 Klient, který `Origin` nepošle, není prohlížeč a tímto pravidlem projde. Povolená stránka i takový klient pak mohou číst a kontrolovat. Ke spuštění a uložení potřebují místní token. Pro všechny ostatní adresy serveru platí [totéž pravidlo](topic:http-openapi) s prázdným seznamem.
 '''

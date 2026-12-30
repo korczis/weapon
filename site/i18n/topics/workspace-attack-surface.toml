@@ -78,7 +78,7 @@ en = '''
 4. Plant a recipe that nobody has a reason to run and that raises an alarm when it runs.
 5. Repeat after larger changes, and compare the lists.
 
-Discovery [misses some recipes](topic:read-only-discovery), so read the files as well. The generated [demo lab](src:demo/gen-lab.sh) lets you practise on data that belongs to nobody.
+Discovery [misses some recipes](topic:read-only-discovery), so read the files as well. The [lab a script makes](src:demo/gen-lab.sh) lets you practise on data that belongs to nobody.
 '''
 cs = '''
 1. Spusťte `weapon --root . discover` a názvy roztřiďte do tří skupin: neškodné, mění něco společného, sahá do produkce.
@@ -87,5 +87,5 @@ cs = '''
 4. Nastražte recept, který nikdo nemá důvod spouštět a který při spuštění vyvolá poplach.
 5. Po větších změnách kontrolu zopakujte a seznamy porovnejte.
 
-Zjišťování [některé recepty přehlédne](topic:read-only-discovery), takže čtěte i soubory. Generovaná [ukázková laboratoř](src:demo/gen-lab.sh) dovoluje cvičit na datech, která nikomu nepatří.
+Zjišťování [některé recepty přehlédne](topic:read-only-discovery), takže čtěte i soubory. [Laboratoř, kterou vyrobí skript](src:demo/gen-lab.sh), dovoluje cvičit na datech, která nikomu nepatří.
 '''

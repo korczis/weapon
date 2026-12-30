@@ -32,12 +32,20 @@
 
 /* Inline Markdown of the content model. */
 .prose-links a { color: var(--color-fg-brand); text-decoration: underline; }
-:is(p, dd) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
+:is(p, dd, li, span) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
+/* An address: weapon-site set marks each one, and it never parts at the end of a line. */
+:is(.whole, code.whole) { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 
-/* The component Code. A line that goes on past the edge is cut by a shade there; the ground, which
-   scrolls with the text, covers the shade once the end is reached. No script has to run for it. */
-.code pre {
-  --ground: var(--color-neutral-secondary-soft); --shade: var(--color-default-medium);
+/* What is wider than its place scrolls in it: a block of code, a table, an equation. It is cut by a
+   shade at the edge past which it goes on; the ground, which scrolls with the content, covers the shade
+   once the end is reached. No script has to run for it. */
+.wide { --ground: var(--color-neutral-primary-soft); overflow-x: auto; }
+.panel .wide, .panel.wide { --ground: var(--color-neutral-primary); }
+.wide-soft { --ground: var(--color-brand-softer); }
+.wide:focus-visible { outline-offset: -3px; }
+.code pre { --ground: var(--color-neutral-secondary-soft); }
+.code pre, .wide {
+  --shade: var(--color-default-medium);
   background:
     linear-gradient(to right, var(--ground) 40%, transparent) left / 2rem 100% no-repeat local,
     linear-gradient(to left, var(--ground) 40%, transparent) right / 2rem 100% no-repeat local,
@@ -49,11 +57,11 @@
 .code pre.wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* A graph's legend, in the edge colours of static/assets/graph.js. */
-.edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
-.edge-offense { border-color: var(--color-line-offense); }
-.edge-defense { border-color: var(--color-line-defense); }
-.edge-surface { border-color: var(--color-line-surface); border-top-style: var(--line-surface); }
-.edge-peer { border-color: var(--color-line-peer); border-top-style: var(--line-peer); }
+.edge { display: inline-block; width: 2rem; border-top: var(--width-plain) var(--line-plain) var(--color-line-plain); }
+.edge-offense { border-top: var(--width-offense) var(--line-offense) var(--color-line-offense); }
+.edge-defense { border-top: var(--width-defense) var(--line-defense) var(--color-line-defense); }
+.edge-surface { border-top: var(--width-surface) var(--line-surface) var(--color-line-surface); }
+.edge-peer { border-top: var(--width-peer) var(--line-peer) var(--color-line-peer); }
 
 /* The sections of the landing are numbered by their order. */
 main { counter-reset: part; }
@@ -83,7 +91,7 @@ main { counter-reset: part; }
 }
 .prose code { overflow-wrap: anywhere; font-weight: 400; }
 .prose code::before, .prose code::after { content: none; }
-.formula { font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; white-space: pre-wrap; }
+.formula { font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; white-space: pre; }
 
 /* The way past the menu, seen only when the keyboard reaches it. */
 .skip { position: fixed; top: 1rem; inset-inline-start: 1rem; }
@@ -137,7 +145,8 @@ main { counter-reset: part; }
 }
 
 /* A paper: tables that read as tables, and a print that is a document, not a screenshot. */
-.paper-table table { margin-block: 0; min-width: 32rem; font-size: 0.9375rem; }
+.wide table { margin-block: 0; }
+.paper-table table { min-width: 32rem; font-size: 0.9375rem; }
 .paper-table :is(th, td) { vertical-align: top; }
 .paper-table th code { overflow-wrap: normal; }
 .paper-table .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -158,7 +167,8 @@ main { counter-reset: part; }
   /* An accent on a capital rises above the line; without room it lands on the page before. */
   .paper h2 { padding-top: 0.3em; }
   .paper .panel { border-color: var(--color-neutral-quaternary); }
-  .paper-table { overflow: visible; }
+  .wide { overflow: visible; background: none; }
+  .formula { white-space: pre-wrap; }
   .paper-table table { min-width: 0; }
   .paper a { color: inherit; }
 }
