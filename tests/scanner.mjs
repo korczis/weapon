@@ -34,7 +34,7 @@ export const banner = (ip, port, service, text) => {
 };
 export const progress = (percent) => {
   const one = event('progress');
-  one.data.percent = percent;
+  Object.assign(one.data, { percent, sent: Math.round((one.data.total * percent) / 100) });
   return one;
 };
 export const log = () => event('log');
@@ -73,6 +73,8 @@ export async function scanner() {
     for (const one of all) {
       one.seq = job.events.length + 1;
       job.events.push(one);
+      // masscan counts the ports it found open, not the texts they sent, and only up to its report.
+      if (one.type === events.kinds.progress) one.data.found = found(job).filter((record) => record.status === 'open').length;
       if (one.type === events.kinds.state) Object.assign(job.view, one.data);
     }
     job.view.records = found(job).length;

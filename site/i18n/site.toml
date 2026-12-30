@@ -680,6 +680,10 @@ ready = { en = "Connected, {n} capabilities.", cs = "Připojeno, schopností: {n
 running = { en = "Running…", cs = "Běží…" }
 saved = { en = "saved as {name}, now a capability", cs = "uloženo jako {name}, nově také schopnost" }
 keys = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab." }
+unsaved = { en = "Unsaved text", cs = "Neuložený text" }
+ask = { en = "Your text is not saved. Replace it with {name}?", cs = "Váš text není uložený. Nahradit ho skriptem {name}?" }
+replace = { en = "Replace it", cs = "Nahradit" }
+keep = { en = "Keep my text", cs = "Nechat můj text" }
 [labs.editor.functions]
 list = { en = "The ids of all capabilities", cs = "Identifikátory všech schopností" }
 count = { en = "The number of capabilities", cs = "Počet schopností" }
@@ -762,8 +766,10 @@ end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
 end_missed = { en = "The scanner had already dropped {n} events, so the table was read from its records.", cs = "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů." }
 filter = { en = "Show only what contains", cs = "Ukázat jen to, co obsahuje" }
-counted = { en = "{shown} of {all}", cs = "{shown} z {all}" }
-dropped = { en = "{shown} of {all}; the page keeps the last {kept}", cs = "{shown} z {all}; stránka drží posledních {kept}" }
+counted = { en = "Lines: {shown} of {all}", cs = "Řádků: {shown} z {all}" }
+beside = { en = "Further to the right: {names}. Choose a line and all of it stands below the table.", cs = "Dál vpravo: {names}. Vyberte řádek a celý bude pod tabulkou." }
+two_counts = { en = "The scanner reports open ports, a moment late. The table has a line for every record, and a text a host sent is a record of its own.", cs = "Skener hlásí otevřené porty, a to se zpožděním. Tabulka má řádek pro každý záznam a text, který stroj poslal, je samostatný záznam." }
+dropped = { en = "Lines: {shown} of {all}; the page keeps the last {kept}", cs = "Řádků: {shown} z {all}; stránka drží posledních {kept}" }
 compare_about = { en = "Which ports opened and closed between two jobs of one scanner, and which hosts of the later one answered alike.", cs = "Které porty se mezi dvěma úlohami jednoho skeneru otevřely a zavřely a které stroje z té pozdější odpověděly stejně." }
 before = { en = "Earlier job", cs = "Dřívější úloha" }
 after = { en = "Later job", cs = "Pozdější úloha" }
@@ -838,7 +844,7 @@ records = { en = "Records", cs = "Záznamů" }
 percent = { en = "Percent", cs = "Procent" }
 sent = { en = "Probes sent", cs = "Odesláno sond" }
 total = { en = "Probes planned", cs = "Naplánováno sond" }
-found = { en = "Found", cs = "Nalezeno" }
+found = { en = "Open ports", cs = "Otevřených portů" }
 count = { en = "Count", cs = "Počet" }
 line = { en = "Line", cs = "Řádek" }
 job = { en = "Job", cs = "Úloha" }
@@ -853,6 +859,25 @@ engagement = { en = "What may be scanned, by the engagement of the configuration
 events = { en = "One page of what a scan found, after a cursor", cs = "Jedna stránka toho, co sken našel, od kurzoru dál" }
 compare = { en = "What opened and closed between two scans, and which hosts of the later answered alike", cs = "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně" }
 library = { en = "Ask a library that runs inside weapon; the questions share its memory", cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť" }
+[labs.console.labels]
+remote = { same = "Server" }
+tool = { en = "Tool", cs = "Nástroj" }
+args = { en = "Arguments", cs = "Argumenty" }
+action = { en = "What to scan", cs = "Co skenovat" }
+targets = { en = "Targets", cs = "Cíle" }
+exclude = { en = "Leave out", cs = "Vynechat" }
+ports = { en = "Ports", cs = "Porty" }
+rate = { en = "Rate", cs = "Rychlost" }
+seconds = { en = "Time limit in seconds", cs = "Limit v sekundách" }
+offline = { en = "Send nothing", cs = "Nic neodesílat" }
+plan = { en = "Only plan", cs = "Jen naplánovat" }
+job = { en = "Job", cs = "Úloha" }
+offset = { en = "Skip", cs = "Přeskočit" }
+after = { en = "Cursor", cs = "Kurzor" }
+before = { en = "Earlier job", cs = "Dřívější úloha" }
+compare_after = { en = "Later job", cs = "Pozdější úloha" }
+name = { en = "Library", cs = "Knihovna" }
+questions = { en = "Questions", cs = "Otázky" }
 [labs.console.fields]
 remote = { en = "The server's name in the configuration", cs = "Jméno serveru v konfiguraci" }
 tool = { en = "The name of the tool, as `tools` tells it", cs = "Název nástroje, jak ho uvádí `tools`" }

@@ -174,6 +174,7 @@ mod tests {
             }
             let (_, data) = shown(&CONSOLE, lang).await;
             let words = &data["words"];
+            let mut lacking = vec![];
             for o in &weapon_core::operations::OPERATIONS {
                 assert!(words["asks"][o.name].is_string(), "{lang} {}", o.name);
                 let effect = json!(o.effect);
@@ -181,14 +182,18 @@ mod tests {
                 let mut left = vec![(o.input)()];
                 while let Some(schema) = left.pop() {
                     for (name, inner) in schema["properties"].as_object().into_iter().flatten() {
-                        let own = &words["fields"][format!("{}_{name}", o.name)];
-                        let known = own.is_string() || words["fields"][name].is_string();
+                        // A frame around fields has a label and needs no explanation.
                         let group = inner["properties"].is_object();
-                        assert!(known || group, "{lang}: no words for {}.{name}", o.name);
+                        for kind in ["labels", "fields"].iter().take(2 - usize::from(group)) {
+                            let own = &words[kind][format!("{}_{name}", o.name)];
+                            let known = own.is_string() || words[kind][name].is_string();
+                            lacking.extend((!known).then(|| format!("{}.{name}: {kind}", o.name)));
+                        }
                         left.push(inner.clone());
                     }
                 }
             }
+            assert_eq!(lacking, Vec::<String>::new(), "{lang}: no words");
         }
     }
 

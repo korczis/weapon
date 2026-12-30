@@ -171,6 +171,9 @@ A script gets these functions and no others:
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
 
+Text that is saved nowhere is replaced only after a question in the page, and an example never brings its
+file name, so **Save** cannot write it over a script of yours.
+
 The examples in `examples/pipelines/` are the editor's own. `node scripts/editor-build.mjs` derives
 the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 

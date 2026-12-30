@@ -21,7 +21,7 @@ const alike = (text) => [open('192.0.2.1', 443), open('192.0.2.2', 443), banner(
 
 /** What the parts share: the page, its words, and short names for what a reader looks at. */
 async function reader(browser, l, options, env) {
-  const view = await browse(browser, { locale: l.lang, colorScheme: l.lang === 'cs' ? 'dark' : 'light', viewport: DESK, ...options }, env);
+  const view = await browse(browser, { locale: l.lang, colorScheme: l.lang === 'cs' ? 'dark' : 'light', viewport: DESK, timezoneId: 'Europe/Prague', ...options }, env);
   const { page } = view;
   const it = (name, value) => page.locator(value === undefined ? `[data-${name}]` : `[data-${name}="${value}"]`);
   const words = async () => JSON.parse(await page.locator('[data-page-data]').textContent()).words;
@@ -39,7 +39,17 @@ async function reader(browser, l, options, env) {
       return words();
     },
     set: (name, value) => page.locator(`[data-view]:visible [data-field=${name}]:visible`).fill(value),
-    shot: (name, full = true) => env.shots && page.screenshot({ path: join(env.shots, `console-${name}-${l.lang}.png`), fullPage: full }),
+    warnings: () => page.locator('[data-untrusted]:visible').count(),
+    /** In light and in dark; the page is left as it was. */
+    async shot(name, full = true, again = () => {}) {
+      if (!env.shots) return;
+      const was = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+      for (const dark of [!was, was]) {
+        await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        await again(); // a drawing takes its colours when it is made
+        await page.screenshot({ path: join(env.shots, `console-${name}-${l.lang}-${dark ? 'dark' : 'light'}.png`), fullPage: full });
+      }
+    },
   };
 }
 
@@ -82,6 +92,10 @@ async function scans(r, l, { scan, server }) {
   await said('engagement', 'valid', w.engagements.valid);
   assert.equal(await it('engagement').locator('[data-fact=targets]').textContent(), '192.0.2.0/24');
   await said('jobs', 'done', w.jobs_none);
+  // A time is the reader's own, with its zone; a field has the reader's word and the schema's name.
+  assert.match(await it('engagement').locator('[data-fact=expires]').textContent(), /2999.*1:00:00.*(GMT|CET|SEČ)/);
+  const label = await page.locator('[data-view=scan] label', { has: page.locator('text="targets"') }).textContent();
+  assert.equal(label, `${w.labels.targets} * targets`);
 
   // What weapon or the scanner refuses is told, and there is nothing to start.
   await r.set('targets', '198.51.100.0/24');
@@ -126,6 +140,8 @@ async function scans(r, l, { scan, server }) {
   const [job] = scan.jobs;
   assert.equal(await it('jobs').locator('li').getAttribute('data-live'), 'true');
   assert.equal(await it('open').textContent(), w.one_at_a_time);
+  assert.match(await it('jobs').locator('[data-fact=created]').textContent(), /GMT|CET|SEČ/);
+  assert.equal(await r.warnings(), 0, 'numbers alone need no warning');
 
   // What a scanned host sends is text. The rest of the page tells how far it is.
   scan.tell(job, [progress(50), log(), open('192.0.2.1', 22), banner('192.0.2.1', 22, 'ssh', HOSTILE)]);
@@ -135,6 +151,8 @@ async function scans(r, l, { scan, server }) {
   assert.equal(await page.locator('[data-console] img, [data-console] b').count(), 0);
   assert.equal(await page.evaluate(() => window.hit), undefined);
   assert.equal(await it('progress').locator('[data-fact=percent]').textContent(), '50');
+  assert.equal(await it('counts').textContent(), w.two_counts);
+  assert.equal(await r.warnings(), 1, 'one warning beside the text of a stranger');
   await page.locator('[data-kind=log]').waitFor();
   await ended(r, w.states.running);
   await accessible(page, `${l.lang} /console, following`);
@@ -197,6 +215,7 @@ async function others(r, l, { scan, server }) {
   scan.forget(other, 10);
   await choose(other, 'follow');
   assert.equal(await line(other).locator('[data-fact=ports]').textContent(), HOSTILE);
+  assert.equal(await r.warnings(), 1, 'the list warns, the numbers of the job do not');
   assert.equal(await page.locator('[data-console] img').count(), 0);
   await found(r, 12);
   await act('unfollow').click();
@@ -320,8 +339,11 @@ async function compares(r, l, { scan, server }) {
   await act('compare').click();
   await said('compare', 'error', 'same job');
   await choose('after', after);
-  await act('compare').click();
-  await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 6, null, { timeout: WAIT });
+  const drawn = async () => {
+    await act('compare').click();
+    await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 6, null, { timeout: WAIT });
+  };
+  await drawn();
   const count = (name) => page.locator(`[data-table=${name}] table`).getAttribute('aria-rowcount');
   await until(async () => await count('opened') === '6' && await count('closed') === '2', 'five opened, one closed');
   const groups = it('groups').locator('tbody tr');
@@ -329,8 +351,9 @@ async function compares(r, l, { scan, server }) {
   assert.ok((await groups.first().textContent()).includes(HOSTILE));
   assert.equal(await page.locator('[data-console] img, [data-console] b').count(), 0);
   for (const name of ['in', 'out', 'fit']) await act(name).click();
+  assert.equal(await r.warnings(), 1, 'one warning above the groups');
   await accessible(page, `${l.lang} /console, compared`);
-  await r.shot('compare');
+  await r.shot('compare', true, drawn);
   // The same again: the drawing's files are here already. Then what cannot be told, in words.
   const real = await (await page.request.post(`${server.url}compare`, { headers: { authorization: `Bearer ${LOCAL}` }, data: { remote: 'masscan', before: before.view.id, after: after.view.id } })).json();
   const told = (change) => page.route('**/compare', (route) => route.fulfill({ json: { ...real, ...change } }), { times: 1 });
@@ -341,6 +364,7 @@ async function compares(r, l, { scan, server }) {
   await told({ groups: [], not_grouped: 'why' });
   await act('compare').click();
   await it('ungrouped').waitFor();
+  assert.equal(await r.warnings(), 0);
   await choose('before', after);
   await choose('after', empty);
   await act('compare').click();
@@ -375,8 +399,10 @@ async function operations(r, l, { scan, server }) {
   const answer = (name, text) => entry(name).locator('pre', { hasText: text }).first().waitFor({ timeout: WAIT });
   await send('engagement');
   await answer('engagement', '"state"');
+  assert.equal(await entry('engagement').locator('[data-untrusted]').count(), 0, 'weapon itself is trusted');
   await send('jobs');
   await answer('jobs', '"more"');
+  assert.equal(await entry('jobs').locator('[data-untrusted]').count(), 1);
   await entry('library').locator('[data-field=questions]').fill('[');
   await send('library');
   await entry('library').locator('[data-said=answer][data-kind=error]', { hasText: 'questions' }).waitFor();
@@ -459,10 +485,11 @@ async function strange(r, l, { scan, server }) {
   });
   const answers = (name, json, status = 200) => page.route(`**/${name}`, (route) => route.fulfill({ status, json }), { times: 1 });
   const job = scan.add({}, [progress(50), log()]);
-  await answers('engagement', { state: 'unheard' });
+  await answers('engagement', { state: 'unheard', expires: 'at dusk' });
   await answers('jobs', { more: true, jobs: [{ id: 'j', state: 'dreaming', open: false, created: null, ranges: null }] });
   const w = await r.go(server);
   await said('engagement', 'unheard', 'unheard');
+  assert.equal(await it('engagement').locator('[data-fact=expires]').textContent(), 'at dusk');
   await said('jobs', 'done', w.jobs_more.split('{')[0]);
   assert.match(await it('before').locator('option').nth(1).textContent(), /dreaming/);
 
@@ -549,6 +576,20 @@ async function phone(r, l, { scan, server }) {
   scan.tell(job, [progress(40)]);
   await r.go(server, `&remote=masscan&job=${job.view.id}`);
   await found(r, 8);
+  // The scanner counts six open ports, the table has the two texts as well.
+  assert.equal(await it('progress').locator('[data-fact=found]').textContent(), '6');
+  // What the screen cuts off is named and shaded, and a tap shows it whole.
+  const w = await r.words();
+  const box = page.locator('[data-table=records]');
+  const shaded = (on) => until(async () => (await it('edge').first().getAttribute('data-more') !== null) === on, `a shade: ${on}`);
+  assert.ok((await it('watch').locator('[data-beside]').textContent()).includes(w.columns.untrusted_text));
+  await shaded(true);
+  await box.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
+  await shaded(false);
+  await box.evaluate((el) => el.scrollTo(0, 0));
+  await shaded(true);
+  await box.locator('tr[data-at="2"]').click();
+  assert.equal(await it('detail').locator('[data-fact=untrusted_text]').first().textContent(), HOSTILE);
   for (const view of ['operations', 'compare', 'scan']) {
     await it('tab', view).click();
     if (view === 'operations') await it('entry', 'scan').locator('summary').click();
