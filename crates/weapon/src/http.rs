@@ -579,10 +579,8 @@ mod tests {
         let body = json!({ "script": import });
         let (st, b) = post(state.clone(), "/rhai", body.clone(), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
-        assert!(
-            b["error"].as_str().unwrap().contains("runs no other file"),
-            "{b}"
-        );
+        let why = b["error"].as_str().unwrap();
+        assert!(why.contains("runs no other file"), "{why}");
         let (_, b) = post(state, "/rhai/check", body, None).await;
         let why = b["diagnostics"][0]["message"].as_str().unwrap_or_default();
         assert!(why.contains("runs no other file"), "{b}");

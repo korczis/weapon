@@ -692,6 +692,52 @@ fn the_top_of_the_home_page_names_no_tool() {
     }
 }
 
+/// The trouble the owner named on 2026-12-27, discretion and the mandate stand together at the top
+/// of the home page, in both languages: rule project.home-page-speaks-for-the-cell.
+#[test]
+fn the_top_of_the_home_page_names_the_trouble_and_the_mandate() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/i18n/site.toml");
+    let words: toml::Value = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for (key, lang, wanted) in [
+        ("title", "en", ["we don’t ask", "we don’t talk"].as_slice()),
+        ("title", "cs", &["neptáme se", "nemluvíme o tom"]),
+        (
+            "lead",
+            "en",
+            &[
+                "others will not",
+                "identity theft",
+                "ransomware",
+                "extortion",
+                "signed mandate",
+                "between us",
+            ],
+        ),
+        (
+            "lead",
+            "cs",
+            &[
+                "jiní řešit nechtějí",
+                "krádež identity",
+                "ransomware",
+                "vydírání",
+                "podepsaný mandát",
+                "mezi námi",
+            ],
+        ),
+        ("note", "en", &["legal", "agreed in writing"]),
+        ("note", "cs", &["legální", "písemně dohodnuté"]),
+    ] {
+        let text = words["hero"][key][lang].as_str().unwrap().to_lowercase();
+        for part in wanted {
+            assert!(
+                text.contains(part),
+                "hero.{key}.{lang} does not say {part:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let files = files(&caps(), ABOUT).unwrap();
@@ -742,6 +788,7 @@ fn a_name_and_a_mark_stand_in_one_place() {
             "[edges]\npeer = { en = \"not yet\", cs = \"zatím ne\" }\n",
         )
         .replace("[ui]\n", "[ui]\nand = { en = \"and\", cs = \"a\" }\n");
+    let words = format!("{words}\n[[usecases.bands]]\ncode = \"triage\"\n");
     let cs = shared(&words);
     assert_eq!(cs["nav"][1]["label"], "Služby");
     assert_eq!(cs["nav"][2]["about"], "a a b");
@@ -754,8 +801,9 @@ fn a_name_and_a_mark_stand_in_one_place() {
     assert_eq!(node("b")["role"], "peer");
     let legend = flow["legend"].as_array().unwrap();
     assert!(legend.contains(&json!({ "kind": "peer", "label": "zatím ne" })));
-    // Each mark of the lists has its meaning, once.
+    // Each mark of the lists has its meaning, once; a shade is explained by its own panel.
     let marks = cs["marks"].as_array().unwrap();
+    assert!(marks.iter().all(|mark| mark["label"] != "Třídění"));
     assert!(marks.contains(&json!({ "group": "category", "label": "Hledání", "about": "Hledat" })));
     for (from, to, why) in [
         (
@@ -1163,6 +1211,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
+    run(&["set", site]).unwrap();
     assert!(run(&["check", site]).unwrap().contains("4 pages"));
     std::fs::remove_file(dir.join("public/llms.txt")).unwrap();
     assert!(run(&["check", site])

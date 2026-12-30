@@ -102,6 +102,8 @@ The top of the home page speaks for the people, not for the software (owner, 202
 veci, kdyz je pruser, umime, neptame se, nemluvime o tom"). It says that we take the problems
 others will not, that we know what to do, that we do not ask and that we do not talk.
 
+- The rule `project.home-page-speaks-for-the-cell` binds it: identity theft, ransomware and
+  extortion are named, and the operations stand right below, before the services and the tools.
 - It names no tool: no scanner, no radio, no scripts. They stand further down the page. A test
   refuses their names in the title, the lead and the description of the page.
 - "We don't ask" is discretion about how the client got there. The signed mandate and the lawful

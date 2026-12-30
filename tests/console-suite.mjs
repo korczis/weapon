@@ -1756,13 +1756,20 @@ async function unoffered(r, l, { server }) {
     await calls.waitFor({ timeout: WAIT }); // of the form that was open all the time
     assert.equal(await calls.locator('[data-call=WebMCP]').count(), 1);
     assert.equal(await offered(), 0, 'offered without a server');
+    await said('agent', 'off', w.agent_off);
     await it('act', 'connect').click();
     await said('agent', 'on', w.agent_on.split('{')[0]);
     assert.ok(await offered() > 0);
-    // The keyboard goes on beside the button that is gone.
+    // The keyboard goes on beside the button that is gone, also when the connection took it.
     broken = true;
     await r.go(server);
     await it('tab', 'operations').click();
+    await missing.waitFor({ timeout: WAIT });
+    await it('again').focus();
+    await it('act', 'connect').evaluate((el) => el.click());
+    await said('agent', 'off', w.agent_off);
+    assert.ok(await it('said', 'agent').evaluate((el) => el === document.activeElement), 'the keyboard went with the connection');
+    await it('act', 'connect').click();
     await missing.waitFor({ timeout: WAIT });
     broken = false;
     await it('again').focus();
@@ -1855,6 +1862,9 @@ async function uncoloured(r, l, { server }) {
     await until(async () => asked === was + 1 && await status.textContent() === w.missing, 'a second try');
     await area.fill('let kept = 8;\nkept');
     await area.evaluate((el) => el.setSelectionRange(3, 3));
+    // The keyboard goes along from the box, and stays with whoever writes something else.
+    const elsewhere = viewport !== DESK;
+    if (elsewhere) await it('local').focus();
     broken = false;
     // Two presses before it is there bring it once.
     await it('again').evaluate((el) => { el.click(); el.click(); });
@@ -1863,7 +1873,11 @@ async function uncoloured(r, l, { server }) {
       const { state, hasFocus } = document.querySelector('[data-rhai-editor]').editor;
       return [state.doc.toString(), state.selection.main.head, hasFocus, document.querySelectorAll('.cm-editor, [data-rhai-editor] textarea').length];
     });
-    assert.deepEqual(now, ['let kept = 8;\nkept', 3, true, 1]);
+    assert.deepEqual(now, ['let kept = 8;\nkept', 3, !elsewhere, 1]);
+    if (elsewhere) {
+      assert.ok(await it('local').evaluate((el) => el === document.activeElement), 'the keyboard was taken from a token');
+      await page.locator('.cm-content').focus();
+    }
     assert.ok(await missing.isHidden());
     assert.equal(await it('keys').textContent(), w.keys);
     assert.equal(await it('name').inputValue(), named);

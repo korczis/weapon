@@ -880,10 +880,8 @@ mod tests {
             "user:pw9@127.0.0.1",
         ] {
             let why = read(url).unwrap_err();
-            assert!(
-                why.contains("server m") && why.contains("token_env"),
-                "{why}"
-            );
+            assert!(why.contains("server m"), "{why}");
+            assert!(why.contains("token_env"), "{why}");
             assert!(!why.contains("pw9"), "{why}");
         }
         for url in [

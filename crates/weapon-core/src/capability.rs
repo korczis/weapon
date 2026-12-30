@@ -366,11 +366,8 @@ mod tests {
         for (_, kind) in CapabilityKind::WORDS {
             let judged =
                 |word: &str, shell| Extra::judged(kind, None, &["a".into(), word.into()], shell);
-            assert_eq!(
-                judged("x y", None).is_err(),
-                kind.reaches_a_shell(),
-                "{kind:?}"
-            );
+            let refused = judged("x y", None).is_err();
+            assert_eq!(refused, kind.reaches_a_shell(), "{kind:?}");
             assert!(judged("b", None).is_ok() && judged("x y", shell.as_ref()).is_ok());
         }
         let secret = ["fine".to_string(), "s3cret word".into()];

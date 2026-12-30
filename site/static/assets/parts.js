@@ -28,7 +28,8 @@
       return null;
     }
   }
-  /** Keeps a text, at least as long as the page stands. */
+  /** Keeps a text, at least as long as the page stands. Without room for it a reload finds the one
+      before: an older draft is more than none, and a server says that a token is not of this start. */
   function keep(name, value) {
     try {
       room(name).setItem(name, value);

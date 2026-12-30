@@ -284,8 +284,8 @@ impl AppState {
         let stop = wait.0.clone();
         let look = move || rhai_engine::check(&cfg.script, &script, stop);
         let found = tokio::task::spawn_blocking(look).await;
-        let found = found.unwrap_or_else(|e| Some(Fault::from(e.to_string())));
-        found.into_iter().collect()
+        let found = found.map_err(message).map_err(Fault::from);
+        found.unwrap_or_else(Some).into_iter().collect()
     }
 
     /// Run one of weapon's own operations (`weapon_core::operations`). When its caller goes before a
