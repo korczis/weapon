@@ -133,6 +133,7 @@ pub const OPERATIONS: [Operation; 10] = [
         input: || object(&[], json!({}), json!({})),
         run: |desk, input| {
             let Nothing {} = read(input)?;
+            desk.look("engagement", json!({}))?;
             Ok(Engagement::told(&desk.cfg.engagement, chrono::Utc::now()))
         },
     },
@@ -308,7 +309,14 @@ impl Desk<'_> {
         Hub::new(self.cfg, self.audit.clone(), self.caller)
     }
 
+    /// With introspect mode off a caller sees only the modes, so a neighbour is not looked at either.
+    fn look(&self, asked: &str, detail: Value) -> Result<(), String> {
+        let open = self.cfg.may_look();
+        open.map_err(|why| self.audit.refuse(asked, self.caller, detail, why))
+    }
+
     fn tools(&self, asked: Tools) -> Result<Value, String> {
+        self.look("tools", json!({ "remote": asked.remote }))?;
         let mut hub = self.hub();
         let tools = hub.tools(&asked.remote)?;
         let contract = hub.contract(&asked.remote)?;
@@ -335,6 +343,7 @@ impl Desk<'_> {
 
     /// What the table does not say where to find is null. A long list of ranges is cut.
     fn jobs(&self, asked: Tools) -> Result<Value, String> {
+        self.look("jobs", json!({ "remote": asked.remote }))?;
         let (scan, at) = self.cfg.job_list(&asked.remote)?;
         let plan = |place: &str| format!("{}{place}", scan.job_plan);
         let ranges = plan(&scan.answer.ranges);
@@ -357,8 +366,9 @@ impl Desk<'_> {
     }
 
     fn records(&self, asked: Records) -> Result<Value, String> {
-        let (_, at) = self.cfg.job_records(&asked.remote)?;
         let (remote, job) = (&asked.remote, &asked.job);
+        self.look("records", json!({ "remote": remote, "job": job }))?;
+        let (_, at) = self.cfg.job_records(remote)?;
         findings::page(&mut self.hub(), remote, at, job, asked.offset)
     }
 
@@ -555,6 +565,30 @@ mod tests {
     }
 
     #[test]
+    fn with_introspect_off_no_neighbour_is_looked_at() {
+        let dir = dir("blind");
+        let mut cfg = scanner(&dir, vec![]);
+        cfg.modes.introspect = false;
+        let one = json!({ "remote": "m", "job": "j" });
+        let whole = json!({ "remote": "m" });
+        for (name, input) in [
+            ("tools", &whole),
+            ("jobs", &whole),
+            ("records", &one),
+            ("engagement", &json!({})),
+        ] {
+            let why = run(&cfg, name, input.clone()).unwrap_err();
+            assert_eq!(why, "introspect mode is disabled", "{name}");
+            let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+            assert!(log.contains(&format!("\"asked\":\"{name}\"")), "{log}");
+        }
+        // Nobody connected: the server still has its first answer.
+        cfg.modes.introspect = true;
+        assert!(run(&cfg, "tools", whole).is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn the_jobs_are_listed_in_the_scanners_order() {
         let dir = dir("jobs");
         let many: Vec<_> = (0..40).map(|n| format!("192.0.2.{n}")).collect();
@@ -636,23 +670,15 @@ mod tests {
         let input = json!({ "remote": "m", "job": "j" });
         let mut cfg = scanner(&dir, vec![json!({ "id": "j", "state": "running" })]);
         let why = run(&cfg, "stop", input.clone()).unwrap_err();
-        assert!(
-            why.contains("adds \"masscan_jobs_cancel\" to `allow`"),
-            "{why}"
-        );
+        let wanted = "adds \"masscan_jobs_cancel\" to `allow`";
+        assert!(why.contains(wanted), "{why}");
         let log = || std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
-        assert!(
-            log().contains("\"asked\":\"stop\"") && !log().contains("remote.call"),
-            "{}",
-            log()
-        );
+        assert!(log().contains("\"asked\":\"stop\""));
+        assert!(!log().contains("remote.call"));
         cfg.federation[0].allow.push("masscan_jobs_cancel".into());
         let told = run(&cfg, "stop", input.clone()).unwrap();
-        assert_eq!(
-            told,
-            json!({ "job": "j", "state": "running" }),
-            "cancelled is not assumed"
-        );
+        // Accepted is not cancelled.
+        assert_eq!(told, json!({ "job": "j", "state": "running" }));
         assert!(log().contains("remote.call"), "{}", log());
         let mut cfg = scanner(&dir, vec![json!({})]);
         cfg.federation[0].allow.push("masscan_jobs_cancel".into());
