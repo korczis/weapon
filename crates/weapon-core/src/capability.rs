@@ -149,14 +149,16 @@ fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult>
         command.env_remove(name);
     }
     let started = Instant::now();
-    let output = command.output().map_err(|why| match command.get_current_dir() {
-        // The system says the same of a program and of a folder that is not there.
-        Some(folder) if !folder.is_dir() => {
-            let text = format!("the folder {} does not exist", folder.display());
-            std::io::Error::new(why.kind(), text)
-        }
-        _ => why,
-    })?;
+    let output = command
+        .output()
+        .map_err(|why| match command.get_current_dir() {
+            // The system says the same of a program and of a folder that is not there.
+            Some(folder) if !folder.is_dir() => {
+                let text = format!("the folder {} does not exist", folder.display());
+                std::io::Error::new(why.kind(), text)
+            }
+            _ => why,
+        })?;
     Ok(InvokeResult {
         exit: output.status.code(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
