@@ -18,7 +18,7 @@ lang_name = { en = "English", cs = "Čeština" }
 other_lang = { en = "Česky", cs = "English" }
 other_lang_hint = { en = "Tato stránka je i v češtině.", cs = "This page is also in English." }
 other_lang_go = { en = "Přepnout do češtiny", cs = "Switch to English" }
-dismiss = { en = "Dismiss", cs = "Zavřít" }
+other_lang_dismiss = { en = "Zavřít", cs = "Dismiss" }
 skip = { en = "Skip to the content", cs = "Přeskočit na obsah" }
 home = { en = "weapon, home page", cs = "weapon, úvodní stránka" }
 start = { en = "Home page", cs = "Úvodní stránka" }

@@ -39,7 +39,8 @@ replaced.
   the button that wraps it; a block that fits is no stop for the keyboard. A pipeline opens in the
   editor by its name, never by its text, and nothing connects or runs by itself.
 - **What may not part.** `weapon-site set`, a step of the build, holds a number with its unit and an address
-  together and draws a backtick of any text as code. What is wider than its place, a table or an equation,
+  together and draws a backtick of any text as code. It cuts a page with the one reader of HTML
+  (`html.rs`), and `check` refuses a page that this reader did not read to its end. What is wider than its place, a table or an equation,
   carries the class `wide`: it scrolls there and is shaded where it is cut.
 - **A line without its colour.** The kinds of edges of a graph differ by pattern and width.
 
@@ -74,6 +75,8 @@ just site-e2e
     "crates/weapon-site/tests/look.rs::a_colour_outside_the_theme_is_refused",
     "crates/weapon-site/tests/look.rs::code_stands_only_in_its_component",
     "crates/weapon-site/src/typeset.rs::a_page_that_is_not_set_is_refused",
+    "crates/weapon-site/src/typeset.rs::a_script_does_not_end_the_setting_of_a_page",
+    "crates/weapon-site/src/typeset.rs::a_reader_that_stops_early_is_told",
     "tests/highlight.test.mjs",
     "tests/site-suite.mjs"
   ]

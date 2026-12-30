@@ -16,7 +16,11 @@
       const tag = document.createElement('script');
       tag.src = base + name;
       tag.onload = resolve;
-      tag.onerror = reject;
+      tag.onerror = () => {
+        delete scripts[name]; // the next one who needs it asks again
+        tag.remove();
+        reject(new Error(`${name} did not load`));
+      };
       document.head.append(tag);
     });
     return scripts[name];
@@ -306,15 +310,18 @@
     covered: () => covered,
   });
 
-  // A paper prints in the light theme with every figure in it, whatever the screen shows.
+  // A paper prints in the light theme with every figure that can be drawn, whatever the screen shows.
   const paper = () => ({
     async print() {
       const dark = isDark();
       root.classList.remove('dark');
-      await Promise.all(figures.map((figure) => figure.picture()));
-      window.print();
-      root.classList.toggle('dark', dark);
-      dispatchEvent(new Event('theme'));
+      try {
+        await Promise.allSettled(figures.map((figure) => figure.picture()));
+        window.print();
+      } finally {
+        root.classList.toggle('dark', dark);
+        dispatchEvent(new Event('theme'));
+      }
     },
   });
 

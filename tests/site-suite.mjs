@@ -988,6 +988,66 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** A paper prints although the library of its figures does not come: the reader's theme returns, and
+    the next print asks for the library again. */
+async function printing(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const url = await page.locator('main ul li a.case').first().evaluate((a) => a.href);
+  const library = '**/vendor/elk.bundled.js*';
+  await page.route(library, (route) => route.abort());
+  await view.visit(url.slice(env.base.length));
+  await page.evaluate(() => {
+    window.print = () => { window.printed = { dark: document.documentElement.classList.contains('dark'), drawn: document.querySelectorAll('.figure .drawn').length }; };
+  });
+  const print = async () => {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: WAIT });
+    return page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+  };
+  assert.deepEqual(await print(), { dark: false, drawn: 0 }, 'without the library');
+  await page.unroute(library);
+  assert.deepEqual(await print(), { dark: false, drawn: await page.locator('.figure').count() }, 'the library is not asked for again');
+  await view.close(`${l.lang} printing`, /ERR_FAILED|did not load/);
+}
+
+/** What a reader of the other language is offered: a notice, not an error, so nothing in it is red,
+    and every word of it is in the language it offers. */
+async function offer(browser, l, env) {
+  for (const width of [390, 1280]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const what = `${l.lang} offer, ${width} px, ${colorScheme}`;
+      const view = await open(browser, { viewport: { width, height: 844 }, locale: l.other, colorScheme, reducedMotion: 'reduce' }, env);
+      const { page } = view;
+      await view.visit(l.prefix);
+      const hint = page.locator('[data-language-hint]');
+      await shown(hint);
+      const { colours, langs, small } = await hint.evaluate((box) => {
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const grey = (colour) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = colour;
+          pen.fillRect(0, 0, 1, 1);
+          const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          return Math.max(...rgb) - Math.min(...rgb) < 16;
+        };
+        const parts = [box, ...box.querySelectorAll('*')];
+        const looks = parts.flatMap((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.borderTopColor]; });
+        return { colours: looks.filter((c) => !grey(c)), langs: [...new Set(parts.map((el) => el.closest('[lang]').lang))],
+          small: [...box.querySelectorAll('a, button')].filter((el) => el.getBoundingClientRect().height < 44).length };
+      });
+      assert.deepEqual({ colours, langs, small }, { colours: [], langs: [l.other], small: 0 }, what);
+      assert.equal(await hint.getByRole('button').innerText(), { en: 'Dismiss', cs: 'Zavřít' }[l.other], what);
+      assert.ok(await overflow(page) <= 0, what);
+      await accessible(page, what);
+      if (env.shots) await page.screenshot({ path: join(env.shots, `offer-${l.lang}-${width}-${colorScheme}.png`) });
+      await view.close(what);
+    }
+  }
+}
+
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
 async function contact(page, subject) {
   const link = page.locator('#contact a[href^="mailto:"]');
@@ -2052,7 +2112,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 
