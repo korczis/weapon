@@ -342,6 +342,18 @@ mod tests {
         }
     }
 
+    /// End the keeping of a job, and wait until that shows: a process that another test starts holds
+    /// the lock too, until it becomes its program.
+    fn lose(kept: Kept) {
+        let job = kept.job.clone();
+        drop(kept);
+        let free = |_| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            job.state() != Ok(State::Running)
+        };
+        assert!((0..100).any(free));
+    }
+
     fn write(job: &Job, text: &str) {
         let file = OpenOptions::new()
             .append(true)
@@ -363,13 +375,7 @@ mod tests {
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Running)));
-        drop(kept);
-        // A process that another test starts holds the lock too, until it becomes its program.
-        let lost = |_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            job.state() == Ok(State::Lost)
-        };
-        assert!((0..100).any(lost));
+        lose(kept);
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Lost)));
@@ -445,7 +451,9 @@ mod tests {
     #[test]
     fn a_lost_job_has_a_last_page_without_an_end() {
         let (_desk, store) = Desk::new("lost");
-        let job = store.create(&request()).unwrap().job;
+        let kept = store.create(&request()).unwrap();
+        let job = kept.job.clone();
+        lose(kept);
         write(&job, "{\"n\":1}\n{\"n\":");
         let page = job.page(0, 9).unwrap();
         assert_eq!(
