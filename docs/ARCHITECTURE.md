@@ -92,8 +92,9 @@ one](federation.md) is configuration.
 
 ## What stands between a request and its effect
 
-1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and `weapon mcp`,
+1. **The door.** A request that names a foreign web page as its origin is refused, and every HTTP
+   request other than GET or HEAD needs the local token (ADR
+   [0004](adr/0004-local-token-and-elevated-mode.md)). A GET without `Origin` is answered, and only reads. The command line and `weapon mcp`,
    which speaks over stdio, have no door: whoever starts them is already your user.
 2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
    run. A script that may run ends at the bounds of `[script]`, and when its caller goes away.

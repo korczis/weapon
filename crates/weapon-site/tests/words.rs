@@ -75,6 +75,22 @@ fn said(says: fn(&str) -> bool) -> String {
         .join("\n")
 }
 
+/// Every foreign page is refused, says this sentence. Only a request that names its page is: a
+/// browser that loads a picture sends no `Origin`, and that request is let in and may read. Where a
+/// link leads is not said, and a refusal somebody caused is not a promise.
+fn shuts_every_page_out(sentence: &str) -> bool {
+    let shown = sentence.split("](").enumerate().map(|(i, part)| match i {
+        0 => part,
+        _ => part.split_once(')').map_or("", |(_, after)| after),
+    });
+    let sentence = shown.collect::<String>().replace("odmítnutí", "");
+    let has = |all: &[&str]| all.iter().any(|w| sentence.contains(w));
+    has(&["foreign", "cizí"])
+        && has(&["page", "stránk", "stránek"])
+        && has(&["refuse", "odmít"])
+        && !has(&["name", "jmén", "uvád", "uvede", "naming", "origin`"])
+}
+
 /// A sentence that promises more about a scan than weapon holds: a scan starts only inside the
 /// engagement when weapon is asked for it, and a program of the workspace is not asked.
 fn boast(sentence: &str) -> bool {
@@ -139,6 +155,25 @@ fn a_page_promises_only_the_scans_weapon_is_asked_for() {
         assert_eq!(sentences(good, boast), Vec::<String>::new());
     }
     assert_eq!(said(boast), "");
+}
+
+#[test]
+fn a_page_says_which_foreign_requests_are_refused() {
+    for bad in [
+        "Requests from foreign web pages are refused.",
+        "A web page of a foreign origin is refused, and anything but a GET needs the token.",
+        "Volání z cizích webových stránek odmítá.",
+        "| Cizí stránky se odmítají | věty |",
+    ] {
+        assert!(!sentences(bad, shuts_every_page_out).is_empty(), "{bad}");
+    }
+    for good in [
+        "A request that names a foreign web page as its origin is refused.",
+        "Požadavek, který uvádí cizí stránku, odmítne.",
+    ] {
+        assert!(sentences(good, shuts_every_page_out).is_empty(), "{good}");
+    }
+    assert_eq!(said(shuts_every_page_out), "");
 }
 
 fn words() -> Value {
