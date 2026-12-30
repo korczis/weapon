@@ -673,6 +673,7 @@ mod tests {
         let state = AppState::new(cfg);
         for (path, input) in [
             ("/discover", json!({})),
+            ("/tools", json!({})),
             ("/engagement", json!({})),
             ("/tools", json!({ "remote": "m" })),
             ("/jobs", json!({ "remote": "m" })),
@@ -683,7 +684,7 @@ mod tests {
             assert_eq!(st, StatusCode::FORBIDDEN, "{path}");
         }
         // What fails for another reason keeps its own status.
-        let (st, _) = post(state, "/tools", json!({}), None).await;
+        let (st, _) = post(test_state(), "/tools", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
     }
 }
