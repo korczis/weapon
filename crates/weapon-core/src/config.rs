@@ -12,6 +12,7 @@ use serde_json::{json, Map, Value};
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::remote::Effect;
+use crate::transport::Locals;
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -57,6 +58,7 @@ impl Modes {
 #[serde(deny_unknown_fields)]
 pub struct RemoteMcp {
     pub name: String,
+    /// `http://…` of a server of its own, or `local:<name>` of one inside weapon.
     pub url: String,
     #[serde(default)]
     pub description: String,
@@ -326,6 +328,9 @@ pub struct Config {
     /// The folder of the file this was read from; empty without one. It is not a setting.
     #[serde(skip)]
     pub base: PathBuf,
+    /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
+    #[serde(skip)]
+    pub locals: Locals,
     /// The file with the authorization of the test (`engagement.example.toml`). Empty: nothing is sent.
     pub engagement: PathBuf,
     /// Libraries of other projects, loaded when they are first asked.
@@ -369,6 +374,7 @@ impl Default for Config {
         Self {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
+            locals: Locals::default(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
             groups: None,

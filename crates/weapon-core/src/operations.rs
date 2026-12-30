@@ -479,7 +479,9 @@ mod tests {
     use super::*;
     use crate::config::RemoteMcp;
     use crate::library::tests as library;
-    use crate::remote::tests::{hello, plan, reply, server, told, tools_of_a_scanner, usual, ALL};
+    use crate::remote::tests::{
+        hello, inside, plan, reply, server, told, tools_of_a_scanner, usual, ALL,
+    };
     use std::path::PathBuf;
 
     fn dir(name: &str) -> PathBuf {
@@ -495,9 +497,7 @@ mod tests {
         Desk { cfg, audit, caller }.run(name, input)
     }
 
-    /// A configuration with a scanner that lists its tools and then answers in turn.
-    fn scanner(dir: &std::path::Path, answers: Vec<Value>) -> Config {
-        let mut replies = hello();
+    fn listing() -> Value {
         let mut tools = usual(&ALL);
         let events =
             json!({ "name": "masscan_jobs_events", "annotations": { "readOnlyHint": true } });
@@ -510,7 +510,13 @@ mod tests {
         let tools_told = tools["tools"].as_array_mut().unwrap();
         tools_told.push(events);
         tools_told.extend(reads);
-        replies.push(reply(2, tools));
+        tools
+    }
+
+    /// A configuration with a scanner that lists its tools and then answers in turn.
+    fn scanner(dir: &std::path::Path, answers: Vec<Value>) -> Config {
+        let mut replies = hello();
+        replies.push(reply(2, listing()));
         for (id, answer) in (3..).zip(answers) {
             replies.push(reply(id, told(answer)));
         }
@@ -584,6 +590,50 @@ mod tests {
         lost.federation[0].scan = None;
         let why = run(&lost, "events", json!({ "remote": "m", "job": "j" })).unwrap_err();
         assert!(why.contains("how m tells events"), "{why}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_scanner_inside_weapon_goes_through_every_operation() {
+        let dir = dir("inside");
+        let planned = plan("192.0.2.0/25", "f");
+        let job = json!({ "id": "j", "state": "running", "plan": planned });
+        let record = json!({ "ip": "192.0.2.1", "port": 80 });
+        let answers = [
+            planned.clone(),
+            planned,
+            job.clone(),
+            json!({ "jobs": [job], "next": null }),
+            json!({ "records": [record], "total": 1, "next": null }),
+            json!({ "cursor": 1, "missed": 0, "finished": true, "events": [{ "type": "end" }] }),
+            json!({ "id": "j", "state": "cancelled" }),
+        ];
+        let (locals, seen) = inside(listing(), answers.map(told).into());
+        let mut cfg = scanner(&dir, vec![]);
+        cfg.locals = locals;
+        cfg.federation[0].url = "local:here".into();
+        cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+        let one = json!({ "remote": "m", "job": "j" });
+        for (name, input, place, wanted) in [
+            ("scan", asked(true), "/fingerprint", json!("f")),
+            ("scan", asked(false), "/id", json!("j")),
+            (
+                "jobs",
+                json!({ "remote": "m" }),
+                "/jobs/0/open",
+                json!(true),
+            ),
+            ("records", one.clone(), "/records/0/port", json!(80)),
+            ("events", one.clone(), "/events/0/name", json!("m.end")),
+            ("stop", one, "/state", json!("cancelled")),
+        ] {
+            let told = run(&cfg, name, input).unwrap();
+            assert_eq!(told.pointer(place), Some(&wanted), "{name}: {told}");
+        }
+        let calls = seen.lock().unwrap();
+        assert_eq!(calls.iter().filter(|c| c.contains("tools/call")).count(), 7);
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("\"remote.emit\"").count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

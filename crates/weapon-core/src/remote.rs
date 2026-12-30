@@ -1,4 +1,4 @@
-//! A client for federated MCP servers over HTTP.
+//! A client for federated MCP servers. How one is reached is its [`Transport`].
 //!
 //! Each neighbour stays its own process with its own licence, scope and policy;
 //! weapon only calls the tools it publishes. What a tool does is its [`Effect`], read
@@ -7,7 +7,6 @@
 //! reach the network runs only through [`Hub::scan`].
 
 use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Read};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -19,10 +18,8 @@ use crate::capability::Danger;
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
 use crate::library::hash;
+use crate::transport::{open, Locals, Transport, PROTOCOL_VERSION};
 
-const PROTOCOL_VERSION: &str = "2025-06-18";
-/// The longest reply that is read, so a server cannot exhaust memory.
-const MAX_REPLY: u64 = 16 * 1024 * 1024;
 /// The most pages of a tool list that are read, so a repeated cursor ends.
 const MAX_PAGES: usize = 50;
 
@@ -109,45 +106,18 @@ fn ordered(value: &Value) -> Value {
 /// One connected MCP server.
 struct Remote {
     cfg: RemoteMcp,
-    agent: ureq::Agent,
-    token: Option<String>,
-    session: Option<String>,
-    version: String,
-    next_id: u64,
+    way: Box<dyn Transport>,
     tools: BTreeMap<String, Tool>,
     contract: String,
-    /// Set when the server could not be reached or refused the connection's session.
-    lost: bool,
 }
 
 impl Remote {
-    fn connect(cfg: &RemoteMcp) -> Result<Self, String> {
-        if !cfg.url.starts_with("http://") {
-            return Err(format!(
-                "{}: only http:// endpoints are supported",
-                cfg.name
-            ));
-        }
-        let token = if cfg.token_env.is_empty() {
-            None
-        } else {
-            let missing = |_| format!("{}: {} is not set", cfg.name, cfg.token_env);
-            Some(std::env::var(&cfg.token_env).map_err(missing)?)
-        };
+    fn connect(cfg: &RemoteMcp, locals: &Locals) -> Result<Self, String> {
         let mut remote = Self {
+            way: open(cfg, locals).map_err(|e| format!("{}: {e}", cfg.name))?,
             cfg: cfg.clone(),
-            // A redirect would carry the token to another host.
-            agent: ureq::AgentBuilder::new()
-                .redirects(0)
-                .timeout(Duration::from_secs(cfg.timeout_seconds))
-                .build(),
-            token,
-            session: None,
-            version: PROTOCOL_VERSION.into(),
-            next_id: 0,
             tools: BTreeMap::new(),
             contract: String::new(),
-            lost: false,
         };
         remote.handshake()?;
         remote.load_tools()?;
@@ -175,11 +145,8 @@ impl Remote {
                 "clientInfo": { "name": "weapon", "version": env!("CARGO_PKG_VERSION") }
             }),
         )?;
-        if let Some(version) = hello["protocolVersion"].as_str() {
-            self.version = version.into();
-        }
-        self.post(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))?;
-        Ok(())
+        let greeted = self.way.greeted(&hello);
+        greeted.map_err(|e| format!("{}: {e}", self.cfg.name))
     }
 
     fn load_tools(&mut self) -> Result<(), String> {
@@ -215,39 +182,9 @@ impl Remote {
         Err(format!("{}: the tool list does not end", self.cfg.name))
     }
 
-    fn post(&mut self, body: &Value) -> Result<ureq::Response, String> {
-        let mut request = self
-            .agent
-            .post(&self.cfg.url)
-            .set("Accept", "application/json, text/event-stream")
-            .set("MCP-Protocol-Version", &self.version);
-        if let Some(session) = &self.session {
-            request = request.set("Mcp-Session-Id", session);
-        }
-        if let Some(token) = &self.token {
-            request = request.set("Authorization", &format!("Bearer {token}"));
-        }
-        let sent = request.send_json(body);
-        self.lost = sent.is_err();
-        let response = sent.map_err(|e| format!("{}: {e}", self.cfg.name))?;
-        if let Some(session) = response.header("Mcp-Session-Id") {
-            self.session = Some(session.into());
-        }
-        Ok(response)
-    }
-
     fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        self.next_id += 1;
-        let id = self.next_id;
-        let body = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        let response = self.post(&body)?;
-        let stream = response.content_type() == "text/event-stream";
-        let reply = read_reply(&mut response.into_reader(), id, stream)
-            .map_err(|e| format!("{}: {method}: {e}", self.cfg.name))?;
-        match reply.get("error") {
-            Some(error) => Err(format!("{}: {method}: {error}", self.cfg.name)),
-            None => Ok(reply["result"].clone()),
-        }
+        let answer = self.way.request(method, params);
+        answer.map_err(|e| format!("{}: {e}", self.cfg.name))
     }
 
     fn tool(&self, tool: &str) -> Result<&Tool, String> {
@@ -382,33 +319,10 @@ fn content(result: &Value) -> Value {
     serde_json::from_str(&text).unwrap_or(Value::String(text))
 }
 
-/// Read the reply to request `id` from a JSON body or an event stream.
-fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, String> {
-    let body = BufReader::new(body.take(MAX_REPLY));
-    if !stream {
-        let told = serde_json::from_reader(body);
-        return told.map_err(|e| format!("{e} (at most 16 MiB of a reply are read)"));
-    }
-    let mut data = String::new();
-    for line in body.lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        if let Some(part) = line.strip_prefix("data:") {
-            data.push_str(part.trim_start());
-            data.push('\n');
-        } else if line.is_empty() {
-            // Progress and log messages share the stream with the reply.
-            match serde_json::from_str::<Value>(&data) {
-                Ok(message) if message["id"] == id => return Ok(message),
-                _ => data.clear(),
-            }
-        }
-    }
-    Err("the stream ended without a reply (at most 16 MiB of it are read)".into())
-}
-
 /// Every configured server, connected when it is first used.
 pub struct Hub {
     endpoints: Vec<RemoteMcp>,
+    locals: Locals,
     open: BTreeMap<String, Remote>,
     orchestrate: bool,
     audit: Audit,
@@ -467,6 +381,7 @@ impl Hub {
     pub fn new(cfg: &Config, audit: Audit, caller: &str) -> Self {
         Self {
             endpoints: cfg.federation.clone(),
+            locals: cfg.locals.clone(),
             open: BTreeMap::new(),
             orchestrate: cfg.modes.orchestrate,
             audit,
@@ -480,7 +395,7 @@ impl Hub {
     /// The connection to a server. One that failed is made anew, so that a server that was
     /// started again is asked, and its contract judged, again.
     fn remote(&mut self, name: &str) -> Result<&mut Remote, String> {
-        self.open.retain(|_, remote| !remote.lost);
+        self.open.retain(|_, remote| !remote.way.lost());
         if !self.open.contains_key(name) {
             let endpoint = self.endpoints.iter().find(|e| e.name == name);
             let endpoint = endpoint.ok_or_else(|| {
@@ -493,7 +408,7 @@ impl Hub {
             let starts = scanners.map(|s| (s.start.clone(), Effect::Emit));
             let mut endpoint = endpoint.clone();
             endpoint.effects.extend(starts);
-            let remote = Remote::connect(&endpoint)?;
+            let remote = Remote::connect(&endpoint, &self.locals)?;
             self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);
         }
@@ -830,7 +745,7 @@ pub(crate) mod tests {
     }
 
     use super::*;
-    use std::io::Write;
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
 
@@ -1066,6 +981,10 @@ pub(crate) mod tests {
     fn configuration_mistakes_are_named() {
         let (mut closed, _) = hub("http://127.0.0.1:1/mcp", &[], "");
         assert!(closed.tools("m").is_err());
+        // One that is gone after it greeted.
+        let (mut brief, _) = hub(&server(hello()[..1].to_vec()).0, &[], "");
+        let why = brief.tools("m").unwrap_err();
+        assert!(why.starts_with("m: http://"), "{why}");
         let (mut https, _) = hub("https://example.org/mcp", &[], "");
         assert!(https.tools("m").unwrap_err().contains("only http://"));
         let (mut unset, _) = hub("http://127.0.0.1:1/mcp", &[], "WEAPON_TEST_UNSET");
@@ -1082,22 +1001,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn replies_are_read_from_streams_and_bodies() {
-        let stream = "event: message\ndata: {\"method\":\"progress\"}\n\n\
-                      data: {\"id\":7,\ndata: \"result\":1}\n\n";
-        assert_eq!(
-            read_reply(&mut stream.as_bytes(), 7, true).unwrap()["result"],
-            1
-        );
-        assert!(read_reply(&mut stream.as_bytes(), 8, true)
-            .unwrap_err()
-            .contains("without a reply"));
-        assert!(read_reply(&mut &b"\xff\n"[..], 7, true).is_err());
-        assert!(read_reply(&mut &b"no"[..], 7, false).is_err());
-        assert_eq!(
-            content(&json!({ "content": [{ "text": "{\"a\":1}" }] })),
-            json!({ "a": 1 })
-        );
+    fn a_text_that_is_json_is_read_as_json() {
+        let content = content(&json!({ "content": [{ "text": "{\"a\":1}" }] }));
+        assert_eq!(content, json!({ "a": 1 }));
     }
 
     fn masscan_listing() -> Value {
@@ -1146,6 +1052,102 @@ pub(crate) mod tests {
             .any(|s| s.contains("\"cancel\"")));
         let log = std::fs::read_to_string(audit).unwrap();
         assert!(log.contains("does more than read"), "{log}");
+    }
+
+    /// A server inside weapon, named `here`: each call takes the next answer, however often the
+    /// server is met. What it was asked is kept.
+    pub(crate) fn inside(tools: Value, answers: Vec<Value>) -> (Locals, Arc<Mutex<Vec<String>>>) {
+        struct Inside(Arc<Mutex<Vec<Value>>>, Arc<Mutex<Vec<String>>>, Value);
+        impl Transport for Inside {
+            fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+                let asked = json!({ "method": method, "params": params }).to_string();
+                self.1.lock().unwrap().push(asked);
+                match method {
+                    "initialize" => Ok(json!({})),
+                    "tools/list" => Ok(self.2.clone()),
+                    _ => Ok(self.0.lock().unwrap().remove(0)),
+                }
+            }
+        }
+        let (answers, seen) = (
+            Arc::new(Mutex::new(answers)),
+            Arc::<Mutex<Vec<_>>>::default(),
+        );
+        let (mut locals, asked) = (Locals::default(), Arc::clone(&seen));
+        let open = move |_: &RemoteMcp| -> Result<Box<dyn Transport>, String> {
+            Ok(Box::new(Inside(
+                answers.clone(),
+                asked.clone(),
+                tools.clone(),
+            )))
+        };
+        locals.add("here", Arc::new(open));
+        (locals, seen)
+    }
+
+    /// The same act on the same answers, over HTTP and inside weapon, ends the same way, asks the
+    /// same questions and leaves the same lines.
+    #[test]
+    fn a_server_inside_weapon_is_judged_like_any_other() {
+        type Act = fn(&mut Hub) -> Result<Value, String>;
+        let run: Act = |hub| hub.scan("m", permit(false));
+        let good = || told(plan("192.0.2.0/25", "f"));
+        let job = |print: &str| told(json!({ "id": "j", "plan": plan("192.0.2.0/25", print) }));
+        let wide = told(plan("192.0.2.0/23", "f"));
+        let ended = told(json!({ "id": "j", "state": "cancelled" }));
+        let emits = scanner(&ALL, json!({ "readOnlyHint": true }), json!({}));
+        let start = "masscan_scan_start";
+        let cancel: Act = |hub| hub.call("m", "masscan_jobs_cancel", &json!({ "job": "j" }));
+        let read: Act = |hub| hub.read("m", "masscan_jobs_cancel", &json!({ "job": "j" }));
+        let emit: Act = |hub| hub.call("m", "masscan_scan_start", &json!({}));
+        for (allow, tools, answers, act, wanted) in [
+            (start, usual(&ALL), vec![good(), job("f")], run, ""),
+            ("", usual(&ALL), vec![], run, "not in `allow`"),
+            (start, emits, vec![], run, "more than cancel"),
+            (start, usual(&ALL), vec![wide], run, "more than was asked"),
+            (
+                start,
+                usual(&ALL),
+                vec![good(), job("other"), ended],
+                run,
+                "not what was planned; the scanner accepted its cancellation and says that the job is `cancelled`",
+            ),
+            (start, usual(&ALL), vec![], cancel, "not in `allow`"),
+            (start, usual(&ALL), vec![], read, "more than read"),
+            (start, usual(&ALL), vec![], emit, "may reach the network"),
+        ] {
+            let (url, over_http) = server(talk(tools.clone(), answers.clone()));
+            let (locals, within) = inside(tools, answers);
+            let end = |url: &str| {
+                let (mut hub, audit) = hub(url, &[allow], "");
+                hub.endpoints[0].scan = Some(tools_of_a_scanner());
+                hub.locals = locals.clone();
+                let end = act(&mut hub);
+                let log = std::fs::read_to_string(audit).unwrap();
+                let lines = log.lines().map(|l| serde_json::from_str::<Value>(l).unwrap());
+                let what = |l: Value| (l["action"].clone(), l["detail"]["why"].clone());
+                (end, lines.map(what).collect::<Vec<_>>())
+            };
+            let (one, other) = (end(&url), end("local:here"));
+            assert_eq!(one, other);
+            assert!(!one.1.is_empty() && one.1[0].0.is_string(), "{one:?}");
+            let why = one.0.map(|_| String::new()).unwrap_or_else(|why| why);
+            assert!(why.contains(wanted) && why.is_empty() == wanted.is_empty(), "{why}");
+            // Only HTTP needs the note that the greeting is over.
+            let (one, other) = (over_http.lock().unwrap(), within.lock().unwrap());
+            assert_eq!(one.len() - 1, other.len());
+        }
+    }
+
+    #[test]
+    fn an_entry_that_names_no_server_inside_weapon_is_refused() {
+        let (mut hub, _) = hub("local:nmap", &[], "");
+        let why = hub.tools("m").unwrap_err();
+        assert_eq!(why, "m: weapon has no local server `nmap`; it has none");
+        hub.locals = inside(json!({}), vec![]).0;
+        assert_eq!(format!("{:?}", hub.locals), "{\"here\"}");
+        let why = hub.tools("m").unwrap_err();
+        assert_eq!(why, "m: weapon has no local server `nmap`; it has here");
     }
 
     pub(crate) fn tools_of_a_scanner() -> ScanTools {
