@@ -442,20 +442,22 @@ description = { en = "Every operation of weapon's HTTP server, derived from the 
 raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
 # The paths that are no operation of the table; those have their words in labs.console.asks. The
 # English is the summary in crates/weapon/src/openapi.rs.
+# `of` marks the English a Czech text was made from. The build refuses the text when that English
+# has changed, shows both and names the new mark; read them before you write it.
 [api.asks]
-"/healthz" = { cs = "Ověření, že server běží" }
-"/summary" = { cs = "Zapnuté režimy a v režimu introspect také počty schopností podle druhu" }
-"/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)" }
-"/capabilities" = { cs = "Seznam schopností (režim introspect)" }
-"/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)" }
-"/invoke" = { cs = "Spustí schopnost (režim orchestrate)" }
-"/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token" }
-"/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
-"/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai" }
-"/live" = { cs = "WebSocket editoru a konzole: check, run, stop, files, open, save, follow, unfollow; v každém textovém rámci jeden objekt JSON" }
-"/editor" = { cs = "Editor Rhai, stránka, která mluví s /live" }
-"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live" }
-"/exec" = { cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)" }
+"/healthz" = { cs = "Ověření, že server běží", of = "201d0bb5" }
+"/summary" = { cs = "Zapnuté režimy a v režimu introspect také počty schopností podle druhu", of = "d30857b8" }
+"/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)", of = "e77d0f28" }
+"/capabilities" = { cs = "Seznam schopností (režim introspect)", of = "71542b87" }
+"/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)", of = "488197df" }
+"/invoke" = { cs = "Spustí schopnost (režim orchestrate)", of = "09d4c439" }
+"/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token", of = "f823eac7" }
+"/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho", of = "84ef2430" }
+"/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }
+"/live" = { cs = "WebSocket editoru a konzole: {requests}; v každém textovém rámci jeden objekt JSON", of = "23807f61" }
+"/editor" = { cs = "Editor Rhai, stránka, která mluví s /live", of = "4ec4d717" }
+"/console" = { cs = "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live", of = "631e08a1" }
+"/exec" = { cs = "Spustí libovolný příkaz (režim exec; vyžaduje X-Weapon-Token)", of = "9f2940f2" }
 
 [list]
 # Capabilities that had a page once.
@@ -978,16 +980,16 @@ line = { en = "Line", cs = "Řádek" }
 job = { en = "Job", cs = "Úloha" }
 # The English of an operation is its `about` in crates/weapon-core/src/operations.rs.
 [labs.console.asks]
-tools = { cs = "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy" }
-call = { cs = "Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne" }
-scan = { cs = "Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje" }
-jobs = { cs = "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily" }
-records = { cs = "Jedna stránka toho, co úloha našla, i u staré úlohy, jejíž události už skener zapomněl; jejím textům nevěřte" }
-stop = { cs = "Požádá skener o zrušení úlohy a řekne stav, který skener pak uvede; úloha skončí, až to skener sám ohlásí" }
-engagement = { cs = "Platná zakázka: co povoluje a do kdy, nebo proč žádná není" }
-events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál" }
-compare = { cs = "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)" }
-library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť" }
+tools = { cs = "Nástroje, které připojený server zveřejňuje, co který dělá, a hash této smlouvy", of = "7be62c76" }
+call = { cs = "Zavolá nástroj připojeného serveru; ten, který něco mění, musí být v `allow`, a ten, který může sáhnout na síť, se odmítne", of = "f3e0d0b8" }
+scan = { cs = "Spustí jeden sken v rozsahu zakázky z konfigurace, nebo ho jen naplánuje", of = "fdf7cc44" }
+jobs = { cs = "Úlohy, které skener uvádí, v jeho pořadí, a které z nich ještě neskončily", of = "e9bd48d9" }
+records = { cs = "Jedna stránka toho, co úloha našla, i u staré úlohy, jejíž události už skener zapomněl; jejím textům nevěřte", of = "2184cfba" }
+stop = { cs = "Požádá skener o zrušení úlohy a řekne stav, který skener pak uvede; úloha skončí, až to skener sám ohlásí", of = "89a45352" }
+engagement = { cs = "Platná zakázka: co povoluje a do kdy, nebo proč žádná není", of = "f07dcfbd" }
+events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál", of = "d584ec40" }
+compare = { cs = "Co se mezi dvěma skeny otevřelo a zavřelo a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)", of = "4cbc23ee" }
+library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť", of = "3610f636" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
