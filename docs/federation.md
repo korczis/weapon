@@ -59,7 +59,8 @@ A server that scans also gets `[federation.scan]`. The lines for masscan are in
   `--job` names one.
 - `[federation.scan.records]`: which tools tell a job and its records, and where a record holds its
   address, port and banner, which statuses mean open and closed, and which services send a text that
-  stays the same (`steady`). `weapon compare`, `weapon records` and every follow need it.
+  stays the same (`steady`), and the protocols that say only that a host is up and so link no hosts
+  (`presence`). A table that lacks one of these is refused, and the error names it. `weapon compare`, `weapon records` and every follow need it.
 - `[federation.scan.answer]`: where in the plan the ranges, ports, rate, `transmits`, fingerprint
   and refusal stand, as JSON pointers.
 

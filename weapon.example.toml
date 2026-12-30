@@ -160,6 +160,7 @@ banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
 steady = ["X509"]
+presence = ["arp", "icmp"]
 page = 500
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says

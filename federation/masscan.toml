@@ -88,4 +88,5 @@ banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
 steady = ["X509"]
+presence = ["arp", "icmp"]
 page = 500

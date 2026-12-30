@@ -71,6 +71,8 @@ pub struct Seen {
     pub transmits: bool,
     /// Records whose status the configuration does not name.
     pub unknown: usize,
+    /// The protocols that say only that a host is up.
+    pub presence: Vec<String>,
 }
 
 /// Hosts linked through what they have in common, directly or through one another.
@@ -113,6 +115,7 @@ pub fn read(
             .as_u64()
             .ok_or_else(|| odd(&at.created))?,
         done: part(&at.state)? == at.done.as_str(),
+        presence: at.presence.clone(),
         ..Seen::default()
     };
     // The job tells how many records it has. Fewer in the list means that some were lost.
@@ -219,8 +222,8 @@ impl Seen {
     /// The hosts, and what each one could share with another.
     fn traits(&self) -> BTreeMap<IpAddr, BTreeSet<Trait>> {
         let mut ports: BTreeMap<IpAddr, Vec<String>> = BTreeMap::new();
-        // An ARP or ICMP answer says that a host is up, which links nobody.
-        let service = |p: &&Port| !matches!(&*p.proto, "arp" | "icmp");
+        // An answer that says only that a host is up links nobody.
+        let service = |p: &&Port| !self.presence.contains(&p.proto);
         for p in self.open.iter().filter(service) {
             let name = format!("{}/{}", p.proto, p.port);
             ports.entry(p.ip).or_default().push(name);

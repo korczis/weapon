@@ -134,6 +134,8 @@ pub struct JobRecords {
     pub closed: Vec<String>,
     /// The services whose text is the same at every connection, so that it tells hosts apart.
     pub steady: Vec<String>,
+    /// The protocols of a record that says only that a host is up. That links no hosts.
+    pub presence: Vec<String>,
     pub page: u64,
 }
 
@@ -367,7 +369,16 @@ impl Config {
             Some(p) => {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
-                toml::from_str(&text).map_err(|e| named(&e))?
+                toml::from_str(&text).map_err(|e| {
+                    // A table copied from an older version lacks what weapon has learned to ask.
+                    let lacks = e.message().starts_with("missing field");
+                    let hint = "add it as weapon.example.toml has it";
+                    named(&if lacks {
+                        format!("{e}{hint}")
+                    } else {
+                        e.to_string()
+                    })
+                })?
             }
             None => Config::default(),
         };
@@ -631,6 +642,20 @@ mod tests {
     }
 
     #[test]
+    fn an_older_table_is_refused_with_what_to_add() {
+        let file = std::env::temp_dir().join(format!("weapon-older-{}.toml", std::process::id()));
+        let example = include_str!("../../../weapon.example.toml");
+        let older = example.replace("\npresence = ", "\n# ");
+        assert_ne!(older, example);
+        std::fs::write(&file, older).unwrap();
+        let why = Config::load(Some(&file)).unwrap_err().to_string();
+        assert!(why.contains("[federation.scan.records]"), "{why}");
+        let wanted = "missing field `presence`\nadd it as weapon.example.toml has it";
+        assert!(why.ends_with(wanted), "{why}");
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
     fn load_reads_toml_file() {
         let _g = ENV_LOCK.lock().unwrap();
         let p = std::env::temp_dir().join(format!("weapon-cfg-{}.toml", std::process::id()));
@@ -717,10 +742,8 @@ mod tests {
         assert_eq!(cfg.only_scanner(), Ok("masscan"));
         let copied: ScanTools =
             toml::from_str(include_str!("../../../federation/masscan.toml")).unwrap();
-        let own = cfg.job_events("masscan").unwrap();
-        assert_eq!(format!("{own:?}"), format!("{:?}", copied.events.unwrap()));
-        let own = cfg.job_records("masscan").unwrap().1;
-        assert_eq!(format!("{own:?}"), format!("{:?}", copied.records.unwrap()));
+        let own = cfg.job_records("masscan").unwrap().0;
+        assert_eq!(format!("{own:?}"), format!("{copied:?}"));
         // The groups stand in the example as a comment: their lines are the file's own.
         let groups = include_str!("../../../federation/algoglyph.toml").lines();
         for line in groups.filter(|l| l.contains(" = ")) {
