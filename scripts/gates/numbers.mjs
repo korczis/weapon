@@ -103,7 +103,7 @@ export function main(options, root = resolve(import.meta.dirname, '../..')) {
   const { files: listed, text } = sources(root);
   const files = listed().filter((f) => READ.test(f) && !LEFT.test(f));
   const held = claims(text(CLAIMS));
-  const lists = execFileSync('git', ['ls-files', 'docs/experiments/*/numbers.json'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const lists = listed().filter((f) => /^docs\/experiments\/[^/]+\/numbers\.json$/.test(f));
   const results = calculated(lists.map((file) => JSON.parse(text(file))));
   const all = files.map((file) => [file, loose(text(file), file, held.get(file), results.get(file))]).filter(([, found]) => found.length);
   if (options.includes('--list')) {

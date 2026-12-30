@@ -28,7 +28,7 @@
     { "files": ["site/runs.json"],
       "from": ["crates/weapon/tests/neighbours.rs"],
       "write": "WEAPON_RECORD=1 bash scripts/neighbours.sh", "check": "bash scripts/neighbours.sh", "gate": "neighbours", "needs": "the real neighbours" },
-    { "files": ["docs/experiments/host-inventory/published.json", "docs/experiments/invocation-log/published.json", "docs/experiments/parent-process/published.json", "docs/experiments/pipeline-drift/published.json", "docs/experiments/quiet-reading/published.json", "docs/experiments/reproduce-finding/published.json", "docs/experiments/scope-gate/published.json"],
+    { "files": ["docs/experiments/detection-rules/published.json", "docs/experiments/host-inventory/published.json", "docs/experiments/invocation-log/published.json", "docs/experiments/parent-process/published.json", "docs/experiments/pipeline-drift/published.json", "docs/experiments/quiet-reading/published.json", "docs/experiments/reproduce-finding/published.json", "docs/experiments/scope-gate/published.json"],
       "from": ["docs/experiments/*/*.mjs"],
       "measured": "A result is published once, with the paper that explains it. The experiment prints the new one when it differs, and its author corrects the paper with the file.",
       "check": "bash scripts/experiments.sh", "gate": "experiments", "needs": "a build of weapon and some minutes" },
