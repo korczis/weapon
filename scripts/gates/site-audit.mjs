@@ -55,6 +55,16 @@ export function vendored(folder) {
   return readFileSync(join(folder, 'VERSION'), 'utf8').trimEnd().endsWith(`\nsha256: ${sum}`);
 }
 
+/** The flag that names the installed Chrome, where Playwright has no browser for this system. */
+export async function browser(launch = () => chromium.launch()) {
+  try {
+    await (await launch()).close();
+    return [];
+  } catch {
+    return ['--chromium', CHROME];
+  }
+}
+
 export async function main([url], { root = ROOT, audit = join(root, 'scripts/vendor/site-audit') } = {}) {
   const say = (why) => { console.error(`site-audit: ${why}`); return 2; };
   if (!vendored(audit)) return say('scripts/vendor/site-audit/site-audit.cjs is not the file VERSION records');
@@ -65,9 +75,9 @@ export async function main([url], { root = ROOT, audit = join(root, 'scripts/ven
   rmSync(`${out}.json`, { force: true });
   const server = url ? null : await serve(folder);
   const base = url ?? `http://127.0.0.1:${server.address().port}${PATH}`;
-  const own = chromium.executablePath();
+  const chrome = await browser();
   const args = [join(audit, 'site-audit.cjs'), base, '--site-url', SITE, '--axe', '--out', out, ...SAMPLES,
-    '--chromium', existsSync(own) ? own : CHROME, '--node-modules', join(ROOT, 'node_modules')];
+    ...chrome, '--node-modules', join(ROOT, 'node_modules')];
   const code = await new Promise((done) => { spawn(process.execPath, args, { stdio: 'inherit' }).on('close', done); });
   server?.close();
   if (!existsSync(`${out}.json`)) return say(`the audit did not finish, exit ${code}`);

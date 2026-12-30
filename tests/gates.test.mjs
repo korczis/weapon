@@ -172,6 +172,11 @@ test('site audit: what fails is a finding, and so is a run that was cut short', 
   assert.deepEqual(audit.findings(report).map((f) => `${f.check}: ${f.finding}`), ['a: x', 'a: y', 'b: broke', 'audit.whole: the audit ran out of time']);
 });
 
+test('site audit: without a browser of its own it takes the installed Chrome', async () => {
+  assert.deepEqual(await audit.browser(async () => ({ close() {} })), []);
+  assert.match((await audit.browser(async () => { throw new Error('none'); }))[1], /Google Chrome$/);
+});
+
 test('site audit: the build is served as Pages serves it', async () => {
   const site = folder({ 'index.html': 'home', 'a/index.html': 'a', '404.html': 'none', 'x.bin': 'x' });
   const server = await audit.serve(site);
