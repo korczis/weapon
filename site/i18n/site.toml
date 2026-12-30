@@ -54,7 +54,7 @@ footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence M
 title = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
 description = { en = "weapon is our framework: it reads an environment like an operator reads a target, drives the whole arsenal from one place, and keeps a record that holds up.", cs = "weapon je náš framework: čte prostředí jako operátor cíl, řídí celý arzenál z jednoho místa a vede záznam, který obstojí." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
-og_alt = { en = "weapon — the framework we run on the hard problems", cs = "weapon — framework, který nasazujeme na těžké problémy" }
+og_alt = { en = "weapon: Your pentest tools, run as one.", cs = "weapon: Všechny pentestové nástroje z jednoho místa." }
 
 [[nav]]
 href = "#tools"
