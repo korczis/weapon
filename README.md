@@ -308,7 +308,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
 
 - **Done means live** — `majordomus finish --outcome completed` asks `scripts/gates/done.mjs`, which
   accepts a commit only when it is on main, served by production and verified there. `just done` asks
-  it by hand.
+  it by hand. One workflow leads from the tests to the live site
+  ([how](docs/ARCHITECTURE.md#how-a-change-reaches-the-site)).
 - **The site is audited twice** — the owner's audit judges the build before the deploy and production
   after it. Its list of tolerated faults may only shrink (`just site-audit`).
 - **No feature without its surfaces** — `just gates` refuses a command, route, tool or Rhai function

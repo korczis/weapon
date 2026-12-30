@@ -110,6 +110,7 @@ export function row(one, has, seen) {
 /** Every finding, and the matrix as Markdown. */
 export function judge(features, has, seen) {
   const findings = [];
+  const exempt = [];
   const add = (check, finding) => findings.push({ check, finding });
   for (const [kind, names] of Object.entries(has)) {
     for (const name of names) {
@@ -126,12 +127,13 @@ export function judge(features, has, seen) {
       if (reason && !cells[column]) add(`${f.id}.${column}`, `is there, and the file says it does not apply: ${reason}`);
       if (!reason && cells[column]) add(`${f.id}.${column}`, cells[column]);
       if (!cells[column]) return 'yes';
+      if (reason) exempt.push(`${f.id}.${column}`);
       return reason ? 'n/a' : 'gap';
     });
     return `| [${f.title}](${f.id}.md) | ${marks.join(' | ')} |`;
   });
   const head = `| Feature | ${COLUMNS.join(' | ')} |\n|${' --- |'.repeat(COLUMNS.length + 1)}`;
-  return { findings, matrix: [head, ...lines].join('\n') };
+  return { findings, exempt, matrix: [head, ...lines].join('\n') };
 }
 
 export function main(options, root = ROOT, has = program(root)) {
@@ -139,7 +141,9 @@ export function main(options, root = ROOT, has = program(root)) {
   if (!text('site/public/sitemap.xml')) throw new Error('site/public is not built: just site');
   const files = readdirSync(join(root, FEATURES)).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
   const features = files.map((f) => feature(f.replace('.md', ''), text(join(FEATURES, f))));
-  const { findings, matrix } = judge(features, has, { file: text, site: (f) => text(join('site/public', f)), tests: tests(root) });
+  const { findings, exempt, matrix } = judge(features, has, { file: text, site: (f) => text(join('site/public', f)), tests: tests(root) });
+  // No count holds these back: whoever reads a run or a review does.
+  console.log(`existence: ${exempt.length} surfaces do not apply, as the features' files say: ${exempt.join(', ')}`);
   const readme = join(FEATURES, 'README.md');
   const [before, rest] = text(readme).split(MARKS[0]);
   const renewed = `${before}${MARKS[0]}\n${matrix}\n${MARKS[1]}${rest.split(MARKS[1])[1]}`;
