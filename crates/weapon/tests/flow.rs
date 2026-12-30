@@ -757,6 +757,13 @@ fn a_flow_that_was_killed_holds_the_next_one_back_until_its_scans_are_ended() {
     desk.set("wide", 1, vec![], "succeeded");
     let next = desk.scan(action()).unwrap();
     assert!(desk.events(&id).with_file_name("settled").exists());
+    // Its scans are known to be over, so a stop asks nobody.
+    let told = desk.play().told.len();
+    assert_eq!(
+        desk.ask(&["stop", "look", &id]).unwrap()["state"],
+        "cancelled"
+    );
+    assert_eq!(desk.play().told.len(), told);
     desk.ask(&["stop", "look", &next]).unwrap();
     desk.over(&next);
 }
@@ -1717,6 +1724,111 @@ fn the_real_nmap_is_the_second_step_of_a_flow() {
     let path = std::env::var("PATH").unwrap();
     let records = desk.found_one_by_one(&path, &[("127.0.0.1".into(), port)], &action);
     assert_eq!((records.len(), &records[0]["port"]), (1, &port.into()));
+}
+
+/// The port that is open in the network of `scripts/lab.sh`.
+const OPEN: u16 = 8022;
+
+/// The hosts of that network. The test below starts this one inside it.
+#[test]
+#[ignore = "is started by the_real_masscan_and_the_real_nmap_are_one_flow"]
+fn the_hosts_of_the_lab() {
+    if std::env::var_os("WEAPON_LAB_HOSTS").is_none() {
+        return;
+    }
+    let hosts = [7, 8, 9].map(|n| TcpListener::bind((ip(n), OPEN)).unwrap());
+    let hosts = hosts.map(|host| {
+        std::thread::spawn(move || {
+            for _ in host.incoming() {
+                println!("connected to {}", host.local_addr().unwrap().ip());
+            }
+        })
+    });
+    println!("ready");
+    hosts.into_iter().for_each(|host| host.join().unwrap());
+}
+
+/// Both programs send, in a network that has no way out.
+#[test]
+#[ignore = "runs the real masscan and nmap inside scripts/lab.sh"]
+fn the_real_masscan_and_the_real_nmap_are_one_flow() {
+    let lab = std::env::var("WEAPON_LAB").expect("run it inside scripts/lab.sh");
+    let mut hosts = Command::new("ip");
+    hosts.args(["netns", "exec", &lab]);
+    hosts.arg(std::env::current_exe().unwrap());
+    hosts.args([
+        "--ignored",
+        "--exact",
+        "the_hosts_of_the_lab",
+        "--nocapture",
+    ]);
+    let hosts = hosts.env("WEAPON_LAB_HOSTS", "1").stdout(Stdio::piped());
+    let mut hosts = common::Ended(hosts.spawn().unwrap());
+    let mut said = BufReader::new(hosts.0.stdout.take().unwrap()).lines();
+    assert!(said.any(|line| line.unwrap().contains("ready")));
+
+    let masscan = common::start("WEAPON_MASSCAND", "masscan", |command, port, dir| {
+        command.args(["--mcp", "--allow", "192.0.2.0/24"]);
+        command.arg(format!("--listen=127.0.0.1:{port}"));
+        command.arg("--state-dir").arg(dir);
+    });
+    let engagement = format!(
+        "reference = 'a network without a way out'\ntargets = ['192.0.2.0/24']\n\
+        exclude = ['{}']\nports = '{OPEN}-{}'\nrate = 200\nseconds = 120\n\
+        expires = '2999-01-01T00:00:00Z'",
+        ip(9),
+        OPEN + 1
+    );
+    let desk = Desk::with_nmap("lab", &engagement);
+    desk.change("weapon.toml", "22,80", &OPEN.to_string());
+    desk.change("weapon.toml", "wide_", "masscan_");
+    let text = std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap();
+    let old = text.lines().find(|line| line.ends_with("/wide\"")).unwrap();
+    desk.change("weapon.toml", old, &format!("url = \"{}\"", masscan.url));
+
+    let ports = format!("{OPEN}-{}", OPEN + 1);
+    let action =
+        json!({ "targets": ["192.0.2.0/24"], "ports": ports, "rate": 200, "seconds": 120 });
+    let id = desk.scan(action).unwrap();
+    until("the end of the flow", || {
+        desk.ask(&["jobs", "look"]).unwrap()["jobs"][0]["state"] != "running"
+    });
+    let end = desk.end(&id);
+    let events = std::fs::read_to_string(desk.events(&id)).unwrap();
+    assert_eq!(end["state"], "succeeded", "{end}\n{events}");
+    let steps = &end["end"]["steps"];
+    let counts = [
+        &steps[0]["found"],
+        &steps[1]["done"],
+        &steps[0]["outside"],
+        &steps[1]["outside"],
+    ];
+    assert_eq!(counts, [2, 2, 0, 0], "{steps}");
+    // nmap began while masscan still ran.
+    let place = |name: &str, place: u64| {
+        let of_this = |line: &str| {
+            let event: Value = serde_json::from_str(line).unwrap();
+            event["event"] == name && event["place"] == place
+        };
+        events.lines().position(of_this).unwrap()
+    };
+    assert!(place("began", 2) < place("ended", 1), "{events}");
+    let told = desk.ask(&["records", "look", &id]).unwrap();
+    let records = told["records"].as_array().unwrap().iter();
+    let open = records.filter(|record| record["status"] == "open");
+    let open: std::collections::BTreeSet<_> = open
+        .map(|record| (record["ip"].to_string(), record["port"].as_u64().unwrap()))
+        .collect();
+    let wanted = [7, 8].map(|n| (json!(ip(n)).to_string(), u64::from(OPEN)));
+    assert_eq!(open, wanted.into());
+    // The excluded host is open as well, and nmap made no connection to it. A probe of masscan is no
+    // connection, so it would not show here.
+    drop(hosts);
+    let heard: Vec<String> = said.map_while(Result::ok).collect();
+    assert!(
+        !heard.is_empty() && !heard.iter().any(|line| line.contains(&ip(9))),
+        "{heard:?}"
+    );
 }
 
 #[test]

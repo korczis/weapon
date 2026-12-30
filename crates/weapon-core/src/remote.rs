@@ -1680,10 +1680,7 @@ pub(crate) mod tests {
     fn a_start_that_finds_no_server_is_known_not_to_be_sent() {
         let (out, seen, audit) = scan(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))], |_| ());
         let why = out.unwrap_err();
-        assert!(
-            why.contains("its key is weapon-") && why.contains("it was not sent"),
-            "{why}"
-        );
+        assert!(why.contains("its key is weapon-") && why.contains("it was not sent"));
         assert_eq!(seen.len(), 4);
         assert_eq!(audit.matches("\"remote.emit\"").count(), 1);
         let replies = talk(usual(&ALL), vec![told(plan("192.0.2.0/25", "f"))]);

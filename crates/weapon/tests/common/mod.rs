@@ -34,6 +34,16 @@ impl Drop for Neighbour {
     }
 }
 
+/// A process that ends with its test.
+pub struct Ended(pub Child);
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// Start a program that has to be told its port. The port was free a moment ago; when somebody else took
 /// it meanwhile, the program ends, and is started with another one.
 pub fn start(program: &str, name: &str, set: impl Fn(&mut Command, &str, &PathBuf)) -> Neighbour {
