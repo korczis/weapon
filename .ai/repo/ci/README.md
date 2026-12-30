@@ -33,6 +33,10 @@ pages of the test results from them ([the rule](../rules/project/a-claim-shows-i
 missing or incomplete log stops the build. `scripts/evidence.sh` is the shell of those steps, so the
 command itself stays the one `gates.yaml` names.
 
+The tests that judge the built site are shown on it too. Its pages say of them that nothing is published
+unless they pass; after they ran, the gate `site-results` compares their logs with the pages
+([ADR 0008](../../../docs/adr/0008-ci-runs-on-github-machines.md)).
+
 - **`site`** has the whole history, because its baselines are compared with main as it was before the
   change. In a shallow clone they refuse to judge.
 - **`deploy`** asks `scripts/gates/served.mjs` what is live and what is being deployed. It refuses to go

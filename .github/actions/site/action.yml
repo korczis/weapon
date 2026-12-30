@@ -11,15 +11,15 @@ runs:
         node-version: 24
     - uses: Swatinem/rust-cache@v2
     - name: Build the site and check both languages
-      shell: bash
+      shell: bash scripts/evidence.sh build -eo pipefail {0}
       run: bash scripts/site-build.sh
     - name: Judge the features, the CI model and the gates themselves
-      shell: bash
+      shell: bash scripts/evidence.sh gates -eo pipefail {0}
       env:
         # The baselines may only shrink. After a push they are compared with main as it was before it.
         BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
       run: |
-        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+        node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
         node scripts/gates/proofs.mjs
         node scripts/gates/rules.mjs
@@ -27,12 +27,16 @@ runs:
         node scripts/gates/numbers.mjs
         node scripts/gates/existence.mjs
     - name: Test both languages in a real browser
-      shell: bash
+      shell: bash scripts/evidence.sh browser -eo pipefail {0}
       env:
         SHOTS: ${{ runner.temp }}/shots
       run: |
         bash scripts/site-deps.sh --browser
         node tests/site.e2e.mjs
+    # The pages say of these tests that nothing is published unless they passed (ADR 0008).
+    - name: What the site says of its own tests is what they said
+      shell: bash
+      run: cargo run -q -p weapon-site -- passed site evidence
     - name: Audit the build before it can be deployed
       shell: bash
       env:

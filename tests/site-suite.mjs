@@ -1582,6 +1582,16 @@ async function evidence(browser, l, env) {
     assert.ok(await rows.count() > 0);
   }
 
+  // A part of this very suite is a test like the others: a claim leads to its row, which says how it was won.
+  await view.visit(`${l.prefix}topics/scan-console/`);
+  await view.leave();
+  await page.locator('.prose a[href$="/tests/browser/#console-scans"]').first().click();
+  await shown(row);
+  assert.match(await row.locator('a[href*="/blob/"]').getAttribute('href'), /\/tests\/console-suite\.mjs#L\d+$/);
+  assert.equal(await row.getAttribute('data-state'), results ? 'published' : 'unknown');
+  const told = await rows.evaluateAll((all) => all.map((one) => one.id));
+  assert.deepEqual(told.sort(), [...ONCE, ...EACH].map((part) => part.name).sort(), 'the site shows another list of parts than runs here');
+
   // The table of all tests, with the keyboard.
   await view.visit(`${l.prefix}tests/`);
   const found = async () => Number(await page.locator('[data-found]').innerText());
@@ -1618,7 +1628,7 @@ async function evidence(browser, l, env) {
   for (const [size, options] of [['phone', PHONE], ['desktop', { viewport: { width: 1280, height: 900 } }]]) {
     for (const colorScheme of ['light', 'dark']) {
       const small = await open(browser, { ...options, locale: l.lang, colorScheme }, { ...env, coverage: null });
-      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/']]) {
+      for (const [id, path] of [['tests', 'tests/'], ['suite', 'tests/neighbours/'], ['scripts', 'tests/scripts/']]) {
         await small.visit(l.prefix + path);
         assert.ok(await overflow(small.page) <= 0, `${path} scrolls sideways`);
         await accessible(small.page, `${l.lang} ${path} ${size} ${colorScheme}`);
@@ -1864,15 +1874,20 @@ async function old(browser, env) {
   await context.close();
 }
 
+/**
+ * The parts that run once, and those that run in each language. The site has a row for each, with the
+ * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
+ */
+const ONCE = [old, firstScan];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain];
+/** These need the program, which only the run on the own build has. */
+const PROGRAM = [firstScan, shownCalls];
+
 /** Run everything; the parts are independent, so each language's run side by side. */
 export async function suite(browser, env) {
-  const parts = [['old addresses', () => old(browser, env)]];
-  // It needs the program, which only the run on the own build has.
-  if (env.console) parts.push(['first scan', firstScan]);
-  for (const l of LANGS) {
-    if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
-  }
+  const here = (part) => env.console || !PROGRAM.includes(part);
+  const parts = ONCE.filter(here).map((part) => [part.name, () => part(browser, env)]);
+  for (const l of LANGS) parts.push(...EACH.filter(here).map((part) => [`${l.lang} ${part.name}`, () => part(browser, l, env, open)]));
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
     const unknown = env.only.filter((name) => !parts.some(([part]) => part === name));

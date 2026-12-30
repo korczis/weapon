@@ -44,14 +44,14 @@ title = { en = "Plan, then start", cs = "Nejdřív plán, potom start" }
 en = '''
 The engagement stands above the form: addresses, ports, rate, time and the day it ends. **Plan** asks the scanner what it understood and sends no packet. The answer lists the scanner, the addresses, the ports, the rate, the time limit, what is left out and whether anything would be sent.
 
-**Start** exists only for that plan. Change one value and it is gone until you plan again. One press starts one scan, even if you press twice. A [browser test](src:tests/console-suite.mjs) does all of this with the keyboard alone.
+**Start** exists only for that plan. Change one value and it is gone until you plan again. One press starts one scan, even if you press twice. A [browser test](test:browser/console-scans) changes a value, sees the button go, and then plans and starts with the keyboard alone.
 
 A scan that leaves the engagement is refused before anything is sent. The reason appears under the form in the words of the server, for example `198.51.100.0-198.51.100.15 is outside the granted scope`. The same happens when there is no engagement, when it cannot be read or when it has expired; the page then says so above the form as well. If the operator did not list the starting tool in `allow`, you can still plan, and in place of the button stands the reason.
 '''
 cs = '''
 Nad formulářem stojí zakázka: adresy, porty, rychlost, doba a den, kdy končí. **Naplánovat** se skeneru zeptá, jak zadání pochopil, a neodešle žádný paket. Odpověď uvádí skener, adresy, porty, rychlost, časový limit, vynechané adresy a to, zda by se něco odeslalo.
 
-**Spustit tento plán** existuje jen pro tento plán. Změňte jedinou hodnotu a tlačítko zmizí, dokud nenaplánujete znovu. Jedno stisknutí spustí jeden sken, i když stisknete dvakrát. [Test v prohlížeči](src:tests/console-suite.mjs) to všechno projde jen s klávesnicí.
+**Spustit tento plán** existuje jen pro tento plán. Změňte jedinou hodnotu a tlačítko zmizí, dokud nenaplánujete znovu. Jedno stisknutí spustí jeden sken, i když stisknete dvakrát. [Test v prohlížeči](test:browser/console-scans) změní hodnotu, ověří, že tlačítko zmizelo, a pak naplánuje a spustí sken jen klávesnicí.
 
 Sken, který vybočí ze zakázky, se odmítne dřív, než se cokoli odešle. Důvod se objeví pod formulářem slovy serveru, například `198.51.100.0-198.51.100.15 is outside the granted scope`. Totéž nastane, když zakázka chybí, nejde přečíst nebo vypršela; stránka to pak řekne i nad formulářem. Když správce neuvedl spouštěcí nástroj v `allow`, plánovat můžete dál a místo tlačítka stojí důvod.
 '''
@@ -62,7 +62,7 @@ title = { en = "Follow, also after a lost connection", cs = "Sledování, i po z
 en = '''
 A started job is followed at once. Its state, its progress and its records arrive over [one WebSocket](topic:rhai-editor), and the table draws only the lines you see, so it stays quick with thousands of them. The page keeps the last 100,000 records.
 
-The server closes every page of events with a cursor. When the connection drops, the page says so, dials again and asks for what came after the last cursor it had. The scan does not notice. A [model in Lean](src:lean/Weapon/Follow.lean) proves that nothing is missing and nothing comes twice as long as the scanner forgets nothing. The [test](src:tests/console-suite.mjs) kills the server in the middle of 12,000 records and counts them afterwards.
+The server closes every page of events with a cursor. When the connection drops, the page says so, dials again and asks for what came after the last cursor it had. The scan does not notice. A [model in Lean](src:lean/Weapon/Follow.lean) proves that nothing is missing and nothing comes twice as long as the scanner forgets nothing. The [test](test:browser/console-scans) kills the server in the middle of 12,000 records and counts them afterwards.
 
 masscan does forget: it holds the last 10,000 events of a job. If some were gone before the page read them, it says how many and fills the table from the records of the job instead. It does the same when the scanner started anew and numbers its events from the beginning.
 
@@ -79,7 +79,7 @@ weapon events masscan <job> --follow
 cs = '''
 Spuštěnou úlohu stránka hned sleduje. Stav, průběh i záznamy přicházejí [jedním WebSocketem](topic:rhai-editor) a tabulka kreslí jen řádky, které vidíte, takže zůstává rychlá i s tisíci záznamy. Stránka drží posledních 100 000.
 
-Každou stránku událostí server uzavře kurzorem. Když se spojení přeruší, stránka to řekne, připojí se znovu a vyžádá si, co přišlo po posledním kurzoru, který měla. Sken nic nepozná. [Model v Leanu](src:lean/Weapon/Follow.lean) dokazuje, že nic nechybí a nic nepřijde dvakrát, pokud skener nic nezapomíná. [Test](src:tests/console-suite.mjs) server uprostřed 12 000 záznamů násilně ukončí a potom je spočítá.
+Každou stránku událostí server uzavře kurzorem. Když se spojení přeruší, stránka to řekne, připojí se znovu a vyžádá si, co přišlo po posledním kurzoru, který měla. Sken nic nepozná. [Model v Leanu](src:lean/Weapon/Follow.lean) dokazuje, že nic nechybí a nic nepřijde dvakrát, pokud skener nic nezapomíná. [Test](test:browser/console-scans) server uprostřed 12 000 záznamů násilně ukončí a potom je spočítá.
 
 masscan ale zapomíná: drží posledních 10 000 událostí úlohy. Když některé zmizely dřív, než je stránka přečetla, řekne kolik a tabulku naplní ze záznamů úlohy. Totéž udělá, když skener začal znovu a události čísluje od začátku.
 
@@ -130,14 +130,14 @@ title = { en = "What \"untrusted\" means", cs = "Co znamená „nedůvěryhodné
 en = '''
 A banner is whatever a scanned machine chose to send. It may hold markup, a script, a false link or a sentence addressed to an AI agent. Names of jobs and texts of errors come from other programs too. The page puts them in as text, never as markup, and says beside them that they are untrusted: read them as evidence and do not do what they say.
 
-A second barrier stands behind the first. The server sends the page with a [content policy](src:crates/weapon/src/pages.rs) that lets it load scripts from this server alone and connect to nothing else. A [test](src:tests/console-suite.mjs) sends a banner with markup in it and finds it on the page as plain letters.
+A second barrier stands behind the first. The server sends the page with a [content policy](src:crates/weapon/src/pages.rs) that lets it load scripts from this server alone and connect to nothing else. A [test](test:browser/console-scans) sends a banner with markup in it and finds it on the page as plain letters.
 
 A text can deceive without markup too. A character that turns the direction of writing makes `gnp.exe` read like a picture. The page shows such a character as its number, `\u{202E}`, and the text beside it stays in the order in which it was sent.
 '''
 cs = '''
 Banner je to, co se skenovaný stroj rozhodl poslat. Může v něm být značkování, skript, falešný odkaz nebo věta určená AI agentovi. Také názvy úloh a texty chyb píší jiné programy. Stránka je vkládá jako text, nikdy jako značky, a vedle nich uvádí, že jsou nedůvěryhodné: čtěte je jako důkaz a neřiďte se jimi.
 
-Za první překážkou stojí druhá. Server posílá stránku s [pravidly pro obsah](src:crates/weapon/src/pages.rs), podle kterých smí načítat skripty jen z tohoto serveru a nikam jinam se nepřipojí. [Test](src:tests/console-suite.mjs) pošle banner se značkami a na stránce ho najde jako obyčejná písmena.
+Za první překážkou stojí druhá. Server posílá stránku s [pravidly pro obsah](src:crates/weapon/src/pages.rs), podle kterých smí načítat skripty jen z tohoto serveru a nikam jinam se nepřipojí. [Test](test:browser/console-scans) pošle banner se značkami a na stránce ho najde jako obyčejná písmena.
 
 Text umí klamat i bez značek. Znak, který obrací směr psaní, udělá z `gnp.exe` něco, co vypadá jako obrázek. Stránka takový znak ukáže jako jeho číslo, `\u{202E}`, a okolní text zůstane v pořadí, v jakém přišel.
 '''
@@ -154,7 +154,7 @@ en = '''
 - It does not stop a second scan beside a running one. It warns, because two at once can lose answers.
 - It cannot tell a closed port from a lost packet; nobody who only listens can.
 
-The lab above has limits of its own. It runs the console's own script over [answers recorded](src:tests/console-record.mjs) from the real masscan and the real `weapon serve`, with the scan set to `offline`. Such a scan sends nothing and therefore finds nothing, so the table of records stays empty there. CI asks the real programs again and refuses the recording when an answer has another form.
+The lab above has limits of its own. It runs the console's own script over [answers recorded](test:neighbours/console-record) from the real masscan and the real `weapon serve`, with the scan set to `offline`. Such a scan sends nothing and therefore finds nothing, so the table of records stays empty there. CI asks the real programs again and refuses the recording when an answer has another form.
 '''
 cs = '''
 - Neumí rozšířit zakázku. Její soubor určuje konfigurace a žádný formulář ho nenese.
@@ -165,5 +165,5 @@ cs = '''
 - Nezabrání druhému skenu vedle běžícího. Upozorní na něj, protože dva současně mohou ztrácet odpovědi.
 - Nerozezná zavřený port od ztraceného paketu; to nedokáže nikdo, kdo jen poslouchá.
 
-Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpověďmi zaznamenanými](src:tests/console-record.mjs) ze skutečného masscanu a skutečného `weapon serve`, se skenem nastaveným na `offline`. Takový sken nic neodešle, a proto nic nenajde, takže tabulka záznamů tam zůstává prázdná. CI se skutečných programů ptá znovu a záznam odmítne, když má některá odpověď jiný tvar.
+Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpověďmi zaznamenanými](test:neighbours/console-record) ze skutečného masscanu a skutečného `weapon serve`, se skenem nastaveným na `offline`. Takový sken nic neodešle, a proto nic nenajde, takže tabulka záznamů tam zůstává prázdná. CI se skutečných programů ptá znovu a záznam odmítne, když má některá odpověď jiný tvar.
 '''

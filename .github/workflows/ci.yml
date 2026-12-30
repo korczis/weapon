@@ -55,13 +55,6 @@ jobs:
       - name: Test + 100% coverage gate
         shell: bash scripts/evidence.sh rust -eo pipefail {0}
         run: bash scripts/coverage.sh --lcov --output-path lcov.info
-      - name: Keep what the tests said, for the site
-        uses: actions/upload-artifact@v4
-        with:
-          name: evidence-rust
-          path: evidence/rust.log
-          if-no-files-found: error
-          overwrite: true
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:
@@ -72,7 +65,15 @@ jobs:
       - name: Build the program
         run: cargo build --locked -p weapon
       - name: The demo, asserted
+        shell: bash scripts/evidence.sh demo -eo pipefail {0}
         run: bash demo/tests/e2e.test.sh
+      - name: Keep what the tests said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-rust
+          path: evidence/
+          if-no-files-found: error
+          overwrite: true
 
   # weapon against the real masscan, waveglass, majordomus and algoglyph: the scanner and the
   # libraries built from the pinned submodules, the majordomus release installed by its own

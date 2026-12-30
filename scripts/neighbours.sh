@@ -78,6 +78,13 @@ cargo test --locked -p weapon --test examples -- --ignored "$@"
 
 bash scripts/site-deps.sh --browser
 cargo build --locked -p weapon
-node tests/scanner-record.mjs --check
-node tests/console-record.mjs --check
-node tests/console.neighbours.mjs
+# Each has a row on the site, by its name here, and the log says when it passed
+# (crates/weapon-site/src/scripts.rs and results.rs).
+asked() {
+    local began=$SECONDS
+    node "$@"
+    echo "passed: $1 in $((SECONDS - began))s"
+}
+asked tests/scanner-record.mjs --check
+asked tests/console-record.mjs --check
+asked tests/console.neighbours.mjs

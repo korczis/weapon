@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# e2e.test.sh — assertions over the weapon demo against the synthetic lab.
+# The demo finds its synthetic lab, lists it, runs both pipelines and leaves its audit log.
 #
 # This is the demo's test coverage: it proves the generated lab, discovery, the
 # summary, and both Rhai pipelines behave as the paper and talk claim. Exits

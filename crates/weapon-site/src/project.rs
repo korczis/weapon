@@ -621,6 +621,7 @@ impl Lang<'_> {
                 State::StandIn,
                 State::Model,
                 State::Measured,
+                State::Published,
                 State::LeftOut,
             ];
             let count = |state: State| {

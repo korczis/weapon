@@ -283,6 +283,13 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             "the site is built without what a job said",
         ),
         (
+            place("rust", "scripts/evidence.sh demo -eo pipefail {0}").is_some()
+                && place("rust", "run: bash demo/tests/e2e.test.sh")
+                    < place("rust", "name: evidence-rust")
+                && place("rust", "path: evidence/").is_some(),
+            "the site is built without what the demo said",
+        ),
+        (
             head.contains("\nname: ci\n"),
             "the workflow is not called ci",
         ),
@@ -338,12 +345,13 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
 /// step that does not run cannot say so.
 const JUDGE: &str = "
     - name: Judge the features, the CI model and the gates themselves
-      shell: bash
+      shell: bash scripts/evidence.sh gates -eo pipefail {0}
       env:
         # The baselines may only shrink. After a push they are compared with main as it was before it.
         BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
       run: |
-        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
+        node --test --test-reporter=spec --experimental-test-coverage \
+--test-coverage-include=scripts/gates/*.mjs \
 --test-coverage-lines=100 tests/gates.test.mjs
         node scripts/gates/ci-model.mjs
         node scripts/gates/proofs.mjs
@@ -394,7 +402,8 @@ fn the_step_that_judges_the_others_runs() {
     let ci = read(".github/workflows/ci.yml");
     let site = read(".github/actions/site/action.yml");
     assert!(is_judged(&ci, &site));
-    let judge = "the gates themselves\n      shell: bash\n";
+    let judge =
+        "the gates themselves\n      shell: bash scripts/evidence.sh gates -eo pipefail {0}\n";
     for (from, to) in [
         (
             judge,
@@ -495,6 +504,11 @@ fn only_what_passed_the_tests_is_published() {
             "scripts/evidence.sh lean -eo pipefail {0}",
             "{0}",
             "without what a job said",
+        ),
+        (
+            "scripts/evidence.sh demo -eo pipefail {0}",
+            "{0}",
+            "without what the demo said",
         ),
         (
             "name: evidence-experiments",

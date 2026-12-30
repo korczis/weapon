@@ -14,6 +14,7 @@ pub mod paper;
 pub mod project;
 pub mod results;
 pub mod rules;
+pub mod scripts;
 pub mod suites;
 pub mod topics;
 
@@ -32,7 +33,8 @@ pub const ROOT: &str = "/weapon/";
 const USAGE: &str =
     "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
        weapon-site check <site dir>
-       weapon-site look <site dir>";
+       weapon-site look <site dir>
+       weapon-site passed <site dir> <evidence dir>";
 
 /// Run one command; the answer is what to print, the error why the build must stop.
 pub fn run(args: &[&str]) -> Result<String, String> {
@@ -45,6 +47,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
         }
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
+        ["passed", site, evidence] => passed(Path::new(site), Path::new(evidence)),
         _ => Err(USAGE.into()),
     }
 }
@@ -98,6 +101,8 @@ fn data(
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
     faults.extend(evidence.missing(topics.tests().into_iter().chain(cases.tests())));
+    let files = topics.files().into_iter().chain(cases.files());
+    faults.extend(evidence.whole_files(files));
     if !faults.is_empty() {
         return Err(format!("i18n:\n  {}", faults.join("\n  ")));
     }
@@ -117,6 +122,19 @@ fn data(
         told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
+}
+
+/// The last look before the site is published. Its pages say of the tests that run on them that they
+/// passed; the logs of those tests have to say the same, of the same commit and of the same tests.
+fn passed(site: &Path, evidence: &Path) -> Result<String, String> {
+    let public = site.join("public/data/tests.json");
+    let shown: serde_json::Value =
+        serde_json::from_str(&read(&public)?).map_err(|e| format!("{}: {e}", public.display()))?;
+    let tests = suites::found(&site.join(".."))?;
+    let all = results::confirm(&tests, &shown, evidence)?;
+    Ok(format!(
+        "site results: {all} tests ran on this build, all passed"
+    ))
 }
 
 /// Give the landing the code of the examples it names, and the page of the editor all pipelines.
