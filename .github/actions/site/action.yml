@@ -17,6 +17,14 @@ runs:
     - name: Build the site and check both languages
       shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
       run: bash scripts/site-build.sh
+    - name: Judge the features, the CI model and the gates themselves
+      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      run: |
+        # The baselines may only shrink: main is what they are compared with.
+        git fetch -q --depth=2 origin +refs/heads/main:refs/remotes/origin/main
+        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+        node scripts/gates/ci-model.mjs
+        node scripts/gates/existence.mjs
     - name: Test both languages in a real browser
       shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
       env:
@@ -24,6 +32,9 @@ runs:
       run: |
         bash scripts/site-deps.sh --browser
         node tests/site.e2e.mjs
+    - name: Audit the build before it can be deployed
+      shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}
+      run: node scripts/gates/site-audit.mjs
     - name: Keep the screenshots
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v4

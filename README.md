@@ -245,6 +245,16 @@ they are listed and not run.
   paths, commands, options, variables and examples. `just docs` writes the lists the program can
   print. `just hooks` runs the gate before every commit and push of your clone, and CI always runs it.
 
+- **Done means live** — `majordomus finish --outcome completed` asks `scripts/gates/done.mjs`, which
+  accepts a commit only when it is on main, served by production and verified there. `just done` asks
+  it by hand.
+- **The site is audited twice** — the owner's audit judges the build before the deploy and production
+  after it. Its list of tolerated faults may only shrink (`just site-audit`).
+- **No feature without its surfaces** — `just gates` refuses a command, route, tool or Rhai function
+  that no file of [`.ai/repo/features/`](.ai/repo/features/README.md) names, and a new gap in the
+  matrix there. What CI and the hooks run is declared in
+  [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
+
 `just verify` runs all of this except `just bench` and `just neighbours`, which CI runs as well.
 
 ## Layout

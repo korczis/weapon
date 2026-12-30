@@ -5,7 +5,7 @@
 status = "partial"
 use_cases = ["inventory-host-reachability", "audit-mcp-agent-reach", "quiet-preassessment", "invocation-timeline", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop"]
 
-title = { en = "Authorized compromise assessment of a developer host", cs = "Autorizované posouzení kompromitace vývojářského hostitele" }
+title = { en = "Authorized compromise assessment of a developer host", cs = "Autorizované posouzení kompromitace vývojářského stroje" }
 about = { en = "A contracted responder or an internal IR team is cleared to touch one developer host or segment. weapon is the read-only half of the early map — what capability lives there and what it can reach — and it names the incident-response steps it does not perform.", cs = "Nasmlouvaný respondent nebo interní IR tým má povolení sáhnout na jednoho vývojářského hostitele nebo segment. weapon je ta read-only polovina rané mapy — jaká schopnost tam žije a kam dosáhne — a pojmenovává kroky odezvy na incident, které neprovádí." }
 
 [context]

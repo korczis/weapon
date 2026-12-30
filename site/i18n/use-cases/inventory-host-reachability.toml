@@ -8,7 +8,7 @@ status = "shipped"
 capabilities = []
 applications = ["authorized-compromise-assessment"]
 
-title = { en = "What a host already offers an intruder: a static inventory", cs = "Co stroj vetřelci už nabízí: statický soupis" }
+title = { en = "What a host offers an intruder: a static inventory", cs = "Co stroj vetřelci už nabízí: statický soupis" }
 about = { en = "An inventory of the recipes, scripts and binaries on a developer host, made without running them, and a way to estimate what it missed.", cs = "Soupis receptů, skriptů a binárek na vývojářském stroji, pořízený bez jejich spuštění, a způsob, jak odhadnout, co v něm chybí." }
 keywords = { en = "attack surface, static analysis, living off the land, capture-recapture, compromise assessment", cs = "plocha útoku, statická analýza, zneužití místních nástrojů, metoda opakovaného odchytu, posouzení kompromitace" }
 

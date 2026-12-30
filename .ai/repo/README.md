@@ -32,7 +32,9 @@ shared by every checkout. The sections, and what each one is for:
 | `adrs/` | accepted, durable architecture decisions |
 | `sessions/` | one record per closed episode of work |
 | `mesh/` | which machines may cooperate on this repository: public keys only |
-| `use-cases/`, `applications/`, `why/`, `features/`, `deployments/` | sections of the layer with a contract and no record here yet |
+| `ci/` | what CI, the hooks and `majordomus finish` run, compared with the workflows by a gate |
+| `features/` | what weapon does for a person, and the matrix of its surfaces |
+| `use-cases/`, `applications/`, `why/`, `deployments/` | sections of the layer with a contract and no record here yet |
 | `project/` | the plan: milestones as outcome specifications, issues as execution contracts |
 | `providers/` | optional: a provider adapter this repository overrides; absent means the tool's default |
 | `templates/` | optional: record templates this repository customised |
