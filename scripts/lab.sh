@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Run a command in a network of its own, where a scan can send and nothing leaves this machine:
 #
-#   sudo -E scripts/lab.sh COMMAND...
+#   sudo env "PATH=$PATH" scripts/lab.sh COMMAND...
+#
+# Name every other variable the command needs in the same way: not every sudo knows -E.
 #
 # Two network namespaces are joined by one cable. The command runs in the first, 192.0.2.1; the second
 # has the hosts 192.0.2.7, 192.0.2.8 and 192.0.2.9 and its name in WEAPON_LAB. Neither has another way
@@ -9,8 +11,8 @@
 set -euo pipefail
 
 [ "$(uname)" = Linux ] || { echo "network namespaces need Linux" >&2; exit 1; }
-[ "$(id -u)" = 0 ] || { echo "a network namespace is made by root; use sudo -E" >&2; exit 1; }
-[ $# -gt 0 ] || { echo "usage: sudo -E $0 COMMAND..." >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "a network namespace is made by root; use sudo" >&2; exit 1; }
+[ $# -gt 0 ] || { echo "usage: sudo $0 COMMAND..." >&2; exit 1; }
 
 ours="weapon-$$-scans"
 export WEAPON_LAB="weapon-$$-hosts"

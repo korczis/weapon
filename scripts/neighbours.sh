@@ -85,7 +85,8 @@ cargo test --locked -p weapon --test flow -- --ignored the_real_nmap_is
 if [ "$(uname)" = Linux ]; then
     flow="$(cargo test --locked -p weapon --test flow --no-run --message-format=json 2>/dev/null \
         | jq -r 'select(.target.name == "flow" and .executable != null) | .executable')"
-    sudo -E env "PATH=$PATH" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
+    # By name, because not every sudo hands the variables on.
+    sudo env "PATH=$PATH" "WEAPON_MASSCAND=$WEAPON_MASSCAND" bash scripts/lab.sh "$flow" --ignored --exact the_real_masscan_and_the_real_nmap_are_one_flow
 fi
 cargo test --locked -p weapon --test examples -- --ignored "$@"
 
