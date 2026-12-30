@@ -17,7 +17,7 @@ sha2.workspace = true
 chrono.workspace = true
 tokio.workspace = true
 # Process groups, waiting without reaping, poll and locks, without unsafe code.
-rustix = { version = "1", features = ["process", "event", "fs"] }
+rustix = { version = "1", features = ["process", "event", "fs", "stdio"] }
 
 [lib]
 bench = false

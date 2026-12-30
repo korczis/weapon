@@ -8,6 +8,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+use weapon_flow::store::{Job, State, Store};
+use weapon_flow::turn::Turn;
 
 /// A folder of its own with an engagement, a configuration and a program called `nmap`.
 struct Desk(PathBuf);
@@ -593,4 +595,202 @@ fn a_program_that_closes_its_output_is_waited_for() {
     let (events, code) = desk.told(60);
     assert_eq!((events.len(), code), (2, Some(4)));
     assert!(desk.seconds() >= 1.9);
+}
+
+impl Desk {
+    fn store(&self) -> Store {
+        Store::new(self.0.join("jobs"))
+    }
+
+    /// Ask for a run that is kept as a job.
+    fn job(&self, seconds: u64) -> Result<Job, String> {
+        let mut command = self.command(seconds);
+        command.args(["--kept", "test"]);
+        self.store().job(&weapon_flow::ask(command)?)
+    }
+
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.0.join("audit.jsonl")).unwrap_or_default()
+    }
+}
+
+fn over(job: &Job) -> State {
+    until("the end of the job", || job.state() != Ok(State::Running));
+    job.state().unwrap()
+}
+
+fn parent(pid: &str) -> String {
+    let out = Command::new("ps").args(["-o", "ppid=", "-p", pid]).output();
+    let text = String::from_utf8(out.unwrap().stdout).unwrap();
+    text.trim().into()
+}
+
+#[test]
+fn a_job_goes_on_without_the_one_that_asked_and_is_read_again() {
+    let script = r#"echo '<address addr="192.0.2.1"/><port protocol="tcp" portid="80"><state state="open"/></port>'
+        echo $$ > $D/pid; while [ ! -e $D/go ]; do sleep 0.05; done; echo last"#;
+    let desk = Desk::new("job", script);
+    let job = desk.job(30).unwrap();
+    let pid = desk.number("pid");
+    assert_eq!(job.state(), Ok(State::Running));
+    until("the finding", || job.page(0, 9).unwrap().events.len() >= 3);
+    let first = job.page(0, 9).unwrap();
+    assert_eq!((first.finished, &first.end), (false, &None));
+    assert_eq!(first.events[0]["event"], "started");
+    assert_eq!(first.events[0]["pid"].to_string(), pid);
+    assert_eq!(first.events[1]["finding"]["title"], "80/tcp");
+    std::fs::write(desk.0.join("go"), "").unwrap();
+    assert_eq!(over(&job), State::Succeeded);
+    assert_eq!(job.page(0, 3).unwrap().events, first.events);
+    let rest = job.page(first.cursor, 9).unwrap();
+    assert_eq!(rest.events[0]["text"], "last");
+    assert!(rest.finished && rest.end.unwrap()["code"] == 0);
+    // Who asked is in the log, with the start and with the end.
+    let log = desk.log();
+    assert_eq!(log.matches(r#""caller":"test""#).count(), 2, "{log}");
+    assert_eq!(job.request().unwrap().caller, "test");
+}
+
+#[test]
+fn a_job_is_stopped_by_whoever_asks_for_it() {
+    let desk = Desk::new("jobstop", LONG);
+    let job = desk.job(30).unwrap();
+    let (pid, child) = (desk.number("pid"), desk.number("child"));
+    // Another request knows the folder of the jobs and the id, and nothing else.
+    desk.store().job(&job.id).unwrap().stop().unwrap();
+    assert_eq!(over(&job), State::Cancelled);
+    dies(&pid);
+    dies(&child);
+    assert_eq!(desk.end()["event"], "failed");
+}
+
+#[test]
+fn one_run_at_a_time_inside_an_engagement() {
+    let desk = Desk::new("turns", LONG);
+    let job = desk.job(30).unwrap();
+    desk.number("pid");
+    let why = desk.job(30).unwrap_err();
+    assert!(why.contains("one runs at a time"), "{why}");
+    // A run in a terminal waits for its turn as well.
+    let out = desk.command(30).output().unwrap();
+    assert!(!out.status.success() && out.stdout.is_empty());
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(said.contains("one runs at a time"), "{said}");
+    // And so does another configuration that names the same engagement.
+    let other = Desk::new("turns2", LONG);
+    let file = |desk: &Desk| desk.0.join("engagement.toml").display().to_string();
+    let text = std::fs::read_to_string(other.0.join("weapon.toml")).unwrap();
+    let text = text.replace(&file(&other), &file(&desk));
+    std::fs::write(other.0.join("weapon.toml"), text).unwrap();
+    assert!(other.job(30).unwrap_err().contains("one runs at a time"));
+    assert_eq!(desk.log().matches("one runs at a time").count(), 2);
+    assert_eq!(desk.store().jobs().unwrap().len(), 1);
+    job.stop().unwrap();
+    over(&job);
+    until("the turn", || other.job(30).is_ok());
+    let theirs = &other.store().jobs().unwrap()[0];
+    theirs.stop().unwrap();
+    over(theirs);
+}
+
+#[test]
+fn of_several_starts_at_once_one_runs() {
+    let desk = Desk::new("twins", LONG);
+    let made: Vec<_> = std::thread::scope(|s| {
+        let asked: Vec<_> = (0..4).map(|_| s.spawn(|| desk.job(30))).collect();
+        asked.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let made: Vec<_> = made.iter().flatten().collect();
+    assert_eq!(made.len(), 1);
+    made[0].stop().unwrap();
+    over(made[0]);
+}
+
+#[test]
+fn a_job_whose_keeper_is_killed_is_lost_and_its_program_dead() {
+    let desk = Desk::new("jobkill", LONG);
+    let job = desk.job(30).unwrap();
+    let (pid, child) = (desk.number("pid"), desk.number("child"));
+    assert!(signal("-KILL", &parent(&parent(&pid))));
+    dies(&pid);
+    dies(&child);
+    assert_eq!(over(&job), State::Lost);
+    assert!(job.page(0, 9).unwrap().finished);
+    // The guard has written the end into the log, and frees the turn.
+    desk.end();
+    until("the turn", || desk.job(30).is_ok());
+    let next = &desk.store().jobs().unwrap()[0];
+    next.stop().unwrap();
+    over(next);
+}
+
+#[test]
+fn a_job_whose_guard_is_killed_fails_and_its_program_is_dead() {
+    let desk = Desk::new("jobguard", LONG);
+    let job = desk.job(30).unwrap();
+    let pid = desk.number("pid");
+    assert!(signal("-KILL", &parent(&pid)));
+    dies(&pid);
+    assert_eq!(over(&job), State::Failed);
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(end.contains("the guard of the program was killed"), "{end}");
+}
+
+#[test]
+fn the_limit_of_a_job_holds_while_its_keeper_stands_still() {
+    let desk = Desk::new("jobstill", LONG);
+    let job = desk.job(10).unwrap();
+    let pid = desk.number("pid");
+    let keeper = parent(&parent(&pid));
+    assert!(signal("-STOP", &keeper));
+    job.stop().unwrap();
+    dies(&pid);
+    assert!(desk.end().to_string().contains("time is over"));
+    assert_eq!(job.state(), Ok(State::Running));
+    assert!(signal("-CONT", &keeper));
+    over(&job);
+}
+
+#[test]
+fn a_job_without_its_folder_is_stopped() {
+    let desk = Desk::new("jobgone", LONG);
+    desk.job(30).unwrap();
+    let pid = desk.number("pid");
+    std::fs::remove_dir_all(desk.0.join("jobs")).unwrap();
+    dies(&pid);
+    desk.end();
+}
+
+#[test]
+fn what_is_refused_makes_no_job() {
+    let desk = Desk::new("jobno", LONG);
+    let text = std::fs::read_to_string(desk.0.join("weapon.toml")).unwrap();
+    let calm = text.replace("elevated = true", "elevated = false");
+    std::fs::write(desk.0.join("weapon.toml"), calm).unwrap();
+    let why = desk.job(30).unwrap_err();
+    assert!(why.contains("elevated"), "{why}");
+    std::fs::write(desk.0.join("weapon.toml"), text).unwrap();
+    assert!(desk.job(61).is_err());
+    let log = desk.log();
+    assert_eq!(log.lines().count(), 2, "{log}");
+    assert!(!desk.0.join("jobs").exists() && !desk.0.join("pid").exists());
+}
+
+#[test]
+fn many_jobs_of_many_engagements_end_as_they_should() {
+    std::thread::scope(|s| {
+        for n in 0..4 {
+            s.spawn(move || {
+                let desk = Desk::new(&format!("jobs{n}"), "sleep 60 & echo on");
+                let engagement = desk.0.join("engagement.toml");
+                for _ in 0..20 {
+                    let job = desk.job(30).unwrap();
+                    let state = over(&job);
+                    let end = job.end();
+                    assert_eq!(state, State::Succeeded, "{end:?}");
+                    until("the turn", || Turn::first(&engagement).is_ok());
+                }
+            });
+        }
+    });
 }

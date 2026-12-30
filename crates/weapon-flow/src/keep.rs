@@ -1,0 +1,162 @@
+//! A run that outlives whoever asked for it.
+//!
+//! [`ask`] starts weapon again as the keeper and gets the id of the job from it. [`keep`] is that
+//! process: it leaves the session of the one that asked, makes the job, tells its id and is then the
+//! first process of the run, as [`crate::follow`] is, with the job as the place of the output.
+
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, Write};
+use std::process::{Command, Stdio};
+
+use rustix::process::setsid;
+use serde_json::{json, Value};
+use weapon_core::audit::Audit;
+
+use crate::front::{watch, Sink};
+use crate::store::{Request, Store};
+use crate::turn::Turn;
+use crate::{apart, line};
+
+/// The most bytes the events of one job may take. The run is stopped at that.
+const LARGEST: u64 = 64 << 20;
+
+/// The events of a job, up to a size. Nothing is written after the first failure, so that no event
+/// follows a part of another on the same line.
+struct Events<W> {
+    to: W,
+    left: u64,
+}
+
+impl<W: Write + Send + 'static> Sink for Events<W> {
+    fn event(&mut self, line: &[u8]) -> io::Result<()> {
+        let left = self.left.checked_sub(line.len() as u64);
+        self.left = left.ok_or_else(|| io::Error::other("the job has too many events"))?;
+        self.to.write_all(line).inspect_err(|_| self.left = 0)
+    }
+
+    /// The end has a place of its own, see [`crate::store::Job::finish`].
+    fn last(&mut self, _: &[u8], _: &str) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Make a job of a run that was asked for and keep it to its end. `guard` is the command that starts
+/// the guard. The one that asked reads the id, or why there is none, as one line of the output;
+/// after that this process has no output any more.
+pub fn keep(
+    guard: Command,
+    audit: &Audit,
+    store: &Store,
+    request: &Request,
+    turn: Option<Turn>,
+) -> Result<(), String> {
+    // A signal of the terminal, or the end of the server, is not meant for the job.
+    setsid().map_err(|e| format!("no session for the job: {e}"))?;
+    let kept = store.create(request)?;
+    let job = &kept.job;
+    let answered = answer(&json!({ "job": job.id }));
+    let to = job.events()?;
+    let asked = job.clone();
+    let sink = Events { to, left: LARGEST };
+    let went = answered.map_err(|e| format!("nobody waits for the job: {e}"));
+    let went = went.and_then(|()| {
+        let stop = move || asked.asked_to_stop();
+        watch(guard, audit, &request.caller, turn, sink, stop)
+    });
+    let end = match went {
+        Ok(went) => went.end.unwrap_or_else(|| {
+            let said = String::from_utf8_lossy(&went.said);
+            json!({ "event": "failed", "why": said.trim() })
+        }),
+        Err(why) => json!({ "event": "failed", "why": why }),
+    };
+    // The end of the program is in the log already. Without room for it here the job counts as lost.
+    job.finish(&end)
+}
+
+/// Say one line and close the output.
+fn answer(told: &Value) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    let said = out.write_all(line(&told.to_string()).as_bytes());
+    let said = said.and_then(|()| out.flush());
+    let nowhere = File::options().write(true).open("/dev/null")?;
+    rustix::stdio::dup2_stdout(&nowhere)?;
+    rustix::stdio::dup2_stderr(&nowhere)?;
+    said
+}
+
+/// Start the keeper of a job and wait until the job is made. The answer is its id, or why it was
+/// refused.
+pub fn ask(mut keeper: Command) -> Result<String, String> {
+    let failed = |e: io::Error| format!("the keeper of the job: {e}");
+    keeper.stdin(Stdio::null());
+    keeper.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = keeper.spawn().map_err(failed)?;
+    let mut told = String::new();
+    let out = child.stdout.take().map(BufReader::new);
+    let read = out.map_or(Ok(0), |mut out| out.read_line(&mut told));
+    let job = serde_json::from_str::<Value>(&told).unwrap_or_default();
+    if let (Ok(_), Some(id)) = (&read, job["job"].as_str()) {
+        // Somebody has to notice its end, or it stays as a zombie of a server that lives on.
+        apart(move || drop(child.wait())).map_err(failed)?;
+        return Ok(id.into());
+    }
+    let out = child.wait_with_output().map_err(failed)?;
+    let why = String::from_utf8_lossy(&out.stderr);
+    let why = why.trim();
+    Err(why.strip_prefix("Error: ").unwrap_or(why).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Takes some bytes and is then full, in the middle of a line.
+    struct Disk(Vec<u8>);
+
+    impl Write for Disk {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let room = 6 - self.0.len();
+            if room == 0 {
+                return Err(io::Error::other("full"));
+            }
+            let some = &bytes[..room.min(bytes.len())];
+            self.0.extend_from_slice(some);
+            Ok(some.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn nothing_follows_a_part_of_an_event() {
+        let to = Disk(Vec::new());
+        let mut events = Events { to, left: 100 };
+        events.event(b"one\n").unwrap();
+        assert!(events.event(b"two\n").is_err());
+        events.to.0.clear();
+        assert!(events.event(b"three\n").is_err());
+        assert!(events.to.0.is_empty());
+    }
+
+    #[test]
+    fn a_job_has_a_largest_size() {
+        let to = Vec::new();
+        let mut events = Events { to, left: 5 };
+        events.event(b"one\n").unwrap();
+        let why = events.event(b"two\n").unwrap_err();
+        assert!(why.to_string().contains("too many events"));
+        assert_eq!(events.to, b"one\n");
+    }
+
+    #[test]
+    fn a_keeper_that_does_not_answer_is_told() {
+        let why = ask(Command::new("/nowhere/weapon")).unwrap_err();
+        assert!(why.starts_with("the keeper of the job: "), "{why}");
+        let mut keeper = Command::new("/bin/sh");
+        keeper.args(["-c", "echo 'Error: not today' >&2; exit 1"]);
+        assert_eq!(ask(keeper).unwrap_err(), "not today");
+    }
+}

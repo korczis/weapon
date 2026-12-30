@@ -12,20 +12,22 @@ mod token;
 
 use std::cell::RefCell;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
-use weapon_arsenal::Asked;
+use weapon_arsenal::{catalog, Asked, Mode};
 use weapon_core::audit::Audit;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
 use weapon_core::{Config, Registry};
+use weapon_flow::store::{Request, Store};
+use weapon_flow::turn::Turn;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -45,6 +47,10 @@ struct Cli {
     /// Set by weapon when it starts itself to guard a program of the arsenal.
     #[arg(long, hide = true)]
     guarded: bool,
+    /// Set by weapon itself: this process keeps a job of the arsenal for the caller named here, and
+    /// answers its id.
+    #[arg(long, global = true, hide = true, value_name = "CALLER")]
+    kept: Option<String>,
 
     #[command(subcommand)]
     command: Command,
@@ -190,22 +196,58 @@ enum Arsenal {
 
 /// One run of the arsenal. This process only follows it: the same command line is started again
 /// as the guard, which judges the run and owns the program.
-fn arsenal(cfg: &Config, asked: &Asked, only_plan: bool, guarded: bool) -> anyhow::Result<()> {
+fn arsenal(
+    cfg: &Config,
+    asked: &Asked,
+    only_plan: bool,
+    guarded: bool,
+    kept: Option<&str>,
+) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
-    if !only_plan && !guarded {
-        let mut guard = std::process::Command::new(std::env::current_exe()?);
-        guard.arg("--guarded").args(std::env::args_os().skip(1));
-        let exit = weapon_flow::follow(guard, &audit, "cli").map_err(anyhow::Error::msg)?;
-        std::process::exit(exit);
-    }
-    let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
-    let cleared =
-        weapon_arsenal::clear(cfg, audit, "cli", asked, now, vars).map_err(anyhow::Error::msg)?;
+    let caller = kept.unwrap_or("cli");
+    let judge = || {
+        let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
+        weapon_arsenal::clear(cfg, audit.clone(), caller, asked, now, vars)
+    };
+    let refuse = |why| audit.refuse("arsenal", caller, json!(asked), why);
     if only_plan {
+        let cleared = judge().map_err(anyhow::Error::msg)?;
         println!("{}", serde_json::to_string_pretty(cleared.plan())?);
         return Ok(());
     }
-    std::process::exit(weapon_flow::guard(cleared).map_err(anyhow::Error::msg)?)
+    // Every run may use the whole rate of the engagement, so a program that sends waits for its turn.
+    let sends = catalog::get(&asked.tool).is_ok_and(|t| t.mode == Mode::Active);
+    let turn = |take: fn(&Path) -> Result<Turn, String>| {
+        let turn = sends.then(|| take(&cfg.engagement)).transpose();
+        turn.map_err(refuse).map_err(anyhow::Error::msg)
+    };
+    if guarded {
+        let cleared = judge().map_err(anyhow::Error::msg)?;
+        let exit = weapon_flow::guard(cleared, turn(Turn::guard)?).map_err(anyhow::Error::msg)?;
+        std::process::exit(exit);
+    }
+    let mut guard = std::process::Command::new(std::env::current_exe()?);
+    guard.arg("--guarded").args(std::env::args_os().skip(1));
+    // Judged here too, so that a refusal is told before a turn is taken or a job is made. The guard
+    // does not take this word for it.
+    if kept.is_some() {
+        judge().map_err(anyhow::Error::msg)?;
+        let request = Request {
+            created: chrono::Utc::now(),
+            caller: caller.into(),
+            asked: json!(asked),
+        };
+        let store = Store::new(cfg.audit_log.with_file_name("jobs"));
+        let kept = weapon_flow::keep(guard, &audit, &store, &request, turn(Turn::first)?);
+        return kept.map_err(anyhow::Error::msg);
+    }
+    // Without an engagement the guard says what is missing.
+    let turn = match cfg.engagement.is_file() {
+        true => turn(Turn::first)?,
+        false => None,
+    };
+    let exit = weapon_flow::follow(guard, &audit, caller, turn).map_err(anyhow::Error::msg)?;
+    std::process::exit(exit)
 }
 
 /// Run an operation of weapon and print its answer.
@@ -447,7 +489,7 @@ async fn main() -> anyhow::Result<()> {
             tokio::task::block_in_place(|| react(&cfg, &script, remote, job.as_deref(), live))?;
         }
         Command::Arsenal { what } => match what {
-            Arsenal::Tools => print!("{}", weapon_arsenal::catalog::table()),
+            Arsenal::Tools => print!("{}", catalog::table()),
             Arsenal::Run {
                 tool,
                 target,
@@ -469,7 +511,7 @@ async fn main() -> anyhow::Result<()> {
                     target,
                     limits,
                 };
-                arsenal(&cfg, &asked, plan, cli.guarded)?;
+                arsenal(&cfg, &asked, plan, cli.guarded, cli.kept.as_deref())?;
             }
         },
         Command::Serve => {

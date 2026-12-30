@@ -9,22 +9,32 @@
 //! passes the output on, and the guard while the program may live. Whoever wants the next turn needs
 //! both. So when the first process is killed, the next run still waits for the guard to have killed
 //! its program. The system frees a lock with its process; none is left behind.
+//!
+//! The locks lie in `/tmp`, which systems clean. So a lock counts only while its file is the one that
+//! others would open, and a long run touches both files now and then. A service that has a `/tmp` of
+//! its own has turns of its own.
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use rustix::fs::{flock, FlockOperation, OFlags};
 use rustix::io::Errno;
 use rustix::process::getuid;
 use sha2::{Digest, Sha256};
 
+/// How often a lock is tried whose file was replaced meanwhile.
+const TRIES: usize = 10;
+
 /// Held for as long as the value lives. The program does not inherit it.
 #[derive(Debug)]
 pub struct Turn {
     _lock: File,
+    /// The files of both locks, for [`touch`].
+    pub(crate) files: [PathBuf; 2],
 }
 
 /// Whether nobody holds the lock of a file. Any number of processes may ask this at once.
@@ -62,29 +72,55 @@ fn locks() -> PathBuf {
     format!("/tmp/weapon-{}", getuid().as_raw()).into()
 }
 
-fn take(locks: &Path, engagement: &Path, whose: &str) -> Result<Turn, String> {
+/// Let the files look used, for whatever cleans the folder.
+pub(crate) fn touch(files: &[PathBuf]) {
+    for file in files {
+        // Without one there is nothing to keep.
+        let _ = open(file).and_then(|file| file.set_modified(SystemTime::now()));
+    }
+}
+
+/// Open the file of a lock, a new one if need be, and follow no link.
+fn open(path: &Path) -> io::Result<File> {
+    let mut how = OpenOptions::new();
+    how.write(true).create(true).truncate(false).mode(0o600);
+    how.custom_flags(OFlags::NOFOLLOW.bits() as i32);
+    how.open(path)
+}
+
+/// Lock the file at a path. When it was removed or replaced since it was opened, the lock would hold
+/// nobody back, so the file that is there now is taken.
+fn hold(path: &Path) -> io::Result<Option<File>> {
+    for _ in 0..TRIES {
+        let file = open(path)?;
+        if !lock(&file)? {
+            return Ok(None);
+        }
+        let there = std::fs::symlink_metadata(path).map(|f| f.ino()).ok();
+        if there == Some(file.metadata()?.ino()) {
+            return Ok(Some(file));
+        }
+    }
+    Err(io::Error::other("the file is replaced again and again"))
+}
+
+fn take(locks: &Path, engagement: &Path, whose: usize) -> Result<Turn, String> {
     // The same file by another name is the same engagement.
     let path = std::fs::canonicalize(engagement);
     let path = path.map_err(|e| format!("{}: {e}", engagement.display()))?;
-    let name = format!("{:x}.{whose}", Sha256::digest(path.as_os_str().as_bytes()));
-    let open = || {
-        own_folder(locks)?;
-        let mut how = OpenOptions::new();
-        how.write(true).create(true).truncate(false).mode(0o600);
-        how.custom_flags(OFlags::NOFOLLOW.bits() as i32);
-        let file = how.open(locks.join(name))?;
-        let taken = lock(&file)?;
-        Ok(taken.then_some(Turn { _lock: file }))
-    };
-    let taken = open().map_err(|e: io::Error| format!("no lock in {}: {e}", locks.display()))?;
+    let name = format!("{:x}", Sha256::digest(path.as_os_str().as_bytes()));
+    let files = ["turn", "guard"].map(|whose| locks.join(format!("{name}.{whose}")));
+    let lock = own_folder(locks).and_then(|()| hold(&files[whose]));
+    let lock = lock.map_err(|e| format!("no lock in {}: {e}", locks.display()))?;
     let why = "a run inside this engagement is not over yet, and one runs at a time";
-    taken.ok_or_else(|| why.into())
+    let _lock = lock.ok_or(why)?;
+    Ok(Turn { _lock, files })
 }
 
 impl Turn {
     /// The turn of the first process. It is given only when the guard of the run before is gone too.
     pub fn first(engagement: &Path) -> Result<Self, String> {
-        let turn = take(&locks(), engagement, "turn")?;
+        let turn = take(&locks(), engagement, 0)?;
         Self::guard(engagement)?;
         Ok(turn)
     }
@@ -92,7 +128,7 @@ impl Turn {
     /// The turn of the guard, which the first process has asked for and left free. It has to be held
     /// until the program is killed.
     pub fn guard(engagement: &Path) -> Result<Self, String> {
-        take(&locks(), engagement, "guard")
+        take(&locks(), engagement, 1)
     }
 }
 
@@ -140,15 +176,20 @@ mod tests {
         let file = dir.join("engagement.toml");
         std::fs::write(&file, "").unwrap();
         let locks = dir.join("locks");
-        drop(take(&locks, &file, "turn").unwrap());
+        let turn = take(&locks, &file, 0).unwrap();
+        // Something cleaned the folder: the next lock is the one that counts.
+        std::fs::remove_file(&turn.files[0]).unwrap();
+        let next = take(&locks, &file, 0).unwrap();
+        assert!(take(&locks, &file, 0).unwrap_err().contains("not over yet"));
+        drop((turn, next));
         // A link in the place of the lock is not followed.
         let lock = std::fs::read_dir(&locks).unwrap().next().unwrap().unwrap();
         std::fs::remove_file(lock.path()).unwrap();
         symlink(dir.join("elsewhere"), lock.path()).unwrap();
-        assert!(take(&locks, &file, "turn").unwrap_err().contains("no lock"));
+        assert!(take(&locks, &file, 0).unwrap_err().contains("no lock"));
         assert!(!dir.join("elsewhere").exists());
         std::fs::set_permissions(&locks, PermissionsExt::from_mode(0o777)).unwrap();
-        let why = take(&locks, &file, "guard").unwrap_err();
+        let why = take(&locks, &file, 1).unwrap_err();
         assert!(why.contains("only you may write"), "{why}");
         symlink(&dir, dir.join("linked")).unwrap();
         assert!(own_folder(&dir.join("linked")).is_err());

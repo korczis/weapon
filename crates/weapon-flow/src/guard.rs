@@ -19,6 +19,7 @@ use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Cleared, Parser, Run};
 
 use crate::pipe::{line, Pipe};
+use crate::turn::Turn;
 use crate::{apart, hear_end, hear_signals, settle, tell, trouble, BoxEvent, Channel, Rest, Word};
 
 /// How often the clocks are read.
@@ -31,8 +32,9 @@ const GATE: &str = r#"read -r go && exec "$@" </dev/null"#;
 
 /// Run what was cleared and print what happens. The end is in the log before this returns the
 /// exit code. Must be called inside a tokio runtime with threads, and with the wire of
-/// [`crate::follow`] as its input.
-pub fn guard(cleared: Cleared) -> Result<i32, String> {
+/// [`crate::follow`] as its input. The turn of an active program is held until this returns, so until
+/// the program is killed.
+pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let (wire, home) = prepare(&to).map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
@@ -57,6 +59,7 @@ pub fn guard(cleared: Cleared) -> Result<i32, String> {
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     settle(&inbox, rest);
+    drop(turn);
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
         _ => 1,

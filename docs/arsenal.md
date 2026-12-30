@@ -54,7 +54,12 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
 - **Rate.** weapon hands it to the program and counts nothing itself. nmap limits its probes with it. A
   probe is a TCP connection, and the kernel repeats the SYN of one that gets no answer; `--max-rate`
   does not see those packets. So there are more packets on the wire than the rate says, most of all
-  towards silent ports. The rate also holds for one run: two runs at once may each use all of it.
+  towards silent ports.
+- **One run at a time.** Every run may use the whole rate, so a second active program inside the same
+  engagement is refused until the first is over and its program is dead. The turn belongs to the
+  file of the engagement, also when two configurations name it. A copy of that file, another user of
+  this machine and a scan by `weapon scan` have turns of their own, so together they can exceed the rate.
+  The locks lie in `/tmp/weapon-UID`.
 - **Duration.** A run ends at its limit by the clock of the machine or by the time it has run,
   whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
   second. A run may not outlast the engagement, and this is asked again at the start.

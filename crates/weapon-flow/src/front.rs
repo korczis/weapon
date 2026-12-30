@@ -1,4 +1,4 @@
-//! The process a person started.
+//! The process in front of the guard: the one a person started, or the one that keeps a job.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
@@ -6,13 +6,14 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{ChildStdout, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Sender};
 use std::time::{Duration, Instant};
 
 use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::{json, Value};
 use weapon_core::audit::Audit;
 
+use crate::turn::{touch, Turn};
 use crate::{apart, hear_end, hear_signals, line, pass_on, settle, trouble, Rest, Word};
 
 /// How long a guard that was told to stop may take. It needs [`crate::LAST_WORDS`] at most,
@@ -21,15 +22,68 @@ const PATIENCE: Duration = Duration::from_secs(3);
 /// How long to wait for a word when nothing is due.
 const LONG: Duration = Duration::from_secs(3600);
 
-/// What is printed last: what the guard said on its error output, and the end of the run.
+/// How often it is looked whether somebody asked for the end.
+const LOOK: Duration = Duration::from_millis(200);
+/// How many looks lie between two touches of the locks, about an hour.
+const LOOKS: u32 = 18_000;
+
+/// What is told last: what the guard said on its error output, and the end of the run.
 type Last = (Vec<u8>, String);
 
+/// Where the output of the guard goes.
+pub(crate) trait Sink: Send + 'static {
+    /// One whole event. After an error nothing more comes but the last words.
+    fn event(&mut self, line: &[u8]) -> io::Result<()>;
+    fn last(&mut self, said: &[u8], end: &str) -> io::Result<()>;
+}
+
+/// The output of the process itself.
+struct Terminal;
+
+impl Sink for Terminal {
+    fn event(&mut self, line: &[u8]) -> io::Result<()> {
+        pass_on(line)
+    }
+
+    fn last(&mut self, said: &[u8], end: &str) -> io::Result<()> {
+        io::stderr().write_all(said)?;
+        pass_on(end.as_bytes())
+    }
+}
+
+/// How a run went.
+pub(crate) struct Went {
+    /// The end, unless the guard refused the run.
+    pub end: Option<Value>,
+    /// What the guard said on its error output.
+    pub said: Vec<u8>,
+    pub code: i32,
+}
+
 /// Run the guard and pass on what it tells, until it ends. The exit code of the run is given
-/// back. Must be called inside a tokio runtime with threads.
+/// back. Must be called inside a tokio runtime with threads. The turn of an active program is held
+/// until this returns.
 ///
 /// The output and the words of the guard come on two ways. A reader can hold up the first; the
 /// second says which process group to kill, that it is killed and that the end is logged.
-pub fn follow(mut guard: Command, audit: &Audit, caller: &str) -> Result<i32, String> {
+pub fn follow(
+    guard: Command,
+    audit: &Audit,
+    caller: &str,
+    turn: Option<Turn>,
+) -> Result<i32, String> {
+    Ok(watch(guard, audit, caller, turn, Terminal, || false)?.code)
+}
+
+/// Run the guard and hand its output on until it ends, or until `stop` says so.
+pub(crate) fn watch(
+    mut guard: Command,
+    audit: &Audit,
+    caller: &str,
+    turn: Option<Turn>,
+    mut sink: impl Sink,
+    stop: impl Fn() -> bool + Send + 'static,
+) -> Result<Went, String> {
     let (to, inbox) = channel();
     let failed = |e| format!("the guard: {e}");
     hear_signals(&to).map_err(failed)?;
@@ -42,7 +96,7 @@ pub fn follow(mut guard: Command, audit: &Audit, caller: &str) -> Result<i32, St
     // It still holds the guard's end of the wire.
     drop(guard);
     hear_end(&child, to.clone()).map_err(failed)?;
-    let (last, end) = channel();
+    let (last, end) = channel::<Last>();
     let out = child.stdout.take().map(BufReader::new);
     let err = child.stderr.take();
     let (words, told) = (wire.try_clone().map_err(failed)?, to.clone());
@@ -54,8 +108,29 @@ pub fn follow(mut guard: Command, audit: &Audit, caller: &str) -> Result<i32, St
         said
     };
     let said = std::thread::Builder::new().spawn(collect).map_err(failed)?;
+    let files = turn
+        .iter()
+        .flat_map(|t| t.files.clone())
+        .collect::<Vec<_>>();
+    let asked = to.clone();
+    let look = move || {
+        for n in 1u32.. {
+            std::thread::sleep(LOOK);
+            if n % LOOKS == 0 {
+                touch(&files);
+            }
+            if stop() && asked.send(Word::Stop("asked to stop".into())).is_ok() {
+                break;
+            }
+        }
+    };
+    apart(look).map_err(failed)?;
     let print = move || {
-        let done = out.map_or(Ok(()), copy).and_then(|()| print_last(&end));
+        let done = out.map_or(Ok(()), |out| copy(out, &mut sink));
+        let done = done.and_then(|()| {
+            let (said, end) = end.recv().unwrap_or_default();
+            sink.last(&said, &end)
+        });
         // Nobody reads any more.
         let gone = done.err().map(|e| Word::Stop(e.to_string()));
         for word in gone.into_iter().chain([Word::Told]) {
@@ -104,11 +179,15 @@ pub fn follow(mut guard: Command, audit: &Audit, caller: &str) -> Result<i32, St
         end = Some(told);
     }
     let line = end.as_ref().map(|end| line(&end.to_string()));
-    let _ = last.send((said.join().unwrap_or_default(), line.unwrap_or_default()));
+    let said = said.join().unwrap_or_default();
+    let _ = last.send((said.clone(), line.unwrap_or_default()));
     settle(&inbox, rest);
     // A run without an end was refused, and its guard says so with its own code.
-    let code = end.map_or(status.code().map(i64::from), |end| end["code"].as_i64());
-    Ok(code.unwrap_or(1) as i32)
+    let code = end.as_ref();
+    let code = code.map_or(status.code().map(i64::from), |end| end["code"].as_i64());
+    let code = code.unwrap_or(1) as i32;
+    drop(turn);
+    Ok(Went { end, said, code })
 }
 
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
@@ -139,21 +218,15 @@ fn word(line: &str) -> Word {
 }
 
 /// Pass the whole lines on. A guard that is killed may leave a part of one.
-fn copy(mut from: BufReader<ChildStdout>) -> io::Result<()> {
+fn copy(mut from: BufReader<ChildStdout>, sink: &mut impl Sink) -> io::Result<()> {
     let mut line = Vec::new();
     while from.read_until(b'\n', &mut line)? > 0 {
-        let whole = line.ends_with(b"\n");
-        pass_on(if whole { &line } else { b"" })?;
+        if line.ends_with(b"\n") {
+            sink.event(&line)?;
+        }
         line.clear();
     }
     Ok(())
-}
-
-/// Print the end, once it is known and everything before it is printed.
-fn print_last(end: &Receiver<Last>) -> io::Result<()> {
-    let (said, line) = end.recv().unwrap_or_default();
-    io::stderr().write_all(&said)?;
-    pass_on(line.as_bytes())
 }
 
 #[cfg(test)]
@@ -163,7 +236,7 @@ mod tests {
     #[tokio::test]
     async fn a_guard_that_does_not_start_is_told() {
         let guard = Command::new("/nowhere/weapon");
-        let told = follow(guard, &Audit::new("/nowhere/audit"), "test");
+        let told = follow(guard, &Audit::new("/nowhere/audit"), "test", None);
         assert!(told.unwrap_err().starts_with("the guard: "));
     }
 

@@ -31,9 +31,12 @@ pub enum State {
     Running,
     /// The program ended by itself and without an error.
     Succeeded,
-    /// It ended with an error, was stopped, or its time was over.
+    /// It ended with an error, or its time was over.
     Failed,
-    /// Its keeper is gone and left no end.
+    /// It was stopped because somebody asked for that.
+    Cancelled,
+    /// Its keeper is gone and left no end. The program of such a job may still run, if its guard was
+    /// killed at the same moment.
     Lost,
 }
 
@@ -208,6 +211,9 @@ impl Job {
 
     /// Ask for its end. A job that is over is left as it is.
     pub fn stop(&self) -> Result<(), String> {
+        if self.end()?.is_some() {
+            return Ok(());
+        }
         match private(&self.folder.join("stop")) {
             Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
             made => self.told(made.map(drop)),
@@ -244,6 +250,9 @@ impl Job {
         let free = self.told(turn::is_free(&lock).map_err(io::Error::from))?;
         Ok(match self.end()? {
             Some(end) if end["code"] == 0 => State::Succeeded,
+            Some(end) if end["event"] == "failed" && self.folder.join("stop").exists() => {
+                State::Cancelled
+            }
             Some(_) => State::Failed,
             None if free => State::Lost,
             None => State::Running,
@@ -436,6 +445,16 @@ mod tests {
         assert!(!kept.job.asked_to_stop());
         assert_eq!((kept.job.stop(), kept.job.stop()), (Ok(()), Ok(())));
         assert!(kept.job.asked_to_stop());
+        let end = json!({ "event": "failed", "why": "stopped" });
+        kept.job.finish(&end).unwrap();
+        assert_eq!(kept.job.state(), Ok(State::Cancelled));
+        // One that is over is not made a stopped one.
+        let over = store.create(&request()).unwrap();
+        over.job.finish(&end).unwrap();
+        assert_eq!(
+            (over.job.stop(), over.job.state()),
+            (Ok(()), Ok(State::Failed))
+        );
     }
 
     #[test]
