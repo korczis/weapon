@@ -39,8 +39,8 @@ The owner decided on 2026-12-30 (session `10bc3c34-d1fa-4681-a54e-988d25e38663`)
 
 ## Consequences
 
-- The second answer holds for #62 alone. A merge into `main` cancels the run before it, so nobody merges
-  while that run waits or works.
+- The second answer holds for #62 alone. Until #61 a merge into `main` cancelled the run before it. Now each
+  run on `main` stands in a group of its own and ends by itself, and a deploy refuses to replace a newer site.
 - A pull request still needs the owner's machine once, for the experiments. When it is
   off, no pull request gets all its checks.
 - GitHub's machines can be scarce too: on the same day jobs waited there for more than twenty minutes.

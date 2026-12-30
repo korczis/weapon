@@ -735,6 +735,8 @@ async function rules(browser, l, env) {
   const all = await page.$$eval('[data-rule]', (items) => items.map((one) => [...one.querySelectorAll('ul')].map((ul) => ul.children.length)));
   assert.ok(all.length > 10 && all.flat().every((n) => n > 0), `rules: ${JSON.stringify(all)}`);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'rules: the page scrolls sideways');
+  const marks = await page.$$eval('[data-rule] :is(p, li)', (all) => [all.filter((one) => one.textContent.includes('`')).length, document.querySelectorAll('[data-rule] p code').length]);
+  assert.ok(marks[0] === 0 && marks[1] > 0, `rules: ${marks} code marks shown as they are written, and drawn`);
   await accessible(page, `${l.lang} rules`);
   const row = page.locator('[data-rule] a[href*="/tests/"]').first();
   const name = new URL(await row.getAttribute('href'), env.base).hash.slice(1);

@@ -64,6 +64,10 @@ gates:
     job: site
     runs: node scripts/gates/generated.mjs
     summary: everything a program writes stands in one list with its source, its command and a check that a gate runs
+  - id: numbers
+    job: site
+    runs: node scripts/gates/numbers.mjs
+    summary: a number in a published text is claimed, derived or cited, but for a list that only shrinks
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs
