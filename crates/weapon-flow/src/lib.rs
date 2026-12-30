@@ -18,6 +18,8 @@
 mod front;
 mod guard;
 mod pipe;
+pub mod store;
+pub mod turn;
 
 use std::io::{self, Write};
 use std::process::Child;

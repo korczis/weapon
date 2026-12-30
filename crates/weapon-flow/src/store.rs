@@ -1,0 +1,442 @@
+//! The runs that outlive whoever asked for them, each a folder of its own.
+//!
+//! Nothing about a job is kept in memory, so the command line, a server and a script see the same
+//! jobs, and a server that starts again has lost none. A folder holds
+//!
+//! - `asked.json`: who asked for what, as it was asked;
+//! - `events.jsonl`: every event of the run but the last, each on a line;
+//! - `end`: the last event. It has a place of its own, since the events may have filled theirs;
+//! - `lock`: held by the process that keeps the run, for as long as it lives;
+//! - `stop`: made by whoever wants the run to end.
+
+use std::fs::{DirBuilder, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::turn;
+
+/// What became of a job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Running,
+    /// The program ended by itself and without an error.
+    Succeeded,
+    /// It ended with an error, was stopped, or its time was over.
+    Failed,
+    /// Its keeper is gone and left no end.
+    Lost,
+}
+
+/// Who asked for what.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Request {
+    pub created: DateTime<Utc>,
+    pub caller: String,
+    pub asked: Value,
+}
+
+/// Events of a job after a cursor. The cursor is a place in the file: it only grows, and what is
+/// behind it can be read again.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Page {
+    pub events: Vec<Value>,
+    pub cursor: u64,
+    /// Nothing comes after this page.
+    pub finished: bool,
+    /// The end of the run, with the last page. A job that was lost has none.
+    pub end: Option<Value>,
+}
+
+/// The folder of all jobs.
+#[derive(Debug, Clone)]
+pub struct Store(PathBuf);
+
+/// One job.
+#[derive(Debug, Clone)]
+pub struct Job {
+    pub id: String,
+    folder: PathBuf,
+}
+
+/// A job with its lock, for the process that keeps the run. The job counts as running until this is
+/// dropped or the process is gone.
+#[derive(Debug)]
+pub struct Kept {
+    pub job: Job,
+    _lock: File,
+}
+
+fn private(path: &Path) -> io::Result<File> {
+    let mut how = OpenOptions::new();
+    how.write(true).create_new(true).mode(0o600).open(path)
+}
+
+fn folder(path: &Path) -> io::Result<()> {
+    DirBuilder::new().mode(0o700).create(path)
+}
+
+impl Store {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self(root.into())
+    }
+
+    /// Make a job. The process that calls this keeps the run.
+    pub fn create(&self, request: &Request) -> Result<Kept, String> {
+        let failed = |e: io::Error| format!("no job in {}: {e}", self.0.display());
+        match folder(&self.0) {
+            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(failed(e)),
+            _ => {}
+        }
+        let created = request.created.timestamp_micros();
+        let id = format!("n-{created:016}-{}", std::process::id());
+        // It gets its name when it is complete and locked, so nobody takes it for a lost one.
+        let unnamed = self.0.join(format!(".{id}"));
+        let made = || -> io::Result<File> {
+            folder(&unnamed)?;
+            private(&unnamed.join("asked.json"))?.write_all(&serde_json::to_vec(request)?)?;
+            private(&unnamed.join("events.jsonl"))?;
+            let lock = private(&unnamed.join("lock"))?;
+            turn::lock(&lock)?;
+            std::fs::rename(&unnamed, self.0.join(&id))?;
+            Ok(lock)
+        };
+        let lock = made().map_err(|e| {
+            let _ = std::fs::remove_dir_all(&unnamed);
+            failed(e)
+        })?;
+        let job = self.job(&id)?;
+        Ok(Kept { job, _lock: lock })
+    }
+
+    /// A job by its id. That may come from anybody, so only the form that weapon gives is looked
+    /// for, and a link in its place is not followed.
+    pub fn job(&self, id: &str) -> Result<Job, String> {
+        let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        let parts = id.strip_prefix("n-").and_then(|rest| rest.split_once('-'));
+        let folder = self.0.join(id);
+        let ours = parts.is_some_and(|(at, by)| number(at) && number(by));
+        if !ours || !std::fs::symlink_metadata(&folder).is_ok_and(|f| f.is_dir()) {
+            return Err(format!("no job `{id}`"));
+        }
+        Ok(Job {
+            id: id.into(),
+            folder,
+        })
+    }
+
+    /// Remove what ended before a time: the folders tell of somebody's network. One that is
+    /// running stays. Gives back the ids of the removed ones.
+    pub fn forget(&self, before: DateTime<Utc>) -> Result<Vec<String>, String> {
+        let mut gone = Vec::new();
+        // The id begins with the time, so a folder that cannot be read is removed too.
+        let limit = format!("n-{:016}", before.timestamp_micros());
+        for job in self.jobs()? {
+            if job.id < limit && job.state() != Ok(State::Running) {
+                job.told(std::fs::remove_dir_all(&job.folder))?;
+                gone.push(job.id);
+            }
+        }
+        Ok(gone)
+    }
+
+    /// Every job, the newest first.
+    pub fn jobs(&self) -> Result<Vec<Job>, String> {
+        let failed = |e: io::Error| format!("the jobs in {}: {e}", self.0.display());
+        let entries = match std::fs::read_dir(&self.0) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            entries => entries.map_err(failed)?,
+        };
+        let mut jobs = Vec::new();
+        for entry in entries {
+            let name = entry.map_err(failed)?.file_name();
+            jobs.extend(name.to_str().and_then(|id| self.job(id).ok()));
+        }
+        jobs.sort_by(|a, b| b.id.cmp(&a.id));
+        Ok(jobs)
+    }
+}
+
+impl Job {
+    fn told<T>(&self, said: io::Result<T>) -> Result<T, String> {
+        said.map_err(|e| format!("the job {}: {e}", self.id))
+    }
+
+    pub fn request(&self) -> Result<Request, String> {
+        let text = self.told(std::fs::read(self.folder.join("asked.json")))?;
+        serde_json::from_slice(&text).map_err(|e| format!("the job {}: {e}", self.id))
+    }
+
+    /// Where its keeper writes the events, each a whole line.
+    pub fn events(&self) -> Result<File, String> {
+        let path = self.folder.join("events.jsonl");
+        self.told(OpenOptions::new().append(true).open(path))
+    }
+
+    /// Ask for its end. A job that is over is left as it is.
+    pub fn stop(&self) -> Result<(), String> {
+        match private(&self.folder.join("stop")) {
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+            made => self.told(made.map(drop)),
+        }
+    }
+
+    /// Whether somebody asked for its end. Without its folder nobody could, so that asks for it too.
+    pub fn asked_to_stop(&self) -> bool {
+        !self.folder.is_dir() || self.folder.join("stop").exists()
+    }
+
+    /// Write the last event. It appears whole or not at all.
+    pub fn finish(&self, end: &Value) -> Result<(), String> {
+        let unnamed = self.folder.join(".end");
+        let written =
+            private(&unnamed).and_then(|mut file| file.write_all(end.to_string().as_bytes()));
+        self.told(written.and_then(|()| std::fs::rename(&unnamed, self.folder.join("end"))))
+    }
+
+    /// The last event, once the run is over.
+    pub fn end(&self) -> Result<Option<Value>, String> {
+        match std::fs::read(self.folder.join("end")) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            read => {
+                let end = serde_json::from_slice(&self.told(read)?);
+                Ok(Some(self.told(end.map_err(io::Error::from))?))
+            }
+        }
+    }
+
+    pub fn state(&self) -> Result<State, String> {
+        // The lock is asked first: a keeper writes the end before it lets go.
+        let lock = self.told(File::open(self.folder.join("lock")))?;
+        let free = self.told(turn::is_free(&lock).map_err(io::Error::from))?;
+        Ok(match self.end()? {
+            Some(end) if end["code"] == 0 => State::Succeeded,
+            Some(_) => State::Failed,
+            None if free => State::Lost,
+            None => State::Running,
+        })
+    }
+
+    /// At most `limit` events after the cursor. A line that is still being written waits.
+    pub fn page(&self, after: u64, limit: usize) -> Result<Page, String> {
+        // Asked before the reading, so that an end that is written meanwhile is not missed.
+        let (state, end) = (self.state()?, self.end()?);
+        let read = || -> io::Result<Page> {
+            let mut file = File::open(self.folder.join("events.jsonl"))?;
+            if after > 0 {
+                let mut before = [0];
+                file.seek(SeekFrom::Start(after - 1))?;
+                file.read_exact(&mut before)?;
+                if before != *b"\n" {
+                    return Err(io::Error::other("the cursor is inside an event"));
+                }
+            }
+            let (mut from, mut events, mut cursor) = (BufReader::new(file), Vec::new(), after);
+            let mut line = Vec::new();
+            let mut more = false;
+            while from.read_until(b'\n', &mut line)? > 0 && line.ends_with(b"\n") {
+                if events.len() == limit {
+                    more = true;
+                    break;
+                }
+                events.push(serde_json::from_slice(&line)?);
+                cursor += line.len() as u64;
+                line.clear();
+            }
+            let finished = !more && (end.is_some() || state == State::Lost);
+            let end = end.filter(|_| finished);
+            Ok(Page {
+                events,
+                cursor,
+                finished,
+                end,
+            })
+        };
+        self.told(read())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeDelta;
+    use serde_json::json;
+    use std::os::unix::fs::PermissionsExt;
+
+    struct Desk(PathBuf);
+
+    impl Desk {
+        fn new(name: &str) -> (Self, Store) {
+            let name = format!("weapon-jobs-{name}-{}", std::process::id());
+            let root = std::env::temp_dir().join(name);
+            let _ = std::fs::remove_dir_all(&root);
+            (Self(root.clone()), Store::new(root))
+        }
+    }
+
+    impl Drop for Desk {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn request() -> Request {
+        Request {
+            created: Utc::now(),
+            caller: "test".into(),
+            asked: json!({ "tool": "nmap" }),
+        }
+    }
+
+    fn write(job: &Job, text: &str) {
+        job.events().unwrap().write_all(text.as_bytes()).unwrap();
+    }
+
+    #[test]
+    fn a_job_runs_as_long_as_it_is_kept() {
+        let (desk, store) = Desk::new("states");
+        assert!(store.jobs().unwrap().is_empty());
+        let wanted = request();
+        let kept = store.create(&wanted).unwrap();
+        let job = kept.job.clone();
+        assert_eq!(job.request().unwrap(), wanted);
+        assert_eq!(job.state(), Ok(State::Running));
+        // Reading the state of one job at once from many sides changes nothing.
+        let ask = |job: Job| std::thread::spawn(move || (0..200).map(|_| job.state()).collect());
+        let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
+        let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
+        assert!(told.iter().flatten().all(|s| *s == Ok(State::Running)));
+        drop(kept);
+        assert_eq!(job.state(), Ok(State::Lost));
+        let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
+        let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
+        assert!(told.iter().flatten().all(|s| *s == Ok(State::Lost)));
+        // What a program prints is a line and no end, whatever it says.
+        write(&job, "{\"event\":\"exited\",\"code\":0}\n");
+        assert_eq!(job.state(), Ok(State::Lost));
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&desk.0), mode(&job.folder)), (0o700, 0o700));
+        assert_eq!(mode(&job.folder.join("events.jsonl")), 0o600);
+    }
+
+    #[test]
+    fn the_end_says_what_became_of_it() {
+        let (_desk, store) = Desk::new("ends");
+        for (end, wanted) in [
+            (json!({ "event": "exited", "code": 0 }), State::Succeeded),
+            (json!({ "event": "exited", "code": 1 }), State::Failed),
+            (json!({ "event": "exited", "code": null }), State::Failed),
+            (json!({ "event": "failed", "why": "x" }), State::Failed),
+        ] {
+            let kept = store.create(&request()).unwrap();
+            assert_eq!(kept.job.end(), Ok(None));
+            kept.job.finish(&end).unwrap();
+            assert_eq!(kept.job.state(), Ok(wanted));
+            assert_eq!(kept.job.end(), Ok(Some(end)));
+        }
+    }
+
+    #[test]
+    fn events_are_read_in_pages_and_again() {
+        let (_desk, store) = Desk::new("pages");
+        let kept = store.create(&request()).unwrap();
+        let job = &kept.job;
+        let empty = job.page(0, 2).unwrap();
+        assert_eq!(
+            (empty.events.len(), empty.cursor, empty.finished),
+            (0, 0, false)
+        );
+        write(job, "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n{\"n\":");
+        let first = job.page(0, 2).unwrap();
+        assert_eq!(first.events, [json!({ "n": 1 }), json!({ "n": 2 })]);
+        let second = job.page(first.cursor, 2).unwrap();
+        assert_eq!((second.events.len(), second.finished), (1, false));
+        assert_eq!(job.page(0, 2).unwrap(), first);
+        write(job, "4}\n{\"n\":5}\n");
+        let end = json!({ "event": "exited", "code": 0 });
+        job.finish(&end).unwrap();
+        let more = job.page(second.cursor, 1).unwrap();
+        assert_eq!((more.finished, more.end), (false, None));
+        let last = job.page(second.cursor, 2).unwrap();
+        assert_eq!((last.events.len(), last.finished), (2, true));
+        assert_eq!(last.end, Some(end));
+        let after = job.page(last.cursor, 2).unwrap();
+        assert_eq!((after.events.len(), after.finished), (0, true));
+        assert!(job.page(3, 2).unwrap_err().contains("inside an event"));
+        assert!(job.page(last.cursor + 9, 2).is_err());
+    }
+
+    #[test]
+    fn a_lost_job_has_a_last_page_without_an_end() {
+        let (_desk, store) = Desk::new("lost");
+        let job = store.create(&request()).unwrap().job;
+        write(&job, "{\"n\":1}\n{\"n\":");
+        let page = job.page(0, 9).unwrap();
+        assert_eq!(
+            (page.events.len(), page.finished, page.end),
+            (1, true, None)
+        );
+    }
+
+    #[test]
+    fn a_stop_is_asked_once_or_twice() {
+        let (_desk, store) = Desk::new("stop");
+        let kept = store.create(&request()).unwrap();
+        assert!(!kept.job.asked_to_stop());
+        assert_eq!((kept.job.stop(), kept.job.stop()), (Ok(()), Ok(())));
+        assert!(kept.job.asked_to_stop());
+    }
+
+    #[test]
+    fn old_jobs_are_forgotten_and_a_running_one_is_not() {
+        let (_desk, store) = Desk::new("forget");
+        let ago = |hours| Request {
+            created: Utc::now() - TimeDelta::hours(hours),
+            ..request()
+        };
+        let old = store.create(&ago(48)).unwrap().job;
+        let running = store.create(&ago(47)).unwrap();
+        let new = store.create(&ago(1)).unwrap().job;
+        std::fs::write(old.folder.join("asked.json"), "{").unwrap();
+        let day = Utc::now() - TimeDelta::hours(24);
+        assert_eq!(store.forget(day), Ok(vec![old.id]));
+        let left: Vec<_> = store.jobs().unwrap().into_iter().map(|j| j.id).collect();
+        assert_eq!(left, [new.id, running.job.id.clone()]);
+    }
+
+    #[test]
+    fn an_id_is_no_path_and_a_broken_folder_is_named() {
+        let (desk, store) = Desk::new("ids");
+        let kept = store.create(&request()).unwrap();
+        let job = &kept.job;
+        std::os::unix::fs::symlink(&job.folder, desk.0.join("n-1-2")).unwrap();
+        for id in [
+            "", ".", "..", "../x", "/etc", "n-", "n--", "n-1", "n-1-", "n-1-2", "n-1-3",
+            "n-1-2/..", "n\0",
+        ] {
+            assert!(store.job(id).unwrap_err().contains("no job"), "{id}");
+        }
+        assert_eq!(store.jobs().unwrap().len(), 1);
+        // The same name again is no second job, and nothing half made is left.
+        let again = job.request().unwrap();
+        assert!(store.create(&again).is_err());
+        let names = std::fs::read_dir(&desk.0).unwrap().count();
+        assert_eq!(names, 2);
+        std::fs::write(job.folder.join("asked.json"), "{").unwrap();
+        std::fs::write(job.folder.join("end"), "{").unwrap();
+        assert!(job.request().unwrap_err().contains(&job.id));
+        assert!(job.end().unwrap_err().contains(&job.id));
+        std::fs::remove_dir_all(&desk.0).unwrap();
+        assert!(job.stop().is_err() && job.state().is_err() && job.events().is_err());
+        assert!(job.asked_to_stop() && job.finish(&json!(1)).is_err());
+        std::fs::write(&desk.0, "").unwrap();
+        assert!(store.jobs().is_err() && store.create(&request()).is_err());
+        std::fs::remove_file(&desk.0).unwrap();
+        assert!(Store::new(desk.0.join("a/b")).create(&request()).is_err());
+    }
+}
