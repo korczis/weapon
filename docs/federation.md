@@ -172,6 +172,26 @@ memory only; after its restart `records` still has what was found. ADR
 with `weapon rhai`. [`plan-scan.rhai`](../examples/pipelines/plan-scan.rhai) asks what a scan of the whole engagement
 would do, and [`compare-scans.rhai`](../examples/pipelines/compare-scans.rhai) compares the last two that ended.
 
+## In the browser
+
+`weapon serve` prints an address after `console:`. The page behind it does what this document describes,
+through the same operations and the same socket:
+
+- The configured scanners are offered by name. Where `allow` lacks the starting or the cancelling tool,
+  the page says which line is missing.
+- The engagement stands above the form. **Plan** asks the scanner what it would do; **Start** exists only
+  while the form still holds what was planned.
+- A running job is followed, and after a lost connection from the last `at`. A finished one is read with
+  `records`, and so is a job whose events the scanner no longer has. The end says whether the scan sent
+  nothing, found nothing, covered only a part or was stopped.
+- **Stop** asks first, because the job may be another client's. The job stays as running until it says
+  itself that it is over.
+- The scanner, the job, the two compared jobs and the view are in the address, the token is not.
+
+The page knows no scanner. Where the address, the port, the state or the progress stand in an event is
+told by `[federation.scan.records]` and `[federation.scan.events]`; a part the table does not name is
+left out.
+
 ## Comparing two scans
 
 ```bash

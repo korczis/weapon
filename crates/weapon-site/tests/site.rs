@@ -30,10 +30,20 @@ description = { en = "What we do", cs = "Co děláme" }
 all = { en = "All services", cs = "Všechny služby" }
 one = { en = "Service", cs = "Služba" }
 contact.email = { same = "desk@example.org" }
+[code.langs]
+sh = { same = "Shell" }
+rhai = { same = "Rhai" }
+[start]
+lang = "sh"
+code = "ls"
 [[surfaces.tabs]]
+lang = "rhai"
+example = "examples/pipelines/a.rhai"
 topic = "one"
 title = { en = "Tile", cs = "Dlaždice" }
 [[surfaces.tabs]]
+lang = "sh"
+code = "ls"
 topic = "two"
 title = { en = "Tile 2", cs = "Dlaždice 2" }
 [topics]
@@ -357,7 +367,7 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
     assert_eq!(flow["text"][1]["to"], json!(["kam", "nástroj", "kam"]));
     assert_eq!(flow["data"]["edges"][1]["kind"], "offense");
     let same: Vec<String> = serde_json::from_str(&files["data/same.json"]).unwrap();
-    assert_eq!(same, ["desk@example.org", "peer"]);
+    assert_eq!(same, ["Rhai", "Shell", "desk@example.org", "peer"]);
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
     assert_eq!(search.as_array().unwrap().len(), 11);
     assert_eq!(search[1]["kind"], "Služba");
@@ -609,6 +619,8 @@ fn temp(name: &str) -> PathBuf {
         "theorem a : 1 = 1 := rfl\n",
     )
     .unwrap();
+    std::fs::create_dir_all(root.join("examples/pipelines")).unwrap();
+    std::fs::write(root.join("examples/pipelines/a.rhai"), "list()\n").unwrap();
     std::fs::create_dir_all(dir.join("i18n/topics")).unwrap();
     std::fs::write(dir.join("i18n/topics/one.toml"), TOPIC).unwrap();
     std::fs::write(dir.join("i18n/topics/two.toml"), TOPIC).unwrap();
@@ -653,7 +665,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
     let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
     let job = &front["extra"]["item"];
     let model = &job["sections"][1];
-    assert!(model["text"]
+    assert!(model["text"][0]["text"]
         .as_str()
         .unwrap()
         .contains("[Obr. 1](#fig-model) [tab. 1]"));
@@ -668,7 +680,10 @@ fn the_commands_write_the_data_and_judge_the_build() {
         job["contributions"][2].as_str(),
         Some("Viz [rov. 1](#eq-model)")
     );
-    assert!(job["bibtex"].as_str().unwrap().contains("Revision abc"));
+    assert!(job["bibtex"]["code"]
+        .as_str()
+        .unwrap()
+        .contains("Revision abc"));
     assert!(front["extra"]["jsonld"]
         .as_str()
         .unwrap()
@@ -753,5 +768,62 @@ fn the_binary_answers_with_its_exit_code() {
         spec.to_str().unwrap(),
     ];
     assert!(run(&data).unwrap().status.success());
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn code_comes_from_the_examples_or_names_its_language() {
+    let dir = temp("code");
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (caps, site, spec) = (path("caps.json"), path(""), path("openapi.json"));
+    let data = || run(&["data", &caps, &site, "abc", "now", &spec]);
+    let topic = |fence: &str| {
+        let body =
+            format!("text.en = '''\n{fence}\n```\n'''\ntext.cs = '''\nVěta.\n{fence}\n```\n'''");
+        let text = TOPIC.replace("text = { en = \"Text.\", cs = \"Věta.\" }", &body);
+        let text = text.replace("lab = \"guard\"", "lab = \"editor\"");
+        std::fs::write(dir.join("i18n/topics/two.toml"), text).unwrap();
+    };
+    topic("```rhai examples/pipelines/a.rhai");
+    data().unwrap();
+    let page = std::fs::read_to_string(dir.join("content/topics/two.cs.md")).unwrap();
+    let front: toml::Table = page.trim_matches(['+', '\n']).parse().unwrap();
+    let told = &front["extra"]["topic"];
+    let (block, every) = (&told["sections"][0]["text"][1], &told["examples"][0]);
+    assert_eq!(block, every);
+    assert_eq!(block["code"].as_str(), Some("list()"));
+    let open = "/weapon/cs/topics/rhai-editor/?example=a.rhai#lab";
+    assert_eq!(block["open"].as_str(), Some(open));
+    let shared: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("data/en.json")).unwrap()).unwrap();
+    assert_eq!(shared["surfaces"]["tabs"][0]["block"]["name"], "a.rhai");
+    assert_eq!(
+        shared["start"]["block"],
+        json!({ "lang": "sh", "code": "ls" })
+    );
+
+    topic("```");
+    let said = data().unwrap_err();
+    assert!(
+        said.contains("i18n/topics/two.toml:11: the code names no language"),
+        "{said}"
+    );
+    topic("```sh");
+    for (from, to, why) in [
+        (
+            "lang = \"rhai\"",
+            "",
+            "surfaces.tabs: the code names no language",
+        ),
+        (
+            "[start]\nlang = \"sh\"",
+            "[start]\nlang = \"bash\"",
+            "start: site.toml, [code.langs]: no name for `bash`",
+        ),
+    ] {
+        std::fs::write(dir.join("i18n/site.toml"), WORDS.replace(from, to)).unwrap();
+        let said = data().unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
     std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

@@ -53,12 +53,33 @@
     },
   });
 
-  const copier = () => ({
-    done: false,
-    async copy(id) {
-      await navigator.clipboard.writeText(document.getElementById(id).textContent);
-      this.done = true;
-      setTimeout(() => { this.done = false; }, 2000);
+  /** A block of code: it is copied, and wrapped when its lines are cut. */
+  const code = () => ({
+    ready: true,
+    cut: false,
+    wrapped: false,
+    said: '',
+    init() {
+      // The width changes with the window, a tab that opens and a font that arrives.
+      const seen = new ResizeObserver(() => this.measure());
+      [this.$refs.box, this.$refs.text].forEach((el) => seen.observe(el));
+    },
+    measure() {
+      const { box } = this.$refs;
+      if (!this.wrapped) this.cut = box.scrollWidth > box.clientWidth;
+    },
+    async copy() {
+      const { text, told } = this.$refs;
+      try {
+        await navigator.clipboard.writeText(text.textContent);
+        this.said = 'copied';
+      } catch {
+        getSelection().selectAllChildren(text); // the reader's own keys still copy it
+        this.said = 'refused';
+      }
+      told.textContent = this.$root.querySelector(`[data-said=${this.said}]`).textContent;
+      clearTimeout(this.waits);
+      this.waits = setTimeout(() => { this.said = told.textContent = ''; }, 4000);
     },
   });
 
@@ -312,7 +333,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, copier, search, gate, registry, table, graph, paper })
+    Object.entries({ theme, language, code, search, gate, registry, table, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();

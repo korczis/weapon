@@ -1,5 +1,5 @@
-// Derive what `weapon serve` embeds for /editor and what the site's editor loads:
-// CodeMirror as one file, the words of site/i18n with the examples of examples/pipelines, and
+// Derive what `weapon serve` embeds for /editor and /console and what the site's editor loads:
+// CodeMirror as one file, the graph libraries as they were published, the words of site/i18n with the examples of examples/pipelines, and
 // the styles. The result in crates/weapon/assets is committed, so the crate builds without
 // Node; `--check` refuses it when it is not what the sources give.
 import { execFileSync } from 'node:child_process';
@@ -18,10 +18,17 @@ buildSync({
   bundle: true, minify: true, format: 'iife', target: 'es2022', legalComments: 'none', logLevel: 'warning',
   banner: { js: '/*! CodeMirror 6, MIT licence, Marijn Haverbeke and others, https://codemirror.net */' },
 });
-const words = (lang) => JSON.parse(readFileSync(join(ROOT, `site/data/${lang}.json`), 'utf8')).labs.editor;
+for (const [file, source] of [['elk.js', 'elkjs/lib/elk.bundled.js'], ['cytoscape.js', 'cytoscape/dist/cytoscape.min.js']]) {
+  const from = readFileSync(join(ROOT, 'node_modules', source), 'utf8');
+  // elkjs carries no notice of its own; its licence asks for one that leads to the source.
+  const notice = file === 'elk.js' ? '/*! elkjs, Eclipse Public License 2.0, Kiel University and others; source: https://github.com/kieler/elkjs */\n' : '';
+  writeFileSync(join(to, file), notice + from);
+}
+const labs = Object.fromEntries(['en', 'cs'].map((lang) => [lang, JSON.parse(readFileSync(join(ROOT, `site/data/${lang}.json`), 'utf8')).labs]));
+const words = (page) => ({ en: labs.en[page], cs: labs.cs[page] });
 const from = join(ROOT, 'examples/pipelines');
 const examples = readdirSync(from).sort().map((name) => ({ name, script: readFileSync(join(from, name), 'utf8') }));
-writeFileSync(join(to, 'editor-data.json'), `${JSON.stringify({ en: words('en'), cs: words('cs'), examples }, null, 1)}\n`);
+writeFileSync(join(to, 'editor-data.json'), `${JSON.stringify({ editor: words('editor'), console: words('console'), examples }, null, 1)}\n`);
 execFileSync(join(ROOT, 'node_modules/.bin/tailwindcss'),
   ['--input', join(ROOT, 'styles/editor.css'), '--output', join(to, 'editor.css'), '--minify'], { stdio: ['ignore', 'ignore', 'inherit'] });
 

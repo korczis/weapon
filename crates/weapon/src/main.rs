@@ -2,12 +2,12 @@
 
 mod app;
 mod door;
-mod editor;
 mod follow;
 mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod pages;
 mod token;
 
 use std::cell::RefCell;

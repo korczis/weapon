@@ -109,6 +109,13 @@ pub fn document(version: &str) -> Value {
                     "responses": { "200": { "description": "HTML" } }
                 }
             },
+            "/console": {
+                "get": {
+                    "summary": "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
+                    "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
+                    "responses": { "200": { "description": "HTML" } }
+                }
+            },
             "/exec": {
                 "post": {
                     "summary": "Run a raw command (exec mode; requires X-Weapon-Token)",

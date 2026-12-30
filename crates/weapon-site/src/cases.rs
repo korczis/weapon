@@ -61,7 +61,7 @@ const SERVICE_KEYS: [&str; 11] = [
     "applications",
 ];
 /// The prose blocks a reader reads before the sections; the ones an entity lacks are skipped.
-const OPENING: [&str; 10] = [
+pub(crate) const OPENING: [&str; 10] = [
     "abstract",
     "question",
     "evidence",
@@ -74,7 +74,7 @@ const OPENING: [&str; 10] = [
     "basis",
 ];
 /// The prose blocks after the sections.
-const CLOSING: [&str; 2] = ["boundary", "outcome"];
+pub(crate) const CLOSING: [&str; 2] = ["boundary", "outcome"];
 
 /// Every use case, application and service by its id, and the works they may cite.
 #[derive(Debug)]

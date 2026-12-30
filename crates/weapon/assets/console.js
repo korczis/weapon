@@ -1,0 +1,874 @@
+/*
+ * weapon — the console of `weapon serve`: every operation as a form, a scan planned, started and
+ * followed while it runs, and two scans compared.
+ *
+ * Nothing here names a scanner, a tool or an argument. `hello` of /live brings the operations with
+ * their schemas, and for each scanner where its words stand (`places`); `tools` brings the tools of
+ * a joined server. An operation goes over HTTP; only what happens in a scan comes over /live
+ * (crates/weapon/src/live.rs).
+ *
+ * Banners, job names and errors are written by strangers. They enter the page as text only, never
+ * as markup, and stand under a line that says so.
+ */
+(function () {
+  'use strict';
+
+  const { make, field, connection, given, load, theme, own } = window.weaponLive;
+  const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
+  const root = document.querySelector('[data-console]');
+  const ROW = 44; // the height of a line of the table, a finger wide
+  const MOST = 100000; // records the page keeps
+  const DRAWN = 80; // cards a graph can hold and still be read
+  const TRIES = 8; // to follow a job again after an error
+  const SILENCE = 30000; // a follow tells its cursor after every page; without a word the link is dead
+  const NEWS = 5000; // how often a screen reader hears how many records there are
+  const VIEWS = ['scan', 'compare', 'operations'];
+  const HEAD = 'px-3 py-2 text-left font-semibold text-heading';
+  const CELL = 'max-w-64 truncate px-3';
+  const PRE = 'well max-h-96 overflow-auto whitespace-pre-wrap p-3 font-mono text-sm leading-6 text-heading [overflow-wrap:anywhere]';
+  const say = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+  const number = (n) => n.toLocaleString(lang);
+  const pause = (tries) => Math.min(2 ** (tries - 1), 30);
+  let numbered = 0;
+  const fresh = () => `f${numbered += 1}`;
+
+  /** The value at a JSON pointer; a place the configuration does not name has none. */
+  const at = (value, pointer) => (pointer ? pointer.split('/').slice(1).reduce((v, key) => v?.[key], value) : undefined);
+
+  function plain(value) {
+    if (typeof value === 'boolean') return value ? words.yes : words.no;
+    if (Array.isArray(value)) return value.map(plain).join(', ');
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+
+  /* ---- The address holds the settings, so a link leads to the same view. ---- */
+
+  const asked = new URLSearchParams(location.search);
+  function remember(values) {
+    for (const [key, value] of Object.entries(values)) {
+      if (value) asked.set(key, value);
+      else asked.delete(key);
+    }
+    history.replaceState(null, '', `${location.pathname}?${asked}`);
+    document.querySelectorAll('[data-lang]').forEach((a) => {
+      const there = new URLSearchParams(asked);
+      there.set('lang', a.lang);
+      a.href = `${location.pathname}?${there}`;
+    });
+  }
+
+  /* ---- Elements ---- */
+
+  const heading = (text) => make('h2', { className: 'display text-xl' }, text);
+  const under = (text) => make('h3', { className: 'font-semibold text-heading' }, text);
+  const note = (text, name) => make('p', { className: 'text-sm [overflow-wrap:anywhere]', data: { [name]: '' } }, text);
+  const button = (label, act, look = 'btn') => make('button', { type: 'button', className: look, data: { act } }, label);
+  const row = (...children) => make('div', { className: 'flex flex-wrap items-center gap-3' }, ...children);
+  const strangers = () => note(words.untrusted, 'untrusted');
+  function status(name) {
+    const el = make('p', { className: 'text-sm', data: { said: name } });
+    el.setAttribute('role', 'status');
+    return el;
+  }
+  function tell(el, kind, text) {
+    el.dataset.kind = kind;
+    el.className = `text-sm [overflow-wrap:anywhere] ${kind === 'error' ? 'font-semibold text-fg-danger-strong' : 'text-body'}`;
+    el.textContent = kind === 'error' ? `${words.failed}: ${text}` : text;
+  }
+  /** No second press while the first is answered. The focus stays where the reader had it. */
+  function hold(el, within = el) {
+    const had = within.contains(document.activeElement);
+    el.disabled = true;
+    return () => {
+      el.disabled = false;
+      if (had) el.focus();
+    };
+  }
+  /** Name and value, side by side. What nobody told is left out. */
+  const facts = (value) => make('dl', { className: 'grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm' },
+    ...Object.entries(value).filter(([, one]) => one !== null && one !== undefined && one !== '').flatMap(([name, one]) => [
+      make('dt', {}, words.facts[name] || name),
+      make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, plain(one)),
+    ]));
+  function code(value) {
+    const el = make('pre', { className: PRE, tabIndex: 0 }, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', words.answer);
+    return el;
+  }
+
+  /* ---- A form from a JSON Schema ---- */
+
+  /** The control of each kind of value: the element, and how to read it. */
+  const CONTROLS = {
+    boolean(schema, value) {
+      const el = make('input', { type: 'checkbox', className: 'size-6 shrink-0 rounded-base border border-default-medium bg-neutral-secondary-medium text-brand', checked: value === true });
+      return [el, () => el.checked || undefined];
+    },
+    choice(schema, value) {
+      const el = make('select', { className: 'control' }, ...['', ...schema.enum].map((one) => make('option', { value: one }, String(one))));
+      el.value = value ?? '';
+      return [el, () => el.value];
+    },
+    lines(schema, value) {
+      const el = make('textarea', { className: 'control py-2 font-mono', rows: 2, value: (value || []).join('\n') });
+      return [el, () => el.value.split(/\s+/).filter(Boolean)];
+    },
+    number(schema, value) {
+      const el = make('input', { type: 'number', className: 'control', value: value ?? '', step: schema.type === 'integer' ? 1 : 'any' });
+      return [el, () => (el.value === '' ? '' : Number(el.value))];
+    },
+    string(schema, value) {
+      const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
+      return [el, () => el.value];
+    },
+    json(schema, value, name) {
+      const el = make('textarea', { className: 'control py-2 font-mono', rows: 3, spellcheck: false, value: value === undefined ? '' : JSON.stringify(value) });
+      return [el, () => {
+        try {
+          return el.value && JSON.parse(el.value);
+        } catch (e) {
+          throw new Error(`${name}: ${e.message}`);
+        }
+      }];
+    },
+  };
+  function kindOf(schema) {
+    const type = [schema.type].flat().find((t) => t !== 'null');
+    if (schema.enum) return 'choice';
+    if (type === 'array' && schema.items?.type === 'string') return 'lines';
+    if (type === 'integer') return 'number';
+    return CONTROLS[type] ? type : 'json';
+  }
+
+  /** `{ el, read }`: `read` gives the value, undefined when the reader left it out, or throws. */
+  function control(name, schema, value, required, op) {
+    if (schema.properties) {
+      const inner = fields(schema, value, op);
+      return { el: make('fieldset', { className: 'well grid min-w-0 gap-4 p-4 sm:col-span-2 sm:grid-cols-2' }, make('legend', { className: 'px-1 font-mono text-sm text-heading' }, name), ...inner.els), read: inner.read };
+    }
+    const id = fresh();
+    const kind = kindOf(schema);
+    const [el, read] = CONTROLS[kind](schema, value ?? schema.default, name);
+    const about = words.fields[`${op}_${name}`] || words.fields[name] || schema.description || '';
+    if (name === 'remote') el.setAttribute('list', 'scanners');
+    Object.assign(el, { id, required });
+    el.dataset.field = name;
+    el.setAttribute('aria-describedby', `${id}-about`);
+    const label = make('label', { htmlFor: id, className: 'font-mono text-sm font-medium text-heading' }, required ? `${name} *` : name);
+    const top = kind === 'boolean' ? make('div', { className: 'flex min-h-11 items-center gap-3' }, el, label) : make('div', { className: 'grid gap-1' }, label, el);
+    return {
+      el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, kind === 'lines' ? `${about.replace(/\.$/, '')}. ${words.lines}.` : about)),
+      read: () => {
+        const now = read();
+        const none = now === undefined || now === '' || (kind === 'lines' && !now.length);
+        if (none && required) throw new Error(say(words.missing, { name }));
+        return none ? undefined : now;
+      },
+    };
+  }
+
+  function fields(schema, value = {}, op = '', without = []) {
+    // What has to be filled in comes first, in the order the schema asks for it.
+    const first = (name) => (schema.required || []).indexOf(name) >>> 0;
+    const all = Object.entries(schema.properties || {}).filter(([name]) => !without.includes(name)).sort(([a], [b]) => first(a) - first(b));
+    const parts = all.map(([name, one]) => [name, control(name, one, value[name], !!schema.required?.includes(name), op)]);
+    return {
+      els: parts.map(([, part]) => part.el),
+      read: () => Object.fromEntries(parts.map(([name, part]) => [name, part.read()]).filter(([, now]) => now !== undefined)),
+    };
+  }
+
+  /**
+   * A form that sends what it reads and shows the answer. Where `emits` is set the first button
+   * only plans: the second exists for a plan of exactly these values, and any edit takes it away.
+   */
+  function form({ schema, value, op, send, show, emits, without = [], closed }) {
+    const part = fields(schema, value, op, emits ? [...without, 'plan'] : without);
+    const go = make('button', { type: 'submit', className: 'btn btn-main', data: { act: emits ? 'plan' : 'send' } }, emits ? words.plan : words.send);
+    const said = status('answer');
+    const out = make('div', { className: 'grid min-w-0 gap-3', data: { answer: '' } });
+    const acts = row(go);
+    const el = make('form', { className: 'grid min-w-0 gap-4', noValidate: true }, make('div', { className: 'grid gap-4 sm:grid-cols-2' }, ...part.els), acts, said, out);
+    let turn = 0;
+    const clear = () => {
+      turn += 1;
+      acts.replaceChildren(go);
+      out.replaceChildren();
+    };
+    async function ask(input, plans, then) {
+      const free = hold(go, acts);
+      clear();
+      const mine = turn;
+      tell(said, 'busy', words.asking);
+      try {
+        const answer = await send(input);
+        // The reader went on writing: a plan of what stood there before opens nothing.
+        const late = plans && mine !== turn;
+        tell(said, late ? 'changed' : 'done', late ? words.changed : words[plans ? 'planned' : 'answered']);
+        if (!late) then(answer);
+      } catch (e) {
+        tell(said, 'error', e.message);
+      }
+      free();
+    }
+    function planned(input, plan) {
+      out.replaceChildren(facts(plan));
+      if (closed) {
+        out.append(note(words.start_closed, 'closed'), note(closed, 'why'));
+        return;
+      }
+      const start = button(words.start, 'start');
+      // One press starts one scan, whatever a second one hits.
+      start.addEventListener('click', () => ask({ ...input, plan: false }, false, (answer) => out.replaceChildren(...show(answer))), { once: true });
+      acts.append(start);
+    }
+    el.oninput = () => {
+      if (!emits) return;
+      clear();
+      tell(said, 'changed', '');
+    };
+    el.onsubmit = (event) => {
+      event.preventDefault();
+      try {
+        const input = part.read();
+        if (emits) ask({ ...input, plan: true }, true, (plan) => planned(input, plan));
+        else ask(input, false, (answer) => out.replaceChildren(strangers(), ...show(answer)));
+      } catch (e) {
+        clear();
+        tell(said, 'error', e.message);
+      }
+    };
+    return el;
+  }
+
+  /* ---- The server ---- */
+
+  const key = make('input', { className: 'control', type: 'password', autocomplete: 'off', value: given(), data: { local: '' } });
+  const token = status('token');
+
+  /** One operation over HTTP. A refusal is an error with the server's own words. */
+  async function operate(name, input) {
+    if (!key.value) {
+      tell(token, 'missing', words.no_token);
+      throw new Error(words.needs_token);
+    }
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${key.value}` };
+    const answer = await fetch(`/${name}`, { method: 'POST', headers, body: JSON.stringify(input) })
+      .catch(() => { throw new Error(words.unreachable); });
+    if (answer.status === 401) {
+      tell(token, 'stale', words.stale);
+      throw new Error(words.needs_token);
+    }
+    tell(token, 'good', '');
+    const told = await answer.json();
+    if (!answer.ok) throw new Error(told.error);
+    return told;
+  }
+
+  const link = { live: null, tries: 0, timer: 0, hello: null };
+  const state = status('link');
+  const connect = button(words.reconnect, 'connect');
+
+  function dial() {
+    clearTimeout(link.timer);
+    link.live?.close();
+    tell(state, 'busy', words.connecting);
+    const live = connection(own(), (frame) => { if (link.live === live) hear(frame); });
+    link.live = live;
+  }
+
+  function hear(frame) {
+    if (frame.type === 'closed') {
+      link.live = null;
+      link.tries += 1;
+      tell(state, 'error', say(words.lost, { n: pause(link.tries) }));
+      link.timer = setTimeout(dial, pause(link.tries) * 1000);
+      watch.lost();
+    } else if (frame.type === 'hello') {
+      const first = !link.hello;
+      link.tries = 0;
+      link.hello = frame;
+      tell(state, 'on', say(words.connected, { version: frame.version }));
+      if (first) begin();
+      else watch.again();
+    } else watch.hear(frame);
+  }
+
+  /* ---- A table that draws only the lines in view ---- */
+
+  function table(name, label) {
+    let all = [];
+    let shown = [];
+    let columns = [];
+    let chosen = -1;
+    let dropped = 0;
+    let due = false;
+    const head = make('tr', {});
+    const body = make('tbody', { className: 'text-heading' });
+    const grid = make('table', { className: 'w-full text-sm', tabIndex: 0 }, make('thead', { className: 'sticky top-0 bg-neutral-secondary-medium' }, head), body);
+    grid.setAttribute('role', 'grid');
+    grid.setAttribute('aria-label', label);
+    const box = make('div', { className: 'well relative max-h-96 overflow-auto', data: { table: name } }, grid);
+    const filter = make('input', { className: 'control', type: 'search', autocomplete: 'off', data: { filter: '' } });
+    const count = note('', 'count');
+    const detail = make('div', { className: 'grid gap-2', data: { detail: '' } });
+
+    const line = (one, i) => {
+      const tr = make('tr', { id: `${name}-${i}`, className: 'pickable h-11 cursor-pointer border-t border-default', data: { at: i } },
+        ...columns.map((column) => make('td', { className: CELL }, plain(one[column] ?? ''))));
+      tr.setAttribute('aria-rowindex', i + 2);
+      tr.setAttribute('aria-selected', String(i === chosen));
+      return tr;
+    };
+    const space = (lines) => make('tr', { ariaHidden: 'true' }, Object.assign(make('td', { colSpan: columns.length || 1 }), { height: lines * ROW }));
+
+    function draw() {
+      due = false;
+      const first = Math.max(0, Math.floor(box.scrollTop / ROW) - 5);
+      const last = Math.min(shown.length, first + 20);
+      head.replaceChildren(...columns.map((column) => make('th', { className: HEAD, scope: 'col' }, words.columns[column] || column)));
+      body.replaceChildren(space(first), ...shown.slice(first, last).map((one, i) => line(one, first + i)), space(shown.length - last));
+      grid.setAttribute('aria-rowcount', shown.length + 1);
+      if (chosen >= first && chosen < last) grid.setAttribute('aria-activedescendant', `${name}-${chosen}`);
+      else grid.removeAttribute('aria-activedescendant');
+      count.textContent = say(dropped ? words.dropped : words.counted, { shown: number(shown.length), all: number(all.length + dropped), kept: number(MOST) });
+    }
+    const later = () => {
+      if (!due) requestAnimationFrame(draw);
+      due = true;
+    };
+    const wanted = (one) => Object.values(one).map((value) => plain(value ?? '')).join(' ').toLowerCase().includes(filter.value.toLowerCase());
+
+    function pick(i) {
+      chosen = Math.max(0, Math.min(i, shown.length - 1));
+      const top = chosen * ROW;
+      if (top < box.scrollTop) box.scrollTop = top;
+      if (top + 3 * ROW > box.scrollTop + box.clientHeight) box.scrollTop = top + 3 * ROW - box.clientHeight;
+      detail.replaceChildren(strangers(), facts(shown[chosen]));
+      later();
+    }
+    function reset() {
+      chosen = -1;
+      box.scrollTop = 0;
+      detail.replaceChildren();
+      later();
+    }
+    box.onscroll = later;
+    filter.oninput = () => {
+      shown = all.filter(wanted);
+      reset();
+    };
+    body.onclick = (event) => {
+      const { at: i } = event.target.closest('tr').dataset;
+      if (i) pick(Number(i));
+    };
+    grid.onkeydown = (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 7, PageUp: -7, Home: -MOST, End: MOST }[event.key];
+      if (!step || !shown.length) return;
+      event.preventDefault();
+      pick(chosen + step);
+    };
+    draw();
+    return {
+      el: make('div', { className: 'grid min-w-0 gap-3' }, field(words.filter, filter), count, box, detail),
+      size: () => all.length + dropped,
+      add(more) {
+        all = all.concat(more);
+        dropped += all.splice(0, all.length - MOST).length;
+        if (!columns.length && all.length) columns = Object.keys(all[0]);
+        shown = all.filter(wanted);
+        later();
+      },
+      clear() {
+        [all, shown, columns, dropped] = [[], [], [], 0];
+        reset();
+      },
+    };
+  }
+
+  /* ---- One job: followed while it runs, read from its records when it is over ---- */
+
+  const watch = (() => {
+    // A page of events waits in `news` for its cursor: what a dropped socket cut off comes again.
+    const now = { job: '', scanner: null, cursor: 0, id: 0, news: [], over: true, tries: 0, timer: 0, silent: 0, missed: 0, told: 0, turn: 0 };
+    const title = under(words.no_job);
+    const said = status('follow');
+    const ended = note('', 'end');
+    const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full', hidden: true });
+    bar.setAttribute('aria-label', words.progress);
+    const numbers = make('div', { data: { progress: '' } });
+    const others = make('div', { className: 'grid gap-3', data: { others: '' } });
+    const records = table('records', words.records);
+    const stopping = make('div', { className: 'grid gap-3', data: { stopping: '' } });
+    const stopped = status('stop');
+    const leave = button(words.unfollow, 'unfollow');
+    const acts = row(leave);
+    leave.hidden = true;
+    const el = make('section', { className: 'panel grid min-w-0 gap-4 p-4', data: { watch: '' } }, title, said, ended, bar, numbers, acts, stopping, stopped, strangers(), others, records.el);
+
+    function wait() {
+      clearTimeout(now.silent);
+      now.silent = setTimeout(dial, SILENCE);
+    }
+    function ask() {
+      now.news = [];
+      now.id = link.live.send({ type: 'follow', local: key.value, remote: now.scanner.name, job: now.job, after: now.cursor });
+      tell(said, 'following', words.following);
+      wait();
+    }
+    function quiet() {
+      clearTimeout(now.silent);
+      clearTimeout(now.timer);
+      leave.hidden = true;
+      stopping.replaceChildren();
+      now.over = true;
+    }
+
+    /** Stop is asked twice: the job may be another client's. What the operator closed is told. */
+    function offerStop() {
+      if (now.scanner.stop) {
+        stopping.replaceChildren(note(words.stop_closed, 'closed'), note(now.scanner.stop, 'why'));
+        return;
+      }
+      const stop = button(words.stop, 'stop');
+      stop.onclick = () => {
+        const [yes, no] = [button(words.stop_yes, 'stop-yes', 'btn btn-main'), button(words.stop_no, 'stop-no')];
+        no.onclick = offerStop;
+        yes.onclick = cancel;
+        stopping.replaceChildren(note(words.stop_ask, 'ask'), row(yes, no));
+        no.focus();
+      };
+      stopping.replaceChildren(row(stop));
+    }
+    async function cancel() {
+      stopping.replaceChildren();
+      tell(stopped, 'busy', words.asking);
+      try {
+        // Accepted is not over: the job stands as running until it says itself that it ended.
+        await operate('stop', { remote: now.scanner.name, job: now.job });
+        tell(stopped, 'done', words.stopping);
+      } catch (e) {
+        tell(stopped, 'error', e.message);
+        if (!now.over) offerStop();
+      }
+    }
+
+    function choose(scanner, job) {
+      if (!now.over && link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+      quiet();
+      Object.assign(now, { scanner, job, cursor: 0, id: 0, tries: 0, missed: 0, told: Date.now(), turn: now.turn + 1 });
+      title.textContent = say(words.job, { job });
+      records.clear();
+      [others, numbers].forEach((one) => one.replaceChildren());
+      bar.hidden = true;
+      ended.textContent = '';
+      tell(stopped, 'none', '');
+      remember({ remote: scanner.name, job });
+      el.scrollIntoView({ block: 'nearest' });
+    }
+    function follow(scanner, job) {
+      choose(scanner, job);
+      now.over = false;
+      leave.hidden = false;
+      offerStop();
+      if (link.live?.open()) ask();
+    }
+
+    /** All records of a job, page by page, as long as the reader stays with it. */
+    async function whole() {
+      const mine = now.turn;
+      records.clear();
+      tell(said, 'reading', words.reading);
+      for (let offset = 0; offset !== null;) {
+        const page = await operate('records', { remote: now.scanner.name, job: now.job, offset });
+        if (mine !== now.turn) return false;
+        records.add(page.records);
+        offset = page.next;
+      }
+      return true;
+    }
+    /** How it ended, in words: the state, and what a reader might take for something else. */
+    function sum(job) {
+      const found = records.size();
+      const parts = [words.ends[job.state] || say(words.ended, { state: job.state })];
+      if (job.transmits === false) parts.push(words.end_offline);
+      else parts.push(found ? say(words.end_found, { n: number(found) }) : words.end_nothing);
+      if (job.partial) parts.push(words.end_partial);
+      if (now.missed) parts.push(say(words.end_missed, { n: number(now.missed) }));
+      ended.textContent = parts.join(' ');
+      tell(said, 'over', words.over);
+    }
+    async function open(scanner, job, known) {
+      choose(scanner, job);
+      try {
+        if (await whole()) sum(known);
+      } catch (e) {
+        tell(said, 'error', e.message);
+      }
+    }
+
+    const KINDS = {
+      record(all) {
+        const place = now.scanner.places.record;
+        const names = { ip: 'ip', port: 'port', proto: 'proto', status: 'status', service: 'service', untrusted_text: 'banner' };
+        records.add(all.map((data) => Object.fromEntries(Object.entries(names).map(([name, from]) => [name, at(data, place[from])]))));
+      },
+      state(all) {
+        const data = all[all.length - 1];
+        const word = at(data, now.scanner.places.state);
+        const why = at(data, now.scanner.places.reason);
+        ended.textContent = (words.states[word] || word) + (why ? `: ${why}` : '');
+      },
+      progress(all) {
+        const seen = Object.fromEntries(Object.entries(now.scanner.places.progress).map(([name, place]) => [name, at(all[all.length - 1], place)]));
+        bar.hidden = false;
+        bar.value = seen.percent ?? 0;
+        numbers.replaceChildren(facts(seen));
+      },
+    };
+    /** What happened, once its cursor is here. A kind the page does not know shows its last data. */
+    function commit(frame) {
+      now.cursor = frame.cursor ?? now.cursor;
+      const kinds = Object.entries(now.scanner.places.kinds);
+      const heard = Map.groupBy(now.news, (event) => event.name.slice(now.scanner.name.length + 1));
+      now.news = [];
+      for (const [kind, events] of heard) {
+        const [known] = kinds.find(([, word]) => word === kind) || [];
+        const all = events.map((event) => event.data);
+        // weapon itself says what the scanner had already dropped.
+        if (kind === 'missed') now.missed += all.reduce((n, one) => n + one.count, 0);
+        if (known) KINDS[known](all);
+        else {
+          [...others.children].find((one) => one.dataset.kind === kind)?.remove();
+          others.append(make('div', { data: { kind } }, make('p', { className: 'mark' }, kind), facts(all[all.length - 1])));
+        }
+      }
+      if (Date.now() - now.told > NEWS) {
+        now.told = Date.now();
+        tell(said, 'following', say(words.so_far, { n: number(records.size()) }));
+      }
+    }
+    function fail(text) {
+      quiet();
+      tell(said, 'error', text);
+      jobs.read();
+    }
+    const HEARD = {
+      event: (frame) => now.news.push(frame),
+      at(frame) {
+        now.tries = 0;
+        commit(frame);
+      },
+      async followed(frame) {
+        commit(frame);
+        quiet();
+        if (frame.stopped) {
+          tell(said, 'left', words.left);
+          return;
+        }
+        const mine = now.turn;
+        try {
+          // What the scanner forgot before it was read still stands in its records.
+          if (now.missed && !await whole()) return;
+          const known = (await jobs.read()).find((one) => one.id === frame.job);
+          if (mine === now.turn) sum({ ...known, state: frame.state, partial: frame.partial });
+        } catch (e) {
+          tell(said, 'error', e.message);
+        }
+      },
+      error(frame) {
+        commit(frame);
+        now.tries += 1;
+        if (now.tries > TRIES) {
+          fail(frame.message);
+          return;
+        }
+        clearTimeout(now.silent);
+        tell(said, 'error', `${frame.message}. ${say(words.again, { n: pause(now.tries) })}`);
+        now.timer = setTimeout(() => { if (link.live?.open()) ask(); }, pause(now.tries) * 1000);
+      },
+      refused: (frame) => fail(frame.message),
+    };
+    leave.onclick = () => {
+      if (link.live?.open()) link.live.send({ type: 'unfollow', id: now.id });
+    };
+    return {
+      el,
+      follow,
+      open,
+      again() {
+        clearTimeout(now.timer);
+        if (!now.over) ask();
+      },
+      lost() {
+        clearTimeout(now.silent);
+        if (!now.over) tell(said, 'waiting', words.resumes);
+      },
+      hear(frame) {
+        if (frame.id !== now.id || now.over) return;
+        wait();
+        HEARD[frame.type]?.(frame);
+      },
+    };
+  })();
+
+  /* ---- The jobs of a scanner ---- */
+
+  const jobs = (() => {
+    const pick = make('select', { className: 'control', data: { remote: '' } });
+    const said = status('jobs');
+    const list = make('ul', { className: 'max-h-[36rem] divide-y divide-default overflow-y-auto', data: { jobs: '' } });
+    const again = button(words.refresh, 'refresh');
+    const warning = note('', 'open');
+    const readers = [];
+    const scanner = () => link.hello.scanners.find((one) => one.name === pick.value);
+
+    function entry(job) {
+      const go = button(job.open ? words.follow : words.show, job.open ? 'follow' : 'show');
+      go.setAttribute('aria-label', `${go.textContent} ${job.id}`);
+      go.onclick = () => (job.open ? watch.follow(scanner(), job.id) : watch.open(scanner(), job.id, job));
+      const { id, state: word, open, created, ...rest } = job;
+      const when = created ? new Date(created).toLocaleString(lang) : null;
+      return make('li', { className: 'flex flex-wrap items-start justify-between gap-3 py-3', data: { job: id, live: open } },
+        make('div', { className: 'grid min-w-0 flex-1 gap-1' }, make('p', { className: 'font-mono text-sm text-heading [overflow-wrap:anywhere]' }, id),
+          make('p', { className: 'text-sm font-semibold text-heading' }, words.states[word] || word), facts({ created: when, ...rest })), go);
+    }
+    /** Gives the list; an empty one when it cannot be read, and then says why. */
+    async function read() {
+      const free = hold(again);
+      let all = [];
+      try {
+        const told = await operate('jobs', { remote: pick.value });
+        all = told.jobs;
+        list.replaceChildren(...all.map(entry));
+        const text = told.more ? words.jobs_more : words.jobs_all;
+        tell(said, 'done', all.length ? say(text, { n: number(all.length) }) : words.jobs_none);
+      } catch (e) {
+        tell(said, 'error', e.message);
+      }
+      warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
+      readers.forEach((one) => one(all));
+      free();
+      return all;
+    }
+    again.onclick = read;
+    const el = make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4' },
+      make('div', { className: 'flex flex-wrap items-center justify-between gap-3' }, under(words.jobs), again), said, strangers(), list);
+    return { el, pick, read, readers, scanner, warning };
+  })();
+
+  /* ---- The views ---- */
+
+  const engagement = (() => {
+    const said = status('engagement');
+    const out = make('div', {});
+    async function read() {
+      out.replaceChildren();
+      try {
+        const { state: word, ...rest } = await operate('engagement', {});
+        tell(said, word, words.engagements[word] || word);
+        out.replaceChildren(facts(rest));
+      } catch (e) {
+        tell(said, 'error', e.message);
+      }
+    }
+    return { el: make('section', { className: 'panel grid min-w-0 gap-3 p-4', data: { engagement: '' } }, under(words.engagement), said, out), read };
+  })();
+
+  function scan(operation) {
+    const place = make('div', { className: 'min-w-0' });
+    /** Another scanner may be closed for another reason. */
+    const draw = () => place.replaceChildren(form({
+      schema: operation.input, value: operation.input.examples[0], op: operation.name, emits: true, without: ['remote'], closed: jobs.scanner().start,
+      send: (input) => operate(operation.name, { ...input, remote: jobs.pick.value }),
+      show(answer) {
+        watch.follow(jobs.scanner(), answer.id);
+        jobs.read();
+        return [note(say(words.started, { job: answer.id }), 'started')];
+      },
+    }));
+    draw();
+    jobs.pick.addEventListener('change', draw);
+    return [engagement.el, make('div', { className: 'grid gap-4 lg:grid-cols-2' },
+      make('section', { className: 'panel grid min-w-0 content-start gap-4 p-4', data: { new: '' } }, under(words.new_scan), make('p', { className: 'text-sm' }, words.scan_about), jobs.warning, place), jobs.el), watch.el];
+  }
+
+  /** What hosts share, in a few words: ports, or a text by its service, its hash and its start. */
+  const title = (one) => one.ports?.join(' ') || `${one.banner.service} ${one.banner.sha256.slice(0, 8)}`;
+  const shared = (one) => (one.banner ? `${title(one)}: ${one.banner.untrusted_text}` : title(one));
+
+  /** The groups as a drawing: a card for each host and each thing they share. */
+  function projection(groups) {
+    const nodes = [];
+    const edges = [];
+    groups.forEach((group, g) => {
+      nodes.push(...group.hosts.map((host) => ({ id: `h${host}`, label: host, role: 'core' })));
+      nodes.push(...group.shared.map((one, i) => ({ id: `s${g}.${i}`, label: title(one), role: 'surface' })));
+      group.hosts.forEach((host) => group.shared.forEach((_, i) => edges.push({ source: `h${host}`, target: `s${g}.${i}`, kind: 'peer' })));
+    });
+    return { nodes, edges };
+  }
+
+  /** The drawing stands beside the table, never in its place; too many cards say nothing. */
+  async function drawing(groups, out) {
+    const drawn = projection(groups);
+    if (drawn.nodes.length > DRAWN) {
+      out.append(note(say(words.too_many, { n: number(drawn.nodes.length) }), 'crowded'));
+      return;
+    }
+    const box = make('div', { className: 'well min-w-0', tabIndex: 0, data: { graph: '' } });
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', words.graph);
+    const acts = ['in', 'out', 'fit'].map((name) => {
+      const el = button(words[name], name);
+      el.onclick = () => window.weaponGraph.act(box, name);
+      return el;
+    });
+    out.append(make('figure', { className: 'grid min-w-0 content-start gap-3' }, box, row(...acts)));
+    if (!window.weaponGraph) for (const file of ['elk.js', 'cytoscape.js', 'graph.js']) await load(`/editor/${file}`);
+    await window.weaponGraph.render(window.ELK, window.cytoscape, box, drawn, {});
+  }
+
+  function groups(all) {
+    const line = (group) => make('tr', { className: 'border-t border-default align-top' },
+      make('td', { className: 'p-3 font-mono' }, ...group.hosts.map((host) => make('div', {}, host))),
+      make('td', { className: 'p-3 [overflow-wrap:anywhere]' }, ...group.shared.map((one) => make('div', {}, shared(one)))));
+    const grid = make('table', { className: 'w-full text-sm text-heading', data: { groups: '' } },
+      make('thead', {}, make('tr', {}, ...[words.hosts, words.share].map((text) => make('th', { className: HEAD, scope: 'col' }, text)))), make('tbody', {}, ...all.map(line)));
+    return make('div', { className: 'well min-w-0 self-start' }, grid);
+  }
+
+  function compare() {
+    const choose = (name) => make('select', { className: 'control', data: { [name]: '' } });
+    const sides = { before: choose('before'), after: choose('after') };
+    const go = button(words.compare, 'compare', 'btn btn-main');
+    const said = status('compare');
+    const out = make('div', { className: 'grid min-w-0 gap-6', data: { compared: '' } });
+    for (const [name, el] of Object.entries(sides)) {
+      el.onchange = () => remember({ [name]: el.value });
+      jobs.readers.push((all) => {
+        const kept = asked.get(name) || '';
+        const label = (job) => `${job.id} · ${words.states[job.state] || job.state} · ${plain(job.ranges ?? '')}`;
+        const listed = all.map((job) => make('option', { value: job.id }, label(job)));
+        // A linked job may be older than the list.
+        const old = kept && !all.some((job) => job.id === kept) ? [make('option', { value: kept }, kept)] : [];
+        el.replaceChildren(make('option', { value: '' }, words.choose), ...old, ...listed);
+        el.value = kept;
+      });
+    }
+    go.onclick = async () => {
+      const free = hold(go);
+      tell(said, 'busy', words.asking);
+      out.replaceChildren();
+      try {
+        const answer = await operate('compare', { remote: jobs.pick.value, before: sides.before.value, after: sides.after.value });
+        tell(said, 'done', words.answered);
+        const parts = [strangers()];
+        if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', {}, one))));
+        if (answer.not_grouped) parts.push(note(`${words.not_grouped}: ${answer.not_grouped}`, 'ungrouped'));
+        for (const name of ['opened', 'closed']) {
+          const ports = table(name, words[name]);
+          ports.add(answer[name]);
+          parts.push(under(`${words[name]}: ${number(answer[name].length)}`), answer[name].length ? ports.el : note(words.none_changed, 'none'));
+        }
+        const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });
+        out.append(...parts, under(words.groups), note(answer.groups.length ? words.groups_about : words.groups_none, 'grouped'), both);
+        if (answer.groups.length) {
+          both.append(groups(answer.groups));
+          await drawing(answer.groups, both);
+        }
+      } catch (e) {
+        tell(said, 'error', e.message);
+      }
+      free();
+    };
+    return [make('section', { className: 'panel grid min-w-0 gap-4 p-4' }, make('p', { className: 'text-sm' }, words.compare_about),
+      make('div', { className: 'grid gap-4 sm:grid-cols-2' }, field(words.before, sides.before), field(words.after, sides.after)), row(go), said, out)];
+  }
+
+  /** One thing that can be asked: closed, it says its name and effect; its form is made on opening. */
+  function entry(name, effect, about, build) {
+    const body = make('div', { className: 'grid min-w-0 gap-4 border-t border-default p-4' });
+    const el = make('details', { className: 'panel min-w-0', data: { entry: name } },
+      make('summary', { className: 'flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 px-4 py-2' },
+        make('span', { className: 'font-mono font-semibold text-heading [overflow-wrap:anywhere]' }, name), make('span', { className: 'text-sm' }, words.effects[effect] || effect)), body);
+    el.addEventListener('toggle', () => body.replaceChildren(make('p', { className: 'text-sm' }, about), ...build()), { once: true });
+    return el;
+  }
+
+  function operations(all) {
+    /** What the answer of `tools` shows: the tools themselves, each with a form of its own. */
+    const tools = (answer) => answer.tools.map((tool) => entry(tool.name, tool.effect, tool.description, () => (tool.permitted
+      ? [form({ schema: tool.inputSchema, op: tool.name, send: (args) => operate('call', { remote: answer.remote, tool: tool.name, args }), show: (told) => [code(told)] })]
+      : [note(words.not_permitted, 'closed')])));
+    const [scanner] = link.hello.scanners;
+    return [make('p', { className: 'text-sm' }, words.operations_about), ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
+      const { properties = {}, examples: [example] } = one.input;
+      const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
+      return [form({
+        schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),
+        show: (told) => (Array.isArray(told.tools) ? tools(told) : [code(told)]),
+      })];
+    }))];
+  }
+
+  /* ---- The page ---- */
+
+  const bodies = Object.fromEntries(VIEWS.map((name) => [name, make('div', { className: 'grid min-w-0 gap-4', hidden: true, data: { view: name } })]));
+  const tabs = VIEWS.map((name) => make('button', { type: 'button', className: 'pickable min-h-11 px-4', data: { tab: name } }, words[name]));
+  function turn(view) {
+    tabs.forEach((tab) => {
+      const here = tab.dataset.tab === view;
+      if (here) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+      bodies[tab.dataset.tab].hidden = !here;
+    });
+    remember({ view });
+  }
+  tabs.forEach((tab) => { tab.onclick = () => turn(tab.dataset.tab); });
+
+  async function refresh() {
+    if (!link.hello?.scanners.length) return [];
+    engagement.read();
+    return jobs.read();
+  }
+
+  /** The first `hello` says what there is; the page is made from it once. */
+  async function begin() {
+    const { operations: all, scanners, introspect } = link.hello;
+    const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
+    jobs.pick.replaceChildren(...scanners.map(({ name }) => make('option', { value: name }, name)));
+    if (scanners.some(({ name }) => name === asked.get('remote'))) jobs.pick.value = asked.get('remote');
+    root.append(make('datalist', { id: 'scanners' }, ...scanners.map(({ name }) => make('option', { value: name }))));
+    chooser.hidden = !scanners.length;
+    bodies.scan.append(heading(words.scan), ...(scanners.length ? scan(all.find((one) => one.name === 'scan')) : none()));
+    bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
+    bodies.operations.append(heading(words.operations_title), ...operations(all));
+    if (!key.value) tell(token, 'missing', words.no_token);
+    const listed = await refresh();
+    const linked = asked.get('job');
+    if (!scanners.length || !linked || !key.value) return;
+    const known = listed.find((one) => one.id === linked);
+    if (known?.open) watch.follow(jobs.scanner(), linked);
+    else watch.open(jobs.scanner(), linked, known || { state: words.unlisted });
+  }
+
+  const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
+  nav.setAttribute('aria-label', words.views);
+  const chooser = make('div', { className: 'min-w-48 flex-1', hidden: true }, field(words.scanner, jobs.pick));
+  root.append(make('section', { className: 'panel grid gap-3 p-4' },
+    make('div', { className: 'flex flex-wrap items-end gap-3' }, chooser, make('div', { className: 'min-w-48 flex-1' }, field(words.local, key)), connect), state, token), nav, ...Object.values(bodies));
+  key.onchange = () => {
+    sessionStorage.setItem('weapon-local', key.value);
+    refresh();
+  };
+  jobs.pick.addEventListener('change', () => {
+    remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
+    refresh();
+  });
+  connect.onclick = dial;
+  theme();
+  turn(VIEWS.includes(asked.get('view')) ? asked.get('view') : 'scan');
+  dial();
+})();

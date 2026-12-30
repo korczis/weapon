@@ -35,9 +35,10 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
-| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec and the editor |
+| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec, the editor and the console |
 | MCP | one `weapon_*` tool for each operation, with its hints | the tools over capabilities, `rhai` and `exec` |
 | Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log`, `print` |
+| Browser, `/console` | a form for each operation, from its schema | the views that plan, follow and compare scans |
 | Command line | the commands call the operations | the arguments of each command |
 
 ## What each neighbour does

@@ -1,5 +1,5 @@
 lab = "permission"
-sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/findings.rs", "docs/reactions.md", "weapon.example.toml"]
+sources = ["crates/weapon-core/src/remote.rs", "crates/weapon-core/src/federation.rs", "crates/weapon-core/src/findings.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/follow.rs", "docs/federation.md", "docs/reactions.md", "weapon.example.toml"]
 title = { en = "Federation: calling another server's tools", cs = "Federace: volání nástrojů jiného serveru" }
 about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }
 [abstract]
@@ -16,7 +16,7 @@ title = { en = "Listed, then connected", cs = "Nejdřív v seznamu, pak spojený
 en = '''
 A `[[federation]]` entry in the configuration does two things. It adds a descriptive record to the [registry](topic:capability-contract), without contacting anyone. And it allows the commands `weapon tools` and `weapon call`, which connect when they are used, perform the MCP handshake and read the server's tool list.
 
-```
+```toml
 [[federation]]
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
@@ -28,7 +28,7 @@ Only `http://` addresses can be called. An entry such as `stdio://algoglyph` is 
 cs = '''
 Záznam `[[federation]]` v konfiguraci dělá dvě věci. Přidá do [registru](topic:capability-contract) popisný záznam, aniž by kohokoli kontaktoval. A umožní příkazy `weapon tools` a `weapon call`, které se připojí až při použití, provedou úvodní domluvu MCP a přečtou seznam nástrojů serveru.
 
-```
+```toml
 [[federation]]
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
@@ -83,6 +83,36 @@ cs = '''
 Dva hostitele spojuje stejný certifikát. Banner SSH se nepočítá, protože masscan ukládá celou výměnu klíčů a ta je při každém spojení jiná. Hostitele bez certifikátu spojuje stejná sada otevřených portů. Sken, který spustí weapon, si o certifikáty neříká, takže tam rozhodují porty. Vazby se řetězí, takže skupiny jsou souvislé komponenty grafu. algoglyph dostane jen čísla vrcholů a hran, nikdy adresu ani banner, a weapon jeho odpověď použije, jen když ji potvrdí kontrola, která k algoritmu patří, a souhlasí i jeho vlastní přepočet.
 
 Odpověď sama přiznává své meze. Mezi výhradami je sken, který nedoběhl, nic nevyslal nebo nenašel žádný otevřený port, a také dvojice skenů, které se ptaly na jiné adresy nebo porty nebo mohly běžet s jinými volbami. Když chybí stránka záznamů, weapon vrátí chybu a žádný rozdíl. Graf s více než 400 vrcholy nebo 4000 hranami se na skupiny nedělí a odpověď to řekne. Skupina znamená, že hostitelé odpověděli stejně, ne že mají jednoho vlastníka, a ztracený paket vypadá jako zavřený port. Dva skeny najednou jich ztratí víc, proto patří po sobě.
+'''
+[[sections]]
+id = "console"
+title = { en = "A console in your browser", cs = "Konzole v prohlížeči" }
+[sections.text]
+en = '''
+`weapon serve` carries a page for all of this. It runs on your machine and talks only to that server, so this site can describe it but not run it. Start the server in a terminal and open the address it prints after `console:`
+
+```sh
+weapon --config weapon.toml serve
+```
+
+The page shows your engagement first: which addresses, ports and rate you may use, and until when. A scan is planned before anything is sent, and it starts only from a plan of exactly the values in the form. While it runs, its records arrive over one WebSocket in a table that you can filter. If the connection drops, the page follows the job again from the last page it had whole, so nothing is missing and nothing comes twice.
+
+The list shows the scanner's other jobs too, including those of other clients. An older job is read from its records. Stopping one asks you first, and the job counts as running until it says itself that it ended. Two finished jobs can be compared: what opened, what closed, and which hosts answered alike, as a table with a graph beside it.
+
+Every operation of weapon has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server. Banners and job names come from strangers. The page shows them as text, marks them as untrusted and loads nothing from anywhere else.
+'''
+cs = '''
+Na tohle všechno má `weapon serve` stránku. Běží na vašem stroji a mluví jen s tímto serverem, takže ji tento web může popsat, ale ne spustit. Spusťte server v terminálu a otevřete adresu, kterou vypíše za `console:`
+
+```sh
+weapon --config weapon.toml serve
+```
+
+Stránka nejdřív ukáže vaši zakázku: které adresy, porty a rychlost smíte použít a do kdy. Sken se naplánuje dřív, než se cokoli odešle, a spustí se jen z plánu přesně těch hodnot, které jsou ve formuláři. Dokud běží, přicházejí záznamy jedním WebSocketem do tabulky, kterou můžete filtrovat. Když se spojení přeruší, stránka na úlohu naváže od poslední celé stránky událostí, takže nic nechybí a nic nepřijde dvakrát.
+
+V seznamu jsou i ostatní úlohy skeneru, také od jiných klientů. Starší úloha se čte z jejích záznamů. Před zastavením se stránka zeptá a úloha platí za běžící, dokud sama neohlásí konec. Dvě hotové úlohy lze porovnat: co se otevřelo, co se zavřelo a kteří hostitelé odpověděli stejně, v tabulce a vedle ní v grafu.
+
+Každá operace weaponu tam má formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru. Bannery a názvy úloh píší cizí lidé. Stránka je ukazuje jako text, označuje je za nedůvěryhodné a odjinud nic nenačítá.
 '''
 [[sections]]
 id = "client"

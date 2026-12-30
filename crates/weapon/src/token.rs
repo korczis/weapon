@@ -73,7 +73,7 @@ pub fn told(addr: &str, path: &Path, token: &str, terminal: bool) -> String {
         return file;
     }
     // The part after `#` stays in the browser: it is sent to no server and to no log.
-    format!("{file}\neditor: http://{addr}/editor#local={token}")
+    format!("{file}\neditor: http://{addr}/editor#local={token}\nconsole: http://{addr}/console#local={token}")
 }
 
 #[cfg(test)]
@@ -84,7 +84,8 @@ mod tests {
     fn the_token_itself_is_shown_on_a_terminal_only() {
         let told = |terminal| told("h:1", Path::new("p/local-token"), "s3", terminal);
         assert_eq!(told(false), "local token: p/local-token");
-        assert!(told(true).ends_with("\neditor: http://h:1/editor#local=s3"));
+        assert!(told(true).contains("\neditor: http://h:1/editor#local=s3\n"));
+        assert!(told(true).ends_with("\nconsole: http://h:1/console#local=s3"));
     }
 
     #[cfg(unix)]

@@ -16,7 +16,7 @@ title = { en = "The record", cs = "Záznam" }
 en = '''
 Each line is one JSON object [@jsonl] with a time, an action, a caller and a detail:
 
-```
+```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
@@ -24,7 +24,7 @@ The line is written **before** the process starts. A crash in the middle of a ca
 
 A request that weapon turns down leaves a line with the action `refused`. Its detail says what was asked, why it was refused and what the request held:
 
-```
+```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 
@@ -37,7 +37,7 @@ The caller is the surface, `mcp`, `http`, `live` or `cli`, not a person. Several
 cs = '''
 Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a podrobnostmi:
 
-```
+```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
@@ -45,7 +45,7 @@ Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a pod
 
 Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, oč se žádalo, proč to neprošlo a co požadavek obsahoval:
 
-```
+```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 

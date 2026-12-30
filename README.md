@@ -123,9 +123,25 @@ curl -H "authorization: Bearer $(cat .weapon/local-token)" \
 | --- | --- | --- |
 | CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `serve`, `mcp` |
 | MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
-| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |
 <!-- /derived -->
+
+## Console
+
+`weapon serve` also carries a page at `/console` (`?lang=cs` for Czech): open the address printed after
+`console:`.
+
+- **Scan** shows the engagement, plans a scan and starts it only from a plan of exactly the values you
+  see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the
+  records of an old one, and asks before it stops one. When the connection drops, it goes on where it was.
+- **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
+  and as a graph.
+- **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
+  of a joined server.
+
+Names, banners and errors come from strangers and are shown as text only. The page loads and asks nothing
+but its own server. [docs/federation.md](docs/federation.md#in-the-browser) says more.
 
 ## Rhai editor
 
@@ -206,6 +222,14 @@ The look is one file, `styles/theme.css`: colours for light and dark, IBM Plex, 
 the parts pages are made of. `weapon-site look site` runs with every build and refuses a class, a
 style or a colour outside it, and any pair of ink and ground under the contrast of WCAG 2.2 AA. The
 landing carries the live register of this repository; `?cap=<id>` in the address opens an entry.
+
+Every piece of code on the site is one component, `Code` in `site/templates/partials/components.html`.
+A fence in `site/i18n/` names its language; Rhai comes from `examples/` by path
+(``` ```rhai examples/pipelines/careful.rhai ``` and an empty body), so the page shows a file that a test
+runs. The grammar of Rhai is one file, `site/editor/rhai.mjs`: the editor reads it, and
+`scripts/site-highlight.mjs` marks the built pages with it. `weapon-site data` refuses a fence without
+a language, and `weapon-site look` a block outside the component. `?example=<name>` in the address of
+the editor's page opens a shipped pipeline; it does not run it.
 
 ## Federation and submodules (DRY)
 
