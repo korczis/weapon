@@ -359,9 +359,11 @@ mod tests {
                 .unwrap()
                 .contains(&json!(path)));
             let input = (o.input)()["examples"][0].clone();
+            // What asks for nothing is answered; the others miss what the example names.
+            let answers = input == json!({});
             let (status, told) = post(test_state(), &path, input, None).await;
-            assert_eq!(status, StatusCode::BAD_REQUEST);
-            assert!(told["error"].is_string(), "{told}");
+            assert_eq!(status == StatusCode::OK, answers, "{path}: {told}");
+            assert!(answers || told["error"].is_string(), "{told}");
         }
     }
 

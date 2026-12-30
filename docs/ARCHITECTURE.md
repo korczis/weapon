@@ -27,16 +27,18 @@ scripts and Rhai modules; a native plugin loads only from a folder the operator 
 [`plugin.rs`](../crates/weapon-core/src/plugin.rs)).
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
-reach the joined servers and the libraries: `tools`, `call`, `scan`, `events`, `compare` and `library`. Each has a
-name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+reach the joined servers and the libraries: `tools`, `call`, `scan`, `jobs`, `records`, `engagement`,
+`stop`, `events`, `compare` and `library`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
-page by page with `events`.
+page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
+([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
-| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec and the editor |
+| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec, the editor and the console |
 | MCP | one `weapon_*` tool for each operation, with its hints | the tools over capabilities, `rhai` and `exec` |
 | Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log`, `print` |
+| Browser, `/console` | a form for each operation, from its schema | the views that plan, follow and compare scans |
 | Command line | the commands call the operations | the arguments of each command |
 
 ## What each neighbour does
@@ -68,8 +70,8 @@ responsibility.
 
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`), the cap on a correlation's score (`Correlation`) and the difference of two scans
-(`Findings`). The proofs are about the models; tests
+(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
+a follow that goes on after a lost connection (`Follow`). The proofs are about the models; tests
 tie them to the code.
 
 ## Not built

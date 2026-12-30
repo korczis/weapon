@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use tokio::sync::RwLock;
+use tokio::sync::{RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use weapon_core::audit::Audit;
 use weapon_core::capability::{execute_raw, CapabilityKind};
@@ -23,7 +23,9 @@ use crate::token;
 pub struct AppState {
     pub cfg: Arc<Config>,
     reg: Arc<RwLock<Arc<Registry>>>,
-    audit: Audit,
+    pub audit: Audit,
+    /// The jobs that all sockets together may still follow.
+    pub follows: Arc<Semaphore>,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     began: Instant,
@@ -37,6 +39,7 @@ impl AppState {
             cfg: Arc::new(cfg),
             reg: Arc::new(RwLock::new(reg)),
             audit,
+            follows: Arc::new(Semaphore::new(crate::follow::MOST)),
             knocks: Arc::default(),
             began: Instant::now(),
         }
@@ -86,7 +89,7 @@ impl AppState {
         })
     }
 
-    fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
+    pub fn may_orchestrate(&self, asked: &str, caller: &str, detail: Value) -> Result<(), String> {
         let ran = self.cfg.may_run();
         ran.map_err(|why| self.refuse(asked, caller, detail, &why))
     }

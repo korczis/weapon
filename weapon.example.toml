@@ -62,7 +62,9 @@ description = "Majordomus supervisory control layer (MCP over HTTP)"
 name = "masscan"
 url = "http://127.0.0.1:8642/mcp"
 description = "Port scans as jobs with events; masscan judges scope and rate"
-allow = []                      # ["masscan_scan_start"] lets it scan
+# ["masscan_scan_start", "masscan_jobs_cancel"] lets it scan and stop a job, also one that
+# another client of the server started.
+allow = []
 # Its own programs are listed and not run, so a scan cannot go round the engagement.
 sources = ["external/masscan"]
 # contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
@@ -107,8 +109,22 @@ events = "/events"
 finished = "/finished"
 kind = "/type"
 data = "/data"
+state = "/state"
+reason = "/reason"
+partial = "/partial"
 page = 500
 wait_ms = 5000
+
+[federation.scan.events.kinds]
+record = "record"
+state = "state"
+progress = "progress"
+
+[federation.scan.events.progress]
+percent = "/percent"
+sent = "/sent"
+total = "/total"
+found = "/found"
 
 [federation.scan.events.jobs]
 tool = "masscan_jobs_list"

@@ -2,6 +2,7 @@
 
 mod app;
 mod door;
+mod follow;
 mod http;
 mod live;
 mod mcp;
@@ -10,6 +11,7 @@ mod pages;
 mod token;
 
 use std::cell::RefCell;
+use std::io::Write;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -20,7 +22,7 @@ use serde_json::json;
 use weapon_core::audit::Audit;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
-use weapon_core::reactor::{Limits, Reactor};
+use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
 use weapon_core::{Config, Registry};
 
@@ -94,12 +96,30 @@ enum Command {
         #[arg(value_parser = object)]
         questions: Vec<serde_json::Value>,
     },
-    /// One page of what a scan found, after a cursor.
+    /// The jobs a scanner lists, in its order, and which of them are not over.
+    Jobs { remote: String },
+    /// One page of what a job found, also of an old job whose events the scanner forgot (its texts
+    /// are untrusted).
+    Records {
+        remote: String,
+        job: String,
+        #[arg(long, default_value_t = 0)]
+        offset: u64,
+    },
+    /// The engagement in force: what it grants and until when, or why there is none.
+    Engagement,
+    /// Ask a scanner to cancel a job, and tell the state it then says; the job is over only when
+    /// it says so.
+    Stop { remote: String, job: String },
+    /// One page of what a scan found, after a cursor; with --follow every event until the job is
+    /// over, one line of JSON each.
     Events {
         remote: String,
         job: String,
         #[arg(long, default_value_t = 0)]
         after: u64,
+        #[arg(long)]
+        follow: bool,
     },
     /// What opened and closed between two scans, and which hosts of the later answered alike
     /// (their texts are untrusted).
@@ -136,6 +156,24 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
     let run = || Desk { cfg, audit, caller }.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
     println!("{}", serde_json::to_string_pretty(&answer)?);
+    Ok(())
+}
+
+/// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
+fn follow(cfg: &Config, remote: &str, job: &str, mut after: u64) -> anyhow::Result<()> {
+    let mut hub = Hub::new(cfg, Audit::new(&cfg.audit_log), "cli");
+    let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
+    let read = |cursor| jobs::page(&mut hub, remote, table, job, cursor);
+    let tell = |events: Vec<Event>, _| {
+        let mut out = std::io::stdout().lock();
+        events.iter().all(|e| writeln!(out, "{}", json!(e)).is_ok())
+    };
+    let told = jobs::follow_from(remote, job, &mut after, read, tell);
+    let told = told.and_then(|whole| Ok((whole, jobs::end(&mut hub, cfg, remote, job)?)));
+    let (whole, end) = told.map_err(|why| anyhow::anyhow!("{why}; go on with --after {after}"))?;
+    if whole {
+        eprintln!("{}", json!(end));
+    }
     Ok(())
 }
 
@@ -277,7 +315,28 @@ async fn main() -> anyhow::Result<()> {
             let input = json!({ "remote": remote, "action": action, "plan": plan });
             operate(&cfg, "scan", input)?;
         }
-        Command::Events { remote, job, after } => {
+        Command::Jobs { remote } => operate(&cfg, "jobs", json!({ "remote": remote }))?,
+        Command::Stop { remote, job } => {
+            operate(&cfg, "stop", json!({ "remote": remote, "job": job }))?;
+        }
+        Command::Records {
+            remote,
+            job,
+            offset,
+        } => {
+            let input = json!({ "remote": remote, "job": job, "offset": offset });
+            operate(&cfg, "records", input)?;
+        }
+        Command::Engagement => operate(&cfg, "engagement", json!({}))?,
+        Command::Events {
+            remote,
+            job,
+            after,
+            follow: true,
+        } => tokio::task::block_in_place(|| follow(&cfg, &remote, &job, after))?,
+        Command::Events {
+            remote, job, after, ..
+        } => {
             let input = json!({ "remote": remote, "job": job, "after": after });
             operate(&cfg, "events", input)?;
         }

@@ -11,10 +11,14 @@
 //! | `files` | `files` {names} |
 //! | `open` {name} | `file` {name, script} |
 //! | `save` {local, name, script} | `saved` {name, names, capabilities} |
+//! | `follow` {local, remote, job, after?} | see `follow.rs` |
+//! | `unfollow` | the `followed` of the follow with that id, or nothing |
+//!
+//! A request that is turned down is answered with `refused` {message}.
 //!
 //! A web page may open a socket to any address, and the same-origin policy does not stop it. So
 //! the server itself refuses an origin that is neither its own loopback page nor configured
-//! (`door.rs`). `run` and `save` also carry the server's local token in `local`.
+//! (`door.rs`). `run`, `save` and `follow` also carry the server's local token in `local`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -26,14 +30,17 @@ use axum::response::Response;
 use serde_json::{json, Value};
 use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::task::JoinError;
+use weapon_core::config::RemoteMcp;
+use weapon_core::operations::OPERATIONS;
 use weapon_core::rhai_engine::{check, Fault, FUNCTIONS};
 use weapon_core::scripts;
 
 use crate::app::AppState;
+use crate::follow::Follows;
 
 /// The largest frame a client may send, and so the largest script.
 const MAX_FRAME: usize = 256 * 1024;
-/// Events a run may be ahead of its reader; then the script waits.
+/// Events a run or a follow may be ahead of its reader; then it waits.
 const AHEAD: usize = 256;
 
 pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
@@ -48,6 +55,7 @@ async fn serve(state: AppState, mut socket: WebSocket) {
         state,
         tell,
         running: None,
+        follows: Follows::default(),
     };
     let mut frame = Some(session.hello().await);
     while let Some(next) = turn(&mut socket, &mut told, &mut session, frame).await {
@@ -67,8 +75,7 @@ async fn turn(
     }
     tokio::select! {
         event = told.recv() => {
-            let last = |e: &Value| e["type"] == "result" || e["type"] == "error";
-            session.running = session.running.take().filter(|_| !event.as_ref().is_some_and(last));
+            session.told(event.as_ref()?);
             Some(event)
         }
         message = socket.recv() => match message?.ok()? {
@@ -87,11 +94,17 @@ fn ended(run: Result<Result<String, Fault>, JoinError>) -> Result<String, Fault>
 struct Session {
     state: AppState,
     tell: Sender<Value>,
-    running: Option<Arc<AtomicBool>>,
+    running: Option<Running>,
+    follows: Follows,
 }
 
-/// A session that ends, by its client or with the server, ends its script too. It goes before
-/// the receiver of the events does, so the script never runs on without a reader.
+struct Running {
+    id: Value,
+    stop: Arc<AtomicBool>,
+}
+
+/// A session that ends, by its client or with the server, ends its script too, and [`Follows`] end
+/// likewise. It goes before the receiver of the events does, so none runs on without a reader.
 impl Drop for Session {
     fn drop(&mut self) {
         self.stop();
@@ -114,6 +127,21 @@ impl Session {
         open.map_or_else(|_| Vec::new(), |()| scripts::names(&self.state.cfg))
     }
 
+    /// The scanners, none when introspect mode is off: why weapon may not start or stop a job
+    /// there (null when it may), and where a page finds what it shows of an event.
+    fn scanners(&self) -> Vec<Value> {
+        let cfg = &self.state.cfg;
+        let told = |r: &RemoteMcp| {
+            let scan = r.scan.as_ref().filter(|_| cfg.may_look().is_ok())?;
+            let not = |tool: &str| cfg.may_change(&r.name, tool).err();
+            Some(
+                json!({ "name": r.name, "start": not(&scan.start), "stop": not(&scan.cancel),
+                "places": scan.places() }),
+            )
+        };
+        cfg.federation.iter().filter_map(told).collect()
+    }
+
     async fn hello(&self) -> Value {
         let modes = &self.state.cfg.modes;
         json!({
@@ -122,15 +150,37 @@ impl Session {
             "functions": FUNCTIONS,
             "capabilities": self.ids().await,
             "files": self.files(),
+            "operations": OPERATIONS,
+            "scanners": self.scanners(),
+            "introspect": modes.introspect,
             "orchestrate": modes.orchestrate,
             "exec": self.state.cfg.exec_allowed(),
         })
     }
 
     fn stop(&self) {
-        if let Some(stop) = &self.running {
-            stop.store(true, Ordering::Relaxed);
+        if let Some(script) = &self.running {
+            script.stop.store(true, Ordering::Relaxed);
         }
+    }
+
+    /// Notice the last word of a script or of a follow. Only the id says whose it is: a follow
+    /// that fails must leave the running script where `stop` finds it.
+    fn told(&mut self, event: &Value) {
+        let last = ["result", "error", "followed"];
+        if last.iter().any(|t| event["type"] == *t) {
+            self.follows.over(&event["id"]);
+            self.running.take_if(|script| script.id == event["id"]);
+        }
+    }
+
+    /// Answers are told apart by their id alone, so no two requests share one.
+    fn unused(&self, id: &Value) -> Result<(), String> {
+        let runs = self.running.as_ref().is_some_and(|s| s.id == *id);
+        if runs || self.follows.has(id) {
+            return Err(format!("the id {id} is still in use"));
+        }
+        Ok(())
     }
 
     /// The answer to one frame. A run answers later, through `tell`.
@@ -151,7 +201,7 @@ impl Session {
         let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
         let cfg = self.state.cfg.clone();
         let kind = asked["type"].as_str().unwrap_or_default();
-        if ["run", "save"].contains(&kind) {
+        if ["run", "save", "follow"].contains(&kind) {
             self.state.knows(&text("local"), kind, "live")?;
         }
         match kind {
@@ -166,6 +216,15 @@ impl Session {
             }
             "stop" => {
                 self.stop();
+                Ok(Value::Null)
+            }
+            "follow" => {
+                self.unused(id)?;
+                self.follows.begin(&self.state, &self.tell, asked)?;
+                Ok(Value::Null)
+            }
+            "unfollow" => {
+                self.follows.end(id);
                 Ok(Value::Null)
             }
             "files" => {
@@ -190,6 +249,7 @@ impl Session {
     }
 
     async fn run(&mut self, id: Value, script: String, token: String) -> Result<(), String> {
+        self.unused(&id)?;
         let (stop, tell) = (Arc::new(AtomicBool::new(false)), self.tell.clone());
         let (events, tag) = (tell.clone(), id.clone());
         let began = Instant::now();
@@ -201,7 +261,10 @@ impl Session {
                 let _ = events.blocking_send(frame);
             });
         let run = run.await?;
-        self.running = Some(stop);
+        self.running = Some(Running {
+            id: id.clone(),
+            stop,
+        });
         tokio::spawn(async move {
             let mut last = match ended(run.await) {
                 Ok(value) => json!({ "type": "result", "value": value }),
@@ -217,7 +280,7 @@ impl Session {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -225,9 +288,9 @@ mod tests {
     use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
     use weapon_core::Config;
 
-    type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+    pub type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-    async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
+    pub async fn server(name: &str, change: impl Fn(&mut Config)) -> (String, std::path::PathBuf) {
         let root = std::env::temp_dir().join(format!("weapon-live-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("scripts")).unwrap();
@@ -245,7 +308,7 @@ mod tests {
         (host, root)
     }
 
-    async fn join(host: &str, origin: Option<&str>) -> Option<Client> {
+    pub async fn join(host: &str, origin: Option<&str>) -> Option<Client> {
         let mut request = format!("ws://{host}/live").into_client_request().unwrap();
         if let Some(origin) = origin {
             let origin = origin.parse().unwrap();
@@ -255,19 +318,19 @@ mod tests {
     }
 
     /// Send a frame with the server's token, unless it brings its own.
-    async fn send(client: &mut Client, mut frame: Value) {
+    pub async fn send(client: &mut Client, mut frame: Value) {
         if frame.is_object() && frame["local"].is_null() {
             frame["local"] = json!("local");
         }
         client.send(Frame::text(frame.to_string())).await.unwrap();
     }
 
-    async fn next(client: &mut Client) -> Value {
+    pub async fn next(client: &mut Client) -> Value {
         let frame = client.next().await.unwrap().unwrap();
         serde_json::from_str(frame.to_text().unwrap()).unwrap()
     }
 
-    async fn ask(client: &mut Client, frame: Value) -> Value {
+    pub async fn ask(client: &mut Client, frame: Value) -> Value {
         send(client, frame).await;
         next(client).await
     }
@@ -290,6 +353,11 @@ mod tests {
         assert_eq!(hello["type"], "hello");
         assert_eq!(hello["capabilities"], json!(["local-say-sh"]));
         assert_eq!(hello["functions"][0]["name"], "list");
+        assert_eq!(hello["operations"], json!(OPERATIONS));
+        assert_eq!(
+            (&hello["scanners"], &hello["introspect"]),
+            (&json!([]), &json!(true))
+        );
 
         let said = ask(
             &mut c,

@@ -32,7 +32,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 6] = [
+pub const OPERATIONS: [Operation; 10] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -94,6 +94,63 @@ pub const OPERATIONS: [Operation; 6] = [
             )
         },
         run: |desk, input| desk.scan(read(input)?),
+    },
+    Operation {
+        name: "jobs",
+        about: "The jobs a scanner lists, in its order, and which of them are not over",
+        effect: Effect::Read,
+        input: || {
+            object(
+                &["remote"],
+                json!({ "remote": text("The scanner's name in the configuration") }),
+                json!({ "remote": "masscan" }),
+            )
+        },
+        run: |desk, input| desk.jobs(read(input)?),
+    },
+    Operation {
+        name: "records",
+        about: "One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted",
+        effect: Effect::Read,
+        input: || {
+            object(
+                &["remote", "job"],
+                json!({
+                    "remote": text("The scanner's name in the configuration"),
+                    "job": text("The job's id, from the answer of scan or jobs"),
+                    "offset": { "type": "integer", "minimum": 0, "default": 0,
+                        "description": "`next` of the page before" },
+                }),
+                json!({ "remote": "masscan", "job": "j-1" }),
+            )
+        },
+        run: |desk, input| desk.records(read(input)?),
+    },
+    Operation {
+        name: "engagement",
+        about: "The engagement in force: what it grants and until when, or why there is none",
+        effect: Effect::Read,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, input| {
+            let Nothing {} = read(input)?;
+            Ok(Engagement::told(&desk.cfg.engagement, chrono::Utc::now()))
+        },
+    },
+    Operation {
+        name: "stop",
+        about: "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
+        effect: Effect::Change,
+        input: || {
+            object(
+                &["remote", "job"],
+                json!({
+                    "remote": text("The scanner's name in the configuration"),
+                    "job": text("The job's id, from the answer of scan or jobs"),
+                }),
+                json!({ "remote": "masscan", "job": "j-1" }),
+            )
+        },
+        run: |desk, input| desk.stop(read(input)?),
     },
     Operation {
         name: "events",
@@ -188,6 +245,26 @@ struct Scan {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Nothing {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Records {
+    remote: String,
+    job: String,
+    #[serde(default)]
+    offset: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stop {
+    remote: String,
+    job: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Events {
     remote: String,
     job: String,
@@ -209,6 +286,9 @@ struct Ask {
     name: String,
     questions: Vec<Value>,
 }
+
+/// The most ranges that are told of one job in a list.
+const MOST_RANGES: usize = 16;
 
 /// Runs operations for one caller. Every call connects anew. Blocking.
 pub struct Desk<'a> {
@@ -251,6 +331,47 @@ impl Desk<'_> {
             return Ok(json!(plan));
         }
         self.hub().scan(&asked.remote, permit)
+    }
+
+    /// What the table does not say where to find is null. A long list of ranges is cut.
+    fn jobs(&self, asked: Tools) -> Result<Value, String> {
+        let (scan, at) = self.cfg.job_list(&asked.remote)?;
+        let plan = |place: &str| format!("{}{place}", scan.job_plan);
+        let ranges = plan(&scan.answer.ranges);
+        let (ports, transmits) = (plan(&scan.answer.ports), plan(&scan.answer.transmits));
+        let records = scan.records.as_ref();
+        let mut all = Vec::new();
+        let mut each = |listed, job: &Value| {
+            let part = |place: Option<&String>| place.map(|p| findings::short(job, p));
+            let ranges = job.pointer(&ranges).and_then(Value::as_array);
+            let mut told = json!(listed);
+            told["created"] = json!(part(records.map(|r| &r.created)));
+            told["records"] = json!(part(records.map(|r| &r.count)));
+            told["ranges"] = json!(ranges.map(|r| &r[..r.len().min(MOST_RANGES)]));
+            told["ports"] = json!(part(Some(&ports)));
+            told["transmits"] = json!(part(Some(&transmits)));
+            all.push(told);
+        };
+        let more = jobs::list(&mut self.hub(), &asked.remote, at, &mut each)?;
+        Ok(json!({ "jobs": all, "more": more }))
+    }
+
+    fn records(&self, asked: Records) -> Result<Value, String> {
+        let (_, at) = self.cfg.job_records(&asked.remote)?;
+        let (remote, job) = (&asked.remote, &asked.job);
+        findings::page(&mut self.hub(), remote, at, job, asked.offset)
+    }
+
+    /// The operator lists the cancelling tool in `allow`, because a job may be another client's.
+    /// An accepted cancellation is not an ended job, so the state is the scanner's own word.
+    fn stop(&self, asked: Stop) -> Result<Value, String> {
+        let (scan, at) = self.cfg.job_list(&asked.remote)?;
+        let detail = json!({ "remote": asked.remote, "job": asked.job });
+        let allowed = self.cfg.may_change(&asked.remote, &scan.cancel);
+        allowed.map_err(|why| self.audit.refuse("stop", self.caller, detail, why))?;
+        let args = json!({ &scan.cancel_job: asked.job });
+        let told = self.hub().call(&asked.remote, &scan.cancel, &args)?;
+        Ok(json!({ "job": asked.job, "state": findings::short(&told, &at.state) }))
     }
 
     fn events(&self, asked: Events) -> Result<Value, String> {
@@ -347,7 +468,11 @@ mod tests {
         let mut tools = usual(&ALL);
         let events =
             json!({ "name": "masscan_jobs_events", "annotations": { "readOnlyHint": true } });
-        let reads = ["masscan_jobs_get", "masscan_jobs_results"];
+        let reads = [
+            "masscan_jobs_get",
+            "masscan_jobs_results",
+            "masscan_jobs_list",
+        ];
         let reads = reads.map(|n| json!({ "name": n, "annotations": { "readOnlyHint": true } }));
         let tools_told = tools["tools"].as_array_mut().unwrap();
         tools_told.push(events);
@@ -383,7 +508,7 @@ mod tests {
     fn a_server_is_read_and_called() {
         let dir = dir("read");
         let told = run(&scanner(&dir, vec![]), "tools", json!({ "remote": "m" })).unwrap();
-        assert_eq!(told["tools"].as_array().unwrap().len(), 6);
+        assert_eq!(told["tools"].as_array().unwrap().len(), 7);
         assert_eq!(told["contract"].as_str().unwrap().len(), 64);
         let input = json!({ "remote": "m", "tool": "masscan_scan_plan" });
         let answer = run(&scanner(&dir, vec![json!({ "n": 1 })]), "call", input).unwrap();
@@ -405,7 +530,8 @@ mod tests {
             vec![planned.clone(), json!({ "id": "j", "plan": planned })],
         );
         assert_eq!(run(&cfg, "scan", asked(false)).unwrap()["id"], "j");
-        let page = json!({ "cursor": 3, "finished": true, "events": [{ "type": "end" }] });
+        let page =
+            json!({ "cursor": 3, "missed": 0, "finished": true, "events": [{ "type": "end" }] });
         let cfg = scanner(&dir, vec![page]);
         let told = run(&cfg, "events", json!({ "remote": "m", "job": "j" })).unwrap();
         assert_eq!(
@@ -425,6 +551,155 @@ mod tests {
         lost.federation[0].scan = None;
         let why = run(&lost, "events", json!({ "remote": "m", "job": "j" })).unwrap_err();
         assert!(why.contains("how m tells events"), "{why}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_jobs_are_listed_in_the_scanners_order() {
+        let dir = dir("jobs");
+        let many: Vec<_> = (0..40).map(|n| format!("192.0.2.{n}")).collect();
+        let whole = json!({ "id": "z", "state": "running", "created": 9, "records": 2,
+            "plan": { "ranges": many, "ports": "p".repeat(999), "transmits": true } });
+        let first = json!({ "jobs": [whole], "next": "z" });
+        let last =
+            json!({ "jobs": [{ "id": "a", "state": "failed" }, { "id": "b" }], "next": null });
+        let cfg = scanner(&dir, vec![first, last]);
+        let told = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap();
+        assert_eq!(told["more"], false);
+        let job = &told["jobs"][0];
+        assert_eq!(
+            (&job["id"], &job["state"], &job["open"]),
+            (&json!("z"), &json!("running"), &json!(true))
+        );
+        assert_eq!(
+            (&job["created"], &job["records"], &job["transmits"]),
+            (&json!(9), &json!(2), &json!(true))
+        );
+        assert_eq!(job["ranges"].as_array().unwrap().len(), MOST_RANGES);
+        assert_eq!(job["ports"].as_str().unwrap().len(), 200);
+        let bare = json!({ "id": "a", "state": "failed", "open": false, "created": null,
+            "records": null, "ranges": null, "ports": null, "transmits": null });
+        assert_eq!(told["jobs"][1], bare);
+        assert_eq!(told["jobs"][2]["state"], Value::Null);
+
+        let page = json!({ "jobs": [{ "id": "a" }], "next": "again" });
+        let mut cfg = scanner(&dir, vec![page; 20]);
+        cfg.federation[0].scan.as_mut().unwrap().records = None;
+        let told = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap();
+        assert_eq!(
+            (told["jobs"].as_array().unwrap().len(), &told["more"]),
+            (20, &json!(true))
+        );
+        cfg.federation[0].scan = None;
+        let why = run(&cfg, "jobs", json!({ "remote": "m" })).unwrap_err();
+        assert!(why.contains("how m lists its jobs"), "{why}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_records_of_a_job_are_read_page_by_page() {
+        let dir = dir("records");
+        let records =
+            json!([{ "ip": "192.0.2.1", "port": 80, "banner": "x".repeat(999) }, { "ip": {} }]);
+        let page = json!({ "records": records, "total": 3, "next": 2 });
+        let cfg = scanner(&dir, vec![page.clone()]);
+        let input = json!({ "remote": "m", "job": "j", "offset": 1 });
+        let told = run(&cfg, "records", input.clone()).unwrap();
+        assert_eq!((&told["total"], &told["next"]), (&json!(3), &json!(2)));
+        let first = &told["records"][0];
+        assert_eq!(
+            (&first["ip"], &first["port"]),
+            (&json!("192.0.2.1"), &json!(80))
+        );
+        assert_eq!(first["untrusted_text"].as_str().unwrap().len(), 200);
+        assert_eq!(
+            (&first["status"], &told["records"][1]["ip"]),
+            (&Value::Null, &Value::Null)
+        );
+        for part in ["records", "total", "next"] {
+            let mut lacks = page.clone();
+            lacks.as_object_mut().unwrap().remove(part);
+            let why = run(&scanner(&dir, vec![lacks]), "records", input.clone()).unwrap_err();
+            assert!(why.contains("no page of records of j"), "{part}: {why}");
+        }
+        let mut cfg = cfg;
+        cfg.federation[0].scan = None;
+        assert!(run(&cfg, "records", input)
+            .unwrap_err()
+            .contains("how m tells records"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_job_is_stopped_only_with_the_operators_word_and_its_state_is_the_scanners() {
+        let dir = dir("stop");
+        let input = json!({ "remote": "m", "job": "j" });
+        let mut cfg = scanner(&dir, vec![json!({ "id": "j", "state": "running" })]);
+        let why = run(&cfg, "stop", input.clone()).unwrap_err();
+        assert!(
+            why.contains("adds \"masscan_jobs_cancel\" to `allow`"),
+            "{why}"
+        );
+        let log = || std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        assert!(
+            log().contains("\"asked\":\"stop\"") && !log().contains("remote.call"),
+            "{}",
+            log()
+        );
+        cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+        let told = run(&cfg, "stop", input.clone()).unwrap();
+        assert_eq!(
+            told,
+            json!({ "job": "j", "state": "running" }),
+            "cancelled is not assumed"
+        );
+        assert!(log().contains("remote.call"), "{}", log());
+        let mut cfg = scanner(&dir, vec![json!({})]);
+        cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+        assert_eq!(
+            run(&cfg, "stop", input.clone()).unwrap()["state"],
+            Value::Null
+        );
+        // Nothing is sent when the intent cannot be written down.
+        let mut cfg = scanner(&dir, vec![json!({})]);
+        cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+        cfg.audit_log = dir.clone();
+        assert!(run(&cfg, "stop", input).unwrap_err().contains("audit"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_engagement_is_told_with_its_state() {
+        let dir = dir("engagement");
+        let mut cfg = scanner(&dir, vec![]);
+        let state = |cfg: &Config| {
+            let told = run(cfg, "engagement", json!({})).unwrap();
+            (told["state"].as_str().unwrap().to_string(), told)
+        };
+        let (word, told) = state(&cfg);
+        assert_eq!(
+            (&*word, &told["why"], &told["rate"]),
+            ("valid", &Value::Null, &json!(100))
+        );
+        assert_eq!(
+            (&told["reference"], &told["targets"][0]),
+            (&json!("letter"), &json!("192.0.2.0/24"))
+        );
+        let grant = std::fs::read_to_string(&cfg.engagement).unwrap();
+        for (from, to, wanted) in [
+            ("2999", "2001", "expired"),
+            ("'80'", "'x'", "invalid"),
+            ("192.0.2.0/24", "nowhere", "invalid"),
+            ("rate", "exclude = ['x']\nrate", "invalid"),
+            ("rate", "speed", "invalid"),
+        ] {
+            std::fs::write(&cfg.engagement, grant.replace(from, to)).unwrap();
+            let (word, told) = state(&cfg);
+            assert_eq!(word, wanted, "{to}");
+            assert!(told["why"].is_string() && (wanted == "expired") == told["rate"].is_u64());
+        }
+        cfg.engagement = PathBuf::new();
+        assert_eq!(state(&cfg).0, "none");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -465,6 +740,8 @@ mod tests {
         refused(&job, "compare", two);
         refused(&events, "events", one);
         refused(&list, "list", Value::Null);
+        refused(&list, "jobs", json!({ "remote": "m" }));
+        refused(&records, "records", json!({ "remote": "m", "job": "a" }));
     }
 
     #[test]
@@ -559,8 +836,9 @@ mod tests {
             assert_eq!(told["name"], operation.name);
             let input = &told["input"];
             assert_eq!(input, &(operation.input)());
-            // The example is understood: what fails is that nothing is configured.
-            let why = run(&cfg, operation.name, input["examples"][0].clone()).unwrap_err();
+            // The example is understood: what may fail is that nothing is configured.
+            let why = run(&cfg, operation.name, input["examples"][0].clone());
+            let why = why.err().unwrap_or_default();
             let taken = !why.contains("field") && !why.contains("invalid type");
             assert!(taken, "{why}");
             // Every property described is one it knows, and no other.

@@ -291,6 +291,9 @@ mod tests {
             names.split_off(5),
             [
                 "weapon_tools",
+                "weapon_jobs",
+                "weapon_records",
+                "weapon_engagement",
                 "weapon_events",
                 "weapon_compare",
                 "weapon_library"

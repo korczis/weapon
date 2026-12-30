@@ -66,6 +66,10 @@ pub fn site(site: &Path) -> Result<String, String> {
             }
         }
     }
+    // The pages `weapon serve` carries wear the same look; what else lies there is a library.
+    let own = site.join("../crates/weapon/assets");
+    faults.extend(colours("console.js", &read(&own.join("console.js"))?));
+    faults.extend(classes("page.html", &read(&own.join("page.html"))?));
     let mut pages = 0;
     walk(&site.join("public"), &mut |path, html| {
         pages += 1;

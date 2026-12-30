@@ -481,6 +481,10 @@
    "script": "// Run the first script capability and read its answer.\nlet scripts = list().filter(|id| id.ends_with(\"-sh\"));\n\nif scripts.is_empty() {\n    print(\"This workspace has no shell script\");\n} else {\n    let answer = parse_json(invoke(scripts[0]));\n    print(`exit ${answer.exit} after ${answer.duration_ms} ms`);\n    print(answer.stdout);\n}\n"
   },
   {
+   "name": "follow-scan.rhai",
+   "script": "// Follow the newest scan of a scanner to its end. Reads only: it starts and stops nothing.\nlet remote = \"masscan\"; // the scanner's name in your configuration\nlet jobs = [];\ntry {\n    jobs = operate(\"jobs\", #{ remote: remote }).jobs;\n} catch (why) {\n    print(`no scanner to follow: ${why}`);\n}\nif jobs.is_empty() {\n    print(\"no job to follow; start a scan and run this again\");\n    return 0;\n}\nlet job = jobs[0].id;\nlet after = 0;\nlet found = 0;\nloop {\n    let page = operate(\"events\", #{ remote: remote, job: job, after: after });\n    for event in page.events {\n        let data = event.data;\n        if event.name == `${remote}.record` {\n            found += 1;\n            print(`${data.ip} ${data.port}/${data.proto} ${data.status}`);\n        } else if event.name == `${remote}.missed` {\n            print(`${data.count} events came before this and are gone; ask for the records`);\n        }\n    }\n    after = page.cursor;\n    if page.finished { break; }\n}\nfor told in operate(\"jobs\", #{ remote: remote }).jobs {\n    if told.id == job { print(`${job}: ${told.state}, ${found} records heard`); }\n}\nfound\n"
+  },
+  {
    "name": "surface-map.rhai",
    "script": "// Group the capabilities by a word in their name. Reads only.\nlet words = [\"build\", \"test\", \"deploy\", \"serve\", \"db\"];\nlet map = #{};\n\nfor id in list() {\n    for word in words {\n        if id.contains(word) {\n            map[word] = (map[word] ?? 0) + 1;\n        }\n    }\n}\n\nfor word in map.keys() {\n    print(`${word}: ${map[word]}`);\n}\nmap\n"
   }

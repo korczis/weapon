@@ -76,8 +76,8 @@
     el.textContent = kind === 'error' ? `${words.failed}: ${text}` : text;
   }
   /** No second press while the first is answered. The focus stays where the reader had it. */
-  function hold(el) {
-    const had = document.activeElement === el;
+  function hold(el, within = el) {
+    const had = within.contains(document.activeElement);
     el.disabled = true;
     return () => {
       el.disabled = false;
@@ -158,7 +158,7 @@
     const label = make('label', { htmlFor: id, className: 'font-mono text-sm font-medium text-heading' }, required ? `${name} *` : name);
     const top = kind === 'boolean' ? make('div', { className: 'flex min-h-11 items-center gap-3' }, el, label) : make('div', { className: 'grid gap-1' }, label, el);
     return {
-      el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, kind === 'lines' ? `${about}. ${words.lines}` : about)),
+      el: make('div', { className: 'min-w-0' }, top, make('p', { id: `${id}-about`, className: 'mt-1 text-sm' }, kind === 'lines' ? `${about.replace(/\.$/, '')}. ${words.lines}.` : about)),
       read: () => {
         const now = read();
         const none = now === undefined || now === '' || (kind === 'lines' && !now.length);
@@ -197,7 +197,7 @@
       out.replaceChildren();
     };
     async function ask(input, plans, then) {
-      const free = hold(go);
+      const free = hold(go, acts);
       clear();
       const mine = turn;
       tell(said, 'busy', words.asking);
@@ -219,8 +219,8 @@
         return;
       }
       const start = button(words.start, 'start');
-      // The press takes the button away, so a second one finds nothing to start.
-      start.onclick = () => ask({ ...input, plan: false }, false, (answer) => out.replaceChildren(...show(answer)));
+      // One press starts one scan, whatever a second one hits.
+      start.addEventListener('click', () => ask({ ...input, plan: false }, false, (answer) => out.replaceChildren(...show(answer))), { once: true });
       acts.append(start);
     }
     el.oninput = () => {

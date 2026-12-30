@@ -13,10 +13,10 @@ keywords = { en = "LLM agents, Model Context Protocol, access control, incident 
 
 [abstract]
 en = '''
-When an LLM agent has worked on a host, an examiner must say what it could have done before anyone can say what it did. An agent that acts only through declared tools makes the first question tractable, because the tools can be listed. The list alone is still a poor answer. This paper separates four sets that incident reports tend to merge: what a server advertises, what its configuration lets through, what was carried out, and what was recorded. It gives a procedure that derives the second set from the tool list, the capability registry and the configuration, and checks it with probes on a copy. Applied to weapon and a synthetic workspace, the procedure finds 14 advertised tools and six capabilities. Seven probes showed an ignored filter, a mode flag that closed nothing, an argument that ran a second recipe, and refusals that left no record. All four were corrected and the probes repeated. Successful reading still leaves no record. The results describe one tool, before and after the corrections.
+When an LLM agent has worked on a host, an examiner must say what it could have done before anyone can say what it did. An agent that acts only through declared tools makes the first question tractable, because the tools can be listed. The list alone is still a poor answer. This paper separates four sets that incident reports tend to merge: what a server advertises, what its configuration lets through, what was carried out, and what was recorded. It gives a procedure that derives the second set from the tool list, the capability registry and the configuration, and checks it with probes on a copy. Applied to weapon and a synthetic workspace, the procedure finds 19 advertised tools and six capabilities. Seven probes showed an ignored filter, a mode flag that closed nothing, an argument that ran a second recipe, and refusals that left no record. All four were corrected and the probes repeated. Successful reading still leaves no record. The results describe one tool, before and after the corrections.
 '''
 cs = '''
-Pracoval-li na stroji agent LLM, musí vyšetřovatel nejdřív říct, co udělat mohl, a teprve potom, co udělal. Jedná-li agent jen prostřednictvím deklarovaných nástrojů, dá se první otázka zvládnout, protože nástroje lze vypsat. Samotný výpis je ale slabá odpověď. Text odděluje čtyři množiny, které zprávy o incidentech často slévají: co server nabízí, co propustí jeho konfigurace, co se vykonalo a co se zaznamenalo. Popisuje postup, který druhou množinu odvodí ze seznamu nástrojů, registru schopností a konfigurace a ověří ji pokusy na kopii. U weaponu a syntetického pracovního prostoru postup najde 14 nabízených nástrojů a šest schopností. Sedm pokusů odhalilo filtr, který se ignoroval, přepínač režimu, který nic nezavíral, argument, který spustil druhý recept, a odmítnutí, po nichž nezůstal záznam. Všechny čtyři vady jsou opravené a pokusy zopakované. Úspěšné čtení po sobě záznam nezanechá ani dnes. Výsledky popisují jeden nástroj před opravami a po nich.
+Pracoval-li na stroji agent LLM, musí vyšetřovatel nejdřív říct, co udělat mohl, a teprve potom, co udělal. Jedná-li agent jen prostřednictvím deklarovaných nástrojů, dá se první otázka zvládnout, protože nástroje lze vypsat. Samotný výpis je ale slabá odpověď. Text odděluje čtyři množiny, které zprávy o incidentech často slévají: co server nabízí, co propustí jeho konfigurace, co se vykonalo a co se zaznamenalo. Popisuje postup, který druhou množinu odvodí ze seznamu nástrojů, registru schopností a konfigurace a ověří ji pokusy na kopii. U weaponu a syntetického pracovního prostoru postup najde 19 nabízených nástrojů a šest schopností. Sedm pokusů odhalilo filtr, který se ignoroval, přepínač režimu, který nic nezavíral, argument, který spustil druhý recept, a odmítnutí, po nichž nezůstal záznam. Všechny čtyři vady jsou opravené a pokusy zopakované. Úspěšné čtení po sobě záznam nezanechá ani dnes. Výsledky popisují jeden nástroj před opravami a po nich.
 '''
 
 [question]
@@ -31,8 +31,8 @@ Které činy může vyšetřovatel vyloučit, které musí nechat otevřené a k
 en = "A model that keeps advertised, reachable, executed and recorded actions apart, with the relations that hold between them ([eq:model])."
 cs = "Model, který drží odděleně činy nabízené, dosažitelné, vykonané a zaznamenané, a vztahy, které mezi nimi platí ([eq:model])."
 [[contributions]]
-en = "A map of the 15 tools weapon advertises to the check that stands before each of them ([tab:gates])."
-cs = "Přehled 15 nástrojů, které weapon nabízí, a kontrol, které před nimi stojí ([tab:gates])."
+en = "A map of the 19 tools weapon advertises to the check that stands before each of them ([tab:gates])."
+cs = "Přehled 19 nástrojů, které weapon nabízí, a kontrol, které před nimi stojí ([tab:gates])."
 [[contributions]]
 en = "Seven repeatable probes that show where the tool list and the behaviour of the server parted, and what a correction changed ([tab:probes])."
 cs = "Sedm opakovatelných pokusů, které ukazují, kde se seznam nástrojů a chování serveru rozcházely a co změnila oprava ([tab:probes])."
@@ -96,7 +96,7 @@ Let *A* be the set of advertised tools. A call is a pair of a tool *f* and an in
 
 *E* lies inside *R* as long as the program that served the agent is the one that was examined. The last two relations are easy to get wrong in a report. The log is not a subset of what took effect, because weapon writes the line [before it starts the action](src:crates/weapon/src/app.rs); a call with an unknown name is recorded and then fails. What took effect is not a subset of the log either, because some calls are never written.
 
-Two properties of *R* matter in practice. It depends on time: the registry behind it can change while the server runs. It is also defined over inputs as well as names, so a statement such as "the agent had 15 tools" says little until the inputs are considered. A tool that takes a script stands for everything the script language can reach.
+Two properties of *R* matter in practice. It depends on time: the registry behind it can change while the server runs. It is also defined over inputs as well as names, so a statement such as "the agent had 19 tools" says little until the inputs are considered. A tool that takes a script stands for everything the script language can reach.
 
 The adversary is whoever steers the agent. We assume control over every tool call and its input, and no other access to the host. An agent with its own shell, a second server or a stolen token is outside the model.
 '''
@@ -105,7 +105,7 @@ Množina *A* obsahuje nabízené nástroje. Volání je dvojice nástroje *f* a 
 
 *E* leží uvnitř *R*, pokud agenta obsluhoval tentýž program, který zkoumáme. U posledních dvou vztahů se ve zprávě snadno chybuje. Log není podmnožinou toho, co se projevilo, protože weapon zapisuje řádek [ještě před zahájením akce](src:crates/weapon/src/app.rs): volání s neznámým jménem se zapíše a pak selže. A co se projevilo, není ani podmnožinou logu, protože některá volání se nezapisují vůbec.
 
-V praxi záleží na dvou vlastnostech množiny *R*. Závisí na čase, protože registr, o který se opírá, se může za běhu serveru změnit. A je definovaná nad vstupy, nejen nad jmény. Věta „agent měl 15 nástrojů“ proto říká málo, dokud se nevezmou v úvahu vstupy. Nástroj, který přijímá skript, zastupuje všechno, kam dosáhne jazyk skriptu.
+V praxi záleží na dvou vlastnostech množiny *R*. Závisí na čase, protože registr, o který se opírá, se může za běhu serveru změnit. A je definovaná nad vstupy, nejen nad jmény. Věta „agent měl 19 nástrojů“ proto říká málo, dokud se nevezmou v úvahu vstupy. Nástroj, který přijímá skript, zastupuje všechno, kam dosáhne jazyk skriptu.
 
 Protivníkem je ten, kdo agenta řídí. Předpokládáme, že ovládá každé volání nástroje i jeho vstup a jiný přístup ke stroji nemá. Agent s vlastním shellem, s druhým serverem nebo s ukradeným tokenem je mimo tento model.
 '''
@@ -172,16 +172,16 @@ role = "method"
 title = { en = "The checks in weapon", cs = "Kontroly ve weaponu" }
 [sections.text]
 en = '''
-[tab:gates] is the result of step 4 for the MCP surface. Nine tools are written by hand and six are derived from the [table of operations](src:crates/weapon-core/src/operations.rs); a [test vector](src:tests/lab-vectors.json) fixes the names of all 15, which carry the prefix `weapon_`.
+[tab:gates] is the result of step 4 for the MCP surface. Nine tools are written by hand and ten are derived from the [table of operations](src:crates/weapon-core/src/operations.rs); a [test vector](src:tests/lab-vectors.json) fixes the names of all 19, which carry the prefix `weapon_`.
 
-Two rows need comment. `rhai` runs a [script](topic:rhai-pipelines), and a script can invoke every capability and call every one of the six operations, so its reach contains theirs. The shell function of a script is closed unless exec mode is on and the caller sent the right token; the [exec gate](topic:exec-gate) compares the token by value. `call` depends on what a remote server says about its tools and on the operator's list, and it [refuses any tool that may reach the network](src:crates/weapon-core/src/remote.rs).
+Two rows need comment. `rhai` runs a [script](topic:rhai-pipelines), and a script can invoke every capability and call every one of the ten operations, so its reach contains theirs. The shell function of a script is closed unless exec mode is on and the caller sent the right token; the [exec gate](topic:exec-gate) compares the token by value. `call` depends on what a remote server says about its tools and on the operator's list, and it [refuses any tool that may reach the network](src:crates/weapon-core/src/remote.rs).
 
 The danger field of a capability restricts little. At revision a7d9c1f no code on the path of `invoke` read it. Now a capability marked `high` is [refused on every surface](src:crates/weapon-core/src/registry.rs) unless elevated mode is on, and only the capabilities of native plugins carry that mark. Every recipe, script and Cargo binary is discovered with the [same value](src:crates/weapon-core/src/discovery.rs), `medium`, so the field cannot separate a harmless recipe from a destructive one. An examiner may cite it as a restriction on native plugins and on nothing else.
 '''
 cs = '''
-[tab:gates] je výsledkem čtvrtého kroku pro rozhraní MCP. Devět nástrojů je zapsaných ručně a šest se odvozuje z [tabulky operací](src:crates/weapon-core/src/operations.rs). Jména všech 15, před nimiž stojí ještě předpona `weapon_`, drží [testovací vektor](src:tests/lab-vectors.json).
+[tab:gates] je výsledkem čtvrtého kroku pro rozhraní MCP. Devět nástrojů je zapsaných ručně a deset se odvozuje z [tabulky operací](src:crates/weapon-core/src/operations.rs). Jména všech 19, před nimiž stojí ještě předpona `weapon_`, drží [testovací vektor](src:tests/lab-vectors.json).
 
-Dva řádky si žádají vysvětlení. `rhai` spouští [skript](topic:rhai-pipelines) a skript může zavolat každou schopnost i každou ze šesti operací. Jeho dosah tedy zahrnuje i jejich dosah. Funkce shellu je ve skriptu zavřená, dokud není zapnutý režim exec a volající nepošle správný token, a [brána exec](topic:exec-gate) porovnává token podle hodnoty. `call` závisí na tom, co o svých nástrojích říká vzdálený server, a na seznamu provozovatele. [Nástroj, který by mohl sáhnout na síť, odmítne](src:crates/weapon-core/src/remote.rs).
+Dva řádky si žádají vysvětlení. `rhai` spouští [skript](topic:rhai-pipelines) a skript může zavolat každou schopnost i každou z deseti operací. Jeho dosah tedy zahrnuje i jejich dosah. Funkce shellu je ve skriptu zavřená, dokud není zapnutý režim exec a volající nepošle správný token, a [brána exec](topic:exec-gate) porovnává token podle hodnoty. `call` závisí na tom, co o svých nástrojích říká vzdálený server, a na seznamu provozovatele. [Nástroj, který by mohl sáhnout na síť, odmítne](src:crates/weapon-core/src/remote.rs).
 
 Označení nebezpečnosti omezuje jen málo. V revizi a7d9c1f ho žádný kód na cestě `invoke` nečetl. Dnes se schopnost označená `high` [odmítne na každém rozhraní](src:crates/weapon-core/src/registry.rs), dokud není zapnutý režim elevated, a toto označení mají jen schopnosti nativních pluginů. Každý recept, skript i binárka Cargo se objeví se [stejnou hodnotou](src:crates/weapon-core/src/discovery.rs) `medium`, takže pole neodliší neškodný recept od ničivého. Vyšetřovatel ho smí uvést jako omezení nativních pluginů a ničeho jiného.
 '''
@@ -200,7 +200,9 @@ en = '''
 | `tools` | the tool list of a remote server | the server must be configured |
 | `call` | a tool of a remote server | orchestrate mode, declared effect, operator's list |
 | `scan` | a network scan | engagement and permit, orchestrate mode, operator's list |
-| `events` | the results of a scan | orchestrate mode, configured scanner |
+| `jobs`, `records`, `events` | the jobs and the results of a scan | orchestrate mode, configured scanner |
+| `stop` | the end of a job, also of another client's | orchestrate mode, operator's list |
+| `engagement` | what the operator's engagement grants | none |
 | `compare` | the results of two scans | orchestrate mode, configured scanner and records |
 | `library` | questions to a loaded library | orchestrate mode, configured library |
 '''
@@ -216,7 +218,9 @@ cs = '''
 | `tools` | seznam nástrojů vzdáleného serveru | server musí být nastavený |
 | `call` | nástroj vzdáleného serveru | režim orchestrate, deklarovaný účinek, seznam provozovatele |
 | `scan` | sken sítě | zakázka a povolení, režim orchestrate, seznam provozovatele |
-| `events` | výsledky skenu | režim orchestrate, nastavený skener |
+| `jobs`, `records`, `events` | úlohy a výsledky skenu | režim orchestrate, nastavený skener |
+| `stop` | konec úlohy, i té od jiného klienta | režim orchestrate, seznam provozovatele |
+| `engagement` | co povoluje zakázka provozovatele | žádná |
 | `compare` | výsledky dvou skenů | režim orchestrate, nastavený skener a jeho záznamy |
 | `library` | dotazy na načtenou knihovnu | režim orchestrate, nastavená knihovna |
 '''

@@ -15,7 +15,7 @@ use serde_json::json;
 use crate::audit::Audit;
 use crate::capability::{execute_raw, InvokeResult};
 use crate::config::{Config, Modes};
-use crate::operations::Desk;
+use crate::operations::{Desk, OPERATIONS};
 use crate::registry::Registry;
 
 /// One function weapon gives to a script.
@@ -25,6 +25,40 @@ pub struct Function {
     pub signature: &'static str,
     pub about: &'static str,
 }
+
+/// The text of `operate`. It is built from [`OPERATIONS`], so a new one needs no second place.
+const OPERATE: &str = {
+    const HEAD: &str = "Run an operation of weapon: ";
+    const LONG: usize = {
+        let (mut n, mut i) = (HEAD.len() + 2 * (OPERATIONS.len() - 1), 0);
+        while i < OPERATIONS.len() {
+            n += OPERATIONS[i].name.len();
+            i += 1;
+        }
+        n
+    };
+    const TEXT: [u8; LONG] = {
+        let (mut text, mut n, mut i) = ([0; LONG], 0, 0);
+        while i <= OPERATIONS.len() {
+            let part = if i == 0 { HEAD } else { OPERATIONS[i - 1].name }.as_bytes();
+            let mut k = 0;
+            if i > 1 {
+                (text[n], text[n + 1]) = (b',', b' ');
+                n += 2;
+            }
+            while k < part.len() {
+                text[n] = part[k];
+                (n, k) = (n + 1, k + 1);
+            }
+            i += 1;
+        }
+        text
+    };
+    match std::str::from_utf8(&TEXT) {
+        Ok(text) => text,
+        Err(_) => panic!(),
+    }
+};
 
 /// The API of a script, for editors, agents and the OpenAPI document.
 pub const FUNCTIONS: [Function; 7] = [
@@ -51,7 +85,7 @@ pub const FUNCTIONS: [Function; 7] = [
     Function {
         name: "operate",
         signature: "operate(name, input) -> value",
-        about: "Run an operation of weapon: tools, call, scan, events, compare or library",
+        about: OPERATE,
     },
     Function {
         name: "log",
@@ -369,6 +403,12 @@ mod tests {
         let out = run_script(&cfg, echo_registry(), audit(), r#"invoke("echo")"#, "test").unwrap();
         assert!(out.contains("\"stdout\""));
         assert!(out.contains("hi"));
+    }
+
+    #[test]
+    fn the_text_of_operate_names_every_operation() {
+        let names = OPERATIONS.map(|o| o.name).join(", ");
+        assert_eq!(OPERATE, format!("Run an operation of weapon: {names}"));
     }
 
     #[test]
