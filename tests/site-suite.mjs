@@ -741,6 +741,12 @@ async function api(browser, l, env) {
     return r.ok ? await r.json() : null;
   }, `${env.base}openapi.json`);
   assert.ok(spec && spec.paths && Object.keys(spec.paths).length > 0, 'openapi.json not served or has no paths');
+  // Every row is in the language of the page. The English of a path is the document's, so that the
+  // Czech beside it in site.toml is read again when that changes.
+  const told = Object.fromEntries(await page.$$eval('main ul li[id]', (all) => all.map((li) => [li.querySelector('.font-mono').textContent.trim(), li.lastElementChild.textContent.trim()])));
+  const summary = (path) => Object.values(spec.paths[path])[0].summary;
+  if (l.lang === 'en') assert.deepEqual(told, Object.fromEntries(Object.keys(told).map((path) => [path, summary(path)])));
+  else assert.deepEqual(Object.keys(told).filter((path) => told[path] === summary(path)), [], 'an operation without Czech words');
   await accessible(page, `${l.lang} api`);
   if (env.shots) await page.screenshot({ path: join(env.shots, `api-${l.lang}-desktop.png`), fullPage: true });
   // The rows read on a phone too.
