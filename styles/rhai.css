@@ -10,8 +10,10 @@
 .editor :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--color-brand) 7%, transparent); }
 .editor .cm-tooltip { background: var(--color-neutral-primary); color: var(--color-heading); border-color: var(--color-default); }
 .editor .cm-panels { background: var(--color-neutral-secondary-soft); color: var(--color-heading); }
-.editor-full { position: fixed; inset: 0; z-index: 60; overflow: auto; border-radius: 0; grid-template-rows: auto minmax(12rem, 1fr) auto; }
-.editor-full .cm-editor { height: 100%; min-height: 12rem; }
+.editor-full { position: fixed; inset: 0; z-index: 60; overflow: auto; border-radius: 0; grid-template-rows: auto auto minmax(16rem, 1fr); }
+.editor-full .cm-editor { height: 100%; }
+.editor-full .editor-code label { display: flex; flex-direction: column; height: 100%; }
+.editor-full .editor-code textarea { flex: 1; height: auto; }
 
 .tok-keyword { color: var(--color-tok-keyword); font-weight: 600; }
 .tok-string { color: var(--color-tok-string); }

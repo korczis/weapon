@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { build } from '../host-inventory/tree.mjs';
+import { build } from '../host-inventory/tree.shared.mjs';
 
 if (!process.argv[2]) {
   console.error('usage: node run.mjs <weapon binary>');

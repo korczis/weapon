@@ -14,9 +14,12 @@ use weapon_core::capability::CapabilityKind;
 use weapon_core::Config;
 
 pub(crate) const REPO: &str = "https://github.com/korczis/weapon";
+/// A link of the words to a topic.
+const TOPIC: &str = "](topic:";
 /// What a node of the graph may say it does to another, and the look of that edge.
-const EDGES: [(&str, &str); 4] = [
+const EDGES: [(&str, &str); 5] = [
     ("to", "default"),
+    ("later", "peer"),
     ("scans", "offense"),
     ("limits", "defense"),
     ("optional", "surface"),
@@ -26,6 +29,17 @@ const FAMILIES: [(&str, &str); 3] = [
     ("services", "services"),
     ("applications", "applications"),
     ("use-cases", "usecases"),
+];
+
+/// Every page that heads a list of others, and the group of words that names it. The menu, the search
+/// and the page take the name from there, so that one thing has one name.
+const LISTS: [(&str, &str); 6] = [
+    ("services/", "services"),
+    ("applications/", "applications"),
+    ("use-cases/", "usecases"),
+    ("topics/", "topics"),
+    ("rules/", "rules"),
+    ("tests/", "tests"),
 ];
 
 /// Every generated file, its path under the site directory first.
@@ -70,7 +84,7 @@ pub fn files(
         let cases = cases.told(i, &topic_ids, evidence, commit, |path| site.url(path));
         out.push((
             format!("data/{lang}.json"),
-            site.shared(&entries, &kinds, &told, &cases)?,
+            site.shared(&entries, &kinds, &told, &cases, &operations)?,
         ));
         out.extend(site.pages(&entries, &kinds));
         out.extend(site.topic_pages(&told));
@@ -95,14 +109,14 @@ pub fn files(
             "service.html",
             &cases.services,
         ));
-        out.push(site.api_page(&operations));
+        out.push(site.api_page());
         out.extend(site.rules_page());
         let suites = site.suites(evidence, &told, &cases)?;
         out.extend(site.test_pages(&suites, evidence.known.as_deref()));
         results.get_or_insert_with(|| published(&suites, evidence, commit));
         out.push((
             format!("static/data/search.{lang}.json"),
-            site.search(&entries, &kinds, &told, &cases, &suites),
+            site.search(&entries, &kinds, &told, &cases, &suites)?,
         ));
         llms.push_str(&site.llms(&entries, &told, &cases, &suites));
     }
@@ -224,9 +238,13 @@ impl Lang<'_> {
         kinds: &[Value],
         topics: &[Value],
         cases: &Told,
+        operations: &[Value],
     ) -> Result<String, String> {
         let mut all = self.words.clone();
+        all["nav"] = json!(self.nav()?);
         self.links(&mut all);
+        all["api"]["ops"] = json!(self.operations(operations)?);
+        all["marks"] = json!(self.marks(cases)?);
         let tabs = all["surfaces"]["tabs"].as_array_mut();
         for tab in tabs.into_iter().flatten() {
             tab["block"] = self.block(tab);
@@ -271,6 +289,109 @@ impl Lang<'_> {
         Ok(pretty(&all))
     }
 
+    /// The places the menu, the search and the footer lead to. The name of a list of pages is the one
+    /// its own page has, and the line about the projects names those of `[[tools.items]]`.
+    fn nav(&self) -> Result<Vec<Value>, String> {
+        let mut out = Vec::new();
+        for entry in self.words["nav"].as_array().into_iter().flatten() {
+            let (mut entry, href) = (entry.clone(), s(entry, "href"));
+            let list = LISTS.iter().find(|(path, _)| *path == href);
+            if let Some((_, group)) = list {
+                if !entry["label"].is_null() {
+                    return Err(format!(
+                        "[[nav]] {href}: its name stands in [{group}] title"
+                    ));
+                }
+                entry["label"] = json!(self.word(group, "title"));
+            }
+            if href == "#tools" {
+                entry["about"] = json!(self.projects());
+            }
+            for key in ["label", "about"] {
+                if s(&entry, key).is_empty() {
+                    return Err(format!("[[nav]] {href}: no {key}"));
+                }
+            }
+            out.push(entry);
+        }
+        Ok(out)
+    }
+
+    /// The names of the projects as a sentence lists them.
+    fn projects(&self) -> String {
+        let items = self.words["tools"]["items"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        let names: Vec<&str> = items.map(|i| s(i, "name")).collect();
+        match names.split_last() {
+            Some((last, [])) => last.to_string(),
+            Some((last, others)) => {
+                format!("{} {} {last}", others.join(", "), self.word("ui", "and"))
+            }
+            None => String::new(),
+        }
+    }
+
+    /// What the marks beside the use cases and applications mean: each that a list shows, once. The
+    /// three shades are explained by their own panels.
+    fn marks(&self, cases: &Told) -> Result<Vec<Value>, String> {
+        let mut out: Vec<Value> = Vec::new();
+        let used = |family: &[Value], key: &str| -> Vec<String> {
+            family.iter().map(|e| s(e, key).to_string()).collect()
+        };
+        for (group, ids) in [
+            ("category", used(&cases.use_cases, "category")),
+            ("status", used(&cases.applications, "status")),
+        ] {
+            for id in ids {
+                let label = &self.words[group][&id];
+                let bands = self.words["usecases"]["bands"].as_array();
+                let shade = bands.into_iter().flatten().any(|b| s(b, "code") == id);
+                if shade || out.iter().any(|o| o["label"] == *label) {
+                    continue;
+                }
+                let about = &self.words["meaning"][&id];
+                if about.is_null() {
+                    return Err(format!("i18n/site.toml: [meaning] lacks {id} (en and cs)"));
+                }
+                out.push(json!({ "group": group, "label": label, "about": about }));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The operations with what a caller has to know: what each says in this language, and every input
+    /// with its words. The console has those of the operations it offers.
+    fn operations(&self, operations: &[Value]) -> Result<Vec<Value>, String> {
+        let console = &self.words["labs"]["console"];
+        let one = |op: &Value| {
+            let (mut op, path) = (op.clone(), s(op, "path"));
+            let name = path.trim_start_matches('/');
+            let asks = [&self.words["api"]["asks"][path], &console["asks"][name]];
+            let ask = asks.into_iter().find_map(Value::as_str);
+            op["about"] = json!(ask.unwrap_or(s(&op, "summary")));
+            for input in op["inputs"].as_array_mut().into_iter().flatten() {
+                let key = s(input, "name");
+                let key = key.rsplit('.').next().unwrap_or(key);
+                let own = &console["fields"][format!("{name}_{key}")];
+                let routes = &self.words["api"]["fields"];
+                let known = [
+                    &routes[format!("{name}_{key}")],
+                    &routes[key],
+                    own,
+                    &console["fields"][key],
+                ];
+                let word = known.into_iter().find_map(Value::as_str);
+                input["about"] = json!(word.ok_or_else(|| {
+                    format!("i18n/site.toml: [api.fields] lacks {key} of {path} (en and cs)")
+                })?);
+            }
+            Ok(op)
+        };
+        operations.iter().map(one).collect()
+    }
+
     /// The dropdowns of the navbar: one per `[[menus]]` entry, which names a family. The label,
     /// the address of the whole list and every item come from the family itself.
     fn menus(&self, cases: &Told) -> Result<Value, String> {
@@ -305,15 +426,31 @@ impl Lang<'_> {
                     map.insert("url".into(), json!(url));
                 }
                 for (key, inner) in map {
-                    match inner.as_str().filter(|_| key == "href") {
-                        Some(href) => *inner = json!(self.href(href)),
-                        None => self.links(inner),
+                    match inner.as_str() {
+                        Some(href) if key == "href" => *inner = json!(self.href(href)),
+                        Some(text) if text.contains(TOPIC) => *inner = json!(self.topics(text)),
+                        _ => self.links(inner),
                     }
                 }
             }
             Value::Array(items) => items.iter_mut().for_each(|v| self.links(v)),
             _ => {}
         }
+    }
+
+    /// A text with its links to topics, `](topic:id)` or `](topic:id#section)`, led to their pages. The
+    /// gate refuses one that names no page or no section.
+    fn topics(&self, text: &str) -> String {
+        let mut parts = text.split(TOPIC);
+        let mut out = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            let (to, rest) = part.split_once(')').unwrap_or((part, ""));
+            let (id, section) = to.split_once('#').unwrap_or((to, ""));
+            let mark = if section.is_empty() { "" } else { "#" };
+            let page = self.url(&format!("topics/{id}/"));
+            out.push_str(&format!("]({page}{mark}{section}){rest}"));
+        }
+        out
     }
 
     fn href(&self, href: &str) -> String {
@@ -324,11 +461,24 @@ impl Lang<'_> {
         }
     }
 
-    /// How the tools fit together, from `[[tools.nodes]]`: each edge is named by what it does.
+    /// How the tools fit together: the projects of `[[tools.items]]` and what else stands in
+    /// `[[tools.nodes]]`. Each edge is named by what it does.
     fn tools(&self) -> Value {
-        let stated = self.words["tools"]["nodes"].as_array();
+        let list = |key: &str| self.words["tools"][key].as_array().into_iter().flatten();
+        let project = |i: &Value| {
+            let mut node = i.clone();
+            node["id"] = i["name"].clone();
+            node["label"] = i["name"].clone();
+            // The page of the project; how weapon works with it is linked beside its text.
+            node["topic"] = Value::Null;
+            node
+        };
         let (mut nodes, mut edges) = (Vec::new(), Vec::new());
-        for n in stated.into_iter().flatten() {
+        for n in &list("nodes")
+            .cloned()
+            .chain(list("items").map(project))
+            .collect::<Vec<_>>()
+        {
             nodes.push(self.node(n));
             for (key, kind) in EDGES {
                 let ends = n[key].as_array().into_iter().flatten();
@@ -489,7 +639,7 @@ impl Lang<'_> {
 
     /// The API reference: one page listing every OpenAPI operation, each with a stable anchor so
     /// a topic or a capability can link to the exact endpoint it describes.
-    fn api_page(&self, operations: &[Value]) -> (String, String) {
+    fn api_page(&self) -> (String, String) {
         let desc = summary(self.word("api", "description"));
         self.page(
             "api/_index",
@@ -498,7 +648,7 @@ impl Lang<'_> {
             self.word("api", "title"),
             &desc,
             &[],
-            json!({ "ops": operations }),
+            json!({}),
             json!([]),
         )
     }
@@ -621,6 +771,7 @@ impl Lang<'_> {
                 State::StandIn,
                 State::Model,
                 State::Measured,
+                State::Published,
                 State::LeftOut,
             ];
             let count = |state: State| {
@@ -806,8 +957,10 @@ impl Lang<'_> {
         model: Value,
         more: Value,
     ) -> (String, String) {
+        // The head of a page and its data show the marks of code as they are, so they go.
+        let description = &description.replace('`', "");
         let full = |p: &str| format!("{ORIGIN}{}", self.url(p));
-        let mut crumbs = vec![json!({ "name": "weapon", "url": self.url("") })];
+        let mut crumbs = vec![json!({ "name": self.word("ui", "start"), "url": self.url("") })];
         for (name, at) in trail {
             crumbs.push(json!({ "name": name, "url": self.url(at) }));
         }
@@ -907,9 +1060,10 @@ impl Lang<'_> {
         topics: &[Value],
         cases: &Told,
         suites: &[Value],
-    ) -> String {
-        let nav = self.words["nav"].as_array().into_iter().flatten();
-        let mut rows: Vec<Value> = nav
+    ) -> Result<String, String> {
+        let mut rows: Vec<Value> = self
+            .nav()?
+            .iter()
             .map(|n| {
                 json!({ "name": n["label"], "about": n["about"], "url": self.href(s(n, "href")),
                     "kind": self.word("ui", "explore") })
@@ -957,7 +1111,8 @@ impl Lang<'_> {
             json!({ "name": e["name"], "about": e["about"], "url": e["url"],
                     "kind": e["kind_label"] })
         }));
-        json!(rows).to_string()
+        // A script shows them as they are, so the marks of code go.
+        Ok(json!(rows).to_string().replace('`', ""))
     }
 
     fn llms(&self, entries: &[Value], topics: &[Value], cases: &Told, suites: &[Value]) -> String {
@@ -1058,15 +1213,57 @@ fn api_operations(openapi: &Value) -> Result<Vec<Value>, String> {
                 .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
                 .collect();
             let anchor = op["operationId"].as_str().unwrap_or(&fallback);
+            let name = path[1..].replace('/', "_");
+            let tool = format!("weapon_{name}");
+            let mcp = openapi["x-mcp-tools"].as_array().into_iter().flatten();
+            let body = &op["requestBody"]["content"]["application/json"];
+            let mut inputs = Vec::new();
+            for p in op["parameters"].as_array().into_iter().flatten() {
+                inputs.push(json!({ "name": p["name"], "place": p["in"],
+                    "type": typed(&p["schema"]), "required": p["required"] == true,
+                    "one_of": p["schema"]["enum"], "example": p["example"] }));
+            }
+            fields("", &body["schema"], &mut inputs);
+            let example = Some(&body["example"]).filter(|e| !e.is_null());
             out.push(json!({
                 "method": method.to_uppercase(),
                 "path": path,
                 "summary": s(op, "summary"),
                 "anchor": anchor,
+                "token": op["security"].is_array(),
+                "how": if op["x-requests"].is_array() { "socket" } else if op["x-page"] == true { "page" } else { "call" },
+                "tool": mcp.into_iter().find(|t| **t == *tool),
+                "inputs": inputs,
+                "example": example.unwrap_or(&body["schema"]["examples"][0]),
             }));
         }
     }
     Ok(out)
+}
+
+/// The inputs a JSON Schema names, one row each; those of an object inside stand under its name.
+fn fields(under: &str, schema: &Value, out: &mut Vec<Value>) {
+    let required = |key: &str| {
+        let mut names = schema["required"].as_array().into_iter().flatten();
+        names.any(|n| *n == *key)
+    };
+    for (key, field) in schema["properties"].as_object().into_iter().flatten() {
+        let name = format!("{under}{key}");
+        if field["properties"].is_object() {
+            fields(&format!("{name}."), field, out);
+        } else {
+            out.push(json!({ "name": name, "place": "body", "type": typed(field),
+                "required": required(key), "one_of": field["enum"] }));
+        }
+    }
+}
+
+/// The type of a field as JSON Schema names it; `string[]` is a list of texts.
+fn typed(schema: &Value) -> String {
+    match (s(schema, "type"), s(&schema["items"], "type")) {
+        ("array", of) => format!("{}[]", if of.is_empty() { "any" } else { of }),
+        (own, _) => own.to_string(),
+    }
 }
 
 pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {

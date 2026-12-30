@@ -16,7 +16,9 @@ rules: [project.refusals-are-logged-and-doors-closed]
 
 ## What it does
 
-A script adds its own lines with `log`.
+A script adds its own lines with `log`. What is turned down is logged as `refused`, never as a call, and
+an input that cannot be read leaves nothing of itself. The file belongs to its owner alone, and a link
+planted on its way is not followed.
 
 ## What it does not do
 

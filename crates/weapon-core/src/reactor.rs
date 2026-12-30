@@ -16,7 +16,8 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Instant;
 
 use rhai::{Array, Dynamic, Engine, EvalAltResult, FnPtr, Map, AST};
 use serde::Serialize;
@@ -24,8 +25,10 @@ use serde_json::{json, Value};
 
 use crate::audit::Audit;
 use crate::capability::Danger;
+use crate::config::ScriptLimits;
 use crate::guard::{Guard, Verdict};
 use crate::remote::{Caller, Effect};
+use crate::rhai_engine::{self, none, Bounds, End, Said};
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -38,21 +41,24 @@ pub struct Limits {
     pub per_minute: usize,
     /// Tool calls and emitted events, each, per firing.
     pub calls: usize,
-    /// Script steps per firing.
-    pub operations: u64,
-    /// Time per firing. A remote call that is under way ends by its own timeout.
-    pub deadline: Duration,
+    /// Time, steps and sizes per firing. A remote call that is under way ends by its own timeout.
+    pub script: Bounds,
 }
 
-impl Default for Limits {
-    fn default() -> Self {
+impl Limits {
+    pub fn of(script: &ScriptLimits) -> Self {
         Self {
             depth: 4,
             per_minute: 60,
             calls: 20,
-            operations: 1_000_000,
-            deadline: Duration::from_secs(120),
+            script: script.of_a_reaction(),
         }
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::of(&ScriptLimits::default())
     }
 }
 
@@ -88,6 +94,9 @@ pub struct Call {
     pub answer: Option<Value>,
 }
 
+/// How many printed bytes a firing holds. It is a line of the output and of the audit log.
+const MOST_PRINTED: usize = 1 << 16;
+
 /// What one handler did with one event.
 #[derive(Debug, Clone, Serialize)]
 pub struct Firing {
@@ -97,6 +106,13 @@ pub struct Firing {
     pub calls: Vec<Call>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// What the handler printed. It is a part of this line and never one of its own, because it may
+    /// hold a banner, and a scanned host may put a line break into that and a firing behind it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub printed: Vec<String>,
+    /// Lines printed after `printed` was full, which it leaves out.
+    #[serde(skip_serializing_if = "none")]
+    pub left_out: usize,
 }
 
 struct Handler {
@@ -112,7 +128,7 @@ struct Shared {
     handlers: Vec<Handler>,
     calls: Vec<Call>,
     emitted: Vec<(String, Value)>,
-    until: Instant,
+    said: Said,
 }
 
 /// Milliseconds that only go forward.
@@ -123,9 +139,11 @@ pub struct Reactor {
     engine: Engine,
     ast: AST,
     shared: Rc<RefCell<Shared>>,
-    limits: Limits,
+    end: End,
     audit: Audit,
     clock: Clock,
+    /// What the script printed while it was loaded, before any event.
+    pub loaded: Vec<String>,
 }
 
 fn matches(pattern: &str, name: &str) -> bool {
@@ -176,20 +194,14 @@ impl Reactor {
             handlers: Vec::new(),
             calls: Vec::new(),
             emitted: Vec::new(),
-            until: Instant::now() + limits.deadline,
+            said: Said::default(),
         }));
-        let mut engine = Engine::new();
-        engine.disable_symbol("eval").disable_symbol("import");
-        engine.set_max_expr_depths(64, 64);
-        engine.set_max_operations(limits.operations);
-        engine.set_max_string_size(1024 * 1024);
-        engine.set_max_array_size(100_000);
-        engine.set_max_map_size(100_000);
-        crate::rhai_engine::write_real_json(&mut engine);
-        let state = shared.clone();
-        engine.on_progress(move |_| {
-            (Instant::now() > state.borrow().until).then(|| "the deadline passed".into())
+        let end = End::new(limits.script.clone(), Arc::default());
+        let mut engine = rhai_engine::engine(&end, {
+            let state = shared.clone();
+            move |text| state.borrow_mut().said.print(text, MOST_PRINTED)
         });
+        engine.disable_symbol("eval");
         register_on(&mut engine, &shared, &limits);
         register_emit(&mut engine, &shared, &limits);
         register_call(&mut engine, &shared, &limits, caller, live);
@@ -197,21 +209,25 @@ impl Reactor {
         engine.register_fn("log", move |message: &str| {
             log.record("reaction.log", "reactor", json!({ "message": message }));
         });
-        let ast = engine.compile(script)?;
-        engine.run_ast(&ast).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let read = rhai_engine::compile(&engine, &end, script);
+        let ast = read.map_err(|e| anyhow::anyhow!("{}", e.message))?;
+        let loaded = engine.run_ast(&ast).map_err(|e| end.fault(&e));
+        loaded.map_err(|e| anyhow::anyhow!("{}", e.message))?;
         anyhow::ensure!(
             !shared.borrow().handlers.is_empty(),
             "the script registers no handler"
         );
         shared.borrow_mut().loading = false;
+        let loaded = std::mem::take(&mut shared.borrow_mut().said).printed;
         let started = Instant::now();
         Ok(Self {
             engine,
             ast,
             shared,
-            limits,
+            end,
             audit,
             clock: Box::new(move || started.elapsed().as_millis() as u64),
+            loaded,
         })
     }
 
@@ -226,7 +242,8 @@ impl Reactor {
             for index in 0..handlers {
                 let now_ms = now_ms.saturating_add((self.clock)().saturating_sub(began));
                 if let Some(firing) = self.fire(index, &event, now_ms, &mut queue) {
-                    self.audit.record("reaction", "reactor", json!(firing));
+                    let what = crate::audit::After::Reaction;
+                    self.audit.after(what, "reactor", json!(firing));
                     firings.push(firing);
                 }
             }
@@ -243,7 +260,6 @@ impl Reactor {
     ) -> Option<Firing> {
         let (run, mut firing) = {
             let mut shared = self.shared.borrow_mut();
-            shared.until = Instant::now() + self.limits.deadline;
             let handler = &mut shared.handlers[index];
             if !matches(&handler.on, &event.name) {
                 return None;
@@ -255,6 +271,8 @@ impl Reactor {
                 verdict: handler.guard.admit(event.depth, key, now_ms),
                 calls: Vec::new(),
                 error: None,
+                printed: Vec::new(),
+                left_out: 0,
             };
             (handler.run.clone(), firing)
         };
@@ -262,10 +280,13 @@ impl Reactor {
             return Some(firing);
         }
         let argument = rhai::serde::to_dynamic(event).unwrap_or_default();
+        self.end.begin();
         let outcome = run.call::<Dynamic>(&self.engine, &self.ast, (argument,));
-        firing.error = outcome.err().map(|e| e.to_string());
+        firing.error = outcome.err().map(|e| self.end.fault(&e).message);
         let mut shared = self.shared.borrow_mut();
         firing.calls = std::mem::take(&mut shared.calls);
+        let said = std::mem::take(&mut shared.said);
+        (firing.printed, firing.left_out) = (said.printed, said.left_out);
         for (kind, data) in std::mem::take(&mut shared.emitted) {
             queue.push_back(Event {
                 depth: event.depth + 1,
@@ -356,6 +377,7 @@ fn register_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[derive(Default)]
     struct Fake(Vec<String>);
@@ -387,6 +409,13 @@ mod tests {
         )
     }
 
+    /// The usual bounds with another number of steps; 0 is no bound.
+    fn steps(operations: u64) -> Limits {
+        let mut limits = Limits::default();
+        limits.script.operations = operations;
+        limits
+    }
+
     fn open(port: u16) -> Event {
         Event::new(
             "masscan",
@@ -416,6 +445,38 @@ mod tests {
         let firings = reactor.unwrap().dispatch(event.clone(), 0);
         let text = firings[0].calls[0].args["text"].as_str().unwrap();
         assert_eq!(serde_json::from_str::<Value>(text).unwrap(), event.data);
+    }
+
+    /// A scanned host chooses the banner. What a handler prints of it is a text in the firing.
+    #[test]
+    fn what_a_handler_prints_is_part_of_its_firing() {
+        let script = r#"on("*", |e| { print(e.data.banner); debug(1); });"#;
+        let (reactor, _) = load(script, false, Limits::default());
+        let mut reactor = reactor.unwrap();
+        let mut event = open(80);
+        event.data["banner"] = json!("x\n{\"verdict\":\"run\"}");
+        let told = json!(reactor.dispatch(event.clone(), 0));
+        assert_eq!(told[0]["printed"], json!([event.data["banner"], "1"]));
+        assert_eq!(told.to_string().lines().count(), 1);
+        // The next one starts with nothing, and a firing holds a bounded part of what is printed.
+        event.data["banner"] = json!("x".repeat(40_000));
+        let told = json!(reactor.dispatch(event.clone(), 0));
+        assert_eq!(told[0]["printed"], json!([event.data["banner"], "1"]));
+        assert!(told[0].get("left_out").is_none());
+        event.data["banner"] = json!("x".repeat(70_000));
+        let told = json!(reactor.dispatch(event, 0));
+        assert_eq!(
+            (told[0].get("printed"), &told[0]["left_out"]),
+            (None, &json!(2))
+        );
+    }
+
+    #[test]
+    fn what_is_printed_while_loading_belongs_to_no_firing() {
+        let script = r#"print("here"); on("*", |e| {});"#;
+        let mut reactor = load(script, false, Limits::default()).0.unwrap();
+        assert_eq!(reactor.loaded, ["here"]);
+        assert!(reactor.dispatch(open(80), 0)[0].printed.is_empty());
     }
 
     #[test]
@@ -525,15 +586,15 @@ mod tests {
             (r#"for i in 0..3 { tool("m", "plan", #{}); }"#, "bounded"),
             (r#"for i in 0..3 { emit("x", i); }"#, "bounded"),
             (r#"on("x", |e| {})"#, "top of the script"),
-            ("loop {}", "operations"),
+            ("loop {}", "5000 steps (script.reaction_operations)"),
+            (r#"let s = "x"; loop { s += s }"#, "script.text_bytes"),
         ];
         for (body, expected) in cases {
             let script = format!(r#"on("*", |event| {{ {body}; }}); on("masscan.*", |e| {{}});"#);
             let limits = Limits {
                 calls: 2,
                 depth: 0,
-                operations: 5000,
-                ..Limits::default()
+                ..steps(5000)
             };
             let (reactor, _) = load(&script, true, limits);
             let firings = reactor.unwrap().dispatch(open(1), 0);
@@ -545,18 +606,25 @@ mod tests {
 
     #[test]
     fn a_handler_ends_at_its_deadline() {
-        let limits = Limits {
-            deadline: Duration::from_millis(30),
-            ..Limits::default()
-        };
-        let limits = Limits {
-            operations: 0,
-            ..limits
-        };
-        let (reactor, _) = load(r#"on("*", |event| { loop {} });"#, true, limits);
-        let firings = reactor.unwrap().dispatch(open(1), 0);
-        let error = firings[0].error.clone().unwrap_or_default();
-        assert!(error.contains("terminated"));
+        for body in ["sleep(3)", "sleep(3.5)", "loop {}"] {
+            let mut limits = steps(0);
+            limits.script.time = Duration::from_millis(500);
+            let script = format!(r#"on("*", |event| {{ {body}; }});"#);
+            let (reactor, _) = load(&script, true, limits);
+            let mut reactor = reactor.unwrap();
+            // Each firing has the whole time.
+            for port in 1..3 {
+                let begun = Instant::now();
+                let firings = reactor.dispatch(open(port), 0);
+                let took = begun.elapsed();
+                assert!((500..2500).contains(&took.as_millis()), "{body}: {took:?}");
+                let error = firings[0].error.clone().unwrap_or_default();
+                assert!(
+                    error.contains("(script.reaction_seconds)"),
+                    "{body}: {error}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -570,7 +638,7 @@ mod tests {
             (r#"on("x", #{ limit: "many" }, |e| {});"#, "takes a number"),
             (r#"on("x", #{ often: 1 }, |e| {});"#, "unknown option"),
             (r#"eval("1");"#, "eval"),
-            (r#"import "x" as y;"#, "import"),
+            (r#"import "x" as y;"#, "a script runs no other file"),
         ];
         for (script, expected) in refused {
             let (reactor, _) = load(script, true, Limits::default());

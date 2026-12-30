@@ -2,7 +2,7 @@
 
 Evidence for the paper [What a host offers an intruder](../../../site/i18n/use-cases/inventory-host-reachability.toml).
 
-**What it measures.** `tree.mjs` builds 18 files with 24 entry points that were listed by hand.
+**What it measures.** `tree.shared.mjs` builds 18 files with 24 entry points that were listed by hand.
 `run.mjs` counts how many of them `weapon discover` reports, how many `just --summary` reports, and
 what a capture-recapture estimate makes of the two lists. Nothing in the tree is executed. The tree
 contains every loss we knew of, so the ratio describes the tree and not a typical host.

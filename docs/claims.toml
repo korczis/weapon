@@ -4,8 +4,9 @@
 # number in words.
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
-# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `arsenal/` and `flows/` from those of the two crates; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
+# `script/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs and door.rs, and the
+# defaults of `[script]`; `arsenal/` and `flows/` from those of their two crates; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 #
 # A `[[list]]` below is a list inside a text. `crates/weapon/tests/docs.rs` reads the names from their
@@ -63,6 +64,22 @@ says = [
   "more than {findings/MOST_RANGES} ranges of ports without an answer",
   "may take {findings/minutes:w} minutes",
 ]
+
+[[claim]]
+file = "docs/settings.md"
+says = [
+  "each of its functions that runs, {script/CALLS} deep at most",
+  "With the defaults that is {script/mib} MiB of text",
+  "a call takes at most {script/ARGUMENTS} of them",
+]
+
+[[claim]]
+file = "docs/federation.md"
+says = ["does not take a frame within {live/READS} seconds is closed"]
+
+[[claim]]
+file = "docs/adr/0007-a-scan-is-followed-over-one-socket.md"
+says = ["A socket that does not take a frame within {live/READS} seconds is closed"]
 
 [[claim]]
 file = "site/i18n/topics/proofs-and-measurements.toml"
@@ -186,6 +203,11 @@ file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
 en = ["A map of the {mcp/tools} tools weapon advertises"]
 cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
 
+[[claim]]
+file = "site/i18n/topics/audit-log.toml"
+en = ["up to {door/logged} a minute"]
+cs = ["nejvýš {door/logged}krát za minutu"]
+
 [[list]]
 file = "site/i18n/topics/command-line.toml"
 in = "commands"
@@ -205,6 +227,11 @@ of = "operations/orchestrate"
 file = "site/i18n/topics/mcp-server.toml"
 in = "tools"
 of = "mcp/tools"
+
+[[list]]
+file = "site/i18n/topics/audit-log.toml"
+in = "record"
+of = "log/after"
 
 [[list]]
 file = "site/i18n/topics/rhai-editor.toml"
@@ -259,6 +286,7 @@ Flow = { en = "hosts a flow hands on", cs = "předává flow" }
 Follow = { en = "following a scan", cs = "sledování skenu" }
 Guard = { en = "guard of reactions", cs = "pojistce reakcí" }
 Live = { en = "which web page may ask", cs = "která webová stránka se smí ptát" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
 file = "site/i18n/site.toml"
@@ -274,6 +302,7 @@ Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
 [[list]]
 file = "site/i18n/capabilities.toml"
@@ -412,6 +441,7 @@ Egress = "the scan scope"
 Exclusion = "once the excluded ones are cut out"
 Flow = "the hosts a flow hands"
 Guard = "bounds on reactions"
+Tools = "the effect of a joined server's tool"
 [list.but]
 Correlation = "a score, no control"
 Findings = "it reads results and stops nothing"

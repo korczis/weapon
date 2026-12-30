@@ -27,7 +27,8 @@ had invented the records, so they agreed with the mistakes. ADR 0006 lists them.
 - What it cannot, such as which status means open or which text stays the same, is read in the
   neighbour's source or contract, never guessed from its name.
 - An answer that lacks something the file names is an error. It is never read as "nothing there".
-- A document that repeats a limit is compared with the file by `crates/weapon/tests/docs.rs`.
+- A document that repeats a limit is compared with the file by `crates/weapon/tests/docs.rs`, which names
+  each such document. A new one is added there.
 - Moving the pin of a submodule in `external/` runs the neighbours job on the new version, and the change
   corrects `federation/` and the documents with it.
 
@@ -54,7 +55,8 @@ just docs-check
   "gates": ["neighbours", "documents", "coverage"],
   "tests": [
     "crates/weapon/tests/algoglyph.rs::the_limits_of_the_grouping_are_the_ones_algoglyph_keeps",
-    "crates/weapon/tests/docs.rs::the_documents_follow_the_code"
+    "crates/weapon/tests/docs.rs::the_documents_follow_the_code",
+    "crates/weapon/tests/docs.rs::a_changed_limit_and_a_list_without_its_marks_are_refused"
   ]
 }
 ```

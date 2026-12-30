@@ -101,7 +101,7 @@ The rules allow two kinds of error. An entry point can be missed, and a line can
 cs = '''
 Vetřelec má práva vývojářova účtu a žádná další. *Vstupní bod* je pojmenovaná akce, kterou na stroji někdo připravil a kterou tento účet může spustit: recept, skript, binární cíl, uložená pipeline. Definice vynechává systémové programy, které pokrývají veřejné katalogy, i příkazy, které by si vetřelec napsal sám.
 
-[tab:model] uvádí pravidla, podle nichž weapon [zjišťuje schopnosti](topic:read-only-discovery), jak je popisuje jeho [zdrojový kód](src:crates/weapon-core/src/discovery.rs). Není-li nastaveno jinak, prochází se do hloubky čtyř úrovní a vynechávají se složky jako `node_modules`, `vendor` a `target`. Z každé přijaté položky vznikne [záznam](topic:capability-contract) s identifikátorem, druhem, názvem, zdrojovým souborem a kromě pipeline i s příkazem, který by ji spustil.
+[tab:model] uvádí pravidla, podle nichž weapon [zjišťuje schopnosti](topic:read-only-discovery), jak je popisuje [kód zjišťování](src:crates/weapon-core/src/discovery.rs). Není-li nastaveno jinak, prochází se do hloubky čtyř úrovní a vynechávají se složky jako `node_modules`, `vendor` a `target`. Z každé přijaté položky vznikne [záznam](topic:capability-contract) s identifikátorem, druhem, názvem, zdrojovým souborem a kromě pipeline i s příkazem, který by ji spustil.
 
 Pravidla připouštějí dva druhy chyb. Vstupní bod se může přehlédnout a může se ohlásit řádek, který jím není. U soupisu plochy útoku je horší první, protože co chybí v seznamu, chybí i v úvaze o izolaci.
 '''

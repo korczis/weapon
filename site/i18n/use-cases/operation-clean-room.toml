@@ -252,14 +252,14 @@ The repository contains a [generator of a synthetic workspace](src:demo/gen-lab.
 
 At revision a7d9c1f two of the three changes were reported. The third was not: a recipe whose parameter has a default value did not match the pattern that discovery used. For this protocol the miss was serious, because it was silent and because such recipes are common. The [rule now reads default values](src:crates/weapon-core/src/discovery.rs), and the repeated run reports all three. One corrected rule does not show that no other is wrong. The comparison of inventories should still be accompanied by a comparison of the build files themselves, which any version control system provides.
 
-The repository's own [test of the demonstration](src:demo/tests/e2e.test.sh) covers the remaining automated part on the same kind of workspace. It checks that the six capabilities are found, that a script which invokes four of them runs to its end, and that the audit log contains an invocation and the simulated production step. All of its 11 assertions passed in our run.
+The repository's own [test of the demonstration](test:scripts/demo) covers the remaining automated part on the same kind of workspace. It checks that the six capabilities are found, that a script which invokes four of them runs to its end, and that the audit log contains an invocation and the simulated production step. All of its 11 assertions passed in our run.
 '''
 cs = '''
 Repozitář obsahuje [generátor syntetického pracovního prostoru](src:demo/gen-lab.sh). Jeho recepty jen vypíšou, co by udělal skutečný. Spustili jsme nad ním dvakrát `weapon discover` a porovnali seřazené identifikátory. Seznamy byly shodné a měly šest schopností. Pak jsme ručně provedli tři změny a běh zopakovali. Výsledek uvádí [tab:inventory].
 
 V revizi a7d9c1f se ukázaly dvě ze tří změn. Třetí ne: recept, jehož parametr má výchozí hodnotu, neodpovídal vzoru, podle kterého discovery hledalo. Pro tento postup to bylo závažné, protože přehlédnutí bylo tiché a takové recepty jsou běžné. [Pravidlo teď výchozí hodnoty čte](src:crates/weapon-core/src/discovery.rs) a opakovaný běh ohlásí všechny tři. Jedno opravené pravidlo ale nedokládá, že žádné jiné není chybné. Porovnání soupisů má proto dál doprovázet porovnání samotných sestavovacích souborů, které nabízí každý verzovací systém.
 
-Zbývající automatizovanou část pokrývá na stejném druhu pracovního prostoru [vlastní test ukázky](src:demo/tests/e2e.test.sh) v repozitáři. Ověřuje, že se šest schopností najde, že skript, který čtyři z nich spouští, doběhne do konce a že auditní log obsahuje spuštění a předstíraný produkční krok. V našem běhu prošlo všech 11 kontrol.
+Zbývající automatizovanou část pokrývá na stejném druhu pracovního prostoru [vlastní test ukázky](test:scripts/demo) v repozitáři. Ověřuje, že se šest schopností najde, že skript, který čtyři z nich spouští, doběhne do konce a že auditní log obsahuje spuštění a předstíraný produkční krok. V našem běhu prošlo všech 11 kontrol.
 '''
 [sections.table]
 caption = { en = "Three changes to a synthetic workspace and what the repeated inventory reported", cs = "Tři změny syntetického pracovního prostoru a co ohlásil opakovaný soupis" }

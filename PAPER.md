@@ -222,8 +222,8 @@ At the time of the audit the entire trust model reduced to three booleans and on
 
 | Mode | Default | Grants |
 | --- | --- | --- |
-| `introspect` | on | discover, list and describe; the tools, jobs, records and events of a neighbour; a comparison; the engagement (read-only); refused on every surface when off, the command line and the editor included |
-| `orchestrate` | on | invoke discovered capabilities; run Rhai pipelines and programs of the arsenal; call, scan, stop, a library, and every question to a neighbour except the list of its tools |
+| `introspect` | on | discover, list and describe (read-only), and every answer that shows a joined server or the engagement: its tools, a call, a scan and its plan, jobs, records, events, a comparison; refused on every surface when off, the command line and the editor included |
+| `orchestrate` | on | invoke discovered capabilities; run Rhai pipelines and programs of the arsenal; ask a library; every operation with a joined server and the view of the engagement, which need `introspect` as well |
 | `exec` | **off** | run an arbitrary shell command |
 
 A fourth switch, `elevated` (off), was added after the audit in §6: it permits the invocation of
@@ -282,7 +282,7 @@ permits(t, r, now) ≜ now < t.expiresAt ∧ r.nonce = t.nonce ∧ r.ranges ≠ 
                      (∀ range ∈ r.ranges, ∃ g ∈ t.ranges, range ⊆ g)
 ```
 
-i.e. a scan is permitted only within the scope of the operator's engagement file, under its
+i.e. a scan asked of weapon is permitted only within the scope of the operator's engagement file, under its
 packet-rate and deadline budget, unexpired, and bound to this request by a nonce.
 Lean 4 proves:
 
@@ -434,7 +434,7 @@ contributor adds a surface.
   counted, not listed; successful reads of weapon's own lists, the text of a script,
   most malformed requests and the outcomes of calls are not recorded, except how a run of the arsenal, a
   flow or a follow on `/live` ended, a scan whose start went wrong, and the error of a reaction. A call of a tool at a
-  joined server leaves a line even when it only reads; reading the list of its tools leaves none. Of 15 MCP requests, 9 leave a
+  joined server leaves a line even when it only reads, and so does reading the list of its tools. Of 15 MCP requests, 9 leave a
   line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
 ---
@@ -504,7 +504,8 @@ difference between a promise and an architecture.
 *Implementation status (honest, per §8.6).* Proven on a model in
 Lean are the exec gate, the scan scope with the comparison of the scanner's plan, the addresses that
 are left once the excluded ones are cut out, the hosts a flow hands from one scanner to the next, the
-bounds on reactions, and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
+bounds on reactions, the effect of a joined server's tool with the modes an operation needs
+(`lean/Weapon/Tools.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
 server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a
@@ -676,7 +677,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |

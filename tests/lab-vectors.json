@@ -13,7 +13,7 @@
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "high", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "", "destructive": "", "open_world": "", "allowed": true }, "out": { "danger": "high", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "true", "destructive": "", "open_world": "", "allowed": false }, "out": { "danger": "low", "effect": "read", "permitted": true } },
-    { "in": { "read_only": "true", "destructive": "true", "open_world": "true", "allowed": false }, "out": { "danger": "low", "effect": "read", "permitted": true } },
+    { "in": { "read_only": "true", "destructive": "true", "open_world": "true", "allowed": false }, "out": { "danger": "low", "effect": "emit", "permitted": false } },
     { "in": { "read_only": "false", "destructive": "false", "open_world": "false", "allowed": false }, "out": { "danger": "medium", "effect": "change", "permitted": false } },
     { "in": { "read_only": "false", "destructive": "false", "open_world": "false", "allowed": true }, "out": { "danger": "medium", "effect": "change", "permitted": true } },
     { "in": { "read_only": "false", "destructive": "true", "open_world": "false", "allowed": true }, "out": { "danger": "high", "effect": "change", "permitted": true } },
@@ -80,7 +80,7 @@
   ],
   "audit": [
     { "in": "invoke", "out": [["invoke", { "args": [], "id": "local-root-just-test" }]] },
-    { "in": "unknown", "out": [["invoke", { "args": [], "id": "no-such-id" }]] },
+    { "in": "unknown", "out": [["refused", { "asked": "invoke", "request": { "args": [], "id": "no-such-id" }, "why": "unknown capability: no-such-id" }]] },
     { "in": "script", "out": [["rhai.invoke", { "args": [], "id": "local-root-just-test" }]] },
     { "in": "exec_ok", "out": [["exec", { "command": "uname" }]] },
     { "in": "exec_bad", "out": [["refused", { "asked": "exec", "request": { "command": "uname" }, "why": "invalid or missing exec token" }]] },

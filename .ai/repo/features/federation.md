@@ -16,7 +16,9 @@ rules: [project.refusals-are-logged-and-doors-closed]
 
 ## What it does
 
-What a tool does is read from its server's contract. Silence counts as danger.
+What a tool does is read from its server's contract. Silence counts as danger, and a
+tool that says it reaches outside its server is never called as one that reads. Asking a server for its
+tools passes the same gate as a call and is logged.
 
 ## What it does not do
 

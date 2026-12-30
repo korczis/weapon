@@ -94,11 +94,15 @@ one](federation.md) is configuration.
 
 ## What stands between a request and its effect
 
-1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and `weapon mcp`,
+1. **The door.** A request that names a foreign web page as its origin is refused, and every HTTP
+   request other than GET or HEAD needs the local token (ADR
+   [0004](adr/0004-local-token-and-elevated-mode.md)). A GET without `Origin` is answered, and only reads. The command line and `weapon mcp`,
    which speaks over stdio, have no door: whoever starts them is already your user.
 2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
-   run. A script that may run ends at the bounds of `[script]`, and when its caller goes away.
+   run. An operation that runs and shows a neighbour or the engagement needs the first two. A script that
+   may run ends at the bounds of `[script]`, and when its caller goes away; a scan whose caller is gone is
+   not started. A recipe, whose arguments `just` puts into a shell, gets plain words only, unless exec mode
+   is on and its token shown.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
    never one that may reach the network.
 4. **The engagement.** `scan` and the active programs of the arsenal run only inside the operator's
@@ -113,7 +117,8 @@ what it reaches is your responsibility.
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
 addresses are cut out (`Exclusion`), the hosts one scanner hands to the next (`Flow`), the bounds on
-reactions (`Guard`), the origins of web pages (`Live`), the cap on a correlation's score
+reactions (`Guard`), the origins of web pages (`Live`), the effect of a joined server's tool and the modes
+an operation needs (`Tools`), the cap on a correlation's score
 (`Correlation`), the difference of two scans (`Findings`) and a follow that goes on after a lost
 connection (`Follow`). The proofs are about the models. The cases of
 [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of them, and

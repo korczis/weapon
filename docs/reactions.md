@@ -56,6 +56,13 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
   numbers the events of a job anew when it restarts, so the end of a job that the restart
   interrupted is not told.
 - One firing makes at most 20 calls and emits at most 20 events, within 120 seconds of script
-  time and 1,000,000 script steps. A remote call that is under way ends by the endpoint's `timeout_seconds`.
+  time and 1,000,000 script steps. A remote call that is under way ends by the endpoint's `timeout_seconds`. A handler that
+  waits in `sleep` ends in time too.
+- `script.reaction_seconds` and `script.reaction_operations` change these two bounds. The size of a value
+  and the number of variables are bounded as in every script (`script.text_bytes`, `script.items`,
+  `script.variables`).
 - A handler has no shell, file or network access, no `import` and no `eval`.
+- What a handler prints, with `print` or `debug`, stands in `printed` of its firing and never on a line
+  of its own, so a banner with a line break cannot pass for a firing. A firing keeps a bounded part of it
+  and counts the lines it left out in `left_out`. What the script prints while it is loaded goes to stderr.
 - Banners and names come from scanned hosts. Treat `event.data` as untrusted text.

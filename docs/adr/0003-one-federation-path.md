@@ -46,7 +46,8 @@ libraries, Rhai or config); every surface is derived from one registry, as Major
    were understood: it could ask for everything and answer that it asked for little. The engine
    applies the mapping, and the engine reads the answer. An argument outside the mapping does not exist
    on the emitting path.
-3. **An effect per tool: `read`, `change`, `emit`.** `readOnlyHint` true is `read`; otherwise
+3. **An effect per tool: `read`, `change`, `emit`.** `openWorldHint` true is `emit`, whatever
+   `readOnlyHint` says *(2026-12-30)*; otherwise `readOnlyHint` true is `read`; otherwise
    `openWorldHint` false is `change`; otherwise `emit`, which is what silence means in the MCP
    specification. A record may raise an effect and never lower it, with one exception that the
    operator signs by pinning: a default effect for a server that declares nothing.
@@ -102,7 +103,13 @@ This replaces the list above, which claimed too much.
   is not found, and the error says that it may still start.
 - **Tightened:** a tool with the name of the one that starts scans is `emit` on every configured
   server, whatever that server says, and it has to take the
-  targets, ports, rate and exclusions, since the plan is asked of another tool.
+  targets, ports, rate and exclusions, since the plan is asked of another tool. A tool that says it
+  reaches outside its server is `emit` also when it says that it only reads (3); until then it ran as
+  `read`. The list of a server's tools is asked through the same gate as a call and leaves its line.
+  Every operation that answers with a neighbour or the engagement needs introspect mode and
+  orchestrate mode, `scan` and `call` included. A scan whose caller went away before the start is
+  not started, and the log names the job of one that was. An address with a user or a password in it is
+  refused.
 - **Built in part:** the proxy. It loses a request or an answer; it does not stall, garble, oversize or
   repeat. The benchmarks are not built.
 - **Beside this path:** the active programs of the arsenal, nmap first, run on this machine and not through
@@ -122,7 +129,7 @@ and the comparison before and after the start are in force. These parts of the d
 
 ## Proof and tests
 
-- Lean: a permit exists only for an action inside a live engagement; a planned range outside it is
+- Lean: the effect of a tool and the modes of an operation (`lean/Weapon/Tools.lean`, 2026-12-30); a permit exists only for an action inside a live engagement; a planned range outside it is
   refused; expiry holds at the start and not only at the decision. *(2026-12-30: the first two are
   proven in `lean/Weapon/Egress.lean`. The third is not: that a run ends before the engagement does is
   held by the tests of `engagement.rs`.)*

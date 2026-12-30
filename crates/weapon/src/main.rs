@@ -7,7 +7,9 @@ mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod outbox;
 mod pages;
+mod routes;
 mod token;
 
 use std::cell::RefCell;
@@ -26,6 +28,7 @@ use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
+use weapon_core::registry::Call;
 use weapon_core::remote::Hub;
 use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
@@ -285,7 +288,15 @@ fn say(json: &str) {
 /// Run an operation of weapon and print its answer.
 fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
-    let run = || Desk { cfg, audit, caller }.run(name, input);
+    // Whoever ends the command ends this process too.
+    let gone = Default::default();
+    let desk = Desk {
+        cfg,
+        audit,
+        caller,
+        gone,
+    };
+    let run = || desk.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
     say(&serde_json::to_string_pretty(&answer)?);
     Ok(())
@@ -332,7 +343,8 @@ fn react(
     let audit = Audit::new(&cfg.audit_log);
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
-    let mut reactor = Reactor::load(script, hub.clone(), Limits::default(), live, audit)?;
+    let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
+    reactor.loaded.iter().for_each(|text| eprintln!("{text}"));
     let started = Instant::now();
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");
@@ -515,27 +527,22 @@ async fn main() -> anyhow::Result<()> {
                 Audit::new(&cfg.audit_log),
                 json!({ "id": id, "args": args }),
             );
-            if let Err(why) = reg.permitted(&cfg.modes, &id) {
-                anyhow::bail!(audit.refuse("invoke", "cli", detail, why));
-            }
+            // Whoever types the command has a shell already; exec mode still has to be on.
+            let (reg, shell) = (Arc::new(reg), cfg.operators_shell());
+            let call = match reg.judge(&cfg.modes, &id, &args, shell.as_ref()) {
+                Ok(call) => call,
+                Err(why) => anyhow::bail!(audit.refuse("invoke", "cli", detail, why)),
+            };
             audit.write("invoke", "cli", detail)?;
-            if let Some(saved) = reg
-                .get(&id)
-                .filter(|c| c.kind == CapabilityKind::RhaiPipeline)
-            {
-                let (saved, reg) = (saved.clone(), Arc::new(reg));
-                let told = rhai_engine::run_saved(
-                    &cfg,
-                    reg,
-                    audit,
-                    &saved,
-                    &args,
-                    rhai_engine::By::new("cli"),
-                )?;
-                println!("{}", serde_json::to_string_pretty(&told)?);
-                return Ok(());
-            }
-            let result = reg.invoke(&cfg.modes, &id, &args)?;
+            let result = match call {
+                Call::Program(program) => program.run()?,
+                Call::Script(saved) => {
+                    let by = rhai_engine::By::new("cli");
+                    let told = rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by)?;
+                    say(&serde_json::to_string_pretty(&told)?);
+                    return Ok(());
+                }
+            };
             say(&serde_json::to_string_pretty(&result)?);
             if !result.success() {
                 std::process::exit(result.exit.unwrap_or(1));
@@ -544,7 +551,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Rhai { file, check } => {
             let script = script(&file)?;
             if check {
-                let fault = rhai_engine::check(&script);
+                let fault = rhai_engine::check(&cfg.script, &script, Arc::default());
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));

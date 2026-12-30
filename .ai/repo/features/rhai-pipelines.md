@@ -20,7 +20,7 @@ A script calls capabilities and operations, prints values and stops at its limit
 
 ## What it does not do
 
-A script has no file and no network functions of its own.
+A script has no file and no network functions of its own, and `import` is refused.
 
 ## Made of
 

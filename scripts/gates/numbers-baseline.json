@@ -93,7 +93,7 @@
     },
     {
       "check": "site/i18n/topics/audit-log.toml",
-      "finding": "15 MCP; 9 leave; 6 leave; 15 požadavků; 6 ne; 60 krát",
+      "finding": "15 MCP; 9 leave; 6 leave; 15 požadavků; 6 ne",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },

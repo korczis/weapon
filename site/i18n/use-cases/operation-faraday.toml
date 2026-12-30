@@ -251,12 +251,12 @@ title = { en = "Measures and the state of the tool", cs = "Míry a stav nástroj
 en = '''
 [tab:measures] fixes what is measured and what counts as failure. The limits for time are set by the owner before the run, from the hours the business can work without the system.
 
-The part played by weapon was checked separately. The [test of the demonstration](src:demo/tests/e2e.test.sh) generates the synthetic workspace, lists its capabilities, runs two scripts over it and reads the log. In our run all 11 assertions passed, among them that the simulated production step appears in the log. This shows that markers can be run and timed. It shows nothing about anyone's detection, because the test contains no defender.
+The part played by weapon was checked separately. The [test of the demonstration](test:scripts/demo) generates the synthetic workspace, lists its capabilities, runs two scripts over it and reads the log. In our run all 11 assertions passed, among them that the simulated production step appears in the log. This shows that markers can be run and timed. It shows nothing about anyone's detection, because the test contains no defender.
 '''
 cs = '''
 [tab:measures] určuje, co se měří a co se počítá jako selhání. Časové meze stanoví majitel před během podle toho, kolik hodin se provoz bez systému obejde.
 
-Úloha weaponu se ověřila zvlášť. [Test ukázky](src:demo/tests/e2e.test.sh) vytvoří syntetický pracovní prostor, vypíše jeho schopnosti, spustí nad ním dva skripty a přečte log. V našem běhu prošlo všech 11 kontrol, mimo jiné ta, že se v logu objeví předstíraný produkční krok. Dokládá to, že značky lze spouštět a měřit jejich čas. O ničí detekci to neříká nic, protože v testu žádný obránce není.
+Úloha weaponu se ověřila zvlášť. [Test ukázky](test:scripts/demo) vytvoří syntetický pracovní prostor, vypíše jeho schopnosti, spustí nad ním dva skripty a přečte log. V našem běhu prošlo všech 11 kontrol, mimo jiné ta, že se v logu objeví předstíraný produkční krok. Dokládá to, že značky lze spouštět a měřit jejich čas. O ničí detekci to neříká nic, protože v testu žádný obránce není.
 '''
 [sections.table]
 caption = { en = "Measures of the rehearsal and their failure conditions", cs = "Míry nácviku a jejich podmínky selhání" }

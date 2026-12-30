@@ -16,7 +16,8 @@ rules: [project.refusals-are-logged-and-doors-closed]
 
 ## What it does
 
-A foreign web page is refused, and anything but a read needs the local token.
+A request that names a foreign web page as its origin is refused, and anything but a read needs the local
+token. A read without `Origin` is answered.
 
 ## What it does not do
 

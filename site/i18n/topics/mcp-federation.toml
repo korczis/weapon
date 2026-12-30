@@ -40,15 +40,15 @@ Volat lze jen adresy `http://` a servery uvnitř weaponu, `local:nmap` a `local:
 [[sections]]
 id = "rule"
 title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
-formula = "effect(t) = read,    if readOnlyHint(t) = true\n          change,  if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
+formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
 [sections.text]
 en = '''
-MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A tool about which its server says nothing therefore cannot be called, unless your entry in `effects` opens it.
+MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A tool about which its server says nothing therefore cannot be called, unless your entry in `effects` opens it. Nor can a tool of which its server says that it only reads and also that it reaches the outside world: [the reach decides](test:proofs/Tools.open_world_emits), and [no word of the operator lowers it](test:proofs/Tools.operator_never_lowers).
 
 This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
 '''
 cs = '''
-MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat, pokud ho neotevře váš záznam v `effects`.
+MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat, pokud ho neotevře váš záznam v `effects`. A nejde ani ten, o kterém server říká, že jen čte, a zároveň že sahá do okolního světa: [rozhoduje dosah](test:proofs/Tools.open_world_emits) a [správce ho nemůže zmírnit](test:proofs/Tools.operator_never_lowers).
 
 Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
 '''
@@ -91,12 +91,12 @@ title = { en = "A console in your browser", cs = "Konzole v prohlížeči" }
 en = '''
 `weapon serve` carries a page for all of this. It plans a scan, follows it live, stops it and compares two, and it talks only to that server. [Its own page](topic:scan-console) explains it and lets you try it on a recorded scan.
 
-Every operation of weapon has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason.
+Under *Operations with joined programs* each operation that needs a joined program has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason. The other operations of weapon are on its page `/swagger`, which the console links.
 '''
 cs = '''
 Na tohle všechno má `weapon serve` stránku. Sken naplánuje, živě sleduje, zastaví a dva porovná a mluví jen s tímto serverem. Vysvětluje ji [samostatný výklad](topic:scan-console), kde si ji vyzkoušíte na zaznamenaném skenu.
 
-Každá operace weaponu tam má formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod.
+V oddílu *Operace s připojenými programy* tam má každá operace, která připojený program potřebuje, formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod. Zbylé operace weaponu najdete na jeho stránce `/swagger`, na kterou konzole odkazuje.
 '''
 [[sections]]
 id = "client"
@@ -110,7 +110,7 @@ The client treats the other side as a possible fault:
 - the token comes from an environment variable, and the configuration holds only that variable's name;
 - each call has a time limit, 60 seconds unless the entry says otherwise.
 
-Every permitted call is written to the [audit log](topic:audit-log) before it is sent. If the log cannot be written, the call is not sent. Two calls of weapon's own go out even then, so that a wrong scan does not run on: the search for a scan whose start got no clear answer, and the cancellation of a job that differs from its plan. The cancellation is written only after it, with what the scanner answered. A tool that is not permitted leaves a `refused` line; a server name that the configuration does not hold leaves none.
+Every permitted call is written to the [audit log](topic:audit-log) before it is sent. If the log cannot be written, the call is not sent. Two kinds of call go out even then, so that a scan does not run on: the search for a scan whose start got no clear answer, and the cancellation of a job, whether you ask for it or weapon does because the job differs from its plan. weapon's own cancellation is written only after it, with what the scanner answered. A tool that is not permitted leaves a `refused` line; a server name that the configuration does not hold leaves none.
 '''
 cs = '''
 Klient počítá s tím, že druhá strana může selhat:
@@ -120,5 +120,5 @@ Klient počítá s tím, že druhá strana může selhat:
 - token bere z proměnné prostředí a v konfiguraci je jen název té proměnné;
 - každé volání má časový limit, 60 sekund, pokud záznam neurčí jinak.
 
-Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log). Když zapsat nejde, volání se neodešle. Dvě vlastní volání weapon odešle i tehdy, aby chybný sken neběžel dál: hledání skenu, na jehož spuštění nepřišla jasná odpověď, a zrušení úlohy, která se liší od plánu. Zrušení se zapíše až po něm, i s odpovědí skeneru. Nástroj, který povolený není, zanechá řádek `refused`, jméno serveru, které v konfiguraci není, žádný.
+Každé povolené volání se před odesláním zapíše do [auditního logu](topic:audit-log). Když zapsat nejde, volání se neodešle. Dva druhy volání weapon odešle i tehdy, aby sken neběžel dál: hledání skenu, na jehož spuštění nepřišla jasná odpověď, a zrušení úlohy, ať o ně žádáte vy, nebo ho posílá weapon, protože se úloha liší od plánu. Vlastní zrušení weapon zapíše až po něm, i s odpovědí skeneru. Nástroj, který povolený není, zanechá řádek `refused`, jméno serveru, které v konfiguraci není, žádný.
 '''

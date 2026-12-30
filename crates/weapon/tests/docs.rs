@@ -15,9 +15,10 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use weapon_core::audit::After;
 use weapon_core::capability::Invocation;
 use weapon_core::config::{Config, Modes};
-use weapon_core::operations::{Needs, OPERATIONS};
+use weapon_core::operations::{Operation, OPERATIONS};
 use weapon_core::rhai_engine::FUNCTIONS;
 
 /// The repository of the run. Cargo names it when the test starts: a path from compile time would be
@@ -517,9 +518,9 @@ fn derived(name: &str) -> String {
         "operations" => {
             let row = |o: &weapon_core::operations::Operation| {
                 let n = o.name;
-                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` |", o.about)
+                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
             };
-            let head = "| Operation | Command line | HTTP | MCP | Rhai |\n| --- | --- | --- | --- | --- |\n";
+            let head = "| Operation | Command line | HTTP | MCP | Rhai | Modes |\n| --- | --- | --- | --- | --- | --- |\n";
             let rows: Vec<String> = OPERATIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
@@ -551,21 +552,29 @@ fn renewed(text: &str, derive: impl Fn(&str) -> String) -> String {
     out
 }
 
-/// What two documents hold that is no list of names: the marks of a derived list, and the limits of a
-/// neighbour, which stand in one file.
-fn complete() -> Vec<String> {
+/// What a document holds that is no list of names: the marks of a derived list, and the limits of a
+/// neighbour, which stand in one file. `read` gives a file, so that a test can change one.
+fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
     let marks = |names: &[&str]| {
         let mark = |n: &&str| format!("\n<!-- derived:{n} -->");
         names.iter().map(mark).collect::<Vec<_>>()
     };
-    let limits: toml::Table = read("federation/algoglyph.toml").parse().expect("TOML");
+    let table = read("federation/algoglyph.toml");
+    let limits: toml::Table = table.parse().expect("TOML");
     let limits = limits.values().filter_map(|v| v.as_integer());
     let limits: Vec<String> = limits.map(|n| format!(" {n} ")).collect();
+    // The table itself, line by line, where a document shows it.
+    let table = table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let table = table.map(|l| format!("\n{l}\n")).collect();
     let wanted = [
         ("site/i18n/topics/mcp-federation.toml", limits.clone()),
         ("docs/adr/0006-findings-are-computed-in-weapon.md", limits),
         ("README.md", marks(&["surfaces", "functions"])),
         ("docs/federation.md", marks(&["operations"])),
+        ("docs/federation.md", table),
+        ("docs/arsenal.md", marks(&["arsenal"])),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {
@@ -630,9 +639,11 @@ fn source(of: &str, known: &Known) -> Vec<String> {
         "commands" => known.commands.keys().cloned().collect(),
         "operations" => OPERATIONS.iter().map(|o| o.name.into()).collect(),
         "operations/orchestrate" => {
-            let needs = OPERATIONS.iter().filter(|o| o.needs == Needs::Orchestrate);
+            let asks = |o: &&Operation| o.needs.modes().contains(&"orchestrate");
+            let needs = OPERATIONS.iter().filter(asks);
             needs.map(|o| o.name.into()).collect()
         }
+        "log/after" => After::ALL.iter().map(|a| a.action().into()).collect(),
         "functions" => FUNCTIONS.iter().map(|f| f.name.into()).collect(),
         "routes" => keys(&api()["paths"]),
         "live/requests" => words(&api()["paths"]["/live"]["get"]["x-requests"]),
@@ -847,11 +858,38 @@ fn a_list_that_leaves_a_name_out_is_refused() {
     assert_eq!(none.len(), 2);
 }
 
+/// The plants of the review of 2026-12-30: each passed when only some of the documents were asked.
+#[test]
+fn a_changed_limit_and_a_list_without_its_marks_are_refused() {
+    let with = |file: &str, from: &str, to: &str| {
+        let planted = read(file).replacen(from, to, 1);
+        assert_ne!(planted, read(file), "{file} holds {from}");
+        complete(&|asked| match asked == file {
+            true => planted.clone(),
+            false => read(asked),
+        })
+    };
+    let limit = with(
+        "docs/federation.md",
+        "most_vertices = 400",
+        "most_vertices = 300",
+    );
+    assert_eq!(
+        limit,
+        ["docs/federation.md: does not hold `most_vertices = 400`"]
+    );
+    let marks = with("docs/arsenal.md", "<!-- derived:arsenal -->\n", "");
+    assert_eq!(
+        marks,
+        ["docs/arsenal.md: does not hold `<!-- derived:arsenal -->`"]
+    );
+}
+
 #[test]
 fn the_documents_follow_the_code() {
     let known = known();
     let write = std::env::var("WEAPON_DOCS").is_ok_and(|v| v == "write");
-    let mut faults = complete();
+    let mut faults = complete(&read);
     faults.extend(lists_are_whole(&known));
     let example = unknown_variables(&read("weapon.example.toml"), &known);
     faults.extend(example.iter().map(|f| format!("weapon.example.toml: {f}")));

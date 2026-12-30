@@ -96,8 +96,8 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 
 | Mode | Default | Meaning |
 | --- | --- | --- |
-| `introspect` | on | discover, list, describe, look at a neighbour and the engagement; read-only, refused when off |
-| `orchestrate` | on | run capabilities, Rhai and the arsenal; call or scan with a neighbour; ask a library |
+| `introspect` | on | discover, list, describe, and see joined servers and the engagement; refused when off |
+| `orchestrate` | on | run capabilities, Rhai and the arsenal; ask a library; with `introspect`, everything with a joined server |
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,

@@ -37,7 +37,7 @@ those three moves. A claim that is none of them is cut.
 7. **Numbers are load-bearing and dated.** "five classes of latent abuse".
    Never "comprehensive". A figure derived from the build is cited; a figure typed by hand is a
    defect. Do not claim a coverage number as reached if the gate has not reached it.
-8. **Ethics is a boundary, not an apology.** "Authorized systems only. `exec` ships off and needs a token. A scan starts only inside the engagement." Flat and final. No hand-wringing paragraph, no disclaimer wall.
+8. **Ethics is a boundary, not an apology.** "Authorized systems only. `exec` ships off and needs a token. A scan you ask weapon for starts only inside the engagement." Flat and final. No hand-wringing paragraph, no disclaimer wall.
 9. **Lead with the adversarial reading where it is true.** "Your `justfile` is a pre-authored
    map of lateral movement." Reframe the familiar as the threat. Use it where it is accurate,
    not for effect.
@@ -95,6 +95,18 @@ prismatic are tools they use for it. The claims above still bind what a page say
   quote.
 - The contact is one address, written once in `site/i18n/site.toml` (`[services.contact]`); every
   page and its JSON-LD read it from there. It promises no reply time.
+
+## The home page
+
+The top of the home page speaks for the people, not for the software (owner, 2026-12-30: "delame
+veci, kdyz je pruser, umime, neptame se, nemluvime o tom"). It says that we take the problems
+others will not, that we know what to do, that we do not ask and that we do not talk.
+
+- It names no tool: no scanner, no radio, no scripts. They stand further down the page. A test
+  refuses their names in the title, the lead and the description of the page.
+- "We don't ask" is discretion about how the client got there. The signed mandate and the lawful
+  basis are always asked for, and the same block says so.
+- It names the kinds of trouble that the operations describe, and promises no outcome.
 
 ## A worked rewrite
 

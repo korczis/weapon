@@ -18,9 +18,10 @@ lang_name = { en = "English", cs = "Čeština" }
 other_lang = { en = "Česky", cs = "English" }
 other_lang_hint = { en = "Tato stránka je i v češtině.", cs = "This page is also in English." }
 other_lang_go = { en = "Přepnout do češtiny", cs = "Switch to English" }
-dismiss = { en = "Dismiss", cs = "Zavřít" }
+other_lang_dismiss = { en = "Zavřít", cs = "Dismiss" }
 skip = { en = "Skip to the content", cs = "Přeskočit na obsah" }
 home = { en = "weapon, home page", cs = "weapon, úvodní stránka" }
+start = { en = "Home page", cs = "Úvodní stránka" }
 main_nav = { en = "Main", cs = "Hlavní" }
 theme = { en = "Switch between light and dark", cs = "Přepnout světlý a tmavý režim" }
 menu = { en = "Open the main menu", cs = "Otevřít hlavní nabídku" }
@@ -33,20 +34,37 @@ search_failed = { en = "The search did not load.", cs = "Hledání se nenačetlo
 search_retry = { en = "Try again", cs = "Zkusit znovu" }
 search_help = { en = "Arrow keys move, Enter opens, Escape closes.", cs = "Šipky vybírají, Enter otevře, Escape zavře." }
 close = { en = "Close", cs = "Zavřít okno" }
+close_menu = { en = "Close the menu", cs = "Zavřít nabídku" }
+and = { en = "and", cs = "a" }
+table = { en = "Table, scrolls sideways", cs = "Tabulka, posouvá se do stran" }
 from_commit = { en = "commit", cs = "revize" }
 breadcrumb = { en = "Breadcrumb", cs = "Drobečková navigace" }
-flip = { en = "Flip layout", cs = "Otočit rozložení" }
-maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
-restore = { en = "Back to the page", cs = "Zpět na stránku" }
-loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
-graph_open = { en = "A click, or a second tap, opens the page of a node that has one.", cs = "Kliknutím, na dotykové obrazovce druhým klepnutím, otevřete stránku uzlu, pokud ji má." }
-graph_help = { en = "Hover or tap a node to light its links. Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby. Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
-wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
-zoom_in = { en = "Zoom in", cs = "Přiblížit" }
-zoom_out = { en = "Zoom out", cs = "Oddálit" }
-fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
-graph_text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
+graph.flip = { en = "Flip layout", cs = "Otočit rozložení" }
+graph.maximize = { en = "Fill the screen", cs = "Na celou obrazovku" }
+graph.restore = { en = "Back to the page", cs = "Zpět na stránku" }
+graph.loading = { en = "The drawing loads when you reach it.", cs = "Kresba se načte, až k ní dojdete." }
+graph.light = { en = "Hover or tap a node to light its links.", cs = "Najeďte na uzel nebo na něj klepněte a rozsvítí se jeho vazby." }
+graph.open = { en = "A click, or a second tap, opens the page of a node that has one.", cs = "Kliknutím, na dotykové obrazovce druhým klepnutím, otevřete stránku uzlu, pokud ji má." }
+graph.help = { en = "Zoom with the buttons, a pinch or Ctrl/⌘ and the wheel. Once the graph has the focus, + and − zoom, 0 shows it whole and the arrow keys move it.", cs = "Přibližuje se tlačítky, dvěma prsty nebo kolečkem s Ctrl/⌘. Když je graf vybraný, klávesy + a − mění přiblížení, 0 ukáže celek a šipky grafem posouvají." }
+graph.wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "Přiblížíte kolečkem se stisknutým Ctrl nebo ⌘" }
+graph.zoom_in = { en = "Zoom in", cs = "Přiblížit" }
+graph.zoom_out = { en = "Zoom out", cs = "Oddálit" }
+graph.fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
+graph.missing = { en = "The drawing could not be loaded.", cs = "Kresbu se nepodařilo načíst." }
+graph.instead = { en = "The same graph stands below as text.", cs = "Tentýž graf najdete níže jako text." }
+graph.again = { en = "Try again", cs = "Zkusit znovu" }
+graph.bringing = { en = "Loading the drawing…", cs = "Načítám kresbu…" }
+graph.text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
+connection.address = { en = "Address of the server", cs = "Adresa serveru" }
+connection.token = { en = "Local token of the server", cs = "Místní token serveru" }
+connection.connect = { en = "Connect", cs = "Připojit" }
+connection.disconnect = { en = "Disconnect", cs = "Odpojit" }
+connection.connecting = { en = "Connecting…", cs = "Připojuji…" }
+connection.connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
+connection.offline = { en = "Not connected.", cs = "Nepřipojeno." }
+connection.closed = { en = "The connection is closed. Is the server running, and does it allow this page?", cs = "Spojení je zavřené. Běží server a povoluje tuto stránku?" }
+connection.lost = { en = "The connection is closed; trying again in {n} s.", cs = "Spojení je zavřené; nový pokus za {n} s." }
 built = { en = "Built from commit", cs = "Sestaveno z commitu" }
 data_api = { en = "The OpenAPI document of the HTTP server, with every route and its input.", cs = "Dokument OpenAPI serveru HTTP se všemi cestami a jejich vstupem." }
 data_list = { en = "The capabilities weapon finds in its own repository, as JSON.", cs = "Schopnosti, které weapon najde ve vlastním repozitáři, jako JSON." }
@@ -54,15 +72,14 @@ footer_note = { en = "For authorized targets only: your own systems, or ones you
 footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
 
 [meta]
-title = { en = "weapon — your pentest tools, run as one", cs = "weapon — vaše nástroje pro pentest z jednoho místa" }
-description = { en = "weapon is our framework: it drives masscan, a software radio and your own scripts from one place, scans only inside what the client agreed to, and logs what it ran.", cs = "weapon je náš framework: řídí masscan, softwarové rádio i vaše skripty z jednoho místa, skenuje jen v dohodnutém rozsahu a zapisuje, co spustil." }
+title = { en = "weapon — for the problems others will not take", cs = "weapon — na problémy, které jiní řešit nechtějí" }
+description = { en = "We take the problems others will not: a hijacked account, extortion, an insider moving data. Quietly, legally, under a signed mandate. It stays between us.", cs = "Bereme problémy, které jiní řešit nechtějí: unesený účet, vydírání, únik dat zevnitř. Potichu, legálně, pod podepsaným mandátem. Zůstane to mezi námi." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
-og_alt = { en = "weapon: Your pentest tools, run as one.", cs = "weapon: Všechny pentestové nástroje z jednoho místa." }
+og_alt = { en = "weapon: We take the problems others will not.", cs = "weapon: Bereme problémy, které jiní řešit nechtějí." }
 
 [[nav]]
 href = "#tools"
 label = { en = "The tools", cs = "Nástroje" }
-about = { en = "masscan, waveglass, algoglyph, Majordomus", cs = "masscan, waveglass, algoglyph a Majordomus" }
 [[nav]]
 href = "#registry"
 label = { en = "Your own tools", cs = "Vaše nástroje" }
@@ -77,27 +94,22 @@ label = { en = "Closed commands", cs = "Zavřené příkazy" }
 about = { en = "Try the rule that opens them", cs = "Vyzkoušejte pravidlo, které je otevře" }
 [[nav]]
 href = "use-cases/"
-label = { en = "Use cases", cs = "Případy užití" }
 about = { en = "The job to be done, and the line it will not cross", cs = "Úkol, který se má udělat, a čára, kterou nepřekročí" }
 [[nav]]
 href = "applications/"
-label = { en = "Applications", cs = "Nasazení" }
-about = { en = "The engagements these cases compose into", cs = "Nasazení, do kterých se tyto případy skládají" }
+about = { en = "The engagements these use cases compose into", cs = "Zakázky, do kterých se tyto případy užití skládají" }
 [[nav]]
 href = "topics/"
-label = { en = "Papers and labs", cs = "Výklad a laboratoře" }
 about = { en = "How each part works and where it ends", cs = "Jak jednotlivé části fungují a kde mají meze" }
 [[nav]]
 href = "rules/"
-label = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }
 about = { en = "Each rule of the project with its gates and tests", cs = "Ke každému pravidlu projektu jeho kontroly a testy" }
 [[nav]]
 href = "tests/"
-label = { en = "What was tested", cs = "Co je otestováno" }
 about = { en = "Every test, and the sentences that rest on it", cs = "Všechny testy a tvrzení, která na nich stojí" }
 [[nav]]
 href = "#faq"
-label = { en = "Rules of engagement", cs = "Pravidla nasazení" }
+label = { en = "Rules of engagement", cs = "Pravidla zakázky" }
 about = { en = "What you may test, and what it changes", cs = "Co smíte testovat a co nástroj mění" }
 [[nav]]
 href = "#start"
@@ -110,12 +122,12 @@ about = { en = "Three commands to the first list", cs = "K prvnímu výpisu sta�
 id = "services"
 
 [hero]
-badge = { en = "Private digital operations · authorized, under mandate", cs = "Soukromé digitální operace · autorizovaně, pod mandátem" }
-title = { en = "Your scanner, your radio and your scripts, run as one.", cs = "Skener, rádio a vaše skripty z jednoho místa." }
-lead = { en = "weapon is our framework. We deploy it in the field: it drives masscan, the waveglass radio and your own scripts from the command line, an API or an AI agent, starts a scan only inside what the client agreed to, and writes down what it ran. We work under a signed mandate, and what we learn stays between us.", cs = "weapon je náš framework. Nasazujeme ho v terénu: řídí masscan, rádio waveglass i vaše vlastní skripty z příkazové řádky, přes API i z AI agenta, sken spustí jen v rozsahu, na kterém se klient dohodl, a zapisuje, co spustil. Pracujeme pod podepsaným mandátem a co zjistíme, zůstane mezi námi." }
+badge = { en = "Private digital operations · legal, under mandate", cs = "Soukromé digitální operace · legálně, pod mandátem" }
+title = { en = "When it all goes wrong, we know what to do. We don’t ask. We don’t talk.", cs = "Když je průser, víme co s tím. Neptáme se. Nemluvíme o tom." }
+lead = { en = "We take the problems others will not: a hijacked account, extortion, an insider moving data, the mess nobody wants to touch. We don’t ask how you got into it, and we don’t judge. We need a signed mandate. We work quietly, and what we learn stays between us.", cs = "Bereme problémy, které jiní řešit nechtějí: unesený účet, vydírání, člověka zevnitř, který vynáší data, věc, na kterou nikdo nechce sáhnout. Neptáme se, jak jste se do toho dostali, a nesoudíme. Potřebujeme podepsaný mandát. Pracujeme potichu a co zjistíme, zůstane mezi námi." }
 primary = { en = "What we take on", cs = "Co bereme" }
 secondary = { en = "Inside the framework", cs = "Uvnitř frameworku" }
-note = { en = "Authorized systems only — your own, or ones you are contracted to test. The scanner starts only inside a scope agreed in writing, with hard limits and a record. No scope, no scan.", cs = "Jen autorizované systémy — vaše vlastní, nebo ty, které máte smluvně testovat. Skener se spustí jen v písemně dohodnutém rozsahu, s tvrdými mezemi a záznamem. Bez rozsahu žádný sken." }
+note = { en = "Everything we do is legal. We test only systems that are yours or that you may have tested, and we scan only what was agreed in writing.", cs = "Všechno, co děláme, je legální. Testujeme jen systémy, které jsou vaše nebo které smíte nechat testovat, a skenujeme jen to, co je písemně dohodnuté." }
 
 # The recorded runs (site/runs.json). Each case names one by its id.
 [run]
@@ -161,47 +173,61 @@ says = { en = "The agreement allows it, but the operator of masscan does not. Bo
 
 [tools]
 eyebrow = { en = "The tools", cs = "Nástroje" }
-title = { en = "Six projects, one operation", cs = "Šest projektů, jedna operace" }
-lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic: the signal of the radio, and which scanned hosts belong together. prismatic resolves entities across the public record, and Majordomus sets the rules under which all six are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá: signál z rádia i to, kteří skenovaní hostitelé patří k sobě. prismatic slučuje entity napříč veřejným záznamem a Majordomus určuje pravidla, podle kterých všech šest projektů vzniká." }
+title = { en = "Six projects, one toolbox", cs = "Šest projektů, jedna výbava" }
+lead = { en = "masscan and waveglass do the work in the field and weapon drives them. algoglyph does the arithmetic: the signal of the radio, and which scanned hosts belong together. prismatic resolves entities across the public record and is not connected yet, and Majordomus sets the rules under which all six are built.", cs = "V terénu pracují masscan a waveglass a weapon je řídí. algoglyph počítá: signál z rádia i to, kteří skenovaní hostitelé patří k sobě. prismatic slučuje entity napříč veřejným záznamem a zatím připojený není. Majordomus určuje pravidla, podle kterých všech šest projektů vzniká." }
 graph = { en = "How they fit together", cs = "Jak do sebe zapadají" }
 site = { en = "Project page", cs = "Stránka projektu" }
 paper = { en = "How it works", cs = "Jak to funguje" }
+# The projects, once: this list is the text of the section, the menu's line and, with `kind` and what
+# each does to another, a part of the drawing. `later` is a connection that is not there yet.
 [[tools.items]]
 href = "https://korczis.github.io/masscan/"
 topic = "scoped-recon"
+kind = "offense"
 name = { same = "masscan" }
 title = { en = "Finds open ports", cs = "Najde otevřené porty" }
 text = { en = "The port scanner with a typed server in front. It plans a scan, runs it as a job and reports each finding as an event. weapon starts it inside the engagement and compares the job with the plan.", cs = "Skener portů, před kterým stojí typovaný server. Sken naplánuje, spustí jako úlohu a každý nález ohlásí jako událost. weapon ho spouští v rozsahu zakázky a úlohu porovná s plánem." }
 [[tools.items]]
 href = "https://korczis.github.io/waveglass/"
 topic = "mcp-federation"
+kind = "surface"
+to = ["algoglyph"]
 name = { same = "waveglass" }
 title = { en = "Hears what transmits nearby", cs = "Zachytí, co v okolí vysílá" }
 text = { en = "A software radio with a server. It tells which signals it has heard, where in the spectrum and since when. weapon asks the server, and runs its survey library inside itself.", cs = "Softwarové rádio se serverem. Řekne, jaké signály zachytilo, kde ve spektru a od kdy. weapon se ptá serveru a jeho knihovnu pro průzkum spektra spouští přímo v sobě." }
 [[tools.items]]
 href = "https://korczis.github.io/algoglyph/"
 topic = "mcp-federation"
+kind = "surface"
 name = { same = "algoglyph" }
 title = { en = "Computes signals and groups", cs = "Počítá signály a skupiny" }
 text = { en = "The signal processing that waveglass uses to turn samples into spectrum, sound and data. For weapon it finds which hosts of a scan answered alike. It also draws each algorithm, so that you can see what the numbers mean.", cs = "Zpracování signálu, kterým waveglass mění vzorky na spektrum, zvuk a data. Pro weapon zjistí, kteří hostitelé ze skenu odpověděli stejně. Každý algoritmus také kreslí, takže je vidět, co čísla znamenají." }
 [[tools.items]]
 href = "https://github.com/korczis/prismatic-platform"
 topic = "read-only-discovery"
+kind = "peer"
 name = { same = "prismatic" }
 title = { en = "Resolves who is who", cs = "Určí, kdo je kdo" }
 text = { en = "The due-diligence engine: it reads corporate registries and keeps its own graph of people and companies, so a name fragment resolves to a company, its officers and their network. It is a sibling project, reachable the way weapon reaches any federated MCP engine, though no connection to it is configured yet.", cs = "Due-diligence engine: čte obchodní rejstříky a vede vlastní graf osob a firem, takže se útržek jména vyřeší na firmu, její statutáry a jejich síť. Je to sesterský projekt, dosažitelný tak, jak weapon dosáhne na jakýkoli federovaný MCP engine, zatím ale žádné spojení s ním není nastavené." }
 [[tools.items]]
 href = "https://majordomus.dev"
 topic = "proofs-and-measurements"
+kind = "peer"
+optional = ["weapon"]
 name = { same = "Majordomus" }
 title = { en = "Holds the work to its rules", cs = "Hlídá pravidla vývoje" }
 text = { en = "The rules, tasks and checks under which all of these projects are built. A change is finished once its tests ran and it is in use. weapon can also ask its server, as it asks any other.", cs = "Pravidla, úkoly a kontroly, podle kterých všechny tyto projekty vznikají. Změna je hotová, až když proběhly její testy a je nasazená. Serveru Majordomu se weapon umí ptát jako kteréhokoli jiného." }
 [[tools.items]]
 href = "https://github.com/korczis/weapon"
 topic = "capability-contract"
+kind = "core"
+scans = ["masscan"]
+to = ["waveglass", "algoglyph", "own", "log"]
+later = ["prismatic"]
 name = { same = "weapon" }
 title = { en = "Drives them and keeps the record", cs = "Řídí je a vede záznam" }
 text = { en = "It holds the engagement, judges each scan you ask it for, calls the tools, and logs what it runs and what it refuses. Your own scripts and recipes take part too.", cs = "Drží rozsah zakázky, posuzuje každý sken, o který ho požádáte, volá nástroje a zapisuje, co spustil a co odmítl. Zapojí se i vaše vlastní skripty a recepty." }
+# What else stands in the drawing.
 [[tools.nodes]]
 id = "caller"
 kind = "kind"
@@ -215,30 +241,6 @@ topic = "scoped-recon"
 label = { en = "the engagement", cs = "rozsah zakázky" }
 limits = ["weapon"]
 [[tools.nodes]]
-id = "majordomus"
-kind = "peer"
-href = "https://majordomus.dev"
-label = { same = "Majordomus" }
-optional = ["weapon"]
-[[tools.nodes]]
-id = "weapon"
-kind = "core"
-href = ""
-label = { same = "weapon" }
-scans = ["masscan"]
-to = ["waveglass", "algoglyph", "own", "log"]
-[[tools.nodes]]
-id = "masscan"
-kind = "offense"
-href = "https://korczis.github.io/masscan/"
-label = { same = "masscan" }
-[[tools.nodes]]
-id = "waveglass"
-kind = "surface"
-href = "https://korczis.github.io/waveglass/"
-label = { same = "waveglass" }
-to = ["algoglyph"]
-[[tools.nodes]]
 id = "own"
 kind = "surface"
 topic = "read-only-discovery"
@@ -248,11 +250,6 @@ id = "log"
 kind = "defense"
 topic = "audit-log"
 label = { en = "audit log", cs = "auditní log" }
-[[tools.nodes]]
-id = "algoglyph"
-kind = "surface"
-href = "https://korczis.github.io/algoglyph/"
-label = { same = "algoglyph" }
 
 [registry]
 eyebrow = { en = "Your own tools", cs = "Vaše nástroje" }
@@ -290,7 +287,6 @@ refused = { en = "Select and copy", cs = "Označte a zkopírujte" }
 wrap = { en = "Wrap lines", cs = "Zalomit řádky" }
 open = { en = "Open in the editor", cs = "Otevřít v editoru" }
 open_note = { en = "Runs only with weapon on your own computer.", cs = "Spustí se jen s programem weapon na vašem počítači." }
-no_script = { en = "The editor needs JavaScript. You can read every example below without it.", cs = "Editor potřebuje JavaScript. Všechny příklady si níže přečtete i bez něj." }
 [code.langs]
 sh = { same = "Shell" }
 rhai = { same = "Rhai" }
@@ -302,7 +298,7 @@ bibtex = { same = "BibTeX" }
 [surfaces]
 eyebrow = { en = "Ways to call it", cs = "Jak ho volat" }
 title = { en = "From a terminal, a program or an agent", cs = "Z terminálu, z programu i z AI agenta" }
-lead = { en = "Your scripts and recipes have the same names everywhere and share one log. A scan passes the same check of its scope whichever way it is asked for.", cs = "Vaše skripty a recepty mají všude stejná jména a společný log. Rozsah skenu se kontroluje stejně, ať o něj požádáte kudykoli." }
+lead = { en = "Your scripts and recipes have the same names everywhere and share one log. A scan asked for in any of these ways passes the same check of its scope; [a script that starts a scanner itself](topic:scoped-recon#beside) passes none.", cs = "Vaše skripty a recepty mají všude stejná jména a společný log. Rozsah skenu, o který požádáte kteroukoli z těchto cest, se kontroluje stejně. [Skript, který spouští skener sám](topic:scoped-recon#beside), kontrolou neprochází." }
 [[surfaces.tabs]]
 id = "cli"
 topic = "command-line"
@@ -314,14 +310,14 @@ code = "weapon --root . list\nweapon --root . invoke local-root-just-test\n\n# w
 id = "mcp"
 topic = "mcp-server"
 label = { en = "AI agent, over MCP", cs = "AI agent přes MCP" }
-text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. It can start a scan only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken spustí jen v rozsahu, který jste zapsali." }
+text = { en = "JSON-RPC 2.0 over standard input and output. The agent lists the tools and calls them. A scan it asks for starts only inside the scope you wrote down.", cs = "JSON-RPC 2.0 přes standardní vstup a výstup. Agent nástroje vypíše a volá. Sken, o který požádá, se spustí jen v rozsahu, který jste zapsali." }
 lang = "sh"
 code = "weapon mcp\n\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\n \"params\":{\"name\":\"weapon_call\",\"arguments\":\n  {\"remote\":\"waveglass\",\"tool\":\"emissions\",\"args\":{\"seconds\":5}}}}"
 [[surfaces.tabs]]
 id = "http"
 topic = "http-openapi"
 label = { en = "Program, over HTTP", cs = "Program přes HTTP" }
-text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses calls from foreign web pages. Anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a volání z cizích webových stránek odmítá. Kromě čtení všechno vyžaduje token, který si server při startu vytvoří." }
+text = { en = "An OpenAPI 3 document and Swagger UI at `/swagger`. It listens on loopback and refuses a call that names a foreign web page as its origin. A read without `Origin` is answered; anything but a read needs the token the server makes at its start.", cs = "Dokument OpenAPI 3 a Swagger UI na `/swagger`. Poslouchá na loopbacku a odmítá volání, které jako svůj původ uvádí cizí webovou stránku. Čtení bez hlavičky `Origin` projde, všechno ostatní vyžaduje token, který si server při startu vytvoří." }
 lang = "sh"
 code = "weapon serve\n\ncurl http://127.0.0.1:8787/capabilities\ncurl -H \"authorization: Bearer $(cat .weapon/local-token)\" \\\n  -H 'content-type: application/json' http://127.0.0.1:8787/tools \\\n  -d '{\"remote\":\"masscan\"}'\nopen http://127.0.0.1:8787/swagger"
 [[surfaces.tabs]]
@@ -408,7 +404,7 @@ title = { en = "Set up a scan inside an engagement", cs = "Připravit sken v roz
 
 [gate]
 eyebrow = { en = "Try it", cs = "Vyzkoušejte" }
-title = { en = "Closed until opened twice", cs = "Příkazy pustí až dvě pojistky" }
+title = { en = "Closed until opened twice", cs = "Příkaz projde až přes obě pojistky" }
 lead = { en = "Arbitrary commands need a switch and a token. Change the inputs and follow the decision step by step. The model runs in your browser and sends nothing.", cs = "Libovolné příkazy potřebují přepínač a token. Měňte vstupy a sledujte rozhodnutí krok za krokem. Model běží ve vašem prohlížeči a nic neodesílá." }
 holds = { en = "holds", cs = "platí" }
 fails = { en = "fails", cs = "neplatí" }
@@ -445,10 +441,44 @@ chart = { en = "Capabilities by kind", cs = "Schopnosti podle druhu" }
 [api]
 one = { same = "API" }
 title = { en = "The HTTP API", cs = "HTTP API" }
-description = { en = "Every operation of weapon's HTTP server, derived from the OpenAPI document it publishes about itself. Each row is a concrete endpoint you can link to by its anchor.", cs = "Každá operace HTTP serveru weapon, odvozená z dokumentu OpenAPI, který o sobě zveřejňuje. Každý řádek je konkrétní endpoint, na který lze odkázat jeho kotvou." }
+description = { en = "Every operation of weapon's HTTP server, with its input and a call that works as it stands. The list comes from the OpenAPI document the server publishes.", cs = "Každá operace HTTP serveru weapon, její vstup a volání, které funguje tak, jak je napsané. Seznam vychází z dokumentu OpenAPI, který server zveřejňuje." }
+how_title = { en = "How to call it", cs = "Jak API volat" }
+every = { en = "Every operation", cs = "Všechny operace" }
+how = { en = "Input and example", cs = "Vstup a příklad" }
+needs = { en = "needs the token", cs = "vyžaduje token" }
+no_input = { en = "It takes no input.", cs = "Nemá žádný vstup." }
+required = { en = "required", cs = "povinné" }
+agent = { en = "An agent asks the same over MCP with the tool", cs = "Agent se přes MCP zeptá na totéž nástrojem" }
+page = { en = "This is a page for a person: open it in the browser on the computer where weapon runs.", cs = "Toto je stránka pro člověka: otevřete ji v prohlížeči na počítači, kde weapon běží." }
+socket = { en = "This is a WebSocket, not a request: a program connects and sends one JSON object per frame. [The console](topic:scan-console) uses it to follow a scan.", cs = "Toto je WebSocket, ne jeden požadavek: program se připojí a posílá v každém rámci jeden objekt JSON. [Konzole](topic:scan-console) přes něj sleduje sken." }
 raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument OpenAPI (openapi.json)" }
+[api.places]
+body = { en = "in the JSON body", cs = "v těle JSON" }
+path = { en = "in the path", cs = "v cestě" }
+query = { en = "in the query", cs = "v dotazu" }
+header = { en = "in a header", cs = "v hlavičce" }
+[[api.steps]]
+text = { en = "Start the server with `weapon serve`. It listens on your own computer only, and at each start it makes a token and writes it to `.weapon/local-token`.", cs = "Spusťte server příkazem `weapon serve`. Naslouchá jen na vašem počítači a při každém startu vytvoří token, který zapíše do `.weapon/local-token`." }
+[[api.steps]]
+text = { en = "A `GET` needs no token. Everything else sends it in the header `authorization: Bearer …`; without it the answer is 401. [Why the server asks](topic:http-openapi#browser).", cs = "`GET` token nepotřebuje. Všechno ostatní ho posílá v hlavičce `authorization: Bearer …`; bez něj přijde odpověď 401. [Proč se server ptá](topic:http-openapi#browser)." }
+[[api.steps]]
+text = { en = "The input is one JSON object. A field the operation does not know is refused, and `error` says which.", cs = "Vstupem je jeden objekt JSON. Pole, které operace nezná, odmítne a v `error` ho pojmenuje." }
+[[api.steps]]
+text = { en = "The examples below run as they stand from the folder where the server runs. The names in them, such as `masscan` or `j-1`, are yours to replace.", cs = "Příklady níže fungují tak, jak jsou, ze složky, kde server běží. Jména v nich, třeba `masscan` nebo `j-1`, nahraďte svými." }
+# The inputs of the paths that are no operation of the table; the operations have theirs in
+# labs.console.fields.
+[api.fields]
+id = { en = "The id of the capability, as `weapon list` prints it", cs = "Id schopnosti, jak ho vypíše `weapon list`" }
+script = { en = "The text of the Rhai script", cs = "Text skriptu v jazyce Rhai" }
+command = { en = "The command for the shell", cs = "Příkaz pro shell" }
+query = { en = "A part of the id, the name or the description", cs = "Část id, jména nebo popisu" }
+kind = { en = "One kind of capability", cs = "Jeden druh schopnosti" }
+tag = { en = "One tag", cs = "Jeden štítek" }
+lang = { en = "The language of the page", cs = "Jazyk stránky" }
+X-Weapon-Token = { en = "The exec token, which the operator chose", cs = "Token pro exec, který zvolil správce" }
+invoke_args = { en = "Its arguments, one text each", cs = "Její argumenty, každý jako jeden text" }
 # The paths that are no operation of the table; those have their words in labs.console.asks. The
-# English is the summary in crates/weapon/src/openapi.rs.
+# English is the summary in crates/weapon/src/routes.rs.
 # `of` marks the English a Czech text was made from. The build refuses the text when that English
 # has changed, shows both and names the new mark; read them before you write it.
 [api.asks]
@@ -457,7 +487,7 @@ raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument O
 "/discover" = { cs = "Znovu prohledá schopnosti a vrátí jejich nový počet (režim introspect)", of = "e77d0f28" }
 "/capabilities" = { cs = "Seznam schopností (režim introspect)", of = "71542b87" }
 "/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)", of = "488197df" }
-"/invoke" = { cs = "Spustí schopnost (režim orchestrate)", of = "09d4c439" }
+"/invoke" = { cs = "Spustí schopnost (režim orchestrate); recept bere jen prostá slova, jiná potřebují režim exec a hlavičku x-weapon-token", of = "761a5e8b" }
 "/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token", of = "f823eac7" }
 "/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho", of = "84ef2430" }
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai", of = "6427a0e2" }
@@ -502,9 +532,10 @@ offense = { en = "scans, inside the engagement", cs = "skenuje v rozsahu zakázk
 defense = { en = "sets the limits", cs = "určuje meze" }
 surface = { en = "sets the rules of the work", cs = "určuje pravidla práce" }
 default = { en = "calls", cs = "volá" }
+peer = { en = "not connected yet", cs = "zatím nepropojeno" }
 
 [faq]
-eyebrow = { en = "Rules of engagement", cs = "Pravidla nasazení" }
+eyebrow = { en = "Rules of engagement", cs = "Pravidla zakázky" }
 title = { en = "Before you point it at anything", cs = "Než ho na cokoli namíříte" }
 [[faq.items]]
 q = { en = "What may I test with it?", cs = "Co s ním smím testovat?" }
@@ -571,7 +602,7 @@ lab_note = { en = "The model runs in your browser and sends nothing. Its answers
 title = { en = "What was tested", cs = "Co je otestováno" }
 one = { en = "Tests", cs = "Testy" }
 description = { en = "Every test, theorem and experiment behind this site: what it proves, where it stands in the source, how it ended and which sentences rest on it.", cs = "Všechny testy, důkazy a experimenty, o které se tento web opírá: co dokládají, kde jsou ve zdrojovém kódu, jak dopadly a která tvrzení na nich stojí." }
-known = { en = "These passed before this version of the site was published. They ran on the code, not on this website, and they say nothing about your network. The site itself was published only after its own browser tests passed.", cs = "Vše prošlo dřív, než tato verze webu vyšla. Testoval se kód, ne tento web, a o vaší síti výsledky nic neříkají. Samotný web vyšel, až když prošly jeho vlastní testy v prohlížeči." }
+known = { en = "All of these passed before this version of the site was published. They ran on the code and on this build of the site, and they say nothing about your network.", cs = "Vše prošlo dřív, než tato verze webu vyšla. Testoval se kód a toto sestavení webu, o vaší síti výsledky nic neříkají." }
 unknown = { en = "No results in this build: it was made without the logs of the tests. The published site always has them.", cs = "Toto sestavení nemá výsledky, protože vzniklo bez logů z testů. Zveřejněný web je má vždy." }
 english = { en = "What a test proves is the comment in its source, or its name read as a sentence.", cs = "Co test dokazuje, říká anglicky komentář v jeho zdrojovém kódu, nebo jeho název přečtený jako věta." }
 all = { en = "All tests", cs = "Všechny testy" }
@@ -615,6 +646,7 @@ neighbour = { label = { en = "with the real neighbour, nothing sent outside", cs
 stand_in = { label = { en = "with a stand-in", cs = "s náhradou" }, about = { en = "The test answered in place of the program weapon works with.", cs = "Za program, se kterým weapon pracuje, odpovídal test." } }
 model = { label = { en = "proven for a model", cs = "dokázáno pro model" }, about = { en = "Lean proved it of a model of the code, not of the code.", cs = "Lean to dokázal o modelu kódu, ne o kódu samotném." } }
 measured = { label = { en = "measured", cs = "změřeno" }, about = { en = "An experiment ran again and gave the published result.", cs = "Experiment proběhl znovu a dal zveřejněný výsledek." } }
+published = { label = { en = "passed before publication", cs = "prošlo před zveřejněním" }, about = { en = "It ran in the same run that built this page. The page is published only if it passes.", cs = "Běželo při stejném běhu, který sestavil tuto stránku. Ta se zveřejní, jen když test projde." } }
 left_out = { label = { en = "not run", cs = "nespuštěno" }, about = { en = "It was left out, for the reason beside it.", cs = "Test se vynechal z uvedeného důvodu." } }
 unknown = { label = { en = "no results in this build", cs = "bez výsledků v tomto sestavení" }, about = { en = "This build was made without the logs of the tests.", cs = "Sestavení vzniklo bez logů z testů." } }
 [tests.suites]
@@ -623,9 +655,11 @@ weapon = { label = { en = "Program and servers", cs = "Program a servery" }, abo
 weapon-arsenal = { label = { en = "Arsenal: the gate", cs = "Arzenál: brána" }, about = { en = "Which programs on your own machine may run, on what target and within which limits.", cs = "Které programy na vašem stroji smějí běžet, na jaký cíl a v jakých mezích." } }
 weapon-flow = { label = { en = "Runs and flows", cs = "Běhy a flows" }, about = { en = "Starting such a program, passing on what it says and ending it in time, and handing what one scanner found to the next.", cs = "Spuštění takového programu, předávání toho, co vypisuje, včasné ukončení a předání nálezů jednoho skeneru dalšímu." } }
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
-proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek a skóre, které spojuje pozorování z rádia a ze sítě." } }
+proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
+browser = { label = { en = "In a browser", cs = "V prohlížeči" }, about = { en = "What a reader does on this site and in the console of weapon, in Czech and in English, in a real browser.", cs = "Co čtenář dělá na tomto webu a v konzoli weaponu, česky i anglicky, ve skutečném prohlížeči." } }
+scripts = { label = { en = "Release checks and the demo", cs = "Kontroly před vydáním a ukázka" }, about = { en = "The scripts that judge a change and publish this site, each put to what it has to refuse, and the demo on its synthetic lab.", cs = "Skripty, které posuzují změny a zveřejňují tento web, a každý musí odmítnout, co odmítnout má. K tomu ukázka v syntetické laboratoři." } }
 
 [rules]
 title = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }
@@ -637,16 +671,16 @@ tests = { en = "Tests and programs", cs = "Testy a programy" }
 source = { en = "The whole rule", cs = "Celé znění pravidla" }
 
 [usecases]
-title = { en = "Operations", cs = "Operace" }
+title = { en = "Use cases", cs = "Případy užití" }
 description = { en = "Three shades of one craft: white is work you hired us for, grey is the day it is already your problem, dark is the adversary we take apart so a defender can win.", cs = "Tři odstíny jednoho řemesla: bílá je práce na zakázku, šedá je den, kdy je to už váš problém, temná je protivník, kterého rozebereme, aby obránce vyhrál." }
 one = { en = "Use case", cs = "Případ užití" }
 eyebrow = { en = "What we take on", cs = "Co bereme" }
-lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victims side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
+lead = { en = "The work is serious and the room is small. White, grey, dark: authorized operations, work at the victim’s side, and the adversary we model so a defender can win. Each case is written the hard way — the failure named, the control proven, the limit stated.", cs = "Jde o vážnou práci a prostoru je málo. Bílá, šedá, temná: pověřené operace, práce na straně oběti a protivník, kterého modelujeme, aby obránce vyhrál. Každý případ je napsaný natvrdo — pojmenovaná slabina, doložená kontrola, přiznaná mez." }
 status_label = { en = "State", cs = "Stav" }
 audience_label = { en = "For", cs = "Pro" }
-in_applications = { en = "Applied in", cs = "Nasazeno v" }
-prev = { en = "Previous case", cs = "Předchozí případ" }
-next = { en = "Next case", cs = "Další případ" }
+in_applications = { en = "Applied in", cs = "Použito v" }
+prev = { en = "Previous use case", cs = "Předchozí případ užití" }
+next = { en = "Next use case", cs = "Další případ užití" }
 bands_title = { en = "White, grey, dark", cs = "Bílá, šedá, temná" }
 bands_lead = { en = "The craft is one; the mandate is everything. We read, we model, we never exploit what we were not hired to. Where the line sits is written down, not hidden.", cs = "Řemeslo je jedno; mandát je všechno. Čteme, modelujeme, nikdy nezneužijeme to, na co jsme najatí nebyli. Kde ta čára leží, je napsáno, ne zamlčeno." }
 [[usecases.bands]]
@@ -655,10 +689,10 @@ label = { en = "White — authorized operations", cs = "Bílá — pověřené o
 text = { en = "Work you hired us for, on scope you can prove, recorded as dated evidence: continuous purple-team of your own pipeline, an exposure audit before a deal, ransomware rehearsed against a synthetic twin.", cs = "Práce, na kterou jste si nás najali, na rozsahu, jejž umíte doložit, zaznamenaná jako datovaný důkaz: nepřetržitý purple-team vaší vlastní pipeline, audit expozice před transakcí, ransomware zkoušený proti syntetickému dvojčeti." }
 [[usecases.bands]]
 code = "grey"
-label = { en = "Grey — at the victims side", cs = "Šedá — na straně oběti" }
+label = { en = "Grey — at the victim’s side", cs = "Šedá — na straně oběti" }
 text = { en = "The day it is already your problem — a hijacked account, an extortion thread, an insider moving data. We work from your side, under mandate, to attribute it and shut it down. Quietly, and we never talk about it.", cs = "Den, kdy už je to váš problém — unesený účet, vlákno vydírání, insider přesouvající data. Pracujeme z vaší strany, pod mandátem, abychom to atribuovali a zastavili. Potichu, a nikdy o tom nemluvíme." }
 [[usecases.bands]]
-code = "black"
+code = "dark"
 label = { en = "Dark — the adversary we model", cs = "Temná — protivník, kterého modelujeme" }
 text = { en = "Identity-theft factories, ransomware affiliates, coercion-as-a-service — taken apart to the component, with the one link that is cheapest to break marked. We model these; we never run them.", cs = "Továrny na krádež identity, ransomwaroví afiliáti, vydírání jako služba — rozebrané až na součástku, s vyznačeným článkem, který je nejlevnější zlomit. Tyto modelujeme; nikdy je nespouštíme." }
 
@@ -699,18 +733,18 @@ title = { en = "Open to those at risk", cs = "I pro ty, kdo jsou v ohrožení" }
 text = { en = "People who face discrimination or repression can have their own footprint reviewed, to see what it gives away before someone else does.", cs = "Lidé, kterým hrozí diskriminace nebo represe, si u nás mohou nechat prověřit vlastní stopu, aby věděli, co prozrazuje, dřív než někdo jiný." }
 
 [applications]
-title = { en = "Applications", cs = "Nasazení" }
-description = { en = "The engagements the use cases compose into, such as a pentest, a detection lab or a due diligence. Each says where weapon fits, and where it does not.", cs = "Nasazení, do kterých se případy skládají, například pentest, detekční laboratoř nebo due diligence. Každé řekne, kam weapon patří a kam ne." }
-one = { en = "Application", cs = "Nasazení" }
-eyebrow = { en = "Applications", cs = "Nasazení" }
-lead = { en = "Where the cases meet a real engagement — and where another tool is the right one.", cs = "Kde se případy potkají se skutečným nasazením — a kde je správným nástrojem něco jiného." }
+title = { en = "Applications", cs = "Použití" }
+description = { en = "The engagements the use cases compose into, such as a pentest, a detection lab or a due diligence. Each says where weapon fits, and where it does not.", cs = "Zakázky, do kterých se případy užití skládají, například pentest, detekční laboratoř nebo due diligence. U každé stojí, kam weapon patří a kam ne." }
+one = { en = "Application", cs = "Použití" }
+eyebrow = { en = "Applications", cs = "Použití" }
+lead = { en = "Where the use cases meet a real engagement — and where another tool is the right one.", cs = "Kde se případy užití potkají se skutečnou zakázkou — a kde je správným nástrojem něco jiného." }
 context = { en = "The context", cs = "Kontext" }
 fits = { en = "Where weapon fits", cs = "Kam weapon patří" }
 does_not_fit = { en = "Where it does not fit", cs = "Kam nepatří" }
 status_label = { en = "State", cs = "Stav" }
-covers = { en = "Use cases it composes", cs = "Případy, které skládá" }
-prev = { en = "Previous application", cs = "Předchozí nasazení" }
-next = { en = "Next application", cs = "Další nasazení" }
+covers = { en = "Use cases it composes", cs = "Případy užití, které skládá" }
+prev = { en = "Previous application", cs = "Předchozí použití" }
+next = { en = "Next application", cs = "Další použití" }
 
 # Technical names kept identical in both languages where they appear as link labels in the
 # use cases and applications; declared `same` so the bilingual gate reads them as names, not as
@@ -733,7 +767,6 @@ purple_flip = { same = "purple flip" }
 spec = { same = "spec" }
 
 [paper]
-kind = { en = "Working paper", cs = "Odborný text" }
 revision = { en = "Revision", cs = "Revize" }
 length = { en = "Length", cs = "Délka" }
 keywords = { en = "Keywords", cs = "Klíčová slova" }
@@ -743,7 +776,7 @@ evidence = { en = "Basis of evidence", cs = "Na čem text stojí" }
 introduction = { en = "Introduction", cs = "Úvod" }
 limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
 conclusion = { en = "Conclusion", cs = "Závěr" }
-cite = { en = "Cite this paper", cs = "Citovat tento text" }
+cite = { en = "Cite this use case", cs = "Citovat tento případ užití" }
 print = { en = "Print or save as PDF", cs = "Vytisknout nebo uložit jako PDF" }
 
 [figure_edges]
@@ -752,6 +785,36 @@ offense = { en = "adversary action", cs = "krok protivníka" }
 defense = { en = "control or refusal", cs = "kontrola nebo odmítnutí" }
 surface = { en = "evidence or feedback", cs = "důkaz nebo zpětná vazba" }
 peer = { en = "exchange with another party", cs = "výměna s další stranou" }
+
+# What a category or a state means, shown under the lists that carry them. A mark that stands in a list
+# and has no text here stops the build; the shades have theirs in usecases.bands.
+[meaning]
+title = { en = "What the marks mean", cs = "Co značky znamenají" }
+recon = { en = "Finding what there is: hosts, open ports, services.", cs = "Zjistit, co v síti je: stroje, otevřené porty, služby." }
+detection = { en = "Turning what a scan leaves behind into rules that notice it.", cs = "Udělat ze stop, které sken zanechá, pravidla, která ho poznají." }
+triage = { en = "Sorting findings: which are real, which matter first.", cs = "Roztřídit nálezy: které jsou skutečné a které mají přednost." }
+assurance = { en = "Showing that a rule or a limit holds, with evidence somebody else can check.", cs = "Doložit, že pravidlo nebo mez platí, důkazem, který ověří i někdo jiný." }
+shipped = { en = "Everything the text needs is in weapon today.", cs = "Všechno, co text potřebuje, už ve weaponu je." }
+partial = { en = "Some of it is in weapon; the text says which part you do by other means.", cs = "Část ve weaponu je; text říká, co je třeba udělat jinak." }
+research = { en = "A model or a proposal, not a finished function.", cs = "Model nebo návrh, ne hotová funkce." }
+
+# What a reader without JavaScript is told in the place of each lab, by the lab.
+[no_script]
+gate = { en = "The switch and the two fields need JavaScript, so nothing can be tried here. The rule they show is short: a command runs only when `exec` is on, a token is set and the caller sent the same one.", cs = "Přepínač a obě pole potřebují JavaScript, takže tu nic nevyzkoušíte. Pravidlo, které ukazují, je krátké: příkaz se spustí, jen když je `exec` zapnutý, token nastavený a volající poslal tentýž." }
+editor = { en = "The editor needs JavaScript. You can read every example below without it.", cs = "Editor potřebuje JavaScript. Všechny příklady si níže přečtete i bez něj." }
+recorded = { en = "The recorded scan is played by a script, so the console is missing here. What it shows, from the plan to the last event, is told in the sections below.", cs = "Zaznamenaný sken přehrává skript, takže tu konzole chybí. Co ukazuje, od plánu po poslední událost, popisují oddíly níže." }
+recipes = { en = "The justfile is read by a script in your browser, so no list appears here. `weapon --root . list` prints the same list from your own folder.", cs = "Soubor justfile čte skript ve vašem prohlížeči, takže tu žádný seznam není. Stejný seznam vypíše z vaší složky příkaz `weapon --root . list`." }
+calls = { en = "The calls are put together by a script. The page of each capability shows the same call ready to copy.", cs = "Volání skládá skript. Stejné volání, připravené ke zkopírování, najdete na stránce každé schopnosti." }
+permission = { en = "The verdict is worked out by a script, so the choices are missing here. The rule it follows stands in the sections below.", cs = "Verdikt počítá skript, takže tu volby chybí. Pravidlo, kterým se řídí, popisují oddíly níže." }
+rpc = { en = "The answers come from a script in the page, so there is nothing to write to here. `weapon mcp` answers the same lines in your terminal.", cs = "Odpovědi dává skript na stránce, takže tu není kam psát. Na stejné řádky odpoví ve vašem terminálu `weapon mcp`." }
+scope = { en = "The gate is computed by a script, so the scope cannot be changed here. The formula it follows and each reason to refuse stand below.", cs = "Bránu počítá skript, takže tu rozsah nezměníte. Vzorec, kterým se řídí, i každý důvod k odmítnutí jsou níže." }
+reactions = { en = "The events are judged by a script, so no verdicts appear here. How a handler is chosen and held back is told below.", cs = "Události posuzuje skript, takže se tu verdikty neukážou. Jak se obsluha vybere a kdy se zdrží, popisují oddíly níže." }
+flow = { en = "The steps are played by a script, so no machine is handed on here. What passes from one scanner to the next, and what stops it, is told in the sections below.", cs = "Kroky přehrává skript, takže se tu žádný stroj nepředá. Co přechází od jednoho skeneru k dalšímu a co to zastaví, popisují oddíly níže." }
+guard = { en = "The bursts are counted by a script, so the limits cannot be tried here. The numbers weapon uses stand in the sections below.", cs = "Dávky počítá skript, takže tu meze nevyzkoušíte. Čísla, která weapon používá, jsou v oddílech níže." }
+audit = { en = "The log is written by a script in the page, so the buttons are missing here. What a line holds and what is never written stands below.", cs = "Log píše skript na stránce, takže tu tlačítka chybí. Co řádek obsahuje a co se nikdy nezapíše, stojí níže." }
+detection = { en = "The rule and its odds are computed by a script, so nothing can be set here. The sections below work through one case.", cs = "Pravidlo a jeho úspěšnost počítá skript, takže tu nic nenastavíte. Oddíly níže rozeberou jeden případ." }
+doors = { en = "The two doors are opened and closed by a script, so the switches are missing here. Both ask for the same things: `exec` on, a token set and the same one sent.", cs = "Oboje dveře otevírá a zavírá skript, takže tu přepínače chybí. Obě žádají totéž: zapnutý `exec`, nastavený token a tentýž od volajícího." }
+plugin = { en = "The manifest is checked by a script, so it cannot be edited here. What a plugin must hand over is listed in the sections below.", cs = "Manifest kontroluje skript, takže ho tu neupravíte. Co musí plugin předat, vypisují oddíly níže." }
 
 [status]
 shipped = { en = "shipped", cs = "hotovo" }
@@ -775,6 +838,7 @@ assurance = { en = "Assurance", cs = "Ověřování" }
 research = { en = "Research", cs = "Výzkum" }
 
 [labs.editor]
+no_script = { en = "The editor needs JavaScript. Without it, write the script in any editor and run it in a terminal, for example `weapon rhai count.rhai`.", cs = "Editor potřebuje JavaScript. Bez něj napište skript v libovolném editoru a spusťte ho v terminálu, například `weapon rhai count.rhai`." }
 link = { en = "Rhai editor", cs = "Editor Rhai" }
 title = { en = "Rhai editor", cs = "Editor skriptů Rhai" }
 about = { en = "Write a pipeline over the capabilities of this repository and watch it run.", cs = "Napište pipeline nad schopnostmi tohoto repozitáře a sledujte, jak běží." }
@@ -793,17 +857,14 @@ full = { en = "Fill the screen", cs = "Na celou obrazovku" }
 back = { en = "Back to the page", cs = "Zpět na stránku" }
 editing = { en = "Rhai script", cs = "Skript v Rhai" }
 output = { en = "Output", cs = "Výstup" }
-address = { en = "Address of the server", cs = "Adresa serveru" }
-local = { en = "Local token of the server", cs = "Místní token serveru" }
 token = { en = "Exec token, only for sh()", cs = "Token exec, jen pro sh()" }
-connect = { en = "Connect", cs = "Připojit" }
-disconnect = { en = "Disconnect", cs = "Odpojit" }
-connecting = { en = "Connecting…", cs = "Připojuji…" }
-offline = { en = "Not connected: you can write, nothing runs.", cs = "Nepřipojeno: psát můžete, nic se nespouští." }
-closed = { en = "The connection is closed. Is the server running, and does it allow this page?", cs = "Spojení je zavřené. Běží server a povoluje tuto stránku?" }
-ready = { en = "Connected, {n} capabilities.", cs = "Připojeno, schopností: {n}." }
+offline = { en = "You can write; nothing runs until a server is connected.", cs = "Psát můžete; spouštět půjde, až se připojí server." }
+ready = { en = "Ready. Capabilities to call: {n}.", cs = "Připraveno. Schopností k volání: {n}." }
 running = { en = "Running…", cs = "Běží…" }
 saved = { en = "saved as {name}, now a capability", cs = "uloženo jako {name}, nově také schopnost" }
+missing = { en = "The editor with colours could not be loaded. This plain box writes, runs and saves as well; it does not colour or complete, and a fault shows only when you run the script.", cs = "Editor se zvýrazňováním se nepodařilo načíst. V tomto obyčejném poli jde také psát, spouštět i ukládat, jen nezvýrazňuje, nedoplňuje a chybu ukáže až po spuštění." }
+bringing = { en = "Loading the editor…", cs = "Načítám editor…" }
+keys_plain = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží." }
 keys = { en = "Ctrl/⌘ Enter runs, Ctrl/⌘ S saves, Ctrl Space completes. Tab indents; press Escape and then Tab to leave the editor.", cs = "Ctrl/⌘ Enter spustí, Ctrl/⌘ S uloží, Ctrl mezerník doplní. Tab odsazuje, editor opustíte klávesou Escape a pak Tab." }
 unsaved = { en = "Unsaved text", cs = "Neuložený text" }
 ask = { en = "Your text is not saved. Replace it with {name}?", cs = "Váš text není uložený. Nahradit ho skriptem {name}?" }
@@ -819,21 +880,18 @@ log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditn�
 print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 
 [labs.console]
+no_script = { en = "The console needs JavaScript. The same operations run in a terminal, for example `weapon jobs` and `weapon records`; `weapon --help` lists them all.", cs = "Konzole potřebuje JavaScript. Stejné operace spustíte v terminálu, například `weapon jobs` a `weapon records`; všechny vypíše `weapon --help`." }
 link = { en = "Console", cs = "Konzole" }
+home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
 title = { en = "Console", cs = "Konzole" }
-about = { en = "Ask every operation of this server, plan and follow a scan, and see what changed between two.", cs = "Zavolejte každou operaci tohoto serveru, naplánujte a sledujte sken a podívejte se, co se mezi dvěma skeny změnilo." }
+about = { en = "Plan and follow a scan, see what changed between two, and ask the programs this server has joined.", cs = "Naplánujte a sledujte sken, podívejte se, co se mezi dvěma skeny změnilo, a ptejte se programů, které má tento server připojené." }
 views = { en = "Parts of the console", cs = "Části konzole" }
 scan = { en = "Scan", cs = "Sken" }
 compare = { en = "Compare", cs = "Porovnat" }
 operations = { en = "Operations", cs = "Operace" }
-operations_title = { en = "Every operation", cs = "Všechny operace" }
+operations_title = { en = "Operations with joined programs", cs = "Operace s připojenými programy" }
 scanner = { en = "Scanner", cs = "Skener" }
-local = { en = "Local token of the server", cs = "Místní token serveru" }
-reconnect = { en = "Connect again", cs = "Připojit znovu" }
-connecting = { en = "Connecting…", cs = "Připojuji…" }
-connected = { en = "Connected to weapon {version}.", cs = "Připojeno k weaponu {version}." }
-lost = { en = "the connection is closed; trying again in {n} s", cs = "spojení je zavřené; nový pokus za {n} s" }
 failed = { en = "Failed", cs = "Nepovedlo se" }
 refused = { en = "Failed, in the server's words", cs = "Nepovedlo se, slovy serveru" }
 unreachable = { en = "the server does not answer", cs = "server neodpovídá" }
@@ -862,6 +920,7 @@ planned = { en = "This is what it would do. Nothing was sent.", cs = "Toto by ud
 changed = { en = "The values changed: plan again.", cs = "Hodnoty se změnily: naplánujte znovu." }
 start = { en = "Start this plan", cs = "Spustit tento plán" }
 started = { en = "Started as {job}.", cs = "Spuštěno jako {job}." }
+not_taken = { en = "This form does not take what you wrote before in: {values}. It was left out.", cs = "Tento formulář nebere, co jste dřív vyplnili: {values}. Je to vynechané." }
 start_closed = { en = "It can be planned here, not started:", cs = "Tady ho lze naplánovat, ne spustit:" }
 new_scan = { en = "New scan", cs = "Nový sken" }
 scan_about = { en = "The plan says what would be sent, and to whom. A scan starts only from a plan of exactly these values.", cs = "Plán říká, co by se odeslalo a komu. Sken se spustí jen z plánu přesně těchto hodnot." }
@@ -899,6 +958,9 @@ end_nothing = { en = "Nothing was found.", cs = "Nic se nenašlo." }
 end_found = { en = "Records: {n}.", cs = "Záznamů: {n}." }
 end_partial = { en = "It covered only a part of what was asked.", cs = "Pokryl jen část toho, co se chtělo." }
 end_lost = { en = "Events were lost on the way, for example because the scanner started anew, so the table was read from its records.", cs = "Část událostí se cestou ztratila, například proto, že skener začal znovu, a tabulka se proto načetla z jeho záznamů." }
+no_word = { en = "The scanner has not answered for more than {n} s. The scan may still be running; this page keeps asking.", cs = "Skener neodpovídá déle než {n} s. Sken možná pořád běží; stránka se ptá dál." }
+stop_no_word = { en = "The scanner has not answered the request to stop for more than {n} s. The scan may still be running.", cs = "Skener na žádost o zastavení neodpovídá déle než {n} s. Sken možná pořád běží." }
+followed = { en = "Followed below", cs = "Sleduje se níže" }
 last_known = { en = "Last known: {state}.", cs = "Poslední známý stav: {state}." }
 end_missed = { en = "The scanner had already dropped {n} events, so the table was read from its records.", cs = "Skener už zahodil {n} událostí, proto se tabulka načetla z jeho záznamů." }
 filter = { en = "Show only what contains", cs = "Ukázat jen to, co obsahuje" }
@@ -917,19 +979,30 @@ closed = { en = "Closed", cs = "Zavřené" }
 unanswered = { en = "No answer in the other scan", cs = "Ve druhém skenu bez odpovědi" }
 none_changed = { en = "None.", cs = "Žádné." }
 caveats = { en = "Read with care", cs = "Čtěte s rezervou" }
+caveat.unfinished = { en = "{job}: it did not run to its end.", cs = "{job}: nedoběhla do konce." }
+caveat.sent_nothing = { en = "{job}: it sent nothing, so it found nothing.", cs = "{job}: nic neodeslala, takže nic nenašla." }
+caveat.no_open_port = { en = "{job}: it tells no open port. None was open, or its results went elsewhere.", cs = "{job}: neuvádí žádný otevřený port. Buď žádný otevřený nebyl, nebo výsledky šly jinam." }
+caveat.no_open_port_some_silent = { en = "{job}: it tells no open port, and some ports gave no answer.", cs = "{job}: neuvádí žádný otevřený port a některé porty neodpověděly." }
+caveat.unknown_status = { en = "{job}: records of an unknown status, left out: {records}.", cs = "{job}: vynechané záznamy s neznámým stavem: {records}." }
+caveat.swapped = { en = "The job chosen as “{before}” was made after the one chosen as “{after}”: opened and closed are swapped.", cs = "Úloha v poli „{before}“ vznikla až po úloze v poli „{after}“: otevřené a zavřené porty jsou prohozené." }
+caveat.other_targets = { en = "The two scans asked different addresses or ports.", cs = "Oba skeny se ptaly jiných adres nebo portů." }
+caveat.other_options = { en = "The scans may have run with different options, so one may cover only a part.", cs = "Skeny možná běžely s jinými volbami, takže jeden mohl pokrýt jen část." }
+caveat.silence_untold = { en = "{job}: it does not tell which ports gave no answer, so a port that it lacks may only be a lost packet.", cs = "{job}: neuvádí, které porty neodpověděly, takže port, který v ní chybí, může být jen ztracený paket." }
+caveat.cut = { en = "{list}: the list has {told} of {all} ports, on {hosts} of {all_hosts} hosts.", cs = "{list}: v seznamu je {told} portů z {all}, na {hosts} strojích z {all_hosts}." }
 not_grouped = { en = "Not grouped", cs = "Bez skupin" }
 groups = { en = "Hosts that answered alike", cs = "Stroje, které odpověděly stejně" }
 groups_about = { en = "Each group shares what stands beside it. Alike does not mean that they are the same machine.", cs = "Každá skupina má společné to, co stojí vedle ní. Stejně neznamená, že jde o týž stroj." }
 groups_none = { en = "No two hosts are told to answer alike.", cs = "O žádných dvou strojích se neříká, že odpověděly stejně." }
 hosts = { en = "Hosts", cs = "Stroje" }
 share = { en = "What they share", cs = "Co mají společné" }
-graph = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
+graph_instead = { en = "The table holds the same.", cs = "Totéž je v tabulce." }
+graph_about = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
 too_many = { en = "{n} cards would be too many to read in a drawing; the table has them all.", cs = "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny." }
-in = { en = "Closer", cs = "Přiblížit" }
-out = { en = "Further", cs = "Oddálit" }
-fit = { en = "Whole", cs = "Celé" }
-operations_about = { en = "Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
+operations_every = { en = "Every call of the server", cs = "Všechna volání serveru" }
+operations_about = { en = "These {n} operations work with the scanners, servers and libraries in this server's configuration; it answers other calls as well. Each form is made from the schema the server publishes. The scanner and the jobs it lists are filled in; what this page cannot know stays empty.", cs = "Operací pro práci se skenery, servery a knihovnami z konfigurace tohoto serveru: {n}. Server odpovídá i na další volání. Každý formulář vzniká ze schématu, které server zveřejňuje. Skener a jeho úlohy jsou vyplněné; co stránka vědět nemůže, zůstává prázdné." }
 agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
+agent_missing = { en = "The script for WebMCP could not be loaded, so no agent of this browser is offered these operations. Everything else on this page works without it.", cs = "Skript pro WebMCP se nepodařilo načíst, takže se tyto operace žádnému agentovi v prohlížeči nenabízejí. Všechno ostatní na této stránce funguje i bez něj." }
+agent_bringing = { en = "Loading the script for WebMCP…", cs = "Načítám skript pro WebMCP…" }
 agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
 agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
 agent_input = { en = "What the agent sends", cs = "Co agent posílá" }
@@ -1050,6 +1123,8 @@ questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSO
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
 note = { en = "This is the console's own script, and its answers were recorded from the real masscan. Nothing leaves your browser: plan the scan, start it, follow it and stop it. It takes 13 seconds and starts over each time. A target or a port outside the engagement, 198.51.100.0/28 or 80,8080, shows a refusal.", cs = "Běží tu skript samotné konzole a odpovědi jsou zaznamenané ze skutečného masscanu. Z prohlížeče se nic neodesílá: sken naplánujte, spusťte, sledujte a zastavte. Trvá 13 sekund a pokaždé začne znovu. Odmítnutí uvidíte, když zadáte cíl nebo porty mimo zakázku: 198.51.100.0/28 nebo 80,8080." }
 cut = { en = "Cut the connection", cs = "Přerušit spojení" }
+missing = { en = "The console could not be loaded.", cs = "Konzoli se nepodařilo načíst." }
+bringing = { en = "Loading the console…", cs = "Načítám konzoli…" }
 cut_about = { en = "Try it while the scan runs: the page dials again and goes on from the last event it had.", cs = "Zkuste to, když sken běží: stránka se připojí znovu a naváže za poslední událostí, kterou měla." }
 refusal = { en = "this is a recording and holds no answer to that; the scan it holds is {targets}, ports {ports}, offline", cs = "toto je záznam a odpověď na tohle v něm není; je v něm sken {targets}, porty {ports}, offline" }
 [labs.recipes]

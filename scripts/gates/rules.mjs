@@ -5,7 +5,8 @@
 //   { "gates": ["coverage"], "tests": ["crates/weapon/tests/rules.rs::nothing_private_is_published"] }
 //   ```
 //
-// `gates` are ids of .ai/repo/ci/gates.yaml. A test is a file, or a file and a name that stands in it.
+// `gates` are ids of .ai/repo/ci/gates.yaml. A test is a file, or a Rust file and the name of a function
+// in it that carries a test attribute: a comment, a helper and a deleted test hold nothing.
 // Every rule counts. One that does not bind, because it is not active or not blocking, has to stand in
 // rules-baseline.json with the reason, so a demotion is seen; a class or status nobody knows is refused.
 // Refused: a rule without the block, a gate or a test that is gone, a test that none of the rule's gates
@@ -15,11 +16,11 @@
 //
 //   node scripts/gates/rules.mjs [--write]     renews the table
 
-import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { verdict } from './baseline.mjs';
 import { gates } from './ci-model.mjs';
+import { sources } from './sources.mjs';
 
 const RULES = '.ai/repo/rules/project';
 const README = `${RULES}/README.md`;
@@ -38,11 +39,9 @@ export function rule(file, text) {
 }
 
 /** Which tracked files each gate runs: those its command names, and those they name in turn. */
-export function runs(command, tracked, text) {
+export function runs(command, tracked, code) {
   const found = new Set();
-  const follow = (from, whole) => {
-    // A comment names files it does not run.
-    const words = whole.split('\n').filter((l) => !/^\s*(?:#|\/\/|\*|\/\*)/.test(l)).join('\n');
+  const follow = (from, words) => {
     const named = [...words.matchAll(/[\w./*-]+\.(?:mjs|sh|cjs)\b/g)].map(([path]) => path);
     const near = named.flatMap((path) => [normalize(path.replace(/^\/+/, '')), normalize(join(dirname(from), path))]);
     const rust = [];
@@ -53,7 +52,7 @@ export function runs(command, tracked, text) {
     const there = near.flatMap((path) => (path.includes('*') ? [...tracked].filter((f) => shaped(path).test(f)) : [path]));
     for (const file of there.filter((f) => tracked.has(f) && !found.has(f))) {
       found.add(file);
-      follow(file, text(file));
+      follow(file, code(file));
     }
   };
   follow('', command);
@@ -61,18 +60,18 @@ export function runs(command, tracked, text) {
 }
 
 /** Why a test is held by none of these gates, or nothing. */
-function unheld(test, sets, tracked, text) {
+function unheld(test, sets, tracked, tests) {
   const [file, name] = test.split('::');
   if (!tracked.has(file)) return `names ${file}, which is not there`;
-  const whole = text(file);
-  if (name && !new RegExp(`\\b${name}\\b`).test(whole)) return `names ${name}, which ${file} does not hold`;
-  const ignored = name && new RegExp(`#\\[ignore[^\\]]*\\]\\s*(?:async )?fn ${name}\\b`).test(whole);
-  const need = file.endsWith('.rs') ? (ignored ? '#ignored' : '#rust') : file;
+  const own = file.endsWith('.rs') ? tests(file) : [];
+  const one = own.find((t) => !name || t.name === name);
+  if ((name || file.endsWith('.rs')) && !one) return `names ${test}, which is no test`;
+  const need = one ? (name && one.ignored ? '#ignored' : '#rust') : file;
   return sets.some((set) => set.has(need)) ? '' : `names ${test}, which none of its gates runs`;
 }
 
-export function judge({ rules, model, tracked, text }) {
-  const all = new Map(model.map((g) => [g.id, runs(g.runs.join('\n'), tracked, text)]));
+export function judge({ rules, model, tracked, code, tests }) {
+  const all = new Map(model.map((g) => [g.id, runs(g.runs.join('\n'), tracked, code)]));
   const findings = [];
   const say = (check, finding) => findings.push({ check, finding });
   const binding = rules.filter((r) => r.binds);
@@ -88,7 +87,7 @@ export function judge({ rules, model, tracked, text }) {
     }
     for (const gate of held.gates.filter((g) => !all.has(g))) say(id, `names the gate ${gate}, which gates.yaml does not have`);
     const sets = held.gates.map((g) => all.get(g)).filter(Boolean);
-    for (const why of held.tests.map((t) => unheld(t, sets, tracked, text)).filter(Boolean)) say(id, why);
+    for (const why of held.tests.map((t) => unheld(t, sets, tracked, tests)).filter(Boolean)) say(id, why);
   }
   const named = (gate) => binding.filter((r) => r.held?.gates?.includes(gate));
   for (const id of all.keys()) if (!named(id).length) say(id, 'no project rule names this gate');
@@ -103,12 +102,12 @@ export function judge({ rules, model, tracked, text }) {
 }
 
 export function main(options, root = resolve(import.meta.dirname, '../..')) {
-  const list = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n');
+  const { files: listed, text, code, tests } = sources(root);
+  const list = listed();
   const tracked = new Set(list);
-  const text = (file) => readFileSync(join(root, file), 'utf8');
   const files = list.filter((f) => f.startsWith(`${RULES}/`) && f.endsWith('.md') && f !== README).sort();
   const rules = files.map((f) => rule(f.slice(RULES.length + 1), text(f)));
-  const { findings, table } = judge({ rules, model: gates(text('.ai/repo/ci/gates.yaml')), tracked, text });
+  const { findings, table } = judge({ rules, model: gates(text('.ai/repo/ci/gates.yaml')), tracked, code, tests });
   const [before, rest] = text(README).split(MARKS[0]);
   const renewed = `${before}${MARKS[0]}\n${table}\n${MARKS[1]}${rest.split(MARKS[1])[1]}`;
   if (options.includes('--write')) writeFileSync(join(root, README), renewed);
