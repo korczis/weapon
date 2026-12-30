@@ -355,7 +355,7 @@ mod tests {
         fn check(&mut self, _: &str, tool: &str) -> Result<Danger, String> {
             match tool {
                 "plan" | "masscan_scan_plan" => Ok(Danger::Low),
-                "scan" | "masscan_scan_start" => Ok(Danger::Medium),
+                "scan" => Ok(Danger::Medium),
                 other => Err(format!("no `{other}`")),
             }
         }
@@ -382,7 +382,7 @@ mod tests {
         Event::new(
             "masscan",
             "record",
-            json!({ "ip": "192.0.2.1", "port": port }),
+            json!({ "ip": "192.0.2.1", "port": port, "status": "open" }),
         )
     }
 
@@ -447,8 +447,10 @@ mod tests {
         let firings = reactor.unwrap().dispatch(open(80), 0);
         assert_eq!(firings.len(), 2);
         assert!(firings.iter().all(|f| f.error.is_none()));
-        assert_eq!(firings[0].calls[1].tool, "masscan_scan_start");
-        assert!(!firings[0].calls[1].made);
+        // It asks for a plan and starts nothing. neighbours.rs runs it against the real masscan.
+        let made: Vec<_> = firings.iter().flat_map(|f| &f.calls).collect();
+        assert_eq!(made.len(), 1);
+        assert!(made[0].made && made[0].tool == "masscan_scan_plan");
         assert_eq!(fake.borrow().0.len(), 1);
     }
 

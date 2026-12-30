@@ -29,12 +29,12 @@ id = "path"
 title = { en = "One path to a process", cs = "Jediná cesta k procesu" }
 [sections.text]
 en = '''
-Every invocation of a discovered capability ends in one function, `execute`. It starts the program directly with a list of arguments. No shell reads them, so a space or a semicolon in an argument stays a character and does not become syntax. Only [exec mode](topic:exec-gate) hands a string to a shell, through a separate function.
+Every invocation of a discovered capability, by `weapon invoke`, `POST /invoke`, `weapon_invoke` or `invoke(id)` in a script, ends in one function, `execute`. It starts the program directly with a list of arguments. No shell reads them, so a space or a semicolon in an argument stays a character and does not become syntax. Only [exec mode](topic:exec-gate) hands a string to a shell, through a separate function.
 
 The result has four fields: the exit code, standard output, standard error and the duration. The exit code is empty when a signal ended the process. The caller waits for the end; the output is not streamed and there is no time limit.
 '''
 cs = '''
-Každé volání nalezené schopnosti končí v jediné funkci `execute`. Ta spustí program přímo se seznamem argumentů. Nečte je žádný shell, takže mezera nebo středník v argumentu zůstane znakem a nestane se syntaxí. Řetězec předává shellu jen [režim exec](topic:exec-gate), a to samostatnou funkcí.
+Každé volání nalezené schopnosti, ať přes `weapon invoke`, `POST /invoke`, `weapon_invoke` nebo `invoke(id)` ve skriptu, končí v jediné funkci `execute`. Ta spustí program přímo se seznamem argumentů. Nečte je žádný shell, takže mezera nebo středník v argumentu zůstane znakem a nestane se syntaxí. Řetězec předává shellu jen [režim exec](topic:exec-gate), a to samostatnou funkcí.
 
 Výsledek má čtyři pole: návratový kód, standardní výstup, chybový výstup a dobu běhu. Návratový kód je prázdný, když proces ukončil signál. Volající čeká na konec, výstup se nepředává průběžně a časový limit neexistuje.
 '''

@@ -1,0 +1,107 @@
+# What CI and the hooks of this repository run, for Majordomus to plan and to ask at finish.
+# scripts/gates/ci-model.mjs refuses a gate here that no job or hook runs, and a check there that
+# no gate here names, may be skipped or runs beside something else. It also lists every other line a
+# workflow or a hook may hold. The jobs are those of .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
+version: 1
+gates:
+  - id: lockfiles
+    job: rust
+    runs: bash scripts/lockfile-public.sh
+    summary: both lockfiles name public registries only
+  - id: format
+    job: rust
+    runs: cargo fmt --all --check
+    summary: the Rust sources are formatted
+  - id: clippy
+    job: rust
+    runs: cargo clippy --workspace --all-targets -- -D warnings
+    summary: clippy has no warning
+  - id: coverage
+    job: rust
+    runs: bash scripts/coverage.sh --lcov --output-path lcov.info
+    summary: every Rust test passes and runs every line outside the listed exemptions; the documents follow the code
+  - id: demo
+    job: rust
+    runs: bash demo/tests/e2e.test.sh
+    summary: the demo finds the synthetic lab, runs both Rhai pipelines on it and leaves its audit trail
+  - id: neighbours
+    job: neighbours
+    runs: bash scripts/neighbours.sh
+    summary: weapon works with the real masscan, waveglass, majordomus and algoglyph; nothing is transmitted
+  - id: bench
+    job: bench
+    runs: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+    summary: the benchmarks compile and run
+  - id: lean
+    job: lean
+    runs: cd lean && lake build
+    summary: the Lean proofs build
+  - id: experiments
+    job: experiments
+    runs: bash scripts/experiments.sh
+    summary: every measurement a paper publishes gives the published result again
+  - id: site
+    job: site
+    runs: bash scripts/site-build.sh
+    summary: the site builds, every page is whole in both languages and in one look
+  - id: gates-tested
+    job: site
+    runs: node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    summary: each gate of scripts/gates refuses what it must, and the tests run every line of them
+  - id: ci-model
+    job: site
+    runs: node scripts/gates/ci-model.mjs
+    summary: this file names what CI and the hooks run, finish asks for the publication, and no gate can be skipped or ignored
+  - id: existence
+    job: site
+    runs: node scripts/gates/existence.mjs
+    summary: every command, route, tool and Rhai function belongs to a feature, and no feature has a new gap on a surface
+  - id: site-browser
+    job: site
+    runs: node tests/site.e2e.mjs
+    summary: a reader can use both languages in a real browser, and the tests run every line of the site's scripts
+  - id: site-audit
+    job: site
+    runs: node scripts/gates/site-audit.mjs
+    summary: the owner's site audit passes on the build, but for a baseline that only shrinks
+  - id: newer-than-live
+    job: deploy
+    on-demand: true
+    network: true
+    runs: node scripts/gates/served.mjs may-publish
+    summary: the commit descends from what is live and from what is being deployed, so an old run cannot replace a newer site
+  - id: production
+    job: verify
+    on-demand: true
+    network: true
+    runs: node scripts/gates/production.mjs
+    summary: production serves the commit, and its site passes the browser suite in both languages and the site audit
+  # Run by the hooks, in this order. CI judges the documents inside the coverage gate.
+  - id: whitespace
+    stage: [pre-commit]
+    runs: git diff --cached --check
+    summary: no stray whitespace and no conflict marker is committed
+  - id: documents
+    stage: [pre-commit, pre-push]
+    runs: bash scripts/docs.sh --check
+    summary: the documents follow the code
+  - id: doctor
+    stage: [pre-commit]
+    runs: MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor
+    summary: the .ai layer, its rules and the hooks are consistent
+  - id: finish-contract
+    stage: [pre-push]
+    runs: majordomus finish --check
+    summary: the task's scope and records hold
+  # Asked by `majordomus finish --outcome completed`: before the merge nothing is served to judge.
+  - id: done
+    job: verify
+    at-finish: true
+    network: true
+    runs: node scripts/gates/done.mjs
+    summary: the head is on main, production serves a build that contains it, and Verify production passed on that build
+classes:
+  # Every pull request runs every job.
+  - id: everything
+    paths: ['**']
+    gates: full

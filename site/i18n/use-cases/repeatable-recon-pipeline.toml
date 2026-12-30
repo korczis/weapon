@@ -7,7 +7,7 @@ status = "partial"
 capabilities = []
 applications = ["authorized-external-pentest"]
 
-title = { en = "Hand a teammate a recon pipeline they can re-run", cs = "Předat kolegovi recon pipeline, kterou může znovu spustit" }
+title = { en = "Hand a teammate a recon pipeline they can re-run", cs = "Předat kolegovi recon pipeline, kterou znovu spustí" }
 about = { en = "A recon script names its steps but not what they do. What has to travel with it so that a second operator repeats the same work and sees when it changed.", cs = "Průzkumný skript své kroky pojmenuje, ale neříká, co dělají. Co s ním předat, aby druhý operátor zopakoval tutéž práci a poznal změnu." }
 keywords = { en = "reconnaissance, workflow, scripting, provenance, configuration drift", cs = "průzkum, pracovní postup, skriptování, původ dat, nechtěné změny" }
 

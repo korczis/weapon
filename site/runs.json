@@ -30,6 +30,7 @@
         "state": "succeeded"
       },
       "id": "agreed",
+      "only_planned": false,
       "plan": {
         "ports": "80,443",
         "probes": "24",
@@ -51,6 +52,7 @@
         ]
       },
       "id": "network",
+      "only_planned": false,
       "refused": {
         "by": "weapon",
         "why": "203.0.113.0-203.0.113.15 is outside the granted scope"
@@ -68,6 +70,7 @@
         ]
       },
       "id": "port",
+      "only_planned": false,
       "refused": {
         "by": "weapon",
         "why": "ports 22,80 are not all within 80,443,U:53"
@@ -85,6 +88,7 @@
         ]
       },
       "id": "rate",
+      "only_planned": false,
       "refused": {
         "by": "weapon",
         "why": "rate 5000 pps is over the ceiling of 100"
@@ -93,7 +97,7 @@
     {
       "action": {
         "exclude": [],
-        "offline": true,
+        "offline": false,
         "ports": "80,443",
         "rate": 100,
         "seconds": 20,
@@ -102,6 +106,7 @@
         ]
       },
       "id": "scanner",
+      "only_planned": true,
       "refused": {
         "by": "masscan",
         "why": "masscan would refuse: outside the scope the operator allows with --allow"

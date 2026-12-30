@@ -1,0 +1,464 @@
+//! The gates of two project rules: `a-stand-in-answers-to-the-real-one` and
+//! `nothing-private-is-published`. Both read the files that git tracks.
+
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn root() -> PathBuf {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    here.canonicalize().expect("the repository")
+}
+
+/// Every tracked text file that is on disk, with its text.
+fn tracked() -> Vec<(String, String)> {
+    let listed = Command::new("git")
+        .arg("ls-files")
+        .current_dir(root())
+        .output()
+        .expect("git");
+    let listed = String::from_utf8(listed.stdout).expect("text");
+    let text = |f: &str| Some((f.to_string(), std::fs::read_to_string(root().join(f)).ok()?));
+    listed.lines().filter_map(text).collect()
+}
+
+/// The fields in our code, and in the editor built from it, that are called local. Every other word that ends so is a host,
+/// wherever it stands: a comment names one as well as a string does.
+const FIELDS: [&str; 3] = ["words.local", "env.local", "T.local"];
+
+/// What in a text names a machine or a person of somebody's own network.
+fn private(text: &str, code: bool) -> Vec<String> {
+    let mut found = Vec::new();
+    let part = |c: char| !(c.is_ascii_alphanumeric() || ['.', '-', '_'].contains(&c));
+    for word in text.split(part) {
+        let name = word.trim_matches('.');
+        let inside = |word: &str| {
+            word.parse::<Ipv4Addr>().is_ok_and(|ip| {
+                let [a, b, ..] = ip.octets();
+                ip.is_private() || (a == 100 && (64..128).contains(&b))
+            })
+        };
+        let low = name.to_ascii_lowercase();
+        let host = [".ts.net", ".local"].iter().any(|end| low.ends_with(end));
+        let ours = code && FIELDS.contains(&name);
+        if name.split(['-', '_']).any(inside) || (host && !ours) {
+            found.push(name.to_string());
+        }
+    }
+    let home = |line: &&str| {
+        ["/Users/", "/home/", r"\Users\"].iter().any(|folder| {
+            let mut after = line.split(folder).skip(1);
+            after.any(|rest| rest.starts_with(char::is_alphanumeric))
+        })
+    };
+    found.extend(text.lines().filter(home).map(String::from));
+    found
+}
+
+#[test]
+fn nothing_private_is_published() {
+    // The words are put together here, so that this file holds none of them.
+    for bad in [
+        ["10.", "1.2.3"],
+        ["192.168.", "7.0/24"],
+        ["100.", "100.1.1"],
+        ["192.0.2.1-172.", "16.0.9"],
+        ["nas", ".local"],
+        ["box.tail", ".ts.net"],
+        ["/Users", "/somebody/x"],
+        ["/Users", "/Somebody/x"],
+        ["/home", "/Somebody/x"],
+        ["C:\\Users", "\\Somebody"],
+        ["NAS", ".Local"],
+    ] {
+        let bad = bad.concat();
+        assert_eq!(private(&format!("see {bad}."), false).len(), 1, "{bad}");
+        let comment = format!("let a = 1; // seen on {bad}");
+        assert_eq!(private(&comment, true).len(), 1, "{comment}");
+        assert_eq!(
+            private(&format!("let a = \"{bad}\";"), true).len(),
+            1,
+            "{bad}"
+        );
+    }
+    for good in [
+        "192.0.2.7 198.51.100.0/24",
+        "127.0.0.1:8787",
+        "version 1.2.3",
+        "`.local`",
+    ] {
+        assert!(private(good, false).is_empty(), "{good}");
+    }
+    assert!(private("field(words.local, local)", true).is_empty());
+    assert!(private("field(words.local, local)", false).len() == 1);
+    assert!(private("cfg.local_token", true).is_empty());
+    // The file is named and the word is not: a public log would publish it again.
+    let code = |file: &str| [".rs", ".js", ".mjs"].iter().any(|end| file.ends_with(end));
+    let mut all = tracked();
+    let read = all.len();
+    all.retain(|(file, text)| !private(text, code(file)).is_empty());
+    let bad: Vec<_> = all.iter().map(|(file, _)| file).collect();
+    assert!(read > 100 && bad.is_empty(), "something private in {bad:?}");
+}
+
+/// The tests marked `#[ignore]` in a file that the script does not run.
+fn left_out(tests: &[(String, String)], script: &str) -> Vec<String> {
+    let ignored = tests
+        .iter()
+        .filter(|(_, text)| text.lines().any(|l| l.starts_with("#[ignore")));
+    let stem = |file: &str| {
+        Path::new(file)
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let run = |name: &String| {
+        script.lines().any(|l| {
+            l.starts_with("cargo test")
+                && l.contains(&format!("--test {name} "))
+                && l.contains("--ignored")
+        })
+    };
+    ignored
+        .map(|(file, _)| stem(file))
+        .filter(|name| !run(name))
+        .collect()
+}
+
+#[test]
+fn every_ignored_test_runs_against_the_real_program() {
+    let made_up = [(
+        "a/tests/other.rs".to_string(),
+        "#[ignore = \"x\"]\nfn t() {}".to_string(),
+    )];
+    let command = "cargo test -p weapon --test other -- --ignored";
+    assert_eq!(left_out(&made_up, ""), ["other"]);
+    assert_eq!(left_out(&made_up, &format!("# {command}")), ["other"]);
+    assert!(left_out(&made_up, command).is_empty());
+
+    let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
+    let rust = tracked()
+        .into_iter()
+        .filter(|(file, _)| file.ends_with(".rs"));
+    let rust: Vec<_> = rust.collect();
+    assert_eq!(
+        left_out(&rust, &read("scripts/neighbours.sh")),
+        Vec::<String>::new()
+    );
+    assert!(read(".github/workflows/ci.yml").contains("run: bash scripts/neighbours.sh"));
+}
+
+/// The jobs of a workflow, each with its lines.
+fn jobs(workflow: &str) -> Vec<(&str, Vec<&str>)> {
+    let mut all: Vec<(&str, Vec<&str>)> = Vec::new();
+    let body = workflow.split("\njobs:\n").nth(1).unwrap_or("");
+    for line in body.lines() {
+        let name = line.strip_prefix("  ").and_then(|l| l.strip_suffix(':'));
+        match name.filter(|n| !n.starts_with([' ', '#'])) {
+            Some(name) => all.push((name, Vec::new())),
+            None => all.iter_mut().last().unwrap().1.push(line),
+        }
+    }
+    all
+}
+
+/// Has a step that runs something a way not to run it, or to pass when it fails? Beside this,
+/// scripts/gates/ci-model.mjs looks at every line of a step that holds a gate; it runs in such a
+/// step itself.
+fn loose_step(text: &str) -> bool {
+    // What stands before the first step of a job belongs to none.
+    let mut steps: Vec<Vec<&str>> = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        let key = line.trim().strip_prefix("- ").filter(|l| l.contains(':'));
+        let job = line.starts_with("  ") && !line.starts_with("   ");
+        inside = key.is_some() || (inside && !job);
+        if key.is_some() {
+            steps.push(Vec::new());
+        }
+        if inside {
+            steps.last_mut().unwrap().push(key.unwrap_or(line.trim()));
+        }
+    }
+    let starts = |step: &Vec<&str>, all: &[&str]| {
+        step.iter()
+            .any(|line| all.iter().any(|start| line.starts_with(start)))
+    };
+    let mut runs = steps.iter().filter(|s| starts(s, &["run:", "uses: ./"]));
+    runs.any(|s| starts(s, &["if:", "continue-on-error:", "set +e", "run: set +e"]))
+}
+
+/// Where a workflow could publish what was not tested, or cancel a run of main.
+fn ways_around(workflow: &str) -> Vec<&'static str> {
+    let jobs = jobs(workflow);
+    let job = |name: &str| jobs.iter().find(|(n, _)| *n == name).map(|(_, l)| &l[..]);
+    let has = |name: &str, line: &str| job(name).is_some_and(|lines| lines.contains(&line));
+    let head = workflow.split("\njobs:\n").next().unwrap();
+    let place = |name: &str, what: &str| {
+        let lines = job(name).unwrap_or_default();
+        lines.iter().position(|l| l.contains(what))
+    };
+    let guard = place("deploy", "run: node scripts/gates/served.mjs may-publish");
+    let publish = place("deploy", "uses: actions/deploy-pages@");
+    let tests = ["rust", "neighbours", "lean", "experiments"];
+    let always = |name: &&str| {
+        let skipped = |l: &&str| l.starts_with("    if:") || l.contains("continue-on-error");
+        job(name).is_some_and(|lines| !lines.iter().any(skipped))
+    };
+    let writes = |(_, lines): &&(&str, Vec<&str>)| {
+        let own = |l: &&str| l.trim_start().starts_with("permissions:");
+        lines.iter().any(own)
+    };
+    let writers: Vec<_> = jobs.iter().filter(writes).map(|(name, _)| *name).collect();
+    let rules = [
+        (
+            head.contains("\nname: ci\n"),
+            "the workflow is not called ci",
+        ),
+        (
+            head.contains("  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n"),
+            "it does not run for main, for a pull request and by hand",
+        ),
+        (
+            head.contains("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n")
+                && head.contains("== 'pull_request' && github.ref || github.run_id }}\n"),
+            "a merge can cancel a run of main",
+        ),
+        (
+            has("site", "    needs: [rust, neighbours, lean, experiments]"),
+            "the site does not wait for the tests",
+        ),
+        (
+            tests.iter().chain(&["site", "verify"]).all(always),
+            "a job that has to pass may be skipped or may fail",
+        ),
+        (
+            has("deploy", "    needs: site"),
+            "the deploy does not wait for the site",
+        ),
+        (
+            has(
+                "deploy",
+                "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'",
+            ),
+            "something else than main can be deployed",
+        ),
+        (
+            guard.is_some() && guard < publish,
+            "an older commit can replace a newer site",
+        ),
+        (
+            head.contains("\npermissions:\n  contents: read\n\n")
+                && writers == ["deploy"]
+                && has("deploy", "    permissions:"),
+            "another job than the deploy may write",
+        ),
+        (
+            has("verify", "    name: Verify production") && has("verify", "    needs: deploy"),
+            "production is not verified after the deploy",
+        ),
+        (!loose_step(workflow), "a step may be skipped or may fail"),
+    ];
+    let broken = rules.iter().filter(|(holds, _)| !holds);
+    broken.map(|(_, why)| *why).collect()
+}
+
+/// The step that runs scripts/gates/ci-model.mjs, whole. That gate judges every other line, and a
+/// step that does not run cannot say so.
+const JUDGE: &str = "
+    - name: Judge the features, the CI model and the gates themselves
+      shell: bash
+      env:
+        # The baselines may only shrink. After a push they are compared with main as it was before it.
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      run: |
+        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs \
+--test-coverage-lines=100 tests/gates.test.mjs
+        node scripts/gates/ci-model.mjs
+        node scripts/gates/existence.mjs
+    - name: ";
+
+/// What every step gets from the workflow.
+const GIVEN: &str = "
+env:
+  CARGO_TERM_COLOR: always
+  # Bypass the machine-wide sccache-mesh rustc wrapper (sccache not on the runner PATH) and keep CI \
+hermetic.
+  RUSTC_WRAPPER: \"\"
+  # Public repo: force the public registry so no private mirror can be used.
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+";
+
+/// Does the step of the CI model run as it stands here, with nothing set around it?
+fn is_judged(workflow: &str, action: &str) -> bool {
+    let site = jobs(workflow).into_iter().find(|(name, _)| *name == "site");
+    let (_, lines) = site.expect("the job site");
+    let mut head = lines.iter().take_while(|l| **l != "    steps:");
+    let plain = [
+        "name:",
+        "needs:",
+        "runs-on: ubuntu-latest",
+        "timeout-minutes:",
+    ];
+    action.contains(JUDGE)
+        && workflow.contains(GIVEN)
+        && lines.contains(&"      - uses: ./.github/actions/site")
+        && head.all(|l| plain.iter().any(|key| l.trim().starts_with(key)))
+        && ![workflow, action].iter().any(|t| t.contains("GITHUB_ENV"))
+}
+
+#[test]
+fn the_step_that_judges_the_others_runs() {
+    let read = |file: &str| std::fs::read_to_string(root().join(file)).unwrap();
+    let ci = read(".github/workflows/ci.yml");
+    let site = read(".github/actions/site/action.yml");
+    assert!(is_judged(&ci, &site));
+    let judge = "the gates themselves\n      shell: bash\n";
+    for (from, to) in [
+        (
+            judge,
+            "the gates themselves\n      shell: bash -n -eo pipefail {0}\n",
+        ),
+        (
+            judge,
+            "the gates themselves\n      shell: true -eo pipefail {0}\n",
+        ),
+        ("        node scripts/gates/ci-model.mjs\n", ""),
+        (
+            "        BEFORE: ",
+            "        NODE_OPTIONS: --version\n        BEFORE: ",
+        ),
+        (
+            "      run: bash scripts/site-build.sh\n",
+            "      run: echo A=b >> \"$GITHUB_ENV\"\n",
+        ),
+    ] {
+        assert!(site.contains(from), "{from}");
+        assert!(!is_judged(&ci, &site.replacen(from, to, 1)), "{to}");
+    }
+    let name = "    name: site in both languages\n";
+    for (from, to) in [
+        (
+            "  RUSTC_WRAPPER: \"\"\n",
+            "  RUSTC_WRAPPER: \"\"\n  NODE_OPTIONS: --version\n",
+        ),
+        ("    shell: bash\n\njobs:", "    shell: true {0}\n\njobs:"),
+        (
+            name,
+            "    name: site in both languages\n    env:\n      NODE_OPTIONS: --version\n",
+        ),
+        (
+            name,
+            "    name: site in both languages\n    container: somebody/else\n",
+        ),
+        ("      - uses: ./.github/actions/site\n", ""),
+    ] {
+        assert!(ci.contains(from), "{from}");
+        assert!(!is_judged(&ci.replacen(from, to, 1), &site), "{to}");
+    }
+}
+
+#[test]
+fn only_what_passed_the_tests_is_published() {
+    let ci = std::fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+    assert_eq!(ways_around(&ci), Vec::<&str>::new());
+    let site = std::fs::read_to_string(root().join(".github/actions/site/action.yml")).unwrap();
+    assert!(!loose_step(&site));
+    for (from, to) in [
+        (
+            "    - name: Judge the",
+            "    - if: false\n      name: Judge the",
+        ),
+        (
+            "      run: node scripts/gates/site-audit.mjs\n",
+            "      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n",
+        ),
+        (
+            "    - name: Test both",
+            "    - continue-on-error: true\n      name: Test both",
+        ),
+    ] {
+        assert!(site.contains(from), "{from}");
+        assert!(loose_step(&site.replacen(from, to, 1)), "{to}");
+    }
+    // Nothing publishes beside it.
+    let publishes = |(file, text): &(String, String)| {
+        file.starts_with(".github/") && text.contains("uses: actions/deploy-pages@")
+    };
+    let all: Vec<_> = tracked().into_iter().filter(publishes).collect();
+    assert_eq!(all.len(), 1);
+
+    let needs = "    needs: [rust, neighbours, lean, experiments]\n";
+    let only_main =
+        "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
+    let guard = "        run: node scripts/gates/served.mjs may-publish\n";
+    let limit = "    timeout-minutes: 65\n";
+    for (from, to, why) in [
+        ("\nname: ci\n", "\nname: checks\n", "called ci"),
+        ("  pull_request:\n", "", "for a pull request"),
+        (
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            "cancel-in-progress: true",
+            "cancel a run",
+        ),
+        (
+            "github.event_name == 'pull_request' && github.ref || github.run_id",
+            "github.ref",
+            "cancel a run",
+        ),
+        (needs, "", "wait for the tests"),
+        (
+            needs,
+            "    needs: [rust, neighbours, lean]\n",
+            "wait for the tests",
+        ),
+        (
+            "    name: lean4 proofs\n",
+            "    if: false\n",
+            "may be skipped",
+        ),
+        (
+            limit,
+            "    timeout-minutes: 65\n    continue-on-error: true\n",
+            "may fail",
+        ),
+        ("    needs: site\n", "", "wait for the site"),
+        (only_main, "", "than main"),
+        (guard, "", "older commit"),
+        (
+            "\npermissions:\n  contents: read\n",
+            "\npermissions:\n  contents: write\n",
+            "may write",
+        ),
+        (limit, "    permissions:\n      pages: write\n", "may write"),
+        (limit, "    permissions: write-all\n", "may write"),
+        (
+            "    permissions:\n      contents: read\n      deployments",
+            "    permissions: write-all\n    env:\n      deployments",
+            "may write",
+        ),
+        (
+            "      - name: Test + 100% coverage gate\n",
+            "      - name: Test + 100% coverage gate\n        if: false\n",
+            "a step may be skipped",
+        ),
+        (
+            "      - uses: ./.github/actions/site\n",
+            "      - uses: ./.github/actions/site\n        continue-on-error: true\n",
+            "a step may be skipped",
+        ),
+        ("name: Verify production", "name: check", "not verified"),
+        ("    needs: deploy\n", "", "not verified"),
+    ] {
+        assert!(ci.contains(from), "{from}");
+        let told = ways_around(&ci.replacen(from, to, 1));
+        assert!(told.iter().any(|t| t.contains(why)), "{to}: {told:?}");
+    }
+}

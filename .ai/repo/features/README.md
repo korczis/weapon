@@ -47,4 +47,46 @@ From then on, adding a file is the whole act: `majordomus product list` shows it
 majordomus product validate     # schema, references with the nearest candidate, floors
 ```
 
-An empty section is a valid one. This section starts empty on purpose.
+## The matrix
+
+`scripts/gates/existence.mjs` asks the program for its commands, routes, tools and Rhai functions,
+and the built site for its pages. It refuses an entry point that no file here names and a new gap in
+this table. Under *Made of* a file names what belongs to the feature, its topic on the site, and why
+a surface does not apply: `- mcp: not applicable, <reason>`. The gaps that are tolerated stand, with
+their issue, in `scripts/gates/existence-baseline.json`, which only shrinks. Each pair that does not
+apply also stands in `scripts/gates/not-applicable.json`. A new pair is a line there, and the run names
+it; a pair that main has as a surface or as a gap is refused.
+
+A `yes` is only as good as what its column looks at:
+
+| Column | A `yes` proves | It does not prove |
+| --- | --- | --- |
+| command, http, mcp, rhai | the program itself lists the entry point | that it does what the feature says |
+| tested | a test calls each entry point, in the form of a call; a named source has unit tests; an entry point that several features share counts only with a source | that the test asserts the right thing, or that it passes: the coverage gate and CI do |
+| documented | a document of the repository says how to call it, outside the derived lists | that the text is right |
+| enforced | a blocking project rule and the feature name each other | that the rule is kept: its own section *Failure behaviour* says what refuses a breach |
+| explained, landing, lab | the page of its topic, the link to it and an element to try are in the built site, in both languages | that a reader understands them |
+| production | the page is in the sitemap, every page of which the site audit opens after a deploy | that today's live site has it |
+
+No check sees a reason that is untrue, or a feature that comes back under another name with fewer
+surfaces: the reviewer reads the line in the list and the new file. After a change run `node scripts/gates/existence.mjs --write`.
+
+<!-- matrix -->
+| Feature | command | http | mcp | rhai | tested | documented | enforced | explained | landing | lab | production |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Arsenal](arsenal.md) | yes | gap | gap | gap | yes | yes | yes | yes | yes | gap | yes |
+| [Audit log](audit-log.md) | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Correlation](correlation.md) | gap | gap | gap | gap | yes | yes | gap | gap | gap | gap | gap |
+| [Discovery](discovery.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Exec gate](exec-gate.md) | n/a | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Federation](federation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [HTTP API](http-api.md) | yes | yes | n/a | n/a | yes | yes | yes | yes | yes | n/a | yes |
+| [Invocation](invocation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | gap | gap | gap | gap |
+| [MCP server](mcp-server.md) | yes | n/a | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Native plugins](native-plugins.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Reactions](reactions.md) | yes | gap | gap | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Rhai editor](rhai-editor.md) | yes | yes | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Rhai pipelines](rhai-pipelines.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Scoped scan](scoped-scan.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+<!-- /matrix -->

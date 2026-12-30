@@ -1,6 +1,6 @@
 # Host inventory: recall on a constructed host
 
-Evidence for the paper [What a host already offers an intruder](../../../site/i18n/use-cases/inventory-host-reachability.toml).
+Evidence for the paper [What a host offers an intruder](../../../site/i18n/use-cases/inventory-host-reachability.toml).
 
 **What it measures.** `tree.mjs` builds 18 files with 24 entry points that were listed by hand.
 `run.mjs` counts how many of them `weapon discover` reports, how many `just --summary` reports, and

@@ -59,8 +59,8 @@ one](federation.md) is configuration.
 ## What stands between a request and its effect
 
 1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and MCP over
-   stdio have no door: whoever starts them is already your user.
+   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and `weapon mcp`,
+   which speaks over stdio, have no door: whoever starts them is already your user.
 2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
    run.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
@@ -79,6 +79,20 @@ Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the 
 (`Live`), the cap on a correlation's score (`Correlation`) and the difference of two scans
 (`Findings`). The proofs are about the models; tests
 tie them to the code.
+
+## How a change reaches the site
+
+One workflow, `ci`, leads from the tests to the live site: the Rust gates, the real neighbours, the
+proofs and the papers' experiments, then the site, then on main the deploy and a check of production.
+
+- Nothing goes live whose tests did not pass, and no older commit replaces a newer site.
+- Two merges in a row end with the newer one. The older run may stop at its deploy; its commit goes
+  live with the newer.
+- **Known choice: without the owner's iMac nothing is deployed.** The experiments need macOS and run only
+  there, and the site waits for them as for every other test. While that machine is offline, a run
+  waits for it. Publishing papers whose results were not measured again would be the alternative.
+
+What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 ## Not built
 

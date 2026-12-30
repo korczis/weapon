@@ -30,6 +30,8 @@ A request that weapon turns down leaves a line with the action `refused`. Its de
 
 A token that was shown is never written. A request stopped [at the door of the HTTP server](topic:http-openapi) is recorded by its method and path only.
 
+A script adds a line of its own with `log(message)`.
+
 The caller is the surface, `mcp`, `http`, `live` or `cli`, not a person. Several agents behind one server look alike.
 '''
 cs = '''
@@ -48,6 +50,8 @@ Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobno
 ```
 
 Předložený token se nikdy nezapíše. Z požadavku, který se zastaví [u dveří serveru HTTP](topic:http-openapi), se zaznamená jen metoda a cesta.
+
+Skript přidá vlastní řádek voláním `log(message)`.
 
 Volajícím je rozhraní, `mcp`, `http`, `live` nebo `cli`, ne člověk. Několik agentů za jedním serverem vypadá stejně.
 '''
