@@ -11,6 +11,7 @@ import { firstScan } from './first-scan.mjs';
 import { shownCalls } from './shown-calls.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const SEARCHES = JSON.parse(readFileSync(new URL('searches.json', import.meta.url), 'utf8'));
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
 const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -126,6 +127,14 @@ async function register(view, l) {
   const scripts = await page.locator('#registry li[data-kind-id=script]').count();
   assert.ok(scripts > 0 && scripts < all);
   await count(rows, scripts);
+  const found = await page.locator('#registry').evaluate((el, { text, cases }) => {
+    const list = window.Alpine.$data(el);
+    const row = el.querySelector('li[data-text]').cloneNode();
+    Object.assign(list, { kind: '' });
+    row.dataset.text = text;
+    return cases.map(({ query }) => { list.q = query; return { query, found: list.shows(row) }; });
+  }, SEARCHES);
+  assert.deepEqual(found, SEARCHES.cases);
   await page.locator('#registry-filter').fill('zzzz');
   await shown(page.locator('#registry p[role=status]'));
   await page.locator('#registry-kind').selectOption('');
@@ -205,6 +214,15 @@ async function landing(browser, l, env) {
   await says('200');
   await steps('holds', 'holds', 'holds');
   await shown(page.locator('[data-gate-record]'));
+  // The same cases the server answers, tests/lab-vectors.json.
+  const doors = await page.locator('#gate [x-data=gate]').evaluate((el, cases) => {
+    const gate = window.Alpine.$data(el);
+    return cases.map(({ in: { on, set, sent } }) => {
+      Object.assign(gate, { on, token: set ? 't' : '', sent: sent ? 't' : '' });
+      return gate.answer === 'ok';
+    });
+  }, VECTORS.doors);
+  assert.deepEqual(doors, VECTORS.doors.map((one) => one.out.exec), 'the gate and the server differ');
   await register(view, l);
 
   // Mega menu, then search by keyboard, diacritics or not. From the bare address: with a query in
