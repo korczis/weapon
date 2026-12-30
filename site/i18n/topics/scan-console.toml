@@ -23,7 +23,7 @@ open 'http://127.0.0.1:8787/console#local=<token>'
 
 The part after `#` is the [local token](topic:http-openapi) of the server. The page keeps it for this tab and takes it out of the address, so you do not pass it on with a link. Without it the page says what is missing, and no operation runs. Add `?lang=cs` for Czech.
 
-The scanner, the job, the two compared jobs and the view stay in the address. Whoever opens such a link needs a token of the same server.
+The scanner, the job, the two compared jobs and the view stay in the address. Whoever opens such a link needs a token of the same server. The job opens as soon as the token is typed.
 '''
 cs = '''
 Stránka potřebuje [skener v konfiguraci](topic:mcp-federation) a [zakázku](topic:scoped-recon). Spusťte server v terminálu a otevřete adresu, kterou vypíše za `console:`
@@ -35,7 +35,7 @@ open 'http://127.0.0.1:8787/console#local=<token>'
 
 Část za `#` je [místní token](topic:http-openapi) serveru. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní, takže ho nepředáte s odkazem. Bez něj stránka řekne, co chybí, a žádná operace neproběhne. Česky ji otevřete s `?lang=cs`.
 
-Skener, úloha, obě porovnávané úlohy a pohled zůstávají v adrese. Kdo takový odkaz otevře, potřebuje token téhož serveru.
+Skener, úloha, obě porovnávané úlohy a pohled zůstávají v adrese. Kdo takový odkaz otevře, potřebuje token téhož serveru. Úloha se otevře, jakmile ho zadá.
 '''
 [[sections]]
 id = "plan"

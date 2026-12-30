@@ -253,3 +253,6 @@ ui:
   visibility: public
   publish: []
   evidence: []
+  exempt:
+    - path: crates/weapon/assets/page.html
+      because: "The shell of two pages, /editor and /console. The header names both and marks the one you are on, so a sidebar drawer would hold the same two links once more, and a breadcrumb would have no level above to lead to. The parts of the console are tabs inside its page."

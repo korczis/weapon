@@ -234,7 +234,8 @@ Every graph, on the site and in the console, is one component: `site/static/asse
 it and `parts.js` beside it carries its controls. Buttons, a pinch or
 Ctrl/⌘ and the wheel zoom it; with the focus on it, `+`, `-`, `0` and the arrow keys do the same and
 move it. A plain wheel and one finger always scroll the page, and the drawing follows the size of
-its box.
+its box. When its libraries do not load, the figure says so and where the same stands as text, and it
+can be tried again.
 
 The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
 further entity families: the job a reader brings weapon to do, and the engagement those jobs

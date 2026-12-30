@@ -10,7 +10,8 @@
 (function () {
   'use strict';
 
-  const { make, field, link, given, load, own: server } = window.weaponLive;
+  const { make, field, link, given, own: server } = window.weaponLive;
+  const { load } = window.weaponParts;
 
   const PLAIN = 'btn';
   const BRAND = 'btn btn-main';

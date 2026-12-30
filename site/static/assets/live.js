@@ -56,10 +56,6 @@
     return sessionStorage.getItem('weapon-local') || '';
   }
 
-  const load = (src) => new Promise((done, fail) => {
-    document.head.append(Object.assign(document.createElement('script'), { src, onload: done, onerror: fail }));
-  });
-
   const own = () => `${location.protocol.replace('http', 'ws')}//${location.host}/live`;
 
   /** The seconds before a try after so many that failed. */
@@ -134,5 +130,5 @@
     return { el, local, dial, live: () => live };
   }
 
-  window.weaponLive = { make, field, connection, link, pause, given, load, own };
+  window.weaponLive = { make, field, connection, link, pause, given, own };
 })();

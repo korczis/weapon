@@ -1,6 +1,6 @@
 /*
  * weapon — the parts of a page that the site, the console and the editor have in common: light and
- * dark, and a graph in its figure with the controls that move it.
+ * dark, a script brought on demand, and a graph in its figure with the controls that move it.
  *
  * It is the first script of every page and runs before the page is drawn, so that a dark page is
  * dark from the start. No text lives here: the page gives the words. graph.js draws; this only
@@ -26,6 +26,25 @@
     localStorage.setItem('color-theme', isDark() ? 'dark' : 'light');
     dispatchEvent(new Event('theme'));
   });
+
+  /* ---- A script brought when it is needed ---- */
+
+  const brought = new Map();
+  /** Once for each address. One that did not come is forgotten, so that asking again asks the server. */
+  function load(src) {
+    if (!brought.has(src)) {
+      brought.set(src, new Promise((done, fail) => {
+        const tag = Object.assign(document.createElement('script'), { src, onload: done });
+        tag.onerror = () => {
+          brought.delete(src);
+          tag.remove();
+          fail(new Error(src));
+        };
+        document.head.append(tag);
+      }));
+    }
+    return brought.get(src);
+  }
 
   /* ---- A graph ---- */
 
@@ -68,9 +87,9 @@
     full: false,
     drawing: null,
     drawn: false,
-    /** `load` brings ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */
-    mount(figure, { box, data, words, load }) {
-      Object.assign(this, { figure, box, data, words, load });
+    /** `files` are ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */
+    mount(figure, { box, data, words, files }) {
+      Object.assign(this, { figure, box, data, words, files });
       this.moves = MOVES.map(([name, word, path]) => {
         const el = button('btn w-11 px-0', { act: name }, () => this.act(name));
         el.setAttribute('aria-label', words[word]);
@@ -86,7 +105,14 @@
       this.hint.dataset.hint = '';
       figure.querySelector('[data-graph-tools]').append(...this.moves, this.turn, this.fill);
       this.frame = figure.querySelector('[data-graph-frame]');
-      this.frame.append(this.hint);
+      this.told = document.createElement('p');
+      this.told.setAttribute('role', 'status');
+      this.retry = button('btn', { again: '' }, () => this.draw());
+      this.retry.textContent = words.again;
+      this.gap = Object.assign(document.createElement('div'), { hidden: true, className: 'well grid justify-items-start gap-3 p-4' });
+      this.gap.dataset.missing = '';
+      this.gap.append(this.told, this.retry);
+      this.frame.append(this.hint, this.gap);
       // A plain wheel scrolls the page past the graph; a note says what zooms it.
       this.frame.addEventListener('wheel', (event) => {
         this.hint.hidden = !this.drawn || event.ctrlKey || event.metaKey;
@@ -129,15 +155,26 @@
       else this.draw();
     },
     act(name) { window.weaponGraph.act(this.box, name); },
+    /** Without its libraries there is no drawing: the figure says so, and where the same is found. */
+    missing(is) {
+      const had = this.gap.contains(document.activeElement);
+      this.gap.hidden = !is;
+      this.told.textContent = is ? `${this.words.missing} ${this.words.instead}` : '';
+      // How a drawing is moved is no help while there is none.
+      for (const el of [this.box, document.getElementById(this.box.getAttribute('aria-describedby'))]) el.hidden = is;
+      if (had && !is) this.box.focus();
+    },
     // One drawing after another: some take two layouts, so side by side an older one could end last.
     // One that failed is waited for too, and does not stop the next.
     draw() {
-      this.drawing = Promise.all([Promise.allSettled([this.drawing]), this.load()]).then(async () => {
+      if (!this.gap.hidden) this.told.textContent = this.words.bringing;
+      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...this.files.map(load)]).then(async () => {
+        this.missing(false);
         this.width = this.box.clientWidth;
         await window.weaponGraph.render(window.ELK, window.cytoscape, this.box, this.data, { dir: this.dir, full: this.full });
         this.drawn = !!this.box._cy;
         this.update();
-      });
+      }, () => this.missing(true));
       return this.drawing;
     },
     // From the direction on the screen: until the first flip the drawing chooses its own.
@@ -155,5 +192,5 @@
     },
   });
 
-  window.weaponParts = { isDark, graph };
+  window.weaponParts = { isDark, load, graph };
 })();

@@ -97,7 +97,7 @@
   // `recorded` tells the console that no server stands behind it.
   window.weaponLive = { ...live, recorded: true, connection, own: () => '', given: () => 'recording' };
 
-  await live.load(root.dataset.console);
+  await window.weaponParts.load(root.dataset.console);
   root.querySelector('[data-local]').readOnly = true;
   const cut = document.querySelector('[data-cut]');
   cut.disabled = false;

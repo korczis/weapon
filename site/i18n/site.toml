@@ -48,6 +48,10 @@ graph.wheel_hint = { en = "Hold Ctrl or ⌘ and turn the wheel to zoom", cs = "P
 graph.zoom_in = { en = "Zoom in", cs = "Přiblížit" }
 graph.zoom_out = { en = "Zoom out", cs = "Oddálit" }
 graph.fit = { en = "Show the whole graph", cs = "Zobrazit celý graf" }
+graph.missing = { en = "The drawing could not be loaded.", cs = "Kresbu se nepodařilo načíst." }
+graph.instead = { en = "The same graph stands below as text.", cs = "Tentýž graf najdete níže jako text." }
+graph.again = { en = "Try again", cs = "Zkusit znovu" }
+graph.bringing = { en = "Loading the drawing…", cs = "Načítám kresbu…" }
 graph.text = { en = "The same graph as text", cs = "Tentýž graf jako text" }
 leads_to = { en = "leads to", cs = "vede na" }
 connection.address = { en = "Address of the server", cs = "Adresa serveru" }
@@ -831,6 +835,7 @@ assurance = { en = "Assurance", cs = "Ověřování" }
 research = { en = "Research", cs = "Výzkum" }
 
 [labs.editor]
+no_script = { en = "The editor needs JavaScript. Without it, write the script in any editor and run it in a terminal, for example `weapon rhai count.rhai`.", cs = "Editor potřebuje JavaScript. Bez něj napište skript v libovolném editoru a spusťte ho v terminálu, například `weapon rhai count.rhai`." }
 link = { en = "Rhai editor", cs = "Editor Rhai" }
 title = { en = "Rhai editor", cs = "Editor skriptů Rhai" }
 about = { en = "Write a pipeline over the capabilities of this repository and watch it run.", cs = "Napište pipeline nad schopnostmi tohoto repozitáře a sledujte, jak běží." }
@@ -869,6 +874,7 @@ log = { en = "Writes a line to the audit log", cs = "Zapíše řádek do auditn�
 print = { en = "Shows a value in the output", cs = "Ukáže hodnotu ve výstupu" }
 
 [labs.console]
+no_script = { en = "The console needs JavaScript. The same operations run in a terminal, for example `weapon jobs` and `weapon records`; `weapon --help` lists them all.", cs = "Konzole potřebuje JavaScript. Stejné operace spustíte v terminálu, například `weapon jobs` a `weapon records`; všechny vypíše `weapon --help`." }
 link = { en = "Console", cs = "Konzole" }
 home = { en = "weapon, to the console", cs = "weapon, na konzoli" }
 pages = { en = "Pages of this server", cs = "Stránky tohoto serveru" }
@@ -980,6 +986,7 @@ groups_about = { en = "Each group shares what stands beside it. Alike does not m
 groups_none = { en = "No two hosts are told to answer alike.", cs = "O žádných dvou strojích se neříká, že odpověděly stejně." }
 hosts = { en = "Hosts", cs = "Stroje" }
 share = { en = "What they share", cs = "Co mají společné" }
+graph_instead = { en = "The table holds the same.", cs = "Totéž je v tabulce." }
 graph_about = { en = "Hosts and what they share, drawn; the table beside it says the same", cs = "Stroje a to, co mají společné, nakreslené; tabulka vedle říká totéž" }
 too_many = { en = "{n} cards would be too many to read in a drawing; the table has them all.", cs = "{n} karet by se v kresbě nedalo přečíst; tabulka je má všechny." }
 operations_every = { en = "Every call of the server", cs = "Všechna volání serveru" }

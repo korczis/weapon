@@ -41,6 +41,7 @@ async function reader(browser, l, options, env) {
   const words = async () => JSON.parse(await page.locator('[data-page-data]').textContent()).words;
   return {
     ...view,
+    prepare: env.prepare,
     it,
     act: (name) => it('act', name),
     /** Without a text any will do; a word the page does not have is no text. */
@@ -703,7 +704,7 @@ const filled = (text, values, l) => text.replace(/\{(\w+)\}/g, (_, key) => (type
 /** A graph of the console is moved by the same controls as one of the site (site/static/assets/parts.js). */
 async function moves({ page, it, act }, w) {
   const { zoom_out: out, zoom_in: near, fit, flip, maximize, restore } = w.graph;
-  const controls = page.locator('figure:has([data-graph]) button');
+  const controls = page.locator('figure:has([data-graph]) button:visible');
   const box = () => it('graph').evaluate((el) => [el.clientWidth, el.clientHeight, el._dir, el._full]);
   for (const viewport of [DESK, PHONE.viewport]) {
     await page.setViewportSize(viewport);
@@ -726,6 +727,114 @@ async function moves({ page, it, act }, w) {
     assert.ok(await overflow(page) <= 0, 'the graph scrolls the page sideways');
   }
   await page.setViewportSize(DESK);
+}
+
+/** A drawing whose library does not come says so beside its table, and is drawn when it is asked for again. */
+async function undrawn(r, l, { scan, server }) {
+  const { page, it, act, said } = r;
+  const w = await r.go(server);
+  const before = scan.add({}, [open('192.0.2.1', 443)]);
+  scan.end(before);
+  const after = scan.add({}, alike('one certificate'));
+  scan.end(after);
+  await act('refresh').click();
+  await it('job', after.view.id).waitFor();
+  await it('tab', 'compare').click();
+  await it('before').selectOption(before.view.id);
+  await it('after').selectOption(after.view.id);
+  const missing = it('missing');
+  // It is brought when the reader comes near.
+  const near = async () => {
+    await act('compare').click();
+    await said('compare', 'done');
+    await page.locator('figure').scrollIntoViewIfNeeded();
+  };
+  const drawn = () => page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 6, null, { timeout: WAIT });
+  for (const [file, viewport] of [['elk.js', DESK], ['graph.js', PHONE.viewport]]) {
+    await page.setViewportSize(viewport);
+    let asked = 0;
+    let broken = true;
+    await page.route(`**/editor/${file}`, (route) => {
+      asked += 1;
+      return broken ? route.abort() : route.fallback();
+    });
+    await near();
+    await missing.waitFor({ timeout: WAIT });
+    assert.equal(await missing.locator('[role=status]').textContent(), `${w.graph.missing} ${w.graph_instead}`);
+    assert.ok(await it('graph').isHidden(), 'a blank box beside the answer');
+    assert.equal(await it('groups').locator('tbody tr').count(), 2);
+    assert.ok(await overflow(page) <= 0);
+    await accessible(page, `${l.lang} /console without its drawing`);
+    await r.shot(`undrawn-${viewport.width}`);
+    // Tried again in vain it says the same; then it is drawn, and the keyboard stands on the drawing.
+    await it('again').focus();
+    await page.keyboard.press('Enter');
+    await until(async () => asked === 2 && await missing.locator('[role=status]').textContent() === `${w.graph.missing} ${w.graph_instead}`, 'a second try');
+    // Another comparison asks again as well, without a reload.
+    await near();
+    await until(async () => asked === 3 && await missing.isVisible(), 'a third try');
+    broken = false;
+    await it('again').focus();
+    await page.keyboard.press('Enter');
+    await drawn();
+    await missing.waitFor({ state: 'hidden', timeout: WAIT });
+    assert.ok(await it('graph').evaluate((el) => el === document.activeElement), 'the keyboard lost its place');
+    await said('compare', 'done');
+    await page.unroute(`**/editor/${file}`);
+    // The next width begins as a new page, with nothing brought yet.
+    await r.go(server, `&view=compare&remote=masscan&before=${before.view.id}&after=${after.view.id}`);
+    await until(async () => await it('after').inputValue() === after.view.id, 'both jobs are chosen');
+  }
+}
+
+/** A job in the address waits for the token: without one, or with an old one, it is opened once a good one is typed. */
+async function asked(r, l, { scan, server }) {
+  const { page, it, said } = r;
+  const job = scan.add({}, [open('192.0.2.9', 80), open('192.0.2.9', 81)]);
+  const type = async (text) => {
+    await it('local').fill(text);
+    await it('local').press('Tab');
+  };
+  const w = await r.go(server, `&remote=masscan&job=${job.view.id}`, '');
+  await said('token', 'missing');
+  await type('of-an-earlier-start');
+  await said('token', 'stale');
+  assert.equal(await it('job', job.view.id).count(), 0);
+  await type(LOCAL);
+  await said('follow', 'following');
+  await found(r, 2);
+  assert.ok((await it('watch').textContent()).includes(job.view.id));
+  // Typed once more it is not opened a second time, and the keyboard keeps its place in a list that is
+  // read anew: the followed job has no button, so it stands on the line that says it is followed.
+  await it('job', job.view.id).locator('[data-followed]').focus();
+  const other = scan.add({}, []);
+  await it('local').dispatchEvent('change');
+  await it('job', other.view.id).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.closest('[data-job]')?.dataset.job), job.view.id, 'the keyboard lost its place');
+  assert.equal(await it('job', job.view.id).locator('[data-followed]').textContent(), w.followed);
+  assert.equal(await rows(r), 2);
+}
+
+/** Without JavaScript both pages say what is missing and what does the same in a terminal. */
+async function scriptless(r, l, { server }) {
+  for (const viewport of [DESK, PHONE.viewport]) {
+    const context = await r.context.browser().newContext({ viewport, locale: l.lang, javaScriptEnabled: false });
+    await r.prepare?.(context, []);
+    const page = await context.newPage();
+    for (const [name, command] of [['console', 'weapon jobs'], ['editor', 'weapon rhai count.rhai']]) {
+      await page.goto(`${server.url}${name}?lang=${l.lang}`);
+      const words = JSON.parse(await page.locator('[data-page-data]').textContent()).words;
+      const told = page.locator('[data-no-script]');
+      assert.ok(await told.isVisible(), `${name} says nothing`);
+      assert.equal(await told.textContent(), words.no_script.replaceAll('`', ''));
+      assert.equal(await told.locator('code').first().textContent(), command);
+      assert.equal(await page.locator('button:visible').count(), 0, 'a button that does nothing');
+      assert.ok(await overflow(page) <= 0);
+    }
+    await context.close();
+  }
+  await r.visitOwn(`${server.url}console?lang=${l.lang}`);
+  assert.ok(await r.page.locator('[data-no-script]').isHidden(), 'it is said to a reader who has scripts');
 }
 
 /** The console and the editor carry the head of the site: the mark that leads home, and light or dark. */
@@ -1569,7 +1678,7 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, modes, switched, compares, heads, typed, written, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
+export const consoles = [scans, others, modes, switched, compares, undrawn, heads, asked, scriptless, typed, written, operations, agents, laboratory, manager, late, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = [closed, laboratory, switched, modes].includes(part) ? null : await whole();
