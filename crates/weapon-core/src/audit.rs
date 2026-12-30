@@ -49,13 +49,22 @@ pub struct Audit {
     /// Where the path led when the log was named. Lines go only there: a link that somebody plants
     /// on the way later is refused and not followed.
     place: PathBuf,
+    /// It was a device or a pipe when it was named, such as /dev/null or /dev/stderr. On Linux the
+    /// second leads to `pipe:[7]`, which only the system can open, so it is opened by its name.
+    device: bool,
 }
 
 impl Audit {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
+        let known = std::fs::metadata(&path);
+        let device = known.is_ok_and(|m| !m.is_file() && !m.is_dir());
         let (_, place) = crate::config::follow(&path);
-        Self { path, place }
+        Self {
+            path,
+            place,
+            device,
+        }
     }
 
     /// Record an event. Failures to write are logged but never fatal.
@@ -102,6 +111,10 @@ impl Audit {
     }
 
     fn append(&self, entry: &serde_json::Value) -> std::io::Result<()> {
+        let line = format!("{entry}\n");
+        if self.device {
+            return open_device(&self.path)?.write_all(line.as_bytes());
+        }
         self.stays()?;
         // The place is a whole path, so only the root of the system has no folder above it.
         std::fs::create_dir_all(self.place.parent().unwrap_or(&self.place))?;
@@ -110,7 +123,7 @@ impl Audit {
         self.stays()?;
         // One write for the record and its line break: append mode keeps a single write whole, so
         // two records written at once never share a line.
-        file.write_all(format!("{entry}\n").as_bytes())
+        file.write_all(line.as_bytes())
     }
 
     /// Refuses a link on the way to the log. There was none when it was named.
@@ -130,7 +143,7 @@ impl Audit {
 }
 
 /// Open the log for its owner alone, and not through a link. An older log that others may read is
-/// closed to them; a device such as /dev/null is left as it is.
+/// closed to them, and refused where that cannot be done.
 #[cfg(unix)]
 fn open(place: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -140,7 +153,36 @@ fn open(place: &Path) -> std::io::Result<File> {
     let file = options.open(place)?;
     let known = file.metadata()?;
     if known.is_file() && known.permissions().mode() & 0o077 != 0 {
-        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        let shut = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+        closed(place, known.permissions().mode(), shut)?;
+    }
+    Ok(file)
+}
+
+/// Why a log is not written that stays open to others.
+#[cfg(unix)]
+fn closed(place: &Path, mode: u32, shut: std::io::Result<()>) -> std::io::Result<()> {
+    shut.map_err(|e| {
+        let why = format!(
+            "the audit log {} is open to other users (mode {:o}), and weapon may not close it to \
+            them, because it belongs to somebody else ({e}). Make it your own, or name another \
+            file in `audit_log`",
+            place.display(),
+            mode & 0o777
+        );
+        std::io::Error::new(e.kind(), why)
+    })
+}
+
+/// Open a device or a pipe as it is. A file that somebody put in its place is refused.
+fn open_device(path: &Path) -> std::io::Result<File> {
+    let file = std::fs::OpenOptions::new().append(true).open(path)?;
+    if file.metadata()?.is_file() {
+        let why = format!(
+            "the audit log {} was a device and is a file now",
+            path.display()
+        );
+        return Err(std::io::Error::other(why));
     }
     Ok(file)
 }
@@ -220,6 +262,39 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         // What is no file keeps its mode; weapon would not be allowed to change it.
         Audit::new("/dev/null").append(&json!({})).unwrap();
+    }
+
+    /// On Linux the name of a pipe leads to `pipe:[7]`, which is no place in the file system.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_is_a_log_for_as_long_as_it_is_one() {
+        use std::io::{BufRead, BufReader};
+        use std::os::fd::AsRawFd;
+        let (reads, writes) = std::io::pipe().unwrap();
+        let audit = Audit::new(format!("/dev/fd/{}", writes.as_raw_fd()));
+        audit.append(&json!({ "a": 1 })).unwrap();
+        drop(writes);
+        let line = BufReader::new(reads).lines().next().unwrap().unwrap();
+        assert_eq!(line, r#"{"a":1}"#);
+        // A file in its place is not written.
+        let path = std::env::temp_dir().join(format!("weapon-audit-pipe-{}", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let why = open_device(&path).unwrap_err().to_string();
+        assert!(why.contains("was a device and is a file now"), "{why}");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Only its owner may close a file, so a test cannot make one that weapon may not.
+    #[cfg(unix)]
+    #[test]
+    fn a_log_that_stays_open_to_others_is_refused_with_the_reason() {
+        let no = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let why = closed(Path::new("/var/log/weapon"), 0o100_660, Err(no)).unwrap_err();
+        assert_eq!(why.kind(), std::io::ErrorKind::PermissionDenied);
+        let why = why.to_string();
+        for part in ["/var/log/weapon", "mode 660", "somebody else", "audit_log"] {
+            assert!(why.contains(part), "{part}: {why}");
+        }
     }
 
     /// The operator's own link leads to the log for as long as it was there first.

@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rhai::module_resolvers::DummyModuleResolver;
-use rhai::{Array, Engine, EvalAltResult, ImmutableString, LexError, Map, OptimizationLevel};
+use rhai::{Array, Engine, EvalAltResult, LexError, Map, OptimizationLevel};
 use rhai::{ParseErrorType, Position, Token, AST};
 use serde::Serialize;
 use serde_json::json;
@@ -24,6 +24,7 @@ use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::{Call, Registry};
 use crate::request::{Invoke, Request, UNREAD};
+use crate::rhai_guards;
 use crate::secret::Shell;
 
 /// One function weapon gives to a script.
@@ -217,8 +218,9 @@ impl ScriptLimits {
 }
 
 /// The one way to an engine. It carries every bound, and a `sleep` that keeps to them: Rhai's own would
-/// wait past every end.
-pub(crate) fn engine(end: &End) -> Engine {
+/// wait past every end. What the script prints is given to `say`, also what it prints with `debug`: Rhai
+/// writes both to stdout, where the answers of `weapon mcp` go.
+pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
     let bounds = &end.bounds;
     let mut engine = Engine::new();
     // Folding the constants of a script runs it while it is read: a few lines made a gigabyte of
@@ -234,6 +236,11 @@ pub(crate) fn engine(end: &End) -> Engine {
     // Rhai's own resolver opens files. The parser refuses the word already, and says why.
     engine.set_module_resolver(DummyModuleResolver::new());
     write_real_json(&mut engine);
+    rhai_guards::guard(&mut engine);
+    let say = Rc::new(say);
+    let shown = say.clone();
+    engine.on_print(move |text| say(text));
+    engine.on_debug(move |text, _, _| shown(text));
 
     let at = end.clone();
     engine.on_progress(move |step| {
@@ -262,29 +269,7 @@ pub(crate) fn engine(end: &End) -> Engine {
     engine.register_fn("sleep", move |seconds: i64| at.sleep(seconds as f64));
     let at = end.clone();
     engine.register_fn("sleep", move |seconds: f64| at.sleep(seconds));
-    let most = bounds.text_bytes;
-    let filled = move |text: &mut ImmutableString, len: i64, with: &str| pad(text, len, with, most);
-    engine.register_fn("pad", filled);
     engine
-}
-
-/// Rhai's own never ends when there is nothing to pad with, and no bound reaches into it.
-fn pad(
-    text: &mut ImmutableString,
-    len: i64,
-    with: &str,
-    most: usize,
-) -> Result<(), Box<EvalAltResult>> {
-    let wanted = usize::try_from(len).unwrap_or(0);
-    if wanted <= most {
-        let missing = wanted.saturating_sub(text.chars().count());
-        *text += with.chars().cycle().take(missing).collect::<String>();
-    }
-    if wanted.max(text.len()) > most {
-        let what = "Length of string".into();
-        return Err(EvalAltResult::ErrorDataTooLarge(what, Position::NONE).into());
-    }
-    Ok(())
 }
 
 /// What the parser gets for a word once it has to end. After the inside of a text such as `\`${1}\`` it
@@ -334,7 +319,7 @@ fn literal_too_large(error: &ParseErrorType) -> bool {
 /// Parse a script without running it, until `stop` is set. Blocking.
 pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
     let end = End::new(limits.of_a_run(), stop);
-    compile(&engine(&end), &end, script).err()
+    compile(&engine(&end, |_| ()), &end, script).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -350,17 +335,18 @@ pub struct Said {
     pub left_out: usize,
 }
 
-fn none(count: &usize) -> bool {
+pub(crate) fn none(count: &usize) -> bool {
     *count == 0
 }
 
 impl Said {
-    fn print(&mut self, text: String) {
+    /// Keep a line, as long as all of them hold no more than `most` bytes.
+    pub(crate) fn print(&mut self, text: &str, most: usize) {
         let held: usize = self.printed.iter().map(String::len).sum();
-        if self.left_out > 0 || held + text.len() > MOST_PRINTED {
+        if self.left_out > 0 || held + text.len() > most {
             self.left_out += 1;
         } else {
-            self.printed.push(text);
+            self.printed.push(text.into());
         }
     }
 }
@@ -395,7 +381,7 @@ pub fn run_script(
     let sink = said.clone();
     let hear = move |event| {
         if let Event::Print { text } = event {
-            sink.borrow_mut().print(text);
+            sink.borrow_mut().print(&text, MOST_PRINTED);
         }
     };
     let value = run(cfg, reg, audit, script, by, hear);
@@ -599,7 +585,6 @@ pub fn run(
         stop,
     } = by;
     let end = End::new(cfg.script.of_a_run(), stop);
-    let mut engine = engine(&end);
     let host = Rc::new(Host {
         reg,
         audit,
@@ -610,7 +595,9 @@ pub fn run(
     });
 
     let h = host.clone();
-    engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
+    let mut engine = engine(&end, move |text| {
+        (h.tell)(Event::Print { text: text.into() });
+    });
 
     let look = cfg.may_look();
     let may_look = look.clone();
@@ -692,6 +679,7 @@ mod tests {
     use super::*;
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
     use crate::secret::tests::with_shell;
+    use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::sync::Mutex;
 
@@ -1147,7 +1135,7 @@ mod tests {
         let mut bounds = ScriptLimits::default().of_a_run();
         bounds.time = Duration::ZERO;
         let end = End::new(bounds, Arc::default());
-        let why = compile(&engine(&end), &end, &long).unwrap_err();
+        let why = compile(&engine(&end, |_| ()), &end, &long).unwrap_err();
         assert!(why.message.contains("(script.seconds)"), "{}", why.message);
     }
 
@@ -1162,10 +1150,10 @@ mod tests {
         let example = include_str!("../../../examples/pipelines/compare-scans.rhai");
         for script in [odd, example] {
             for most in 0.. {
-                let mut engine = engine(&End::new(
-                    ScriptLimits::default().of_a_run(),
-                    Arc::default(),
-                ));
+                let mut engine = engine(
+                    &End::new(ScriptLimits::default().of_a_run(), Arc::default()),
+                    |_| (),
+                );
                 let seen = Rc::new(Cell::new(0));
                 let count = seen.clone();
                 #[expect(deprecated)]
@@ -1185,6 +1173,241 @@ mod tests {
                 assert!(read.is_err(), "{most}");
             }
         }
+    }
+
+    /// One call made a terabyte of two texts of a megabyte. Here it would make 400 MB, 20 times.
+    #[test]
+    fn a_replacement_knows_its_size_before_it_is_made() {
+        let script = r#"let s = "x"; s.pad(20000, "x"); let t = s; t.replace("x", s); 1"#;
+        let begun = Instant::now();
+        for _ in 0..20 {
+            let why = bounded("", script).unwrap_err();
+            assert!(why.contains("script.text_bytes"), "{why}");
+        }
+        assert!(
+            begun.elapsed() < Duration::from_secs(1),
+            "{:?}",
+            begun.elapsed()
+        );
+        for (old, new) in [(r#""x""#, "'č'"), ("'x'", r#""yy""#), ("'x'", "'č'")] {
+            let script = format!(r#"let s = "xxxxxx"; s.replace({old}, {new}); s"#);
+            let why = bounded("text_bytes = 11", &script).unwrap_err();
+            assert!(why.contains("11 bytes of text"), "{script}: {why}");
+        }
+    }
+
+    /// The size went round past the largest number, and the list was made.
+    #[test]
+    fn a_list_is_padded_within_its_bound_only() {
+        for by in [
+            "4611686018427387904, [1, 2, 3]",
+            "100001, 0",
+            r#"99999, "0123456789ab""#,
+        ] {
+            let why = bounded("", &format!("let a = []; a.pad({by}); a.len()")).unwrap_err();
+            assert!(why.contains("a value holds more than"), "{by}: {why}");
+        }
+        assert_eq!(
+            bounded("", "let a = [1]; a.pad(100000, 0); a.len()").unwrap(),
+            "100000"
+        );
+    }
+
+    /// Each of these asks a function of the script about every entry. What that answers was kept, and
+    /// what it did to `this` as well, and nothing was measured before the last entry.
+    #[test]
+    fn what_a_function_makes_of_many_entries_is_measured_after_each() {
+        let cfg: Config = toml::from_str("[script]\nitems = 1000").unwrap();
+        let grows = |call: &str| {
+            let head = "let a = []; a.pad(100, 0); let m = #{}; for i in 0..100 { m[`k${i}`] = 0 }";
+            let (value, seen) = told(&cfg, &format!("{head} {call}"));
+            let why = value.expect_err(call).message;
+            assert!(why.contains("1000 entries (script.items)"), "{call}: {why}");
+            assert_eq!(seen.len(), 2, "{call}");
+        };
+        let made = "print(1); blob(900)";
+        grows(&format!("a.map(|x| {{ {made} }})"));
+        grows(&format!("a.zip(a, |x, y| {{ {made} }})"));
+        grows(&format!("m.map(|k, v| {{ {made} }})"));
+        for (of, name, says) in [
+            ("a", "for_each", "()"),
+            ("a", "map", "1"),
+            ("a", "filter", "true"),
+            ("a", "drain", "true"),
+            ("a", "retain", "true"),
+            ("a", "some", "false"),
+            ("a", "all", "true"),
+            ("a", "index_of", "false"),
+            ("a", "find", "false"),
+            ("a", "find_map", "()"),
+            ("m", "map", "1"),
+            ("m", "filter", "true"),
+            ("m", "drain", "true"),
+            ("m", "retain", "true"),
+        ] {
+            let args = if of == "m" { "k" } else { "" };
+            grows(&format!(
+                "{of}.{name}(|{args}| {{ print(1); this = blob(900); {says} }})"
+            ));
+        }
+        // By its name, as older scripts give a function.
+        for name in [
+            "map", "filter", "drain", "retain", "some", "all", "index_of",
+        ] {
+            let says = !["some", "index_of"].contains(&name);
+            grows(&format!(
+                "fn f() {{ print(1); this = blob(900); {says} }} a.{name}(\"f\")"
+            ));
+        }
+        for name in ["reduce", "reduce_rev"] {
+            grows(&format!(
+                "a.{name}(|sum| {{ print(1); this = blob(900); 1 }})"
+            ));
+        }
+    }
+
+    /// The functions that weapon has in place of Rhai's own answer what those answer.
+    #[test]
+    fn a_guarded_function_answers_as_rhais_own() {
+        let cfg = Config::default();
+        for script in [
+            r#"let s = "a-b-c"; s.replace("-", "+++"); s"#,
+            r#"let s = "a-b-c"; s.replace("", "."); s"#,
+            r#"let s = ""; s.replace("", "."); s"#,
+            r#"let s = "aaa"; s.replace('a', "bc"); s"#,
+            r#"let s = "aaa"; s.replace("aa", 'b'); s"#,
+            r#"let s = "aaa"; s.replace('a', 'b'); s"#,
+            r#"let s = "ab"; s.pad(5, "xy"); s"#,
+            "let a = [1]; a.pad(4, [2]); a",
+            "let a = [1]; a.pad(-4, 2); a",
+            "[1, 2, 3].map(|x| x * 2)",
+            "[1, 2, 3].map(|x, i| x * i)",
+            "[1, 2, 3].map(|| this + 1)",
+            "const A = [1, 2, 3]; A.map(|x| x + 1)",
+            "[].map(|x| x)",
+            "[1, 2].map(|x| nope(x))",
+            "[1, 2, 3].zip([4, 5], |x, y| x + y)",
+            "[1, 2, 3].zip([4, 5], |x, y, i| [x, y, i])",
+            "let a = [1, 2, 3]; a.for_each(|| this *= 2); a",
+            "let a = [1, 2, 3]; a.for_each(|i| this *= i); a",
+            "[1, 2, 3, 4].filter(|x| x % 2 == 0)",
+            "[1, 2, 3, 4].filter(|x, i| x * i > 5)",
+            "let a = [1, 2, 3, 4]; [a.drain(|x| x > 2), a]",
+            "let a = [1, 2, 3, 4]; [a.retain(|x, i| i > 2), a]",
+            "[[1, 2].some(|x| x > 1), [1, 2].some(|x| x > 2), [].some(|x| true)]",
+            "[[1, 2].all(|x| x > 1), [1, 2].all(|x| x > 0), [].all(|x| false)]",
+            "[[5, 6].index_of(|x| x > 5), [5, 6].index_of(|x| x > 6), [5, 6].index_of(6)]",
+            "[[5, 6, 7].index_of(|x| x > 4, 1), [5, 6].index_of(|x| x > 4, -1), [5].index_of(|x| true, 9)]",
+            "[[5, 6].index_of(|x| x > 4, -9), [5, 6, 7].find(|x| x > 5), [5].find(|x| x > 5)]",
+            "[[5, 6, 7].find(|x| x > 4, 2), [5, 6].find(|x, i| i == 1)]",
+            "[[5, 6].find_map(|x| if x > 5 { x * 2 }), [5].find_map(|x| ()), [5, 6].find_map(|x| x, -1)]",
+            "[[1, 2, 3].reduce(|s, x| (s ?? 0) + x), [1, 2, 3].reduce(|s, x, i| s + x * i, 10)]",
+            "[1, 2, 3].reduce_rev(|s, x| if s.type_of() == \"()\" { [x] } else { s + x })",
+            "[1, 2, 3].reduce_rev(|s, x, i| s + x * i, 10)",
+            "[].reduce(|s, x| s, 4)",
+            r#"fn f(x) { x > 1 } let a = [1, 2]; [a.map("f"), a.filter("f"), a.some("f"), a.all("f")]"#,
+            r#"fn f(x) { x > 1 } let a = [1, 2]; let b = a; [a.drain("f"), a, b.retain("f"), b]"#,
+            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce("f"), a.reduce("f", 5)]"#,
+            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce_rev("f"), a.reduce_rev("f", 5)]"#,
+            r#"fn f(x) { x > 1 } [[1, 2].index_of("f"), [2, 2].index_of("f", 1), [].index_of("f")]"#,
+            r#"let a = ["b", "c d", 3, "b"]; [a.index_of("b"), a.index_of("b", 1), a.index_of("c d"), a.index_of("e")]"#,
+            r#"fn f(x) { nope(x) } [1].index_of("f")"#,
+            r#"[1].map("no name")"#,
+            "let m = #{ a: 1, b: 2 }; [m.map(|k, v| k + v), m.map(|k| this * 2)]",
+            "let m = #{ a: 1, b: 2 }; [m.filter(|k| this > 1), m.filter(|k, v| v < 2)]",
+            "let m = #{ a: 1, b: 2 }; [m.drain(|k| k == \"a\"), m]",
+            "let m = #{ a: 1, b: 2 }; [m.retain(|k, v| v > 1), m]",
+        ] {
+            let own = Engine::new().eval::<rhai::Dynamic>(script);
+            let own = own.map(|v| v.to_string()).map_err(|e| Fault::new(&e, e.position()));
+            assert_eq!(told(&cfg, script).0, own, "{script}");
+        }
+        // What fails in the middle leaves the list as it was.
+        let kept =
+            "let a = [1, 2]; try { a.drain(|x| if x == 2 { throw 1 } else { true }) } catch { } a";
+        assert_eq!(told(&cfg, kept).0.unwrap(), "[1, 2]");
+    }
+
+    /// Every function that Rhai gives to a script, by what keeps its answer in bounds, with how many
+    /// kinds of it there are. One that a new version of Rhai brings is in no line and fails the test.
+    const JUDGED: [(&str, &str); 6] = [
+        ("answers with a number, a yes or no, a part of what it was given, or nothing",
+            "! 1, != 15, % 12, & 9, * 12, ** 11, - 22, -= 2, / 12, < 13, << 9, <= 13, == 15, > 13, >= 13, \
+             >> 9, E 1, PI 1, ^ 9, | 9, abs 7, acos 1, acosh 1, asin 1, asinh 1, atan 2, atanh 1, bytes 1, \
+             ceiling 1, chop 2, clear 4, contains 7, cos 1, cosh 1, crop 4, elapsed 1, end 2, ends_with 2, \
+             exit 2, exp 1, extract 8, floor 1, fraction 1, get 4, get$bits 1, get$bytes 1, get$ceiling 1, \
+             get$elapsed 1, get$end 2, get$floor 1, get$fraction 1, get$int 1, get$is_anonymous 1, \
+             get$is_empty 5, get$is_even 10, get$is_exclusive 2, get$is_finite 1, get$is_inclusive 2, \
+             get$is_infinite 1, get$is_nan 1, get$is_odd 10, get$is_zero 12, get$len 3, get$name 1, \
+             get$round 1, get$start 2, get$tag 1, get_bit 1, get_bits 3, hypot 1, int 1, is_anonymous 1, \
+             is_empty 6, is_even 10, is_exclusive 2, is_finite 1, is_inclusive 2, is_infinite 1, is_nan 1, \
+             is_odd 10, is_zero 12, len 4, ln 1, log 2, max 20, min 20, name 1, parse_be_float 3, \
+             parse_be_int 3, parse_float 1, parse_int 2, parse_le_float 3, parse_le_int 3, pop 4, remove 5, \
+             reverse 2, round 1, set 4, set$tag 1, set_bit 1, set_bits 3, set_tag 1, shift 2, sign 7, \
+             sin 1, sinh 1, sqrt 1, start 2, starts_with 2, sub_string 4, tag 1, take 1, tan 1, tanh 1, \
+             timestamp 1, to_degrees 1, to_float 12, to_int 13, to_radians 1, trim 1, truncate 3, \
+             write_ascii 3, write_be 6, write_le 6, write_utf8 3"),
+        ("joins what it was given, and no more",
+            "+ 32, += 8, append 7, fill_with 1, insert 2, mixin 1, push 2, splice 6"),
+        ("keeps, orders or drops the entries it was given, and hands out copies of them",
+            "dedup 3, order 2, order_by 1, order_desc 1, sort 3, sort_by 1, sort_desc 1"),
+        ("writes each byte or entry anew, at a fixed most for each",
+            "as_string 1, chars 5, debug 11, get$chars 1, get_fn_metadata_list 3, keys 1, make_lower 2, \
+             make_upper 2, parse_json 1, print 10, split 8, split_rev 4, to_array 1, to_binary 10, to_blob 1, \
+             to_chars 1, to_debug 10, to_hex 10, to_lower 2, to_octal 10, to_string 9, to_upper 2, values 1"),
+        ("goes on step by step in a loop of the script, which counts the steps",
+            "bits 5, range 32"),
+        ("compares the number it was given with the bound first",
+            "blob 3"),
+    ];
+
+    /// The kinds of a guarded function that stay Rhai's own, as they take no function of the script:
+    /// they give a part of a list or a place in one. `pad` with a letter and of a blob compare the
+    /// length first.
+    const LEFT: &str = "drain 6, index_of 6, pad 2, retain 6";
+
+    #[test]
+    fn no_function_of_rhai_is_unjudged() {
+        let kinds = |engine: &Engine, all: bool| {
+            let kind = |f: rhai::FuncInfo| {
+                Some((f.metadata.name.to_string(), f.metadata.param_types.clone()))
+            };
+            engine.collect_fn_metadata(None, kind, all)
+        };
+        let ours = engine(
+            &End::new(ScriptLimits::default().of_a_run(), Arc::default()),
+            |_| (),
+        );
+        let ours = kinds(&ours, false);
+        let (mut found, mut left) = (BTreeMap::new(), BTreeMap::new());
+        for (name, types) in kinds(&Engine::new(), true) {
+            let guarded = ours.iter().any(|(n, _)| *n == name);
+            if ours.contains(&(name.clone(), types)) {
+                continue;
+            }
+            let into = if guarded { &mut left } else { &mut found };
+            *into.entry(name).or_insert(0) += 1;
+        }
+        let read = |list: &str| -> BTreeMap<String, usize> {
+            let each = list.split(", ").map(|one| one.rsplit_once(' ').unwrap());
+            each.map(|(name, n)| (name.into(), n.parse().unwrap()))
+                .collect()
+        };
+        let judged: BTreeMap<_, _> = JUDGED.iter().flat_map(|(_, list)| read(list)).collect();
+        assert_eq!(found, judged);
+        assert_eq!(left, read(LEFT));
+    }
+
+    /// Rhai writes `debug` to stdout, where `weapon mcp` answers and `weapon rhai` puts the value.
+    #[test]
+    fn debug_is_told_and_counted_like_print() {
+        let cfg = Config::default();
+        let script = r#"print("a"); debug("a"); debug(#{ b: 1 }); 7"#;
+        let said = run_script(&cfg, echo_registry(), audit(), script, "test").unwrap();
+        assert_eq!(said.printed, ["a", "\"a\"", "#{\"b\": 1}"]);
+        let much = r#"let s = "x"; s.pad(400000, 'x'); for i in 0..5 { debug(s); }"#;
+        let said = run_script(&cfg, echo_registry(), audit(), much, "test").unwrap();
+        assert_eq!((said.printed.len(), said.left_out), (2, 3));
     }
 
     /// The most a script holds is its variables, times the functions that run, times one value.

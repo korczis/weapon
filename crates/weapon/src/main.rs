@@ -344,6 +344,7 @@ fn react(
     let hub = Rc::new(RefCell::new(Hub::new(cfg, audit.clone(), "cli")));
     let table = cfg.job_events(remote).map_err(anyhow::Error::msg)?;
     let mut reactor = Reactor::load(script, hub.clone(), Limits::of(&cfg.script), live, audit)?;
+    reactor.loaded.iter().for_each(|text| eprintln!("{text}"));
     let started = Instant::now();
     let Some(job) = job else {
         eprintln!("watching {remote} for jobs; Ctrl-C ends it");

@@ -11,8 +11,12 @@ The sizes under `[script]` hold for one value: `script.text_bytes` for its text 
 entries, with everything inside it. All variables of a script therefore hold at most `script.variables` such
 values, and as many again for each of its functions that runs, 16 deep at most. With the defaults that is
 1,088 MiB of text. The values of an expression that is being computed come on top; a call takes at most 32
-of them. A script that goes past one of these bounds ends, and the error names the setting. A
-value is counted anew at each change, so to fill a very long list entry by entry takes long.
+of them. weapon has its own in place of those functions of Rhai that make a large value in one call, such as
+`replace`, or gather what a function says about each entry, such as `map`: they know the size first, or
+measure after each entry. Not counted are the names of the entries of a map that a script sets
+one by one, and the values it binds to a function pointer with `curry`: those can hold more. A script that
+goes past one of these bounds ends, and the error names the setting. A value is counted anew at each
+change, so to fill a very long list entry by entry takes long.
 
 <!-- settings -->
 | Setting | Without it |
