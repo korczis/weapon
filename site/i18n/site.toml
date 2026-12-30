@@ -51,10 +51,10 @@ footer_note = { en = "For authorized targets only: your own systems, or ones you
 footer_licence = { en = "Pure Rust, MIT licence.", cs = "Čistý Rust, licence MIT." }
 
 [meta]
-title = { en = "weapon — your pentest tools, run as one", cs = "weapon — vaše nástroje pro pentest z jednoho místa" }
-description = { en = "weapon is our framework: it drives masscan, a software radio and your own scripts from one place, scans only inside what the client agreed to, and logs what it ran.", cs = "weapon je náš framework: řídí masscan, softwarové rádio i vaše skripty z jednoho místa, skenuje jen v dohodnutém rozsahu a zapisuje, co spustil." }
+title = { en = "weapon — for the problems others will not take", cs = "weapon — na problémy, které jiní řešit nechtějí" }
+description = { en = "We take the problems others will not: a hijacked account, extortion, an insider moving data. Quietly, legally, under a signed mandate. It stays between us.", cs = "Bereme problémy, které jiní řešit nechtějí: unesený účet, vydírání, únik dat zevnitř. Potichu, legálně, pod podepsaným mandátem. Zůstane to mezi námi." }
 og_image = { en = "assets/og.png", cs = "assets/og-cs.png" }
-og_alt = { en = "weapon: Your pentest tools, run as one.", cs = "weapon: Všechny pentestové nástroje z jednoho místa." }
+og_alt = { en = "weapon: We take the problems others will not.", cs = "weapon: Bereme problémy, které jiní řešit nechtějí." }
 
 [[nav]]
 href = "#tools"
@@ -107,12 +107,12 @@ about = { en = "Three commands to the first list", cs = "K prvnímu výpisu sta�
 id = "services"
 
 [hero]
-badge = { en = "Private digital operations · authorized, under mandate", cs = "Soukromé digitální operace · autorizovaně, pod mandátem" }
-title = { en = "Your scanner, your radio and your scripts, run as one.", cs = "Skener, rádio a vaše skripty z jednoho místa." }
-lead = { en = "weapon is our framework. We deploy it in the field: it drives masscan, the waveglass radio and your own scripts from the command line, an API or an AI agent, starts a scan only inside what the client agreed to, and writes down what it ran. We work under a signed mandate, and what we learn stays between us.", cs = "weapon je náš framework. Nasazujeme ho v terénu: řídí masscan, rádio waveglass i vaše vlastní skripty z příkazové řádky, přes API i z AI agenta, sken spustí jen v rozsahu, na kterém se klient dohodl, a zapisuje, co spustil. Pracujeme pod podepsaným mandátem a co zjistíme, zůstane mezi námi." }
+badge = { en = "Private digital operations · legal, under mandate", cs = "Soukromé digitální operace · legálně, pod mandátem" }
+title = { en = "When it all goes wrong, we know what to do. We don’t ask. We don’t talk.", cs = "Když je průser, víme co s tím. Neptáme se. Nemluvíme o tom." }
+lead = { en = "We take the problems others will not: a hijacked account, extortion, an insider moving data, the mess nobody wants to touch. We don’t ask how you got into it, and we don’t judge. We need a signed mandate. We work quietly, and what we learn stays between us.", cs = "Bereme problémy, které jiní řešit nechtějí: unesený účet, vydírání, člověka zevnitř, který vynáší data, věc, na kterou nikdo nechce sáhnout. Neptáme se, jak jste se do toho dostali, a nesoudíme. Potřebujeme podepsaný mandát. Pracujeme potichu a co zjistíme, zůstane mezi námi." }
 primary = { en = "What we take on", cs = "Co bereme" }
 secondary = { en = "Inside the framework", cs = "Uvnitř frameworku" }
-note = { en = "Authorized systems only — your own, or ones you are contracted to test. The scanner starts only inside a scope agreed in writing, with hard limits and a record. No scope, no scan.", cs = "Jen autorizované systémy — vaše vlastní, nebo ty, které máte smluvně testovat. Skener se spustí jen v písemně dohodnutém rozsahu, s tvrdými mezemi a záznamem. Bez rozsahu žádný sken." }
+note = { en = "Everything we do is legal. We test only systems that are yours or that you may have tested, and we scan only what was agreed in writing.", cs = "Všechno, co děláme, je legální. Testujeme jen systémy, které jsou vaše nebo které smíte nechat testovat, a skenujeme jen to, co je písemně dohodnuté." }
 
 # The recorded runs (site/runs.json). Each case names one by its id.
 [run]

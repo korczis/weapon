@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#0a0d10"/>
-  <path d="M80 118h1040M80 512h1040" stroke="#6b7680"/>
-  <path d="M80 52l9 36 8-22 8 22 9-36" stroke="#f0a23a" stroke-width="5" fill="none"/>
-  <text x="134" y="88" font-family="IBM Plex Sans" font-size="34" font-weight="600" fill="#f4f6f5">weapon</text>
-  <text x="80" y="176" font-family="IBM Plex Mono" font-size="24" fill="#f0a23a">Penetration testing · authorized targets only</text>
-  <g font-family="IBM Plex Sans Condensed" font-size="104" font-weight="700" fill="#f4f6f5">
-    <text x="80" y="306">Your pentest tools,</text>
-    <text x="80" y="420">run as one.</text>
+  <rect width="1200" height="630" fill="#0a0a0a"/>
+  <path d="M80 118h1040M80 512h1040" stroke="#71717a"/>
+  <path d="M80 52l9 36 8-22 8 22 9-36" stroke="#ff2a3c" stroke-width="5" fill="none"/>
+  <text x="134" y="88" font-family="IBM Plex Sans" font-size="34" font-weight="600" fill="#fafafa">weapon</text>
+  <text x="80" y="176" font-family="IBM Plex Mono" font-size="24" fill="#ff2a3c">Private digital operations · legal, under mandate</text>
+  <g font-family="IBM Plex Sans Condensed" font-size="104" font-weight="700" fill="#fafafa">
+    <text x="80" y="306">We take the problems</text>
+    <text x="80" y="420">others will not.</text>
   </g>
-  <text x="80" y="566" font-family="IBM Plex Sans" font-size="25" fill="#aeb8b4">masscan, a software radio and your own scripts. One command line, one log.</text>
+  <text x="80" y="566" font-family="IBM Plex Sans" font-size="25" fill="#a1a1aa">We know what to do. We don’t ask. We don’t talk.</text>
 </svg>
