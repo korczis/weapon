@@ -63,26 +63,25 @@ fn data(
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
-    let filled = |dir: &str, list: Vec<(String, String)>| -> Result<Vec<_>, String> {
+    type Held = Result<Vec<(String, String)>, String>;
+    let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
         let one = |(id, text): (String, String)| {
             let text = code::expand(&format!("i18n/{dir}/{id}.toml"), &text, &langs, shown)?;
             Ok((id, text))
         };
+        let list = held(&site.join("i18n").join(dir))?;
         list.into_iter().map(one).collect()
     };
     let references = read(&site.join("i18n/references.toml"))?;
-    let topic_texts = filled("topics", texts(&site.join("i18n/topics"))?)?;
+    let topic_texts = filled("topics", texts)?;
     let topic_ids: BTreeSet<String> = topic_texts.iter().map(|(id, _)| id.clone()).collect();
     let topics = topics::load(&references, &topic_texts)?;
     let cases = cases::load(
         &references,
         &topic_ids,
-        &filled("use-cases", maybe_texts(&site.join("i18n/use-cases"))?)?,
-        &filled(
-            "applications",
-            maybe_texts(&site.join("i18n/applications"))?,
-        )?,
-        &filled("services", maybe_texts(&site.join("i18n/services"))?)?,
+        &filled("use-cases", maybe_texts)?,
+        &filled("applications", maybe_texts)?,
+        &filled("services", maybe_texts)?,
     )?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
