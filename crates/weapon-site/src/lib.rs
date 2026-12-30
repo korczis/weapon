@@ -13,6 +13,7 @@ pub mod model;
 pub mod paper;
 pub mod project;
 pub mod results;
+pub mod rules;
 pub mod suites;
 pub mod topics;
 
@@ -23,6 +24,7 @@ use std::path::Path;
 /// The languages, the default first. A language's pages live under its prefix.
 pub const LANGS: [(&str, &str); 2] = [("en", ""), ("cs", "cs/")];
 /// Where production serves the site.
+/// With `ROOT` it is the `base_url` of site/config.toml, which a test compares.
 pub const ORIGIN: &str = "https://korczis.github.io";
 /// The path of the site under its origin.
 pub const ROOT: &str = "/weapon/";
@@ -69,6 +71,10 @@ fn data(
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
+    let held = serde_json::Value::from(rules::held(&root, &evidence)?);
+    for lang in &mut words.by_lang {
+        lang["rules"]["all"] = held.clone();
+    }
     type Held = Result<Vec<(String, String)>, String>;
     let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
         let one = |(id, text): (String, String)| {

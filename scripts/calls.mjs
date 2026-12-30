@@ -10,6 +10,6 @@ await import('../site/static/assets/shared.js');
 for (const lang of ['en', 'cs']) {
   const file = join(ROOT, `site/data/${lang}.json`);
   const data = JSON.parse(readFileSync(file, 'utf8'));
-  for (const one of data.items) one.calls = globalThis.weaponShared.invocation(one.id);
+  for (const one of data.items) one.calls = globalThis.weaponShared.invocation(one.id, [], data.server);
   writeFileSync(file, JSON.stringify(data, null, 2));
 }

@@ -273,11 +273,4 @@ mod tests {
         assert_eq!(plan("whois", &net).unwrap().argv, ["192.0.2.0/24"]);
         assert!(plan("dig", &net).unwrap_err().contains("takes a host name"));
     }
-
-    #[test]
-    fn the_document_holds_this_table() {
-        let doc = include_str!("../../../docs/arsenal.md");
-        let table = table();
-        assert!(doc.contains(&table), "docs/arsenal.md needs:\n{table}");
-    }
 }

@@ -1,7 +1,7 @@
 # What CI and the hooks of this repository run, for Majordomus to plan and to ask at finish.
 # scripts/gates/ci-model.mjs refuses a gate here that no job or hook runs, and a check there that
-# no gate here names, may be skipped or runs beside something else. The jobs are those of
-# .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
+# no gate here names, may be skipped or runs beside something else. It also lists every other line a
+# workflow or a hook may hold. The jobs are those of .github/workflows/ci.yml: the tests, then `site`, then on main `deploy` and `verify`.
 version: 1
 gates:
   - id: lockfiles
@@ -20,6 +20,10 @@ gates:
     job: rust
     runs: bash scripts/coverage.sh --lcov --output-path lcov.info
     summary: every Rust test passes and runs every line outside the listed exemptions; the documents follow the code
+  - id: demo
+    job: rust
+    runs: bash demo/tests/e2e.test.sh
+    summary: the demo finds the synthetic lab, runs both Rhai pipelines on it and leaves its audit trail
   - id: neighbours
     job: neighbours
     runs: bash scripts/neighbours.sh
@@ -31,7 +35,7 @@ gates:
   - id: lean
     job: lean
     runs: bash scripts/lean.sh && bash scripts/lean-refusals.sh
-    summary: the Lean proofs build and rest on Lean's own axioms, the models answer the shared cases, and a gap is refused
+    summary: the Lean proofs build and rest on Lean's own axioms, the shared cases are what the models answer, and a gap is refused
   - id: experiments
     job: experiments
     runs: bash scripts/experiments.sh
@@ -48,6 +52,18 @@ gates:
     job: site
     runs: node scripts/gates/ci-model.mjs
     summary: this file names what CI and the hooks run, finish asks for the publication, and no gate can be skipped or ignored
+  - id: proofs
+    job: site
+    runs: node scripts/gates/proofs.mjs
+    summary: every model in Lean shares cases with the Rust code, but for a list that only shrinks
+  - id: rules
+    job: site
+    runs: node scripts/gates/rules.mjs
+    summary: every project rule names gates and tests that hold it, they are there and run, and every gate has its rule
+  - id: generated
+    job: site
+    runs: node scripts/gates/generated.mjs
+    summary: everything a program writes stands in one list with its source, its command and a check that a gate runs
   - id: existence
     job: site
     runs: node scripts/gates/existence.mjs
@@ -72,15 +88,19 @@ gates:
     network: true
     runs: node scripts/gates/production.mjs
     summary: production serves the commit, and its site passes the browser suite in both languages and the site audit
-  # Run by the hooks. CI judges the documents inside the coverage gate.
-  - id: documents
-    stage: [pre-commit, pre-push]
-    runs: bash scripts/docs.sh --check
-    summary: the documents follow the code
+  # Run by the hooks, in this order. CI judges the documents inside the coverage gate.
   - id: whitespace
     stage: [pre-commit]
     runs: git diff --cached --check
     summary: no stray whitespace and no conflict marker is committed
+  - id: renewed
+    stage: [pre-commit]
+    runs: node scripts/gates/generated.mjs --staged
+    summary: what is made of a staged file is written again and staged, by path
+  - id: documents
+    stage: [pre-commit, pre-push]
+    runs: bash scripts/docs.sh --check
+    summary: the documents follow the code
   - id: doctor
     stage: [pre-commit]
     runs: MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor

@@ -63,7 +63,8 @@ Another commit is asked about with `just done <commit>`.
 the built site before the deploy and on production after it. The existence matrix
 ([features](../features/README.md)) is judged between the build and the browser tests. Each has a
 baseline in `scripts/gates/`: an entry needs a reason and an issue, an entry that no longer fails has
-to go, and none may be added. A baseline is one of the two files that `scripts/gates/baseline.mjs`
-names. What a feature file calls "not applicable" is in no baseline; every run prints the list.
+to go, and none may be added. `scripts/gates/proofs.mjs` keeps the third,
+the models in Lean that share no case with the code. A baseline is one of the files that
+`scripts/gates/baseline.mjs` names. What a feature file calls "not applicable" also stands in `scripts/gates/not-applicable.json`.
 
 `just gates` runs what is judged without a browser, `just site-audit` the audit of a built site.

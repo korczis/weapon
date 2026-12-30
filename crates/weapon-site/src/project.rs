@@ -10,6 +10,8 @@ use crate::suites::{Evidence, State, Test, SUITES};
 use crate::topics::Topics;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
+use weapon_core::capability::CapabilityKind;
+use weapon_core::Config;
 
 pub(crate) const REPO: &str = "https://github.com/korczis/weapon";
 /// What a node of the graph may say it does to another, and the look of that edge.
@@ -25,7 +27,6 @@ const FAMILIES: [(&str, &str); 3] = [
     ("applications", "applications"),
     ("use-cases", "usecases"),
 ];
-const KIND_ORDER: [&str; 4] = ["just_recipe", "cargo_bin", "script", "mcp_server"];
 
 /// Every generated file, its path under the site directory first.
 // The one projection of every input the site is built from; grouping them into a struct would
@@ -95,6 +96,7 @@ pub fn files(
             &cases.services,
         ));
         out.push(site.api_page(&operations));
+        out.extend(site.rules_page());
         let suites = site.suites(evidence, &told, &cases)?;
         out.extend(site.test_pages(&suites, evidence.known.as_deref()));
         results.get_or_insert_with(|| published(&suites, evidence, commit));
@@ -203,7 +205,7 @@ impl Lang<'_> {
     }
 
     fn kinds(&self, entries: &[Value]) -> Vec<Value> {
-        KIND_ORDER
+        CapabilityKind::names()
             .iter()
             .map(|k| (k, entries.iter().filter(|e| e["kind"] == **k).count()))
             .filter(|(_, n)| *n > 0)
@@ -232,6 +234,7 @@ impl Lang<'_> {
         all["start"]["block"] = self.block(&all["start"]);
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
+        all["rules"]["all"] = Value::Null; // their own page carries them
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
         all["home"] = json!(self.url(""));
@@ -258,6 +261,12 @@ impl Lang<'_> {
         all["items"] = json!(entries);
         all["kinds"] = json!(kinds);
         all["mcp_tools"] = json!(self.mcp_tools);
+        all["origin"] = json!(ORIGIN);
+        // Where weapon serve listens unless it is told otherwise.
+        let server = format!("http://{}", Config::default().bind);
+        all["labs"]["editor"]["server"] = json!(server);
+        all["server"] = json!(server);
+        all["lab_cases"] = lab_cases();
         all["graphs"] = json!({ "tools": self.tools() });
         Ok(pretty(&all))
     }
@@ -492,6 +501,34 @@ impl Lang<'_> {
             json!({ "ops": operations }),
             json!([]),
         )
+    }
+
+    /// Each project rule with what holds it; no page where the repository has no rules.
+    fn rules_page(&self) -> Option<(String, String)> {
+        let all = self.words["rules"]["all"].as_array();
+        let mut all = all.filter(|all| !all.is_empty())?.clone();
+        let source = |file: &Value| {
+            let file = file.as_str().unwrap_or_default();
+            format!("{REPO}/blob/{}/{file}", self.commit)
+        };
+        for rule in &mut all {
+            rule["url"] = json!(source(&rule["file"]));
+            for test in rule["tests"].as_array_mut().into_iter().flatten() {
+                let row = test["row"].as_str().map(|row| self.url(row));
+                test["url"] = json!(row.unwrap_or_else(|| source(&test["file"])));
+                test["row"] = json!(test["row"].is_string());
+            }
+        }
+        Some(self.page(
+            "rules/_index",
+            "rules.html",
+            "rules/",
+            self.word("rules", "title"),
+            self.word("rules", "description"),
+            &[],
+            json!({ "rules": all }),
+            json!([]),
+        ))
     }
 
     /// Every suite with its tests, each with the claims of this language that rest on it.
@@ -964,11 +1001,19 @@ fn edge(source: &str, target: &str, kind: &str) -> Value {
     json!({ "source": source, "target": target, "kind": kind })
 }
 
+/// The log records and the callers that two labs show: the cases which the Rust tests judge.
+fn lab_cases() -> Value {
+    let all: Value = serde_json::from_str(include_str!("../../../tests/lab-vectors.json"))
+        .expect("the cases are JSON");
+    let audit = all["audit"].as_array().into_iter().flatten();
+    let records = audit.map(|case| (s(case, "in").to_string(), case["out"].clone()));
+    json!({ "records": records.collect::<serde_json::Map<_, _>>(), "callers": all["detect"] })
+}
+
 fn order(kind: &str) -> usize {
-    KIND_ORDER
-        .iter()
-        .position(|k| *k == kind)
-        .unwrap_or(KIND_ORDER.len())
+    let names = CapabilityKind::names();
+    let at = names.iter().position(|k| *k == kind);
+    at.unwrap_or(names.len())
 }
 
 fn slug(kind: &str) -> String {

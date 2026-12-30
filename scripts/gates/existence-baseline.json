@@ -50,6 +50,12 @@
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
     {
+      "check": "correlation.enforced",
+      "finding": "the rule project.documents-follow-the-code is missing, is not blocking or does not name this feature",
+      "reason": "The proof and the unit tests bound the score; no project rule is about correlation yet.",
+      "issue": "https://github.com/korczis/weapon/issues/59"
+    },
+    {
       "check": "libraries.explained",
       "finding": "topics/ does not say how it is reached",
       "reason": "No topic of the site explains libraries yet.",

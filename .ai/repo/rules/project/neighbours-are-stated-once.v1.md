@@ -48,3 +48,13 @@ reviewer compares them with the neighbour's source.
 just neighbours
 just docs-check
 ```
+
+```json
+{
+  "gates": ["neighbours", "documents", "coverage"],
+  "tests": [
+    "crates/weapon/tests/algoglyph.rs::the_limits_of_the_grouping_are_the_ones_algoglyph_keeps",
+    "crates/weapon/tests/docs.rs::the_documents_follow_the_code"
+  ]
+}
+```

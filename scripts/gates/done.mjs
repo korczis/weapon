@@ -9,9 +9,10 @@
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { SITE } from './address.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
-const SITE = 'https://korczis.github.io/weapon/data/build.json';
+const BUILD = `${SITE}data/build.json`;
 const REPO = 'repos/korczis/weapon/actions';
 const JOB = 'Verify production';
 
@@ -41,7 +42,7 @@ export function judge(run, commit) {
   if (merged === 1) return notYet(`${short(sha)} is not on origin/main, and is not the head of a merged pull request. If it was merged as another commit: just done <that commit>`);
   if (merged !== 0) return unknown(`git could not compare ${short(sha)} with origin/main`);
 
-  const page = run(['curl', '-fsS', '-m', '30', `${SITE}?nocache=${Date.now()}`]);
+  const page = run(['curl', '-fsS', '-m', '30', `${BUILD}?nocache=${Date.now()}`]);
   const served = page.status === 0 && /"commit":\s*"([0-9a-f]{40})"/.exec(page.stdout)?.[1];
   if (!served) return unknown('data/build.json of production names no commit');
   const holds = contains(there, served);

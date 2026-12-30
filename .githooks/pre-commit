@@ -4,5 +4,6 @@
 set -euo pipefail
 command -v majordomus >/dev/null 2>&1 || { echo "pre-commit: majordomus is required (https://majordomus.dev)" >&2; exit 1; }
 git diff --cached --check || exit $?
+node scripts/gates/generated.mjs --staged || exit $?
 bash scripts/docs.sh --check || exit $?
 MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor || exit $?

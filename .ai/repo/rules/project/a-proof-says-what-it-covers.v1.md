@@ -25,8 +25,11 @@ experiments compared their result with a number in their own script, and nothing
   tests hold. What the model leaves out stands at the top of the Lean file.
 - Every file in `lean/Weapon/` is imported by `lean/Weapon.lean`. `lean/theorems.txt` lists every theorem with
   its axioms; `bash scripts/lean.sh --write` renews it.
-- A constant or a comparison that both a model and the code hold has cases in `tests/proof-cases.json`,
-  which `lean/Check.lean` puts to the model and a Rust test to the code.
+- Every definition in `lean/Weapon/` is reached by a question in `lean/Check.lean`, with cases on both
+  sides of each border. `bash scripts/lean.sh --write` writes the answers of the models to
+  `tests/proof-cases.json`, and a Rust test puts the same cases to the code. Nobody edits that file.
+- A definition that only a theorem speaks of stands with its reason in
+  `scripts/gates/proofs-baseline.json`, which only shrinks.
 - An experiment compares what it measures with the `published.json` in its folder. A paper that states a
   figure of it has the sentence in `docs/claims.toml`, in both languages.
 - A limit, a count or a version in a text has its sentence in `docs/claims.toml` too, with the
@@ -36,14 +39,17 @@ experiments compared their result with a number in their own script, and nothing
 # Failure behaviour
 
 `scripts/lean.sh` fails on a warning, a file that is not imported, an axiom that is not Lean's own, a list
-that is stale and a model that answers a case otherwise; `scripts/lean-refusals.sh` plants each of these.
+that is stale, cases that are not what the models answer and a question whose cases all get one answer;
+`scripts/lean-refusals.sh` plants each of these. `scripts/gates/proofs.mjs` refuses a definition that no
+question reaches and a question that no Rust test takes; the test itself fails when the code answers
+otherwise.
 `crates/weapon/tests/claims.rs` fails when a sentence of `docs/claims.toml` no longer stands in its file,
 when no text is compared with a published result, and when a text names a theorem that is gone or its
 axioms wrongly. `scripts/cards.mjs --check` fails on a stale or wrongly described share card.
 
 No check finds a number that has no line in `docs/claims.toml`, a second copy of one in the same file, or
-a sentence that claims more than its theorem. The models of `Egress` and `Findings` share no cases with
-the code. The reviewer reads the statement of the theorem beside the sentence.
+a sentence that claims more than its theorem. Between two cases the code may still
+answer otherwise than the model, and a Rust test that takes the cases may compare too little. The reviewer reads the statement of the theorem beside the sentence.
 
 # Verification
 
@@ -51,4 +57,16 @@ the code. The reviewer reads the statement of the theorem beside the sentence.
 just lean
 cargo test -p weapon --test claims
 just experiments
+```
+
+```json
+{
+  "gates": ["lean", "proofs", "coverage", "experiments", "bench"],
+  "tests": [
+    "scripts/lean-refusals.sh",
+    "crates/weapon-core/tests/proof_cases.rs",
+    "crates/weapon/tests/claims.rs::a_text_states_the_numbers_the_repository_knows",
+    "crates/weapon/tests/claims.rs::a_theorem_that_a_text_names_exists_and_rests_on_what_it_says"
+  ]
+}
 ```

@@ -20,7 +20,7 @@ weapon react my-handlers.rhai --live                           # make the changi
 Without `--job`, weapon follows every job that is open or starts later, until it is interrupted.
 Jobs that were over before are left alone. An open one is followed from its first event, so a
 watch that is started again repeats the events of the jobs still open. `once` remembers over all
-jobs: add `"job"` to its fields to run once per job. The configuration says how the jobs are
+jobs, the last 10,000 values of each handler: add `"job"` to its fields to run once per job. The configuration says how the jobs are
 listed, in `[federation.scan.events.jobs]` (see `weapon.example.toml`).
 
 With more than one scanner configured, `--remote <name>` says which one to follow.

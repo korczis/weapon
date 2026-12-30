@@ -67,6 +67,12 @@ jobs:
         with:
           name: lcov
           path: lcov.info
+      # The demo starts the recipes of its lab, so it needs just beside the program.
+      - uses: taiki-e/install-action@just
+      - name: Build the program
+        run: cargo build --locked -p weapon
+      - name: The demo, asserted
+        run: bash demo/tests/e2e.test.sh
 
   # weapon against the real masscan, waveglass, majordomus and algoglyph: the scanner and the
   # libraries built from the pinned submodules, the majordomus release installed by its own

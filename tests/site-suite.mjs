@@ -623,7 +623,7 @@ async function models(page) {
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
-      audit: (x) => labs.audit(x).map(([action]) => action),
+      audit: labs.audit,
       doors: labs.doors,
       plugin: labs.plugin,
     };
@@ -725,6 +725,23 @@ async function cases(browser, l, env) {
   await phone.close(`${l.lang} cases phone`);
   await view.close(`${l.lang} cases`);
   return shown;
+}
+
+/** The page of the rules: every rule has gates and tests, and a test with a row on the site leads to it. */
+async function rules(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 390, height: 844 }, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}rules/`);
+  const all = await page.$$eval('[data-rule]', (items) => items.map((one) => [...one.querySelectorAll('ul')].map((ul) => ul.children.length)));
+  assert.ok(all.length > 10 && all.flat().every((n) => n > 0), `rules: ${JSON.stringify(all)}`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'rules: the page scrolls sideways');
+  await accessible(page, `${l.lang} rules`);
+  const row = page.locator('[data-rule] a[href*="/tests/"]').first();
+  const name = new URL(await row.getAttribute('href'), env.base).hash.slice(1);
+  await row.click();
+  await page.waitForURL(/\/tests\//);
+  assert.ok(await page.evaluate((id) => !!document.getElementById(id), name), `rules: no row ${name}`);
+  await view.close(`${l.lang} rules`);
 }
 
 /** The API reference: every OpenAPI operation is a row with a stable anchor, the navbar links to
@@ -1852,7 +1869,7 @@ export async function suite(browser, env) {
   if (env.console) parts.push(['first scan', firstScan]);
   for (const l of LANGS) {
     if (env.console) parts.push([`${l.lang} shown calls`, () => shownCalls(browser, l, env, open)]);
-    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, evidence, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.

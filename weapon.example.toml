@@ -25,10 +25,25 @@ rhai_dir = ".weapon/scripts"
 # Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is loaded unless this names
 # a folder, because loading a plugin runs its code. The path is absolute (`~` is expanded) and
 # lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
+# Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
 # What the client agreed to (engagement.example.toml). Empty: nothing is ever sent.
 engagement = ""
+
+# Exec also needs a non-empty token, supplied out of band.
+# Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
+# exec_token = ""
+
+# Every request to `weapon serve` that is more than a read shows its local token, as
+# `Authorization: Bearer <token>`. A new one is made at each start and written, for this user
+# alone, to `local-token` beside the audit log. Set WEAPON_LOCAL_TOKEN to choose it yourself.
+# local_token = ""
+
+# Web pages, besides this server's own /editor, that may open the /live socket and run
+# scripts. An origin is a whole host. WEAPON_LIVE_ORIGINS takes the same, separated by spaces.
+# Default: none.
+# live_origins = ["https://korczis.github.io"]
 
 [modes]
 # Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Its
@@ -43,19 +58,6 @@ elevated = false     # invoke capabilities marked high danger, such as native pl
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
-
-# Exec also needs a non-empty token, supplied out of band.
-# Set it via the WEAPON_EXEC_TOKEN environment variable, never in a tracked file.
-# exec_token = ""
-
-# Every request to `weapon serve` that is more than a read shows its local token, as
-# `Authorization: Bearer <token>`. A new one is made at each start and written, for this user
-# alone, to `local-token` beside the audit log. Set WEAPON_LOCAL_TOKEN to choose it yourself.
-# local_token = ""
-
-# Web pages, besides this server's own /editor, that may open the /live socket and run
-# scripts. An origin is a whole host. WEAPON_LIVE_ORIGINS takes the same, separated by spaces.
-# live_origins = ["https://korczis.github.io"]
 
 # Federated MCP endpoints advertised alongside local capabilities.
 # Point this at a running Majordomus server (see `majordomus serve ensure`).
@@ -186,6 +188,7 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # It is a WebAssembly module that imports nothing, and only this very file is loaded.
 # [[library]]
 # name = "survey"
+# description = "Known devices"
 # path = "survey.wasm"
 # sha256 = "..."                # shasum -a 256 survey.wasm
 # entry = "wg_call"

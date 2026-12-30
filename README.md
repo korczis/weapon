@@ -30,9 +30,10 @@ For your **own** systems, or ones you are contracted to test.
   recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation, every exec and every refusal of a gate is written to an append-only audit log;
-  a malformed request, an unknown name and a successful read of weapon's own registry are not, though every call
-  to a joined server or library is. A flood of callers without a token is only counted after 60 a
+  Every invocation, every exec and every refusal of a gate is written to an append-only audit log, and
+  so is every call to a joined server or library. A successful read of weapon's own registry is not, nor is a
+  request that weapon cannot read or that names an operation or a server it does not know. An unknown capability
+  is logged like any other invocation, and a flood of callers without a token is only counted after 60 a
   minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
@@ -106,8 +107,11 @@ weapon --root . mcp                   # MCP over stdio
 
 The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-first-scan-step-by-step).
 
+weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.
+
 Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
-federation and the audit log, and name it with `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
+federation and the audit log ([every setting with its default](docs/settings.md)), and name it with
+`--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
 path in it starts at the folder of the file, except `modules_dir` and `rhai_dir`, which start at
 `root`. git ignores both `weapon.toml` and `engagement.toml`.
@@ -324,6 +328,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   generated synthetic lab; `just demo-test` asserts discovery, both Rhai
   pipelines and the audit trail (part of `just verify`).
 
+- **Rules name what holds them** — every rule under `.ai/repo/rules/project` names its gates and tests, and
+  `just gates` refuses one that does not. The site shows them on its page of rules.
 - **Documents follow the code** — `just docs-check` compares the documents with the program: links,
   paths, commands, options, variables and examples. `just docs` writes the lists the program can
   print. `just hooks` runs the gate before every commit and push of your clone, and needs
@@ -344,8 +350,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench` and `just neighbours`. CI runs `just neighbours` and,
-briefly, the benchmarks of the core.
+`just verify` runs all of this except `just bench`, `just neighbours` and `just done`. CI
+runs the neighbours too, and of the benchmarks only a short run of the core's.
 
 ## Layout
 

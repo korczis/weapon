@@ -579,6 +579,19 @@ impl Evidence {
             .collect()
     }
 
+    /// The one test of a file under a name, with or without its module.
+    pub fn at(&self, file: &str, name: &str) -> Result<Option<&Test>, String> {
+        let same = |t: &&Test| {
+            t.file == file && (t.name == name || t.name.ends_with(&format!("::{name}")))
+        };
+        let all: Vec<&Test> = self.tests.iter().filter(same).collect();
+        match all[..] {
+            [] => Ok(None),
+            [one] => Ok(Some(one)),
+            _ => Err(format!("{file} holds {} tests called {name}", all.len())),
+        }
+    }
+
     /// A text with the tests it names as links to their rows.
     pub fn linked(&self, text: &str, url: &dyn Fn(&str) -> String) -> String {
         let named = self.named(text);

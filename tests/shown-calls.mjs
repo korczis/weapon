@@ -28,6 +28,8 @@ export async function shownCalls(browser, l, env, open) {
   const lab = async (surface) => page.locator(`#lab [data-call=${surface}]`).textContent();
   await page.waitForFunction((last) => document.querySelector('#lab [data-call=mcp]').textContent.includes(last), '"-v"');
   mine.push({ id, says: ARGS, calls: { cli: await lab('cli'), mcp: await lab('mcp'), http: await lab('http') } });
+  // The page names the usual address; the server of this test has a free port.
+  const usual = `${await page.locator('script[data-server]').getAttribute('data-server')}/`;
   await view.close(`${l.lang} shown calls`);
 
   const dir = mkdtempSync(join(tmpdir(), 'weapon-shown-'));
@@ -47,9 +49,8 @@ export async function shownCalls(browser, l, env, open) {
       assert.deepEqual(said(cli), says, `${calls.cli}\n${cli}`);
       const mcp = JSON.parse(await run('weapon', ['mcp'], { ...options, input: `${calls.mcp}\n` }));
       assert.deepEqual(said(mcp.result.content[0].text), says, calls.mcp);
-      // The page names the usual address; this server has a free port.
-      assert.ok(calls.http.includes('http://127.0.0.1:8787/'), calls.http);
-      const http = await run('bash', ['-c', calls.http.replace('http://127.0.0.1:8787/', server.url)], options);
+      assert.ok(usual.startsWith('http') && calls.http.includes(usual), calls.http);
+      const http = await run('bash', ['-c', calls.http.replace(usual, server.url)], options);
       assert.deepEqual(said(http), says, `${calls.http}\n${http}`);
     }
   } finally {

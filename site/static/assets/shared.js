@@ -11,8 +11,8 @@
   /** Whether `text` holds every word of `query`, in any order. Nothing asked finds everything. */
   const matches = (query, text) => plain(query).split(/\s+/).every((word) => plain(text).includes(word));
 
-  /** Where `weapon serve` listens unless it is told otherwise. */
-  const SERVER = 'http://127.0.0.1:8787';
+  /** Where `weapon serve` listens unless it is told otherwise: the site says it on this script's element. */
+  const SERVER = globalThis.document?.currentScript?.dataset.server;
   const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
   const word = (text) => (/^[\w@%+=:,./-]+$/.test(text) ? text : quoted(text));
 
@@ -26,8 +26,8 @@
   });
 
   /** A run of one capability, from the shell, from an agent and from a program. */
-  function invocation(id, args = []) {
-    const { http, mcp } = calls('invoke', 'weapon_invoke', args.length ? { id, args } : { id });
+  function invocation(id, args = [], server = SERVER) {
+    const { http, mcp } = calls('invoke', 'weapon_invoke', args.length ? { id, args } : { id }, server);
     // Without `--` the shell command would take an argument such as --release for its own.
     return { cli: ['weapon invoke', id, ...(args.length ? ['--', ...args.map(word)] : [])].join(' '), mcp: JSON.stringify(mcp), http };
   }

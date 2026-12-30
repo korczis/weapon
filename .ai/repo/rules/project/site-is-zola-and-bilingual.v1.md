@@ -51,3 +51,14 @@ just site
 just site-e2e
 cargo test -p weapon-site
 ```
+
+```json
+{
+  "gates": ["site", "site-browser", "site-audit", "production", "coverage"],
+  "tests": [
+    "crates/weapon-site/tests/site.rs::each_fault_is_refused",
+    "crates/weapon-site/tests/site.rs::every_capability_and_kind_gets_a_page_in_both_languages",
+    "tests/site-suite.mjs"
+  ]
+}
+```

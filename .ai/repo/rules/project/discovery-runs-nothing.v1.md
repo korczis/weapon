@@ -26,6 +26,9 @@ weapon is run on trees somebody else could write to. Until revision a7d9c1f a li
 - `max_extra` of a recipe comes from its header, and `execute` refuses a word too many. Where the
   header leaves the number uncertain, it is none.
 
+The features this rule binds: [Discovery](../../features/discovery.md),
+[Native plugins](../../features/native-plugins.md).
+
 # Failure behaviour
 
 `cargo test -p weapon-core` fails when a folder inside the tree is trusted. The experiments
@@ -37,4 +40,16 @@ recipe. Both run in CI.
 ```sh
 cargo test -p weapon-core
 just experiments
+```
+
+```json
+{
+  "gates": ["coverage", "experiments"],
+  "tests": [
+    "crates/weapon-core/src/plugin.rs::only_a_folder_outside_the_examined_tree_is_trusted",
+    "crates/weapon-core/src/discovery.rs::a_plugin_loads_only_from_the_operators_folder",
+    "docs/experiments/quiet-reading/run.mjs",
+    "docs/experiments/agent-reach/run.mjs"
+  ]
+}
 ```

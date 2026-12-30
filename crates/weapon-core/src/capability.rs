@@ -44,6 +44,13 @@ impl CapabilityKind {
         ("exec", Self::Exec),
     ];
 
+    /// The name of every kind, in the order people are shown them.
+    pub fn names() -> Vec<&'static str> {
+        let mut names: Vec<_> = Self::WORDS.iter().map(|(_, kind)| kind.word()).collect();
+        names.dedup();
+        names
+    }
+
     /// The one name of a kind on every surface, the same as in JSON.
     pub fn word(self) -> &'static str {
         match self {

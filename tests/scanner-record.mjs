@@ -3,6 +3,7 @@
 // answer has changed: invented answers once hid faults that only the real program showed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { banner, open, start, table } from './scanner-real.mjs';
+import { form } from './form.mjs';
 import { covered } from './scanner.mjs';
 
 const FILE = new URL('scanner.json', import.meta.url);
@@ -57,12 +58,6 @@ try {
   real.end();
 }
 
-/** The form of a value: its fields and their kinds, whatever stands in them. */
-function form(value) {
-  if (Array.isArray(value)) return [...new Set(value.map((one) => JSON.stringify(form(one))))].sort();
-  if (value === null || typeof value !== 'object') return typeof value;
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, form(value[key])]));
-}
 /** The tools as they are; of an answer what the server says in fields, not its text for people. */
 const forms = (all) => Object.fromEntries(Object.entries(all).map(([name, one]) => [name, JSON.stringify(name === 'tools' ? one : { error: !!one.isError, told: form(one.structuredContent) })]));
 

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{# What holds each rule of the project: its gates in their own words, and its tests, each leading to its row or its source.
+   All of it is read from the rules; no name is typed here. #}
+{% block main %}{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}
+<h1 class="display text-4xl md:text-5xl">{{ d.rules.title }}</h1>
+<p class="mt-3 max-w-3xl text-lg">{{ d.rules.description }}</p>
+<p class="mt-2 max-w-3xl">{{ d.rules.limit }}</p>
+<ul class="mt-8 grid gap-6">{% for r in x.rules %}<li id="{{ r.id }}" class="panel scroll-mt-24 p-5" data-rule>
+  <h2 class="text-xl font-semibold text-heading" lang="en"><a class="inline-flex min-h-11 items-center hover:underline" href="#{{ r.id }}">{{ r.title }}</a></h2>
+  <p lang="en" class="max-w-3xl">{{ r.about }}</p>
+  <h3 class="mt-4 text-sm font-semibold text-heading">{{ d.rules.gates }}</h3>
+  <ul class="mt-1 grid gap-1">{% for g in r.gates %}<li lang="en"><span class="mark" translate="no">{{ g.id }}</span> {{ g.about }}</li>{% endfor %}</ul>
+  <h3 class="mt-4 text-sm font-semibold text-heading">{{ d.rules.tests }}</h3>
+  <ul>{% for t in r.tests %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ t.url }}" translate="no">{{ t.name }}</a></li>{% endfor %}</ul>
+  <p class="mt-2"><a class="inline-flex min-h-11 items-center text-fg-brand underline" href="{{ r.url }}">{{ d.rules.source }}</a></p>
+</li>{% endfor %}</ul>
+{% endblock main %}

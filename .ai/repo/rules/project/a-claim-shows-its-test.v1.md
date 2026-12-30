@@ -61,3 +61,14 @@ cargo test -p weapon --test rules
 just site
 just site-e2e
 ```
+
+```json
+{
+  "gates": ["site", "coverage", "production"],
+  "tests": [
+    "crates/weapon-site/tests/evidence.rs::a_log_that_does_not_hold_is_refused",
+    "crates/weapon-site/tests/evidence.rs::a_text_leads_to_the_tests_it_names",
+    "crates/weapon/tests/rules.rs::only_what_passed_the_tests_is_published"
+  ]
+}
+```

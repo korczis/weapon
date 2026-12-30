@@ -85,6 +85,10 @@ href = "topics/"
 label = { en = "Papers and labs", cs = "Výklad a laboratoře" }
 about = { en = "How each part works and where it ends", cs = "Jak jednotlivé části fungují a kde mají meze" }
 [[nav]]
+href = "rules/"
+label = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }
+about = { en = "Each rule of the project with its gates and tests", cs = "Ke každému pravidlu projektu jeho kontroly a testy" }
+[[nav]]
 href = "tests/"
 label = { en = "What was tested", cs = "Co je otestováno" }
 about = { en = "Every test, and the sentences that rest on it", cs = "Všechny testy a tvrzení, která na nich stojí" }
@@ -619,6 +623,14 @@ neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, a
 proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope, the limits of reactions and the reading of findings.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu, limitů reakcí a čtení nálezů." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
+
+[rules]
+title = { en = "Rules and what holds them", cs = "Pravidla a co je hlídá" }
+description = { en = "The rules weapon is built by. Beside each stand the gates that refuse a change against it, and the tests they run.", cs = "Pravidla, podle kterých weapon vzniká. U každého jsou kontroly, které odmítnou změnu proti němu, a testy, které kontroly spouštějí." }
+limit = { en = "A gate checks that these tests exist and run. Whether each would fail when its rule is broken is judged by the person who reviews the change.", cs = "Kontrola ověřuje, že tyto testy existují a běží. Zda by každý z nich při porušení pravidla opravdu selhal, posuzuje člověk, který změnu kontroluje." }
+gates = { en = "Gates", cs = "Kontroly" }
+tests = { en = "Tests and programs", cs = "Testy a programy" }
+source = { en = "The whole rule", cs = "Celé znění pravidla" }
 
 [usecases]
 title = { en = "Operations", cs = "Operace" }
