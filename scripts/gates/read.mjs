@@ -9,7 +9,7 @@
 //
 // Not seen: whether the reader was independent and read with care. The record says who it was.
 //
-//   node scripts/gates/read.mjs                                     judges
+//   node scripts/gates/read.mjs [--list]                            judges; names the texts that changed
 //   node scripts/gates/read.mjs --record READER WRONG [OPEN …]      adds the reading of today
 
 import { execFileSync } from 'node:child_process';
@@ -21,9 +21,9 @@ import { fileBefore } from './baseline.mjs';
 /** The owner's decision of 2026-12-30 is a reading before each release; the age is a proposal. */
 const DAYS = 30;
 const LIST = 'docs/readings.json';
-const READ = ['README.md', 'PAPER.md', 'TALK.md', 'docs/*.md', 'demo/*.md', 'site/i18n/*.toml'];
+const READ = ['README.md', 'PAPER.md', 'TALK.md', 'docs/*.md', 'demo/*.md', '*.example.toml', 'site/i18n/*.toml'];
 const LEFT = /^docs\/adr\//; // a decision record keeps its history
-const DERIVED = /(<!-- derived:\S+ -->)[\s\S]*?(<!-- \/derived -->)/g;
+const DERIVED = /(<!-- (?:derived:)?(\S+) -->)[\s\S]*?(<!-- \/(?:derived|\2) -->)/g;
 
 const day = (time) => new Date(time).toISOString().slice(0, 10);
 const versionOf = (toml) => toml.match(/^version = "(.+)"$/m)?.[1];
@@ -31,7 +31,7 @@ const versionOf = (toml) => toml.match(/^version = "(.+)"$/m)?.[1];
 /** Every text a reader meets, with the hash of what a person wrote in it. */
 export function texts(root) {
   const files = execFileSync('git', ['ls-files', '-z', ...READ], { cwd: root, encoding: 'utf8' }).split('\0');
-  const hash = (file) => createHash('sha256').update(readFileSync(join(root, file), 'utf8').replace(DERIVED, '$1$2')).digest('hex').slice(0, 16);
+  const hash = (file) => createHash('sha256').update(readFileSync(join(root, file), 'utf8').replace(DERIVED, '$1$3')).digest('hex').slice(0, 16);
   return Object.fromEntries(files.filter((f) => f && !LEFT.test(f)).map((f) => [f, hash(f)]));
 }
 
@@ -83,8 +83,9 @@ export function main(options = [], root = resolve(import.meta.dirname, '../..'),
   };
   const refused = refusals({ readings: list.readings, read: list.texts, now, version, before, today });
   for (const why of refused) console.error(`read: refused, ${why}`);
-  const changed = Object.keys(now).filter((f) => list.texts[f] !== now[f]).length;
-  console.log(`read: ${refused.length ? `FAIL, ${refused.length} refused` : 'OK'}, ${Object.keys(now).length} texts, ${changed} changed or new since the last reading`);
+  const changed = Object.keys(now).filter((f) => list.texts[f] !== now[f]);
+  if (options.includes('--list')) changed.forEach((f) => console.log(f));
+  console.log(`read: ${refused.length ? `FAIL, ${refused.length} refused` : 'OK'}, ${Object.keys(now).length} texts, ${changed.length} changed or new since the last reading`);
   return refused.length ? 1 : 0;
 }
 

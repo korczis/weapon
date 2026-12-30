@@ -607,6 +607,7 @@ test('read: a version goes out with texts that somebody has read', async () => {
   // Between two versions a text may change, and a list that a program writes changes nothing.
   write(root, { 'docs/a.md': 'Two, better.', 'README.md': 'One.\n<!-- derived:a -->\nnew\n<!-- /derived -->\n' });
   assert.match(await refuses(), /1 changed or new since the last reading/);
+  assert.match((await ask(['--list'])).said, /^docs\/a\.md\n/);
   await refuses(null, '2027-02-09');
   await refuses(/is 31 days old, and 30 are the most/, '2027-02-10');
   await refuses(/is in the future/, '2027-01-09');

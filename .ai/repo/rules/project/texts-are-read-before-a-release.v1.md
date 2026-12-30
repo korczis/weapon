@@ -28,8 +28,9 @@ is read by an independent reader before each release, with a dated record.
 - What is wrong is corrected before the reading is recorded. What stays open names its issue.
 - `node scripts/gates/read.mjs --record "who read" WRONG [ISSUE …]` adds the reading of today to
   `docs/readings.json`, with a hash of every text. A reading is never changed afterwards.
-- The texts are `README.md`, `PAPER.md`, `TALK.md`, `docs/`, `demo/` and the texts of the site.
-  Decision records keep their history and are left out.
+- The texts are `README.md`, `PAPER.md`, `TALK.md`, `docs/`, `demo/`, the two `*.example.toml`
+  with their comments, and the texts of the site. `node scripts/gates/read.mjs --list` names those that
+  changed since the last reading. Decision records keep their history and are left out.
 
 # Failure behaviour
 
