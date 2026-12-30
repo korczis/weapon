@@ -20,7 +20,7 @@ en = '''
 
 The line between the last two is the difference between a list written by the owners of the workspace and the whole language of the shell [@t1059]. It is a difference of degree, not a wall: a recipe can itself do anything, and one that passes its arguments to a shell opens the same power under another name.
 
-A fourth switch, `elevated`, concerns single capabilities. One marked `high`, today those of [native plugins](topic:native-plugins), is refused on every surface until the switch is on. It is off.
+A fourth switch, `elevated`, concerns single capabilities. One marked `high`, today those of [native plugins](topic:native-plugins) and the active programs of the [arsenal](topic:local-arsenal), is refused on every surface until the switch is on. It is off.
 '''
 cs = '''
 - **Introspekce** dovoluje číst [registr](topic:capability-contract) a sestavit ho znovu. Je zapnutá. Po vypnutí vidí volající jen režimy a schopnost může zavolat jen ten, kdo už zná její jméno.
@@ -29,7 +29,7 @@ cs = '''
 
 Hranice mezi posledními dvěma dělí seznam, který napsali vlastníci workspace, od celého jazyka shellu [@t1059]. Je to rozdíl v míře, ne zeď: recept sám může dělat cokoli a ten, který své argumenty předá shellu, otevírá tutéž pravomoc pod jiným jménem.
 
-Čtvrtý přepínač, `elevated`, se týká jednotlivých schopností. Ta, která má stupeň `high`, dnes tedy schopnosti z [nativních pluginů](topic:native-plugins), se na všech rozhraních odmítá, dokud ho nezapnete. Ve výchozím stavu je vypnutý.
+Čtvrtý přepínač, `elevated`, se týká jednotlivých schopností. Ta, která má stupeň `high`, dnes tedy schopnosti z [nativních pluginů](topic:native-plugins) a aktivní programy [arzenálu](topic:local-arsenal), se na všech rozhraních odmítá, dokud ho nezapnete. Ve výchozím stavu je vypnutý.
 '''
 [[sections]]
 id = "theorem"

@@ -30,8 +30,8 @@ For your **own** systems, or ones you are contracted to test.
   recipe; weapon refuses it.
 - **Safe by default.** Loopback bind; introspection and orchestration on;
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
-  Every invocation, every exec and every refused request is written to an append-only audit log;
-  a read that succeeds is not, and a flood of callers without a token is only counted after 60 a
+  Every invocation, every exec and every refusal of a gate is written to an append-only audit log;
+  a malformed request, an unknown name and a read that succeeds are not, and a flood of callers without a token is only counted after 60 a
   minute. The exec gate is proven in Lean4.
 - **The HTTP server asks who is calling.** A web page of a foreign origin is refused, and anything
   but a GET or HEAD needs the local token that `weapon serve` makes at each start. Reads need no
@@ -316,7 +316,8 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   matrix there. What CI and the hooks run is declared in
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
-`just verify` runs all of this except `just bench` and `just neighbours`, which CI runs as well.
+`just verify` runs all of this except `just bench` and `just neighbours`. CI runs `just neighbours` and,
+briefly, the benchmarks of the core.
 
 ## Layout
 

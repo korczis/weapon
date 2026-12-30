@@ -20,7 +20,7 @@ Each line is one JSON object [@jsonl] with a time, an action, a caller and a det
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-The line is written **before** the process starts. A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome is not recorded: neither the exit code nor the duration is in the log.
+The line is written **before** the process starts. A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of a call is not recorded: neither the exit code nor the duration is in the log. Only a run of the [arsenal](topic:local-arsenal) gets a second line that says how it ended.
 
 A request that weapon turns down leaves a line with the action `refused`. Its detail says what was asked, why it was refused and what the request held:
 
@@ -41,7 +41,7 @@ Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a pod
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-Řádek se zapíše **dřív**, než se proces spustí. I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek: v logu není návratový kód ani doba běhu.
+Řádek se zapíše **dřív**, než se proces spustí. I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek volání: v logu není návratový kód ani doba běhu. Jen běh [arzenálu](topic:local-arsenal) má druhý řádek, který říká, jak skončil.
 
 Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, oč se žádalo, proč to neprošlo a co požadavek obsahoval:
 

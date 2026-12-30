@@ -338,5 +338,6 @@ IPv4 only.
 
 weapon passes the duration on and cannot check it, because the plan does not state it. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
-And the engagement binds the operation `scan` only: a script or a recipe of yours that runs a scanner by
+And the engagement binds the operation `scan` and the active programs of the
+[arsenal](arsenal.md) only: a script or a recipe of yours that runs a scanner by
 itself is not judged by it.

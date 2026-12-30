@@ -20,7 +20,7 @@ A script adds its own lines with `log`.
 
 ## What it does not do
 
-It does not record a read that succeeds, and it does not prove that nobody edited the file.
+It does not record a read that succeeds, a malformed request or an unknown name, and it does not prove that nobody edited the file.
 
 ## Made of
 
