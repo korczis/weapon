@@ -893,6 +893,8 @@ fn a_job_that_a_flow_lost_sight_of_holds_the_next_one_back() {
         (&json!("failed"), &json!(1))
     );
     assert_eq!(end["end"]["steps"][0]["state"], "unknown", "{end}");
+    // Its guard goes on telling the job to stop, so the job runs only while it ignores that.
+    desk.play().deaf = true;
     desk.play().dead.clear();
     desk.play().listless = true;
     let why = desk.scan(action()).unwrap_err();
@@ -901,7 +903,7 @@ fn a_job_that_a_flow_lost_sight_of_holds_the_next_one_back() {
     assert!(desk.ask(&["stop", "look", &id]).is_err());
     assert_eq!(desk.play().told.last().unwrap(), "wide-0");
     desk.play().listless = false;
-    desk.set("wide", 0, vec![], "running");
+    assert_eq!(desk.jobs("wide", 1)[0].state, "running");
     // A configuration with another log, and one that calls the scanner something else, see it too.
     let whole = std::fs::read_to_string(desk.dir.join("weapon.toml")).unwrap();
     for (from, to) in [
@@ -935,6 +937,7 @@ fn a_job_that_a_flow_lost_sight_of_holds_the_next_one_back() {
         state: "running",
     };
     desk.play().jobs.get_mut("wide").unwrap().push(other);
+    desk.play().deaf = false;
     stopped(&desk, &id);
     let states: Vec<_> = desk.jobs("wide", 2).iter().map(|job| job.state).collect();
     assert_eq!(states, ["cancelled", "running"]);
@@ -1297,6 +1300,10 @@ impl Desk {
         self.set("wide", 0, vec![], "succeeded");
         let end = self.end(id);
         assert_eq!(end["state"], "succeeded", "{end}");
+        self.records(id)
+    }
+
+    fn records(&self, id: &str) -> Vec<Value> {
         let told = self.ask(&["records", "look", id]).unwrap();
         told["records"].as_array().unwrap().clone()
     }
@@ -1373,8 +1380,12 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
         let told = desk.dir.join("pid");
         let nmap = format!("#!/bin/sh\necho $$ > {}\nexec sleep 60\n", told.display());
         let path = desk.program(&nmap);
-        let mut command = desk.command(&["scan", "look", &action().to_string()]);
-        let out = command.env("PATH", path).output().unwrap();
+        // Not every machine has an nmap of its own.
+        let start = || {
+            let mut command = desk.command(&["scan", "look", &action().to_string()]);
+            command.env("PATH", &path).output().unwrap()
+        };
+        let out = start();
         let id = serde_json::from_slice::<Value>(&out.stdout).unwrap()["id"].clone();
         let id = id.as_str().unwrap();
         desk.jobs("wide", 1);
@@ -1392,7 +1403,7 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
         if both {
             // Nobody is left to end them. The next flow is told whose they are and what to do.
             desk.over(id);
-            let why = desk.scan(action()).unwrap_err();
+            let why = String::from_utf8(start().stderr).unwrap();
             assert!(
                 why.contains(id) && why.contains("weapon stop look"),
                 "{why}"
@@ -1469,15 +1480,41 @@ fn ports_without_an_answer_are_counted_in_every_step() {
         (&steps[0]["unanswered"], &steps[1]["unanswered"]),
         (&json!(2), &Value::Null)
     );
-    assert_eq!(end["end"]["unanswered"], 2);
-    let job = json!({ "job": id }).to_string();
-    let told = desk.ask(&["call", "look", "flow_jobs_get", &job]).unwrap();
-    assert!(told.to_string().contains(r#""unanswered":2"#), "{told}");
+    let sum = |id: &str| {
+        let job = json!({ "job": id }).to_string();
+        let told = desk.ask(&["call", "look", "flow_jobs_get", &job]).unwrap();
+        told.to_string()
+    };
+    // The second scanner does not tell of such ports, so nobody knows how many there are.
+    assert_eq!(end["end"]["unanswered"], Value::Null);
+    assert!(sum(&id).contains(r#""unanswered":null"#), "{}", sum(&id));
+    // They are records of the flow though they are of its first step, or they would look closed.
+    let told = desk.records(&id);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(
+        (&told[0]["ip"], &told[0]["ports"], &told[0]["status"]),
+        (&json!(ip(2)), &json!("22,80"), &json!("filtered"))
+    );
+    // When both tell of them, the sum is known.
+    let both = "closed = [\"closed\"]\nunanswered = [\"filtered\"]\nports = \"/ports\"\nsteady";
+    desk.change("weapon.toml", "closed = [\"closed\"]\nsteady", both);
     let id = desk.scan(action()).unwrap();
     desk.jobs("deep", 2);
+    let seen = vec![record(&ip(1), 22), silent("22,80")];
+    desk.set("deep", 1, seen, "succeeded");
+    desk.jobs("wide", 1);
+    let mut rest = silent("1-10");
+    rest["ip"] = ip(1).into();
+    desk.set("wide", 0, vec![rest], "succeeded");
+    let end = desk.end(&id);
+    assert_eq!(end["end"]["unanswered"], 12, "{end}");
+    assert!(sum(&id).contains(r#""unanswered":12"#), "{}", sum(&id));
+    assert_eq!(desk.records(&id).len(), 2);
+    let id = desk.scan(action()).unwrap();
+    desk.jobs("deep", 3);
     let mut nothing = silent("");
     nothing["ports"] = Value::Null;
-    desk.set("deep", 1, vec![nothing], "succeeded");
+    desk.set("deep", 2, vec![nothing], "succeeded");
     let end = desk.end(&id);
     let why = end["end"]["why"].as_str().unwrap();
     assert!(why.contains("cannot be read"), "{end}");
