@@ -197,14 +197,23 @@ use_cases:
 # Every entry here is reconciled by `majordomus doctor`: the path must resolve (on PATH,
 # repo-relative, or absolute in the hook line), be executable, and be invoked by the
 # artifact named in wired_by without its exit code being swallowed.
+# scripts/gates/ci-model.mjs compares the list with the hook stages of ci/gates.yaml, both ways.
 enforcement:
-  - name: doctor-on-commit
-    path: majordomus
-    args: [doctor]
+  - name: whitespace-on-commit
+    path: git
+    args: [diff, --cached, --check]
+    wired_by: git-hook:pre-commit
+  - name: renewed-on-commit
+    path: node
+    args: [scripts/gates/generated.mjs, --staged]
     wired_by: git-hook:pre-commit
   - name: documents-on-commit
     path: scripts/docs.sh
     args: [--check]
+    wired_by: git-hook:pre-commit
+  - name: doctor-on-commit
+    path: majordomus
+    args: [doctor]
     wired_by: git-hook:pre-commit
   - name: documents-on-push
     path: scripts/docs.sh

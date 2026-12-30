@@ -102,7 +102,8 @@ demo-clean:
 experiments: build
     bash scripts/experiments.sh
 
-# Full local verification, mirroring CI.
+# What CI runs, but for the benchmarks, the real neighbours and production: scripts/gates/ci-model.mjs
+# compares it with ci/gates.yaml.
 verify: lint test coverage lean lockfile-public site gates site-e2e site-audit demo-test experiments
     @echo "weapon: all gates green"
 

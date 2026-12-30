@@ -13,10 +13,9 @@ fn every_rule_of_this_repository_is_shown_with_what_holds_it() {
     };
     let all = rules::held(&root, &evidence).unwrap();
     let files = std::fs::read_dir(root.join(".ai/repo/rules/project")).unwrap();
-    let files = files
-        .flatten()
-        .filter(|f| f.file_name().to_string_lossy().ends_with(".v1.md"));
-    assert_eq!(all.len(), files.count());
+    let names = files.flatten().map(|f| f.file_name());
+    let names = names.filter(|n| n != "README.md");
+    assert_eq!(all.len(), names.count());
     for rule in &all {
         assert!(
             rule["title"].as_str().is_some_and(|t| !t.is_empty()),
@@ -80,6 +79,22 @@ fn a_test_is_found_by_its_file_and_name_and_only_when_it_is_the_one() {
     assert!(rules::held(&root, &evidence)
         .unwrap_err()
         .contains("a.v1.md"));
+    // A rule that names a test which is gone has no silent gap, and its second version stays.
+    std::fs::remove_file(folder.join("a.v1.md")).unwrap();
+    std::fs::write(folder.join("README.md"), "```json\n{\n```\n").unwrap();
+    let rule = |test: &str| {
+        let text = format!("title: A\n```json\n{{ \"tests\": [\"{test}\"] }}\n```\n");
+        std::fs::write(folder.join("a.v2.md"), text).unwrap();
+        rules::held(&root, &evidence)
+    };
+    let all = rule("a.rs::one").unwrap();
+    assert_eq!((&all[0]["id"], all.len()), (&"a".into(), 1));
+    assert_eq!(all[0]["tests"][0]["row"], "tests/weapon/#a::one");
+    assert!(rule("a.rs::gone").unwrap_err().contains("no test `gone`"));
+    assert_eq!(
+        rule("a.mjs").unwrap()[0]["tests"][0]["row"],
+        serde_json::Value::Null
+    );
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(rules::held(&root, &evidence), Ok(vec![]));
 }

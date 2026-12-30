@@ -16,8 +16,9 @@ order: 100
 
 [`gates.yaml`](gates.yaml) names every check, the job or the hook that runs it, and the command. A
 job or a check that is added, renamed or dropped is changed there in the same commit:
-`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/` and
-`.ai/repo/policy.yaml`, and CI refuses a difference in either direction.
+`node scripts/gates/ci-model.mjs` compares the file with `.github/workflows/`, `.githooks/`,
+`enforcement` in `.ai/repo/policy.yaml` and the recipe `verify` of the `justfile`, and CI refuses a difference
+in either direction. A line it does not know is refused, wherever it stands.
 
 ## From a change to the live site
 
