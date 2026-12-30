@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tokio::sync::{RwLock, Semaphore};
@@ -45,6 +45,10 @@ pub struct AppState {
     pub audit: Audit,
     /// The jobs that all sockets together may still follow.
     pub follows: Arc<Semaphore>,
+    /// The sockets that may still be opened, and how long one stays that shows no token and says
+    /// nothing.
+    pub sockets: Arc<Semaphore>,
+    pub idle: Duration,
     /// One count for each reason, so that a flood of one kind hides no other.
     knocks: Arc<Mutex<BTreeMap<String, Knocks>>>,
     awaited: Arc<Mutex<Awaited>>,
@@ -60,6 +64,8 @@ impl AppState {
             reg: Arc::new(RwLock::new(reg)),
             audit,
             follows: Arc::new(Semaphore::new(crate::follow::MOST)),
+            sockets: Arc::new(Semaphore::new(crate::live::MOST)),
+            idle: crate::live::IDLE,
             knocks: Arc::default(),
             awaited: Arc::default(),
             began: Instant::now(),

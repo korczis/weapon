@@ -93,7 +93,11 @@ pub fn document(version: &str) -> Value {
                 "get": {
                     "summary": format!("WebSocket of the editor and the console: {}; one JSON object per text frame", REQUESTS.join(", ")),
                     "x-requests": REQUESTS,
-                    "responses": { "101": { "description": "switched to WebSocket" }, "403": { "description": "origin not in live_origins" } }
+                    "responses": {
+                        "101": { "description": "switched to WebSocket; the first frame is `hello`, and `silence_ms` of each of its `scanners` is the longest time in milliseconds between two frames of a living follow" },
+                        "403": { "description": "origin not in live_origins" },
+                        "503": { "description": format!("{} sockets are open, the most a server keeps", crate::live::MOST) }
+                    }
                 }
             },
             "/exec": {
@@ -244,6 +248,9 @@ mod tests {
         let live = &doc["paths"]["/live"]["get"];
         assert_eq!(live["x-requests"], json!(REQUESTS));
         assert!(live["summary"].as_str().unwrap().contains("save, follow"));
+        let told = |code: &str| live["responses"][code]["description"].to_string();
+        assert!(told("101").contains("silence_ms"), "{live}");
+        assert!(told("503").contains("64 "), "{live}");
     }
 
     #[test]
