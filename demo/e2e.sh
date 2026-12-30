@@ -6,6 +6,7 @@
 #   2. summary    — per-kind counts
 #   3. compose    — run the recon + pivot-map Rhai pipelines
 #   4. audit      — show the append-only audit trail of what ran
+#   5. rules      — evaluate the detections over a recorded run, in labs of their own
 #
 # Nothing targets any real host or person. The lab is generated fresh and only
 # echoes simulated actions. See demo/gen-lab.sh and demo/README.md.
@@ -45,5 +46,8 @@ if [[ -s "$LAB/.weapon/audit.jsonl" ]]; then
 else
     echo "(no audit log written — nothing ran, or the log is elsewhere)"
 fi
+
+say "phase 5 — rules (what the detections saw, missed and reported without need)"
+node "$ROOT/demo/rules/run.mjs" "$BIN"
 
 say "done — lab at $LAB (safe to delete: rm -rf $LAB)"

@@ -197,3 +197,10 @@ cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
 file = "site/i18n/topics/audit-log.toml"
 en = ["up to {door/logged} a minute"]
 cs = ["nejvýš {door/logged}krát za minutu"]
+
+[[claim]]
+file = "docs/experiments/detection-rules/README.md"
+says = [
+  "when at least {detection-rules/refusals/at_least:w} of the last {detection-rules/refusals/among:w} requests",
+  "Four steps start the same {detection-rules/pair/0/starts:w} recipes",
+]
