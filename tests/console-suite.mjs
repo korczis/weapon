@@ -1026,6 +1026,11 @@ async function operations(r, l, { scan, server }) {
   await entry('library').locator('[data-field=questions]').fill('[');
   await send('library');
   await entry('library').locator('[data-said=answer][data-kind=error]', { hasText: w.not_json.replace('{name}', w.labels.questions) }).waitFor();
+  // A script has room for its lines, and is rehearsed on the job that the page filled in.
+  assert.equal(await value('react', 'job'), ready[1].view.id);
+  await entry('react').locator('textarea[data-field=script]').fill('// each finding\non("masscan.*", |event| {\n  log(event.name);\n});');
+  await send('react');
+  await answer('react', '"firings"');
   // An operation that sends packets only plans at first, here as well.
   const before = started(scan);
   await send('scan', 'plan');

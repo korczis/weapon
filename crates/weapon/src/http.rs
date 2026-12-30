@@ -336,6 +336,13 @@ mod tests {
         let asked = json!({ "name": "l", "questions": [1] });
         let told = post(crate::app::tests::with_library(), "/library", asked, None).await;
         assert_eq!(told, (StatusCode::OK, json!([7])));
+        // Handlers run, so their rehearsal is closed with the mode that runs things.
+        let mut cfg = (*test_state().cfg).clone();
+        cfg.modes.orchestrate = false;
+        let asked = json!({ "remote": "m", "job": "j", "script": "" });
+        let (status, told) = post(AppState::new(cfg), "/react", asked, None).await;
+        let closed = json!({ "error": "orchestrate mode is disabled" });
+        assert_eq!((status, told), (StatusCode::BAD_REQUEST, closed));
         let (_, root) = get(test_state(), "/").await;
         for o in &OPERATIONS {
             let path = format!("/{}", o.name);

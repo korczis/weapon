@@ -628,6 +628,26 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     assert!(!pages[0]["events"].as_array().unwrap().is_empty());
     assert!(pages.iter().all(|p| *p == pages[0]), "{pages:?}");
 
+    // Handlers are rehearsed on the real job, alike wherever they are asked for.
+    let script = "on(\"masscan.*\", #{ once: [\"job\"] }, |event| \
+                  tool(\"masscan\", \"masscan_jobs_get\", #{ job: event.data.job }));";
+    let input = json!({ "remote": "masscan", "job": id, "script": script });
+    for told in [
+        weapon.http("react", &input),
+        weapon.mcp("react", &input),
+        weapon.rhai("react", &input),
+    ] {
+        let told = told.unwrap();
+        assert_eq!(
+            (&told["finished"], &told["cut"]),
+            (&json!(true), &json!(false))
+        );
+        let ran = told["firings"].as_array().unwrap().iter();
+        let ran: Vec<_> = ran.filter(|f| f["verdict"] == "run").collect();
+        assert_eq!(ran.len(), 1, "{told}");
+        assert_eq!(ran[0]["calls"][0]["made"], true, "{told}");
+    }
+
     // Both found nothing, and the answer says why. No library is named, so nothing is grouped.
     let later = ids.last().unwrap();
     let input = json!({ "remote": "masscan", "before": id, "after": later });

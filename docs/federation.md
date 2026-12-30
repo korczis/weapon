@@ -376,6 +376,7 @@ four pass the same checks.
 | What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` |
 | Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` |
+| Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` |
 <!-- /derived -->
 
 ```bash

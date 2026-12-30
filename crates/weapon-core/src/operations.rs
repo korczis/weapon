@@ -2,8 +2,10 @@
 //! the commands, written by hand, call the same entries. All four pass the same gates, because there
 //! is one way in: [`Desk::run`].
 
+use std::cell::RefCell;
 use std::path::Path;
-use std::time::Instant;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -15,8 +17,9 @@ use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
 use crate::findings;
 use crate::jobs;
-use crate::library::Library;
+use crate::library::{hash, Library};
 use crate::observation::{Observation, Provenance, TimeSpan};
+use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
 
 /// The mode that has to be on. [`Desk::run`] asks it before the operation, for every caller.
@@ -48,7 +51,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 11] = [
+pub const OPERATIONS: [Operation; 12] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -274,7 +277,33 @@ pub const OPERATIONS: [Operation; 11] = [
         },
         run: |desk, input| desk.correlate(read(input)?),
     },
+    Operation {
+        name: "react",
+        about: "Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed",
+        effect: Effect::Read,
+        needs: Needs::Orchestrate,
+        input: || {
+            object(
+                &["remote", "job", "script"],
+                json!({
+                    "remote": text("The scanner's name in the configuration"),
+                    "job": text("The job's id, from the answer of scan or jobs"),
+                    "script": { "type": "string", "contentMediaType": "text/x-rhai", "description":
+                        "The handlers, a Rhai script of on(name, handler)" },
+                }),
+                json!({ "remote": "masscan", "job": "j-1",
+                    "script": "on(\"masscan.record\", |event| log(event.data.ip));" }),
+            )
+        },
+        run: |desk, input| desk.react(read(input)?),
+    },
 ];
+
+/// What one rehearsal does at most, so that a request ends: firings it tells, the time after which it
+/// takes no further event, and the time of one firing.
+const FIRINGS: usize = 500;
+const REHEARSAL: Duration = Duration::from_secs(30);
+const ONE_FIRING: Duration = Duration::from_secs(10);
 
 fn text(about: &str) -> Value {
     json!({ "type": "string", "description": about })
@@ -355,6 +384,14 @@ struct Compare {
 struct Ask {
     name: String,
     questions: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rehearsal {
+    remote: String,
+    job: String,
+    script: String,
 }
 
 /// One side of a correlation. Which layer it is of follows from its place, so nobody can mistake it.
@@ -567,6 +604,53 @@ impl Desk<'_> {
             "opened": opened, "closed": closed, "unanswered": unanswered, "caveats": caveats,
             "groups": groups, "not_grouped": not_grouped,
         }))
+    }
+
+    /// Never live: to act on a finding takes the command line and its operator.
+    fn react(&self, asked: Rehearsal) -> Result<Value, String> {
+        let (remote, job) = (&asked.remote, &asked.job);
+        let table = self.cfg.job_events(remote)?;
+        let script = hash(asked.script.as_bytes());
+        let detail = json!({ "remote": remote, "job": job, "script": script });
+        self.audit.record("react", self.caller, detail);
+        let hub = Rc::new(RefCell::new(self.hub()));
+        let limits = Limits {
+            deadline: ONE_FIRING,
+            ..Limits::default()
+        };
+        let mut reactor = Reactor::load(
+            &asked.script,
+            hub.clone(),
+            limits,
+            false,
+            self.audit.clone(),
+        )
+        .map_err(|why| why.to_string())?;
+        let started = Instant::now();
+        let (mut firings, mut events, mut cursor) = (Vec::new(), 0, 0);
+        loop {
+            let page = jobs::page(&mut *hub.borrow_mut(), remote, table, job, cursor)?;
+            cursor = page.cursor;
+            for event in page.events {
+                let passed = started.elapsed();
+                if firings.len() >= FIRINGS || passed >= REHEARSAL {
+                    firings.truncate(FIRINGS);
+                    return Ok(
+                        json!({ "firings": firings, "events": events, "finished": false,
+                        "cut": true }),
+                    );
+                }
+                events += 1;
+                firings.extend(reactor.dispatch(event, passed.as_millis() as u64));
+            }
+            // An open job is read as far as it has got. To follow it is for the command.
+            if page.finished || !page.full {
+                let cut = firings.len() > FIRINGS;
+                firings.truncate(FIRINGS);
+                return Ok(json!({ "firings": firings, "events": events,
+                    "finished": page.finished, "cut": cut }));
+            }
+        }
     }
 
     /// A join that a rule refuses is an error and not a low score.
@@ -1178,6 +1262,65 @@ mod tests {
         refused(|p| p["radio"]["at"] = Value::Null, "no observed time");
         refused(|p| p["window"] = json!(1), "clock error 2s exceeds");
         refused(|p| p["radio"]["when"] = json!(1), "unknown field");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn handlers_are_rehearsed_on_a_job_and_change_nothing() {
+        let dir = dir("react");
+        let found =
+            |ip: u64| json!({ "type": "record", "data": { "ip": format!("192.0.2.{ip}") } });
+        let page = |cursor: u64, finished: bool, events: Vec<Value>| json!({ "cursor": cursor, "missed": 0, "finished": finished, "events": events });
+        let ask = |answers: Vec<Value>, size: u64, script: &str| {
+            let mut cfg = scanner(&dir, answers);
+            let scan = cfg.federation[0].scan.as_mut().unwrap();
+            scan.events.as_mut().unwrap().page = size;
+            // The operator would let a live handler do it. A rehearsal does not.
+            cfg.federation[0].allow.push("masscan_jobs_cancel".into());
+            let input = json!({ "remote": "m", "job": "j", "script": script });
+            run(&cfg, "react", input)
+        };
+        let handler = "on(\"m.record\", |event| {
+            let told = tool(\"m\", \"masscan_jobs_cancel\", #{ ip: event.data.ip });
+            if told.planned { emit(\"would\", #{ ip: event.data.ip }); }
+        });
+        on(\"local.would\", |event| log(event.data.ip));";
+
+        // Two pages, the second with the end. The call that changes something is listed and not made.
+        let pages = vec![
+            page(1, false, vec![found(1)]),
+            page(2, true, vec![json!({ "type": "end" })]),
+        ];
+        let told = ask(pages, 1, handler).unwrap();
+        assert_eq!(
+            (&told["events"], &told["finished"], &told["cut"]),
+            (&json!(2), &json!(true), &json!(false))
+        );
+        let firings = told["firings"].as_array().unwrap();
+        assert_eq!(firings.len(), 2, "{told}");
+        assert_eq!(firings[0]["calls"][0]["tool"], "masscan_jobs_cancel");
+        assert_eq!(firings[0]["calls"][0]["made"], false);
+        assert_eq!(firings[1]["event"]["name"], "local.would");
+        let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+        let line = log.lines().find(|l| l.contains("\"react\"")).unwrap();
+        assert!(line.contains(&hash(handler.as_bytes())), "{line}");
+
+        // A job that still runs is read as far as it has got.
+        let told = ask(vec![page(1, false, vec![found(1)])], 9, handler).unwrap();
+        assert_eq!(told["finished"], false);
+
+        // Many firings are cut, within a page and at its end.
+        let many = |n: u64| page(n, true, (0..n).map(found).collect());
+        let told = ask(vec![many(502)], 999, "on(\"m.record\", |event| ());").unwrap();
+        assert_eq!((&told["events"], &told["cut"]), (&json!(500), &json!(true)));
+        let two =
+            "on(\"m.*\", |event| ()); on(\"m.record\", |event| ()); on(\"m.r*\", |event| ());";
+        let told = ask(vec![many(167)], 999, two).unwrap();
+        assert_eq!(told["firings"].as_array().unwrap().len(), 500);
+        assert_eq!((&told["events"], &told["cut"]), (&json!(167), &json!(true)));
+
+        let none = ask(vec![], 1, "let nothing = 1;").unwrap_err();
+        assert!(none.contains("registers no handler"), "{none}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

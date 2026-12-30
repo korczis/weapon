@@ -5,7 +5,7 @@
 #
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/` from the
-# constants of findings.rs; `arsenal/` and `flows/` from those of the two crates; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# constants of findings.rs; `arsenal/` and `flows/` from those of the two crates; `rehearsal/` from those of operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 
 [[claim]]
@@ -13,6 +13,7 @@ file = "docs/reactions.md"
 says = [
   "Events cause events at most {limits/depth} deep, and a handler fires at most {limits/per_minute} times a minute",
   "makes at most {limits/calls} calls and emits at most {limits/calls} events, within {limits/seconds} seconds of script time and {limits/steps} script steps",
+  "{rehearsal/seconds} seconds, tells at most {rehearsal/firings} firings and gives each {rehearsal/each} seconds",
 ]
 
 [[claim]]

@@ -87,7 +87,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | yes | gap | gap | gap | gap |
 | [MCP server](mcp-server.md) | yes | n/a | yes | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Native plugins](native-plugins.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
-| [Reactions](reactions.md) | yes | gap | gap | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Reactions](reactions.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai editor](rhai-editor.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai pipelines](rhai-pipelines.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Console](scan-console.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |

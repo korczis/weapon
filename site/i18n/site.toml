@@ -1009,6 +1009,7 @@ events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál", of = "d5
 compare = { cs = "Co se mezi dvěma skeny otevřelo, zavřelo nebo zůstalo bez odpovědi a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)", of = "f6ccf071" }
 library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť", of = "3610f636" }
 correlate = { cs = "Zda může jít o jedno zařízení, když jedno pozorování je z rádia a druhé ze sítě; skóre nikdy nepřekročí 25 ze 100 a nic se neodesílá", of = "249be6d9" }
+react = { cs = "Zkusí obsluhy na tom, co úloha zatím oznámila: které by se spustily a co by zavolaly. Nástroje, které jen čtou, opravdu zavolá, a nic nezmění", of = "c619fc44" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
@@ -1037,6 +1038,7 @@ clock_error = { en = "Clock error", cs = "Chyba hodin" }
 vendor = { en = "Maker", cs = "Výrobce" }
 model = { same = "Model" }
 window = { en = "Window", cs = "Okno" }
+script = { en = "Handlers", cs = "Obsluhy" }
 [labs.console.fields]
 remote = { en = "The server's name in the configuration", cs = "Jméno serveru v konfiguraci" }
 tool = { en = "The name of the tool, as `tools` tells it", cs = "Název nástroje, jak ho uvádí `tools`" }
@@ -1062,6 +1064,7 @@ clock_error = { en = "By how many seconds that clock may be wrong", cs = "O koli
 vendor = { en = "The maker of the device, if known", cs = "Výrobce zařízení, je-li známý" }
 model = { en = "The model of the device, if known", cs = "Model zařízení, je-li známý" }
 window = { en = "The most seconds that may lie between the two", cs = "Kolik vteřin mezi nimi smí nejvýš být" }
+script = { en = "A Rhai script of `on(name, handler)`", cs = "Skript v Rhai z volání `on(name, handler)`" }
 
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }
