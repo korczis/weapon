@@ -80,7 +80,7 @@ export async function scanner() {
   const end = (job, word = records.done, reason = null, partial = false) => tell(job, [turned(word, reason, partial)]);
 
   const TOOLS = {
-    [at.plan]: (input) => (state.refusing ? copy('refused') : plan(copy('plan'), input)),
+    [at.plan]: (input) => plan(copy(state.refusing ? 'refused' : 'plan'), input),
     [at.start]: (input) => add(input).view,
     [at.cancel]: (input) => {
       const { view } = find(input[at.cancel_job]);

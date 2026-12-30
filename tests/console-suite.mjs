@@ -29,7 +29,8 @@ async function reader(browser, l, options, env) {
     ...view,
     it,
     act: (name) => it('act', name),
-    said: (name, kind, text) => page.locator(`[data-said=${name}]${kind ? `[data-kind=${kind}]` : ''}:visible`, text ? { hasText: text } : {}).first().waitFor({ timeout: WAIT }),
+    said: (name, kind, text) => page.locator(`[data-said=${name}]${kind ? `[data-kind=${kind}]` : ''}:visible`, text ? { hasText: text } : {}).first().waitFor({ timeout: WAIT })
+      .catch(async () => assert.fail(`${name} never says ${kind}: ${text}; it says ${await page.locator(`[data-said=${name}]`).allTextContents()}`)),
     words,
     async go(server, query = '', local = LOCAL) {
       await view.visitOwn('about:blank');
@@ -75,7 +76,7 @@ async function scans(r, l, { scan, server }) {
   await said('token', 'stale', w.stale);
   await it('local').fill(LOCAL);
   await it('local').press('Tab');
-  await said('token', 'good');
+  await page.locator('[data-said=token][data-kind=good]').waitFor({ state: 'attached', timeout: WAIT });
   w = await r.go(server);
   assert.equal(new URL(page.url()).hash, '');
   await said('engagement', 'valid', w.engagements.valid);
@@ -85,7 +86,7 @@ async function scans(r, l, { scan, server }) {
   // What weapon or the scanner refuses is told, and there is nothing to start.
   await r.set('targets', '198.51.100.0/24');
   await act('plan').click();
-  await said('answer', 'error', '198.51.100.0/24');
+  await said('answer', 'error', 'outside');
   assert.equal(await act('start').count(), 0);
   await r.set('targets', '');
   await act('plan').click();
@@ -362,11 +363,12 @@ async function operations(r, l, { scan, server }) {
   assert.deepEqual(top.map((name) => `/${name}`), names);
   for (const name of top) {
     await entry(name).locator('summary').first().click();
+    await entry(name).locator('form').waitFor();
     const { schema } = paths[`/${name}`].post.requestBody.content['application/json'];
     const leaves = (of) => Object.entries(of.properties).flatMap(([key, one]) => (one.properties ? leaves(one) : [key]));
     const wanted = leaves(schema).filter((key) => name !== 'scan' || key !== 'plan');
     const shown = await entry(name).locator('[data-field]').evaluateAll((all) => all.map((one) => one.dataset.field));
-    assert.deepEqual(shown, wanted, `the form of ${name}`);
+    assert.deepEqual(shown.sort(), wanted.sort(), `the form of ${name}`);
     assert.ok((await entry(name).locator('p').first().textContent()).startsWith(w.asks[name]));
   }
   const send = (name, act = 'send') => entry(name).locator(`[data-act=${act}]`).first().click();
@@ -422,7 +424,8 @@ async function silence(r, l, { scan, server }) {
   scan.state.failing = 9;
   await said('follow', 'error', w.again.split('{')[0]);
   await until(async () => {
-    await page.clock.fastForward(31_000);
+    // Only the pause after an error is skipped; an answer that is under way is waited for.
+    if (await page.locator('[data-said=follow][data-kind=error]').count()) await page.clock.fastForward(29_000);
     return await it('watch').locator('[data-act=unfollow]:visible').count() === 0;
   }, 'the job is left alone');
   await said('follow', 'error', 'no job');

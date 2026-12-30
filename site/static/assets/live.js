@@ -16,14 +16,14 @@
   const field = (label, control) => make('label', { className: 'block text-sm font-medium text-heading' },
     make('span', { className: 'mb-1 block' }, label), control);
 
-  /** The socket: requests are numbered, and `ask` waits for the answer with its number. */
+  /** The socket: requests are numbered unless they name one, and `ask` waits for the answer with its number. */
   function connection(url, hear) {
     const waiting = new Map();
     let last = 0;
     const socket = new WebSocket(url);
     const send = (request) => {
       last += 1;
-      socket.send(JSON.stringify({ ...request, id: last }));
+      socket.send(JSON.stringify({ id: last, ...request }));
       return last;
     };
     socket.onmessage = (event) => {

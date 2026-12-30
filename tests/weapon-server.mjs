@@ -11,7 +11,7 @@ const PROGRAM = join(process.env.CARGO_TARGET_DIR || join(ROOT, 'target'), 'debu
 const SCAN = `[federation.scan]\n${TABLE.replace(/^\[([\w.]+)\]$/gm, '[federation.scan.$1]')}`;
 
 /** An engagement for the addresses the documents use; `until` is its end. */
-export const grant = (until) => `reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nexclude = ['192.0.2.250']\nports = '22,80,443'\nrate = 100\nseconds = 30\nexpires = '${until}'\n`;
+export const grant = (until) => `reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nexclude = ['192.0.2.250']\nports = '22,80,443'\nrate = 100\nseconds = 60\nexpires = '${until}'\n`;
 
 /** One scanner of the configuration. */
 export const joined = (name, url, allow) => `[[federation]]\nname = '${name}'\nurl = '${url}'\nallow = ${JSON.stringify(allow)}\n${SCAN}`;
@@ -48,7 +48,7 @@ export async function weapon({ local, origins = '', config = () => '', introspec
   let child;
   async function start(bind) {
     child = spawn(PROGRAM, ['--config', file, '--root', dir, 'serve'], { cwd: dir,
-      env: { ...process.env, WEAPON_BIND: bind, WEAPON_LOCAL_TOKEN: local, WEAPON_LIVE_ORIGINS: origins }, stdio: ['ignore', 'pipe', 'inherit'] });
+      env: { ...process.env, WEAPON_BIND: bind, WEAPON_LOCAL_TOKEN: local, RUST_LOG: 'warn', WEAPON_LIVE_ORIGINS: origins }, stdio: ['ignore', 'pipe', 'inherit'] });
     return new Promise((done, fail) => {
       child.on('error', fail);
       child.on('exit', () => fail(new Error('weapon serve ended')));

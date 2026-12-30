@@ -75,8 +75,17 @@
     el.className = `text-sm [overflow-wrap:anywhere] ${kind === 'error' ? 'font-semibold text-fg-danger-strong' : 'text-body'}`;
     el.textContent = kind === 'error' ? `${words.failed}: ${text}` : text;
   }
-  /** Name and value, side by side where there is room. What nobody told is left out. */
-  const facts = (value) => make('dl', { className: 'grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]' },
+  /** No second press while the first is answered. The focus stays where the reader had it. */
+  function hold(el) {
+    const had = document.activeElement === el;
+    el.disabled = true;
+    return () => {
+      el.disabled = false;
+      if (had) el.focus();
+    };
+  }
+  /** Name and value, side by side. What nobody told is left out. */
+  const facts = (value) => make('dl', { className: 'grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm' },
     ...Object.entries(value).filter(([, one]) => one !== null && one !== undefined && one !== '').flatMap(([name, one]) => [
       make('dt', {}, words.facts[name] || name),
       make('dd', { className: 'text-heading [overflow-wrap:anywhere]', data: { fact: name } }, plain(one)),
@@ -160,7 +169,9 @@
   }
 
   function fields(schema, value = {}, op = '', without = []) {
-    const all = Object.entries(schema.properties || {}).filter(([name]) => !without.includes(name));
+    // What has to be filled in comes first, in the order the schema asks for it.
+    const first = (name) => (schema.required || []).indexOf(name) >>> 0;
+    const all = Object.entries(schema.properties || {}).filter(([name]) => !without.includes(name)).sort(([a], [b]) => first(a) - first(b));
     const parts = all.map(([name, one]) => [name, control(name, one, value[name], !!schema.required?.includes(name), op)]);
     return {
       els: parts.map(([, part]) => part.el),
@@ -186,9 +197,9 @@
       out.replaceChildren();
     };
     async function ask(input, plans, then) {
+      const free = hold(go);
       clear();
       const mine = turn;
-      go.disabled = true;
       tell(said, 'busy', words.asking);
       try {
         const answer = await send(input);
@@ -199,7 +210,7 @@
       } catch (e) {
         tell(said, 'error', e.message);
       }
-      go.disabled = false;
+      free();
     }
     function planned(input, plan) {
       out.replaceChildren(facts(plan));
@@ -384,7 +395,7 @@
     const title = under(words.no_job);
     const said = status('follow');
     const ended = note('', 'end');
-    const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full accent-brand', hidden: true });
+    const bar = make('progress', { max: 100, value: 0, className: 'h-3 w-full', hidden: true });
     bar.setAttribute('aria-label', words.progress);
     const numbers = make('div', { data: { progress: '' } });
     const others = make('div', { className: 'grid gap-3', data: { others: '' } });
@@ -625,7 +636,7 @@
     }
     /** Gives the list; an empty one when it cannot be read, and then says why. */
     async function read() {
-      again.disabled = true;
+      const free = hold(again);
       let all = [];
       try {
         const told = await operate('jobs', { remote: pick.value });
@@ -638,7 +649,7 @@
       }
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
-      again.disabled = false;
+      free();
       return all;
     }
     again.onclick = read;
@@ -747,7 +758,7 @@
       });
     }
     go.onclick = async () => {
-      go.disabled = true;
+      const free = hold(go);
       tell(said, 'busy', words.asking);
       out.replaceChildren();
       try {
@@ -770,7 +781,7 @@
       } catch (e) {
         tell(said, 'error', e.message);
       }
-      go.disabled = false;
+      free();
     };
     return [make('section', { className: 'panel grid min-w-0 gap-4 p-4' }, make('p', { className: 'text-sm' }, words.compare_about),
       make('div', { className: 'grid gap-4 sm:grid-cols-2' }, field(words.before, sides.before), field(words.after, sides.after)), row(go), said, out)];

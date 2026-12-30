@@ -15,3 +15,9 @@
 @layer base {
   :root { color-scheme: light; }
 }
+
+/* How far a scan is, in the look's own colours: a browser draws its bar green or blue. */
+progress { appearance: none; border: 0; background: var(--color-neutral-tertiary); }
+progress::-webkit-progress-bar { background: var(--color-neutral-tertiary); }
+progress::-webkit-progress-value { background: var(--color-brand); }
+progress::-moz-progress-bar { background: var(--color-brand); }
