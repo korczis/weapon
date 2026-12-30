@@ -56,7 +56,7 @@ no host is taken twice, that none is forgotten once nothing waits, and that the 
 
 ## What it tells
 
-The records of a flow are those of its last step. Beside them its events have four types of their own;
+The records of a flow are those of its last step, and from every step the ports without an answer. Beside them its events have four types of their own;
 `scan` is the job of a step's scanner.
 
 | Type | When | Its fields |
@@ -78,10 +78,10 @@ A flow has succeeded only when its first step ended well and every host it found
 well. Otherwise, and when a scanner told of what it was not asked for, it has failed, and says how many hosts
 are in a job that did not end well and how many were given to no job.
 
-A port without an answer opens nothing: its host is not found. Each step counts such ports as
-`unanswered`, and the flow tells their sum. It is null when the scanner does not tell of such ports, which
-does not mean that there were none. The last step also passes them on as records with the status
-`filtered`. A record that says only that a host is up crosses no step.
+A port without an answer does not make its host a found one. Each step counts such ports as `unanswered`
+and passes them on as records with the status `filtered`. The count is null when the scanner does not tell
+of such ports, which does not mean that there were none. The flow tells the sum, and null as soon as one
+of its steps has null. A record that says only that a host is up crosses no step.
 
 ## When something ends early
 

@@ -787,7 +787,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
         std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
     };
     write(&both);
-    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
+    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '1-443'\n\
                  rate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'";
     std::fs::write(dir.join("engagement.toml"), grant).unwrap();
     let weapon = Weapon::serve(dir.clone());
@@ -802,6 +802,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
             .unwrap();
         job["id"].as_str().unwrap().to_string()
     };
+    // 1600 packets at 100 a second, so that it still runs when every door has asked for it.
+    let long = || scan("1-100");
     let socket = || async {
         let url = format!("{}/live", weapon.url.replace("http", "ws"));
         let mut socket = tokio_tungstenite::connect_async(url).await.unwrap().0;
@@ -885,7 +887,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     assert_eq!(joined, events(&heard(&mut c, |_| false).await));
 
     // Records come while it runs. It is stopped through every door; only the job says it is over.
-    let id = scan("80");
+    let id = long();
     say(&mut c, follow(&id, 0)).await;
     let record = |f: &[Value]| f.iter().any(|f| f["name"] == "masscan.record");
     heard(&mut c, record).await;
@@ -989,7 +991,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     // A server that dies ends the follow with an error. Started again, it no longer has the events
     // and calls the job finished; the job itself says that it was cut short, and the end of the
     // follow that events were lost.
-    let id = scan("80");
+    let id = long();
     say(&mut c, follow(&id, 0)).await;
     // Longer than the log that the server begins again with.
     let many = |f: &[Value]| events(f).len() > 12 && f.last().unwrap()["type"] == "at";

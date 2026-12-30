@@ -602,6 +602,27 @@
     },
     {
       "data": {
+        "done": 0,
+        "event": "step",
+        "failed": 0,
+        "found": 0,
+        "hosts": 3,
+        "job": "FLOW",
+        "not_scanned": 2,
+        "outside": 0,
+        "place": 2,
+        "scan": "deep-2",
+        "scanner": "deep",
+        "state": "running",
+        "unanswered": 0,
+        "waiting": 2,
+        "why": null
+      },
+      "depth": 0,
+      "name": "look.step"
+    },
+    {
+      "data": {
         "event": "ended",
         "job": "FLOW",
         "key": "KEY-2",

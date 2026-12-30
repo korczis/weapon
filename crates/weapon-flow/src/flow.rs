@@ -1169,7 +1169,8 @@ impl Flow<'_> {
         Ok(false)
     }
 
-    /// Take one record: its host goes to the next step, and the last step's records are the flow's.
+    /// Take one record: its host goes to the next step. The flow's records are those of the last step, and
+    /// the ports without an answer of every step: without them such a port would look closed.
     fn found(
         &mut self,
         n: usize,
@@ -1219,7 +1220,7 @@ impl Flow<'_> {
                 line.found(host);
             }
         }
-        if n + 1 < self.parts.len() {
+        if n + 1 < self.parts.len() && !is_silent {
             return Ok(());
         }
         let mut record = record.clone();
@@ -1353,8 +1354,9 @@ impl Flow<'_> {
         let mut end = end;
         end["steps"] = steps.into();
         end["left"] = left.into();
-        let silent = self.parts.iter().filter_map(|part| part.unanswered);
-        end["unanswered"] = json!(silent.reduce(u64::saturating_add));
+        // One step that does not tell of them makes the sum unknown.
+        let silent: Option<Vec<u64>> = self.parts.iter().map(|part| part.unanswered).collect();
+        end["unanswered"] = json!(silent.map(|all| all.into_iter().fold(0, u64::saturating_add)));
         end
     }
 }
@@ -1364,9 +1366,11 @@ type Ports = Vec<(u64, u64)>;
 
 /// The ports that a record names, in its list such as `1-21,23` and as its one port.
 fn listed(record: &Value) -> Result<Ports, String> {
+    // Rust reads `+80` as a number too.
+    let number = |text: &str| text.parse::<u16>().ok().filter(|_| !text.contains('+'));
     let range = |range: &str| {
         let (low, high) = range.split_once('-').unwrap_or((range, range));
-        let (low, high): (u16, u16) = (low.parse().ok()?, high.parse().ok()?);
+        let (low, high) = (number(low)?, number(high)?);
         (low <= high).then_some((low.into(), high.into()))
     };
     let list = match &record["ports"] {
@@ -1468,6 +1472,8 @@ mod tests {
             (json!({ "port": null }), Some(vec![])),
             (json!({ "ports": "9-1" }), None),
             (json!({ "ports": "1-70000" }), None),
+            (json!({ "ports": "+80" }), None),
+            (json!({ "ports": "1-+5" }), None),
             (json!({ "port": 80, "ports": "" }), None),
             (json!({ "port": 80, "ports": [80] }), None),
             (json!({ "port": "80" }), None),
