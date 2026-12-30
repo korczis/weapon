@@ -8,8 +8,12 @@ use weapon_core::operations::OPERATIONS;
 
 pub fn document(version: &str) -> Value {
     let kinds = weapon_core::capability::CapabilityKind::WORDS.map(|(word, _)| word);
+    let tools = crate::mcp::tool_defs();
+    let tools: Vec<_> = tools.iter().map(|t| &t["name"]).collect();
     let mut document = json!({
         "openapi": "3.0.3",
+        // The same operations over MCP, for a reader that lists them (the site does).
+        "x-mcp-tools": tools,
         "info": {
             "title": "weapon",
             "version": version,

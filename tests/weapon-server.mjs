@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { TABLE } from './scanner-real.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -38,6 +39,13 @@ export function library(dir, answer) {
     + "[groups]\nlibrary = 'groups'\ncapability = 'components'\nmost_vertices = 400\nmost_edges = 4000\n";
 }
 
+/** What a program prints for this input. The tests' own servers answer meanwhile. */
+export async function run(program, args, { input = '', ...options } = {}) {
+  const child = spawn(program, args, { ...options, stdio: ['pipe', 'pipe', 'ignore'] });
+  child.stdin.end(input);
+  return text(child.stdout);
+}
+
 /** Start one. `config(dir)` gives the text of its configuration. */
 export async function weapon({ local, origins = '', config = () => '', introspect = true }) {
   const dir = mkdtempSync(join(tmpdir(), 'weapon-e2e-'));
@@ -59,6 +67,10 @@ export async function weapon({ local, origins = '', config = () => '', introspec
   return {
     url,
     dir,
+    /** The answer of `weapon mcp` under the same configuration to one request. */
+    async mcp(request) {
+      return JSON.parse(await run(PROGRAM, ['--config', file, '--root', dir, 'mcp'], { cwd: dir, input: `${JSON.stringify(request)}\n` })).result;
+    },
     /** The server dies and comes back under the same address, as after a crash. */
     async restart() {
       const over = new Promise((done) => { child.on('exit', done); });

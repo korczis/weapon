@@ -46,6 +46,8 @@ pub fn files(
     let order = topics.order(&words.by_lang[0])?;
     let topic_ids = topics.ids();
     let operations = api_operations(openapi)?;
+    let tools = openapi["x-mcp-tools"].as_array();
+    let mcp_tools = tools.ok_or("openapi: the document names no MCP tools")?;
     let mut out = Vec::new();
     let mut llms = String::from("# weapon\n");
     for (i, (lang, prefix)) in LANGS.iter().enumerate() {
@@ -56,6 +58,7 @@ pub fn files(
             about: &about.by_lang[i],
             commit,
             built_at,
+            mcp_tools,
         };
         let entries = site.capabilities(caps);
         let kinds = site.kinds(&entries);
@@ -145,6 +148,8 @@ struct Lang<'a> {
     about: &'a Value,
     commit: &'a str,
     built_at: &'a str,
+    /// The names of weapon's MCP tools, in its order.
+    mcp_tools: &'a [Value],
 }
 
 impl Lang<'_> {
@@ -248,6 +253,7 @@ impl Lang<'_> {
         all["short"] = json!(self.commit.get(..8).unwrap_or(self.commit));
         all["items"] = json!(entries);
         all["kinds"] = json!(kinds);
+        all["mcp_tools"] = json!(self.mcp_tools);
         all["graphs"] = json!({ "tools": self.tools() });
         Ok(pretty(&all))
     }

@@ -3,7 +3,7 @@
 //   merged    the commit is on origin/main
 //   served    the build production serves (data/build.json) contains it
 //   verified  the job "Verify production" passed on that build
-// A later deploy that contains the commit counts too.
+// A later deploy that contains the commit counts too, and so does the commit a squash merge made of it.
 //
 //   node scripts/gates/done.mjs [commit]     exit 0 done, 10 not yet, 12 could not tell
 
@@ -28,14 +28,23 @@ export function judge(run, commit) {
   const named = run(['git', 'rev-parse', '--verify', `${commit}^{commit}`]);
   if (named.status !== 0) return unknown(`${commit} is no commit here`);
   const sha = named.stdout.trim();
-  const merged = contains(sha, 'origin/main');
-  if (merged === 1) return notYet(`${short(sha)} is not on origin/main`);
+  let merged = contains(sha, 'origin/main');
+  let there = sha;
+  if (merged === 1) {
+    // A squash or a rebase leaves the branch's own commit off main. GitHub knows what it became, for
+    // the head of the pull request only: an earlier or a later commit was not merged as it stands.
+    const became = run(['gh', 'api', `repos/korczis/weapon/commits/${sha}/pulls`, '--jq',
+      `.[] | select(.merged_at != null and .base.ref == "main" and .head.sha == "${sha}") | .merge_commit_sha`]);
+    there = (became.status === 0 && lines(became)[0]) || sha;
+    if (there !== sha) merged = contains(there, 'origin/main');
+  }
+  if (merged === 1) return notYet(`${short(sha)} is not on origin/main, and is not the head of a merged pull request. If it was merged as another commit: just done <that commit>`);
   if (merged !== 0) return unknown(`git could not compare ${short(sha)} with origin/main`);
 
   const page = run(['curl', '-fsS', '-m', '30', `${SITE}?nocache=${Date.now()}`]);
   const served = page.status === 0 && /"commit":\s*"([0-9a-f]{40})"/.exec(page.stdout)?.[1];
   if (!served) return unknown('data/build.json of production names no commit');
-  const holds = contains(sha, served);
+  const holds = contains(there, served);
   if (holds === 1) return notYet(`production serves ${short(served)}, which does not contain ${short(sha)}`);
   if (holds !== 0) return unknown(`production serves ${short(served)}, which is unknown here`);
 
@@ -48,7 +57,7 @@ export function judge(run, commit) {
     results.push(...lines(jobs));
   }
   if (!results.includes('success')) return notYet(`${JOB} of ${short(served)} is ${results.join(', ') || 'missing'}`);
-  return { code: 0, line: `done: ${short(sha)} is on main, served by ${short(served)} and verified there` };
+  return { code: 0, line: `done: ${short(sha)}${there === sha ? '' : `, merged as ${short(there)},`} is on main, served by ${short(served)} and verified there` };
 }
 
 export const shell = ([program, ...args]) => {

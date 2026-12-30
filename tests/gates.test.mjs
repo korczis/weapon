@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -12,6 +12,7 @@ import * as baseline from '../scripts/gates/baseline.mjs';
 import * as ci from '../scripts/gates/ci-model.mjs';
 import * as done from '../scripts/gates/done.mjs';
 import * as existence from '../scripts/gates/existence.mjs';
+import * as production from '../scripts/gates/production.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 
@@ -22,6 +23,7 @@ after(() => rmSync(TMP, { recursive: true, force: true }));
 let made = 0;
 function folder(files) {
   const root = join(TMP, `${made += 1}`);
+  mkdirSync(root);
   write(root, files);
   return root;
 }
@@ -47,6 +49,14 @@ async function heard(call) {
 const entry = (check, finding) => ({ check, finding, reason: 'known', issue: '#1' });
 const list = (...entries) => JSON.stringify({ entries });
 
+test('no gate and no baseline stands outside these tests', () => {
+  // The coverage floor counts only a file that something loads.
+  const own = readFileSync(import.meta.filename, 'utf8');
+  const files = readdirSync(join(ROOT, 'scripts/gates')).sort();
+  for (const file of files.filter((f) => f.endsWith('.mjs'))) assert.ok(own.includes(`from '../scripts/gates/${file}';`), `no test imports ${file}`);
+  assert.deepEqual(files.filter((f) => !f.endsWith('.mjs')).map((f) => `scripts/gates/${f}`), Object.keys(baseline.SEEDS));
+});
+
 test('a baseline entry needs every field, and stands once', () => {
   assert.throws(() => baseline.entriesOf('{}', 'b.json'), /no list of entries/);
   assert.throws(() => baseline.entriesOf(list({ check: 'a', finding: 'x', reason: ' ' }), 'b.json'), /lacks reason, issue/);
@@ -59,28 +69,83 @@ test('a new fault, a fault that is gone and a longer baseline are refused', () =
   assert.deepEqual(judged, ['not listed: a: new', 'no longer fails, take it out of b.json: b: gone', 'added to b.json, which only shrinks: b: gone']);
 });
 
-test('the baseline is compared with main, and on main with the commit before', async () => {
-  const root = folder({ 'b.json': list(entry('a', 'x')) });
+const KEPT = 'scripts/gates/existence-baseline.json';
+
+test('the baseline is compared with main, and on main with what was there before the push', async () => {
+  const root = folder({ [KEPT]: list(entry('a', 'x')) });
   git(root, 'init', '-q', '-b', 'main');
   const first = commit(root, 'one');
-  assert.throws(() => baseline.entriesBefore(root, 'b.json'), /no base commit/);
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/, 'no origin/main');
   git(root, 'update-ref', 'refs/remotes/origin/main', first);
-  assert.equal(baseline.baseCommit(root), null, 'main with one commit has nothing before it');
-  write(root, { 'b.json': list(entry('a', 'x'), entry('a', 'y')) });
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/, 'main with one commit has nothing before it');
+  write(root, { [KEPT]: list(entry('a', 'x'), entry('a', 'y')) });
   const second = commit(root, 'longer');
-  assert.equal(baseline.baseCommit(root), first);
   const found = [entry('a', 'x'), entry('a', 'y')];
-  const branch = await heard(() => baseline.verdict('gate', root, 'b.json', found));
+  const judged = (options) => heard(() => baseline.verdict('gate', root, KEPT, found, { before: '', ...options }));
+  const branch = await judged();
   assert.equal(branch.code, 1);
-  assert.match(branch.said, /refused, added to b\.json, which only shrinks: a: y/);
+  assert.match(branch.said, /refused, added to scripts\/gates\/existence-baseline\.json, which only shrinks: a: y/);
   git(root, 'update-ref', 'refs/remotes/origin/main', second);
-  assert.equal(baseline.baseCommit(root), first);
-  assert.equal((await heard(() => baseline.verdict('gate', root, 'b.json', found, { grown: false }))).code, 0);
-  assert.equal(baseline.entriesBefore(root, 'new.json'), null, 'a first baseline is seeded');
-  // CI's clone has no common history with main: its tip is the base.
+  assert.equal(baseline.baseCommit(root, ''), first);
+  assert.equal((await judged({ grown: false })).code, 0);
+  // One push of two commits: the first of them made the list longer.
+  const third = commit(root, 'three');
+  git(root, 'update-ref', 'refs/remotes/origin/main', third);
+  assert.equal(baseline.baseCommit(root, ''), second);
+  assert.equal(baseline.baseCommit(root, first), first);
+  assert.equal((await judged({ before: first })).code, 1);
+  assert.throws(() => baseline.baseCommit(root, 'f'.repeat(40)), /before the push.*start the workflow by hand/);
+  // No common history with main: nothing is guessed.
   git(root, 'checkout', '-q', '--orphan', 'alone');
   commit(root, 'alone');
-  assert.equal(baseline.baseCommit(root), second);
+  assert.throws(() => baseline.baseCommit(root, ''), /no base commit/);
+});
+
+test('a baseline under a new name is refused, and a first one holds what was agreed', async () => {
+  assert.throws(() => baseline.verdict('gate', TMP, 'scripts/gates/new-baseline.json', []), /new-baseline\.json is no baseline of this repository/);
+  const audited = 'scripts/gates/site-audit-baseline.json';
+  const root = folder({});
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'none yet'));
+  write(root, { [audited]: list(entry('a', 'x')) });
+  commit(root, 'seeded');
+  const { code, said } = await heard(() => baseline.verdict('gate', root, audited, [entry('a', 'x')], { before: '' }));
+  assert.equal(code, 1);
+  assert.match(said, /holds 1 at its first commit, more than the 0 agreed/);
+});
+
+test('the baseline is judged the same when main moved on while CI ran, and never in a shallow clone', async () => {
+  const up = folder({ [KEPT]: list(entry('a', 'x'), entry('a', 'y')) });
+  git(up, 'init', '-q', '-b', 'main');
+  git(up, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const base = commit(up, 'base');
+  const merge = (name, files) => {
+    git(up, 'checkout', '-q', '-b', name);
+    write(up, files);
+    commit(up, name);
+    git(up, 'checkout', '-q', 'main');
+    git(up, 'merge', '-q', '--no-ff', '-m', name, name);
+    return git(up, 'rev-parse', 'HEAD');
+  };
+  const [a, b, c] = [merge('a', { a: 'a' }), merge('b', { b: 'b' }), merge('c', { [KEPT]: list(entry('a', 'x')) })];
+  /** The clone of a run for `head` while origin/main is `main`: whole as the job makes it, or as it was before. */
+  const clone = (head, main, shallow) => {
+    const root = folder({});
+    git(up, 'update-ref', 'refs/heads/main', main);
+    git(root, 'init', '-q');
+    git(root, 'remote', 'add', 'origin', `file://${up}`);
+    if (shallow) git(root, 'fetch', '-q', '--depth=1', 'origin', head);
+    git(root, 'fetch', '-q', ...(shallow ? ['--depth=2'] : []), 'origin', '+refs/heads/main:refs/remotes/origin/main');
+    git(root, 'checkout', '-q', '--detach', head);
+    return root;
+  };
+  const judged = (root) => heard(() => baseline.verdict('gate', root, KEPT, baseline.entriesOf(readFileSync(join(root, KEPT), 'utf8'), KEPT), { before: '' }));
+  for (const [head, main, was] of [[a, a, base], [a, b, base], [a, c, base], [b, c, a], [c, c, b]]) {
+    const root = clone(head, main);
+    assert.equal(baseline.baseCommit(root, ''), was);
+    assert.equal((await judged(root)).code, 0);
+    await assert.rejects(judged(clone(head, main, true)), /needs the whole history.*fetch-depth: 0/);
+  }
 });
 
 const HEAD = 'a'.repeat(40);
@@ -88,18 +153,19 @@ const LIVE = 'b'.repeat(40);
 /** Replays the answers of git, curl and gh; what is not named answers well. */
 function replay(changed = {}) {
   const good = { fetch: {}, 'rev-parse': { stdout: `${HEAD}\n` }, 'origin/main': {}, [LIVE]: {},
-    curl: { stdout: JSON.stringify({ built_at: 'x', commit: LIVE }) }, runs: { stdout: '7\n' }, jobs: { stdout: 'success\n' }, ...changed };
+    curl: { stdout: JSON.stringify({ built_at: 'x', commit: LIVE }) }, pulls: {}, runs: { stdout: '7\n' }, jobs: { stdout: 'success\n' }, ...changed };
   return (argv) => {
     const [program, verb] = argv;
-    const key = { git: verb === 'merge-base' ? argv.at(-1) : verb, curl: 'curl', gh: argv[2].endsWith('/jobs') ? 'jobs' : 'runs' }[program];
-    return { status: 0, stdout: '', ...good[key] };
+    const key = { git: verb === 'merge-base' ? argv.at(-1) : verb, curl: 'curl', gh: argv[2]?.split('/').at(-1).split('?')[0] }[program];
+    const answer = good[key];
+    return { status: 0, stdout: '', ...(typeof answer === 'function' ? answer(argv) : answer) };
   };
 }
 
 test('done: only a commit that is merged, served and verified passes', () => {
   const asked = (changed) => { const { code, line } = done.judge(replay(changed), 'HEAD'); return `${code} ${line}`; };
   assert.equal(asked(), '0 done: aaaaaaaa is on main, served by bbbbbbbb and verified there');
-  assert.equal(asked({ 'origin/main': { status: 1 } }), '10 FAIL not yet: aaaaaaaa is not on origin/main');
+  assert.match(asked({ 'origin/main': { status: 1 } }), /^10 FAIL not yet: aaaaaaaa is not on origin\/main/);
   assert.match(asked({ [LIVE]: { status: 1 } }), /^10 FAIL not yet: production serves bbbbbbbb, which does not contain aaaaaaaa/);
   assert.match(asked({ jobs: { stdout: 'failure\n' } }), /^10 FAIL not yet: Verify production of bbbbbbbb is failure/);
   assert.match(asked({ runs: {} }), /^10 .* is missing/);
@@ -111,11 +177,28 @@ test('done: only a commit that is merged, served and verified passes', () => {
   assert.match(asked({ [LIVE]: { status: 128 } }), /^12 .*unknown here/);
 });
 
+test('done: a squashed branch is followed to the commit it became', () => {
+  const squashed = 'd'.repeat(40);
+  const asked = (pulls) => done.judge(replay({ 'origin/main': (argv) => ({ status: argv[3] === squashed ? 0 : 1 }), pulls }), 'HEAD');
+  assert.deepEqual(asked({ stdout: `${squashed}\n` }), { code: 0, line: 'done: aaaaaaaa, merged as dddddddd, is on main, served by bbbbbbbb and verified there' });
+  // Nothing merged with this head, or a commit GitHub does not know: not yet, and what to ask instead.
+  for (const pulls of [{}, { status: 1 }]) {
+    const { code, line } = asked(pulls);
+    assert.equal(code, 10);
+    assert.match(line, /^FAIL not yet: aaaaaaaa is not on origin\/main.*just done <that commit>/);
+  }
+  // Only the head of the pull request was merged as it stood.
+  const query = [];
+  done.judge((argv) => { query.push(argv.join(' ')); return replay({ 'origin/main': { status: 1 } })(argv); }, 'HEAD');
+  assert.match(query.find((q) => q.includes('/pulls')), new RegExp(`merged_at != null and .base.ref == "main" and .head.sha == "${HEAD}"`));
+});
+
 test('done: the program answers with the exit code finish reads', async () => {
   assert.equal(done.shell(['git', 'rev-parse', '--show-toplevel']).status, 0);
   assert.deepEqual(done.shell(['no-such-program']), { status: null, stdout: '' });
   const no = await heard(() => done.main([], replay({ 'origin/main': { status: 1 } })));
-  assert.deepEqual(no, { code: 10, said: 'FAIL not yet: aaaaaaaa is not on origin/main' });
+  assert.equal(no.code, 10);
+  assert.match(no.said, /^FAIL not yet: aaaaaaaa is not on origin\/main/);
   // Without a network and a remote nothing can be read, which is 12 and never 0.
   const root = folder({});
   cpSync(join(ROOT, 'scripts/gates'), join(root, 'scripts/gates'), { recursive: true });
@@ -125,36 +208,121 @@ test('done: the program answers with the exit code finish reads', async () => {
 });
 
 const OLD = 'c'.repeat(40);
-/** Production serves `there`, GitHub's active deployment is `active`; `status` is what git says of two commits. */
-const world = ({ there = LIVE, active = LIVE, status = 0, gh = 0 }) => ([program, verb]) => ({
-  git: { status: verb === 'fetch' ? 0 : status, stdout: '' }, gh: { status: gh, stdout: `${active}\n` },
-  curl: { status: 0, stdout: JSON.stringify({ commit: there }) } })[program];
+const NEW = 'e'.repeat(40);
+/**
+ * Production serves `there`; `listed` is what GitHub says of its deployments, one answer after the other.
+ * History is OLD, LIVE, HEAD, NEW in this order; a commit of `beside` is on none of it, one of `unknown` is not here.
+ */
+function world({ there = LIVE, listed = [[['ACTIVE', LIVE]]], beside = [], unknown = [], gh = 0 } = {}) {
+  const order = [OLD, LIVE, HEAD, NEW];
+  const answers = [...listed];
+  const ancestor = (older, newer) => {
+    if ([older, newer].some((c) => unknown.includes(c))) return 128;
+    return [older, newer].some((c) => beside.includes(c)) || order.indexOf(older) > order.indexOf(newer) ? 1 : 0;
+  };
+  return ([program, verb, , older, newer]) => ({
+    git: () => ({ status: verb === 'fetch' ? 0 : ancestor(older, newer), stdout: '' }),
+    gh: () => ({ status: gh, stdout: (answers.length > 1 ? answers.shift() : answers[0]).map((d) => `${d.join(' ')}\n`).join('') }),
+    curl: () => ({ status: there ? 0 : 22, stdout: JSON.stringify({ commit: there }) }) })[program]();
+}
+const wait = { seconds: 0.05, pause: 0.02 };
+const publish = (facts, replaces) => heard(() => served.main(['may-publish'], { GITHUB_SHA: HEAD, REPLACES: replaces }, world(facts), wait));
+async function kept(facts, why, replaces) {
+  const { code, said } = await publish(facts, replaces);
+  assert.equal(code, 1);
+  assert.match(said, why);
+}
+const may = { code: 0, said: `served: ${HEAD} may be published` };
 
 test('served: only a descendant of the live commit is published', async () => {
-  const asked = (facts, env = {}) => heard(() => served.main(['may-publish'], { GITHUB_SHA: HEAD, ...env }, world(facts)));
-  assert.deepEqual(await asked({}), { code: 0, said: `served: ${HEAD} may be published` });
-  const refused = async (facts, why) => { const { code, said } = await asked(facts); assert.equal(code, 1); assert.match(said, why); };
-  await refused({ status: 1 }, /does not descend from it.*replaces=b{40}/);
-  await refused({ status: 128 }, /unknown in this history/);
-  await refused({ there: '' }, /does not say which commit.*replaces=unknown/);
-  await refused({ gh: 1 }, /did not say which deployment is active/);
+  assert.deepEqual(await publish(), may);
+  await kept({ beside: [LIVE] }, /b{40} is live.*does not descend from it.*replaces=b{40}$/);
+  await kept({ unknown: [LIVE] }, /unknown in this history/);
+  await kept({ gh: 1 }, /did not list its deployments/);
   // The site can lag behind the deployment, so either one is enough to refuse.
-  const lagging = (argv) => (argv[0] === 'git' ? { status: argv[3] === LIVE ? 1 : 0, stdout: '' } : world({ there: OLD })(argv));
-  assert.match(served.older(lagging, HEAD), /^b{40} is live/);
+  await kept({ there: OLD, listed: [[['ACTIVE', NEW]]] }, /^served: refused, e{40} is live/);
   // A person can name what is live, and nothing else.
-  assert.equal((await asked({ status: 1 }, { REPLACES: LIVE })).code, 0);
-  assert.equal((await asked({ status: 1 }, { REPLACES: OLD })).code, 1);
+  assert.deepEqual(await publish({ beside: [LIVE] }, LIVE), may);
+  await kept({ beside: [LIVE] }, /b{40} is live/, OLD);
+});
+
+test('served: a site nobody can name is refused, and one run says every name that is needed', async () => {
+  await kept({ there: '' }, /does not say which commit.*replaces=unknown$/);
+  await kept({ listed: [[['INACTIVE', LIVE]]] }, /GitHub names no active deployment.*replaces=none$/);
+  await kept({ listed: [[]] }, /no active deployment/);
+  assert.deepEqual(await publish({ listed: [[]] }, 'none'), may);
+  // An unreadable site over a rewritten history needs two names at once.
+  const both = { there: '', unknown: [LIVE] };
+  await kept(both, /replaces=unknown,b{40}$/);
+  await kept(both, /b{40} is live/, 'unknown');
+  await kept(both, /does not say which commit/, LIVE);
+  assert.deepEqual(await publish(both, `unknown, ${LIVE}`), may);
+});
+
+test('served: two deploys at once end with the newer one', async () => {
+  const live = ['ACTIVE', LIVE];
+  const coming = (commit, state = 'IN_PROGRESS') => [live, [state, commit], ['IN_PROGRESS', HEAD]];
+  // Its own deployment, which the job itself opened, is none of the others.
+  assert.deepEqual(await publish({ listed: [coming(HEAD)] }), may);
+  for (const state of ['WAITING', 'QUEUED', 'PENDING', 'IN_PROGRESS']) {
+    await kept({ listed: [coming(NEW, state)] }, /e{40} is newer and is being deployed/);
+  }
+  await kept({ listed: [coming(NEW)], beside: [NEW] }, /e{40} is being deployed, and .* does not descend/);
+  // An older one is waited for, and not for ever.
+  assert.deepEqual(await publish({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]], [['ACTIVE', LIVE]]] }), may);
+  await kept({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]]] }, /b{40} is older and still being deployed.*replaces=b{40}$/);
+  assert.deepEqual(await publish({ there: OLD, listed: [[['ACTIVE', OLD], ['QUEUED', LIVE]]] }, LIVE), may);
 });
 
 test('served: production is waited for until it contains the commit', async () => {
-  const wait = { seconds: 0.05, pause: 0.02 };
   const asked = (facts) => heard(() => served.main(['holds'], { GITHUB_SHA: HEAD }, world(facts), wait));
-  assert.deepEqual(await asked({}), { code: 0, said: LIVE });
-  assert.deepEqual(await asked({ status: 1 }), { code: 1, said: `served: refused, production does not serve ${HEAD}` });
+  assert.deepEqual(await asked({ there: NEW }), { code: 0, said: NEW });
+  assert.deepEqual(await asked({}), { code: 1, said: `served: refused, production does not serve ${HEAD}` });
   await assert.rejects(served.main(['else'], { GITHUB_SHA: HEAD }), /may-publish or holds/);
   await assert.rejects(served.main(['holds'], {}), /names no commit/);
   assert.equal(served.shell(['git', '--version']).status, 0);
   assert.equal(served.shell(['no-such-program']).stdout, '');
+});
+
+/** Verify production while it serves the commits of `sites` in turn; `bad` are the commits whose suite fails. */
+async function verified(sites, bad = [], options = {}) {
+  const did = [];
+  let now = sites[0];
+  const act = (argv, env = {}) => {
+    did.push(argv.join(' '));
+    if (argv[1] !== 'scripts/verify-production.mjs') return 0;
+    const judged = env.SERVED;
+    // The next deploy lands while the suite runs.
+    now = sites[sites.indexOf(judged) + 1] ?? judged;
+    return bad.includes(judged) ? 1 : 0;
+  };
+  const run = (argv) => world({ there: now })(argv);
+  const answer = await heard(() => production.main({ GITHUB_SHA: HEAD }, { run, act, pause: 0.001, looks: 2, ...options }));
+  return { ...answer, did };
+}
+
+test('production: the suite and the audit run on the tree that is served', async () => {
+  const { code, did } = await verified([HEAD]);
+  assert.equal(code, 0);
+  assert.deepEqual(did, [`git checkout -q --detach ${HEAD}`, 'bash scripts/site-deps.sh --browser', 'node scripts/verify-production.mjs',
+    'node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/']);
+  const broken = await verified([HEAD], [HEAD]);
+  assert.equal(broken.code, 1);
+  assert.match(broken.said, /refused, a{40} is served and did not pass/);
+});
+
+test('production: a deploy during the check starts it again on the new tree, and only then', async () => {
+  const again = await verified([HEAD, NEW], [HEAD]);
+  assert.equal(again.code, 0);
+  assert.ok(again.did.includes(`git checkout -q --detach ${NEW}`));
+  assert.equal((await verified([HEAD, NEW], [HEAD, NEW])).code, 1);
+  // The time is bounded: no other round begins once it is over.
+  const late = await verified([HEAD, NEW], [HEAD], { seconds: 0 });
+  assert.equal(late.code, 1);
+  assert.match(late.said, /the time is over/);
+  assert.match((await verified([LIVE], [], { seconds: 0 })).said, /production does not serve a{40}/);
+  await assert.rejects(production.main({}), /names no commit/);
+  assert.equal(production.start(['node', '-e', 'process.exit(process.env.SERVED === "x" ? 3 : 4)'], { SERVED: 'x' }), 3);
 });
 
 const FAKE = `const fs = require('node:fs'); const a = process.argv.slice(2); const out = a[a.indexOf('--out') + 1];
@@ -214,7 +382,7 @@ test('site audit: a fault, an unbuilt site, a changed audit and a broken run are
   assert.match((await run()).said, /is not the file VERSION records/);
 });
 
-const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], rhai: ['operate'] };
+const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], webmcp: ['weapon_scan'], rhai: ['operate'] };
 const SCAN = `short_title: Scan
 docs: [README.md]
 rules: [project.scoped]
@@ -238,7 +406,7 @@ function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } 
 test('existence: a feature on every surface has no finding', () => {
   const { said, table } = matrix({ scan: SCAN });
   assert.deepEqual(said, []);
-  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){11}$/);
+  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){12}$/);
 });
 
 test('existence: a new entry point without a feature, and a name nobody has, are refused', () => {
@@ -256,15 +424,17 @@ test('existence: every missing surface is a gap of its own', () => {
   assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
   assert.deepEqual(without({ site: { ...SITE, 'sitemap.xml': '' } }), ['scan.production: topics/scan is not in the sitemap production is checked by']);
   const bare = matrix({ scan: SCAN, bare: '- Source: lib.rs, old.rs' }, {}).said;
-  assert.equal(bare.length, 11);
+  assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, webmcp: [] } }).said, ['scan.webmcp: none of its tools is offered to the agent of a browser (WebMCP)']);
+  assert.equal(bare.length, 12);
   assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
-  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans`;
-  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [] } });
+  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans\n- webmcp: not applicable, no page either\n`;
+  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [], webmcp: [] } });
   assert.deepEqual(said, []);
-  assert.match(table, /yes \| yes \| n\/a \| yes/);
+  assert.match(table, /yes \| yes \| n\/a \| yes \| n\/a \| yes/);
+  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [], webmcp: [] }, { file: (f) => FILES[f] ?? '', site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp', 'scan.webmcp']);
   assert.deepEqual(matrix({ scan: `${SCAN}- mcp: not applicable, no agent scans` }).said, ['scan.mcp: is there, and the file says it does not apply: no agent scans']);
   assert.throws(() => existence.feature('scan', '- fax: not applicable, x'), /no such surface: fax/);
 });
@@ -285,7 +455,9 @@ test('existence: the program is asked, and the gate refuses a new command and a 
   git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
   commit(root, 'two');
   assert.match((await heard(() => existence.main([], root, HAS))).said, /registry\.matrix: .*README\.md is stale/);
-  assert.equal((await heard(() => existence.main(['--write'], root, HAS))).code, 0);
+  const written = await heard(() => existence.main(['--write'], root, HAS));
+  assert.equal(written.code, 0);
+  assert.match(written.said, /0 surfaces do not apply, as the features' files say/);
   assert.match(readFileSync(join(root, readme), 'utf8'), /\[Scan\][\s\S]*<!-- \/matrix -->\ny\n$/);
   assert.equal((await heard(() => existence.main([], root, HAS))).code, 0);
   const grown = await heard(() => existence.main([], root, { ...HAS, command: ['scan', 'arsenal'] }));
@@ -309,9 +481,16 @@ test('ci model: this repository agrees with itself', async () => {
   assert.match((await heard(() => ci.main(TMP))).said, /gates\.yaml is missing/);
 });
 
+const SITE_CHECKOUT = '          fetch-depth: 0\n      - uses: ./.github/actions/site\n';
+
 test('ci model: each way out is refused', async () => {
   const [model, policy, action, flow, hook] = ['.ai/repo/ci/gates.yaml', '.ai/repo/policy.yaml', '.github/actions/site/action.yml', '.github/workflows/ci.yml', '.githooks/pre-push'];
   const audited = '      run: node scripts/gates/site-audit.mjs\n';
+  const loose = /the step "[^"]+" of the job \w+ may be skipped or ignored/;
+  const more = /the step "[^"]+" of the job \w+ does more than its gates/;
+  const step = (name, line, in_ = '    ') => [`${in_}- name: ${name}\n`, `${in_}- name: ${name}\n${in_}  ${line}\n`];
+  const inJob = (name, line) => step(name, line, '      ');
+  const JUDGE = 'Judge the features, the CI model and the gates themselves';
   const cases = [
     [policy, '    - publication_current\n', '', /finish without publication_current/],
     [model, 'runs: node scripts/gates/done.mjs', 'runs: true', /no gate asks scripts\/gates\/done\.mjs at finish/],
@@ -322,13 +501,28 @@ test('ci model: each way out is refused', async () => {
     [action, '        node tests/site.e2e.mjs\n', '        node tests/site.e2e.mjs\n        node tests/new.mjs\n', /no gate names `node tests\/new\.mjs` of the job site/],
     [hook, 'majordomus finish --check || exit $?', 'majordomus watch || exit $?', /no gate names `majordomus watch` of the hook pre-push/],
     [action, audited, '      run: "true"\n', /the job site does not audit the build/],
-    [action, audited, `      continue-on-error: true\n${audited}`, /the audit in the job site may be skipped/],
-    [flow, '        run: node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/\n', '        run: "true"\n', /the job verify does not audit production/],
-    [flow, '      - name: Audit production\n', '      - name: Audit production\n        if: false\n', /the audit in the job verify may be skipped/],
+    [flow, 'run: node scripts/gates/production.mjs', 'run: "true"', /the job verify does not audit production/],
+    // The five switches of the review of 2026-12-30, and their kin.
+    [action, ...step('Test both languages in a real browser', 'if: false'), loose],
+    [action, ...step(JUDGE, 'continue-on-error: true'), loose],
+    [flow, ...inJob('Test + 100% coverage gate', 'if: false'), loose],
+    [flow, ...inJob('Verify production in a real browser', 'if: false'), loose],
+    [action, audited, '      run: |\n        set +e\n        node scripts/gates/site-audit.mjs\n        true\n', more],
+    [action, audited, '      run: |\n        if false; then\n        node scripts/gates/site-audit.mjs\n        fi\n', more],
+    [action, audited, '      run: node scripts/gates/site-audit.mjs || true\n', /does not run `node scripts\/gates\/site-audit\.mjs`/],
+    [flow, '      - uses: ./.github/actions/site\n', '      - uses: ./.github/actions/site\n        continue-on-error: true\n', loose],
+    [flow, '    name: lean4 proofs\n', '    name: lean4 proofs\n    if: false\n', /the job lean may be skipped or ignored/],
+    [flow, '        run: bash scripts/neighbours.sh\n', '        shell: bash {0}\n        run: bash scripts/neighbours.sh\n', /a shell that goes on after an error/],
+    // A hosted machine has no Homebrew.
+    [action, 'shell: bash\n', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}\n', /the job site names \/usr\/local, and a hosted machine has no such programs/],
+    [flow, '    name: site in both languages\n', '    name: site in both languages\n    env:\n      NODE: /usr/local/bin/node\n', /the job site names \/usr\/local/],
+    // The baselines need what was before.
+    [flow, SITE_CHECKOUT, SITE_CHECKOUT.replace('fetch-depth: 0', 'fetch-depth: 2'), /the job site compares with main and does not fetch the whole history/],
   ];
+  const passed = [];
   for (const [file, from, to, why] of cases) {
     const { code, said } = await changed(file, from, to);
-    assert.equal(code, 1, `${why}`);
-    assert.match(said, why);
+    if (code !== 1 || !why.test(said)) passed.push(`${why}: ${said}`);
   }
+  assert.deepEqual(passed, []);
 });

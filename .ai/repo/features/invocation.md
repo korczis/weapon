@@ -29,3 +29,4 @@ It does not hold a recipe to the engagement: what a recipe of yours reaches is y
 - Tools: weapon_invoke
 - Functions: invoke
 - Topic: capability-contract
+- webmcp: not applicable, it starts a program, and the page has no form for it

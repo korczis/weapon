@@ -151,6 +151,7 @@ impl Session {
             "capabilities": self.ids().await,
             "files": self.files(),
             "operations": OPERATIONS,
+            "page_tools": crate::mcp::page_tools(),
             "scanners": self.scanners(),
             "introspect": modes.introspect,
             "orchestrate": modes.orchestrate,

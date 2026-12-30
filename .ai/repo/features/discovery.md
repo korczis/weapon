@@ -29,3 +29,4 @@ It does not judge what a recipe does. Every recipe and script is marked `medium`
 - Tools: weapon_discover, weapon_list, weapon_describe, weapon_summary
 - Functions: list, count
 - Topic: read-only-discovery
+- webmcp: not applicable, the page has no form for it, and an agent there gets no more than the forms give

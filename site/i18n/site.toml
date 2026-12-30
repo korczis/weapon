@@ -816,6 +816,16 @@ in = { en = "Closer", cs = "Přiblížit" }
 out = { en = "Further", cs = "Oddálit" }
 fit = { en = "Whole", cs = "Celé" }
 operations_about = { en = "Each form is made from the schema the server publishes. The example can be sent as it is.", cs = "Každý formulář vzniká ze schématu, které server zveřejňuje. Příklad lze odeslat tak, jak je." }
+agent_none = { en = "This browser has no WebMCP, so no agent in it is offered these operations; the forms work the same without it.", cs = "Tento prohlížeč nemá WebMCP, takže se tyto operace žádnému agentovi v něm nenabízejí; formuláře fungují stejně i bez něj." }
+agent_on = { en = "An agent of this browser is offered {n} operations over WebMCP ({api}). What only reads runs at once; the rest asks you on this page first.", cs = "Agentovi tohoto prohlížeče se přes WebMCP ({api}) nabízí {n} operací. Co jen čte, proběhne hned; ostatní se vás nejdřív zeptá na této stránce." }
+agent_asks = { en = "An agent of your browser wants to call {tool}", cs = "Agent vašeho prohlížeče chce zavolat {tool}" }
+agent_input = { en = "What the agent sends", cs = "Co agent posílá" }
+agent_allow = { en = "Allow this once", cs = "Tentokrát povolit" }
+agent_refuse = { en = "Refuse", cs = "Odmítnout" }
+agent_refused = { en = "the person at the page refused", cs = "člověk u stránky to odmítl" }
+agent_gone = { en = "the call was cancelled or the page lost its server", cs = "volání bylo zrušeno nebo stránka ztratila server" }
+agent_plan_first = { en = "plan exactly this action first, with plan: true; one plan allows one start", cs = "nejdřív naplánujte přesně tuto akci s plan: true; jeden plán dovolí jedno spuštění" }
+calls = { en = "The same call over HTTP, MCP, Rhai and WebMCP", cs = "Totéž volání přes HTTP, MCP, Rhai a WebMCP" }
 not_permitted = { en = "weapon does not call this tool: the operator would have to list it in `allow`, or it reaches the network and goes only through a scan.", cs = "weapon tento nástroj nevolá: správce by ho musel uvést v `allow`, nebo vysílá do sítě a jde jen přes sken." }
 yes = { en = "yes", cs = "ano" }
 no = { en = "no", cs = "ne" }

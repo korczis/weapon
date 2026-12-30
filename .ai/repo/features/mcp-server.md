@@ -16,11 +16,14 @@ rules: [project.refusals-are-logged-and-doors-closed]
 
 ## What it does
 
-Each tool carries its schema and says whether it only reads.
+Each tool carries its schema and says whether it only reads. The tools that are operations are also
+offered by the page `/console` to the agent of a browser that has WebMCP: a read runs at once, the rest
+waits for the person at the page.
 
 ## What it does not do
 
-It has no token. Whoever starts it is already your user.
+It has no token. Whoever starts it is already your user. Over WebMCP it offers no `exec`, no Rhai and no
+capability, and the public site offers nothing.
 
 ## Made of
 
@@ -29,3 +32,4 @@ It has no token. Whoever starts it is already your user.
 - Topic: mcp-server
 - http: not applicable, the same capabilities have routes of their own; MCP over HTTP is not served
 - rhai: not applicable, a script calls the capabilities directly
+- webmcp: not applicable, its other tools, those of the operations, are the ones a page offers
