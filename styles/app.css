@@ -14,10 +14,13 @@
 @plugin "flowbite/plugin";
 @plugin "@tailwindcss/typography";
 @import "./rhai.css";
+@import "./console.css";
 @source "../site/templates";
 @source "../site/static/assets/app.js";
 @source "../site/static/assets/labs.js";
 @source "../site/static/assets/editor.js";
+@source "../site/static/assets/live.js";
+@source "../crates/weapon/assets/console.js";
 @source "../node_modules/flowbite/lib/esm/components";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -31,6 +34,20 @@
 /* Inline Markdown of the content model. */
 .prose-links a { color: var(--color-fg-brand); text-decoration: underline; }
 :is(p, dd) > code { font-size: 0.9em; overflow-wrap: anywhere; color: var(--color-heading); }
+
+/* The component Code. A line that goes on past the edge is cut by a shade there; the ground, which
+   scrolls with the text, covers the shade once the end is reached. No script has to run for it. */
+.code pre {
+  --ground: var(--color-neutral-secondary-soft); --shade: var(--color-default-medium);
+  background:
+    linear-gradient(to right, var(--ground) 40%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--ground) 40%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 0.5rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 0.5rem 100% no-repeat scroll,
+    var(--ground);
+}
+.code pre:focus-visible { outline-offset: -3px; }
+.code pre.wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* A graph's legend, in the edge colours of static/assets/graph.js. */
 .edge { display: inline-block; width: 1.5rem; border-top: 2px solid var(--color-line-plain); }
@@ -63,10 +80,8 @@ main { counter-reset: part; }
   --tw-prose-bullets: var(--color-fg-brand); --tw-prose-hr: var(--color-default);
   --tw-prose-quotes: var(--color-heading); --tw-prose-quote-borders: var(--color-brand);
   --tw-prose-captions: var(--color-body); --tw-prose-code: var(--color-heading);
-  --tw-prose-pre-code: var(--color-heading); --tw-prose-pre-bg: var(--color-neutral-secondary-soft);
   --tw-prose-th-borders: var(--color-default-medium); --tw-prose-td-borders: var(--color-default);
 }
-.prose pre { white-space: pre-wrap; border: 1px solid var(--color-default); border-radius: var(--radius-base); }
 .prose code { overflow-wrap: anywhere; font-weight: 400; }
 .prose code::before, .prose code::after { content: none; }
 .formula { font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; white-space: pre-wrap; }
@@ -135,6 +150,8 @@ main { counter-reset: part; }
   html { font-size: 11px; }
   body { background: none; }
   body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details, p, [x-ref="box"]) { display: none !important; }
+  .code :is(button, p) { display: none !important; }
+  .code pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; background: none; }
   .paper { max-width: none; }
   .paper .drawn { display: block; max-width: 100%; max-height: 180mm; margin-inline: auto; }
   .paper :is(figure, .formula, tr, li) { break-inside: avoid; }

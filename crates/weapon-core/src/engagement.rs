@@ -62,7 +62,38 @@ pub struct Planned {
     pub fingerprint: String,
 }
 
-/// The right to run one action once.
+/// The right to run one action once. Only [`Engagement::permit`] makes one, and a scan spends it:
+///
+/// ```no_run
+/// use weapon_core::{engagement::Permit, remote::Hub};
+/// fn scan(hub: &mut Hub, permit: Permit) {
+///     let _ = hub.scan("masscan", permit);
+/// }
+/// ```
+///
+/// Neither a second scan with it, nor a copy, nor a home-made one compiles:
+///
+/// ```compile_fail,E0382
+/// use weapon_core::{engagement::Permit, remote::Hub};
+/// fn scan(hub: &mut Hub, permit: Permit) {
+///     let _ = hub.scan("masscan", permit);
+///     let _ = hub.scan("masscan", permit);
+/// }
+/// ```
+///
+/// ```compile_fail,E0277
+/// use weapon_core::engagement::Permit;
+/// fn copy(permit: &Permit) -> Permit {
+///     Permit::clone(permit)
+/// }
+/// ```
+///
+/// ```compile_fail,E0451
+/// use weapon_core::engagement::{Action, Permit};
+/// fn own(action: Action, other: Permit) -> Permit {
+///     Permit { action, ..other }
+/// }
+/// ```
 #[derive(Debug)]
 pub struct Permit {
     reference: String,

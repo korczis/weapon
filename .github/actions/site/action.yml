@@ -13,6 +13,15 @@ runs:
     - name: Build the site and check both languages
       shell: bash
       run: bash scripts/site-build.sh
+    - name: Judge the features, the CI model and the gates themselves
+      shell: bash
+      env:
+        # The baselines may only shrink. After a push they are compared with main as it was before it.
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      run: |
+        node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+        node scripts/gates/ci-model.mjs
+        node scripts/gates/existence.mjs
     - name: Test both languages in a real browser
       shell: bash
       env:
@@ -20,6 +29,11 @@ runs:
       run: |
         bash scripts/site-deps.sh --browser
         node tests/site.e2e.mjs
+    - name: Audit the build before it can be deployed
+      shell: bash
+      env:
+        BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      run: node scripts/gates/site-audit.mjs
     - name: Keep the screenshots
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v4

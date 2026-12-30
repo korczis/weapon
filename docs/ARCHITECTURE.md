@@ -41,10 +41,43 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 
 | Surface | From the operations | Written by hand |
 | --- | --- | --- |
-| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec and the editor |
+| HTTP and OpenAPI | the operations' routes, their schemas and `x-effect` | the routes over capabilities, Rhai, exec, the editor and the console |
 | MCP | one `weapon_*` tool for each operation, with its hints | the tools over capabilities, `rhai` and `exec` |
+| WebMCP, `/console` | the same `weapon_*` tools of the operations, as `tools/list` tells them | how the interface of the browser is called |
 | Rhai | `operate(name, input)` reaches all of them | `list`, `count`, `invoke`, `sh`, `log`, `print` |
+| Browser, `/console` | a form for each operation, from its schema | the views that plan, follow and compare scans |
 | Command line | the commands call the operations | the arguments of each command |
+
+## The agent of a browser
+
+[WebMCP](https://webmachinelearning.github.io/webmcp/) lets a page offer tools to an agent that runs in
+the reader's browser. The page `/console` offers the operations that way
+([`webmcp.js`](../crates/weapon/assets/webmcp.js)). Such an agent acts with the token of the page and also
+reads what scanned hosts wrote, so a banner could try to give it orders. That decided the following:
+
+- **Only the operations are offered.** The page has a form for each of them, and an agent gets no more than
+  the forms give. `exec`, Rhai (its `sh()` starts programs) and `invoke` are not offered.
+  The list comes from `tools/list`; a test names every tool that is left out, with its reason.
+- **What reads runs at once. The rest waits for a person.** `call`, `stop` and the start of a `scan` show on
+  the page what the agent sends, with **Allow this once** and **Refuse**. The first button opens a
+  second after the panel appears, and a press made by a script of the page does not count.
+- **A scan starts only from a plan.** The agent has to plan exactly the same action first; one plan allows
+  one start.
+- **The server decides as always.** A call is the request the form sends: same door, token, `allow`,
+  engagement and audit log. The log calls it `webmcp`. That name is the client's own word, so nothing is
+  allowed or refused by it.
+- **Every answer says that it is untrusted**, in the tool's hints and in the answer itself.
+- **Nothing is offered without a connection.** The tools go when the connection does, and what waits is
+  refused. Without the token they are listed, and each call is refused.
+- **The public site offers nothing**, because it has no server.
+
+This holds an agent that uses the tools. It does not hold one that also moves the mouse in your browser: it
+can press **Allow** as it can press **Start**. What bounds that one is what bounds you: the engagement and
+`allow`.
+
+The specification names `window.toolManager`. Chrome 153 to 161 have `document.modelContext` instead, behind a
+flag or an origin trial. The page knows both, and says so when the browser has neither. The tests
+call the second in a real browser, and the call shown on the page is the one for Chrome 155 and newer; the first has only a stand-in that takes what the specification says.
 
 ## What each neighbour does
 
@@ -60,8 +93,8 @@ one](federation.md) is configuration.
 ## What stands between a request and its effect
 
 1. **The door.** A foreign web page is refused, and every HTTP request other than GET or HEAD needs the
-   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and MCP over
-   stdio have no door: whoever starts them is already your user.
+   local token (ADR [0004](adr/0004-local-token-and-elevated-mode.md)). The command line and `weapon mcp`,
+   which speaks over stdio, have no door: whoever starts them is already your user.
 2. **The modes.** `introspect` says what may be seen; `orchestrate`, `exec` and `elevated` say what may
    run.
 3. **The effect.** `call` runs a tool that changes something only when the configuration allows it, and
@@ -78,8 +111,26 @@ what it reaches is your responsibility.
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the bounds on reactions (`Guard`), the origins of web pages
 (`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
-a follow that goes on after a lost connection (`Follow`). The proofs are about the models; tests
-tie them to the code.
+a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
+cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are put to the models of `Basic`,
+`Correlation`, `Guard` and `Live` and to their Rust code, so a constant or a comparison that changes on
+one side fails. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md) runs the Rust
+code against plain sets of addresses. `Findings` and
+`Follow` have unit tests of the same facts, and nobody but a reader compares their models.
+
+## How a change reaches the site
+
+One workflow, `ci`, leads from the tests to the live site: the Rust gates, the real neighbours, the
+proofs and the papers' experiments, then the site, then on main the deploy and a check of production.
+
+- Nothing goes live whose tests did not pass, and no older commit replaces a newer site.
+- Two merges in a row end with the newer one. The older run may stop at its deploy; its commit goes
+  live with the newer.
+- **Known choice: without the owner's iMac nothing is deployed.** The experiments need macOS and run only
+  there, and the site waits for them as for every other test. While that machine is offline, a run
+  waits for it. Publishing papers whose results were not measured again would be the alternative.
+
+What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 ## Not built
 

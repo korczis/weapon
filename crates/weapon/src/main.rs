@@ -2,12 +2,12 @@
 
 mod app;
 mod door;
-mod editor;
 mod follow;
 mod http;
 mod live;
 mod mcp;
 mod openapi;
+mod pages;
 mod token;
 
 use std::cell::RefCell;
@@ -21,10 +21,12 @@ use clap::{Parser, Subcommand};
 use serde_json::json;
 use weapon_arsenal::Asked;
 use weapon_core::audit::Audit;
+use weapon_core::capability::CapabilityKind;
 use weapon_core::jobs;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::Hub;
+use weapon_core::rhai_engine;
 use weapon_core::{Config, Registry};
 
 #[derive(Parser, Debug)]
@@ -315,6 +317,10 @@ async fn main() -> anyhow::Result<()> {
     if let Command::Discover | Command::List { .. } = &cli.command {
         let why = |why: String| Audit::new(&cfg.audit_log).refuse("list", "cli", json!({}), why);
         cfg.may_look().map_err(why).map_err(anyhow::Error::msg)?;
+        if !cfg.root.is_dir() {
+            let root = cfg.root.display();
+            eprintln!("weapon: there is no folder {root}; name yours with --root");
+        }
     }
 
     let runs = match &cli.command {
@@ -366,6 +372,15 @@ async fn main() -> anyhow::Result<()> {
                 anyhow::bail!(audit.refuse("invoke", "cli", detail, why));
             }
             audit.write("invoke", "cli", detail)?;
+            if let Some(saved) = reg
+                .get(&id)
+                .filter(|c| c.kind == CapabilityKind::RhaiPipeline)
+            {
+                let (saved, reg) = (saved.clone(), Arc::new(reg));
+                let told = rhai_engine::run_saved(&cfg, reg, audit, &saved, &args, "cli")?;
+                println!("{}", serde_json::to_string_pretty(&told)?);
+                return Ok(());
+            }
             let result = reg.invoke(&cfg.modes, &id, &args)?;
             println!("{}", serde_json::to_string_pretty(&result)?);
             if !result.success() {
@@ -375,13 +390,22 @@ async fn main() -> anyhow::Result<()> {
         Command::Rhai { file, check } => {
             let script = script(&file)?;
             if check {
-                let fault = weapon_core::rhai_engine::check(&script);
+                let fault = rhai_engine::check(&script);
                 return fault.map_or(Ok(()), |f| Err(anyhow::Error::msg(f.message)));
             }
             let reg = Arc::new(Registry::discover(&cfg));
             let audit = Audit::new(&cfg.audit_log);
-            let out = weapon_core::rhai_engine::run_script(&cfg, reg, audit, &script, "cli")?;
-            println!("{out}");
+            // What it prints goes to stderr while it runs, so that stdout holds the value alone.
+            let show = |event| {
+                if let rhai_engine::Event::Print { text } = event {
+                    eprintln!("{text}");
+                }
+            };
+            let end = rhai_engine::run(&cfg, reg, audit, &script, "cli", Arc::default(), show);
+            println!(
+                "{}",
+                end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
+            );
         }
         Command::Tools { remote } => operate(&cfg, "tools", json!({ "remote": remote }))?,
         Command::Call { remote, tool, json } => {

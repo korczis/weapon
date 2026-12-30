@@ -1,16 +1,26 @@
+# One workflow from the change to the live site: the tests, then the site, then on main the deploy and
+# the check of production. Nothing is published whose tests did not pass. The test that holds this
+# shape is in crates/weapon/tests/rules.rs.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      replaces:
+        description: Only to publish over what the deploy refused to replace. The names its refusal prints, separated by commas.
+        default: ''
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its older run. On main each run has a group of its own: a
+# shared one would cancel the runs that wait, also without cancel-in-progress.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -80,6 +90,10 @@ jobs:
             external/algoglyph
       - name: The capture library masscan loads
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev
+      # The console of `weapon serve` runs in a browser here, against the real scanner.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Both paths end to end, nothing transmitted
         run: bash scripts/neighbours.sh
 
@@ -106,8 +120,9 @@ jobs:
           sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build proofs
-        working-directory: lean
-        run: lake build
+        run: |
+          bash scripts/lean.sh
+          bash scripts/lean-refusals.sh
 
   # The measurements of the use-case papers. They need macOS (sandbox-exec, script), and GitHub's own
   # macOS machines were not to be had: on 2026-12-29 nine jobs waited 15 to 43 minutes and never began.
@@ -135,12 +150,81 @@ jobs:
       - name: Every published result again
         run: bash scripts/experiments.sh
 
-  # On the trunk the deploy runs the same action (pages.yml), so the site is built once.
+  # Built, checked, browser-tested and audited once, after the tests. On main the tested files are the
+  # ones the deploy publishes. The benchmarks do not gate: a busy runner would hold a release.
   site:
     name: site in both languages
-    if: github.event_name == 'pull_request'
+    needs: [rust, neighbours, lean, experiments]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/site
+      - name: Keep the site for the deploy
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/public
+
+  deploy:
+    needs: site
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # The guard waits up to 10 minutes for an older deploy, and the deploy itself takes up to 10.
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse to replace a newer site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLACES: ${{ inputs.replaces }}
+        run: node scripts/gates/served.mjs may-publish
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # A reader's view of the live site: the browser suite in both languages and the audit. The tree is
+  # the one production serves, which can already be a later commit. The hub (korczis.github.io) and
+  # scripts/gates/done.mjs look for this job by its name.
+  verify:
+    name: Verify production
+    needs: deploy
+    runs-on: ubuntu-latest
+    # No round of the check begins after 40 minutes, and a round can take 20.
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify production in a real browser
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+        run: node scripts/gates/production.mjs
+      - name: Keep the production screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

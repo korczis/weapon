@@ -17,6 +17,7 @@ profiles:
 verification:
   required_for_changes: true
   finish_requires:
+    - publication_current
     - scope_respected
     - verification_ran
     - state_updated

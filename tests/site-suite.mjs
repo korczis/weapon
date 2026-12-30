@@ -4,20 +4,21 @@
 
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { consoles } from './console-suite.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VECTORS = JSON.parse(readFileSync(new URL('lab-vectors.json', import.meta.url), 'utf8'));
 const SECTIONS = ['top', 'services', 'use-cases', 'tools', 'yours', 'registry', 'surfaces', 'gate', 'routes', 'papers', 'faq', 'start'];
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
   { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
 
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
-async function open(browser, options, env) {
+export async function open(browser, options, env) {
   const context = await browser.newContext(options);
   const errors = [];
   if (env.prepare) await env.prepare(context, errors);
@@ -45,17 +46,17 @@ async function open(browser, options, env) {
       await leave();
       await page.goto(url, { waitUntil: 'load' });
     },
-    async close(what) {
+    async close(what, expected) {
       await keep();
       await context.close();
-      assert.deepEqual(errors, [], `${what}: errors in the console`);
+      assert.deepEqual(errors.filter((text) => !expected?.test(text)), [], `${what}: errors in the console`);
     },
   };
 }
 
 // Alpine draws after the event, so what an action changes is awaited, never read at once.
 /** How long something may take to appear. Only a failing test waits so long. */
-const WAIT = 20_000;
+export const WAIT = 20_000;
 const shown = (locator) => locator.waitFor({ timeout: WAIT });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
 async function count(rows, wanted) {
@@ -63,7 +64,7 @@ async function count(rows, wanted) {
   assert.equal(await rows.count(), wanted);
 }
 
-const overflow = (page) => page.evaluate(() =>
+export const overflow = (page) => page.evaluate(() =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** An open menu covers what lies under it: axe does not see a ground that is missing. */
@@ -91,7 +92,7 @@ async function sigils(page, what) {
   assert.deepEqual(faint, [], `${what}: a sigil fades into its card`);
 }
 
-async function accessible(page, what) {
+export async function accessible(page, what) {
   await page.evaluate(readFileSync(AXE, 'utf8')); // not a script tag: a page's own policy may forbid one
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -176,11 +177,11 @@ async function landing(browser, l, env) {
   await shown(page.locator('#panel-mcp'));
   await gone(page.locator('#panel-cli'));
   // The note stays for two seconds, so it is awaited from before the click.
-  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [role=status]').checkVisibility());
-  await page.locator('#panel-mcp button').click();
+  const noted = page.waitForFunction(() => document.querySelector('#panel-mcp [data-said=copied]').checkVisibility());
+  await page.locator('#panel-mcp [data-copy]').click();
   await noted;
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /weapon_call/);
-  await page.locator('#panel-mcp [role=status]').waitFor({ state: 'hidden' });
+  await page.locator('#panel-mcp [data-said=copied]').waitFor({ state: 'hidden' });
   await page.locator('#q-2 button').click();
   await shown(page.locator('#a-2'));
 
@@ -980,6 +981,44 @@ async function labs(browser, l, env) {
   await view.close(`${l.lang} labs`);
 }
 
+/** The console's page on a phone, by the keyboard alone. */
+async function rehearsal(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}topics/scan-console/`);
+  const { sent, at, wait, said, words } = recorded(page);
+  const say = await words();
+  await said('engagement', 'valid');
+  /** Tab until the focus is there: what the keyboard does not reach, this does not find. */
+  const reach = async (selector) => {
+    for (let i = 0; i < 80; i++) {
+      if (await page.evaluate((wanted) => document.activeElement.matches(wanted), selector)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`the keyboard does not reach ${selector}`);
+  };
+  await page.locator('[data-cut]').focus();
+  await reach('[data-new] [data-act=plan]');
+  await page.keyboard.press('Enter');
+  await wait('[data-new] [data-fact=transmits]', say.no);
+  await reach('[data-act=start]');
+  await page.keyboard.press('Enter');
+  await reach('[data-act=stop]');
+  await page.keyboard.press('Enter');
+  // The question stands on the harmless answer; the other one is a step back.
+  assert.ok(await page.evaluate(() => document.activeElement.matches('[data-act=stop-no]')));
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await wait('[data-end]', say.ends.cancelled);
+  assert.equal(await overflow(page), 0, 'the page scrolls sideways');
+  const small = await page.$$eval('#lab :is(button, input:not([type=checkbox]), select, textarea)', (all) => all.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 44).map((el) => el.outerHTML.slice(0, 90)));
+  assert.deepEqual(small, [], 'too small for a finger');
+  await accessible(page, `${l.lang} console lab, phone`);
+  assert.deepEqual(sent, [], 'the lab sends nothing');
+  if (env.shots) await page.locator('#lab').screenshot({ path: join(env.shots, `lab-recorded-${l.lang}-phone.png`) });
+  await view.close(`${l.lang} rehearsal`);
+}
+
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
   [selector, wanted], { timeout: WAIT });
@@ -1006,6 +1045,64 @@ async function tokens(page) {
     ['tok-comment', 'still */'], ['tok-variableName', 'y']]) {
     assert.ok(seen.some(([c, t]) => c === wanted[0] && t === wanted[1]), `no ${wanted} in ${JSON.stringify(seen)}`);
   }
+}
+
+/** Text that is saved nowhere is replaced only when the reader says so, and an example has no name. */
+async function replacing(page, own) {
+  const pick = page.locator('[data-pick]');
+  const name = page.locator('[data-name]');
+  const question = page.locator('[data-question]');
+  const script = () => page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString());
+  const holds = (text) => page.waitForFunction((wanted) => document.querySelector('[data-rhai-editor]').editor.state.doc.toString().includes(wanted), text, { timeout: WAIT });
+  // The text was saved as `own`: an example replaces it at once and takes that name away from Save.
+  await name.fill(own);
+  await pick.selectOption('example:count.rhai');
+  await holds('count');
+  assert.ok(await question.isHidden());
+  assert.equal(await name.inputValue(), 'scratch.rhai');
+  await name.fill('mine.rhai');
+  await pick.selectOption('example:careful.rhai');
+  assert.equal(await name.inputValue(), 'mine.rhai', 'a name of the reader stays');
+
+  // Unsaved text, with the keyboard alone: the safe answer has the focus, Escape gives it too.
+  await write(page, 'only here');
+  await pick.selectOption(`file:${own}`);
+  await question.waitFor({ timeout: WAIT });
+  assert.ok((await question.textContent()).includes(own));
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), 'keep');
+  await accessible(page, 'the question before replacing');
+  await page.keyboard.press('Enter');
+  assert.ok(await question.isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.className.includes('cm-content')), true);
+  await pick.selectOption('example:count.rhai');
+  await question.waitFor();
+  await page.keyboard.press('x');
+  await page.keyboard.press('Escape');
+  assert.ok(await question.isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.pick), '');
+  assert.equal(await script(), 'only here');
+  assert.equal(await name.inputValue(), 'mine.rhai');
+  await pick.selectOption(`file:${own}`);
+  await question.waitFor();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await holds('6 * 7');
+  assert.equal(await script(), '6 * 7');
+  assert.equal(await name.inputValue(), own);
+
+  // With the mouse; and a file that cannot be opened leaves the text alone.
+  await write(page, 'only here');
+  await pick.selectOption('example:count.rhai');
+  await question.locator('[data-act=replace]').click();
+  await holds('count');
+  const errors = await page.locator('[data-line=error]').count();
+  await pick.evaluate((el) => {
+    el.append(new Option('gone', 'file:gone.rhai'));
+    el.value = 'file:gone.rhai';
+    el.dispatchEvent(new Event('change'));
+  });
+  await page.waitForFunction((n) => document.querySelectorAll('[data-line=error]').length === n + 1, errors, { timeout: WAIT });
+  await holds('count');
 }
 
 /** The editor and a real `weapon serve` on this machine: its own page, then the site's. */
@@ -1101,12 +1198,13 @@ async function live(browser, l, env) {
   await printed(page, 'error', await page.locator('[data-state]').innerText());
   await act('connect').click();
   await shows(page, 'on');
-  await page.locator('[data-pick]').selectOption('example:count.rhai');
-  assert.equal(await page.locator('[data-name]').inputValue(), 'count.rhai');
-  await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);
-  await page.waitForFunction(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString() === '6 * 7');
+  await replacing(page, `answer-${l.lang}.rhai`);
   await act('connect').click();
   await shows(page, 'off');
+  // The list is still there; a script of a server that is gone is not.
+  const kept = await page.locator('[data-line=error]').count();
+  await page.locator('[data-pick]').selectOption(`file:answer-${l.lang}.rhai`);
+  await page.waitForFunction((n) => document.querySelectorAll('[data-line=error]').length === n + 1, kept, { timeout: WAIT });
   await page.setViewportSize(PHONE.viewport);
   assert.ok(await overflow(page) <= 0, 'the editor page scrolls sideways');
   if (env.shots) await page.screenshot({ path: join(env.shots, `editor-${l.lang}-phone.png`), fullPage: true });
@@ -1125,8 +1223,84 @@ async function live(browser, l, env) {
   await view.close(`${l.lang} editor live`);
 }
 
+/** The console over the recorded scan (site/scan-recording.json), and what the page asked of anyone. */
+function recorded(page) {
+  const sent = [];
+  page.on('request', (r) => { if (r.method() !== 'GET' || /\/live$/.test(r.url())) sent.push(`${r.method()} ${r.url()}`); });
+  page.on('websocket', (socket) => sent.push(socket.url()));
+  const at = (selector) => page.locator(`[data-console] ${selector}`);
+  const wait = (selector, text) => at(selector).filter({ hasText: text }).first().waitFor({ timeout: WAIT });
+  const said = (name, kind) => at(`[data-said=${name}][data-kind=${kind}]`).waitFor({ timeout: WAIT });
+  const words = () => page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words);
+  return { sent, at, wait, said, words };
+}
+
 /** What a reader does in each lab. */
 const LABS = {
+  async recorded(page) {
+    const { sent, at, wait, said, words } = recorded(page);
+    const act = (name) => at(`[data-act=${name}]`).first().click();
+    const say = await words();
+    await said('engagement', 'valid');
+    await wait('[data-engagement] [data-fact=targets]', '192.0.2.0/24');
+    assert.equal(await at('[data-jobs] li').count(), 1, 'one job is over already');
+    assert.ok(await at('[data-local]').evaluate((el) => el.readOnly), 'nobody shall type a real token here');
+
+    // Outside the engagement: the server's own words, and nothing to start.
+    const target = at('[data-new] [data-field=targets]');
+    await target.fill('198.51.100.0/28');
+    await act('plan');
+    await wait('[data-new] [data-said=answer][data-kind=error]', 'outside the granted scope');
+    assert.equal(await at('[data-act=start]').count(), 0);
+    // What nobody recorded is not made up.
+    await target.fill('192.0.2.7');
+    await act('plan');
+    await wait('[data-new] [data-said=answer][data-kind=error]', '192.0.2.0/28');
+    await target.fill('192.0.2.0/28');
+
+    // Planned, started, followed. The connection goes, and the page is there again by itself.
+    await act('plan');
+    await wait('[data-new] [data-fact=ranges]', '192.0.2.0/28');
+    await act('start');
+    await said('follow', 'following');
+    await page.locator('[data-cut]').click();
+    await said('link', 'error');
+    await said('follow', 'waiting');
+    await said('link', 'on');
+    await wait('[data-progress] [data-fact=percent]', '100');
+    // Left, and taken up again from the list; a second dial changes nothing.
+    await act('unfollow');
+    await said('follow', 'left');
+    await act('follow');
+    await said('follow', 'following');
+    await act('connect');
+    await said('link', 'on');
+    await wait('[data-end]', say.end_offline);
+    await wait('[data-end]', say.ends.succeeded);
+    assert.equal(await at('[data-table=records] tbody tr[data-at]').count(), 0, 'an offline scan finds nothing');
+
+    // The same again, stopped after a question.
+    await act('plan');
+    await act('start');
+    await wait('[data-watch] [data-act=stop]', say.stop);
+    await act('stop');
+    await act('stop-yes');
+    await wait('[data-end]', say.ends.cancelled);
+    await wait('[data-end]', say.end_partial);
+
+    await at('[data-tab=compare]').click();
+    const jobs = await at('[data-after] option').evaluateAll((all) => all.map((one) => one.value).filter(Boolean));
+    assert.equal(jobs.length, 2);
+    await at('[data-before]').selectOption(jobs[1]);
+    await at('[data-after]').selectOption(jobs[0]);
+    await act('compare');
+    await wait('[data-caveats]', 'did not run to its end');
+    // The rest of the page still loads what it needs.
+    assert.equal(await page.evaluate(() => fetch(location.href).then((answer) => answer.status)), 200);
+    await accessible(page, 'the console lab');
+    assert.deepEqual(sent, [], 'the lab sends nothing');
+    await at('[data-tab=scan]').click();
+  },
   async editor(page) {
     await page.locator('#lab').scrollIntoViewIfNeeded();
     await shows(page, 'off');
@@ -1135,6 +1309,7 @@ const LABS = {
     await page.keyboard.press('ControlOrMeta+Enter');
     await page.keyboard.press('ControlOrMeta+s');
     await page.locator('[data-pick]').selectOption('example:careful.rhai');
+    await page.locator('[data-question] [data-act=replace]').click();
     await page.locator('.cm-line', { hasText: 'attempt' }).first().waitFor();
     await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.focus());
     // A new line after an opening brace is one step deeper; before a closing one it is not.
@@ -1317,11 +1492,11 @@ async function phone(browser, l, env) {
   await page.evaluate(() => scrollTo(0, 0));
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-phone.png`), fullPage: true });
   // A button never lies over the text it copies.
-  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=copier]')]
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[x-data=code]')]
     .filter((box) => box.querySelector('pre').offsetWidth)
     .filter((box) => {
       const [text, button] = ['pre', 'button'].map((name) => box.querySelector(name).getBoundingClientRect());
-      return button.top < text.bottom && button.left < text.right;
+      return button.top < text.bottom && button.bottom > text.top && button.left < text.right;
     }).length);
   assert.equal(covered, 0, 'a copy button covers its code');
   await page.locator('[data-collapse-toggle]').click();
@@ -1334,6 +1509,158 @@ async function phone(browser, l, env) {
   assert.equal(await page.getAttribute('html', 'lang'), l.other);
   assert.equal(await page.evaluate(() => localStorage.getItem('language')), l.other);
   await view.close(`${l.lang} phone`);
+}
+
+/** Every script of examples/, by the kind of its folder. */
+const EXAMPLES = ['pipelines', 'reactions'].flatMap((kind) => {
+  const folder = new URL(`../examples/${kind}/`, import.meta.url);
+  return readdirSync(folder).sort().map((name) => ({ kind, name, script: readFileSync(new URL(name, folder), 'utf8').trimEnd() }));
+});
+const WHERE = { pipelines: 'topics/rhai-editor/', reactions: 'topics/event-reactions/' };
+const block = (page, name) => page.locator('figure.code', { has: page.locator(`figcaption a[href$="/${name}"]`) });
+
+/** Each sign of a text that is no space, with the class of the token it stands in. */
+const classes = (page, selector) => page.$$eval(selector, (all) => all.flatMap((root) => {
+  const out = [];
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const token = texts.currentNode.parentElement.closest('[class^=tok-]')?.className || '';
+    for (const sign of texts.currentNode.data.replace(/\s/g, '')) out.push(`${sign} ${token}`);
+  }
+  return out;
+}));
+
+/** The build marks each example as the editor does: one grammar, the same classes. */
+async function highlight(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 2400 }, locale: l.lang }, env);
+  const { page } = view;
+  const built = new Map();
+  for (const { kind, name, script } of EXAMPLES) {
+    await view.visit(l.prefix + WHERE[kind]);
+    const text = block(page, name).locator('pre code');
+    assert.equal(await text.textContent(), script, `${name}: the page shows another text than the file`);
+    await text.evaluate((el) => { el.dataset.asked = ''; });
+    built.set(name, await classes(page, '[data-asked]'));
+  }
+  await view.visit(l.prefix + WHERE.pipelines);
+  await page.addStyleTag({ content: '.editor .cm-editor { height: auto; }' }); // it draws only the lines in view
+  await page.locator('#lab').scrollIntoViewIfNeeded();
+  await shows(page, 'off');
+  for (const { name, script } of EXAMPLES) {
+    await write(page, script);
+    await page.waitForFunction((n) => document.querySelectorAll('.cm-line').length === n, script.split('\n').length);
+    const live = await classes(page, '.cm-line');
+    assert.ok(new Set(live).size > 20, `${name}: the editor marks nothing`);
+    assert.deepEqual(built.get(name), live, `${name}: the page and the editor mark it differently`);
+  }
+  await view.close(`${l.lang} highlight`);
+}
+
+/** The component Code, on a phone and on a desktop, in light and in dark. */
+async function code(browser, l, env) {
+  for (const [size, options] of Object.entries({ phone: PHONE, desktop: { viewport: { width: 1280, height: 900 } } })) {
+    for (const colorScheme of ['light', 'dark']) {
+      const view = await open(browser, { ...options, colorScheme, locale: l.lang, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] }, env);
+      const { page } = view;
+      const what = `${l.lang} code ${size} ${colorScheme}`;
+      for (const path of [WHERE.pipelines, WHERE.reactions, 'topics/rhai-pipelines/']) {
+        await view.visit(l.prefix + path);
+        await accessible(page, `${what} ${path}`);
+        assert.ok(await overflow(page) <= 0, `${what} ${path} scrolls sideways`);
+      }
+      const careful = block(page, 'careful.rhai');
+      await careful.scrollIntoViewIfNeeded();
+      if (env.shots) await page.screenshot({ path: join(env.shots, `code-${l.lang}-${size}-${colorScheme}.png`) });
+      const small = await careful.locator('a, button').evaluateAll((all) => all.filter((e) => e.offsetWidth && e.offsetHeight < 44).map((e) => e.textContent));
+      assert.deepEqual(small, [], `${what}: lower than a finger`);
+      await view.close(what);
+    }
+  }
+  await used(browser, l, env);
+}
+
+/** What a reader does with a block: scroll, wrap, copy, print, open it in the editor. */
+async function used(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, permissions: ['clipboard-read', 'clipboard-write'] }, env);
+  const { page } = view;
+  await view.visit(l.prefix + WHERE.reactions);
+  const long = block(page, 'look-closer.rhai');
+  const [pre, wrap] = [long.locator('pre'), long.locator('[data-wrap]')];
+  const cut = () => pre.evaluate((el) => el.scrollWidth > el.clientWidth);
+  await shown(wrap);
+  assert.deepEqual(await pre.evaluate((el) => [el.tabIndex, el.role, el.ariaLabel]), [0, 'region', 'Rhai, look-closer.rhai']);
+  await pre.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction((el) => el.scrollLeft > 0, await pre.elementHandle());
+  await wrap.click();
+  await page.waitForFunction((el) => !el.hasAttribute('tabindex'), await pre.elementHandle());
+  assert.equal(await wrap.getAttribute('aria-pressed'), 'true');
+  assert.equal(await cut(), false, 'a wrapped line is still cut');
+  await wrap.click();
+  await page.waitForFunction((el) => el.role === 'region', await pre.elementHandle());
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await cut(), false, 'print cuts a line');
+  assert.equal(await long.locator('button:visible').count(), 0, 'print shows a button');
+  await page.emulateMedia({ media: 'screen' });
+
+  // Copied, and told once; without the clipboard the text is selected for the reader's own keys.
+  const { script } = EXAMPLES.find((e) => e.name === 'look-closer.rhai');
+  await long.locator('[data-copy]').click();
+  await shown(long.locator('[data-said=copied]'));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), script);
+  const told = await long.locator('[role=status]').textContent();
+  assert.equal(told, await long.locator('[data-said=copied]').textContent());
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
+  await gone(long.locator('[data-said=copied]'));
+  assert.equal(await long.locator('[role=status]').textContent(), '');
+  await long.locator('[data-copy]').click();
+  await shown(long.locator('[data-said=refused]'));
+  assert.equal(await page.evaluate(() => getSelection().toString().trimEnd()), script);
+
+  // A block that fits is no stop for the keyboard and offers nothing to wrap.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await view.visit(`${l.prefix}topics/rhai-pipelines/`);
+  const short = block(page, 'careful.rhai');
+  await shown(short.locator('[data-copy]'));
+  assert.equal(await short.locator('[data-wrap]').isVisible(), false);
+  assert.equal(await short.locator('pre').getAttribute('tabindex'), null);
+
+  // It opens in the editor by its name, and nothing connects or runs.
+  await view.leave();
+  await short.locator('[data-open]').click();
+  await page.waitForURL(/rhai-editor\/\?example=careful\.rhai#lab$/);
+  const starts = async (name) => {
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    const now = await page.evaluate(() => document.querySelector('[data-rhai-editor]').editor.state.doc.toString());
+    assert.equal(now.trimEnd(), EXAMPLES.find((e) => e.name === name).script);
+    assert.equal(await page.locator('[data-out]').textContent(), '');
+    // The name stays free: saving must not write over a script of the example's name.
+    assert.equal(await page.locator('[data-name]').inputValue(), 'scratch.rhai');
+  };
+  await starts('careful.rhai');
+  await view.visit(`${l.prefix}${WHERE.pipelines}?example=${encodeURIComponent('sh("id")')}#lab`);
+  await starts(EXAMPLES[0].name);
+  await view.close(`${l.lang} code used`);
+}
+
+/** Without scripts a page still shows its code, and offers no button that would do nothing. */
+async function plain(browser, l, env) {
+  const context = await browser.newContext({ ...PHONE, locale: l.lang, javaScriptEnabled: false });
+  await env.prepare?.(context, []);
+  const page = await context.newPage();
+  await page.goto(env.base + l.prefix);
+  for (const id of ['cli', 'mcp', 'http', 'rhai']) await shown(page.locator(`#panel-${id} pre`));
+  await shown(page.locator('#panel-rhai .tok-keyword').first());
+  await gone(page.locator('#surfaces [role=tablist]'));
+  await page.goto(env.base + l.prefix + WHERE.pipelines);
+  const lines = await page.locator('[data-rhai-editor] p:visible').allInnerTexts();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /JavaScript/);
+  for (const { name } of EXAMPLES.filter((e) => e.kind === 'pipelines')) await shown(block(page, name).locator('pre'));
+  assert.equal(await page.locator('.code button:visible').count(), 0, 'a button that does nothing');
+  if (env.shots) await page.screenshot({ path: join(env.shots, `code-${l.lang}-no-scripts.png`), fullPage: true });
+  await context.close();
 }
 
 /** An unknown address answers in both languages; an old one leads on. */
@@ -1357,7 +1684,7 @@ async function old(browser, env) {
 export async function suite(browser, env) {
   const parts = [['old addresses', () => old(browser, env)]];
   for (const l of LANGS) {
-    for (const part of [live, topics, cases, papers, api, menus, labs, crawl, landing, graphs, fingers, phone, table]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
+    for (const part of [live, ...consoles, topics, cases, papers, api, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, table, highlight, code, plain]) parts.push([`${l.lang} ${part.name}`, () => part(browser, l, env)]);
   }
   if (env.only?.length) {
     // A name that is no part would run nothing and pass.
@@ -1385,8 +1712,8 @@ export async function suite(browser, env) {
 }
 
 /** A bundled Chromium, or the system's Chrome where this OS has none. */
-export async function launch(chromium) {
-  for (const options of [{}, { channel: 'chrome' }]) {
+export async function launch(chromium, args = []) {
+  for (const options of [{ args }, { args, channel: 'chrome' }]) {
     try { return await chromium.launch(options); } catch (e) { console.error(`  --    ${e.message.split('\n')[0]}`); }
   }
   throw new Error('no Chromium: run node node_modules/playwright-core/cli.js install chromium-headless-shell');

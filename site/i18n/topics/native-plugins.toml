@@ -27,26 +27,26 @@ id = "contract"
 title = { en = "The contract", cs = "Kontrakt" }
 [sections.text]
 en = '''
-```
+```c
 uint32_t    weapon_plugin_abi_version(void);   /* must return 1 */
 const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
 ```
 
 The manifest has a name and a list of capabilities. Each needs an `id`, a `name` and a `program`; arguments, a working directory, a description and tags are optional. The lab reads a manifest as weapon does and shows the identifiers it would add.
 
-A plugin only **describes**. Its capabilities are run like all others, as separate processes through the [common contract](topic:capability-contract), so a plugin cannot supply an implementation in its own code.
+A plugin only **describes**. Its capabilities are run like all others, with `weapon invoke` and its counterparts, as separate processes through the [common contract](topic:capability-contract), so a plugin cannot supply an implementation in its own code.
 
 They are marked `high`, and weapon refuses to run them on every surface unless `modes.elevated` or `WEAPON_ELEVATED` is on. Being listed does not mean being allowed.
 '''
 cs = '''
-```
+```c
 uint32_t    weapon_plugin_abi_version(void);   /* must return 1 */
 const char* weapon_plugin_manifest(void);      /* JSON, ends with a zero byte */
 ```
 
 Manifest má název a seznam schopností. Každá potřebuje `id`, `name` a `program`. Argumenty, pracovní složka, popis a štítky jsou nepovinné. Laboratoř čte manifest stejně jako weapon a ukazuje identifikátory, které by přidal.
 
-Plugin pouze **popisuje**. Jeho schopnosti se spouštějí jako všechny ostatní, tedy jako samostatné procesy podle [společného kontraktu](topic:capability-contract), takže implementaci ve vlastním kódu dodat nemůže.
+Plugin pouze **popisuje**. Jeho schopnosti se spouštějí jako všechny ostatní, přes `weapon invoke` a jeho obdoby, tedy jako samostatné procesy podle [společného kontraktu](topic:capability-contract), takže implementaci ve vlastním kódu dodat nemůže.
 
 Mají stupeň `high` a weapon je na všech rozhraních odmítne spustit, dokud není zapnuté `modes.elevated` nebo `WEAPON_ELEVATED`. Být v seznamu neznamená mít povoleno.
 '''

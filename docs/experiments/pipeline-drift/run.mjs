@@ -67,15 +67,14 @@ const addScript = (name) => (lab) => {
   fs.writeFileSync(file, 'echo "[lab] another script"\n');
 };
 
+const PUBLISHED = JSON.parse(fs.readFileSync(new URL('published.json', import.meta.url), 'utf8'));
 const signals = ['message', 'log', 'catalog', 'files'];
 const drifts = [
-  ['recipe body edited', edit(/would deploy build to prod/, 'other action on prod'),
-    'no no no yes', 'completed'],
-  ['recipe fails with code 3', edit(/@echo "\[lab\] would deploy build to prod.*/, '@exit 3'),
-    'no no no yes', 'stopped'],
-  ['recipe renamed', edit(/^prod:/m, 'production:'), 'yes yes yes yes', 'stopped'],
-  ['same name found first', addScript('aaa/scripts/ssh-pivot.sh'), 'no no yes yes', 'completed'],
-  ['unrelated script added', addScript('scripts/extra.sh'), 'no no yes yes', 'completed'],
+  ['recipe body edited', edit(/would deploy build to prod/, 'other action on prod')],
+  ['recipe fails with code 3', edit(/@echo "\[lab\] would deploy build to prod.*/, '@exit 3')],
+  ['recipe renamed', edit(/^prod:/m, 'production:')],
+  ['same name found first', addScript('aaa/scripts/ssh-pivot.sh')],
+  ['unrelated script added', addScript('scripts/extra.sh')],
 ];
 
 let differences = 0;
@@ -91,16 +90,17 @@ try {
   report('unchanged', `${base.message.includes('pivot-map complete')} | ${base.strict}`,
     'true | completed');
   const noticed = signals.map(() => 0);
-  drifts.forEach(([label, change, expected, strict], index) => {
+  drifts.forEach(([label, change], index) => {
     const drifted = observe(`drift-${index + 1}`, change);
     const verdicts = signals.map((signal, column) => {
       const differs = drifted[signal] !== base[signal];
       noticed[column] += differs ? 1 : 0;
       return differs ? 'yes' : 'no';
     });
-    report(label, `${verdicts.join(' ')} | ${drifted.strict}`, `${expected} | ${strict}`);
+    report(label, `${verdicts.join(' ')} | ${drifted.strict}`, PUBLISHED.drifts[label]);
   });
-  report('noticed, of 5', noticed.join(' '), '1 1 3 5');
+  report(`noticed, of ${drifts.length}`, noticed.join(' '), PUBLISHED.noticed.join(' '));
+  report('drifts tried', String(drifts.length), String(PUBLISHED.count));
   console.log(
     differences ? `${differences} result(s) differ from the paper` : 'equal to the paper',
   );

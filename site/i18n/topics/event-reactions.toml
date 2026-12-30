@@ -23,10 +23,7 @@ title = { en = "Events and handlers", cs = "Události a obsluhy" }
 en = '''
 An event has a name, data and a depth. The name joins the source and the type, as in `masscan.record`. A handler names the events it wants, exactly or with a final asterisk for any ending:
 
-```
-on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
-    log(`open: ${event.data.ip}:${event.data.port}`);
-});
+```rhai examples/reactions/look-closer.rhai
 ```
 
 Handlers are registered while the script loads, and only then. A script that registers none is refused, because it would wait for ever without saying so. The command `weapon react` reads the events of every masscan job that is open or starts later, or with `--job` those of one job, and gives each to every handler in turn.
@@ -34,10 +31,7 @@ Handlers are registered while the script loads, and only then. A script that reg
 cs = '''
 Událost má název, data a hloubku. Název spojuje zdroj a typ, například `masscan.record`. Obsluha jmenuje události, které chce, přesně nebo s hvězdičkou na konci pro libovolné zakončení:
 
-```
-on("masscan.record", #{ once: ["ip", "port"], limit: 5 }, |event| {
-    log(`open: ${event.data.ip}:${event.data.port}`);
-});
+```rhai examples/reactions/look-closer.rhai
 ```
 
 Obsluhy se registrují při načítání skriptu, později už ne. Skript, který žádnou nezaregistruje, je odmítnutý, protože by čekal donekonečna a nedal to najevo. Příkaz `weapon react` čte události všech úloh masscan, které běží nebo teprve začnou, s `--job` jen události jedné úlohy, a každou postupně předá všem obsluhám.

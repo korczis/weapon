@@ -2,7 +2,8 @@
 //!
 //! Every page, link, graph, search entry and count is derived here, once per language.
 
-use crate::cases::{Cases, Told};
+use crate::cases::{Cases, Told, CLOSING, OPENING};
+use crate::code;
 use crate::model::Words;
 use crate::paper;
 use crate::topics::Topics;
@@ -187,6 +188,8 @@ impl Lang<'_> {
             "file": file,
             "file_url": format!("{REPO}/blob/{}/{file}", self.commit),
             "runs": runs.join(" "),
+            "call": self.code("sh", "", &format!("weapon invoke {id}")),
+            "command": self.code("sh", "", &runs.join(" ")),
             "url": self.url(&format!("c/{id}/")),
             "calls": {
                 "cli": format!("weapon invoke {id}"),
@@ -219,6 +222,13 @@ impl Lang<'_> {
     ) -> Result<String, String> {
         let mut all = self.words.clone();
         self.links(&mut all);
+        let tabs = all["surfaces"]["tabs"].as_array_mut();
+        for tab in tabs.into_iter().flatten() {
+            tab["block"] = self.block(tab);
+        }
+        all["start"]["block"] = self.block(&all["start"]);
+        all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
+        all["examples"] = Value::Null; // the page of the editor carries them
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
         all["home"] = json!(self.url(""));
@@ -427,7 +437,14 @@ impl Lang<'_> {
             json!([]),
         )];
         for (i, topic) in topics.iter().enumerate() {
-            let mut model = json!({ "topic": topic });
+            let mut told = topic.clone();
+            self.parted(&mut told, &["abstract"]);
+            if s(topic, "lab") == "editor" {
+                let every = self.words["examples"].as_array().into_iter().flatten();
+                let shown = every.map(|e| self.code("rhai", s(e, "path"), s(e, "code")));
+                told["examples"] = shown.collect();
+            }
+            let mut model = json!({ "topic": told });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| topics.get(at)) {
                     model[key] = json!({ "title": near["title"], "url": near["url"] });
@@ -539,6 +556,29 @@ impl Lang<'_> {
         out
     }
 
+    /// One piece of code for the component `Code`.
+    fn code(&self, lang: &str, path: &str, text: &str) -> Value {
+        code::block(lang, path, text, self.commit, |path| self.url(path))
+    }
+
+    /// The code an entry of the landing shows.
+    fn block(&self, entry: &Value) -> Value {
+        self.code(s(entry, "lang"), s(entry, "example"), s(entry, "code"))
+    }
+
+    /// Part the running text of an entity's own page from its blocks of code.
+    fn parted(&self, entity: &mut Value, blocks: &[&str]) {
+        let part = |of: &mut Value, key: &str| {
+            if let Some(text) = of.get_mut(key) {
+                let said = text.as_str().unwrap_or_default();
+                *text = code::parts(said, self.commit, |path| self.url(path));
+            }
+        };
+        blocks.iter().for_each(|key| part(entity, key));
+        let sections = entity["sections"].as_array_mut().into_iter().flatten();
+        sections.for_each(|section| part(section, "text"));
+    }
+
     /// A case with what only its own page shows: its drawn figures, its revision and its citation.
     fn whole(&self, kind: &str, e: &Value) -> Value {
         let mut e = e.clone();
@@ -560,7 +600,8 @@ impl Lang<'_> {
         e["revision"] = json!(revision);
         e["date"] = json!(self.built_at.get(..10).unwrap_or(self.built_at));
         let cite = paper::bibtex(s(&e, "id"), s(&e, "title"), &url, revision, self.built_at);
-        e["bibtex"] = json!(cite);
+        e["bibtex"] = self.code("bibtex", "", &cite);
+        self.parted(&mut e, &[OPENING.as_slice(), CLOSING.as_slice()].concat());
         e
     }
 

@@ -14,7 +14,7 @@ use weapon_core::operations::OPERATIONS;
 use weapon_core::Config;
 
 use crate::app::AppState;
-use crate::{door, editor, live, openapi, token};
+use crate::{door, live, openapi, pages, token};
 
 /// Serve on an already-bound listener until `shutdown` resolves.
 ///
@@ -45,8 +45,8 @@ pub(crate) async fn serve_on(
 /// The route of one operation: its input is the body.
 fn operation(name: &'static str) -> MethodRouter<AppState> {
     post(
-        move |State(state): State<AppState>, Json(input): Json<Value>| async move {
-            match state.operate(name, input, "http").await {
+        move |State(state): State<AppState>, headers: HeaderMap, Json(input): Json<Value>| async move {
+            match state.operate(name, input, door::caller(&headers)).await {
                 Ok(v) => (StatusCode::OK, Json(v)),
                 Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
             }
@@ -74,8 +74,9 @@ pub fn router(state: AppState) -> Router {
         .route("/rhai/functions", get(rhai_functions))
         .route("/exec", post(exec))
         .route("/live", get(live::upgrade))
-        .route("/editor", get(editor::page))
-        .route("/editor/:file", get(editor::file))
+        .route("/editor", get(pages::editor))
+        .route("/console", get(pages::console))
+        .route("/editor/:file", get(pages::file))
         .layer(middleware::from_fn_with_state(state.clone(), door::guard))
         .with_state(state)
 }
@@ -86,7 +87,7 @@ async fn root() -> Json<Value> {
         "operations": operations,
         "name": "weapon",
         "version": env!("CARGO_PKG_VERSION"),
-        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/openapi.json", "/swagger"],
+        "endpoints": ["/summary", "/capabilities", "/capabilities/{id}", "/invoke", "/rhai", "/rhai/check", "/rhai/functions", "/exec", "/live", "/editor", "/console", "/openapi.json", "/swagger"],
         "mcp": "run `weapon mcp` for the stdio MCP surface",
     }))
 }
@@ -195,7 +196,7 @@ async fn rhai(
         );
     }
     match state.rhai(script, token(&headers), "http").await {
-        Ok(out) => (StatusCode::OK, Json(json!({ "result": out }))),
+        Ok(said) => (StatusCode::OK, Json(json!(said))),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
     }
 }
@@ -496,8 +497,14 @@ mod tests {
         let (st, _b) = post(test_state(), "/rhai", json!({}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         // valid rhai pipeline runs
-        let (st, b) = post(test_state(), "/rhai", json!({"script":"count()"}), None).await;
-        assert_eq!(st, StatusCode::OK);
+        let (st, b) = post(
+            test_state(),
+            "/rhai",
+            json!({"script":"print(5); count()"}),
+            None,
+        )
+        .await;
+        assert_eq!((st, &b["printed"]), (StatusCode::OK, &json!(["5"])));
         assert!(b["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
     }
 

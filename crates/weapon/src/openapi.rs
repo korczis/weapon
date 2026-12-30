@@ -80,7 +80,7 @@ pub fn document(version: &str) -> Value {
                         "required": ["script"],
                         "properties": { "script": { "type": "string" } }
                     } } } },
-                    "responses": { "200": { "description": "script result" }, "400": { "description": "disabled or failed" } }
+                    "responses": { "200": { "description": "result is the script's value as text, printed the lines it printed; left_out counts those that did not fit" }, "400": { "description": "disabled or failed" } }
                 }
             },
             "/rhai/check": {
@@ -109,6 +109,13 @@ pub fn document(version: &str) -> Value {
             "/editor": {
                 "get": {
                     "summary": "The Rhai editor, a page that talks to /live",
+                    "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
+                    "responses": { "200": { "description": "HTML" } }
+                }
+            },
+            "/console": {
+                "get": {
+                    "summary": "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
                     "parameters": [ { "name": "lang", "in": "query", "schema": { "type": "string", "enum": ["en", "cs"] } } ],
                     "responses": { "200": { "description": "HTML" } }
                 }
@@ -175,6 +182,7 @@ pub const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn what_swagger_loads_from_outside_is_held_to_its_hash() {
@@ -191,13 +199,55 @@ mod tests {
     #[test]
     fn every_route_is_documented() {
         let doc = document("0.1.0");
-        let source = include_str!("http.rs");
-        let routes = source.split(".route(\"").skip(1);
-        for route in routes.map(|r| r.split('"').next().unwrap()) {
-            let path = route.replace(":id", "{id}");
-            let own = ["/", "/openapi.json", "/swagger", "/editor/:file"].contains(&route);
-            assert!(own || doc["paths"][&path].is_object(), "{route}");
-        }
+        let documented: BTreeSet<_> = doc["paths"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .flat_map(|(path, how)| how.as_object().unwrap().keys().map(move |m| told(m, path)))
+            .collect();
+        // Pages and the document itself describe no answer of the API.
+        let pages = ["/", "/openapi.json", "/swagger", "/editor/{file}"].map(|p| told("get", p));
+        let routes = routes(include_str!("http.rs"));
+        let of_operations = OPERATIONS
+            .iter()
+            .map(|o| told("post", &format!("/{}", o.name)));
+        let served: BTreeSet<_> = routes.into_iter().chain(of_operations).collect();
+        let api: BTreeSet<_> = served
+            .iter()
+            .filter(|r| !pages.contains(r))
+            .cloned()
+            .collect();
+        assert!(pages.iter().all(|p| served.contains(p)), "{served:?}");
+        assert_eq!(documented, api, "documented and served");
+    }
+
+    fn told(method: &str, path: &str) -> String {
+        format!("{method} {path}")
+    }
+
+    /// Each `.route("/path/:id", get(…))` of a router's source, as the document writes it.
+    fn routes(source: &str) -> Vec<String> {
+        let source = source.split("#[cfg(test)]").next().unwrap();
+        // Only the loop over the operations makes its path; every other route writes it out.
+        let written = source.split(".route(").skip(1).map(str::trim_start);
+        let written = written.filter_map(|r| r.strip_prefix('"'));
+        let route = |r: &str| {
+            let (path, how) = r.split_once("\",").expect("a path, then its handler");
+            let parts = path.split('/').map(|p| match p.strip_prefix(':') {
+                Some(name) => format!("{{{name}}}"),
+                None => p.to_string(),
+            });
+            let path = parts.collect::<Vec<_>>().join("/");
+            told(how.trim().split('(').next().unwrap(), &path)
+        };
+        written.map(route).collect()
+    }
+
+    #[test]
+    fn a_route_is_read_with_its_method() {
+        let source = "x.route(\"/a/:id\", get(a)).route(\n\"/b\", post(b)).route(&c, d)\n";
+        let source = format!("{source}#[cfg(test)].route(\"/t\", get(t))");
+        assert_eq!(routes(&source), ["get /a/{id}", "post /b"]);
     }
 
     #[test]

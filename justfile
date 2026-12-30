@@ -26,9 +26,10 @@ coverage:
 bench:
     cargo bench -p weapon-core -p weapon-arsenal
 
-# Build the Lean4 proofs.
+# Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:
-    cd lean && lake build
+    bash scripts/lean.sh
+    bash scripts/lean-refusals.sh
 
 # Refuse any Cargo.lock entry outside the public registries.
 lockfile-public:
@@ -58,6 +59,20 @@ site-check:
 site-e2e:
     node tests/site.e2e.mjs
 
+# Judge the gates themselves, the CI model and the features against every surface, on a built site.
+gates:
+    node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    node scripts/gates/ci-model.mjs
+    node scripts/gates/existence.mjs
+
+# Audit the built site as CI does before a deploy.
+site-audit:
+    node scripts/gates/site-audit.mjs
+
+# Is a commit on main, served and verified? Exit 0 yes, 10 not yet, 12 could not tell.
+done commit="HEAD":
+    node scripts/gates/done.mjs {{commit}}
+
 # weapon against the real masscan and the real waveglass. Nothing is transmitted.
 neighbours:
     bash scripts/neighbours.sh
@@ -79,7 +94,7 @@ experiments: build
     bash scripts/experiments.sh
 
 # Full local verification, mirroring CI.
-verify: lint test coverage lean lockfile-public site site-e2e demo-test experiments
+verify: lint test coverage lean lockfile-public site gates site-e2e site-audit demo-test experiments
     @echo "weapon: all gates green"
 
 # Discovery / servers (local use).

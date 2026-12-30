@@ -109,7 +109,9 @@ This replaces the list above, which claimed too much.
 ## Proof and tests
 
 - Lean: a permit exists only for an action inside a live engagement; a planned range outside it is
-  refused; expiry holds at the start and not only at the decision.
+  refused; expiry holds at the start and not only at the decision. *(2026-12-30: the first two are
+  proven in `lean/Weapon/Egress.lean`. The third is not: that a run ends before the engagement does is
+  held by the tests of `engagement.rs`.)*
 - The real servers, built from the pinned submodules, in CI: masscan with an allowed scope equal to
   the test's, an in-scope plan that must be admitted and an out-of-scope one that must not, on a host
   that cannot send raw packets; waveglass with its simulated radio.

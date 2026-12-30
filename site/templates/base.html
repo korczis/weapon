@@ -42,7 +42,8 @@
   {% include "partials/search.html" %}
   <script defer src="{{ d.root }}assets/vendor/flowbite.min.js?v={{ d.short }}"></script>
   <script defer src="{{ d.root }}assets/app.js?v={{ d.short }}"></script>
-  {% if x?.topic?.lab == "editor" %}<script defer src="{{ d.root }}assets/editor.js?v={{ d.short }}"></script>
+  {% if x?.topic?.lab == "editor" %}<script defer src="{{ d.root }}assets/live.js?v={{ d.short }}"></script><script defer src="{{ d.root }}assets/editor.js?v={{ d.short }}"></script>
+  {% elif x?.topic?.lab == "recorded" %}<script defer src="{{ d.root }}assets/live.js?v={{ d.short }}"></script><script defer src="{{ d.root }}assets/console-lab.js?v={{ d.short }}"></script>
   {% elif x?.topic?.lab %}<script defer src="{{ d.root }}assets/labs.js?v={{ d.short }}" data-mcp-tools="{{ d.mcp_tools | join(sep=" ") }}"></script>
   {% endif %}<script defer src="{{ d.root }}assets/vendor/alpine.min.js?v={{ d.short }}"></script>
 </body>

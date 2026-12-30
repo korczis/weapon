@@ -111,6 +111,55 @@ With `--plan` the scanner only says what it would do. Without it the scan runs, 
 
 `"offline": true` in the action does everything except transmit.
 
+## The first scan, step by step
+
+Two programs take part and each has its own limit. masscan's server has the range its operator allows,
+and weapon has the engagement. A scan runs only where both agree.
+
+1. Install masscan with its server, `masscand`: its
+   [README](https://github.com/korczis/masscan#readme) says how. Start it in a terminal of its own, with
+   the network you may scan:
+
+   ```bash
+   masscand --api --mcp --allow 192.0.2.0/24 --max-rate 100
+   ```
+
+2. Copy the two example files, and write into them what was agreed:
+
+   ```bash
+   cp weapon.example.toml weapon.toml
+   cp engagement.example.toml engagement.toml
+   export WEAPON_CONFIG="$PWD/weapon.toml"
+   ```
+
+   In `engagement.toml`: the addresses, ports, rate, longest time and end. In `weapon.toml`:
+   `engagement = "engagement.toml"`, and at masscan
+   `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. Without them weapon only plans.
+
+3. Ask first, then scan. The answer of the second command holds the job's `id`:
+
+   ```bash
+   weapon engagement
+   weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}' --plan
+   weapon scan masscan '{"targets":["192.0.2.0/28"],"ports":"80,443","rate":100,"seconds":60}'
+   ```
+
+4. Follow the job to its end, and read what it found:
+
+   ```bash
+   weapon events masscan <job> --follow
+   weapon records masscan <job>
+   ```
+
+5. Later, when the first job is over, scan again and compare the two:
+
+   ```bash
+   weapon compare masscan <earlier job> <later job>
+   ```
+
+Sending needs masscan's own rights on your system; its README says which. `"offline": true` in the action
+tries all of it without sending a packet.
+
 ## Following a scan
 
 ```bash
@@ -146,7 +195,28 @@ memory only; after its restart `records` still has what was found. ADR
 [0007](adr/0007-a-scan-is-followed-over-one-socket.md) has the reasons.
 
 [`follow-scan.rhai`](../examples/pipelines/follow-scan.rhai) does the same as a script, in the editor or
-with `weapon rhai`.
+with `weapon rhai`. [`plan-scan.rhai`](../examples/pipelines/plan-scan.rhai) asks what a scan of the whole engagement
+would do, and [`compare-scans.rhai`](../examples/pipelines/compare-scans.rhai) compares the last two that ended.
+
+## In the browser
+
+`weapon serve` prints an address after `console:`. The page behind it does what this document describes,
+through the same operations and the same socket:
+
+- The configured scanners are offered by name. Where `allow` lacks the starting or the cancelling tool,
+  the page says which line is missing.
+- The engagement stands above the form. **Plan** asks the scanner what it would do; **Start** exists only
+  while the form still holds what was planned.
+- A running job is followed, and after a lost connection from the last `at`. A finished one is read with
+  `records`, and so is a job whose events the scanner no longer has. The end says whether the scan sent
+  nothing, found nothing, covered only a part or was stopped.
+- **Stop** asks first, because the job may be another client's. The job stays as running until it says
+  itself that it is over.
+- The scanner, the job, the two compared jobs and the view are in the address, the token is not.
+
+The page knows no scanner. Where the address, the port, the state or the progress stand in an event is
+told by `[federation.scan.records]` and `[federation.scan.events]`; a part the table does not name is
+left out.
 
 ## Comparing two scans
 
@@ -293,5 +363,6 @@ IPv4 only.
 
 weapon passes the duration on and cannot check it, because the plan does not state it. The end of
 the engagement is checked at the start, so a job that waits in the scanner's queue can begin later.
-And the engagement binds the operation `scan` only: a script or a recipe of yours that runs a scanner by
+And the engagement binds the operation `scan` and the active programs of the
+[arsenal](arsenal.md) only: a script or a recipe of yours that runs a scanner by
 itself is not judged by it.

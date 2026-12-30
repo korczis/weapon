@@ -1,7 +1,7 @@
 //! The gate over the look, against what it must refuse.
 
 use std::fs;
-use weapon_site::look::{classes, colours, contrast, site};
+use weapon_site::look::{classes, code, colours, contrast, site};
 
 const THEME: &str = include_str!("../../../styles/theme.css");
 
@@ -57,6 +57,26 @@ fn a_page_keeps_to_the_parts() {
 }
 
 #[test]
+fn code_stands_only_in_its_component() {
+    let page =
+        |attrs: &str, held: &str| code("p", &format!("<pre{attrs}><code>{held}</code></pre>"));
+    let marked = "<span class=\"tok-keyword\">let</span>";
+    let none = Vec::<String>::new();
+    assert_eq!(page(" data-code=\"sh\"", "ls"), none);
+    assert_eq!(page(" data-code=\"rhai\"", marked), none);
+    for (attrs, why) in [
+        ("", "p: a <pre> outside the component Code"),
+        (" data-code=\"\"", "p: a block of code names no language"),
+        (
+            " data-code=\"rhai\"",
+            "p: a block of Rhai is not highlighted",
+        ),
+    ] {
+        assert_eq!(page(attrs, "let"), [why]);
+    }
+}
+
+#[test]
 fn the_whole_site_is_judged() {
     let root = std::env::temp_dir().join(format!("weapon-look-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -68,6 +88,12 @@ fn the_whole_site_is_judged() {
     fs::write(root.join("styles/theme.css"), THEME).unwrap();
     assert!(site(&base).unwrap_err().contains("assets"));
     fs::create_dir_all(root.join("site/static/assets/vendor")).unwrap();
+    let own = root.join("crates/weapon/assets");
+    fs::create_dir_all(&own).unwrap();
+    assert!(site(&base).unwrap_err().contains("console.js"));
+    fs::write(own.join("console.js"), "x").unwrap();
+    assert!(site(&base).unwrap_err().contains("page.html"));
+    fs::write(own.join("page.html"), "<p>x</p>").unwrap();
     assert!(site(&base).unwrap_err().contains("public"));
     fs::create_dir_all(root.join("site/public/cs")).unwrap();
     fs::write(root.join("site/static/assets/site.css"), "a{color:#fff}").unwrap();
@@ -82,10 +108,11 @@ fn the_whole_site_is_judged() {
     fs::write(root.join("site/static/assets/app.js"), "x = '#1a56db'").unwrap();
     fs::write(
         root.join("site/public/index.html"),
-        "<p class=\"shadow-lg\">x</p>",
+        "<p class=\"shadow-lg\">x</p><pre>ls</pre>",
     )
     .unwrap();
+    fs::write(own.join("console.js"), "y = '#0a0d10'").unwrap();
     let faults = site(&base).unwrap_err();
-    assert!(faults.starts_with("2 fault(s)"), "{faults}");
+    assert!(faults.starts_with("4 fault(s)"), "{faults}");
     fs::remove_dir_all(&root).unwrap();
 }

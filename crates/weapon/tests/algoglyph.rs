@@ -109,6 +109,36 @@ fn masscan_tells_records_as_configured(hub: &mut Hub, entry: &RemoteMcp, job: &s
     let args = schema(&at.tool);
     assert!(args[&at.job].is_object() && args[&at.offset].is_object());
     assert!(at.page <= args[&at.limit]["maximum"].as_u64().unwrap());
+    // The records of these tests are written by hand, so masscan's own contract judges their names.
+    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let answer = ureq::post(&entry.url).set("accept", "application/json, text/event-stream");
+    let answer = answer.send_json(list).unwrap().into_string().unwrap();
+    let answer = &answer[answer.find('{').unwrap()..=answer.rfind('}').unwrap()];
+    let answer: Value = serde_json::from_str(answer).unwrap();
+    let all = answer["result"]["tools"].as_array().unwrap();
+    let results = all.iter().find(|t| t["name"] == at.tool.as_str()).unwrap();
+    let record = &results["outputSchema"]["properties"]["records"]["items"]["properties"];
+    for place in [
+        &at.ip,
+        &at.port,
+        &at.proto,
+        &at.status,
+        &at.service,
+        &at.banner,
+    ] {
+        assert!(
+            record.pointer(place).is_some(),
+            "masscan's records have no {place}"
+        );
+    }
+    let words = record.pointer(&at.status).unwrap()["description"].to_string();
+    let words: Vec<_> = words.split(|c: char| !c.is_alphanumeric()).collect();
+    for word in at.open.iter().chain(&at.closed) {
+        assert!(
+            words.contains(&word.as_str()),
+            "masscan has no status {word}"
+        );
+    }
     let told = hub
         .call("masscan", &at.job_tool, &json!({ &at.job: job }))
         .unwrap();

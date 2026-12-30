@@ -2,8 +2,10 @@
 //!
 //! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
 //! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
-//! what it does while it runs and can be stopped, and [`run_script`] only answers its value.
+//! what it does while it runs and can be stopped, [`run_script`] answers its value with what it
+//! printed, and [`run_saved`] does so for a script that is a capability.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -13,7 +15,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::audit::Audit;
-use crate::capability::{execute_raw, InvokeResult};
+use crate::capability::{execute_raw, Capability, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::operations::{Desk, OPERATIONS};
 use crate::registry::Registry;
@@ -89,7 +91,7 @@ pub const FUNCTIONS: [Function; 7] = [
     },
     Function {
         name: "log",
-        signature: "log(message)",
+        signature: "log(value)",
         about: "Write a line to the audit log",
     },
     Function {
@@ -160,16 +162,76 @@ pub fn check(script: &str) -> Option<Fault> {
     parsed.err().map(|e| Fault::new(&e, e.position()))
 }
 
-/// Run a Rhai pipeline. Blocking; call from a blocking context.
+/// How many printed bytes an answer holds. A script that prints for ever fills no memory.
+const MOST_PRINTED: usize = 1 << 20;
+
+/// What a finished script leaves: its value, and the lines it printed on the way.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Said {
+    pub result: String,
+    pub printed: Vec<String>,
+    /// Lines printed after the answer was full, which it leaves out.
+    #[serde(skip_serializing_if = "none")]
+    pub left_out: usize,
+}
+
+fn none(count: &usize) -> bool {
+    *count == 0
+}
+
+impl Said {
+    fn print(&mut self, text: String) {
+        let held: usize = self.printed.iter().map(String::len).sum();
+        if self.left_out > 0 || held + text.len() > MOST_PRINTED {
+            self.left_out += 1;
+        } else {
+            self.printed.push(text);
+        }
+    }
+}
+
+/// Run a Rhai pipeline to its end. Blocking; call from a blocking context.
 pub fn run_script(
     cfg: &Config,
     reg: Arc<Registry>,
     audit: Audit,
     script: &str,
     caller: &str,
-) -> anyhow::Result<String> {
-    run(cfg, reg, audit, script, caller, Arc::default(), |_| {})
-        .map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))
+) -> anyhow::Result<Said> {
+    let said = Rc::new(RefCell::new(Said::default()));
+    let sink = said.clone();
+    let hear = move |event| {
+        if let Event::Print { text } = event {
+            sink.borrow_mut().print(text);
+        }
+    };
+    let value = run(cfg, reg, audit, script, caller, Arc::default(), hear);
+    let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
+    let said = said.take();
+    Ok(Said { result, ..said })
+}
+
+/// Run a script of the workspace by its place in the registry. It gets no shell, whoever calls,
+/// and no arguments, because a script has no way to read them.
+pub fn run_saved(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    saved: &Capability,
+    args: &[String],
+    caller: &str,
+) -> anyhow::Result<serde_json::Value> {
+    anyhow::ensure!(
+        args.is_empty(),
+        "`{}` is a script and takes no arguments",
+        saved.id
+    );
+    let script = std::fs::read_to_string(&saved.source)?;
+    let mut cfg = cfg.clone();
+    cfg.modes.exec = false;
+    let mut told = json!(run_script(&cfg, reg, audit, &script, caller)?);
+    told["kind"] = json!(saved.kind);
+    Ok(told)
 }
 
 /// What the functions of one run share.
@@ -326,12 +388,11 @@ pub fn run(
         rhai::serde::to_dynamic(desk.run(name, input)?)
     });
 
-    engine.register_fn("log", move |message: &str| {
+    engine.register_fn("log", move |value: rhai::Dynamic| {
+        let message = value.to_string();
         host.audit
             .record("rhai.log", &host.caller, json!({ "message": message }));
-        (host.tell)(Event::Log {
-            message: message.into(),
-        });
+        (host.tell)(Event::Log { message });
     });
 
     let value = engine.eval::<rhai::Dynamic>(script);
@@ -387,7 +448,55 @@ mod tests {
     fn count_and_list_work() {
         let cfg = Config::default();
         let out = run_script(&cfg, echo_registry(), audit(), "count()", "test").unwrap();
-        assert_eq!(out, "1");
+        assert_eq!(out.result, "1");
+    }
+
+    #[test]
+    fn an_answer_holds_what_was_printed_up_to_a_limit() {
+        let cfg = Config::default();
+        let say =
+            |script: &str| run_script(&cfg, echo_registry(), audit(), script, "test").unwrap();
+        let said = say(r#"print("a"); print(#{ b: 1 }); log(42); 7"#);
+        let whole = json!({ "result": "7", "printed": ["a", "#{\"b\": 1}"] });
+        assert_eq!(json!(said), whole);
+        let said =
+            say(r#"let s = "x"; s.pad(400000, 'x'); for i in 0..5 { print(s); } print("y")"#);
+        assert_eq!(
+            (said.printed.len(), json!(said)["left_out"].as_u64()),
+            (2, Some(4))
+        );
+    }
+
+    #[test]
+    fn a_saved_script_gets_no_shell_and_no_arguments() {
+        let source = std::env::temp_dir().join(format!("weapon-saved-{}.rhai", std::process::id()));
+        std::fs::write(
+            &source,
+            r#"print("hello"); let end = "ran"; try { sh("true"); } catch(why) { end = why; } end"#,
+        )
+        .unwrap();
+        let saved = Capability {
+            kind: CapabilityKind::RhaiPipeline,
+            source: source.clone(),
+            ..echo_registry().all()[0].clone()
+        };
+        let mut cfg = Config::default();
+        cfg.modes.exec = true;
+        cfg.exec_token = "t".into();
+        let ask = |args: &[String]| run_saved(&cfg, echo_registry(), audit(), &saved, args, "test");
+        let told = ask(&[]).unwrap();
+        assert_eq!(
+            (&told["kind"], &told["printed"]),
+            (&json!("rhai_pipeline"), &json!(["hello"]))
+        );
+        let refused = told["result"].as_str().unwrap();
+        assert!(refused.contains("exec mode is disabled"), "{told}");
+        assert!(ask(&["x".into()])
+            .unwrap_err()
+            .to_string()
+            .contains("no arguments"));
+        std::fs::remove_file(source).unwrap();
+        assert!(ask(&[]).is_err());
     }
 
     #[test]
@@ -401,8 +510,7 @@ mod tests {
     fn invoke_runs_capability() {
         let cfg = Config::default();
         let out = run_script(&cfg, echo_registry(), audit(), r#"invoke("echo")"#, "test").unwrap();
-        assert!(out.contains("\"stdout\""));
-        assert!(out.contains("hi"));
+        assert!(out.result.contains("\"stdout\"") && out.result.contains("hi"));
     }
 
     #[test]
@@ -464,15 +572,15 @@ mod tests {
         cfg.exec_token = "t".into();
         cfg.root = std::env::temp_dir();
         let out = run_script(&cfg, echo_registry(), audit(), r#"sh("printf ok")"#, "test").unwrap();
-        assert!(out.contains("ok"));
+        assert!(out.result.contains("ok"));
     }
 
     #[test]
     fn list_log_and_invoke_with_arguments() {
         let script = r#"log("note"); list()[0] + invoke("echo", ["there"])"#;
         let out = run_script(&Config::default(), echo_registry(), audit(), script, "test").unwrap();
-        assert!(out.starts_with("echo{"), "got: {out}");
-        assert!(out.contains("hi there"), "got: {out}");
+        let said = out.result;
+        assert!(said.starts_with("echo{") && said.contains("hi there"));
     }
 
     #[test]

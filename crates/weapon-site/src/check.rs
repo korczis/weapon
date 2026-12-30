@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const DESCRIPTION: std::ops::RangeInclusive<usize> = 50..=170;
-const TITLE_MAX: usize = 70;
+const TITLE_MAX: usize = 65;
 /// Attributes a reader reads or hears.
 const SPOKEN: [&str; 4] = ["aria-label", "title", "placeholder", "alt"];
 /// Elements whose content is code or data, not language.
@@ -143,7 +143,7 @@ fn head(path: &str, page: &Page, out: &mut Vec<String>) {
     let title = page.title.chars().count();
     must(
         (1..=TITLE_MAX).contains(&title),
-        "title is empty or over 70 characters",
+        "title is empty or over 65 characters",
     );
     let length = meta("description").chars().count();
     must(

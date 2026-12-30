@@ -1,5 +1,5 @@
 lab = "editor"
-sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/editor.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
+sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
 title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
 about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }
 [abstract]
@@ -16,7 +16,7 @@ title = { en = "Two ways to open it", cs = "Dvě cesty, jak ho otevřít" }
 en = '''
 The server carries the editor with it. Start it and open the address it prints after `editor:`
 
-```
+```sh
 weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
@@ -25,7 +25,7 @@ The page connects by itself. The part after `#` is the [local token](topic:http-
 
 The editor above is the same component. It takes the token in the field beside its address; the server prints the path of the file that holds it. To connect it, the server must first allow this site, because by default it accepts only its own page:
 
-```
+```sh
 WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
 ```
 
@@ -34,7 +34,7 @@ An origin is a whole host, not one page: this setting lets in every page under t
 cs = '''
 Server má editor v sobě. Spusťte ho a otevřete adresu, kterou vypíše za `editor:`
 
-```
+```sh
 weapon --root . serve
 open 'http://127.0.0.1:8787/editor#local=<token>'
 ```
@@ -43,7 +43,7 @@ Stránka se připojí sama. Část za `#` je [místní token](topic:http-openapi
 
 Editor výše je tatáž komponenta. Token přijímá v poli vedle adresy a cestu k souboru, ve kterém je, server vypíše. Aby se připojil, musí server nejdřív tento web povolit, protože ve výchozím stavu přijímá jen vlastní stránku:
 
-```
+```sh
 WEAPON_LIVE_ORIGINS=https://korczis.github.io weapon --root . serve
 ```
 
@@ -62,7 +62,7 @@ A WebSocket is one lasting connection in which either side may speak first [@web
 - `files`, `open` and `save` work with the scripts of the workspace;
 - `follow` tells the events of a scan as they come, each page closed by `at` with a cursor, and ends with `followed` or `error`; `unfollow` ends it earlier.
 
-After a lost connection a new `follow` goes on from the last cursor, so no event is missing and none comes twice. A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone.
+After a lost connection a new `follow` goes on from the last cursor, so no event is missing and none comes twice. A [model in Lean](src:lean/Weapon/Follow.lean) proves it for a scanner that forgets nothing; masscan keeps the last 10,000 events of a job and says how many are gone. The [console](topic:scan-console) follows a scan this way.
 
 `run`, `save` and `follow` carry the local token in the field `local`. With introspection off, the server names no capabilities and no scripts and refuses `open`.
 
@@ -79,7 +79,7 @@ WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kte
 - `files`, `open` a `save` pracují se skripty ve workspace;
 - `follow` sděluje události skenu, jak přicházejí, každou stránku uzavře `at` s kurzorem a končí `followed` nebo `error`; `unfollow` ho ukončí dřív.
 
-Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže žádná událost nechybí a žádná nepřijde dvakrát. [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá.
+Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže žádná událost nechybí a žádná nepřijde dvakrát. [Model v Leanu](src:lean/Weapon/Follow.lean) to dokazuje pro skener, který nic nezapomíná; masscan drží posledních 10 000 událostí úlohy a řekne, kolik jich už nemá. Takto sleduje sken [konzole](topic:scan-console).
 
 `run`, `save` a `follow` nesou místní token v poli `local`. S vypnutou introspekcí server neprozradí názvy schopností ani skriptů a `open` odmítne.
 

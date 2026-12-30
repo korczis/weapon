@@ -66,10 +66,15 @@ pub fn site(site: &Path) -> Result<String, String> {
             }
         }
     }
+    // The pages `weapon serve` carries wear the same look; what else lies there is a library.
+    let own = site.join("../crates/weapon/assets");
+    faults.extend(colours("console.js", &read(&own.join("console.js"))?));
+    faults.extend(classes("page.html", &read(&own.join("page.html"))?));
     let mut pages = 0;
     walk(&site.join("public"), &mut |path, html| {
         pages += 1;
         faults.extend(classes(path, html));
+        faults.extend(code(path, html));
     })?;
     if faults.is_empty() {
         return Ok(format!(
@@ -145,6 +150,30 @@ pub fn classes(path: &str, html: &str) -> Vec<String> {
             if let Some(why) = departs(class) {
                 out.push(format!("{path}: `{class}`: {why}"));
             }
+        }
+    }
+    out
+}
+
+/// Every `<pre>` that is not the component `Code`, names no language, or holds Rhai that
+/// `scripts/site-highlight.mjs` has not marked.
+pub fn code(path: &str, html: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rhai = false;
+    for piece in pieces(html) {
+        match piece {
+            Piece::Open(name, attrs) if name == "pre" => match attr(&attrs, "data-code") {
+                None => out.push(format!("{path}: a <pre> outside the component Code")),
+                Some("") => out.push(format!("{path}: a block of code names no language")),
+                Some(lang) => rhai = lang == "rhai",
+            },
+            Piece::Open(_, attrs) => {
+                rhai &= !attr(&attrs, "class").is_some_and(|c| c.starts_with("tok-"));
+            }
+            Piece::Close(name) if name == "pre" && std::mem::take(&mut rhai) => {
+                out.push(format!("{path}: a block of Rhai is not highlighted"));
+            }
+            _ => {}
         }
     }
     out

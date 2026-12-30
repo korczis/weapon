@@ -3,8 +3,8 @@ id: project.one-look
 version: 1
 kind: rule
 title: The site has one look, kept in styles/theme.css and checked on the built pages
-description: Colour, type, corners and focus are decided once in styles/theme.css; pages compose its parts; a gate refuses any class, style or colour outside it and any pair of ink and ground too faint for WCAG 2.2 AA, in light and in dark.
-statement: Take every colour, font, corner and focus mark of a page, script or drawing from styles/theme.css and its parts (panel, well, mark, display, btn, control, pickable); show a chosen item by a filled ground and heavier type, never by a frame; claim no client, quote, clearance or certificate that does not exist; and change the look only by changing that file, so that every page changes with it.
+description: Colour, type, corners and focus are decided once in styles/theme.css; pages compose its parts; code stands in one component with one grammar; a gate refuses any class, style or colour outside it and any pair of ink and ground too faint for WCAG 2.2 AA, in light and in dark.
+statement: Take every colour, font, corner and focus mark of a page, script or drawing from styles/theme.css and its parts (panel, well, mark, display, btn, control, pickable); show a chosen item by a filled ground and heavier type, never by a frame; claim no client, quote, clearance or certificate that does not exist; show every piece of code through the component Code, with its language named and its Rhai taken from examples/; and change the look only by changing that file, so that every page changes with it.
 status: active
 class: blocking
 depends_on: [project.site-is-zola-and-bilingual@1]
@@ -26,7 +26,21 @@ replaced.
   the theme.
 - **Not by colour alone.** A risk has a shape and a word, a chosen item a heavier type.
 
+- **Code.** `Code` in `site/templates/partials/components.html` draws every block: fences, the tabs of the
+  landing, calls, citations. It names the language, or the file with a link to its source at the built
+  commit. Rhai is a file of `examples/`, named by its path. Only Rhai is highlighted, by the grammar the
+  editor uses (`site/editor/rhai.mjs`), at build time; the other languages stay plain.
+- **Code for every reader.** It reads without scripts and in print. A cut line shows a shade at the edge and
+  the button that wraps it; a block that fits is no stop for the keyboard. A pipeline opens in the
+  editor by its name, never by its text, and nothing connects or runs by itself.
+
 # Failure behaviour
+
+`weapon-site data` exits 1 and names the file and line of a fence without a language, in a language
+`[code.langs]` does not name, with Rhai that is no file of `examples/`, or without an end.
+`weapon-site look` exits 1 on a `<pre>` outside the component, one without a language, and Rhai that
+`scripts/site-highlight.mjs` did not mark. `tests/site.e2e.mjs` exits 1 when a page marks a file of
+`examples/` otherwise than the editor does.
 
 `weapon-site look site`, run by `scripts/site-build.sh`, exits 1 and names each page and class: a
 palette colour, white or black, a shadow, another corner, a focus style, a `style` attribute, a `#hex` colour written in a style sheet or script outside the theme, a token pair under 4.5 (text) or 3 (shapes).
@@ -38,6 +52,7 @@ themes, before the push.
 
 ```sh
 just site
-cargo test -p weapon-site --test look
+cargo test -p weapon-site
+node --test tests/highlight.test.mjs
 just site-e2e
 ```

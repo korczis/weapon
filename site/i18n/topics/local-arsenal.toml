@@ -29,7 +29,7 @@ title = { en = "One run", cs = "Jeden běh" }
 en = '''
 Start with `--plan`. It judges the run and prints the exact command line, and nothing starts:
 
-```
+```sh
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 
@@ -38,7 +38,7 @@ Without `--plan` the program starts, and every event is one JSON object on a lin
 cs = '''
 Začněte s `--plan`. Běh se posoudí, vypíše se přesný příkaz a nic se nespustí:
 
-```
+```sh
 weapon arsenal run nmap 192.0.2.0/28 --ports 80,443 --rate 100 --seconds 60 --plan
 ```
 

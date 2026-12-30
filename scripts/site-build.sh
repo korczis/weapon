@@ -17,6 +17,8 @@ cargo run -q -p weapon -- --config site/weapon.site.toml --root . openapi > "$OP
 cargo run -q -p weapon-site -- data "$CAPS" site "$SHA" "$(date -u +%FT%TZ)" "$OPENAPI"
 
 node scripts/editor-build.mjs ${CI:+--check}
+node scripts/cards.mjs --check
+node --test tests/cards.test.mjs
 rm -rf "$ASSETS/files"
 mkdir -p "$ASSETS/files"
 cp node_modules/@fontsource/ibm-plex-{sans-condensed,sans,mono}/files/ibm-plex-*-latin{,-ext}-{400,600,700}-normal.woff2 "$ASSETS/files/"
@@ -28,5 +30,10 @@ node_modules/.bin/tailwindcss --input styles/app.css --output "$ASSETS/site.css"
 
 ZOLA="$(bash scripts/zola.sh)"
 "$ZOLA" --root site build --force
+# The step that marks Rhai is tested here, line by line, because no page may go out unmarked.
+node --test --test-reporter=dot --experimental-test-coverage --test-coverage-lines=100 \
+    --test-coverage-include=site/editor/rhai.mjs --test-coverage-include=scripts/site-highlight.mjs \
+    tests/highlight.test.mjs
+node scripts/site-highlight.mjs site/public
 cargo run -q -p weapon-site -- check site
 cargo run -q -p weapon-site -- look site

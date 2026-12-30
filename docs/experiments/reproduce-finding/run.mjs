@@ -17,7 +17,8 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'reproduce-fin
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('WEAPON_')),
 );
-const LABS = 20;
+const PUBLISHED = JSON.parse(fs.readFileSync(new URL('published.json', import.meta.url), 'utf8'));
+const LABS = PUBLISHED.labs;
 
 const run = (command, args, { cwd, mayFail = false } = {}) => {
   const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 20000 });
@@ -81,32 +82,32 @@ try {
   const labs = Array.from({ length: LABS }, (_, index) => observe(`lab-${index + 1}`));
   const distinct = (form, artifact) => new Set(labs.map((lab) => lab[form][artifact])).size;
   console.log(`Distinct files among ${LABS} labs`);
-  for (const [artifact, raw] of [['files', 1], ['catalog', 20], ['log', 20], ['output', 1]]) {
+  for (const [artifact, [raw, normalized]] of Object.entries(PUBLISHED.distinct)) {
     const counts = ['raw', 'normalized'].map((form) => distinct(form, artifact));
-    report(artifact, `raw ${counts[0]}, normalized ${counts[1]}`, `raw ${raw}, normalized 1`);
+    report(artifact, `raw ${counts[0]}, normalized ${counts[1]}`, `raw ${raw}, normalized ${normalized}`);
   }
-  report('result', `normalized ${distinct('normalized', 'result')}`, 'normalized 1');
+  report('result', `normalized ${distinct('normalized', 'result')}`, `normalized ${PUBLISHED.result}`);
   const groups = distinct('raw', 'result');
   console.log(`       result                   raw ${groups} (timing, not compared)`);
 
   const [first, second] = labs.map((lab) => lab.raw.catalog.trimEnd().split('\n'));
   const changed = first.filter((line, index) => line !== second[index]).length;
-  report('lines in a catalog pair', `${changed} of ${first.length} differ`, '18 of 126 differ');
+  report('lines in a catalog pair', `${changed} of ${first.length} differ`,
+    `${PUBLISHED.lines_differ} of ${PUBLISHED.lines} differ`);
 
   console.log('Seeded changes against an unchanged lab: catalog, log, files');
   const base = labs[0].normalized;
   const seeds = [
-    ['script added', addScript('scripts/extra.sh'), 'differs, differs, differs'],
-    ['same name found earlier', addScript('aaa/scripts/ssh-pivot.sh'), 'differs, equal, differs'],
-    ['recipe renamed', edit('\nprod:', '\nproduction:'), 'differs, differs, differs'],
-    ['recipe body edited', edit('would deploy build to prod', 'other action on prod'),
-      'equal, equal, differs'],
+    ['script added', addScript('scripts/extra.sh')],
+    ['same name found earlier', addScript('aaa/scripts/ssh-pivot.sh')],
+    ['recipe renamed', edit('\nprod:', '\nproduction:')],
+    ['recipe body edited', edit('would deploy build to prod', 'other action on prod')],
   ];
-  seeds.forEach(([label, change, expected], index) => {
+  seeds.forEach(([label, change], index) => {
     const seeded = observe(`seed-${index + 1}`, change).normalized;
     const verdicts = ['catalog', 'log', 'files']
       .map((artifact) => (seeded[artifact] === base[artifact] ? 'equal' : 'differs'));
-    report(label, verdicts.join(', '), expected);
+    report(label, verdicts.join(', '), PUBLISHED.seeds[label]);
   });
   console.log(
     differences ? `${differences} result(s) differ from the paper` : 'equal to the paper',

@@ -16,40 +16,44 @@ title = { en = "The record", cs = "Záznam" }
 en = '''
 Each line is one JSON object [@jsonl] with a time, an action, a caller and a detail:
 
-```
+```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-The line is written **before** the process starts. A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome is not recorded: neither the exit code nor the duration is in the log.
+The line is written **before** the process starts. A crash in the middle of a call thus still leaves its beginning, which is what an investigator needs most. The other side of the choice is that the outcome of a call is not recorded: neither the exit code nor the duration is in the log. Only a run of the [arsenal](topic:local-arsenal) gets a second line that says how it ended.
 
 A request that weapon turns down leaves a line with the action `refused`. Its detail says what was asked, why it was refused and what the request held:
 
-```
+```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 
 A token that was shown is never written. A request stopped [at the door of the HTTP server](topic:http-openapi) is recorded by its method and path only.
 
-The caller is the surface, `mcp`, `http`, `live` or `cli`, not a person. Several agents behind one server look alike.
+A script adds a line of its own with `log(message)`.
+
+The caller is the surface, `mcp`, `http`, `webmcp`, `live` or `cli`, not a person. [`webmcp`](topic:mcp-server) is what the console says of a call by the agent of a browser; another client could say it too. Several agents behind one server look alike.
 '''
 cs = '''
 Každý řádek je jeden objekt JSON [@jsonl] s časem, akcí, volajícím a podrobnostmi:
 
-```
+```json
 {"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"ts":"…"}
 ```
 
-Řádek se zapíše **dřív**, než se proces spustí. I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek: v logu není návratový kód ani doba běhu.
+Řádek se zapíše **dřív**, než se proces spustí. I pád uprostřed volání tak zanechá jeho začátek, a ten vyšetřovatel potřebuje nejvíc. Rubem této volby je, že se nezaznamená výsledek volání: v logu není návratový kód ani doba běhu. Jen běh [arzenálu](topic:local-arsenal) má druhý řádek, který říká, jak skončil.
 
 Požadavek, který weapon odmítne, zanechá řádek s akcí `refused`. Podrobnosti říkají, oč se žádalo, proč to neprošlo a co požadavek obsahoval:
 
-```
+```json
 {"action":"refused","caller":"http","detail":{"asked":"exec","request":{"command":"id"},"why":"invalid or missing exec token"},"ts":"…"}
 ```
 
 Předložený token se nikdy nezapíše. Z požadavku, který se zastaví [u dveří serveru HTTP](topic:http-openapi), se zaznamená jen metoda a cesta.
 
-Volajícím je rozhraní, `mcp`, `http`, `live` nebo `cli`, ne člověk. Několik agentů za jedním serverem vypadá stejně.
+Skript přidá vlastní řádek voláním `log(message)`.
+
+Volajícím je rozhraní, `mcp`, `http`, `webmcp`, `live` nebo `cli`, ne člověk. [`webmcp`](topic:mcp-server) říká konzole o volání agenta v prohlížeči; mohl by to o sobě říct i jiný klient. Několik agentů za jedním serverem vypadá stejně.
 '''
 [[sections]]
 id = "silence"

@@ -72,6 +72,26 @@ impl Guard {
 mod tests {
     use super::*;
 
+    /// lean/Check.lean puts the same cases to the model.
+    #[test]
+    fn the_guard_answers_as_its_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["guard"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap();
+            let mut guard = Guard::new(0, of("limit") as usize, of("window"));
+            for (i, wanted) in case["out"].as_array().unwrap().iter().enumerate() {
+                let verdict = guard.admit(0, None, i as u64 * of("every"));
+                assert_eq!(verdict == Verdict::Run, *wanted, "{case} at {i}");
+            }
+        }
+        for case in all["depth"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap() as u32;
+            let verdict = Guard::new(of("most"), 1, 1).admit(of("depth"), None, 0);
+            assert_eq!(verdict == Verdict::Run, case["out"], "{case}");
+        }
+    }
+
     #[test]
     fn depth_is_bounded() {
         let mut guard = Guard::new(2, 10, 1000);

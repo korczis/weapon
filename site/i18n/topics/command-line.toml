@@ -15,7 +15,7 @@ title = { en = "The commands", cs = "Příkazy" }
 en = '''
 - `discover` prints the whole [registry](topic:capability-contract) as JSON; `list` prints it as a table and filters it with `--query`.
 - `invoke` runs one capability and passes further arguments on to it.
-- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file.
+- `rhai` runs a [Rhai pipeline](topic:rhai-pipelines) from a file. Its value goes to standard output and what it prints to standard error.
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
@@ -24,7 +24,7 @@ en = '''
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `react` follows every masscan job until it is interrupted, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
-- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and an address that opens the [browser editor](topic:rhai-editor) with it.
+- `mcp` and `serve` start the other two surfaces, [MCP](topic:mcp-server) and [HTTP](topic:http-openapi). `serve` also prints where its [local token](topic:http-openapi) is and the addresses that open the [console](topic:scan-console) and the [Rhai editor](topic:rhai-editor) with it.
 - `openapi` prints the description of the HTTP surface without starting it.
 
 The two filters differ: `list` searches identifiers, names and descriptions without regard to case, while `discover` always answers with everything. With introspection off, both are refused.
@@ -32,7 +32,7 @@ The two filters differ: `list` searches identifiers, names and descriptions with
 cs = '''
 - `discover` vypíše celý [registr](topic:capability-contract) jako JSON, `list` ho vypíše jako tabulku a filtruje pomocí `--query`.
 - `invoke` spustí jednu schopnost a předá jí další argumenty.
-- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru.
+- `rhai` spustí [pipeline](topic:rhai-pipelines) ze souboru. Její hodnota jde na standardní výstup, to, co vypisuje, na chybový.
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
@@ -41,7 +41,7 @@ cs = '''
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).
-- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresu, která s ním otevře [editor v prohlížeči](topic:rhai-editor).
+- `mcp` a `serve` spustí zbylá dvě rozhraní, [MCP](topic:mcp-server) a [HTTP](topic:http-openapi). `serve` také vypíše, kde je jeho [místní token](topic:http-openapi), a adresy, které s ním otevřou [konzoli](topic:scan-console) a [editor Rhai](topic:rhai-editor).
 - `openapi` vypíše popis rozhraní HTTP, aniž ho spustí.
 
 Oba výpisy se liší: `list` hledá v identifikátorech, názvech a popisech bez ohledu na velikost písmen, `discover` vždy odpoví vším. S vypnutou introspekcí se obojí odmítne.
@@ -52,12 +52,12 @@ title = { en = "Which setting wins", cs = "Které nastavení vyhraje" }
 formula = "defaults  ≺  TOML file  ≺  WEAPON_* variables  ≺  --root"
 [sections.text]
 en = '''
-Settings are applied in this order and each later source replaces the earlier one. A configuration file that does not exist is not an error: the defaults apply, and they are the closed ones. Two switches have only one direction in the environment: `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off, and `WEAPON_ELEVATED` does the same for capabilities [marked `high`](topic:capability-contract).
+Settings are applied in this order and each later source replaces the earlier one. A configuration file that you name has to exist, or weapon stops. When you name none, the defaults apply, and they are the closed ones. Two switches have only one direction in the environment: `WEAPON_EXEC` can turn [exec mode](topic:exec-gate) on, never off, and `WEAPON_ELEVATED` does the same for capabilities [marked `high`](topic:capability-contract).
 
 The token for exec belongs in `WEAPON_EXEC_TOKEN`. The file accepts it as well, and the example file advises against it, since a tracked file is a poor place for a secret. The same holds for `WEAPON_LOCAL_TOKEN`; leave it unset and `serve` makes a new token at each start.
 '''
 cs = '''
-Nastavení se použijí v tomto pořadí a každý pozdější zdroj nahradí dřívější. Chybějící konfigurační soubor není chyba: platí výchozí hodnoty a ty jsou uzavřené. Dva přepínače mají v prostředí jen jeden směr: `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout, a `WEAPON_ELEVATED` totéž pro schopnosti [se stupněm `high`](topic:capability-contract).
+Nastavení se použijí v tomto pořadí a každý pozdější zdroj nahradí dřívější. Konfigurační soubor, který uvedete, musí existovat, jinak weapon skončí. Když žádný neuvedete, platí výchozí hodnoty a ty jsou uzavřené. Dva přepínače mají v prostředí jen jeden směr: `WEAPON_EXEC` dokáže [režim exec](topic:exec-gate) zapnout, nikdy vypnout, a `WEAPON_ELEVATED` totéž pro schopnosti [se stupněm `high`](topic:capability-contract).
 
 Token pro exec patří do `WEAPON_EXEC_TOKEN`. Přijme ho i soubor, vzorová konfigurace to ale nedoporučuje, protože verzovaný soubor je pro tajemství špatné místo. Totéž platí pro `WEAPON_LOCAL_TOKEN`. Když ho nenastavíte, vytvoří si `serve` při každém startu nový token.
 '''
@@ -68,7 +68,7 @@ title = { en = "Output for people and for programs", cs = "Výstup pro lidi a pr
 en = '''
 Results go to standard output and diagnostics to standard error, so JSON can be piped without cleaning. `invoke` ends with the exit code of the capability it ran, and with 1 when a signal ended it. A failing test therefore fails the script around it:
 
-```
+```sh
 weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
 weapon --root . discover | jq -r '.[].id'
 ```
@@ -76,7 +76,7 @@ weapon --root . discover | jq -r '.[].id'
 cs = '''
 Výsledky jdou na standardní výstup a hlášení na chybový, takže JSON lze poslat rourou dál bez čištění. `invoke` končí návratovým kódem schopnosti, kterou spustil, a kódem 1, když ji ukončil signál. Neúspěšný test proto shodí i skript, který ho volá:
 
-```
+```sh
 weapon --root . invoke local-root-just-test > result.json || echo "the tests failed"
 weapon --root . discover | jq -r '.[].id'
 ```
@@ -86,8 +86,8 @@ id = "limits"
 title = { en = "What the shell surface leaves out", cs = "Co shellové rozhraní vynechává" }
 [sections.text]
 en = '''
-`weapon invoke` starts the process directly. It writes its line to the [audit log](topic:audit-log) first and stops if it cannot, as the other two surfaces do. It also refuses a capability marked `high` outside elevated mode, and logs the refusal. Unlike them, it does not ask whether orchestration is on: whoever has the shell could start the recipe without weapon anyway.
+`weapon invoke` starts the process directly. It writes its line to the [audit log](topic:audit-log) first and stops if it cannot, as the other two surfaces do. It also refuses a capability marked `high` outside elevated mode, and it refuses everything while orchestration is off. Each refusal is logged. What no surface can prevent stays: whoever has the shell can start the recipe without weapon.
 '''
 cs = '''
-`weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a když to nejde, skončí, stejně jako zbylá dvě rozhraní. Také odmítne schopnost se stupněm `high`, když není zapnutý režim `elevated`, a odmítnutí zapíše. Na rozdíl od nich se neptá, zda je zapnuté řízení schopností: kdo má shell, spustil by recept i bez weaponu.
+`weapon invoke` spouští proces přímo. Nejdřív zapíše řádek do [auditního logu](topic:audit-log), a když to nejde, skončí, stejně jako zbylá dvě rozhraní. Také odmítne schopnost se stupněm `high`, když není zapnutý režim `elevated`, a s vypnutým řízením schopností odmítne všechno. Každé odmítnutí zapíše. Jednomu žádné rozhraní nezabrání: kdo má shell, spustí recept i bez weaponu.
 '''

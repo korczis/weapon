@@ -121,7 +121,7 @@ pub(crate) fn tool_defs() -> Vec<Value> {
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"} } } },
         { "name": "weapon_invoke", "description": "Invoke a capability (orchestrate mode)",
           "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": {"type":"string"}, "args": {"type":"array","items":{"type":"string"}} } } },
-        { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode)",
+        { "name": "weapon_rhai", "description": "Run a Rhai pipeline script (orchestrate mode); answers its result and the lines it printed",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"}, "token": {"type":"string","description":"Exec token, only for sh()"} } } },
         { "name": "weapon_rhai_check", "description": "Say whether a Rhai script parses, with the line and column of the fault, without running it",
           "inputSchema": { "type": "object", "required": ["script"], "properties": { "script": {"type":"string"} } } },
@@ -144,9 +144,22 @@ pub(crate) fn tool_defs() -> Vec<Value> {
                 "readOnlyHint": o.effect == Effect::Read,
                 "openWorldHint": o.effect == Effect::Emit,
             },
+            "_meta": { OPERATION: o.name },
         })
     });
     own.into_iter().chain(derived).collect()
+}
+
+/// Names, in a tool's `_meta`, the operation behind it. A tool that has one is also offered by the
+/// page `/console` to the agent of the reader's browser (`assets/webmcp.js`): the page has a form
+/// for each operation, and an agent there gets no more than the forms give.
+const OPERATION: &str = "weapon/operation";
+
+/// The tools of the page, as `tools/list` tells them.
+pub(crate) fn page_tools() -> Vec<Value> {
+    let all = tool_defs().into_iter();
+    all.filter(|tool| tool["_meta"][OPERATION].is_string())
+        .collect()
 }
 
 /// The operation a tool name stands for.
@@ -199,7 +212,7 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
         "weapon_rhai" => {
             let token = str_arg(args, "token");
             match state.rhai(str_arg(args, "script"), &token, "mcp").await {
-                Ok(out) => (out, false),
+                Ok(said) => (pretty(&json!(said)), false),
                 Err(e) => (e, true),
             }
         }
@@ -242,6 +255,34 @@ fn pretty(v: &Value) -> String {
 mod tests {
     use super::*;
     use weapon_core::Config;
+
+    /// Kept from a page, and why. A new tool stands here or is an operation.
+    const NOT_IN_A_PAGE: [(&str, &str); 9] = [
+        ("weapon_exec", "runs any command"),
+        ("weapon_rhai", "a script may call sh() and start programs"),
+        (
+            "weapon_invoke",
+            "starts a program, and the page has no form",
+        ),
+        ("weapon_discover", "changes what the server offers"),
+        ("weapon_summary", "the page has no form for it"),
+        ("weapon_list", "the page has no form for it"),
+        ("weapon_describe", "the page has no form for it"),
+        ("weapon_rhai_check", "serves the editor"),
+        ("weapon_rhai_functions", "serves the editor"),
+    ];
+
+    #[test]
+    fn a_page_offers_the_same_tools_but_for_the_named_ones() {
+        let page = page_tools();
+        for tool in tool_defs() {
+            let name = tool["name"].as_str().unwrap();
+            let kept = NOT_IN_A_PAGE.iter().any(|(not, _)| *not == name);
+            assert_ne!(kept, page.contains(&tool), "{name}");
+        }
+        let behind = page.iter().map(|t| t["_meta"][OPERATION].as_str().unwrap());
+        assert!(behind.eq(OPERATIONS.iter().map(|o| o.name)));
+    }
 
     fn state() -> AppState {
         let dir = std::env::temp_dir().join(format!(
@@ -384,7 +425,8 @@ mod tests {
         assert!(e);
         let (out, e) = call_tool(&s, "weapon_rhai", &json!({"script":"count()"})).await;
         assert!(!e);
-        assert!(out.parse::<i64>().unwrap() >= 1);
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert!(said["result"].as_str().unwrap().parse::<i64>().unwrap() >= 1);
         let (_t, e) = call_tool(&s, "weapon_rhai", &json!({"script":"this is not rhai @@"})).await;
         assert!(e);
     }

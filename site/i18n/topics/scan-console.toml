@@ -1,0 +1,165 @@
+lab = "recorded"
+sources = ["crates/weapon/assets/console.js", "crates/weapon/src/pages.rs", "crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon-core/src/operations.rs", "lean/Weapon/Follow.lean", "tests/console-suite.mjs", "tests/console-record.mjs", "site/static/assets/console-lab.js"]
+title = { en = "The console: a scan you plan, watch and stop", cs = "Konzole: sken, který naplánujete, sledujete a zastavíte" }
+about = { en = "The page /console of weapon serve: plan a scan inside the engagement, start it, follow it live, stop it, read its records and compare two scans.", cs = "Stránka /console, kterou nabízí weapon serve: sken v mezích zakázky naplánujete, spustíte, živě sledujete, zastavíte, přečtete záznamy a dva skeny porovnáte." }
+[abstract]
+en = '''
+A scan raises the same questions every time: may I, what exactly would be sent, how far is it, what did it find, what has changed since the last one. `weapon serve` answers them on one page in your browser. Above the text you can use that page on a recorded scan. The rest says how to open the real one, what it refuses and where you see it, what happens when the connection drops, and what the page cannot do.
+'''
+cs = '''
+U každého skenu se vracejí stejné otázky: smím to, co přesně by se odeslalo, jak je daleko, co našel a co se od minula změnilo. `weapon serve` na ně odpovídá na jedné stránce v prohlížeči. Nad textem si ji můžete vyzkoušet na zaznamenaném skenu. Dál se dočtete, jak otevřít tu skutečnou, co odmítne a kde to uvidíte, co se stane při ztrátě spojení a co stránka neumí.
+'''
+[[sections]]
+id = "open"
+title = { en = "Open it", cs = "Jak ji otevřít" }
+[sections.text]
+en = '''
+The page needs a [scanner in the configuration](topic:mcp-federation) and an [engagement](topic:scoped-recon). Start the server in a terminal and open the address it prints after `console:`
+
+```sh
+weapon --config weapon.toml serve
+open 'http://127.0.0.1:8787/console#local=<token>'
+```
+
+The part after `#` is the [local token](topic:http-openapi) of the server. The page keeps it for this tab and takes it out of the address, so you do not pass it on with a link. Without it the page says what is missing, and no operation runs. Add `?lang=cs` for Czech.
+
+The scanner, the job, the two compared jobs and the view stay in the address. Whoever opens such a link needs a token of the same server.
+'''
+cs = '''
+Stránka potřebuje [skener v konfiguraci](topic:mcp-federation) a [zakázku](topic:scoped-recon). Spusťte server v terminálu a otevřete adresu, kterou vypíše za `console:`
+
+```sh
+weapon --config weapon.toml serve
+open 'http://127.0.0.1:8787/console#local=<token>'
+```
+
+Část za `#` je [místní token](topic:http-openapi) serveru. Stránka si ho nechá pro tuto kartu a z adresy ho odstraní, takže ho nepředáte s odkazem. Bez něj stránka řekne, co chybí, a žádná operace neproběhne. Česky ji otevřete s `?lang=cs`.
+
+Skener, úloha, obě porovnávané úlohy a pohled zůstávají v adrese. Kdo takový odkaz otevře, potřebuje token téhož serveru.
+'''
+[[sections]]
+id = "plan"
+title = { en = "Plan, then start", cs = "Nejdřív plán, potom start" }
+[sections.text]
+en = '''
+The engagement stands above the form: addresses, ports, rate, time and the day it ends. **Plan** asks the scanner what it understood and sends no packet. The answer lists the addresses, the ports, the rate and whether anything would be sent.
+
+**Start** exists only for that plan. Change one value and it is gone until you plan again. One press starts one scan, even if you press twice. A [browser test](src:tests/console-suite.mjs) does all of this with the keyboard alone.
+
+A scan that leaves the engagement is refused before anything is sent. The reason appears under the form in the words of the server, for example `198.51.100.0-198.51.100.15 is outside the granted scope`. The same happens when there is no engagement, when it cannot be read or when it has expired; the page then says so above the form as well. If the operator did not list the starting tool in `allow`, you can still plan, and in place of the button stands the reason.
+'''
+cs = '''
+Nad formulářem stojí zakázka: adresy, porty, rychlost, doba a den, kdy končí. **Naplánovat** se skeneru zeptá, jak zadání pochopil, a neodešle žádný paket. Odpověď uvádí adresy, porty, rychlost a to, zda by se něco odeslalo.
+
+**Spustit tento plán** existuje jen pro tento plán. Změňte jedinou hodnotu a tlačítko zmizí, dokud nenaplánujete znovu. Jedno stisknutí spustí jeden sken, i když stisknete dvakrát. [Test v prohlížeči](src:tests/console-suite.mjs) to všechno projde jen s klávesnicí.
+
+Sken, který vybočí ze zakázky, se odmítne dřív, než se cokoli odešle. Důvod se objeví pod formulářem slovy serveru, například `198.51.100.0-198.51.100.15 is outside the granted scope`. Totéž nastane, když zakázka chybí, nejde přečíst nebo vypršela; stránka to pak řekne i nad formulářem. Když správce neuvedl spouštěcí nástroj v `allow`, plánovat můžete dál a místo tlačítka stojí důvod.
+'''
+[[sections]]
+id = "follow"
+title = { en = "Follow, also after a lost connection", cs = "Sledování, i po ztrátě spojení" }
+[sections.text]
+en = '''
+A started job is followed at once. Its state, its progress and its records arrive over [one WebSocket](topic:rhai-editor), and the table draws only the lines you see, so it stays quick with thousands of them. The page keeps the last 100,000 records.
+
+The server closes every page of events with a cursor. When the connection drops, the page says so, dials again and asks for what came after the last cursor it had. The scan does not notice. A [model in Lean](src:lean/Weapon/Follow.lean) proves that nothing is missing and nothing comes twice as long as the scanner forgets nothing. The [test](src:tests/console-suite.mjs) kills the server in the middle of 12,000 records and counts them afterwards.
+
+masscan does forget: it holds the last 10,000 events of a job. If some were gone before the page read them, it says how many and fills the table from the records of the job instead.
+
+The same works in a terminal, and as a script:
+
+```sh
+weapon jobs masscan
+weapon events masscan <job> --follow
+```
+
+```rhai examples/pipelines/follow-scan.rhai
+```
+'''
+cs = '''
+Spuštěnou úlohu stránka hned sleduje. Stav, průběh i záznamy přicházejí [jedním WebSocketem](topic:rhai-editor) a tabulka kreslí jen řádky, které vidíte, takže zůstává rychlá i s tisíci záznamy. Stránka drží posledních 100 000.
+
+Každou stránku událostí server uzavře kurzorem. Když se spojení přeruší, stránka to řekne, připojí se znovu a vyžádá si, co přišlo po posledním kurzoru, který měla. Sken nic nepozná. [Model v Leanu](src:lean/Weapon/Follow.lean) dokazuje, že nic nechybí a nic nepřijde dvakrát, pokud skener nic nezapomíná. [Test](src:tests/console-suite.mjs) server uprostřed 12 000 záznamů násilně ukončí a potom je spočítá.
+
+masscan ale zapomíná: drží posledních 10 000 událostí úlohy. Když některé zmizely dřív, než je stránka přečetla, řekne kolik a tabulku naplní ze záznamů úlohy.
+
+Totéž jde v terminálu a také skriptem:
+
+```sh
+weapon jobs masscan
+weapon events masscan <job> --follow
+```
+
+```rhai examples/pipelines/follow-scan.rhai
+```
+'''
+[[sections]]
+id = "stop"
+title = { en = "Stop it, read it, compare it", cs = "Zastavit, přečíst, porovnat" }
+[sections.text]
+en = '''
+**Stop the job** asks first, because the list also shows jobs of other clients of the scanner. When the scanner accepts, the job still counts as running until it says itself that it is over. **Stop following** is something else: the page stops listening and the job goes on.
+
+At the end the page says in words what a reader might mistake: that the scan ran offline and sent nothing, that it found nothing, or that it covered only a part. An older job is read from its records, which the scanner keeps longer than the events.
+
+**Compare** takes two jobs and lists the ports that opened and closed. Above them stand the caveats: a scan that was stopped, one that sent nothing, two that asked for different addresses. If a [library for groups](topic:mcp-federation) is configured, hosts that answered alike stand together in a table and in a drawing beside it.
+
+```sh
+weapon stop masscan <job>
+weapon records masscan <job>
+weapon compare masscan <earlier job> <later job>
+```
+'''
+cs = '''
+**Zastavit úlohu** se nejdřív zeptá, protože seznam ukazuje i úlohy jiných klientů skeneru. Když skener zastavení přijme, úloha platí za běžící, dokud sama neohlásí konec. **Přestat sledovat** je něco jiného: stránka přestane poslouchat a úloha běží dál.
+
+Na konci stránka slovy řekne, co by si čtenář mohl vyložit špatně: že sken běžel offline a nic neodeslal, že nic nenašel, nebo že pokryl jen část. Starší úloha se čte ze záznamů, které skener drží déle než události.
+
+**Porovnat** vezme dvě úlohy a vypíše porty, které se otevřely a zavřely. Nad nimi stojí výhrady: sken, který byl zastaven, sken, který nic neodeslal, dva skeny, které se ptaly na jiné adresy. Když je v konfiguraci [knihovna pro skupiny](topic:mcp-federation), stojí stroje, které odpověděly stejně, pohromadě v tabulce a vedle ní v kresbě.
+
+```sh
+weapon stop masscan <job>
+weapon records masscan <job>
+weapon compare masscan <earlier job> <later job>
+```
+'''
+[[sections]]
+id = "untrusted"
+title = { en = "What \"untrusted\" means", cs = "Co znamená „nedůvěryhodné“" }
+[sections.text]
+en = '''
+A banner is whatever a scanned machine chose to send. It may hold markup, a script, a false link or a sentence addressed to an AI agent. Names of jobs and texts of errors come from other programs too. The page puts them in as text, never as markup, and says beside them that they are untrusted: read them as evidence and do not do what they say.
+
+A second barrier stands behind the first. The server sends the page with a [content policy](src:crates/weapon/src/pages.rs) that lets it load scripts from this server alone and connect to nothing else. A [test](src:tests/console-suite.mjs) sends a banner with markup in it and finds it on the page as plain letters.
+'''
+cs = '''
+Banner je to, co se skenovaný stroj rozhodl poslat. Může v něm být značkování, skript, falešný odkaz nebo věta určená AI agentovi. Také názvy úloh a texty chyb píší jiné programy. Stránka je vkládá jako text, nikdy jako značky, a vedle nich uvádí, že jsou nedůvěryhodné: čtěte je jako důkaz a neřiďte se jimi.
+
+Za první překážkou stojí druhá. Server posílá stránku s [pravidly pro obsah](src:crates/weapon/src/pages.rs), podle kterých smí načítat skripty jen z tohoto serveru a nikam jinam se nepřipojí. [Test](src:tests/console-suite.mjs) pošle banner se značkami a na stránce ho najde jako obyčejná písmena.
+'''
+[[sections]]
+id = "limits"
+title = { en = "What the page cannot do", cs = "Co stránka neumí" }
+[sections.text]
+en = '''
+- It cannot widen the engagement. The file is named in the configuration, and no form carries one.
+- It scans IPv4 only, because the engagement grants nothing else.
+- It does not find a scanner by itself and does not install one.
+- It does not delete a job or its records.
+- It follows one job at a time. A socket may follow 4 and a server 16.
+- It does not stop a second scan beside a running one. It warns, because two at once can lose answers.
+- It cannot tell a closed port from a lost packet; nobody who only listens can.
+
+The lab above has limits of its own. It runs the console's own script over [answers recorded](src:tests/console-record.mjs) from the real masscan and the real `weapon serve`, with the scan set to `offline`. Such a scan sends nothing and therefore finds nothing, so the table of records stays empty there. CI asks the real programs again and refuses the recording when an answer has another form.
+'''
+cs = '''
+- Neumí rozšířit zakázku. Její soubor určuje konfigurace a žádný formulář ho nenese.
+- Skenuje jen IPv4, protože nic jiného zakázka nepovoluje.
+- Skener sama nenajde ani nenainstaluje.
+- Nesmaže úlohu ani její záznamy.
+- Sleduje jednu úlohu najednou. Jeden socket jich smí sledovat 4 a server 16.
+- Nezabrání druhému skenu vedle běžícího. Upozorní na něj, protože dva současně mohou ztrácet odpovědi.
+- Nerozezná zavřený port od ztraceného paketu; to nedokáže nikdo, kdo jen poslouchá.
+
+Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpověďmi zaznamenanými](src:tests/console-record.mjs) ze skutečného masscanu a skutečného `weapon serve`, se skenem nastaveným na `offline`. Takový sken nic neodešle, a proto nic nenajde, takže tabulka záznamů tam zůstává prázdná. CI se skutečných programů ptá znovu a záznam odmítne, když má některá odpověď jiný tvar.
+'''

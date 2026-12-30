@@ -476,6 +476,9 @@ fn derived(name: &str) -> String {
             let answer = said(env!("CARGO_BIN_EXE_weapon"), &args, &format!("{ask}\n"));
             let answer: serde_json::Value = serde_json::from_str(answer.trim()).expect("JSON");
             let tools = answer["result"]["tools"].as_array().expect("tools");
+            let page = tools.iter().filter(|t| t["_meta"].is_object());
+            let page = page.map(|t| t["name"].as_str().expect("a name").into());
+            let page = marked(page.collect());
             let tools = tools
                 .iter()
                 .map(|t| t["name"].as_str().expect("a name").into());
@@ -490,7 +493,8 @@ fn derived(name: &str) -> String {
                     "| HTTP + Swagger | `weapon serve` | {}; the page is `/swagger`, and `weapon openapi` prints the document |",
                     marked(routes.collect())
                 ),
-                "| Rhai editor | `weapon serve` | `/editor` in a browser, `/live` as its WebSocket |".into(),
+                "| Browser | `weapon serve` | `/console` for operations, scans and their comparison, `/editor` for Rhai scripts, `/live` as their WebSocket |".into(),
+                format!("| WebMCP | `/console` in a browser that has it | {page} |"),
             ]
             .join("\n")
         }
