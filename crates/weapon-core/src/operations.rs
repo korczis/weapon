@@ -50,7 +50,7 @@ pub const OPERATIONS: [Operation; 10] = [
     },
     Operation {
         name: "call",
-        about: "Call a tool of a joined server; one that may reach the network is refused",
+        about: "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
         effect: Effect::Change,
         input: || {
             object(
