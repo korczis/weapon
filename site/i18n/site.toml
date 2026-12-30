@@ -449,7 +449,7 @@ raw = { en = "the raw OpenAPI document (openapi.json)", cs = "surový dokument O
 "/capabilities" = { cs = "Seznam schopností (režim introspect)" }
 "/capabilities/{id}" = { cs = "Popis jedné schopnosti (režim introspect)" }
 "/invoke" = { cs = "Spustí schopnost (režim orchestrate)" }
-"/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate); jeho sh() potřebuje hlavičku x-weapon-token" }
+"/rhai" = { cs = "Spustí skript v Rhai (režim orchestrate) v mezích [script] z konfigurace a jen dokud volající čeká; jeho sh() potřebuje hlavičku x-weapon-token" }
 "/rhai/check" = { cs = "Řekne, zda je skript v Rhai správně zapsaný, a nespustí ho" }
 "/rhai/functions" = { cs = "Funkce, které weapon dává skriptu v Rhai" }
 "/live" = { cs = "WebSocket editoru a konzole: check, run, stop, files, open, save, follow, unfollow; v každém textovém rámci jeden objekt JSON" }
