@@ -33,6 +33,10 @@ href = "https://modelcontextprotocol.io/specification/2024-11-05"
 by = "Model Context Protocol"
 work = "Specification, revision 2025-06-18: Tools"
 href = "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+[webmcp]
+by = "W3C Web Machine Learning Community Group"
+work = "WebMCP, draft read on 2026-12-30"
+href = "https://webmachinelearning.github.io/webmcp/"
 [jsonrpc]
 by = "JSON-RPC Working Group"
 work = "JSON-RPC 2.0 Specification"

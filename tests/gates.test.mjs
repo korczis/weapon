@@ -382,7 +382,7 @@ test('site audit: a fault, an unbuilt site, a changed audit and a broken run are
   assert.match((await run()).said, /is not the file VERSION records/);
 });
 
-const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], rhai: ['operate'] };
+const HAS = { command: ['scan'], http: ['/scan', '/jobs/{id}'], mcp: ['weapon_scan'], webmcp: ['weapon_scan'], rhai: ['operate'] };
 const SCAN = `short_title: Scan
 docs: [README.md]
 rules: [project.scoped]
@@ -406,7 +406,7 @@ function matrix(texts, { files = FILES, site = SITE, tests = TESTS, has = HAS } 
 test('existence: a feature on every surface has no finding', () => {
   const { said, table } = matrix({ scan: SCAN });
   assert.deepEqual(said, []);
-  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){11}$/);
+  assert.match(table, /\| \[Scan\]\(scan\.md\) \|( yes \|){12}$/);
 });
 
 test('existence: a new entry point without a feature, and a name nobody has, are refused', () => {
@@ -424,16 +424,17 @@ test('existence: every missing surface is a gap of its own', () => {
   assert.deepEqual(without({ site: { ...SITE, 'topics/scan/index.html': '`scan`' } }), ['scan.lab: topics/scan has nothing to try']);
   assert.deepEqual(without({ site: { ...SITE, 'sitemap.xml': '' } }), ['scan.production: topics/scan is not in the sitemap production is checked by']);
   const bare = matrix({ scan: SCAN, bare: '- Source: lib.rs, old.rs' }, {}).said;
-  assert.equal(bare.length, 11);
+  assert.deepEqual(matrix({ scan: SCAN }, { has: { ...HAS, webmcp: [] } }).said, ['scan.webmcp: none of its tools is offered to the agent of a browser (WebMCP)']);
+  assert.equal(bare.length, 12);
   assert.ok(bare.includes('bare.tested: no test uses old.rs') && bare.includes('bare.documented: no document') && bare.includes('bare.enforced: no project rule'));
 });
 
 test('existence: a reason answers a gap, and only a gap', () => {
-  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans`;
-  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [] } });
+  const reason = `${SCAN.replace('- Tools: weapon_scan\n', '')}- mcp: not applicable, no agent scans\n- webmcp: not applicable, no page either\n`;
+  const { said, table } = matrix({ scan: reason }, { has: { ...HAS, mcp: [], webmcp: [] } });
   assert.deepEqual(said, []);
-  assert.match(table, /yes \| yes \| n\/a \| yes/);
-  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [] }, { file: (f) => FILES[f] ?? '', site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp']);
+  assert.match(table, /yes \| yes \| n\/a \| yes \| n\/a \| yes/);
+  assert.deepEqual(existence.judge([existence.feature('scan', reason)], { ...HAS, mcp: [], webmcp: [] }, { file: (f) => FILES[f] ?? '', site: (f) => SITE[f] ?? '', tests: TESTS }).exempt, ['scan.mcp', 'scan.webmcp']);
   assert.deepEqual(matrix({ scan: `${SCAN}- mcp: not applicable, no agent scans` }).said, ['scan.mcp: is there, and the file says it does not apply: no agent scans']);
   assert.throws(() => existence.feature('scan', '- fax: not applicable, x'), /no such surface: fax/);
 });

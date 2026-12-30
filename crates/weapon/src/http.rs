@@ -45,8 +45,8 @@ pub(crate) async fn serve_on(
 /// The route of one operation: its input is the body.
 fn operation(name: &'static str) -> MethodRouter<AppState> {
     post(
-        move |State(state): State<AppState>, Json(input): Json<Value>| async move {
-            match state.operate(name, input, "http").await {
+        move |State(state): State<AppState>, headers: HeaderMap, Json(input): Json<Value>| async move {
+            match state.operate(name, input, door::caller(&headers)).await {
                 Ok(v) => (StatusCode::OK, Json(v)),
                 Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
             }

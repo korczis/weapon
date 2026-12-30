@@ -144,9 +144,22 @@ pub(crate) fn tool_defs() -> Vec<Value> {
                 "readOnlyHint": o.effect == Effect::Read,
                 "openWorldHint": o.effect == Effect::Emit,
             },
+            "_meta": { OPERATION: o.name },
         })
     });
     own.into_iter().chain(derived).collect()
+}
+
+/// Names, in a tool's `_meta`, the operation behind it. A tool that has one is also offered by the
+/// page `/console` to the agent of the reader's browser (`assets/webmcp.js`): the page has a form
+/// for each operation, and an agent there gets no more than the forms give.
+const OPERATION: &str = "weapon/operation";
+
+/// The tools of the page, as `tools/list` tells them.
+pub(crate) fn page_tools() -> Vec<Value> {
+    let all = tool_defs().into_iter();
+    all.filter(|tool| tool["_meta"][OPERATION].is_string())
+        .collect()
 }
 
 /// The operation a tool name stands for.
@@ -242,6 +255,34 @@ fn pretty(v: &Value) -> String {
 mod tests {
     use super::*;
     use weapon_core::Config;
+
+    /// Kept from a page, and why. A new tool stands here or is an operation.
+    const NOT_IN_A_PAGE: [(&str, &str); 9] = [
+        ("weapon_exec", "runs any command"),
+        ("weapon_rhai", "a script may call sh() and start programs"),
+        (
+            "weapon_invoke",
+            "starts a program, and the page has no form",
+        ),
+        ("weapon_discover", "changes what the server offers"),
+        ("weapon_summary", "the page has no form for it"),
+        ("weapon_list", "the page has no form for it"),
+        ("weapon_describe", "the page has no form for it"),
+        ("weapon_rhai_check", "serves the editor"),
+        ("weapon_rhai_functions", "serves the editor"),
+    ];
+
+    #[test]
+    fn a_page_offers_the_same_tools_but_for_the_named_ones() {
+        let page = page_tools();
+        for tool in tool_defs() {
+            let name = tool["name"].as_str().unwrap();
+            let kept = NOT_IN_A_PAGE.iter().any(|(not, _)| *not == name);
+            assert_ne!(kept, page.contains(&tool), "{name}");
+        }
+        let behind = page.iter().map(|t| t["_meta"][OPERATION].as_str().unwrap());
+        assert!(behind.eq(OPERATIONS.iter().map(|o| o.name)));
+    }
 
     fn state() -> AppState {
         let dir = std::env::temp_dir().join(format!(
