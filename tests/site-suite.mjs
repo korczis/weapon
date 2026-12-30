@@ -1548,6 +1548,12 @@ async function evidence(browser, l, env) {
   await count(rows, all);
   await view.visit(`${l.prefix}tests/weapon/?state=none`);
   await count(rows, 0);
+  // The address keeps both filters.
+  await page.locator('#filter').fill('TOKEN');
+  await page.waitForFunction(() => location.search === '?q=TOKEN&state=none');
+  await count(rows, 0);
+  await page.locator('#filter').fill('');
+  await page.waitForFunction(() => location.search === '?state=none');
   assert.equal(await page.locator('#state').count(), results ? 1 : 0);
   assert.equal(await page.locator('[data-known]').getAttribute('data-known'), String(results));
   if (results) {
