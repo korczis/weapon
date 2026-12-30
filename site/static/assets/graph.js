@@ -248,8 +248,9 @@
       });
 
       // Light a node's neighbourhood; dim the rest.
-      var active = null;
+      var active = null, tapped = null; // a mouse lights a node too, and that is no first tap
       function lightUp(node) {
+        if (active !== node) tapped = null;
         active = node;
         var nb = node.closedNeighborhood();
         cy.elements().addClass('dim');
@@ -257,7 +258,7 @@
         nb.nodes().addClass('lit');
         node.connectedEdges().removeClass('dim').addClass('lit');
       }
-      function clearLight() { active = null; cy.elements().removeClass('dim lit'); }
+      function clearLight() { active = tapped = null; cy.elements().removeClass('dim lit'); }
       cy.on('mouseover', 'node', function (e) {
         lightUp(e.target);
         el.style.cursor = e.target.data('href') ? 'pointer' : '';
@@ -273,7 +274,8 @@
       cy.on('tap', 'node', function (e) {
         var node = e.target, href = node.data('href');
         if (!href) { lightUp(node); return; }
-        if (touch && active !== node) { lightUp(node); return; }
+        var finger = touch && /^touch/.test((e.originalEvent || {}).type);
+        if (finger && tapped !== node) { lightUp(node); tapped = node; return; }
         window.location.href = href;
       });
 

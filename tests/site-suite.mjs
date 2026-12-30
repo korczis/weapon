@@ -598,7 +598,14 @@ async function fingers(browser, l, env) {
   await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const tap = async (name) => { const { x, y } = await spot(page, name); await page.touchscreen.tap(x, y); };
   const lit = (yes) => page.waitForFunction((want) => (document.getElementById('tools-graph')._cy.elements('.dim').length > 0) === want, yes);
+  // A mouse that rests on the node has lit it already, and the first tap still opens nothing.
+  const rest = await spot(page, 'node');
+  await page.mouse.move(rest.x - 300, rest.y);
+  await page.mouse.move(rest.x + 2, rest.y + 2, { steps: 5 });
+  await lit(true);
   await tap('node');
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), env.base + l.prefix, 'the first tap opened a page');
   await lit(true);
   await tap('corner');
   await lit(false);
