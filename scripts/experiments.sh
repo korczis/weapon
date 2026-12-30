@@ -8,8 +8,8 @@ weapon="${1:-target/debug/weapon}"
 [ -x "$weapon" ] || { echo "no weapon at $weapon: cargo build -p weapon"; exit 1; }
 failed=0 ran=0
 for script in docs/experiments/*/*.mjs; do
-  # A module the experiments share exports something; an experiment does not.
-  if grep -q '^export ' "$script"; then continue; fi
+  # Only its name says that a file is a module the experiments share.
+  case "$script" in *.shared.mjs) continue ;; esac
   echo "== $script"
   ran=$((ran + 1))
   began=$SECONDS

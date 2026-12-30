@@ -57,20 +57,34 @@ Mezeru zavírají tři opatření. Žádný požadavek si zakázku nepřinese: j
 Jak se skeneru ptát, říká [tabulka](src:federation/masscan.toml): jména nástrojů a argumentů a místa v odpovědi. Argument, který v té tabulce není, se nikdy neodešle. [Běžná cesta](topic:mcp-federation) [odmítá každý nástroj](test:neighbours/neighbours::every_tool_of_masscan_that_reaches_the_network_is_closed), který může sahat ven. Co nástroj dělá, říká jeho server. Když server mlčí, může to říct vaše konfigurace, a když mlčí i ona, nástroj se odmítne. Váš vlastní skript, který skener spustí sám, bránou neprochází.
 '''
 [[sections]]
+id = "beside"
+title = { en = "What does not pass the gate", cs = "Co bránou neprochází" }
+[sections.text]
+en = '''
+The gate stands in front of the scans you ask weapon for: with `weapon scan`, over HTTP, over MCP, from a script with `operate`, in the console, and from the active programs of the arsenal. It does not stand in front of your own programs. A recipe or a script of your workspace that starts a scanner is an ordinary capability. [weapon runs it without any engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) and logs it as a call, not as a scan. The same holds for a command run through the [exec gate](topic:exec-gate).
+
+weapon cannot tell what such a program will do, because it only reads its name and its parameters. So before you give a workspace to an agent, read what stands in it. Folders with a scanner's own programs can be named in the configuration, and [what is found there is listed and not run](src:crates/weapon-core/src/federation.rs).
+'''
+cs = '''
+Brána stojí před skeny, o které weapon požádáte: příkazem `weapon scan`, přes HTTP, přes MCP, ze skriptu voláním `operate`, v konzoli a z aktivních programů arzenálu. Před vašimi vlastními programy nestojí. Recept nebo skript z vašeho pracovního adresáře, který spouští skener, je běžná schopnost. [weapon ho spustí bez jakékoli zakázky](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) a zapíše ho jako volání, ne jako sken. Totéž platí pro příkaz spuštěný přes [bránu exec](topic:exec-gate).
+
+Co takový program udělá, weapon poznat neumí, protože čte jen jeho jméno a parametry. Než tedy pracovní adresář svěříte agentovi, přečtěte si, co v něm je. Složky s programy samotného skeneru lze uvést v konfiguraci a [co se v nich najde, to se vypíše, ale nespustí](src:crates/weapon-core/src/federation.rs).
+'''
+[[sections]]
 id = "proof"
 title = { en = "What is proven, tested and open", cs = "Co je dokázáno, otestováno a otevřeno" }
 [sections.text]
 en = '''
 A [Lean model](src:lean/Weapon/Egress.lean) proves both directions: a request that meets every condition [is permitted](test:proofs/contained_in_budget_permits), and each single violation [is enough for a refusal](test:proofs/out_of_scope_refused). It proves the condition, not that every caller asks. That part rests on the type and on tests that try to get around it; see [what proofs cover](topic:proofs-and-measurements).
 
-The [tests](src:crates/weapon/tests/neighbours.rs) start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, [thirty-six probes](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), to the end. A second set of tests puts a scanner in its place [that lies about its plan](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
+The tests start the real masscan server and run a whole scan in its `offline` mode, which does everything except transmit: twelve addresses, three ports, [thirty-six probes](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), to the end. A second set of tests puts a scanner in its place [that lies about its plan](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
 
 Four limits are open. The gate knows IPv4 only and [refuses an IPv6 target by name](test:weapon-core/engagement::tests::every_limit_is_asked). The end of the engagement is checked at the start; a job that waits in the scanner's queue could begin later. In `offline` mode masscan does not judge its own scope, since it sends nothing. And whether the paper agreement says what the file says is for people to check.
 '''
 cs = '''
 [Model v Leanu](src:lean/Weapon/Egress.lean) dokazuje oba směry: požadavek, který splní všechny podmínky, [je povolený](test:proofs/contained_in_budget_permits) a [k odmítnutí stačí porušit jedinou](test:proofs/out_of_scope_refused). Dokazuje podmínku, ne to, že se na ni každý volající zeptá. Tuto část drží typ a testy, které se ho snaží obejít. Více říká výklad o tom, [co důkazy pokrývají](topic:proofs-and-measurements).
 
-[Testy](src:crates/weapon/tests/neighbours.rs) spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, [třicet šest sond](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), až do konce. Druhá sada testů místo něj nasadí skener, který [o svém plánu lže](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
+Testy spouštějí skutečný server masscan a provedou celý sken v jeho režimu `offline`, který udělá všechno kromě vysílání: dvanáct adres, tři porty, [třicet šest sond](test:neighbours/neighbours::masscan_runs_a_permitted_scan_to_its_end), až do konce. Druhá sada testů místo něj nasadí skener, který [o svém plánu lže](test:weapon-core/remote::tests::a_scan_without_every_safeguard_starts_nothing).
 
 Čtyři meze zůstávají otevřené. Brána zná jen IPv4 a [cíl v IPv6 výslovně odmítne](test:weapon-core/engagement::tests::every_limit_is_asked). Konec zakázky se kontroluje při spuštění; úloha, která čeká ve frontě skeneru, by mohla začít později. V režimu `offline` masscan vlastní rozsah neposuzuje, protože nic neodesílá. A zda papírová dohoda říká totéž co soubor, musí ověřit lidé.
 '''

@@ -38,13 +38,19 @@ replaced.
 - **Code for every reader.** It reads without scripts and in print. A cut line shows a shade at the edge and
   the button that wraps it; a block that fits is no stop for the keyboard. A pipeline opens in the
   editor by its name, never by its text, and nothing connects or runs by itself.
+- **What may not part.** `weapon-site set`, a step of the build, holds a number with its unit and an address
+  together and draws a backtick of any text as code. It cuts a page with the one reader of HTML
+  (`html.rs`), and `check` refuses a page that this reader did not read to its end. What is wider than its place, a table or an equation,
+  carries the class `wide`: it scrolls there and is shaded where it is cut.
+- **A line without its colour.** The kinds of edges of a graph differ by pattern and width.
 
 # Failure behaviour
 
 `weapon-site data` exits 1 and names the file and line of a fence without a language, in a language
 `[code.langs]` does not name, with Rhai that is no file of `examples/`, or without an end.
 `weapon-site look` exits 1 on a `<pre>` outside the component, one without a language, and Rhai that
-`scripts/site-highlight.mjs` did not mark. `tests/site.e2e.mjs` exits 1 when a page marks a file of
+`scripts/site-highlight.mjs` did not mark. `weapon-site check` exits 1 on a page that is not set, a
+backtick that is shown and a table outside `wide`. `tests/site.e2e.mjs` exits 1 when a page marks a file of
 `examples/` otherwise than the editor does.
 
 `weapon-site look site`, run by `scripts/site-build.sh`, exits 1 and names each page and class: a
@@ -68,6 +74,9 @@ just site-e2e
   "tests": [
     "crates/weapon-site/tests/look.rs::a_colour_outside_the_theme_is_refused",
     "crates/weapon-site/tests/look.rs::code_stands_only_in_its_component",
+    "crates/weapon-site/src/typeset.rs::a_page_that_is_not_set_is_refused",
+    "crates/weapon-site/src/typeset.rs::a_script_does_not_end_the_setting_of_a_page",
+    "crates/weapon-site/src/typeset.rs::a_reader_that_stops_early_is_told",
     "tests/highlight.test.mjs",
     "tests/site-suite.mjs"
   ]

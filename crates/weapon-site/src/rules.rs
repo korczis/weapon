@@ -23,6 +23,16 @@ fn summary(model: &str, gate: &str) -> String {
     field(own.unwrap_or_default(), "summary")
 }
 
+/// The end of a path that no other of the paths has: its last part, or as many as it takes.
+fn short<'a>(path: &'a str, all: &[String]) -> &'a str {
+    let ends = path.rmatch_indices('/').map(|(at, _)| &path[at + 1..]);
+    let own = |end: &&str| {
+        let same = |p: &&String| p.ends_with(&format!("/{end}")) || p == end;
+        all.iter().filter(same).count() < 2
+    };
+    ends.into_iter().find(own).unwrap_or(path)
+}
+
 /// Every rule that says what holds it, by name; none where the repository has no rules.
 pub fn held(root: &Path, evidence: &Evidence) -> Result<Vec<Value>, String> {
     let folder = root.join(RULES);
@@ -32,7 +42,10 @@ pub fn held(root: &Path, evidence: &Evidence) -> Result<Vec<Value>, String> {
     let names = entries
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned());
-    let mut names: Vec<String> = names.filter(|n| n.ends_with(".v1.md")).collect();
+    // Any version of a rule: its second one must not leave the page.
+    let mut names: Vec<String> = names
+        .filter(|n| n.ends_with(".md") && n != "README.md")
+        .collect();
     names.sort();
     let model = read(&root.join(".ai/repo/ci/gates.yaml"))?;
     let mut out = Vec::new();
@@ -55,14 +68,18 @@ pub fn held(root: &Path, evidence: &Evidence) -> Result<Vec<Value>, String> {
             .map(|g| json!({ "id": g, "about": summary(&model, &g) }))
             .collect();
         let mut tests = Vec::new();
-        for test in list("tests") {
-            let (file, one) = test.split_once("::").unwrap_or((&test, ""));
+        let named = list("tests");
+        for test in &named {
+            let (file, one) = test.split_once("::").unwrap_or((test, ""));
             let row = evidence.at(file, one)?.map(|t| t.path());
-            let short = test.rsplit('/').next().unwrap_or(&test);
+            if row.is_none() && !one.is_empty() {
+                return Err(format!("{RULES}/{name}: {file} holds no test `{one}`"));
+            }
+            let short = short(test, &named);
             tests.push(json!({ "name": short, "file": file, "row": row }));
         }
         out.push(
-            json!({ "id": name.trim_end_matches(".v1.md"), "title": field(&text, "title"),
+            json!({ "id": name.split('.').next(), "title": field(&text, "title"),
             "about": field(&text, "statement"), "file": format!("{RULES}/{name}"),
             "gates": gates, "tests": tests }),
         );

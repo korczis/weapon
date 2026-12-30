@@ -21,5 +21,5 @@ for port in change.closed { print(`closed ${port.ip} ${port.port}/${port.proto}`
 for port in change.unanswered { print(`no answer in the other scan: ${port.ip} ${port.port}/${port.proto}, open in ${port.open_in}`); }
 for group in change.groups { print(`answered alike: ${group.hosts}`); }
 if change.not_grouped != () { print(`not grouped: ${change.not_grouped}`); }
-for caveat in change.caveats { print(`mind: ${caveat}`); }
+for caveat in change.caveats { print(`mind: ${caveat.says}`); }
 change.to_json()

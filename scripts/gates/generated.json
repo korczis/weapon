@@ -5,7 +5,7 @@
       "from": ["crates/**", "weapon.example.toml"],
       "write": "bash scripts/docs.sh --write", "check": "bash scripts/docs.sh --check", "gate": "documents", "hook": true },
     { "files": [".ai/repo/rules/project/README.md#held-by"],
-      "from": [".ai/repo/rules/project/*.v1.md", ".ai/repo/ci/gates.yaml"],
+      "from": [".ai/repo/rules/project/*.md", ".ai/repo/ci/gates.yaml"],
       "write": "node scripts/gates/rules.mjs --write", "check": "node scripts/gates/rules.mjs", "gate": "rules", "hook": true },
     { "files": ["crates/weapon/assets/codemirror.js", "crates/weapon/assets/elk.js", "crates/weapon/assets/cytoscape.js", "crates/weapon/assets/editor-data.json", "crates/weapon/assets/editor.css"],
       "from": ["site/editor/codemirror.mjs", "site/i18n/**", "examples/pipelines/*", "styles/*.css", "package-lock.json"],

@@ -18,10 +18,11 @@
 
   /**
    * One call as a program sends it over HTTP and as an agent sends it over MCP. The server asks for
-   * its local token; it writes one beside its log, unless WEAPON_LOCAL_TOKEN chose another.
+   * its local token; it writes one beside its log, unless WEAPON_LOCAL_TOKEN chose another. `more` is
+   * another line of the command, such as one more header.
    */
-  const calls = (route, tool, input, server = SERVER) => ({
-    http: `curl -H "authorization: Bearer \${WEAPON_LOCAL_TOKEN:-$(cat .weapon/local-token)}" \\\n  -H 'content-type: application/json' \\\n  ${server}/${route} -d ${quoted(JSON.stringify(input))}`,
+  const calls = (route, tool, input, server = SERVER, more = '') => ({
+    http: `curl -H "authorization: Bearer \${WEAPON_LOCAL_TOKEN:-$(cat .weapon/local-token)}" \\\n  -H 'content-type: application/json' \\\n${more}  ${server}/${route} -d ${quoted(JSON.stringify(input))}`,
     mcp: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: input } },
   });
 

@@ -71,7 +71,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
         }
     };
     let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "end": end });
-    run.audit.record("arsenal.end", &run.caller, detail);
+    run.audit
+        .after(weapon_core::audit::After::Arsenal, &run.caller, detail);
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     // The end is told already, so this is a word of its own. Whoever hears neither, because this

@@ -26,7 +26,10 @@
      "type": "object"
     },
     "name": "tools",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Call a tool of a joined server; one that changes something has to be in `allow`, one that may reach the network is refused",
@@ -63,7 +66,10 @@
      "type": "object"
     },
     "name": "call",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Run one scan inside the engagement of the configuration, or only plan it",
@@ -146,7 +152,10 @@
      "type": "object"
     },
     "name": "scan",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "The jobs a scanner lists, in its order, and which of them are not over",
@@ -170,7 +179,10 @@
      "type": "object"
     },
     "name": "jobs",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "One page of what a job found, also of an old job whose events the scanner forgot; its texts are untrusted",
@@ -206,7 +218,10 @@
      "type": "object"
     },
     "name": "records",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "The engagement in force: what it grants and until when, or why there is none",
@@ -221,7 +236,10 @@
      "type": "object"
     },
     "name": "engagement",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Ask a scanner to cancel a job, and tell the state it then says; the job is over only when it says so",
@@ -251,7 +269,10 @@
      "type": "object"
     },
     "name": "stop",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "One page of what a scan found, after a cursor",
@@ -286,7 +307,10 @@
      "type": "object"
     },
     "name": "events",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted)",
@@ -322,7 +346,10 @@
      "type": "object"
     },
     "name": "compare",
-    "needs": "introspect"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    },
    {
     "about": "Ask a library that runs inside weapon; the questions share its memory",
@@ -360,7 +387,9 @@
      "type": "object"
     },
     "name": "library",
-    "needs": "orchestrate"
+    "needs": [
+     "orchestrate"
+    ]
    },
    {
     "about": "Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent",
@@ -479,7 +508,9 @@
      "type": "object"
     },
     "name": "correlate",
-    "needs": "introspect"
+    "needs": [
+     "orchestrate"
+    ]
    },
    {
     "about": "Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed",
@@ -516,7 +547,10 @@
      "type": "object"
     },
     "name": "react",
-    "needs": "orchestrate"
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
    }
   ],
   "scanners": [
@@ -659,8 +693,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798664195360,
-      "id": "20261230205635-82f3c2915190",
+      "created": 1798668584311,
+      "id": "20261230220944-48c937114377",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -678,7 +712,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230205635-82f3c2915190",
+    "job": "20261230220944-48c937114377",
     "offset": 0
    },
    "status": 200,
@@ -694,8 +728,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205635-82f3c2915190",
-    "after": "20261230205635-82f3c2915190"
+    "before": "20261230220944-48c937114377",
+    "after": "20261230220944-48c937114377"
    },
    "status": 400,
    "told": {
@@ -722,11 +756,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798664207729,
+    "created": 1798668597191,
     "events": 1,
     "finished": null,
-    "id": "20261230205647-e39295c6e1ab",
-    "label": "weapon-9c1f089c2712f2f8f831630190ae41c4",
+    "id": "20261230220957-67f17ea46187",
+    "label": "weapon-2d8645f4560c714023c224d9e95756aa",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -764,7 +798,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230205647-e39295c6e1ab",
+    "job": "20261230220957-67f17ea46187",
     "offset": 0
    },
    "status": 200,
@@ -781,16 +815,38 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205635-82f3c2915190",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220944-48c937114377",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` did not run to its end",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "unfinished",
+      "says": "the later job did not run to its end",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -804,17 +860,43 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205635-82f3c2915190"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220944-48c937114377"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` did not run to its end",
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "unfinished",
+      "says": "the earlier job did not run to its end",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -828,8 +910,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 400,
    "told": {
@@ -846,8 +928,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798664207729,
-      "id": "20261230205647-e39295c6e1ab",
+      "created": 1798668597191,
+      "id": "20261230220957-67f17ea46187",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -858,8 +940,8 @@
       "transmits": false
      },
      {
-      "created": 1798664195360,
-      "id": "20261230205635-82f3c2915190",
+      "created": 1798668584311,
+      "id": "20261230220944-48c937114377",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -878,7 +960,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230205647-e39295c6e1ab",
+    "job": "20261230220957-67f17ea46187",
     "offset": 0
    },
    "status": 200,
@@ -895,15 +977,31 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205635-82f3c2915190",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220944-48c937114377",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -917,16 +1015,36 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205635-82f3c2915190"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220944-48c937114377"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -940,8 +1058,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 400,
    "told": {
@@ -958,8 +1076,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798664207729,
-      "id": "20261230205647-e39295c6e1ab",
+      "created": 1798668597191,
+      "id": "20261230220957-67f17ea46187",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -970,8 +1088,8 @@
       "transmits": false
      },
      {
-      "created": 1798664195360,
-      "id": "20261230205635-82f3c2915190",
+      "created": 1798668584311,
+      "id": "20261230220944-48c937114377",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -990,11 +1108,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261230205647-e39295c6e1ab"
+    "job": "20261230220957-67f17ea46187"
    },
    "status": 200,
    "told": {
-    "job": "20261230205647-e39295c6e1ab",
+    "job": "20261230220957-67f17ea46187",
     "state": "cancelled"
    }
   },
@@ -1003,7 +1121,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261230205647-e39295c6e1ab",
+    "job": "20261230220957-67f17ea46187",
     "offset": 0
    },
    "status": 200,
@@ -1020,16 +1138,38 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205635-82f3c2915190",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220944-48c937114377",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` sent nothing, so it found nothing",
-     "`after` did not run to its end",
-     "`after` sent nothing, so it found nothing",
-     "the scans asked different addresses or ports"
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "unfinished",
+      "says": "the later job did not run to its end",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -1043,17 +1183,43 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205635-82f3c2915190"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220944-48c937114377"
    },
    "status": 200,
    "told": {
     "caveats": [
-     "`before` did not run to its end",
-     "`before` sent nothing, so it found nothing",
-     "`after` sent nothing, so it found nothing",
-     "`before` was made after `after`: opened and closed are swapped",
-     "the scans asked different addresses or ports"
+     {
+      "code": "unfinished",
+      "says": "the earlier job did not run to its end",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the earlier job sent nothing, so it found nothing",
+      "values": {
+       "job": "before"
+      }
+     },
+     {
+      "code": "sent_nothing",
+      "says": "the later job sent nothing, so it found nothing",
+      "values": {
+       "job": "after"
+      }
+     },
+     {
+      "code": "swapped",
+      "says": "the earlier job was made after the later one: opened and closed are swapped",
+      "values": {}
+     },
+     {
+      "code": "other_targets",
+      "says": "the scans asked different addresses or ports",
+      "values": {}
+     }
     ],
     "closed": [],
     "groups": [],
@@ -1067,8 +1233,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261230205647-e39295c6e1ab",
-    "after": "20261230205647-e39295c6e1ab"
+    "before": "20261230220957-67f17ea46187",
+    "after": "20261230220957-67f17ea46187"
    },
    "status": 400,
    "told": {
@@ -1085,8 +1251,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798664207729,
-      "id": "20261230205647-e39295c6e1ab",
+      "created": 1798668597191,
+      "id": "20261230220957-67f17ea46187",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -1097,8 +1263,8 @@
       "transmits": false
      },
      {
-      "created": 1798664195360,
-      "id": "20261230205635-82f3c2915190",
+      "created": 1798668584311,
+      "id": "20261230220944-48c937114377",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1115,12 +1281,12 @@
  ],
  "run": [
   {
-   "ms": 79,
-   "cursor": 5,
+   "ms": 115,
+   "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -1130,7 +1296,7 @@
     },
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -1139,16 +1305,26 @@
      "type": "event"
     },
     {
+     "cursor": 2,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 369,
+   "cursor": 6,
+   "frames": [
+    {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 20:56:47 GMT"
+      "job": "20261230220957-67f17ea46187",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-30 22:09:57 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -1156,26 +1332,16 @@
     },
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
-     "cursor": 5,
-     "type": "at"
-    }
-   ]
-  },
-  {
-   "ms": 327,
-   "cursor": 6,
-   "frames": [
-    {
      "data": {
       "found": 0,
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -1192,13 +1358,13 @@
    ]
   },
   {
-   "ms": 1833,
+   "ms": 1881,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -1215,12 +1381,12 @@
    ]
   },
   {
-   "ms": 12891,
+   "ms": 12556,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -1235,12 +1401,12 @@
    ]
   },
   {
-   "ms": 12891,
+   "ms": 12558,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261230205647-e39295c6e1ab",
+     "job": "20261230220957-67f17ea46187",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -1254,7 +1420,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261230205647-e39295c6e1ab",
+  "job": "20261230220957-67f17ea46187",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -1265,12 +1431,12 @@
  },
  "stopped": [
   {
-   "ms": 1280,
+   "ms": 1290,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -1283,12 +1449,12 @@
    ]
   },
   {
-   "ms": 1633,
+   "ms": 1564,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261230205647-e39295c6e1ab",
+      "job": "20261230220957-67f17ea46187",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -1303,12 +1469,12 @@
    ]
   },
   {
-   "ms": 1634,
+   "ms": 1565,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261230205647-e39295c6e1ab",
+     "job": "20261230220957-67f17ea46187",
      "lost": false,
      "missed": 0,
      "partial": true,

@@ -24,37 +24,94 @@ pub fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
         .map(|(_, v)| v.as_str())
 }
 
-/// Read a page into its pieces. A self-closing tag (SVG) opens and closes.
-pub fn pieces(html: &str) -> Vec<Piece> {
+/// A stretch of a page as it is written. All of them in a row are the page.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Raw<'a> {
+    Tag(&'a str),
+    Text(&'a str),
+    /// A comment, or what a script or a style holds: a `<` in it begins nothing.
+    Apart(&'a str),
+}
+
+/// Cut a page where its tags begin and end. This is the only place that knows where that is.
+pub fn cut(html: &str) -> Vec<Raw<'_>> {
     let mut out = Vec::new();
     let mut rest = html;
     while let Some(at) = rest.find('<') {
-        text(&rest[..at], &mut out);
-        rest = &rest[at..];
-        if let Some(comment) = rest.strip_prefix("<!--") {
-            rest = comment.split_once("-->").map_or("", |(_, r)| r);
+        let (text, tag) = rest.split_at(at);
+        if !text.is_empty() {
+            out.push(Raw::Text(text));
+        }
+        if tag.starts_with("<!--") {
+            let (comment, after) = tag.split_at(tag.find("-->").map_or(tag.len(), |i| i + 3));
+            out.push(Raw::Apart(comment));
+            rest = after;
             continue;
         }
-        let end = tag_end(rest);
-        let tag = &rest[1..end];
-        rest = rest.get(end + 1..).unwrap_or("");
+        let (tag, after) = tag.split_at((tag_end(tag) + 1).min(tag.len()));
+        out.push(Raw::Tag(tag));
+        rest = after;
+        if let Some(name) = RAW.iter().find(|raw| name(tag) == **raw) {
+            let (body, after) = rest.split_at(body_end(rest, name));
+            out.push(Raw::Apart(body));
+            rest = after;
+        }
+    }
+    if !rest.is_empty() {
+        out.push(Raw::Text(rest));
+    }
+    out
+}
+
+/// The name of a tag in small letters, with the `/` of one that closes.
+pub fn name(tag: &str) -> String {
+    let tag = tag.trim_start_matches('<');
+    let end = tag
+        .char_indices()
+        .find(|(i, c)| c.is_whitespace() || *c == '>' || (*c == '/' && *i > 0));
+    tag[..end.map_or(tag.len(), |(i, _)| i)].to_lowercase()
+}
+
+/// Where the text of a script or a style ends: at its own closing tag, whatever stands before.
+fn body_end(text: &str, name: &str) -> usize {
+    let ends = |at: &usize| {
+        let after = &text.as_bytes()[at + 2..];
+        after.len() > name.len()
+            && after[..name.len()].eq_ignore_ascii_case(name.as_bytes())
+            && !after[name.len()].is_ascii_alphanumeric()
+    };
+    let mut closing = text.match_indices("</").map(|(at, _)| at);
+    closing.find(ends).unwrap_or(text.len())
+}
+
+/// Read a page into its pieces. A self-closing tag (SVG) opens and closes.
+pub fn pieces(html: &str) -> Vec<Piece> {
+    let mut out = Vec::new();
+    for raw in cut(html) {
+        let tag = match raw {
+            Raw::Text(raw) => {
+                text(raw, &mut out);
+                continue;
+            }
+            Raw::Apart(raw) => {
+                if !raw.starts_with("<!--") {
+                    out.push(Piece::Text(raw.into()));
+                }
+                continue;
+            }
+            Raw::Tag(tag) => tag.trim_start_matches('<').trim_end_matches('>'),
+        };
         if let Some(name) = tag.strip_prefix('/') {
             out.push(Piece::Close(name.trim().to_lowercase()));
         } else if !tag.starts_with('!') {
             let closed = tag.ends_with('/');
             let (name, attrs) = open(tag.trim_end_matches('/'));
             out.push(Piece::Open(name.clone(), attrs));
-            if RAW.contains(&name.as_str()) {
-                let close = format!("</{name}>");
-                let stop = rest.find(&close).unwrap_or(rest.len());
-                out.push(Piece::Text(rest[..stop].into()));
-                rest = &rest[stop..];
-            } else if closed && !is_void(&name) {
+            if closed && !is_void(&name) && !RAW.contains(&name.as_str()) {
                 out.push(Piece::Close(name));
             }
         }
     }
-    text(rest, &mut out);
     out
 }
 
@@ -149,6 +206,30 @@ mod tests {
         assert_eq!(got[5], Piece::Close("path".into()));
         assert_eq!(got[7], Piece::Text("if (a < b) {}".into()));
         assert_eq!(got[9], Piece::Text("end".into()));
+    }
+
+    #[test]
+    fn what_is_cut_is_the_whole_page() {
+        for page in [
+            "a<b c='>'>d</b><!-- <p> -->e<!---->f",
+            "<script>if (a < b) { \"</scripts>' }</SCRIPT ><style>a > b</style><p>x",
+            "<script src=x></script><br/><p",
+            "<!-- open",
+            "<a href=\"x>y</a>",
+            "",
+        ] {
+            let all = cut(page).into_iter().map(|raw| match raw {
+                Raw::Tag(s) | Raw::Text(s) | Raw::Apart(s) => s,
+            });
+            assert_eq!(all.collect::<String>(), page);
+        }
+        let odd = cut("<script>if (a < b) { \"</scripts>' }</SCRIPT ><p>x");
+        assert_eq!(odd[1], Raw::Apart("if (a < b) { \"</scripts>' }"));
+        assert_eq!(odd[4], Raw::Text("x"));
+        assert_eq!(
+            ["<A b>", "</p>", "<br/>", "<x"].map(name),
+            ["a", "/p", "br", "x"]
+        );
     }
 
     #[test]

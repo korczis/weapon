@@ -17,6 +17,8 @@ rules: [project.refusals-are-logged-and-doors-closed]
 ## What it does
 
 One registry decides whether a capability may run. The command line, HTTP, MCP and Rhai all ask it.
+A recipe, whose arguments `just` puts into a shell, gets plain words only; any other word needs exec mode
+and its token.
 
 ## What it does not do
 

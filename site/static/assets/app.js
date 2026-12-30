@@ -8,48 +8,17 @@
 
   const base = document.currentScript.src.replace(/app\.js.*$/, '');
   const root = document.documentElement;
-  const isDark = () => root.classList.contains('dark');
-  const scripts = {};
-
-  function script(name) {
-    scripts[name] = scripts[name] || new Promise((resolve, reject) => {
-      const tag = document.createElement('script');
-      tag.src = base + name;
-      tag.onload = resolve;
-      tag.onerror = reject;
-      document.head.append(tag);
-    });
-    return scripts[name];
-  }
-
-  // Draw when the box nears the viewport, and again whenever the theme changes after that.
-  function whenSeen(box, draw) {
-    const seen = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      seen.disconnect();
-      draw();
-      addEventListener('theme', draw);
-    }, { rootMargin: '200px' });
-    seen.observe(box);
-  }
-
-  const theme = () => ({
-    toggle() {
-      root.classList.toggle('dark');
-      localStorage.setItem('color-theme', isDark() ? 'dark' : 'light');
-      dispatchEvent(new Event('theme'));
-    },
-  });
+  const { isDark, kept, keep, stay } = window.weaponParts;
 
   // The reader's choice is remembered; without one, the browser's language is offered.
   const language = () => ({
-    chosen: localStorage.getItem('language'),
+    chosen: kept('language'),
     offered(lang) {
       return !this.chosen && navigator.language.slice(0, 2) === lang;
     },
     choose(lang) {
       this.chosen = lang;
-      localStorage.setItem('language', lang);
+      keep('language', lang);
     },
     /** The other language opens at the same place: its filter, its settings, its section. */
     carry(link) {
@@ -89,18 +58,6 @@
   });
 
   const { matches } = window.weaponShared;
-
-  /** Tab goes round inside a part that covers the page, and never to what lies behind it. */
-  function stay(box, event) {
-    if (event.key !== 'Tab') return;
-    const all = [...box.querySelectorAll('a[href], button:enabled, input, summary, [tabindex="0"]')]
-      .filter((el) => el.checkVisibility());
-    const [end, next] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
-    const at = document.activeElement; // the box itself takes the focus when its text is clicked
-    if (at !== box && at !== end && box.contains(at)) return;
-    event.preventDefault();
-    next.focus();
-  }
 
   // The search can lie over a full-screen graph. A key belongs to what lay on top when it was pressed,
   // also when that is closed before the key has reached everybody.
@@ -311,93 +268,44 @@
   // Every figure of the page, drawn on demand: a print needs those the reader never reached.
   const figures = [];
 
+  /** A graph of parts.js in a figure of the site; a print also needs the ones nobody scrolled to. */
   const graph = () => ({
-    dir: '',
-    full: false,
-    drawing: null,
-    drawn: false,
-    hinted: false,
+    ...window.weaponParts.graph(),
     init() {
-      this.data = JSON.parse(this.$root.querySelector('[data-graph]').textContent);
-      whenSeen(this.$refs.box, () => this.draw());
+      this.mount(this.$root, {
+        box: this.$refs.box,
+        data: JSON.parse(this.$root.querySelector('[data-graph]').textContent),
+        words: JSON.parse(document.querySelector('[data-graph-words]').textContent),
+        files: ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map((name) => base + name),
+      });
       figures.push(this);
-      // A box that is being dragged wider changes many times: only where it stops counts.
-      new ResizeObserver(() => {
-        clearTimeout(this.wait);
-        this.wait = setTimeout(() => this.resized(), 150);
-      }).observe(this.$refs.box);
-    },
-    // Another width needs another layout, another height only another fit. A drawing sets the height
-    // of its box itself, so what counts is whether the last one was made for the width there is now:
-    // one still to come is waited for, and then there is nothing left to do.
-    async resized() {
-      for (let last; last !== this.drawing;) {
-        last = this.drawing;
-        await Promise.allSettled([last]);
-      }
-      const width = this.$refs.box.clientWidth;
-      if (!this.width || !width) return; // not reached yet, or hidden by a print
-      if (width === this.width) window.weaponGraph.refit(this.$refs.box);
-      else this.draw();
-    },
-    act(name) { window.weaponGraph.act(this.$refs.box, name); },
-    // A plain wheel scrolls the page past the graph; a note says what zooms it.
-    hint(event) {
-      this.hinted = this.drawn && !event.ctrlKey && !event.metaKey;
-      clearTimeout(this.quiet);
-      this.quiet = setTimeout(() => { this.hinted = false; }, 1500);
     },
     async picture() {
       await this.draw();
       if (!this.drawn) return;
-      const image = this.$root.querySelector('.drawn') || new Image();
+      const image = this.figure.querySelector('.drawn') || new Image();
       image.className = 'drawn';
-      image.alt = this.$refs.box.getAttribute('aria-label');
-      image.src = this.$refs.box._cy.png({ full: true, scale: 3 });
-      this.$refs.box.after(image);
+      image.alt = this.box.getAttribute('aria-label');
+      image.src = this.box._cy.png({ full: true, scale: 3 });
+      this.box.after(image);
       await image.decode();
     },
-    // One drawing after another: some take two layouts, so side by side an older one could end last.
-    // One that failed is waited for too, and does not stop the next.
-    draw() {
-      const libraries = ['vendor/cytoscape.min.js', 'vendor/elk.bundled.js', 'graph.js'].map(script);
-      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...libraries]).then(async () => {
-        this.width = this.$refs.box.clientWidth;
-        await window.weaponGraph.render(window.ELK, window.cytoscape, this.$refs.box, this.data, {
-          dir: this.dir,
-          full: this.full,
-        });
-        this.drawn = !!this.$refs.box._cy;
-      });
-      return this.drawing;
-    },
-    // From the direction on the screen: until the first flip the drawing chooses its own.
-    flip() {
-      this.dir = (this.dir || this.$refs.box._dir) === 'DOWN' ? 'RIGHT' : 'DOWN';
-      this.draw();
-    },
-    maximize() {
-      this.full = !this.full;
-      root.classList.toggle('overflow-hidden', this.full); // the page behind it stands still
-      this.$nextTick(() => this.draw());
-    },
-    stay(event) {
-      if (this.full && !covered) stay(this.$root, event);
-    },
-    restore() {
-      if (this.full && !covered) this.maximize();
-    },
+    // A search that lies over the figure has the keys.
+    covered: () => covered,
   });
 
-  // A paper prints in the light theme with every figure in it, whatever the screen shows.
+  // A paper prints in the light theme with every figure that can be drawn, whatever the screen shows.
   const paper = () => ({
     async print() {
       const dark = isDark();
       root.classList.remove('dark');
-      await Promise.all(figures.map((figure) => figure.picture()));
-      window.print();
-      root.classList.toggle('dark', dark);
-      dispatchEvent(new Event('theme'));
+      try {
+        await Promise.allSettled(figures.map((figure) => figure.picture()));
+        window.print();
+      } finally {
+        root.classList.toggle('dark', dark);
+        dispatchEvent(new Event('theme'));
+      }
     },
   });
 
@@ -496,7 +404,7 @@
   });
 
   document.addEventListener('alpine:init', () => {
-    Object.entries({ theme, language, code, search, gate, registry, table, suite, graph, paper })
+    Object.entries({ language, code, search, gate, registry, table, suite, graph, paper })
       .forEach(([name, component]) => window.Alpine.data(name, component));
   });
 })();
