@@ -38,9 +38,16 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let (wire, home) = prepare(&to).map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
-    let over = Arc::new(AtomicBool::new(false));
+    let (over, short) = (Arc::default(), Arc::default());
     let mut child = None;
-    let started = start(&run, &home, &mut child, &over, (&wire, to), turn.as_ref());
+    let started = start(
+        &run,
+        &home,
+        &mut child,
+        (&over, &short),
+        (&wire, to),
+        turn.as_ref(),
+    );
     let gate = child.as_mut().and_then(|c| c.stdin.take());
     let early = started.err().as_ref().map(ToString::to_string);
     let (why, rest) = wait(&run, &inbox, gate, early);
@@ -66,8 +73,18 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     say(&wire, &format!("end {}", json!(end)));
     // The end is told already, so this is a word of its own. Whoever hears neither, because this
     // process is killed now, takes the output for cut.
-    let whole = settle(&inbox, rest);
-    say(&wire, if whole { "whole" } else { "cut" });
+    let read = settle(&inbox, rest);
+    // One that failed says why, and that its output is short as well is no news.
+    let ended = matches!(end, BoxEvent::Exited { code: Some(0) });
+    let short = ended && short.load(Ordering::SeqCst);
+    say(
+        &wire,
+        match (read, short) {
+            (false, _) => "cut",
+            (true, true) => "short",
+            (true, false) => "whole",
+        },
+    );
     Ok(match end {
         BoxEvent::Exited { code } => code.unwrap_or(1),
         _ => 1,
@@ -120,7 +137,7 @@ fn start(
     run: &Run,
     home: &Home,
     child: &mut Option<Child>,
-    over: &Arc<AtomicBool>,
+    (over, short): (&Arc<AtomicBool>, &Arc<AtomicBool>),
     (wire, to): (&UnixStream, Sender<Word>),
     turn: Option<&Turn>,
 ) -> io::Result<()> {
@@ -137,13 +154,14 @@ fn start(
     turn.map_or(Ok(()), |turn| turn.tell(Pid::from_child(child)))?;
     say(wire, &format!("group {}", child.id()));
     let (plan, pid) = (run.plan.clone(), child.id());
-    let parser = Parser::new(plan.tool, plan.target.clone());
+    let (mut parser, short) = (Parser::new(plan.tool), Arc::clone(short));
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
     let err = child.stderr.take().map(|err| Pipe::new(err, over));
     apart(move || {
         let told = tell(&BoxEvent::Started { plan, pid }).and_then(|()| {
             let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
-            results(out, parser)?;
+            results(out, &mut parser)?;
+            short.store(!parser.whole(), Ordering::SeqCst);
             remarks.join().unwrap_or(Ok(()))
         });
         let _ = to.send(match told {
@@ -155,7 +173,7 @@ fn start(
 
 type From<T> = Option<Pipe<T>>;
 
-fn results(from: From<std::process::ChildStdout>, mut parser: Parser) -> io::Result<()> {
+fn results(from: From<std::process::ChildStdout>, parser: &mut Parser) -> io::Result<()> {
     let mut from = BufReader::new(from.ok_or(io::ErrorKind::NotFound)?);
     while let Some(text) = line(&mut from)? {
         for finding in parser.push(&text) {

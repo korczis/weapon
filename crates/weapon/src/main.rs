@@ -177,7 +177,8 @@ enum Arsenal {
     /// the engagement of the configuration, in elevated mode, and needs all three limits.
     Run {
         tool: String,
-        /// IPv4 addresses; for a passive program also a host name.
+        /// IPv4 addresses, for an active program also several with commas between them; for a passive
+        /// one also a host name.
         target: String,
         /// TCP ports, such as 80,443,8000-8099.
         #[arg(long, requires_all = ["rate", "seconds"])]

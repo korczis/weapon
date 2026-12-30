@@ -118,16 +118,93 @@ theorem blocks_exact (n e x : Nat) :
     simp only [among, holds, List.map_nil, List.not_mem_nil, false_and, exists_false, false_iff]
     omega
 
+/-! ## Several targets (`joined`) -/
+
+/-- Ranges in order of their first address, those that touch or overlap as one. -/
+def joined : List Range → List Range
+  | [] => []
+  | [a] => [a]
+  | a :: b :: more =>
+    if b.1 ≤ a.2 + 1 then joined ((a.1, max a.2 b.2) :: more) else a :: joined (b :: more)
+termination_by rs => rs.length
+
+/-- In order of the first address. -/
+def ordered (rs : List Range) : Prop := rs.Pairwise fun a b => a.1 ≤ b.1
+
+/-- One that swallows its neighbour keeps the order. -/
+theorem ordered_step {a b : Range} {more : List Range} (h : ordered (a :: b :: more)) :
+    ordered ((a.1, max a.2 b.2) :: more) := by
+  unfold ordered at *
+  simp only [List.pairwise_cons, List.mem_cons] at *
+  exact ⟨fun r hr => h.1 r (Or.inr hr), h.2.2⟩
+
+/-- Joined ranges hold the same addresses. -/
+theorem joined_exact (rs : List Range) (h : ordered rs) (x : Nat) :
+    among (joined rs) x ↔ among rs x := by
+  induction rs using joined.induct with
+  | case1 => simp [joined]
+  | case2 a => simp [joined]
+  | case3 a b more hb ih =>
+    have hab : a.1 ≤ b.1 := (List.pairwise_cons.mp h).1 b (by simp)
+    rw [joined, ite_eq_left hb, ih (ordered_step h)]
+    have one : holds (a.1, max a.2 b.2) x ↔ holds a x ∨ holds b x := by
+      simp only [holds]; omega
+    simp only [among, List.mem_cons, exists_eq_or_imp, one, or_assoc]
+  | case4 a b more hb ih =>
+    rw [joined, ite_eq_right hb]
+    have := ih (List.pairwise_cons.mp h).2
+    simp only [among, List.mem_cons, exists_eq_or_imp] at *
+    rw [this]
+
+/-- No joined range starts before the first one did. -/
+theorem joined_first (rs : List Range) (h : ordered rs) (n : Nat) (hn : ∀ r ∈ rs, n ≤ r.1) :
+    ∀ r ∈ joined rs, n ≤ r.1 := by
+  induction rs using joined.induct with
+  | case1 => simp [joined]
+  | case2 a => simpa [joined] using hn
+  | case3 a b more hb ih =>
+    rw [joined, ite_eq_left hb]
+    apply ih (ordered_step h)
+    intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact hn a (by simp)
+    · exact hn r (by simp [hr])
+  | case4 a b more hb ih =>
+    rw [joined, ite_eq_right hb]
+    intro r hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact hn r (by simp)
+    · exact ih (List.pairwise_cons.mp h).2 (fun s hs => hn s (List.mem_cons_of_mem a hs)) r hr
+
+/-- Between two joined ranges lies an address of neither, so none is scanned twice. -/
+theorem joined_apart (rs : List Range) (h : ordered rs) :
+    (joined rs).Pairwise fun a b => a.2 + 1 < b.1 := by
+  induction rs using joined.induct with
+  | case1 => simp [joined]
+  | case2 a => simp [joined]
+  | case3 a b more hb ih => rw [joined, ite_eq_left hb]; exact ih (ordered_step h)
+  | case4 a b more hb ih =>
+    have tail := (List.pairwise_cons.mp h).2
+    rw [joined, ite_eq_right hb]
+    refine List.pairwise_cons.mpr ⟨fun r hr => ?_, ih tail⟩
+    have first : ∀ s ∈ b :: more, b.1 ≤ s.1 := by
+      intro s hs
+      rcases List.mem_cons.mp hs with rfl | hs
+      · exact Nat.le_refl _
+      · exact (List.pairwise_cons.mp tail).1 s hs
+    have := joined_first (b :: more) tail b.1 first r hr
+    omega
+
 /-! ## Together -/
 
-/-- The networks a program gets for one target. -/
-def handed (target : Range) (holes : List Range) : List Range :=
-  (without [target] holes).flatMap fun r => (blocks r.1 r.2).map network
+/-- The networks a program gets for its targets. -/
+def handed (targets : List Range) (holes : List Range) : List Range :=
+  (without targets holes).flatMap fun r => (blocks r.1 r.2).map network
 
-/-- An address is handed over exactly when the target holds it and no exclusion does. -/
-theorem handed_exact (target : Range) (holes : List Range) (x : Nat) :
-    among (handed target holes) x ↔ holds target x ∧ ∀ h ∈ holes, ¬ holds h x := by
-  have whole : among (handed target holes) x ↔ among (without [target] holes) x := by
+/-- An address is handed over exactly when a target holds it and no exclusion does. -/
+theorem handed_exact (targets : List Range) (holes : List Range) (x : Nat) :
+    among (handed targets holes) x ↔ among targets x ∧ ∀ h ∈ holes, ¬ holds h x := by
+  have whole : among (handed targets holes) x ↔ among (without targets holes) x := by
     constructor
     · rintro ⟨p, hp, hx⟩
       obtain ⟨r, hr, hpr⟩ := List.mem_flatMap.mp hp
@@ -136,19 +213,18 @@ theorem handed_exact (target : Range) (holes : List Range) (x : Nat) :
       obtain ⟨p, hp, hpx⟩ := (blocks_exact r.1 r.2 x).mpr hx
       exact ⟨p, List.mem_flatMap.mpr ⟨r, hr, hp⟩, hpx⟩
   rw [whole, without_exact]
-  simp [among]
 
 /-- An excluded address is never handed over. -/
-theorem excluded_never_handed (target : Range) (holes : List Range) (h : Range)
-    (hm : h ∈ holes) (x : Nat) (hx : holds h x) : ¬ among (handed target holes) x :=
-  fun hh => ((handed_exact target holes x).mp hh).2 h hm hx
+theorem excluded_never_handed (targets : List Range) (holes : List Range) (h : Range)
+    (hm : h ∈ holes) (x : Nat) (hx : holds h x) : ¬ among (handed targets holes) x :=
+  fun hh => ((handed_exact targets holes x).mp hh).2 h hm hx
 
 /-- With a permitted request, every address handed over lies in the engagement. -/
 theorem handed_stays_in_engagement (t : Token) (r : Request) (now : Nat) (hp : permits t r now)
-    (target : Range) (hm : target ∈ r.ranges) (holes : List Range) (x : Nat)
-    (hx : among (handed target holes) x) : ∃ g ∈ t.ranges, holds g x := by
-  have inside := ((handed_exact target holes x).mp hx).1
-  obtain ⟨g, hg, hin⟩ := hp.2.2.2.2.2 target hm
+    (targets : List Range) (hm : ∀ a ∈ targets, a ∈ r.ranges) (holes : List Range) (x : Nat)
+    (hx : among (handed targets holes) x) : ∃ g ∈ t.ranges, holds g x := by
+  obtain ⟨target, ht, inside⟩ := ((handed_exact targets holes x).mp hx).1
+  obtain ⟨g, hg, hin⟩ := hp.2.2.2.2.2 target (hm target ht)
   exact ⟨g, hg, Nat.le_trans hin.1 inside.1, Nat.le_trans inside.2 hin.2⟩
 
 end Weapon

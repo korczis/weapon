@@ -157,6 +157,9 @@ fn dies(pid: &str) {
 }
 
 /// A program with a child, both of which would go on for a minute.
+/// What nmap writes last, when it has done everything.
+const DONE: &str = r#"echo '<finished exit="success"/>'"#;
+
 const LONG: &str = "sleep 60 & echo $! > $D/child; echo $$ > $D/pid; echo on; wait";
 
 #[test]
@@ -257,7 +260,7 @@ fn children_do_not_outlive_a_program_that_ended() {
 fn the_program_gets_a_clean_environment() {
     let desk = Desk::new(
         "clean",
-        "/usr/bin/env > $D/env; /bin/ls -A \"$HOME\" > $D/home",
+        &format!("/usr/bin/env > $D/env; /bin/ls -A \"$HOME\" > $D/home; {DONE}"),
     );
     let mut command = desk.command(30);
     command
@@ -377,7 +380,7 @@ fn a_guard_that_is_killed_or_told_to_stop_leaves_nothing() {
 fn a_process_that_escaped_does_not_hold_up_the_end() {
     // It leaves the group and keeps the output open. Nothing here can kill it; it ends itself.
     let away = "/usr/bin/perl -e 'use POSIX; setsid; print qq(away\\n); $|=1; sleep 20' &";
-    let desk = Desk::new("escaped", &format!("{away}\nsleep 1; exit 0"));
+    let desk = Desk::new("escaped", &format!("{away}\nsleep 1; {DONE}"));
     let started = Instant::now();
     let (_, code) = desk.told(30);
     assert_eq!(code, Some(0));
@@ -568,7 +571,7 @@ fn a_terminal_that_stops_writers_in_the_background_gets_the_refusal() {
 fn a_relative_folder_for_temporary_files_is_understood() {
     let desk = Desk::new(
         "reltmp",
-        "echo \"$HOME\" > $D/home; echo \"$TMPDIR\" > $D/told",
+        &format!("echo \"$HOME\" > $D/home; echo \"$TMPDIR\" > $D/told; {DONE}"),
     );
     let mut command = desk.command(30);
     assert!(command
@@ -655,7 +658,7 @@ fn ps(what: &str, pid: &str) -> String {
 fn a_job_goes_on_without_the_one_that_asked_and_is_read_again() {
     let script = r#"echo '<address addr="192.0.2.1"/><port protocol="tcp" portid="80"><state state="open"/></port>'
         echo $$ > $D/pid; while [ ! -e $D/go ]; do sleep 0.05; done; echo last"#;
-    let desk = Desk::new("job", script);
+    let desk = Desk::new("job", &format!("{script}; {DONE}"));
     let job = desk.job(30).unwrap();
     let pid = desk.number("pid");
     assert_eq!(job.state(), Ok(State::Running));
@@ -969,7 +972,7 @@ fn many_jobs_of_many_engagements_end_as_they_should() {
     std::thread::scope(|s| {
         for n in 0..4 {
             s.spawn(move || {
-                let desk = Desk::new(&format!("jobs{n}"), "sleep 60 & echo on");
+                let desk = Desk::new(&format!("jobs{n}"), &format!("sleep 60 & echo on; {DONE}"));
                 let engagement = desk.0.join("engagement.toml");
                 for _ in 0..20 {
                     let job = desk.job(30).unwrap();
@@ -983,6 +986,27 @@ fn many_jobs_of_many_engagements_end_as_they_should() {
     });
 }
 
+/// An exit code of 0 with half of the output: what is missing would read as nothing found.
+#[test]
+fn a_scan_that_does_not_say_that_it_is_done_has_failed() {
+    let half =
+        r#"echo '<host><address addr="192.0.2.1"/><port protocol="tcp" portid="80"><state st'"#;
+    let desk = Desk::new("half", half);
+    let job = desk.job(30).unwrap();
+    assert_eq!(over(&job), State::Failed);
+    let end = job.end().unwrap().unwrap().to_string();
+    assert!(end.contains("did not say that it was done"), "{end}");
+    let out = desk.command(30).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(said.contains("did not say that it was done"), "{said}");
+    // One that failed gives its own reason.
+    let desk = Desk::new("halfcode", &format!("{half}; exit 4"));
+    let job = desk.job(30).unwrap();
+    assert_eq!(over(&job), State::Failed);
+    assert_eq!(job.end().unwrap().unwrap()["code"], 4);
+}
+
 #[test]
 fn a_job_with_more_events_than_it_may_keep_has_failed() {
     let desk = Desk::new("joblarge", r"head -c 80000000 /dev/zero | tr '\0' a");
@@ -994,7 +1018,8 @@ fn a_job_with_more_events_than_it_may_keep_has_failed() {
 
 /// One open port on each of two hosts, as nmap writes them.
 const FOUND: &str = r#"echo '<address addr="192.0.2.1"/><port protocol="tcp" portid="80"><state state="open"/><service name="http"/></port>'
-    echo '<address addr="192.0.2.2"/><port protocol="tcp" portid="80"><state state="open"/></port>'"#;
+    echo '<address addr="192.0.2.2"/><port protocol="tcp" portid="80"><state state="open"/></port>'
+    echo '<finished exit="success"/>'"#;
 
 impl Desk {
     /// Make nmap a scanner of the configuration, with the table that weapon ships.
@@ -1353,6 +1378,9 @@ fn a_job_that_failed_or_was_lost_says_why() {
         .write_all(b"{\"event\":\"new\"}\n{\"event\":\"li")
         .unwrap();
     drop(kept);
+    // A process that another test starts at this moment has the lock until it is a program.
+    let job = desk.store().job(&id).unwrap();
+    until("the lock", || job.state() == Ok(State::Lost));
     let page = call(&mut server, "jobs_events", ask).unwrap();
     assert_eq!(page["events"][0]["type"], "unknown");
     let told = page["events"][1]["data"].to_string();

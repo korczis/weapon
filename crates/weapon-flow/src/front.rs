@@ -77,7 +77,11 @@ pub fn follow(
     let went = watch(guard, audit, caller, turn, Terminal, || false)?;
     // The end that was printed can say otherwise, and a script reads the code.
     Ok(match went.cut {
-        Some(_) => went.code.max(1),
+        Some(why) => {
+            // Whoever is left to read it learns why the code is not that of the program.
+            let _ = writeln!(io::stderr(), "{why}");
+            went.code.max(1)
+        }
         None => went.code,
     })
 }
@@ -242,6 +246,7 @@ fn word(line: &str) -> Word {
         Some(("group", id)) => Word::Group(id.parse().ok().and_then(Pid::from_raw)),
         Some((_, end)) => Word::End(serde_json::from_str(end).unwrap_or(Value::Null)),
         None if line == "whole" => Word::Whole,
+        None if line == "short" => Word::Cut("the program did not say that it was done".into()),
         None if line == "cut" => Word::Cut("not all of the output was read".into()),
         None => Word::Killed,
     }
@@ -301,6 +306,8 @@ mod tests {
         let guard = went(&good.replace("whole", "cut"), 3).await;
         assert_eq!(guard.cut.as_deref(), Some("not all of the output was read"));
         // It told the end and was killed before it had told the rest.
+        let short = went(&good.replace("whole", "short"), 3).await;
+        assert!(short.cut.unwrap().contains("did not say"));
         let killed = went(&good.replace("; echo whole >&0", ""), 3).await;
         let why = killed.cut.unwrap();
         assert!(why.contains("the guard was killed"), "{why}");
