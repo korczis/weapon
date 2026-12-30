@@ -159,10 +159,7 @@ mod tests {
             assert_eq!(html.matches("aria-current").count(), 1);
             let shell = html.split("data-page-data>").next().unwrap();
             assert!(!shell.contains(['{', '}']), "{shell}");
-            assert!(
-                !shell.contains("\"\"") && !shell.contains("></a>"),
-                "{shell}"
-            );
+            assert!(!shell.contains("\"\"") && !shell.contains("></a>"));
             assert_eq!(data["lang"], lang);
         }
     }

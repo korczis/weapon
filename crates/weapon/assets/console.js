@@ -804,7 +804,7 @@
       : [note(words.not_permitted, 'closed')])));
     const [scanner] = link.hello.scanners;
     return [make('p', { className: 'text-sm' }, words.operations_about), ...all.map((one) => entry(one.name, one.effect, words.asks[one.name] || one.about, () => {
-      const { properties = {}, examples: [example] } = one.input;
+      const { properties = {}, examples: [example] = [] } = one.input;
       const value = scanner && properties.remote && !properties.tool ? { ...example, remote: scanner.name } : example;
       return [form({
         schema: one.input, value, op: one.name, emits: one.effect === 'emit' && 'plan' in properties, send: (input) => operate(one.name, input),

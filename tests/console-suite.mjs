@@ -334,7 +334,7 @@ async function compares(r, l, { scan, server }) {
   // The same again: the drawing's files are here already. Then what cannot be told, in words.
   const real = await (await page.request.post(`${server.url}compare`, { headers: { authorization: `Bearer ${LOCAL}` }, data: { remote: 'masscan', before: before.view.id, after: after.view.id } })).json();
   const told = (change) => page.route('**/compare', (route) => route.fulfill({ json: { ...real, ...change } }), { times: 1 });
-  await told({ groups: [{ ...real.groups[0], hosts: Array.from({ length: 90 }, (_, i) => `192.0.2.${i}`) }], caveats: ['one', 'two'] });
+  await told({ groups: [{ ...real.groups[0], hosts: Array.from({ length: 90 }, (_, i) => `192.0.2.${i}`) }], caveats: ['one', 'two'], closed: [{ odd: 1 }] });
   await act('compare').click();
   await it('crowded').waitFor();
   assert.equal(await it('caveats').locator('li').count(), 2);
@@ -437,6 +437,104 @@ async function silence(r, l, { scan, server }) {
   await said('jobs', 'error', w.unreachable);
 }
 
+/** What the configuration does not name, what no word stands for, and answers that never come. */
+async function strange(r, l, { scan, server }) {
+  const { page, it, act, said } = r;
+  let ws;
+  let asked;
+  const odd = { type: 'object', required: ['x'], properties: { x: { type: 'string' }, y: { type: 'integer', description: 'A number' } } };
+  const extra = [{ name: 'mystery', about: 'Nobody described it', effect: 'odd', input: odd }, { name: 'bare', about: 'It asks for nothing', effect: 'read', input: { type: 'object' } }];
+  await page.routeWebSocket(/\/live$/, (route) => {
+    ws = route;
+    const to = route.connectToServer();
+    route.onMessage((text) => { asked = JSON.parse(text); to.send(text); });
+    to.onMessage((text) => {
+      const frame = JSON.parse(text);
+      if (frame.type === 'hello') {
+        frame.operations.push(...extra);
+        frame.scanners[0].places.progress.percent = null;
+      }
+      route.send(JSON.stringify(frame));
+    });
+  });
+  const answers = (name, json, status = 200) => page.route(`**/${name}`, (route) => route.fulfill({ status, json }), { times: 1 });
+  const job = scan.add({}, [progress(50), log()]);
+  await answers('engagement', { state: 'unheard' });
+  await answers('jobs', { more: true, jobs: [{ id: 'j', state: 'dreaming', open: false, created: null, ranges: null }] });
+  const w = await r.go(server);
+  await said('engagement', 'unheard', 'unheard');
+  await said('jobs', 'done', w.jobs_more.split('{')[0]);
+  assert.match(await it('before').locator('option').nth(1).textContent(), /dreaming/);
+
+  // A form without words or an example, and one that asks for nothing at all.
+  await it('tab', 'operations').click();
+  await it('entry', 'mystery').locator('summary').click();
+  await it('entry', 'mystery').locator('[data-field=x]').fill('1');
+  await answers('mystery', '"said"');
+  await it('entry', 'mystery').locator('[data-act=send]').click();
+  await it('entry', 'mystery').locator('pre', { hasText: 'said' }).waitFor();
+  await it('entry', 'bare').locator('summary').click();
+  await answers('bare', { a: 1 });
+  await it('entry', 'bare').locator('[data-act=send]').click();
+  await it('entry', 'bare').locator('pre').waitFor();
+  await it('tab', 'scan').click();
+
+  // Two lines of the log with fields nobody named; the last one stands.
+  await act('refresh').click();
+  await act('follow').click();
+  await page.locator('[data-kind=log]').waitFor();
+  const last = log();
+  last.data = { note: { deep: 1 } };
+  scan.tell(job, [last]);
+  await page.locator('[data-kind=log] [data-fact=note]', { hasText: '"deep":1' }).waitFor();
+  assert.equal(await page.locator('[data-kind=log]').count(), 1);
+  assert.equal(await page.locator('progress').evaluate((bar) => bar.value), 0);
+  // A stop that fails can be asked again.
+  await answers('stop', { error: 'not now' }, 400);
+  await act('stop').click();
+  await act('stop-yes').click();
+  await said('stop', 'error', 'not now');
+  await act('stop').waitFor();
+  // An error that does not know its cursor goes on from the last one; a refusal ends it.
+  ws.send(JSON.stringify({ type: 'error', id: asked.id, message: 'lost its thread' }));
+  await said('follow', 'error', 'lost its thread');
+  await said('follow', 'following');
+  ws.send(JSON.stringify({ type: 'refused', id: asked.id, message: 'no room' }));
+  await said('follow', 'error', 'no room');
+  scan.end(job, 'pondering', 'why not');
+
+  // Records that cannot be read, or that nobody waits for any more.
+  const forgotten = () => {
+    const one = scan.add({}, [open('192.0.2.1', 1), open('192.0.2.1', 2), open('192.0.2.1', 3)]);
+    scan.forget(one, 3);
+    scan.end(one);
+    one.listed = { state: 'running' }; // the list is older than the end
+    return one;
+  };
+  const one = forgotten();
+  await answers('records', { error: 'the disk is gone' }, 400);
+  await act('refresh').click();
+  await it('job', one.view.id).locator('[data-act=follow]').click();
+  await said('follow', 'error', 'the disk is gone');
+  let release;
+  const held = new Promise((done) => { release = done; });
+  const waiting = new Promise((done) => {
+    page.route('**/records', async (route) => { done(); await held; await route.continue(); }, { times: 1 });
+  });
+  await it('job', one.view.id).locator('[data-act=follow]').click();
+  await waiting;
+  await it('job', job.view.id).locator('[data-act=show]').click();
+  await ended(r, 'pondering');
+  release();
+  await found(r, 0);
+  // More records than the page keeps: it says so.
+  await answers('records', { records: Array.from({ length: 100_001 }, (_, i) => ({ ip: '192.0.2.1', port: i })), total: 100_001, next: null });
+  await it('job', job.view.id).locator('[data-act=show]').click();
+  await found(r, 100_000);
+  const kept = w.dropped.split(/\{\w+\}/)[2];
+  assert.ok((await it('watch').locator('[data-count]').textContent()).includes(kept));
+}
+
 /** On a phone: nothing scrolls sideways, and a finger hits every control. */
 async function phone(r, l, { scan, server }) {
   const { page, it } = r;
@@ -463,7 +561,7 @@ async function phone(r, l, { scan, server }) {
 }
 
 /** The parts share no server, so they can run side by side. */
-export const consoles = [scans, others, compares, operations, silence, phone, closed].map((part) => {
+export const consoles = [scans, others, compares, operations, silence, strange, phone, closed].map((part) => {
   const run = async (browser, l, env) => {
     if (!env.console) return;
     const place = part === closed ? null : await whole();

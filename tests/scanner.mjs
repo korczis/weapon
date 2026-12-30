@@ -87,7 +87,7 @@ export async function scanner() {
       view.cancelling = true;
       return copyOf(view);
     },
-    [events.jobs.tool]: () => put(put(copy('jobs'), events.jobs.jobs, jobs.map((job) => job.view)), events.jobs.next, null),
+    [events.jobs.tool]: () => put(put(copy('jobs'), events.jobs.jobs, jobs.map((job) => ({ ...job.view, ...job.listed }))), events.jobs.next, null),
     [records.job_tool]: (input) => find(input[records.job]).view,
     [records.tool]: (input) => {
       const all = found(find(input[records.job]));
