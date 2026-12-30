@@ -307,7 +307,10 @@ impl Desk<'_> {
         }
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
-        let mut library = Library::open(entry.ok_or_else(|| format!("no library `{name}`"))?)?;
+        let mut library = Library::open(entry.ok_or_else(|| {
+            let names = crate::remote::known(self.cfg.libraries.iter().map(|l| &l.name));
+            format!("no library `{name}`; {names} in `[[library]]`")
+        })?)?;
         let mut answers = Vec::new();
         for question in &asked.questions {
             let detail = json!({ "library": name, "question": question });
