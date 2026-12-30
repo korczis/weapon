@@ -6,6 +6,8 @@
 //   ```
 //
 // `gates` are ids of .ai/repo/ci/gates.yaml. A test is a file, or a file and a name that stands in it.
+// Every rule counts. One that does not bind, because it is not active or not blocking, has to stand in
+// rules-baseline.json with the reason, so a demotion is seen; a class or status nobody knows is refused.
 // Refused: a rule without the block, a gate or a test that is gone, a test that none of the rule's gates
 // runs, a gate that no rule names and rules-baseline.json does not excuse, a stale table in the README
 // of the rules. Which files a gate runs is followed from its command through the scripts it names.
@@ -24,13 +26,15 @@ const README = `${RULES}/README.md`;
 const BASELINE = 'scripts/gates/rules-baseline.json';
 const MARKS = ['<!-- held-by -->', '<!-- /held-by -->'];
 const FIELD = /^[a-z_]+: *(.*)$/;
+/** What the front matter of a rule may say of itself. */
+const KNOWN = { status: ['active', 'deprecated'], class: ['blocking', 'advisory'] };
 
 /** A rule: its front matter, and the block that says what holds it. */
 export function rule(file, text) {
   const head = Object.fromEntries((text.split('---\n')[1] ?? '').split('\n').filter((l) => FIELD.test(l)).map((l) => [l.split(':')[0], FIELD.exec(l)[1]]));
   const after = text.split('\n# Verification\n')[1] ?? '';
   const blocks = [...after.matchAll(/```json\n([\s\S]*?)```/g)].map(([, json]) => JSON.parse(json));
-  return { file, id: head.id, title: head.title, binds: head.status === 'active' && head.class === 'blocking', held: blocks.length === 1 ? blocks[0] : null };
+  return { file, id: head.id ?? file, title: head.title, status: head.status, class: head.class, binds: head.status === 'active' && head.class === 'blocking', held: blocks.length === 1 ? blocks[0] : null };
 }
 
 /** Which tracked files each gate runs: those its command names, and those they name in turn. */
@@ -72,6 +76,11 @@ export function judge({ rules, model, tracked, text }) {
   const findings = [];
   const say = (check, finding) => findings.push({ check, finding });
   const binding = rules.filter((r) => r.binds);
+  for (const r of rules.filter((r) => !r.binds)) {
+    const odd = Object.keys(KNOWN).filter((key) => !KNOWN[key].includes(r[key]));
+    for (const key of odd) say(r.id, `has the ${key} ${r[key]}, which is none of ${KNOWN[key].join(', ')}`);
+    if (!odd.length) say(r.id, `binds nobody: its status is ${r.status} and its class ${r.class}`);
+  }
   for (const { id, held } of binding) {
     if (!held?.gates?.length || !held.tests?.length) {
       say(id, 'does not say which gates and tests hold it');
@@ -97,7 +106,7 @@ export function main(options, root = resolve(import.meta.dirname, '../..')) {
   const list = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n');
   const tracked = new Set(list);
   const text = (file) => readFileSync(join(root, file), 'utf8');
-  const files = list.filter((f) => new RegExp(`^${RULES}/[^/]+\\.v\\d+\\.md$`).test(f)).sort();
+  const files = list.filter((f) => f.startsWith(`${RULES}/`) && f.endsWith('.md') && f !== README).sort();
   const rules = files.map((f) => rule(f.slice(RULES.length + 1), text(f)));
   const { findings, table } = judge({ rules, model: gates(text('.ai/repo/ci/gates.yaml')), tracked, text });
   const [before, rest] = text(README).split(MARKS[0]);

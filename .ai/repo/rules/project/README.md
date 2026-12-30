@@ -35,7 +35,8 @@ A blocking rule ends its section *Verification* with one JSON block: `gates`, id
 [`gates.yaml`](../../ci/gates.yaml), and `tests`, each a file or `file::name`. The tables are derived from
 the blocks, and `node scripts/gates/rules.mjs --write` renews them. The gate refuses a name that is gone,
 a test that none of the rule's gates runs and a gate that no rule names. The gates without a rule stand
-with their reason in `scripts/gates/rules-baseline.json`, which only shrinks. Whether a test would fail
+with their reason in `scripts/gates/rules-baseline.json`, which only shrinks. So does a rule that no longer
+binds, because it is not active or not blocking; a class or status that nobody knows is refused. Whether a test would fail
 when its rule is broken is read by the reviewer.
 
 <!-- held-by -->
@@ -46,7 +47,7 @@ when its rule is broken is read by the reviewer.
 | [A stand-in answers as the real program does, and a test compares them](a-stand-in-answers-to-the-real-one.v1.md) | neighbours, coverage | `rules.rs::every_ignored_test_runs_against_the_real_program`, `neighbours.rs::the_recorded_runs_are_what_happens`, `scanner-record.mjs`, `console-record.mjs` |
 | [A program of the arsenal runs only through the gate, inside the one engagement](arsenal-is-engagement-gated.v1.md) | coverage | `catalog.rs::an_active_program_is_handed_every_limit`, `gate.rs::every_refusal_says_why_and_is_logged`, `surroundings.rs::little_passes`, `arsenal.rs::whatever_ends_weapon_ends_the_program` |
 | [Discovery runs nothing of the tree it reads](discovery-runs-nothing.v1.md) | coverage, experiments | `plugin.rs::only_a_folder_outside_the_examined_tree_is_trusted`, `discovery.rs::a_plugin_loads_only_from_the_operators_folder`, `run.mjs`, `run.mjs` |
-| [The documents follow the code](documents-follow-the-code.v1.md) | documents, coverage, existence | `docs.rs::the_documents_follow_the_code`, `examples.rs::every_example_says_what_it_is_for`, `examples.rs::the_page_about_rhai_names_every_function` |
+| [The documents follow the code](documents-follow-the-code.v1.md) | documents, coverage, existence | `docs.rs::the_documents_follow_the_code`, `settings.rs::the_example_and_the_documents_name_every_setting`, `examples.rs::every_example_says_what_it_is_for`, `examples.rs::the_page_about_rhai_names_every_function` |
 | [Every tile of the site leads to a topic with sources, references and, where one applies, a lab](every-tile-has-a-topic.v1.md) | site, site-browser, coverage | `topics.rs::a_tile_without_a_topic_and_a_topic_without_a_tile_are_refused`, `topics.rs::every_file_the_site_names_is_in_the_repository`, `labs.rs`, `site-suite.mjs` |
 | [What weapon states about a neighbour stands in one file and is asked of the real one](neighbours-are-stated-once.v1.md) | neighbours, documents, coverage | `algoglyph.rs::the_limits_of_the_grouping_are_the_ones_algoglyph_keeps`, `docs.rs::the_documents_follow_the_code` |
 | [Nothing of a real network or person stands in this repository](nothing-private-is-published.v1.md) | coverage, lockfiles | `rules.rs::nothing_private_is_published`, `lockfile-public.sh` |

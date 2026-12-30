@@ -601,7 +601,12 @@ test('rules: a rule names what holds it, and a gate its rule', async () => {
     [RULE({ ...good, tests: ['crates/a.rs::hold'] }), /names hold, which crates\/a\.rs does not hold/],
     [RULE({ ...good, tests: ['tests/alone.mjs'] }), /names tests\/alone\.mjs, which none of its gates runs/],
     [RULE({ ...good, gates: ['all'] }), /names crates\/a\.rs::asks, which none of its gates runs[\s\S]*real: no project rule names this gate/],
-    [RULE(good, 'class: advisory'), /all: no project rule names this gate/],
+    [RULE(good, 'class: advisory'), /project\.x: binds nobody: its status is active and its class advisory[\s\S]*all: no project rule names this gate/],
+    [RULE(good, 'class: blocknig'), /project\.x: has the class blocknig, which is none of blocking, advisory/],
+    [RULE(good, ''), /project\.x: has the class undefined/],
+    [RULE(good).replace('status: active', 'status: deprecated'), /project\.x: binds nobody: its status is deprecated and its class blocking/],
+    [RULE(good).replace('status: active', 'status: on'), /project\.x: has the status on, which is none of/],
+    [good.gates.join(' '), /x\.v1\.md: has the status undefined/],
   ];
   for (const [text, why] of cases) {
     write(root, { [file]: text });
@@ -609,6 +614,10 @@ test('rules: a rule names what holds it, and a gate its rule', async () => {
     assert.equal(told.code, 1, `${why}`);
     assert.match(told.said, why);
   }
+  // A file under another name is a rule too.
+  write(root, { [file]: RULE(good), '.ai/repo/rules/project/other.md': RULE(good, 'class: advisory').replace('project.x', 'project.other') });
+  assert.match((await judged()).said, /project\.other: binds nobody/);
+  rmSync(join(root, '.ai/repo/rules/project/other.md'));
   write(root, { [file]: RULE(good).replace('title: X', 'title: Y') });
   assert.match((await judged([])).said, /README\.md is stale: node scripts\/gates\/rules\.mjs --write/);
 });

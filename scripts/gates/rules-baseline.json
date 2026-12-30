@@ -1,5 +1,5 @@
 {
-  "description": "Gates that no project rule names, with the reason. A new one is refused.",
+  "description": "Gates that no project rule names, and project rules that do not bind, with the reason. A new one is refused.",
   "entries": [
     {
       "check": "format",

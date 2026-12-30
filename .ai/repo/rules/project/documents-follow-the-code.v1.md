@@ -24,6 +24,9 @@ cover. Each had been true once.
   it, in the same change. Search for the old wording before the commit: `git grep`.
 - A list that the program can print stands between `<!-- derived:NAME -->` and `<!-- /derived -->`.
   `just docs` writes it; a hand never does.
+- A setting stands in `weapon.example.toml` with its default, switched on or in a comment. A value there
+  that is only an example has `Default: …` in the comment above it. `just docs` renews the table of
+  `docs/settings.md`.
 - A sentence about safety says what enforces it and where it ends (`docs/register.md`, rules 3 and 4).
 - An example under `examples/` starts nothing the reader did not name, says what came of it, and is run by a
   test the way a reader runs it. One that asks a neighbour is also run against the real one.
@@ -42,9 +45,15 @@ runs it with the tests, so a clone without the hooks is judged too. Decision rec
 `crates/weapon/tests/examples.rs` fails when a script under `examples/` is run by no test, when one says
 something else than its table, and when the page about Rhai leaves out a function in either language.
 
+`crates/weapon/tests/settings.rs` asks serde for every key of the configuration, at every depth. It fails
+when `weapon.example.toml` leaves one out, or shows another default without saying so; when the table of
+`docs/settings.md` is stale; and when a document or a text of the site names, in code marks, a setting
+below a table of the configuration that does not exist.
+
 Commands are read in code marks and in blocks marked `sh`, `bash`, `zsh`, `shell`, `console` or not
-marked at all; a drawing is marked `text`. A setting named in a sentence is not checked, only one in a
-TOML example. The hook reads the working tree, not the staged one; CI reads the commit. No check can
+marked at all; a drawing is marked `text`. A setting named without its table, such as
+`max_depth`, is not checked in a sentence, nor is the default a sentence gives it, nor a default in the example
+of a neighbour, a library or the grouping. The hook reads the working tree, not the staged one; CI reads the commit. No check can
 tell whether a sentence is true. The author reads the documents a change touches, and the reviewer asks
 for it.
 
@@ -61,6 +70,7 @@ cargo test -p weapon --test examples
   "gates": ["documents", "coverage", "existence"],
   "tests": [
     "crates/weapon/tests/docs.rs::the_documents_follow_the_code",
+    "crates/weapon/tests/settings.rs::the_example_and_the_documents_name_every_setting",
     "crates/weapon/tests/examples.rs::every_example_says_what_it_is_for",
     "crates/weapon/tests/examples.rs::the_page_about_rhai_names_every_function"
   ]
