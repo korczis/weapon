@@ -100,13 +100,18 @@ pub fn read(
         let value = told.pointer(place).filter(|v| !v.is_null()).cloned();
         value.ok_or_else(|| format!("{remote} does not tell `{place}` of {job}"))
     };
+    let odd = |place: &str| format!("{remote} tells a `{place}` of {job} that makes no sense");
     let plan = |place: &str| part(&format!("{}{place}", scan.job_plan));
     let mut seen = Seen {
         ranges: plan(&scan.answer.ranges)?,
         ports: plan(&scan.answer.ports)?,
         fingerprint: plan(&scan.answer.fingerprint)?,
-        transmits: plan(&scan.answer.transmits)? == true,
-        created: part(&at.created)?.as_u64().unwrap_or(0),
+        transmits: plan(&scan.answer.transmits)?
+            .as_bool()
+            .ok_or_else(|| odd(&scan.answer.transmits))?,
+        created: part(&at.created)?
+            .as_u64()
+            .ok_or_else(|| odd(&at.created))?,
         done: part(&at.state)? == at.done.as_str(),
         ..Seen::default()
     };
@@ -460,6 +465,19 @@ mod tests {
             (&asked[1]["offset"], &asked[2]["offset"]),
             (&json!(0), &json!(2))
         );
+    }
+
+    /// Read as 0 or false, they would only add a caveat to a difference that means nothing.
+    #[test]
+    fn a_job_that_tells_no_time_or_not_whether_it_sent_is_an_error() {
+        let mut late = job("succeeded");
+        late["created"] = "yesterday".into();
+        let mut vague = job("succeeded");
+        vague["plan"]["transmits"] = "perhaps".into();
+        for (job, place) in [(late, "/created"), (vague, "/transmits")] {
+            let why = all(vec![job]).0.unwrap_err();
+            assert!(why.contains(place) && why.contains("no sense"), "{why}");
+        }
     }
 
     #[test]
