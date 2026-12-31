@@ -1,0 +1,146 @@
+lab = "library"
+preset = '''
+{"ok": {"known": 3}}
+'''
+sources = ["crates/weapon-core/src/library.rs", "crates/weapon-core/src/operations.rs", "docs/federation.md", "weapon.example.toml"]
+title = { en = "Libraries: foreign code that can only answer", cs = "Knihovny: cizí kód, který umí jen odpovědět" }
+about = { en = "How weapon runs a WebAssembly module of another project inside itself, what the module cannot reach, and what a right hash does not say.", cs = "Jak weapon spouští uvnitř sebe modul WebAssembly z jiného projektu, kam modul nedosáhne a co správný hash neříká." }
+[abstract]
+en = '''
+Some questions need the algorithm of another project: which device sent this, which of these hosts belong together. weapon can load that algorithm as a WebAssembly module and ask it in JSON. The module may import nothing, so it has no way to a file, the network or a clock. It is pinned by its hash and limited in instructions and memory. The page describes the four checks before the first question, the two ways to ask, and the limit of it all: a contained library can still be wrong.
+'''
+cs = '''
+Některé otázky potřebují algoritmus z jiného projektu: které zařízení tohle vyslalo, které z těchto strojů patří k sobě. weapon umí takový algoritmus načíst jako modul WebAssembly a ptát se ho v JSON. Modul nesmí nic importovat, takže nemá cestu k souboru, k síti ani k hodinám. Je připnutý svým hashem a omezený v počtu instrukcí i v paměti. Stránka popisuje čtyři kontroly před první otázkou, dva způsoby, jak se ptát, a mez toho všeho: i uzavřená knihovna se může mýlit.
+'''
+[[sections]]
+id = "why"
+title = { en = "Why inside, and why not native", cs = "Proč uvnitř a proč ne nativně" }
+[sections.text]
+en = '''
+weapon has three ways to use the work of others, and they differ in what the foreign code may do.
+
+- A [joined server](topic:mcp-federation) runs in its own process, with its own rights. weapon decides which of its tools to call, not what the server does.
+- A [native plugin](topic:native-plugins) is machine code in weapon's own process. Loading it runs it, with everything your user may do.
+- A library is WebAssembly. It runs in weapon's process too, but in a memory of its own, and it calls only the functions it is given [@haas]. weapon gives it none.
+
+A library therefore suits a pure question: data in, answer out. Whatever has to listen, wait or remember between two calls belongs to a server.
+'''
+cs = '''
+weapon má tři způsoby, jak využít práci jiných, a liší se tím, co cizí kód smí.
+
+- [Připojený server](topic:mcp-federation) běží ve vlastním procesu a s vlastními právy. weapon rozhoduje, které jeho nástroje zavolá, ne co server dělá.
+- [Nativní plugin](topic:native-plugins) je strojový kód přímo v procesu weapon. Načíst ho znamená spustit ho, se vším, co smí váš uživatel.
+- Knihovna je WebAssembly. Také běží v procesu weapon, ale ve vlastní paměti, a volá jen funkce, které dostane [@haas]. Od weapon nedostane žádnou.
+
+Knihovna se proto hodí na čistou otázku: dovnitř data, ven odpověď. Co musí naslouchat, čekat nebo si mezi dvěma voláními něco pamatovat, patří na server.
+'''
+[[sections]]
+id = "checks"
+title = { en = "Before the first question", cs = "Před první otázkou" }
+[sections.text]
+en = '''
+A library is an entry of the configuration:
+
+```toml
+[[library]]
+name = "survey"
+path = "survey.wasm"
+sha256 = "..."            # shasum -a 256 survey.wasm
+entry = "wg_call"
+alloc = "wg_alloc"
+free = "wg_free"
+```
+
+weapon checks it in this order, and [the first fault ends the loading](src:crates/weapon-core/src/library.rs):
+
+1. The entry names [one way of asking, whole](test:weapon-core/library::tests::a_library_names_exactly_one_calling_convention): either `entry`, `alloc` and `free`, or `input`, `run` and `output`.
+2. The file has the hash in `sha256`. [Another file under the same name](test:weapon-core/library::tests::it_is_read_from_the_file_the_configuration_names) is refused, and the error gives the hash that was found.
+3. The module [imports nothing](test:weapon-core/library::tests::what_is_not_pinned_or_wants_more_is_not_loaded). The error names the first thing it asks for, such as `env.socket`.
+4. It fits its limits and exports its memory and the functions that the entry names.
+
+The lab above goes through the same order. Tick a function of the other set, or write an import, and see which fault comes first.
+'''
+cs = '''
+Knihovna je záznam v konfiguraci:
+
+```toml
+[[library]]
+name = "survey"
+path = "survey.wasm"
+sha256 = "..."            # shasum -a 256 survey.wasm
+entry = "wg_call"
+alloc = "wg_alloc"
+free = "wg_free"
+```
+
+weapon ji kontroluje v tomto pořadí a [první chyba načítání ukončí](src:crates/weapon-core/src/library.rs):
+
+1. Záznam uvádí [jeden způsob dotazování, a celý](test:weapon-core/library::tests::a_library_names_exactly_one_calling_convention): buď `entry`, `alloc` a `free`, nebo `input`, `run` a `output`.
+2. Soubor má hash uvedený v `sha256`. [Jiný soubor téhož jména](test:weapon-core/library::tests::it_is_read_from_the_file_the_configuration_names) se odmítne a chyba uvede hash, který se našel.
+3. Modul [nic neimportuje](test:weapon-core/library::tests::what_is_not_pinned_or_wants_more_is_not_loaded). Chyba pojmenuje první věc, o kterou žádá, třeba `env.socket`.
+4. Vejde se do svých mezí a vyváží svou paměť i funkce, které záznam jmenuje.
+
+Laboratoř výše prochází stejným pořadím. Zaškrtněte funkci z druhé sady nebo napište import a podívejte se, která chyba přijde první.
+'''
+[[sections]]
+id = "asking"
+title = { en = "One question", cs = "Jedna otázka" }
+[sections.text]
+en = '''
+```sh
+weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
+```
+
+The question is JSON and so is the answer. The same call stands behind `POST /library`, the tool `weapon_library` and `operate("library", …)` in a script. Several questions in one call are asked in turn and share the memory of the library. The next call starts with a new one.
+
+weapon writes the question into the module's memory, calls it, and reads the answer from the place the module gives. The two ways of asking differ in who owns that memory, and [each has its own envelope](test:weapon-core/library::tests::each_convention_reads_its_own_answer_envelope): one answers `ok` or `error`, the other `ok` with `result`, or a code with a reason. What reaches you is the content or the error, not the envelope.
+
+An answer that says neither is not taken for a success in the second way. In the first it is handed over as it stands, because waveglass also answers without an envelope.
+'''
+cs = '''
+```sh
+weapon library survey '{"op":"ask","question":"emissions","args":{},"here":0}'
+```
+
+Otázka je JSON a odpověď také. Totéž volání stojí za `POST /library`, za nástrojem `weapon_library` i za `operate("library", …)` ve skriptu. Více otázek v jednom volání se položí po sobě a sdílejí paměť knihovny. Další volání začíná s novou.
+
+weapon zapíše otázku do paměti modulu, zavolá ho a odpověď přečte z místa, které modul uvede. Oba způsoby dotazování se liší tím, komu ta paměť patří, a [každý má vlastní obálku](test:weapon-core/library::tests::each_convention_reads_its_own_answer_envelope): jeden odpovídá `ok` nebo `error`, druhý `ok` s polem `result`, nebo kódem s důvodem. K vám se dostane obsah nebo chyba, ne obálka.
+
+Odpověď, která neříká ani jedno, se u druhého způsobu za úspěch nepovažuje. U prvního se předá tak, jak je, protože waveglass odpovídá i bez obálky.
+'''
+[[sections]]
+id = "bounds"
+title = { en = "A question that never ends", cs = "Otázka, která nikdy neskončí" }
+[sections.text]
+en = '''
+A module without imports can still loop for ever or ask for all the memory there is. Two settings bound it: `library.fuel` is the number of instructions one question may cost, and `library.memory_mib` the memory the module may hold. The [table of settings](src:docs/settings.md) has their defaults. The size of its table of functions and the length of an answer are bounded as well, and not by a setting.
+
+A question that goes past a bound ends with an error. The module stopped in the middle of its work, so [it is not asked again](test:weapon-core/library::tests::one_that_fails_inside_is_not_asked_again): what stands in its memory is unknown. The next call opens it anew.
+'''
+cs = '''
+Modul bez importů se pořád může zacyklit nebo si říct o veškerou paměť. Omezují ho dvě nastavení: `library.fuel` je počet instrukcí, které smí stát jedna otázka, a `library.memory_mib` paměť, kterou smí modul držet. Výchozí hodnoty uvádí [tabulka nastavení](src:docs/settings.md). Omezená je i velikost jeho tabulky funkcí a délka odpovědi, to ale nastavením nezměníte.
+
+Otázka, která mez překročí, skončí chybou. Modul se zastavil uprostřed práce, a proto [se ho weapon znovu neptá](test:weapon-core/library::tests::one_that_fails_inside_is_not_asked_again): neví se, co v jeho paměti zůstalo. Další volání ho otevře nově.
+'''
+[[sections]]
+id = "limits"
+title = { en = "What this does not promise", cs = "Co to nezaručuje" }
+[sections.text]
+en = '''
+**A hash is not a judgement.** It says that the file is the one you pinned. Whether you should have pinned it, you decide before.
+
+**A contained library can be wrong.** Inside its own memory a WebAssembly module can suffer the same overflows as native code, and lacks some of the native defences [@lehmann]. An error there cannot reach weapon's memory by itself, but it can falsify the answer. When [`compare`](topic:scoped-recon) has a library group hosts, weapon checks the groups against the data before it shows them.
+
+**The wall is a program too.** The module is held by the interpreter that weapon uses. A flaw in the interpreter would be a hole in the wall. Nobody has proven it free of flaws for weapon.
+
+**A question carries data.** A library cannot send your question anywhere. Its answer goes to whoever called weapon, and the question itself stands in [the audit log](topic:audit-log).
+'''
+cs = '''
+**Hash není posudek.** Říká, že soubor je ten, který jste připnuli. Jestli jste ho připnout měli, rozhodujete předtím.
+
+**Uzavřená knihovna se může mýlit.** Uvnitř vlastní paměti může modul WebAssembly trpět stejným přetečením jako nativní kód a některé nativní obrany mu chybí [@lehmann]. Taková chyba se sama do paměti weapon nedostane, ale může zfalšovat odpověď. Když [`compare`](topic:scoped-recon) nechá knihovnu seskupit stroje, weapon skupiny před zobrazením ověří proti datům.
+
+**I zeď je program.** Modul drží interpret, který weapon používá. Chyba v interpretu by byla dírou ve zdi. Že v něm žádná není, pro weapon nikdo nedokázal.
+
+**Otázka nese data.** Knihovna nemůže vaši otázku nikam poslat. Odpověď dostane ten, kdo weapon zavolal, a otázka sama stojí v [auditním logu](topic:audit-log).
+'''
