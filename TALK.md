@@ -1,5 +1,7 @@
 # Weaponizing the Dev Workspace
 
+*[Česky](TALK.cs.md)*
+
 **A case study of `weapon`: how a "developer convenience" tool becomes a
 post-exploitation / living-off-the-land platform — and how to defend against it.**
 

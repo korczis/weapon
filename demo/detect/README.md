@@ -1,5 +1,7 @@
 # Detections for the weapon pattern
 
+*[Česky](README.cs.md)*
+
 Signature-independent detections for agent-driven, living-off-the-land use of a
 developer workspace (see `../../PAPER.md` §7). These do not look for a malicious
 binary — there isn't one. They look at **who invoked** trusted dev tooling and at

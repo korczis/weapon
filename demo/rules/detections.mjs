@@ -49,8 +49,8 @@ export function header(file, text) {
   return { name, file, reads, techniques, blind, rule: runs ? called : null };
 }
 
-/** Every detection of a folder. All that is there is one, but for its README. */
+/** Every detection of a folder. All that is there is one, but for its README in both languages. */
 export function detections(folder = DETECT) {
-  return readdirSync(folder).filter((file) => file !== 'README.md').sort()
+  return readdirSync(folder).filter((file) => !/^README(\.cs)?\.md$/.test(file)).sort()
     .map((file) => header(file, readFileSync(join(folder, file), 'utf8')));
 }

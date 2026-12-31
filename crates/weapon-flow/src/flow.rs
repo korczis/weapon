@@ -474,6 +474,19 @@ impl Left {
     }
 }
 
+/// What was asked of a flow and the jobs it began, unless nothing of it can run. Another start may have
+/// deleted it since it was listed, and that is done only to one of which nothing runs.
+fn unsettled(flow: &Job) -> Result<Option<(Request, Vec<Left>)>, String> {
+    if flow.is_settled() || flow.end()?.is_some_and(|end| end["left"] == 0) {
+        return Ok(None);
+    }
+    let read = || Ok((flow.request()?, unfinished(flow)?));
+    read().map_or_else(
+        |e| flow.is_there().then_some(Err(e)).transpose(),
+        |read| Ok(Some(read)),
+    )
+}
+
 /// Refuse a new flow while a job of an earlier one may still send: it would use a part of the rate that
 /// nobody counts. A scanner that cannot be asked counts as one that sends, until the time that its
 /// job was given is long over.
@@ -493,17 +506,16 @@ fn left_open(cfg: &Config, caller: &str, store: &Store, turn: &Turn) -> Result<(
     }
     let mut hub = hub(cfg, caller);
     for flow in flows {
-        if flow.is_settled() || flow.end()?.is_some_and(|end| end["left"] == 0) {
+        let Some((request, unfinished)) = unsettled(&flow)? else {
             continue;
-        }
-        let request = flow.request()?;
+        };
         let limit = limit(&request);
         let rest = (limit - Utc::now()).num_seconds();
         let mut sure = true;
         let name = request.asked["flow"].as_str().unwrap_or_default();
         let id = format!("{}, whose jobs are in {}", flow.id, flow.place().display());
         let how = format!("`weapon stop {name} {}`", flow.id);
-        for left in unfinished(&flow)? {
+        for left in unfinished {
             let open = match left.open(cfg, &mut hub, limit) {
                 // Its time is long over. It is asked for again the next time, but not for ever.
                 Err(_) if rest <= 0 => {
@@ -1402,6 +1414,23 @@ fn written(range: &Ipv4Range) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flow_that_is_deleted_meanwhile_refuses_nothing() {
+        let root = std::env::temp_dir().join(format!("weapon-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+        let request = json!({ "created": Utc::now(), "caller": "test", "asked": { "flow": "x" }, "plan": null });
+        let request = serde_json::from_value(request).unwrap();
+        let flow = store.create(&request).unwrap().job;
+        assert!(unsettled(&flow).unwrap().is_some(), "it left no end");
+        let asked = root.join(&flow.id).join("asked.json");
+        std::fs::remove_file(asked).unwrap();
+        assert!(unsettled(&flow).is_err(), "it is there and cannot be read");
+        flow.forget().unwrap();
+        assert!(unsettled(&flow).unwrap().is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn a_flow_without_an_engagement_starts_nothing() {

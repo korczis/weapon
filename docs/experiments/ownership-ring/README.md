@@ -1,5 +1,7 @@
 # Ownership ring: a constructed company, calculated again
 
+*[Česky](README.cs.md)*
+
 Calculates the example of the paper
 [operation-paper-trail](../../../site/i18n/use-cases/operation-paper-trail.toml) in exact fractions:
 direct shares, chains that pass each firm once, effective shares solved as equations, the votes that

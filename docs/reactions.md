@@ -1,5 +1,7 @@
 # Federated tools and reactions
 
+*[Česky](reactions.cs.md)*
+
 weapon calls the tools of neighbouring MCP servers and runs Rhai handlers on their events.
 The commands below need your configuration: `export WEAPON_CONFIG="$PWD/weapon.toml"`.
 

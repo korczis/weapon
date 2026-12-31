@@ -1,5 +1,7 @@
 # Estate inventory: a constructed estate, calculated again
 
+*[Česky](README.cs.md)*
+
 Calculates the example of the paper
 [operation-last-ledger](../../../site/i18n/use-cases/operation-last-ledger.toml): what the heirs see
 after each step, the coverage of assets and debts, and what creditors can demand from one heir with

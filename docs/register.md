@@ -1,5 +1,7 @@
 # Editorial register
 
+*[Česky](register.cs.md)*
+
 The voice every weapon surface is written in: the site, `PAPER.md`, the READMEs, the
 use-cases and the applications. It binds every text, but no program checks it: a reviewer does. A line that breaks it is a defect. It exists because the reader is not a hobbyist. They are an
 operator, a responder, a defender or an assurance reviewer, often arriving from a bad day — a

@@ -1,5 +1,7 @@
 # Every setting
 
+*[Česky](settings.cs.md)*
+
 Each key that `weapon.toml` may hold, and what weapon takes without it. The table is derived from the
 program's own types: `just docs` renews it, and a test refuses a stale one. What each key is for stands
 in the comments of [`weapon.example.toml`](../weapon.example.toml); how a neighbour is added,
@@ -122,6 +124,7 @@ change, so to fill a very long list entry by entry takes long.
 | `groups.library` | has to be there |
 | `groups.most_edges` | has to be there |
 | `groups.most_vertices` | has to be there |
+| `keep_jobs_days` | none |
 | `library` | none |
 | `library.alloc` | none |
 | `library.begin` | none |

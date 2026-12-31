@@ -3,12 +3,13 @@ schema: adr/v1
 id: adr-0009
 kind: adr
 title: "A flow is a scanner made of scanners, and a finding only narrows what a person started"
-status: proposed
+status: accepted
 date: 2026-12-30
 tags:
   - flows
   - federation
   - safety
+  - owner-decision
 provenance:
   origin: authored
 ---
@@ -39,6 +40,27 @@ They agreed, where they dealt with it, on a table and no script, on one address 
 crosses a step, on records and not events as the truth, and on writing a batch down before it starts. They
 disagreed on whether the steps may overlap at first. They may, since that is what was asked for, and the
 rate is divided for it.
+
+## What the owner answered
+
+On 2026-12-30, between 19:22 and 19:30 UTC, through the question dialog (session
+`d8d597a7-4f21-4830-ab7e-17154ee00b59`). The first question said "3 hlasy z 3" (3 votes of 3), which was
+wrong. It was accepted, then asked again with the right numbers, and the second answer is the one that counts:
+
+> Oprava k předchozí otázce: u quora k flows jsem uvedl „3 hlasy z 3“, to nebyla pravda. Správně: vzniklo 5
+> nezávislých posudků a o výsledku hlasovali 2 jejich autoři, oba pro, s úpravami, které jsou zapracované.
+> Codex (jiný model) odmítl navrhnout automatické spouštění skenu a posoudil jen oprávnění: nález žádné
+> nedává. To návrh dodržuje. Samotný návrh jsem popsal správně. Platí vaše přijetí ADR 0009 i s tímhle?
+
+"Platí, přijmout (Recommended)".
+
+The same dialog asked about the jobs that stay on the disk:
+
+> Každý sken nmapu a každý flow zůstává na disku jako složka s adresami a nálezy a nic ho nemaže. Má weapon
+> staré skončené úlohy mazat sám?
+
+"Jen podle nastavení (Recommended)": without a setting nothing is deleted. Who wants it names a number of
+days; weapon then deletes older jobs that have ended and writes that into the audit log.
 
 ## Decision
 

@@ -1,5 +1,7 @@
 # weapon — end-to-end demo
 
+*[Česky](README.cs.md)*
+
 A reproducible, **author-owned, synthetic** demonstration of the `weapon` pattern
 for a security audience: find what can be run on a developer's machine, compose
 them with Rhai pipelines like an agent would, watch the audit trail, and see what

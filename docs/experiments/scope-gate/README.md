@@ -1,5 +1,7 @@
 # Scope gate: exhaustive comparison and planted faults
 
+*[Česky](README.cs.md)*
+
 Evidence for the paper [Proving to a third party that a scan stayed in scope](../../../site/i18n/use-cases/prove-scope-containment.toml).
 
 **What it measures.** `exhaustive.rs` compares the gate in `egress.rs` and `engagement.rs` with a
