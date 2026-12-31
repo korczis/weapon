@@ -163,15 +163,18 @@ pub(crate) fn watch(
         .flat_map(|t| t.files.clone())
         .collect::<Vec<_>>();
     let asked = to.clone();
+    // Whoever is gone before the run begins ends it at once.
+    let mut over = stop();
     let look = move || {
         for n in 1u32.. {
+            if over && asked.send(Word::Stop("asked to stop".into())).is_ok() {
+                break;
+            }
             std::thread::sleep(LOOK);
             if n % LOOKS == 1 {
                 touch(&files);
             }
-            if stop() && asked.send(Word::Stop("asked to stop".into())).is_ok() {
-                break;
-            }
+            over = stop();
         }
     };
     apart(look).map_err(failed)?;
