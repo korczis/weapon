@@ -463,6 +463,138 @@ fn bad_examples(file: &str, text: &str) -> Vec<String> {
 }
 
 /// The lists the program itself can print.
+/// The table of the programs with its words in Czech. A word without a translation is an error.
+fn arsenal_in_czech() -> String {
+    let words = [
+        (
+            "| Tool | Mode | What it tells | Command |",
+            "| Program | Druh | Co řekne | Příkaz |",
+        ),
+        ("| passive |", "| pasivní |"),
+        ("| active |", "| aktivní |"),
+        (
+            "Who registered a domain or an address, from the registry",
+            "Kdo si zaregistroval doménu nebo adresu, podle registru",
+        ),
+        (
+            "The addresses of a name, from the configured name server",
+            "Adresy jména od nastaveného jmenného serveru",
+        ),
+        (
+            "Subdomains that public sources know",
+            "Subdomény, které znají veřejné zdroje",
+        ),
+        (
+            "Addresses of pages that web archives know",
+            "Adresy stránek, které znají webové archivy",
+        ),
+        (
+            "Registered domains that look like a name",
+            "Registrované domény, které vypadají podobně jako dané jméno",
+        ),
+        (
+            "Open TCP ports, by connecting to them",
+            "Otevřené porty TCP tak, že se na ně připojí",
+        ),
+    ];
+    let table = in_czech(weapon_arsenal::catalog::table(), &words);
+    for tool in &weapon_arsenal::catalog::TOOLS {
+        assert!(!table.contains(tool.about), "not in Czech: {}", tool.about);
+    }
+    table.trim_end().into()
+}
+
+/// A list with its words in Czech.
+fn in_czech(mut list: String, words: &[(&str, &str)]) -> String {
+    for (english, czech) in words {
+        assert!(
+            list.contains(english),
+            "the program does not say: {english}"
+        );
+        list = list.replace(english, czech);
+    }
+    list
+}
+
+fn surfaces_in_czech() -> String {
+    let words = [
+        ("| Surface | How | Entry points |", "| Rozhraní | Jak | Vstupní body |"),
+        ("| CLI |", "| Příkazová řádka |"),
+        ("| HTTP + Swagger |", "| HTTP a Swagger |"),
+        (
+            "; the page is `/swagger`, and `weapon openapi` prints the document |",
+            "; stránka je `/swagger` a dokument vypíše `weapon openapi` |",
+        ),
+        ("| Browser |", "| Prohlížeč |"),
+        (
+            "Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live",
+            "Operace jako formuláře, plánování a sledování skenů, porovnání dvou skenů; stránka nad operacemi a /live",
+        ),
+        (
+            "The Rhai editor, a page that talks to /live",
+            "Editor Rhai, stránka, která mluví s /live",
+        ),
+        (
+            "| `/console` in a browser that has it |",
+            "| `/console` v prohlížeči, který ho má |",
+        ),
+    ];
+    in_czech(derived("surfaces"), &words)
+}
+
+/// The words are those of the console on the site, which a gate of its own holds to the English.
+fn operations_in_czech() -> String {
+    let site = std::fs::read_to_string(root().join("site/i18n/site.toml")).expect("the site");
+    let site: toml::Value = toml::from_str(&site).expect("TOML");
+    let asks = &site["labs"]["console"]["asks"];
+    let word = |o: &weapon_core::operations::Operation| (o.about, asks[o.name]["cs"].as_str());
+    let words = OPERATIONS.iter().map(word);
+    let mut words: Vec<_> = words.map(|(en, cs)| (en, cs.expect("a text"))).collect();
+    words.push((
+        "| Operation | Command line | HTTP | MCP | Rhai | Modes |",
+        "| Operace | Příkazová řádka | HTTP | MCP | Rhai | Režimy |",
+    ));
+    in_czech(derived("operations"), &words)
+}
+
+fn functions_in_czech() -> String {
+    let words = [
+        ("| Function | Does |", "| Funkce | Co dělá |"),
+        (
+            "The ids of all capabilities; introspect mode only",
+            "Id všech schopností; jen v režimu introspect",
+        ),
+        (
+            "The number of capabilities; introspect mode only",
+            "Počet schopností; jen v režimu introspect",
+        ),
+        (
+            "Run a capability; answers its result as JSON text. With `expect`, the sha256 that manifest told of it, another definition is not run",
+            "Spustí schopnost; výsledek vrátí jako text JSON. S `expect`, tedy s otiskem sha256, který o ní řekl manifest, se jiná definice nespustí",
+        ),
+        (
+            "Run a shell command; exec mode only",
+            "Spustí příkaz v shellu; jen v režimu exec",
+        ),
+        ("Run an operation of weapon: ", "Provede operaci weaponu: "),
+        (
+            "Write a line to the audit log",
+            "Zapíše řádek do auditního logu",
+        ),
+        ("Show a value in the output", "Ukáže hodnotu ve výstupu"),
+    ];
+    let list = in_czech(derived("functions"), &words);
+    for function in &FUNCTIONS {
+        let about = function.about;
+        assert!(!list.contains(about), "not in Czech: {about}");
+        // A text that is translated up to its first sentence is not translated.
+        let whole =
+            |(en, _): &(&str, &str)| *en == about || en.ends_with(": ") && about.starts_with(en);
+        assert!(words.iter().any(whole), "not whole in Czech: {about}");
+    }
+    list
+}
+
 fn derived(name: &str) -> String {
     let marked = |names: Vec<String>| {
         let each: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
@@ -532,6 +664,10 @@ fn derived(name: &str) -> String {
             let rows: Vec<String> = FUNCTIONS.iter().map(row).collect();
             format!("{head}{}", rows.join("\n"))
         }
+        "surfaces-cs" => surfaces_in_czech(),
+        "operations-cs" => operations_in_czech(),
+        "functions-cs" => functions_in_czech(),
+        "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
         other => panic!("nothing derives `{other}`"),
     }
@@ -572,9 +708,12 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("site/i18n/topics/mcp-federation.toml", limits.clone()),
         ("docs/adr/0006-findings-are-computed-in-weapon.md", limits),
         ("README.md", marks(&["surfaces", "functions"])),
+        ("README.cs.md", marks(&["surfaces-cs", "functions-cs"])),
         ("docs/federation.md", marks(&["operations"])),
+        ("docs/federation.cs.md", marks(&["operations-cs"])),
         ("docs/federation.md", table),
         ("docs/arsenal.md", marks(&["arsenal"])),
+        ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {

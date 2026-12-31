@@ -21,10 +21,10 @@ title = { en = "Discovery that only reads: static analysis", cs = "Zjišťován�
 about = { en = "How weapon turns justfiles, Cargo manifests and scripts into a list of capabilities without running them, and what a reading of the text alone must miss.", cs = "Jak weapon udělá z justfile, manifestů Cargo a skriptů seznam schopností, aniž je spustí, a co pouhému čtení textu nutně unikne." }
 [abstract]
 en = '''
-Discovery answers one question: what can be run here? weapon answers it by reading files, not by asking the tools that own them. That keeps the act of looking free of side effects, and it costs precision: a pattern over text is an approximation of the tool's own parser. This page describes the approximation, shows where it errs, and names the one source of capabilities that is not only read.
+Discovery answers one question: what can be run here? weapon answers it by reading files, not by asking the tools that own them. That keeps the act of looking free of side effects, and it costs precision: a pattern over text is an approximation of the tool's own parser. This page describes the approximation, shows where it errs, and says how a native plugin is known without being opened.
 '''
 cs = '''
-Zjišťování odpovídá na jedinou otázku: co se tu dá spustit? weapon na ni odpovídá čtením souborů, neptá se nástrojů, kterým patří. Samotné dívání tak nemá vedlejší účinky, platí se za to ale přesností: vzor nad textem je jen přiblížením parseru, který má nástroj sám. Tato stránka přiblížení popisuje, ukazuje, kde se mýlí, a jmenuje jediný zdroj schopností, který se nejen čte.
+Zjišťování odpovídá na jedinou otázku: co se tu dá spustit? weapon na ni odpovídá čtením souborů, neptá se nástrojů, kterým patří. Samotné dívání tak nemá vedlejší účinky, platí se za to ale přesností: vzor nad textem je jen přiblížením parseru, který má nástroj sám. Tato stránka přiblížení popisuje, ukazuje, kde se mýlí, a říká, jak weapon pozná nativní plugin, aniž ho otevře.
 '''
 [[sections]]
 id = "walk"
@@ -54,7 +54,7 @@ title = { en = "A recipe is a pattern", cs = "Recept je vzor" }
 formula = '^@?name(\s+[*+]?\$?parameter(\s*=\s*default)?)*\s*:(?:$|[^=])'
 [sections.text]
 en = '''
-A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file, bodies and comments included, is ignored.
+A line is a recipe header when it matches the expression above, shown here with words in place of the character classes. Before the comparison every string, command and parenthesis is folded into one word, so a default may hold colons and equals signs. A string or a header that continues over several lines is read as one. The name must not be one of the reserved words `set`, `export`, `alias`, `import` and `mod`. Everything else in the file plays no part in finding a recipe; the bodies are read for its danger and its hash.
 
 An assignment stays out because its colon is followed by an equals sign. The header also says [how many arguments the recipe takes](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). weapon [refuses a word too many](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), because `just` would [run it as a second recipe](use-case:audit-mcp-agent-reach).
 
@@ -63,7 +63,7 @@ Where the text leaves that number uncertain, weapon [passes fewer arguments](tes
 Until the end of 2026 the expression accepted no default value at all, and this repository's own `discover`, `serve` and `mcp` were missing from the [list of capabilities](topic:capability-contract) that the site is built from. A [measurement on a constructed host](use-case:inventory-host-reachability) showed how much was lost.
 '''
 cs = '''
-Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru včetně těl receptů a komentářů se ignoruje.
+Řádek je hlavičkou receptu, když odpovídá výrazu výše, v němž jsou místo tříd znaků slova. Před porovnáním se každý řetězec, příkaz a závorka složí do jednoho slova, takže výchozí hodnota může obsahovat dvojtečky i rovnítka. Řetězec nebo hlavička přes několik řádků se čte jako jeden celek. Název nesmí být jedním z vyhrazených slov `set`, `export`, `alias`, `import` a `mod`. Vše ostatní v souboru na nalezení receptu nemá vliv; těla se čtou kvůli jeho nebezpečnosti a otisku.
 
 Přiřazení se vyloučí samo, protože po jeho dvojtečce následuje rovnítko. Hlavička také říká, [kolik argumentů recept bere](test:weapon-core/discovery::tests::a_header_says_how_many_arguments_its_recipe_takes). Slovo navíc [weapon odmítne](test:weapon/mcp::tests::an_argument_never_runs_a_second_recipe), protože `just` by ho [spustil jako druhý recept](use-case:audit-mcp-agent-reach).
 

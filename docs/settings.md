@@ -146,6 +146,7 @@ change, so to fill a very long list entry by entry takes long.
 | `library.sha256` | has to be there |
 | `live_origins` | none |
 | `local_token` | none |
+| `lookups` | `4` |
 | `max_depth` | `4` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |

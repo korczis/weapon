@@ -110,7 +110,7 @@ try {
     console.log(`${same ? 'same  ' : 'DIFFER'} ${label.padEnd(30)} ${observed}${reason}`);
   };
 
-  report('tools advertised over MCP', `${rpc('tools/list', {}).result.tools.length}`, '24');
+  report('tools advertised over MCP', `${rpc('tools/list', {}).result.tools.length}`, '25');
   for (const [label, tool, args, read, outcome, lines] of probes) {
     const answer = probe(tool, args);
     const reason = answer.failed ? `  (${answer.text.split('\n')[0].slice(0, 90)})` : '';

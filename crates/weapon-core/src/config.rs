@@ -12,6 +12,7 @@ use serde_json::{json, Map, Value};
 
 use crate::capability::Danger;
 use crate::library::LibraryEntry;
+use crate::lookup::Lookups;
 use crate::program::Programs;
 use crate::remote::Effect;
 use crate::risk::Dangers;
@@ -523,6 +524,12 @@ pub struct Config {
     /// The servers inside weapon that a `[[federation]]` entry may name. It is not a setting.
     #[serde(skip)]
     pub locals: Locals,
+    /// Who runs the passive programs of the arsenal for a caller. It is not a setting.
+    #[serde(skip)]
+    pub asks: Lookups,
+    /// How many passive programs of the arsenal may run at once for the callers of `lookup`, in each
+    /// process of weapon. 0: none.
+    pub lookups: usize,
     /// The servers that weapon started by a `command`, one process for all callers. It is not a setting.
     #[serde(skip)]
     pub programs: Programs,
@@ -579,6 +586,8 @@ impl Default for Config {
             root: home_dir().join("dev"),
             base: PathBuf::new(),
             locals: Locals::default(),
+            asks: Lookups::default(),
+            lookups: 4,
             programs: Programs::default(),
             engagement: PathBuf::new(),
             libraries: Vec::new(),
@@ -759,14 +768,21 @@ impl Config {
                 let named = |e: &dyn std::fmt::Display| anyhow::anyhow!("{}: {e}", p.display());
                 let text = std::fs::read_to_string(p).map_err(|e| named(&e))?;
                 let mut cfg: Config = toml::from_str(&text).map_err(|e| {
+                    // Not the line itself, as `e` would quote it: a token can stand there.
+                    let before = e.span().map_or("", |at| &text[..at.start]);
+                    let at = before.matches('\n').count() + 1;
+                    // The head of a table is told: it names what lacks a field.
+                    let line = text.lines().nth(at - 1).unwrap_or_default().trim();
+                    let head = line.starts_with('[') && !line.contains(['"', '\'']);
+                    let head = if head {
+                        format!(" {line}")
+                    } else {
+                        String::new()
+                    };
                     // A table copied from an older version lacks what weapon has learned to ask.
                     let lacks = e.message().starts_with("missing field");
-                    let hint = "add it as weapon.example.toml has it";
-                    named(&if lacks {
-                        format!("{e}{hint}")
-                    } else {
-                        e.to_string()
-                    })
+                    let hint = ["", "; add it as weapon.example.toml has it"][usize::from(lacks)];
+                    named(&format!("line {at}{head}: {}{hint}", e.message()))
                 })?;
                 // The file itself, not a link to it: the paths in it were written for its folder.
                 let whole = p.canonicalize()?;
@@ -1285,7 +1301,7 @@ mod tests {
         std::fs::write(&file, older).unwrap();
         let why = Config::load(Some(&file)).unwrap_err().to_string();
         assert!(why.contains("[federation.scan.records]"), "{why}");
-        let wanted = "missing field `presence`\nadd it as weapon.example.toml has it";
+        let wanted = "missing field `presence`; add it as weapon.example.toml has it";
         assert!(why.ends_with(wanted), "{why}");
         std::fs::remove_file(file).unwrap();
     }
@@ -1304,6 +1320,16 @@ mod tests {
         assert!(cfg.modes.exec);
         assert_eq!(cfg.root, home_dir().join("work"));
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_names_the_line_and_does_not_quote_it() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let p = std::env::temp_dir().join(format!("weapon-bad-{}.toml", std::process::id()));
+        std::fs::write(&p, "bind = '127.0.0.1:1'\nexec_token = 'secret\n").unwrap();
+        let why = Config::load(Some(&p)).unwrap_err().to_string();
+        assert!(why.contains("line 2: ") && !why.contains("secret"), "{why}");
+        std::fs::remove_file(&p).unwrap();
     }
 
     #[test]

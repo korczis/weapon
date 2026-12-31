@@ -170,8 +170,8 @@ All five are fixed since; the table shows the tree at the time of the audit.
 Say the limits aloud: the mark is help for the operator and no boundary; a recipe is `High` for the signs in its text and in the files it runs, or for what weapon does
 not understand there; a program that it starts from the workspace is named as code that nobody read and stays
 `Medium`; a text without a sign is no proof that it does no harm; a successful read of weapon's own lists leaves no
-line; a process of the same user can read the local token; the fixes are tested; only the
-refusal of foreign pages is also proven on a model.
+line; a process of the same user can read the local token; the fixes are tested; the
+refusal of foreign pages, the settling of danger and the rule of the chain are also proven on models.
 
 Lesson for the audience: a security model expressed as *defaults and prose*
 decays; it has to be *enforced and tested*, or the next contributor re-opens the

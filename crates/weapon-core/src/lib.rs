@@ -24,6 +24,7 @@ pub mod jobs;
 pub mod just_words;
 pub mod justfile;
 pub mod library;
+pub mod lookup;
 pub mod manifest;
 pub mod observation;
 pub mod operations;

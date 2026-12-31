@@ -3,6 +3,7 @@
 mod common;
 
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -20,9 +21,17 @@ fn workspace(name: &str, look: bool) -> PathBuf {
     dir
 }
 
+/// weapon, which finds the programs of `bin` in the workspace first.
+fn program(dir: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
+    let path = std::env::var("PATH").unwrap();
+    command.env("PATH", format!("{}/bin:{path}", dir.display()));
+    command
+}
+
 fn weapon(dir: &Path, args: &[&str], stdin: &str) -> Output {
     let config = dir.join("weapon.toml");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_weapon"))
+    let mut child = program(dir)
         .arg("--config")
         .arg(config)
         .arg("--root")
@@ -165,7 +174,7 @@ fn with_introspection_off_only_the_modes_are_told() {
 
 /// One operation asked by the command, over HTTP, over MCP and in a script.
 fn everywhere(name: &str, dir: &Path, input: &Value, words: &[&str]) -> [Value; 4] {
-    let mut serve = Command::new(env!("CARGO_BIN_EXE_weapon"));
+    let mut serve = program(dir);
     serve.arg("--config").arg(dir.join("weapon.toml"));
     let server = common::serving({
         serve.arg("--root").arg(dir).arg("serve");
@@ -209,5 +218,24 @@ fn a_pair_of_sightings_is_judged_alike_on_every_surface() {
     assert!(!refused.status.success());
     let why = String::from_utf8(refused.stderr).unwrap();
     assert!(why.contains("simulated"), "{why}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_passive_program_is_asked_alike_on_every_surface() {
+    let dir = workspace("lookup", true);
+    let config = dir.join("weapon.toml");
+    let modes = std::fs::read_to_string(&config).unwrap();
+    let door = format!("bind = '{}'\nlocal_token = 'local'", common::ANY);
+    std::fs::write(&config, format!("{door}\n{modes}orchestrate = true\n")).unwrap();
+    let whois = dir.join("bin/whois");
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    std::fs::write(&whois, "#!/bin/sh\necho \"for $1\"\n").unwrap();
+    std::fs::set_permissions(&whois, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let input = json!({ "tool": "whois", "target": "Example.com" });
+    for told in everywhere("lookup", &dir, &input, &["whois", "Example.com"]) {
+        assert_eq!(told["lines"][0]["text"], "for example.com", "{told}");
+        assert_eq!((&told["code"], &told["cut"]), (&json!(0), &Value::Null));
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -40,7 +40,7 @@ engagement. The mark says which entries deserve a look before they run, and why.
 
 ## Decision
 
-1. **A definition is a hash.** A script or a saved Rhai script is its file, so `shasum -a 256` tells the same
+1. **A definition is a hash.** A saved Rhai script, or a script that runs no other file of the workspace, is its file, so `shasum -a 256` tells the same
    hash. A recipe is four parts: its text with its attributes, its parameters, its dependencies with their
    own texts, and the settings of its file with the place and hash of every file taken in by `import`, in
    their order; one that may be missing and is counts as missing. A Cargo binary is its `Cargo.toml`, its
@@ -65,7 +65,8 @@ engagement. The mark says which entries deserve a look before they run, and why.
    from the files of now, so a server that listed them long ago does not judge an old text. `expect` in the
    input of `invoke` refuses another definition, on every surface.
 5. **High means one of two things**: weapon saw a listed sign, or it could not follow a text in a language that it
-   reads, which are the shell, `just` and Rhai. Medium means: no listed sign in a text that weapon could
+   reads, which are the shell and `just`. A saved Rhai script is always medium, because it gets no shell and each
+   call that it makes is judged on its own. Medium means: no listed sign in a text that weapon could
    follow; that is no proof that it does no harm. One table, `SIGNS` in
    `crates/weapon-core/src/signs.rs`, says what else counts: deleting outside a build or temporary folder,
    writing outside the workspace, changing something on another machine, taking another user's rights, running
@@ -110,8 +111,9 @@ engagement. The mark says which entries deserve a look before they run, and why.
 ## What it costs
 
 - A recipe that ran yesterday, such as your own `just deploy`, is refused until it is opened. The refusal
-  names the line and both ways: a rule in the configuration with the hash to put there, or
-  `WEAPON_ELEVATED=1` for one start. The second opens everything that is high, so the first is the better one.
+  names the line and the ways that are open to it: `WEAPON_ELEVATED=1` for one start and, for what was read
+  whole and is no plugin, a rule in the configuration with the hash to put there. Elevated mode opens everything
+  that is high, so the rule is the better one where there is a choice.
   After each change of the recipe the rule needs the new hash.
 - A recipe that starts what only `cargo`, `make` or `npm` finds has no hash for that code. Its definition says so
   in `unread`, `expect` refuses it, and `drifted` is `null`.

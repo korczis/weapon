@@ -175,25 +175,41 @@ impl<T> Running<T> {
             .for_each(|first| group::stop(*first, hard));
     }
 
+    /// Start a program that a stop of the server finds. Unless it `leads` a group already, by a session that
+    /// it makes, it gets one.
+    fn spawn(&self, command: &mut Command, leads: bool) -> io::Result<Child> {
+        // Held over the start: whoever stops weapon finds the program in the list or prevents it.
+        let mut all = self.all();
+        if all.leaves {
+            return Err(io::Error::other(LEAVES));
+        }
+        if all.serves && !leads {
+            group::own(command);
+        }
+        let child = command.spawn()?;
+        if all.serves {
+            all.groups.insert(child.id());
+        }
+        Ok(child)
+    }
+
+    /// The same for weapon itself, in a session of its own, which writes its own lines in the log. The server waits for it as for a line
+    /// that is being written.
+    pub(crate) fn own(&self, command: &mut Command) -> io::Result<(Child, Writing<T>)> {
+        let writing = self.enter()?;
+        Ok((self.spawn(command, true)?, writing))
+    }
+
+    /// Before a program is reaped: from now on its number may be that of another.
+    pub(crate) fn forget(&self, first: u32) {
+        self.all().groups.remove(&first);
+    }
+
     /// Start a program, read what it says and wait for its end. Blocking.
     pub(crate) fn output(&self, command: &mut Command) -> io::Result<Output> {
         command.stdin(Stdio::null());
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = {
-            // Held over the start: whoever stops weapon finds the program in the list or prevents it.
-            let mut all = self.all();
-            if all.leaves {
-                return Err(io::Error::other(LEAVES));
-            }
-            if all.serves {
-                group::own(command);
-            }
-            let child = command.spawn()?;
-            if all.serves {
-                all.groups.insert(child.id());
-            }
-            child
-        };
+        let mut child = self.spawn(command, false)?;
         let (out, err) = (child.stdout.take(), child.stderr.take());
         let (stdout, stderr) = std::thread::scope(|both| {
             let err = both.spawn(|| read(err));

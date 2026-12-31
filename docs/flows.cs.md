@@ -41,7 +41,7 @@ podíl na `rate`.
   není ten, se kterým flow začal, nic dalšího se nespustí a co běží, se zastaví.
 - **Rychlost se dělí.** Každý krok dostane stejný díl a má vždy jednu úlohu. V jedné zakázce běží
   jeden flow. Sken, který někdo spustí vedle něj, se do jeho rychlosti nepočítá. Krok, který používá
-  program z [arzenálu](arsenal.md), počká, až skončí jiný běh takového programu.
+  program z [arzenálu](arsenal.cs.md), počká, až skončí jiný běh takového programu.
 - **`seconds` je čas celého flow.** Každý krok po prvním si vezme nejvýš 256 strojů najednou, a ne víc, než kolik
   jeho rychlost stihne ve zbylém čase. Flow, jehož pozdější krok by se v tom čase nestihl podívat ani na jeden stroj,
   se odmítne už v plánu. Když času zbývá málo i na jeden další stroj, co běží, doběhne do konce
@@ -115,7 +115,7 @@ neopakuje.
 - Skener, jehož spuštění nepřijímá štítek nebo jehož seznam ho neukazuje, krokem být nemůže: úloha, na jejíž
   spuštění nepřišla odpověď, by se nedala najít.
 - masscan hledá otevřené porty, ne stroje. Stroj, který nemá otevřený žádný z požadovaných portů, se nenajde.
-- Dva programy z [arzenálu](arsenal.md) nemohou být kroky jednoho flow, protože vždy běží jen jeden z nich.
+- Dva programy z [arzenálu](arsenal.cs.md) nemohou být kroky jednoho flow, protože vždy běží jen jeden z nich.
 - Flow nemá zkoušku `offline`, protože ji nemá nmap. `--plan` nic nespouští.
 
 Proč je to postavené takto: [ADR 0009](adr/0009-a-flow-is-a-scanner.md).

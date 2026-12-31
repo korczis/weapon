@@ -26,6 +26,7 @@ use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
+use weapon_core::lookup::Lookups;
 use weapon_core::operations::Desk;
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::registry::Call;
@@ -34,6 +35,7 @@ use weapon_core::request::Invoke;
 use weapon_core::rhai_engine;
 use weapon_core::transport::Transport;
 use weapon_core::{Config, Registry};
+use weapon_flow::lookup;
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
 use weapon_flow::turn::Turn;
@@ -189,6 +191,14 @@ enum Command {
         /// The id of the later job.
         after: String,
     },
+    /// Ask a passive program of the arsenal and print its whole answer as one JSON object. `arsenal run`
+    /// tells the same while it happens, without the bounds on time and size.
+    Lookup {
+        /// whois, dig, subfinder, gau or dnstwist.
+        tool: String,
+        /// A domain, or for whois also an address.
+        target: String,
+    },
     /// Whether a radio sighting and a network one may be of one device. The score never passes 25 of 100,
     /// and nothing is sent.
     Correlate {
@@ -300,7 +310,7 @@ fn arsenal(
     guard.arg("--guarded").args(std::env::args_os().skip(1));
     // Judged here too, so that a refusal is told before a turn is taken or a job is made. The guard
     // does not take this word for it.
-    if let Some(keeping) = kept {
+    if let Some(keeping) = kept.filter(|k| !k.waits) {
         let cleared = judge().map_err(anyhow::Error::msg)?;
         let request = Request {
             created: chrono::Utc::now(),
@@ -323,7 +333,11 @@ fn arsenal(
         judge().map_err(anyhow::Error::msg)?;
     }
     let turn = turn(Turn::first)?;
-    let exit = weapon_flow::follow(guard, &audit, caller, turn).map_err(anyhow::Error::msg)?;
+    let exit = match kept {
+        Some(_) => weapon_flow::follow_while_asked(guard, &audit, caller, turn, lookup::AT_LAST),
+        None => weapon_flow::follow(guard, &audit, caller, turn),
+    };
+    let exit = exit.map_err(anyhow::Error::msg)?;
     std::process::exit(exit)
 }
 
@@ -470,6 +484,10 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
         vars: std::env::vars_os().collect(),
         counted: Arc::default(),
     };
+    let run = again.clone();
+    cfg.asks = Lookups::new(Arc::new(move |question| {
+        lookup::look_up(&run, question, lookup::LONGEST)
+    }));
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
         let open = move |_: &RemoteMcp, caller: &str, audit: &Audit| {
@@ -772,6 +790,9 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         } => {
             let input = json!({ "remote": remote, "before": before, "after": after });
             operate(&cfg, "compare", input)?;
+        }
+        Command::Lookup { tool, target } => {
+            operate(&cfg, "lookup", json!({ "tool": tool, "target": target }))?;
         }
         Command::Correlate {
             radio,

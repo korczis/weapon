@@ -914,6 +914,17 @@ test('translations: a Czech document says what its English says today', async ()
   const made = `<!-- of: ${translations.mark(en)} -->\n${cs}`;
   const of = (english, czech) => translations.faults('docs/a.md', 'docs/a.cs.md', (f) => ({ 'docs/a.md': english, 'docs/a.cs.md': czech })[f]);
   assert.deepEqual(of(en, made), []);
+  // A block inside a list is indented, and its marks are not those of a name.
+  const inList = (text, words) => `${text}\n1. ${words}\n\n   \`\`\`sh\n   weapon jobs m\n   \`\`\`\n\n   ${words} \`y\`.\n`;
+  const [listed, told] = [inList(en, 'Look'), inList(cs, 'Podívejte se')];
+  const twin = `<!-- of: ${translations.mark(listed)} -->\n${told}`;
+  assert.deepEqual(of(listed, twin), []);
+  const drawn = (text, words, to = 'B') => `${text}\n\`\`\`mermaid\nA["${words}"] --> ${to}\n\`\`\`\n`;
+  const drawing = drawn(en, 'modes');
+  const theirs = (to) => `<!-- of: ${translations.mark(drawing)} -->\n${drawn(cs, 'režimy', to)}`;
+  assert.deepEqual(of(drawing, theirs('B')), []);
+  assert.match(of(drawing, theirs('C')).join(), /^the blocks are not/);
+  assert.match(of(listed, twin.replace('jobs m', 'jobs n')).join(), /^the blocks are not/);
   assert.equal(translations.mark(en.replace('old 7', 'new 9')), translations.mark(en), 'a list that a program writes changes no mark');
   assert.deepEqual(of('', made), ['its English, docs/a.md, is not there']);
   const stale = /not made from today's English/;

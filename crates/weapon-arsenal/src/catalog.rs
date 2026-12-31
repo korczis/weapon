@@ -78,7 +78,8 @@ pub const TOOLS: [Tool; 6] = [
         program: "dig",
         mode: Mode::Passive,
         about: "The addresses of a name, from the configured name server",
-        args: &[Fixed("+short"), Name],
+        // Without `-q` it takes a name such as `ns` or `any` for the type of record to ask for.
+        args: &[Fixed("+short"), Fixed("-q"), Name],
     },
     Tool {
         id: "subfinder",
@@ -320,7 +321,7 @@ mod tests {
         let dig = plan("dig", &name).unwrap();
         assert_eq!(
             (&*dig.program, dig.argv.join(" ")),
-            ("dig", "+short example.com".into())
+            ("dig", "+short -q example.com".into())
         );
         assert_eq!(plan("whois", &net).unwrap().argv, ["192.0.2.0/24"]);
         assert!(plan("dig", &net).unwrap_err().contains("takes a host name"));

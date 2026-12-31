@@ -17,6 +17,7 @@ en = '''
 - `GET /capabilities` lists the [registry](topic:capability-contract), filtered by `kind`, `tag` and `query`; `GET /capabilities/{id}` describes one entry.
 - `POST /invoke` runs a capability (a recipe with [plain words](topic:capability-contract), or with any when the `x-weapon-token` header holds the exec token), `POST /rhai` a [Rhai pipeline](topic:rhai-pipelines), `POST /discover` scans the workspace again.
 - `POST /rhai/check` says where a script does not parse and `GET /rhai/functions` what it may call.
+- `POST /lookup` asks a [passive program of this machine](topic:local-arsenal), such as whois.
 - `POST /tools`, `POST /call` and `POST /library` reach the [joined servers](topic:mcp-federation) and libraries.
 - `POST /correlate` judges whether [a radio and a network sighting](topic:weak-evidence) may be of one device.
 - `POST /react` rehearses [handlers](topic:event-reactions) on one job and changes nothing.
@@ -36,6 +37,7 @@ cs = '''
 - `GET /capabilities` vypíše [registr](topic:capability-contract) s filtry `kind`, `tag` a `query`, `GET /capabilities/{id}` popíše jeden záznam.
 - `POST /invoke` spustí schopnost (recept s [prostými slovy](topic:capability-contract), s jinými jen s tokenem exec v hlavičce `x-weapon-token`), `POST /rhai` [pipeline](topic:rhai-pipelines), `POST /discover` provede zjišťování znovu.
 - `POST /rhai/check` řekne, kde se skript nedá přečíst, a `GET /rhai/functions`, co smí volat.
+- `POST /lookup` se zeptá [pasivního programu na tomto stroji](topic:local-arsenal), třeba whois.
 - `POST /tools`, `POST /call` a `POST /library` sahají na [připojené servery](topic:mcp-federation) a knihovny.
 - `POST /correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `POST /react` zkusí [obsluhy](topic:event-reactions) nad jednou úlohou a nic nezmění.
@@ -92,8 +94,8 @@ id = "practice"
 title = { en = "Using it with care", cs = "Jak ho používat opatrně" }
 [sections.text]
 en = '''
-Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` and `/engagement` then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
+Start the server for the time you need it and stop it afterwards. If you only read weapon's own registry, set `orchestrate = false`: `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` and `/engagement` then refuse, and so do `run`, `save` and `follow` on `/live`. For an agent on the same machine prefer [MCP over standard input and output](topic:mcp-server), which no web page can reach. And do not bind to a public address: there is no encryption, so the token travels in the open, and reading needs none.
 '''
 cs = '''
-Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` a `/engagement` pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
+Spouštějte server jen na dobu, kdy ho potřebujete, a pak ho zastavte. Pokud čtete jen vlastní registr weaponu, nastavte `orchestrate = false`. `/invoke`, `/rhai`, `/tools`, `/call`, `/scan`, `/stop`, `/library`, `/jobs`, `/records`, `/events`, `/compare`, `/lookup`, `/correlate`, `/react`, `/audit`, `/manifest`, `/drift` a `/engagement` pak odmítnou a na `/live` také `run`, `save` a `follow`. Pro agenta na stejném stroji dejte přednost [MCP přes standardní vstup a výstup](topic:mcp-server), kam žádná webová stránka nedosáhne. A nenastavujte veřejnou adresu: spojení není šifrované, takže token putuje čitelně, a čtení ho ani nepotřebuje.
 '''

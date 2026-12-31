@@ -1,5 +1,7 @@
 # Joining another tool to weapon
 
+*[Česky](federation.cs.md)*
+
 weapon drives other programs. Each stays its own process or its own module, with its own licence
 and its own rules. Joining one is configuration; weapon is not built again. ADR
 [0003](adr/0003-one-federation-path.md) has the reasons.
@@ -209,7 +211,7 @@ A scan needs an engagement: copy [`engagement.example.toml`](../engagement.examp
 what the client agreed to, name the file in `weapon.toml`, and put the starting and the cancelling tool
 in `allow`: `allow = ["masscan_scan_start", "masscan_jobs_cancel"]`. `weapon engagement` tells what is
 granted and until when, or why there is nothing. Every operation needs `orchestrate`. All but
-`library` answer with something of a neighbour or of the engagement, so they need `introspect` as well, on
+`library`, `lookup` and `correlate` answer with something of a neighbour or of the engagement, so they need `introspect` as well, on
 every surface: a plan names the addresses that the engagement leaves out, and a refused `call` names the
 servers. Asked for a library that is not there, `library` names those of the configuration only with
 `introspect` on. A follow and `weapon react` need both too.
@@ -504,6 +506,7 @@ four pass the same checks.
 | One page of what a scan found, after a cursor | `weapon events` | `POST /events` | `weapon_events` | `operate("events", #{…})` | introspect, orchestrate |
 | What opened, closed or gave no answer between two scans, and which hosts of the later answered alike (their texts are untrusted) | `weapon compare` | `POST /compare` | `weapon_compare` | `operate("compare", #{…})` | introspect, orchestrate |
 | Ask a library that runs inside weapon; the questions share its memory | `weapon library` | `POST /library` | `weapon_library` | `operate("library", #{…})` | orchestrate |
+| Ask a passive program on this machine, such as whois or dig, about a name; registries, archives or name servers learn the name, and the answer is untrusted text | `weapon lookup` | `POST /lookup` | `weapon_lookup` | `operate("lookup", #{…})` | orchestrate |
 | Whether a radio sighting and a network one may be of one device: the score never passes 25 of 100, and nothing is sent | `weapon correlate` | `POST /correlate` | `weapon_correlate` | `operate("correlate", #{…})` | orchestrate |
 | Rehearse handlers on what a job has told so far: which would run and what they would call. What only reads is asked, nothing is changed | `weapon react` | `POST /react` | `weapon_react` | `operate("react", #{…})` | introspect, orchestrate |
 | Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show. | `weapon audit` | `POST /audit` | `weapon_audit` | `operate("audit", #{…})` | introspect, orchestrate |

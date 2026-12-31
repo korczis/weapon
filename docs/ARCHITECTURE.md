@@ -1,5 +1,7 @@
 # How weapon fits together
 
+*[Česky](ARCHITECTURE.cs.md)*
+
 This page says how the parts join. The commands and the configuration stand in the
 [README](../README.md), the reasons in the [decision records](adr/), and the limits of every safety
 claim in [`PAPER.md`](../PAPER.md) §6. What does not exist yet is in the last section.
@@ -34,7 +36,7 @@ the text, where what is not read or not understood is one as well ([`signs.rs`](
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries, or judge what they are given: `tools`, `call`, `scan`,
-`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `correlate`, `react` and `audit`.
+`jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `library`, `lookup`, `correlate`, `react` and `audit`.
 Two read the workspace: `manifest` and `drift` ([`manifest.rs`](../crates/weapon-core/src/manifest.rs)). Each
 has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
@@ -42,9 +44,9 @@ page by page with `events`, and the socket `/live` [tells them as they come](fed
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
 
 **The arsenal** is a third, smaller list: the programs of this machine that weapon starts itself, in
-[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). Its passive programs are reached from
-the command line only, with `weapon arsenal`, which tells the events while the program runs
-([`arsenal.md`](arsenal.md)). An active one is also a scanner, `local:nmap`, on every surface, and
+[`catalog.rs`](../crates/weapon-arsenal/src/catalog.rs). `weapon arsenal` runs them and
+tells the events while the program runs ([`arsenal.md`](arsenal.md)); the operation `lookup` asks a
+passive one on every surface. An active one is also a scanner, `local:nmap`, on every surface, and
 `local:flow` joins scanners in a line ([`flows.md`](flows.md)).
 
 | Surface | From the operations | Written by hand |
@@ -240,8 +242,7 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 - A way for a neighbour to pass a radio observation in. `weapon correlate` judges a pair that a person or a
   script wrote ([`correlation.rs`](../crates/weapon-core/src/correlation.rs)).
-- Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
-  and Rhai.
+- Typed boxes joined by wires in a visual editor.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).

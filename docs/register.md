@@ -84,7 +84,7 @@ not a service.
   token, elevated mode and the engagement.
 - Authorization of reads, a confirmation of each risky call, an audit log that shows every later change by itself, a kill switch — none of these exists.
   The log is a chain of hashes and shows a rewritten file only against a hash that was kept elsewhere. The self-audit findings
-  F1–F5 are closed by tests; only the origin rule of F1 is also proven, on a model. Claim each only
+  F1–F5 are closed by tests; the origin rule of F1, the settling of danger in F4 and the rule of the log's chain are also proven, on models. Claim each only
   with its limit from `PAPER.md` §6.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.

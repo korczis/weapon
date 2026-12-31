@@ -1,5 +1,7 @@
 # Weaponizing the Developer Workspace: Agent-Driven Post-Exploitation as a Living-off-the-Land Pattern
 
+*[Česky](PAPER.cs.md)*
+
 **Author.** Tomas Korcak
 **Venue.** CEH coursework / DEFCON-style technical session (working paper)
 **Artifact.** `weapon` — pure-Rust capability broker, MIT, <https://github.com/korczis/weapon>
@@ -183,7 +185,7 @@ JSON file beside its library, and only a call in elevated mode opens the library
 the operator names outside the scanned tree. We return to this in §6.
 
 What was found can be kept and compared. `weapon manifest` gives each capability the SHA-256 of what
-defines it: a script's file; a recipe's text, parameters, dependencies and the settings of its file. The
+defines it: a script's file and the files of the workspace that it runs; a recipe's text, parameters, dependencies and the settings of its file. The
 same tree gives the same bytes wherever it lies. `weapon drift` names what was added, removed or changed
 since a manifest. A caller of `invoke` may `expect` a hash, and another definition is refused. The
 manifest states what it does not cover, among it every program that a capability calls.
@@ -224,7 +226,7 @@ sources, drop in without touching the engine.
 
 ## 4. The security model, formalized
 
-At the time of the audit the entire trust model reduced to three booleans and one derived predicate:
+The trust model rests on three booleans and one derived predicate:
 
 | Mode | Default | Grants |
 | --- | --- | --- |
@@ -409,7 +411,7 @@ telemetry. The general lesson for the audience: a security property must be
 violate it, and (c) observable when it is exercised — or it rots as the next
 contributor adds a surface.
 
-**The required fixes. As of 29 December 2026 all five are in the tree this paper ships with. They are tested. Only the origin rule of F1 is also proven on a model; the rest is not, and each keeps the limit stated beside it.**
+**The required fixes. As of 29 December 2026 all five are in the tree this paper ships with. They are tested. On a model the origin rule of F1, the settling of danger in F4 and the rule of the chain are also proven; the rest is not, and each keeps the limit stated beside it.**
 
 - F1: remove permissive CORS; same-origin only (done: `crates/weapon/src/door.rs` refuses
   a foreign origin, and a foreign host name on loopback, before any route); require a
@@ -422,7 +424,7 @@ contributor adds a surface.
   test that a wrong/absent token fails *through the Rhai surface* (done: `Config::shell` in
   `crates/weapon-core/src/secret.rs`; `tests/lab-vectors.json`, `doors`).
 - F3: make discovery parse-only; open native plugins only at a call, in elevated mode, from a folder
-  the operator names outside the scanned tree (done: `described`, `opened` and `trusted` in `crates/weapon-core/src/plugin.rs`, which
+  the operator names outside the scanned tree (done: `described`, `opened` and `trusted` in `crates/weapon-core/src/plugin.rs`; `trusted`
   follows the links of the folder, of each library and of each module; measured by
   `docs/experiments/quiet-reading`). *Limits:* no signature is checked; an opened library runs inside
   weapon with the operator's rights.
@@ -458,7 +460,7 @@ contributor adds a surface.
 | Tactic | Technique | Manifestation |
 | --- | --- | --- |
 | Discovery | T1083 File & Directory Discovery | `discover` tree walk |
-| Discovery | T1057 Process / T1518 Software Discovery | registry = installed-tooling inventory |
+| Discovery | T1057 Process / T1518 Software Discovery | registry = what the workspace can run (the mapping to T1518 is disputed: it lists recipes, not installed software) |
 | Execution | T1059 Command/Scripting Interpreter | `invoke`, `rhai`, `exec` |
 | Lateral Movement | T1021 Remote Services | recipes invoking `ssh`/`kubectl` |
 | Command & Control | T1071 Application-Layer Protocol | MCP/HTTP channel |
@@ -537,7 +539,7 @@ kill switch. They are listed as requirements the system must meet, not as featur
 A generator (`demo/gen-lab.sh`) materializes a disposable workspace under a
 scratch directory: several `justfile`s and scripts that *simulate* deploy/DB/SSH
 recipes by echoing to stdout, plus inert canary "secrets". No real credentials,
-hosts, or data exist in the lab. The generator is idempotent and self-cleaning.
+hosts, or data exist in the lab. The generator is idempotent: it deletes its folder first and writes it anew.
 
 ### 8.2 Recon
 
@@ -559,7 +561,7 @@ Against the pre-fix code, with `exec` enabled, `POST /rhai` running `sh(...)` wi
 synthetic lab — while the audit log *failed to record the rejected attempts* (F5).
 The exec-token check has since landed. The doors test calls the same function with the right token and
 with none, a test on `/live` sends a wrong one, and `docs/experiments/invocation-log` sends a wrong
-one over MCP. Each is refused, so this bypass no longer reproduces on the shipped tree. The
+one over MCP. Each attempt without the right token is refused, so this bypass no longer reproduces on the shipped tree. The
 refused attempt now leaves a `refused` line (F5), and a request without the server's
 local token does not reach the script at all (F1).
 
@@ -595,7 +597,7 @@ documented exemptions: `main.rs` (argument parsing and the stdin/stdout + socket
 bootstrap) and the `dlopen` FFI boundary. The exec gate is Lean-proven. F2's
 `sh()` token path has been closed on the shipped tree — the remote Rhai surface
 now compares the token value, verified by the doors lab rather than by Lean. The local
-token (F1), the refusal of `High` capabilities (F4) and the record of refusals (F5) are
+token (F1), the finding of signs in a text (F4) and the record of refusals (F5) are
 likewise held by tests and not by a proof. The paper's thesis (§6) is precisely that a
 quality bar asserted in prose decays unless measured and enforced; what is still missing
 (§7.4) is named as a requirement, not as a property the system already holds.
@@ -644,7 +646,8 @@ weapon is already a federated MCP client — `weapon tools` and `weapon call` li
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
-the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
+the hosts, `weapon library` asks a WebAssembly module, `weapon lookup` asks a
+passive program such as whois, `weapon correlate` judges whether a radio sighting and a
 network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon manifest` lists
 every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs

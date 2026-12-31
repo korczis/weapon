@@ -1,4 +1,4 @@
-<!-- of: 5f586425 -->
+<!-- of: e602b72e -->
 # Vývojářské prostředí jako zbraň
 
 *[English](TALK.md)*
@@ -169,11 +169,11 @@ Všech pět nálezů je od té doby opravených; tabulka ukazuje stav v době au
 | „Úroveň `danger` volajícího varuje“ | Pole existovalo, nic ho nevynucovalo a každý recept byl `Medium` | Ničivý recept vypadal jako každý jiný |
 | „Všechno se zapisuje do auditu“ | Odmítnuté pokusy o exec se nezapisovaly; neúspěšný zápis nic nezastavil | Zkoušení nezanechalo stopu |
 
-Meze říct nahlas: označení pomáhá obsluze a není to hranice; recept je `High` kvůli podezřelým příkazům ve svém textu a v souborech,
+Meze říct nahlas: označení pomáhá operátorovi a není to hranice; recept je `High` kvůli podezřelým příkazům ve svém textu a v souborech,
 které spouští, nebo kvůli tomu, čemu v nich weapon nerozumí; program, který recept spustí z pracovního stromu, se uvede jako
 kód, který nikdo nečetl, a recept zůstane `Medium`; text bez podezřelého příkazu nedokazuje, že neuškodí; úspěšné čtení vlastních seznamů weaponu
-nezanechá řádek; proces téhož uživatele může přečíst místní token; opravy mají testy; jen
-odmítnutí cizích stránek je navíc dokázané na modelu.
+nezanechá řádek; proces téhož uživatele může přečíst místní token; opravy mají testy; odmítnutí
+cizích stránek, určení nebezpečí a pravidlo o řetězu jsou navíc dokázané na modelech.
 
 Poučení pro publikum: bezpečnostní model vyjádřený jako *výchozí hodnoty a próza*
 se rozpadá; musí se *vynucovat a testovat*, jinak další přispěvatel dveře

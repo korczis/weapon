@@ -8,7 +8,7 @@ Příkazy níže potřebují vaši konfiguraci: `export WEAPON_CONFIG="$PWD/weap
 
 ## Volání nástroje
 
-`weapon tools` a `weapon call` popisuje dokument [Joining another tool](federation.md) (anglicky). Obsluha se
+`weapon tools` a `weapon call` popisuje dokument [Joining another tool](federation.cs.md) (anglicky). Obsluha se
 řídí stejným pravidlem: nástroj, který čte, se spustí, nástroj, který mění svůj server, musí stát v `allow`,
 a nástroj, který může sáhnout na síť, se odmítne, ať je uvedený, nebo ne.
 
