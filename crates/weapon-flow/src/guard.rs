@@ -228,10 +228,11 @@ fn wait(
             Ok(Word::Ended) => break,
             Ok(Word::Told) => rest = Rest::Done,
             Ok(Word::Go) => drop(gate.take().map(|mut gate| gate.write_all(b"\n"))),
-            _ if past(limit, started.elapsed(), Utc::now()) => {
-                why = Some("stopped, its time is over".into())
+            // Nothing for this loop was said, so it is a look at the clocks.
+            _ => {
+                let over = past(limit, started.elapsed(), Utc::now());
+                why = over.then(|| "stopped, its time is over".into());
             }
-            _ => {}
         }
     }
     (why, rest)
