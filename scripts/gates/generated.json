@@ -1,7 +1,7 @@
 {
   "description": "Everything in this repository that a program writes. scripts/gates/generated.mjs judges this list, renews what it names and asks its checks.",
   "entries": [
-    { "files": ["**.md#derived:*", "docs/settings.md#settings"],
+    { "files": ["**.md#derived:*", "docs/settings.md#settings", "docs/settings.cs.md#settings"],
       "from": ["crates/**", "weapon.example.toml"],
       "write": "bash scripts/docs.sh --write", "check": "bash scripts/docs.sh --check", "gate": "documents", "hook": true },
     { "files": [".ai/repo/rules/project/README.md#held-by"],

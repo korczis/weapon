@@ -1,5 +1,7 @@
 # Who starts the recipe
 
+*[Česky](README.cs.md)*
+
 The measurement behind the paper `site/i18n/use-cases/purple-flip.toml`. One recipe is started in
 fifteen ways, twenty times each. It records the parent of `just` and whether there was a terminal,
 and three rules are applied to the result.
