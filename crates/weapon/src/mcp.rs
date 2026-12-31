@@ -414,10 +414,25 @@ mod tests {
                 "weapon_engagement",
                 "weapon_events",
                 "weapon_compare",
-                "weapon_library"
+                "weapon_library",
+                "weapon_audit"
             ]
         );
         assert_eq!(names, READS);
+    }
+
+    #[tokio::test]
+    async fn the_log_is_checked_over_mcp() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.audit_log = cfg.root.join("audit.jsonl");
+        let s = AppState::new(cfg);
+        let args = json!({ "id": "local-say-sh", "args": ["hi"] });
+        let (text, err) = call_tool(&s, "weapon_invoke", &args).await;
+        assert!(!err, "{text}");
+        let (text, err) = call_tool(&s, "weapon_audit", &json!({})).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        let whole = (err, &told["state"], &told["lines"]);
+        assert_eq!(whole, (false, &json!("whole"), &json!(2)));
     }
 
     #[tokio::test]

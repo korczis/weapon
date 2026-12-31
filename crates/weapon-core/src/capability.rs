@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::audit::Programs;
 use crate::secret::Shell;
 
 /// Kind of a discovered capability.
@@ -246,20 +247,21 @@ pub fn execute(
     inv: &Invocation,
     extra: &Extra,
     hidden: &[String],
+    with: &Programs,
 ) -> std::io::Result<InvokeResult> {
     let mut command = Command::new(&inv.program);
     command.args(&inv.args).args(&extra.words);
     command.current_dir(&inv.cwd);
-    run(command, hidden)
+    run(command, hidden, with)
 }
 
-fn run(mut command: Command, hidden: &[String]) -> std::io::Result<InvokeResult> {
+fn run(mut command: Command, hidden: &[String], with: &Programs) -> std::io::Result<InvokeResult> {
     for name in hidden {
         command.env_remove(name);
     }
     let started = Instant::now();
-    let output = command
-        .output()
+    let output = with
+        .output(&mut command)
         .map_err(|why| match command.get_current_dir() {
             // The system says the same of a program and of a folder that is not there.
             Some(folder) if !folder.is_dir() => {
@@ -283,6 +285,7 @@ pub fn execute_raw(
     line: &str,
     cwd: &std::path::Path,
     hidden: &[String],
+    with: &Programs,
 ) -> std::io::Result<InvokeResult> {
     #[cfg(windows)]
     let (shell, flag) = ("cmd", "/C");
@@ -290,7 +293,7 @@ pub fn execute_raw(
     let (shell, flag) = ("/bin/sh", "-c");
     let mut command = Command::new(shell);
     command.arg(flag).arg(line).current_dir(cwd);
-    run(command, hidden)
+    run(command, hidden, with)
 }
 
 #[cfg(test)]
@@ -318,7 +321,13 @@ mod tests {
             Extra::judged(CapabilityKind::Script, inv.max_extra, &words, None)
         };
         // No shell reads what a script gets.
-        let r = execute(&inv, &judged(&["world; id"]).unwrap(), &[]).unwrap();
+        let r = execute(
+            &inv,
+            &judged(&["world; id"]).unwrap(),
+            &[],
+            &Programs::default(),
+        )
+        .unwrap();
         assert!(r.success());
         assert_eq!(r.stdout.trim(), "hello world; id");
         let why = judged(&["a", "b"]).unwrap_err();
@@ -332,7 +341,14 @@ mod tests {
         let shell = with_shell().operators_shell().unwrap();
         let said = |word: &str| {
             let line = format!("set -- {word}; printf '%s,' \"$#\" \"$@\"");
-            let run = execute_raw(&shell, &line, &std::env::temp_dir(), &[]).unwrap();
+            let run = execute_raw(
+                &shell,
+                &line,
+                &std::env::temp_dir(),
+                &[],
+                &Programs::default(),
+            )
+            .unwrap();
             run.stdout
         };
         for word in ["release", "192.0.2.1", "a@b:/c_d,e+f-g.h", "80", ".", "/"] {
@@ -402,7 +418,13 @@ mod tests {
         let shell = with_shell().operators_shell().unwrap();
         let told = |hidden: &[String]| {
             let line = "printf %s \"${CARGO_PKG_NAME-none}\"";
-            let run = execute_raw(&shell, line, &std::env::temp_dir(), hidden);
+            let run = execute_raw(
+                &shell,
+                line,
+                &std::env::temp_dir(),
+                hidden,
+                &Programs::default(),
+            );
             run.unwrap().stdout
         };
         assert_eq!(told(&[]), "weapon-core");
@@ -413,7 +435,7 @@ mod tests {
     fn a_missing_folder_is_named_and_a_missing_program_is_not_taken_for_it() {
         let shell = with_shell().operators_shell().unwrap();
         let gone = std::env::temp_dir().join("weapon-no-such-folder");
-        let why = execute_raw(&shell, "true", &gone, &[])
+        let why = execute_raw(&shell, "true", &gone, &[], &Programs::default())
             .unwrap_err()
             .to_string();
         assert_eq!(why, format!("the folder {} does not exist", gone.display()));
@@ -423,7 +445,7 @@ mod tests {
             cwd: std::env::temp_dir(),
             max_extra: None,
         };
-        let why = execute(&inv, &Extra::default(), &[]);
+        let why = execute(&inv, &Extra::default(), &[], &Programs::default());
         let why = why.unwrap_err().to_string();
         assert!(!why.contains("folder"), "{why}");
     }
@@ -431,7 +453,14 @@ mod tests {
     #[test]
     fn execute_raw_runs_shell() {
         let shell = with_shell().operators_shell().unwrap();
-        let r = execute_raw(&shell, "printf 'x%sz' y", &std::env::temp_dir(), &[]).unwrap();
+        let r = execute_raw(
+            &shell,
+            "printf 'x%sz' y",
+            &std::env::temp_dir(),
+            &[],
+            &Programs::default(),
+        )
+        .unwrap();
         assert!(r.success());
         assert_eq!(r.stdout, "xyz");
     }

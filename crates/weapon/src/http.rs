@@ -1,6 +1,7 @@
 //! HTTP surface: what answers each address. The addresses stand in `routes.rs`.
 
 use std::collections::HashMap;
+use std::future::IntoFuture;
 use std::io::IsTerminal;
 
 use axum::extract::{FromRequest, Path, Query, Request, State};
@@ -37,10 +38,17 @@ pub(crate) async fn serve_on(
         let said = token::told(&at, &path, &state.cfg.local_token, terminal);
         println!("{said}");
     }
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(shutdown)
-        .await?;
-    Ok(())
+    let (leave, left) = tokio::sync::oneshot::channel::<()>();
+    let serving = axum::serve(listener, router(state.clone())).with_graceful_shutdown(async {
+        let _ = left.await;
+    });
+    // From the moment it is told, it takes no connection and answers those that it has.
+    let told = async {
+        shutdown.await;
+        let _ = leave.send(());
+    };
+    let done = state.until_told(serving.into_future(), told).await;
+    Ok(done.transpose().map(drop)?)
 }
 
 pub(crate) type Answer = (StatusCode, Json<Value>);
@@ -323,6 +331,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_log_is_checked_over_http() {
+        let state = test_state();
+        let args = json!({ "id": "local-say-sh", "args": ["hi"] });
+        assert_eq!(
+            post(state.clone(), "/invoke", args, None).await.0,
+            StatusCode::OK
+        );
+        let (status, told) = post(state.clone(), "/audit", json!({}), None).await;
+        let whole = (status, &told["state"], &told["lines"]);
+        assert_eq!(whole, (StatusCode::OK, &json!("whole"), &json!(2)));
+        let asked = json!({ "hash": told["last"]["hash"] });
+        let (_, told) = post(state.clone(), "/audit", asked, None).await;
+        assert_eq!(told["noted"]["held"], true, "{told}");
+        let asked = json!({ "hash": "0".repeat(64) });
+        let (_, told) = post(state, "/audit", asked, None).await;
+        assert_eq!(told["noted"]["held"], false, "{told}");
+    }
+
+    #[tokio::test]
     async fn every_operation_has_a_route() {
         let asked = json!({ "name": "l", "questions": [1] });
         let told = post(crate::app::tests::with_library(), "/library", asked, None).await;
@@ -337,7 +364,10 @@ mod tests {
             let input = (o.input)()["examples"][0].clone();
             // What asks for nothing is answered; the others miss what the example names.
             let answers = input == json!({});
-            let (status, told) = post(test_state(), &path, input, None).await;
+            let state = test_state();
+            // A log that is not there yet cannot be checked.
+            state.audit.record("log", "test", json!({}));
+            let (status, told) = post(state, &path, input, None).await;
             assert_eq!(status == StatusCode::OK, answers, "{path}: {told}");
             assert!(answers || told["error"].is_string(), "{told}");
         }

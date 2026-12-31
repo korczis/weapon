@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::{json, Value};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending, Start};
 use weapon_core::config::{JobEvents, JobRecords, RemoteMcp, ScanTools, Step};
 use weapon_core::engagement::{Action, Engagement, Looks, Planned, PlannedStep};
 use weapon_core::remote::{Caller, Hub};
@@ -164,7 +164,8 @@ pub fn guard(
 ) -> Result<(), String> {
     let mut lines = BufReader::new(from).lines().map_while(Result::ok);
     let flow = store(cfg).job(&lines.next().unwrap_or_default())?;
-    let limit = limit(&flow.request()?);
+    let request = flow.request()?;
+    let limit = limit(&request);
     let rest = (limit + PATIENCE - Utc::now()).num_seconds();
     let until = Until::after(rest.try_into().unwrap_or_default());
     let ready = writeln!(to, "{READY}").and_then(|()| to.flush());
@@ -178,7 +179,7 @@ pub fn guard(
         open.hear(&serde_json::from_str(&line).unwrap_or_default());
     }
     let (audit, caller) = (Audit::new(&cfg.audit_log), &*keeping.caller);
-    audit.record("flow.left", caller, json!({ "job": flow.id }));
+    audit.record_and_go("flow.left", caller, json!({ "job": flow.id }));
     let open: Vec<_> = open.0.into_values().collect();
     let ended = loop {
         let ended = end_all(cfg, caller, &open, limit);
@@ -198,8 +199,8 @@ pub fn guard(
         .flatten()
         .unwrap_or_else(|| failed("the process that kept it was killed".into()));
     end["left"] = if ended.is_ok() { 0 } else { open.len() }.into();
-    let detail = json!({ "job": flow.id, "end": end, "last": ended.err() });
-    audit.record("flow.end", caller, detail);
+    let how = Ending::told(&end).job(&flow.id);
+    audit.ended(After::Flow, caller, &request.log, how);
     flow.finish(&end)
 }
 
@@ -261,6 +262,8 @@ pub fn keep(
         Ok((action, steps, plan, turn))
     };
     let (action, steps, plan, turn) = judged().map_err(refuse)?;
+    let written = audit.begin(Start::Flow, caller, asked.clone());
+    let begun = because("the audit log", written).map_err(refuse)?;
     let request = Request {
         created: Utc::now(),
         caller: caller.into(),
@@ -268,10 +271,11 @@ pub fn keep(
         engagement: std::fs::canonicalize(&cfg.engagement).ok(),
         label: keeping.label.clone(),
         plan,
+        log: begun.line().clone(),
     };
-    let written = audit.write("flow.start", caller, asked.clone());
-    because("the audit log", written).map_err(refuse)?;
-    hold(&store, &request, |mut sink, job| {
+    let mut begun = Some(begun);
+    let ended = &mut begun;
+    let held = hold(&store, &request, |mut sink, job| {
         // Another configuration with this engagement has to find it too.
         let note = json!({ "jobs": store.place(), "id": job.id }).to_string();
         let noted = because("the flow could not be noted", turn.note(&note));
@@ -305,9 +309,16 @@ pub fn keep(
             end
         };
         let end = pipe.map_or_else(failed, run);
-        audit.record("flow.end", caller, json!({ "job": job.id, "end": end }));
+        if let Some(begun) = ended.take() {
+            begun.end(Ending::told(&end).job(&job.id));
+        }
         end
-    })
+    });
+    // Without a job it did not run.
+    if let Some(begun) = begun {
+        begun.end(Ending::failed("no job was made"));
+    }
+    held
 }
 
 /// What went wrong, with what it means here.

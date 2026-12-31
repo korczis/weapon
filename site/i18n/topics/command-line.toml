@@ -20,6 +20,7 @@ en = '''
 - `tools` and `call` work with a [federated server](topic:mcp-federation).
 - `scan` runs one scan through a federated scanner, [inside the engagement](topic:scoped-recon); with `--plan` it only asks what the scanner would do.
 - `engagement` says what your engagement grants and until when.
+- `audit` checks the [audit log](topic:audit-log): whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show.
 - `jobs` lists the jobs of a scanner, `records` what one of them found, and `stop` asks the scanner to cancel one.
 - `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
@@ -38,6 +39,7 @@ cs = '''
 - `tools` a `call` pracují s [propojeným serverem](topic:mcp-federation).
 - `scan` provede jeden sken propojeným skenerem [v rozsahu zakázky](topic:scoped-recon); s `--plan` se jen zeptá, co by skener udělal.
 - `engagement` řekne, co vaše zakázka povoluje a do kdy.
+- `audit` zkontroluje [auditní log](topic:audit-log): zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.
 - `jobs` vypíše úlohy skeneru, `records` to, co jedna z nich našla, a `stop` požádá skener, aby úlohu zrušil.
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.

@@ -17,6 +17,7 @@ use rustix::process::{kill_process_group, test_kill_process_group, Pid, Signal};
 use serde_json::json;
 use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Cleared, Parser, Run};
+use weapon_core::audit::{After, Ending};
 
 use crate::pipe::{line, Pipe};
 use crate::turn::{started, Turn};
@@ -41,6 +42,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let (to, inbox) = channel();
     let (wire, home) = prepare(&to).map_err(|e| format!("not started: {e}"))?;
     let run = cleared.begin(Utc::now())?;
+    // Whoever has to write the end in the place of this process names that line.
+    say(&wire, &format!("begun {}", run.begun.line()));
     let (over, short) = (Arc::default(), Arc::default());
     let mut child = None;
     let started = start(
@@ -70,9 +73,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
             BoxEvent::Failed { why }
         }
     };
-    let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "end": end });
-    run.audit
-        .after(weapon_core::audit::After::Arsenal, &run.caller, detail);
+    let line = run.begun.line().clone();
+    run.begun.end(Ending::told(&json!(end)));
     // The first process prints it, after the output. The reader may be slow or gone.
     say(&wire, &format!("end {}", json!(end)));
     // The end is told already, so this is a word of its own. Whoever hears neither, because this
@@ -84,8 +86,8 @@ pub fn guard(cleared: Cleared, turn: Option<Turn>) -> Result<i32, String> {
     let missing = if read { short } else { Some(UNREAD) };
     if let Some(why) = missing {
         // The end in the log says only how the program ended.
-        let detail = json!({ "tool": run.plan.tool, "target": run.plan.target, "why": why });
-        run.audit.record("arsenal.cut", &run.caller, detail);
+        let how = Ending::failed(why).cut(true);
+        run.audit.ended(After::ArsenalCut, &run.caller, &line, how);
     }
     say(
         &wire,
@@ -161,12 +163,12 @@ fn start(
     // With its start: a number can belong to another program by the time somebody reads this.
     let born = started(Pid::from_child(child))?.ok_or(io::ErrorKind::NotFound)?;
     say(wire, &format!("group {} {born}", child.id()));
-    let (plan, pid) = (run.plan.clone(), child.id());
+    let (plan, pid, log) = (run.plan.clone(), child.id(), run.begun.line().clone());
     let (mut parser, short) = (Parser::of(&plan), Arc::clone(short));
     let out = child.stdout.take().map(|out| Pipe::new(out, over));
     let err = child.stderr.take().map(|err| Pipe::new(err, over));
     apart(move || {
-        let told = tell(&BoxEvent::Started { plan, pid }).and_then(|()| {
+        let told = tell(&BoxEvent::Started { plan, pid, log }).and_then(|()| {
             let remarks = std::thread::Builder::new().spawn(|| remarks(err))?;
             results(out, &mut parser)?;
             // Nobody else sets it.

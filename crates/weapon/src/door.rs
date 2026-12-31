@@ -54,12 +54,13 @@ pub(crate) async fn guard(State(state): State<AppState>, asked: Request, next: N
     };
     let name = request(asked.method(), asked.uri().path());
     if let Some(why) = refusal(asked.headers(), &state.cfg.bind, listed) {
-        state.turn_away(&name, caller(asked.headers()), why);
+        state.turn_away(&name, caller(asked.headers()), why).await;
         return (StatusCode::FORBIDDEN, Json(json!({ "error": why }))).into_response();
     }
     let reads = [Method::GET, Method::HEAD].contains(asked.method());
     if !reads && state.cfg.knows(&bearer(asked.headers())).is_none() {
-        state.turn_away(&name, caller(asked.headers()), token::NEEDED);
+        let from = caller(asked.headers());
+        state.turn_away(&name, from, token::NEEDED).await;
         let how = [(header::WWW_AUTHENTICATE, "Bearer")];
         let answer = Json(json!({ "error": token::NEEDED }));
         return (StatusCode::UNAUTHORIZED, how, answer).into_response();
@@ -76,19 +77,23 @@ const LOGGED: u32 = 60;
 #[derive(Default)]
 pub(crate) struct Knocks {
     minute: u64,
-    seen: u32,
+    logged: u32,
+    left_out: u32,
 }
 
 impl Knocks {
-    /// Whether to log a request of this minute, and how many were left out before it.
-    pub(crate) fn note(&mut self, minute: u64) -> Option<u32> {
-        let left_out = match self.minute == minute {
-            true => 0,
-            false => std::mem::take(&mut self.seen).saturating_sub(LOGGED),
-        };
-        self.minute = minute;
-        self.seen = self.seen.saturating_add(1);
-        (self.seen <= LOGGED).then_some(left_out)
+    /// Whether to log a request of this minute, and how many were left out before it. One that is not
+    /// `in_time` is left out as well: the log is held, and enough wait for it.
+    pub(crate) fn note(&mut self, minute: u64, in_time: bool) -> Option<u32> {
+        if self.minute != minute {
+            (self.minute, self.logged) = (minute, 0);
+        }
+        if self.logged >= LOGGED || !in_time {
+            self.left_out = self.left_out.saturating_add(1);
+            return None;
+        }
+        self.logged += 1;
+        Some(std::mem::take(&mut self.left_out))
     }
 }
 
@@ -169,10 +174,11 @@ mod tests {
     #[test]
     fn a_flood_at_the_door_is_counted_and_not_written_out() {
         let mut knocks = Knocks::default();
-        let logged = (0..100).filter(|_| knocks.note(7).is_some()).count();
+        let logged = (0..100).filter(|_| knocks.note(7, true).is_some()).count();
         assert_eq!(logged, 60);
-        assert_eq!(knocks.note(8), Some(40), "the next minute tells the rest");
-        assert_eq!(knocks.note(8), Some(0));
+        assert_eq!(knocks.note(8, false), None, "enough wait for the log");
+        assert_eq!(knocks.note(8, true), Some(41), "a later one tells the rest");
+        assert_eq!(knocks.note(8, true), Some(0));
     }
 
     #[test]

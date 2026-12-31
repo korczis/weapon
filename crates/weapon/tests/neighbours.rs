@@ -86,8 +86,8 @@ fn every_tool_of_masscan_that_reaches_the_network_is_closed() {
         );
     }
     let log = server.audit();
-    // Beside the refusals stands only that the server was asked for its tools.
-    let asked = |line: &&str| line.contains("\"remote.tools\"");
+    // Beside the refusals stands only that the server was asked for its tools, and that this ended.
+    let asked = |line: &&str| line.contains("\"remote.tools\"") || line.contains("\"end\"");
     let closed: Vec<_> = log.lines().filter(|line| !asked(line)).collect();
     let refused = closed.iter().all(|line| line.contains("\"refused\""));
     assert!(!closed.is_empty() && refused, "{log}");

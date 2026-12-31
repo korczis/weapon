@@ -190,8 +190,12 @@ cs = [
 
 [[claim]]
 file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
-en = ["A map of the {mcp/tools} tools weapon advertises"]
-cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí"]
+en = ["A map of the {mcp/tools} tools weapon advertises", "the procedure finds {mcp/tools} advertised tools", "the agent had {mcp/tools} tools", "fixes the names of all {mcp/tools},"]
+cs = ["Přehled {mcp/tools} nástrojů, které weapon nabízí", "postup najde {mcp/tools} nabízených nástrojů", "agent měl {mcp/tools} nástrojů", "Jména všech {mcp/tools},"]
+
+[[claim]]
+file = "docs/experiments/agent-reach/README.md"
+says = ["The server advertises {mcp/tools} tools"]
 
 [[claim]]
 file = "site/i18n/topics/audit-log.toml"

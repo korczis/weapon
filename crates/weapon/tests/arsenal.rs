@@ -121,7 +121,17 @@ impl Desk {
             serde_json::from_str::<Value>(&line).ok()
         };
         until("the end in the log", || line().is_some());
-        line().unwrap()["detail"]["end"].clone()
+        let end = line().unwrap();
+        self.belongs(&end);
+        end["detail"].clone()
+    }
+
+    /// Whether a line says how a run ended that the log holds.
+    fn belongs(&self, end: &Value) {
+        let log = std::fs::read_to_string(self.0.join("audit.jsonl")).unwrap();
+        let of = |l: &&str| end["of"] == weapon_core::library::hash(format!("{l}\n").as_bytes());
+        let run = log.lines().find(of).expect("its beginning");
+        assert!(run.contains("\"arsenal.run\""), "{end}");
     }
 }
 
@@ -264,7 +274,7 @@ fn children_do_not_outlive_a_program_that_ended() {
     assert_eq!(code, Some(3));
     assert_eq!(events.last().unwrap()["code"], 3);
     dies(&desk.number("child"));
-    assert_eq!(desk.end()["code"], 3);
+    assert_eq!(desk.end()["exit"], 3);
 }
 
 #[test]
@@ -343,7 +353,7 @@ fn a_run_is_told_and_logged_whole() {
     let first: Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
     assert_eq!(first["action"], "arsenal.run");
     assert_eq!(first["detail"]["plan"]["program"], program);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
 }
 
 #[test]
@@ -375,7 +385,10 @@ fn a_guard_that_is_killed_or_told_to_stop_leaves_nothing() {
     assert_eq!(ends(&mut weapon).code(), Some(1));
     dies(&pid);
     dies(&child);
-    assert!(desk.end().to_string().contains("no program is left"));
+    assert!(desk
+        .end()
+        .to_string()
+        .contains("guard of the program was killed"));
 
     // It does not stand still when it is asked to, so its clock goes on.
     let desk = Desk::new("guard-stop", LONG);
@@ -405,7 +418,7 @@ fn a_program_that_cannot_start_and_a_log_that_cannot_be_written_are_failures() {
     let (events, code) = desk.told(30);
     assert!(events[1]["text"].to_string().contains("bin/nmap"));
     assert!(code != Some(0) && events.last().unwrap()["code"] == code.unwrap());
-    assert_eq!(desk.end()["code"], code.unwrap());
+    assert_eq!(desk.end()["exit"], code.unwrap());
 
     let desk = Desk::new("unlogged", "echo ran > $D/ran");
     std::fs::create_dir(desk.0.join("audit.jsonl")).unwrap();
@@ -436,7 +449,7 @@ fn a_signal_ends_weapon_also_when_only_output_is_left() {
     // Short lines grow when they are told, so the program ends long before its last line is read.
     let desk = Desk::new("rest", "/usr/bin/yes | /usr/bin/head -n 20000");
     let mut weapon = desk.start(30);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
     assert!(weapon.try_wait().unwrap().is_none());
     let started = Instant::now();
     assert!(signal("-TERM", &weapon.id().to_string()));
@@ -466,7 +479,7 @@ fn a_guard_that_is_killed_while_nobody_reads_leaves_nothing() {
     let pid = desk.number("pid");
     assert!(signal("-KILL", &guard(&weapon)));
     dies(&pid);
-    assert!(desk.end()["why"].to_string().contains("guard"));
+    assert!(desk.end()["error"].to_string().contains("guard"));
     assert!(signal("-TERM", &weapon.id().to_string()));
     assert_eq!(ends(&mut weapon).code(), Some(1));
 }
@@ -475,7 +488,7 @@ fn a_guard_that_is_killed_while_nobody_reads_leaves_nothing() {
 fn a_run_has_one_end() {
     let desk = Desk::new("one-end", SHORT_LINES);
     let mut weapon = desk.start(60);
-    assert_eq!(desk.end()["code"], 0);
+    assert_eq!(desk.end()["exit"], 0);
     assert!(signal("-KILL", &guard(&weapon)));
     let out = BufReader::new(weapon.stdout.take().unwrap());
     let last = out.lines().last().unwrap().unwrap();
@@ -486,7 +499,9 @@ fn a_run_has_one_end() {
     let log = std::fs::read_to_string(desk.0.join("audit.jsonl")).unwrap();
     assert_eq!(log.matches("arsenal.end").count(), 1, "{log}");
     // The end in the log says 0, so what is missing stands there too.
-    assert_eq!(log.matches("arsenal.cut").count(), 1, "{log}");
+    let cut: Vec<_> = log.lines().filter(|l| l.contains("arsenal.cut")).collect();
+    assert_eq!(cut.len(), 1, "{log}");
+    desk.belongs(&cut[0].parse().unwrap());
 }
 
 #[test]
@@ -542,6 +557,9 @@ fn a_program_waits_until_the_first_process_knows_its_group() {
     let mut ours = BufReader::new(ours);
     ours.read_line(&mut told).unwrap();
     // The number of the group, and when its first process started.
+    assert!(told.starts_with("begun "), "{told}");
+    told.clear();
+    ours.read_line(&mut told).unwrap();
     let told = told.trim().strip_prefix("group ").unwrap();
     let (group, born) = told.split_once(' ').unwrap();
     assert!(!born.is_empty());
@@ -707,7 +725,7 @@ fn a_job_is_stopped_by_whoever_asks_for_it() {
     assert_eq!(over(&job), State::Cancelled);
     dies(&pid);
     dies(&child);
-    assert_eq!(desk.end()["event"], "failed");
+    assert!(desk.end()["error"].is_string());
 }
 
 #[test]
@@ -814,6 +832,7 @@ fn a_program_that_lost_both_its_guards_holds_the_next_run_back_until_it_is_stopp
         .filter(|l| l.contains(&format!("\"group\":{pid}")))
         .collect();
     assert_eq!(ends.len(), 1, "{log}");
+    desk.belongs(&ends[0].parse().unwrap());
     assert_eq!(
         desk.ask(&["stop", "nmap", &id]).unwrap()["state"],
         "cancelled"
@@ -1069,6 +1088,7 @@ fn a_scan_that_does_not_say_that_it_is_done_has_failed() {
     let cut: Vec<_> = log.lines().filter(|l| l.contains("arsenal.cut")).collect();
     assert_eq!(cut.len(), 2, "{log}");
     assert!(cut[0].contains("did not say that it was done"), "{log}");
+    cut.iter().for_each(|l| desk.belongs(&l.parse().unwrap()));
     // Neither is a report about fewer addresses than nmap was given whole.
     let desk = Desk::new("fewer", &format!("echo '<hosts total=\"0\"/>'; {DONE}"));
     let job = desk.job(30).unwrap();
@@ -1385,6 +1405,7 @@ fn the_server_answers_as_a_scanner_does() {
         engagement: None,
         label: None,
         plan: Value::Null,
+        log: Value::Null,
     };
     let other = desk.store().create(&request).unwrap();
     let why = call(&mut server, "jobs_get", json!({ "job": other.job.id })).unwrap_err();
@@ -1545,6 +1566,7 @@ impl Guard {
             wire,
             words,
         };
+        assert!(guard.word().starts_with("begun "));
         assert!(guard.word().starts_with("group "));
         guard.wire.write_all(b"\n").unwrap();
         guard

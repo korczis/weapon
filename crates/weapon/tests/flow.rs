@@ -565,7 +565,18 @@ fn a_host_is_looked_at_while_the_first_scanner_still_runs() {
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
     // The flow, one job of the first scanner and two of the second.
     assert_eq!(log.matches("\"remote.emit\"").count(), 4);
-    assert!(log.contains("flow.start") && log.contains("flow.end"));
+    // The flow is the last to end, and its end names its beginning. So does that of each request.
+    let all: Vec<Value> = log.lines().map(|l| l.parse().unwrap()).collect();
+    let end = all.iter().find(|l| l["action"] == "flow.end").unwrap();
+    let start = all.iter().find(|l| l["action"] == "flow.start").unwrap();
+    assert_eq!(end["of"], hash_of(start), "{log}");
+    let audit = weapon_core::audit::Audit::new(desk.dir.join("audit.jsonl"));
+    let told = json!(audit.check(None, &|| true).unwrap());
+    assert_eq!(
+        (&told["state"], &told["open"]["count"]),
+        (&json!("whole"), &json!(0)),
+        "{told}"
+    );
 }
 
 #[test]
@@ -1418,6 +1429,11 @@ fn nmap_does_not_outlive_the_flow_that_started_it() {
     }
 }
 
+/// What an end names a line of the log by.
+fn hash_of(line: &Value) -> String {
+    weapon_core::library::hash(format!("{line}\n").as_bytes())
+}
+
 #[test]
 fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
     let desk = Desk::new("alone");
@@ -1440,7 +1456,16 @@ fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
     );
     assert_eq!(desk.jobs("wide", 1)[0].state, "cancelled");
     let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
-    assert!(log.contains("flow.left") && log.contains("flow.end"));
+    assert!(log.contains("flow.left"));
+    let line = |action: &str| -> Value {
+        let mut all = log.lines().map(|l| l.parse::<Value>().unwrap());
+        all.find(|l| l["action"] == action).unwrap()
+    };
+    assert_eq!(
+        line("flow.end")["of"],
+        hash_of(&line("flow.start")),
+        "{log}"
+    );
     // Somebody stops the next one while it is cleaned up after: that is how it ended.
     let next = desk.scan(action()).unwrap();
     desk.jobs("wide", 2);
@@ -1451,7 +1476,7 @@ fn a_flow_whose_process_is_killed_ends_its_scans_itself() {
         let log = std::fs::read_to_string(desk.dir.join("audit.jsonl")).unwrap();
         let ends = log
             .lines()
-            .filter(|l| l.contains("flow.left") || l.contains("\"last\""));
+            .filter(|l| l.contains("flow.left") || l.contains("\"flow.end\""));
         ends.filter(|l| l.contains(&next)).count() == 2
     });
     assert_eq!(desk.over(&next)["state"], "cancelled");

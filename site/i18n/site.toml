@@ -1081,6 +1081,7 @@ engagement = { cs = "Platná zakázka: co povoluje a do kdy, nebo proč žádná
 events = { cs = "Jedna stránka toho, co sken našel, od kurzoru dál", of = "d584ec40" }
 compare = { cs = "Co se mezi dvěma skeny otevřelo, zavřelo nebo zůstalo bez odpovědi a které stroje z pozdějšího odpověděly stejně (jejich textům nevěřte)", of = "f6ccf071" }
 library = { cs = "Zeptá se knihovny, která běží uvnitř weaponu; otázky sdílejí její paměť", of = "3610f636" }
+audit = { cs = "Zkontroluje auditní log: zda je jeho řetěz celý, co začalo a nemá konec a zda v něm pořád je řádek, který jste si poznamenali. Bez otisku poznamenaného jinde se uříznutý konec, smazaný nebo přepsaný soubor ani změněný poslední řádek nepozná.", of = "a984ce3e" }
 [labs.console.labels]
 remote = { same = "Server" }
 tool = { en = "Tool", cs = "Nástroj" }
@@ -1100,6 +1101,8 @@ before = { en = "Earlier job", cs = "Dřívější úloha" }
 compare_after = { en = "Later job", cs = "Pozdější úloha" }
 name = { en = "Library", cs = "Knihovna" }
 questions = { en = "Questions", cs = "Otázky" }
+hash = { en = "Noted hash", cs = "Poznamenaný otisk" }
+line = { en = "Noted line", cs = "Poznamenaný řádek" }
 [labs.console.fields]
 remote = { en = "The server's name in the configuration", cs = "Jméno serveru v konfiguraci" }
 tool = { en = "The name of the tool, as `tools` tells it", cs = "Název nástroje, jak ho uvádí `tools`" }
@@ -1118,6 +1121,8 @@ before = { en = "The id of the earlier job", cs = "Id dřívější úlohy" }
 compare_after = { en = "The id of the later job", cs = "Id pozdější úlohy" }
 name = { en = "The library's name in the configuration", cs = "Jméno knihovny v konfiguraci" }
 questions = { en = "The questions, as a JSON array", cs = "Otázky jako pole JSON" }
+hash = { en = "The hash of a line that you noted, such as `last.hash` of an earlier answer", cs = "Otisk řádku, který jste si poznamenali, třeba `last.hash` z dřívější odpovědi" }
+line = { en = "Instead of the hash, the noted line itself, exactly as it stood in the log", cs = "Místo otisku samotný poznamenaný řádek, přesně jak stál v logu" }
 
 [labs.recorded]
 title = { en = "The console over a recorded scan", cs = "Konzole nad zaznamenaným skenem" }

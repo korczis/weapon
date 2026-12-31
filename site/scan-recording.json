@@ -84,8 +84,7 @@
         "seconds": 60,
         "targets": [
          "192.0.2.0/28"
-        ],
-        "offline": true
+        ]
        },
        "plan": true,
        "remote": "masscan"
@@ -388,6 +387,34 @@
     },
     "name": "library",
     "needs": [
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show.",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {
+      "hash": {
+       "description": "The hash of a line that you noted, such as `last.hash` of an earlier answer",
+       "pattern": "^[0-9a-fA-F]{64}$",
+       "type": "string"
+      },
+      "line": {
+       "description": "Instead of the hash, the noted line itself, exactly as it stood in the log",
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "audit",
+    "needs": [
+     "introspect",
      "orchestrate"
     ]
    }

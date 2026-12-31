@@ -414,8 +414,9 @@ contributor adds a surface.
   was asked, by which surface and why it was refused, never the token shown); make audit-write
   failure fail-closed for `invoke` and `exec` (done: `Audit::write`). A refusal stands when its
   line cannot be written, with a warning. *Limits:* a flood at the HTTP door past 60 a minute per reason is
-  counted, not listed; successful reads, the text of a script,
-  malformed requests and the outcomes of calls are not recorded. Of 15 MCP requests, 9 leave a
+  counted, not listed; successful reads, the text of a script
+  and malformed requests are not recorded. What was started leaves a second line with how it ended, never with its
+  output, and a file that somebody rewrote, or whose last line somebody changed, shows it only against a hash kept elsewhere. Of 15 MCP requests, 9 leave a
   line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
 ---
@@ -471,7 +472,7 @@ artifact, the sixth is not built, and each is a direct answer to a phase of §5.
 | --- | --- | --- |
 | **Enforced authorization** | a local token on every HTTP request that is more than a read, and the exec token checked by value on every HTTP, MCP and `/live` path including Rhai `sh()`, while the operator's own command line only needs one to be set (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
 | **Isolation** | explicit scope/root; the server binds loopback unless the operator names another address, and reads need no token there either; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
-| **Audit trail** | append-only JSONL of every invoke, exec and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); shipping and monitoring it is the operator's part | Phase IV |
+| **Audit trail** | append-only JSONL of every invoke, exec and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); the end of what ran and a chain of hashes that `weapon audit` checks, which shows a cut end, a deleted or rewritten file and a changed last line only against a hash kept elsewhere; shipping and monitoring it is the operator's part | Phase IV |
 | **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode, default-deny (F4); a confirmation of each call is not built | Phases III–IV |
 | **Scope-bound egress** | a scan through a joined server needs a `Permit`, which only the engagement check can build; its decision is proven on a model in Lean, and the scanner's own plan is compared with it. The generic call path refuses tools that may reach the network. A local recipe or script is outside this control (ADR 0001 §4) | Phases I, III |
 | **Immediate stop** | **not built**: one flag or signal that would disable orchestrate and exec at once, and a revocable token | Phase V / the "genuinely dark point" |
@@ -650,7 +651,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |
 | Talk outline | `TALK.md` |

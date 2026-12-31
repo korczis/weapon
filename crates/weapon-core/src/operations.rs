@@ -3,7 +3,7 @@
 //! is one way in: [`Desk::run`].
 
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::audit::Audit;
+use crate::audit::{Audit, Ending, Start};
 use crate::config::Config;
 use crate::engagement::{Action, Engagement};
 use crate::findings;
@@ -73,7 +73,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 10] = [
+pub const OPERATIONS: [Operation; 11] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -259,6 +259,24 @@ pub const OPERATIONS: [Operation; 10] = [
         },
         run: |desk, own, input| desk.open(own, input, Desk::library),
     },
+    Operation {
+        name: "audit",
+        about: concat!("Check the audit log: whether its chain is whole, what began and has no end, and whether it still holds a line that you noted. ", crate::limit_of_the_log!()),
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &[],
+                json!({
+                    "hash": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description":
+                        "The hash of a line that you noted, such as `last.hash` of an earlier answer" },
+                    "line": text("Instead of the hash, the noted line itself, exactly as it stood in the log"),
+                }),
+                json!({}),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::audit),
+    },
 ];
 
 fn text(about: &str) -> Value {
@@ -338,6 +356,13 @@ struct Ask {
     questions: Vec<Value>,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Check {
+    hash: Option<String>,
+    line: Option<String>,
+}
+
 /// The engagement as a reader sees it, with nothing but its state when it cannot be used.
 fn engagement(path: &Path, now: DateTime<Utc>) -> Value {
     let read = Engagement::load(path).and_then(|e| e.readable().map(|()| e));
@@ -366,6 +391,8 @@ pub struct Desk<'a> {
     pub caller: &'a str,
     /// Set when nobody waits for the answer any more. A scan is then not started.
     pub gone: Arc<AtomicBool>,
+    /// When the time of the one who asks is over, for a script. It ends a check of the log.
+    pub until: Option<Instant>,
 }
 
 impl Desk<'_> {
@@ -523,6 +550,26 @@ impl Desk<'_> {
         }))
     }
 
+    /// An answer leaves no line of its own, so the last line is still the last one. A check that a mode
+    /// turns down is logged as refused, before this.
+    fn audit(&self, asked: Check) -> Result<Value, String> {
+        let noted = match (asked.hash, asked.line) {
+            (Some(_), Some(_)) => return Err("give `hash` or `line`, not both".into()),
+            (Some(hash), _) if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                Some(hash.to_ascii_lowercase())
+            }
+            (Some(_), _) => return Err("`hash` is a SHA-256 in 64 hex digits".into()),
+            (None, line) => line.map(|line| crate::chain::hash_of(&line)),
+        };
+        let waited = || {
+            let late = self.until.is_some_and(|until| Instant::now() >= until);
+            !late && !self.gone.load(Ordering::Relaxed)
+        };
+        let told = self.audit.check(noted.as_deref(), &waited);
+        let told = told.map_err(|e| format!("the audit log cannot be checked: {e}"))?;
+        Ok(json!(told))
+    }
+
     fn library(&self, asked: Ask) -> Result<Value, String> {
         let name = &asked.name;
         let entry = self.cfg.libraries.iter().find(|l| l.name == *name);
@@ -537,10 +584,15 @@ impl Desk<'_> {
         let mut answers = Vec::new();
         for question in &asked.questions {
             let detail = json!({ "library": name, "question": question });
-            self.audit
-                .write("library.call", self.caller, detail)
-                .map_err(|e| format!("not asked, the audit log cannot be written: {e}"))?;
-            answers.push(library.call(question)?);
+            let begun = self.audit.begin(Start::Library, self.caller, detail);
+            let begun =
+                begun.map_err(|e| format!("not asked, the audit log cannot be written: {e}"))?;
+            let answer = library.call(question);
+            begun.end(match &answer {
+                Ok(_) => Ending::done(),
+                Err(_) => Ending::failed("the library failed"),
+            });
+            answers.push(answer?);
         }
         Ok(answers.into())
     }
@@ -569,6 +621,7 @@ mod tests {
             audit: Audit::new(&cfg.audit_log),
             caller: "test",
             gone: Arc::default(),
+            until: None,
         };
         desk.run(name, input)
     }
@@ -1072,7 +1125,8 @@ mod tests {
         let alone = run(&cfg, "library", twice.clone()).unwrap();
         assert_eq!(alone.as_array().unwrap().len(), 2);
         let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
-        assert_eq!(log.matches("library.call").count(), 2);
+        let ends = log.matches("\"action\":\"end\"").count();
+        assert_eq!((log.matches("library.call").count(), ends), (2, 2));
         let other = json!({ "name": "x", "questions": [] });
         assert!(run(&cfg, "library", other)
             .unwrap_err()
@@ -1085,6 +1139,57 @@ mod tests {
         assert!(run(&cfg, "library", twice)
             .unwrap_err()
             .contains("disabled"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_log_is_checked_and_a_noted_line_is_looked_for() {
+        let dir = dir("audit");
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
+        let why = run(&cfg, "audit", json!({})).unwrap_err();
+        assert!(why.starts_with("the audit log cannot be checked"), "{why}");
+        let audit = Audit::new(&cfg.audit_log);
+        audit.record("log", "test", json!({}));
+        audit.record("log", "test", json!({}));
+        let text = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        let told = run(&cfg, "audit", json!({})).unwrap();
+        assert_eq!(
+            (&told["state"], &told["lines"]),
+            (&json!("whole"), &json!(2))
+        );
+        assert!(told.get("noted").is_none());
+        let hash = told["last"]["hash"].as_str().unwrap().to_uppercase();
+        let held = |input| run(&cfg, "audit", input).unwrap()["noted"]["held"].clone();
+        assert_eq!(held(json!({ "hash": hash })), true);
+        assert_eq!(held(json!({ "line": text.lines().next() })), true);
+        assert_eq!(held(json!({ "line": "another" })), false);
+        for (input, wanted) in [
+            (json!({ "hash": hash, "line": "x" }), "not both"),
+            (json!({ "hash": "12" }), "64 hex digits"),
+        ] {
+            let why = run(&cfg, "audit", input).unwrap_err();
+            assert!(why.contains(wanted), "{why}");
+        }
+        // The last line is cut off: the answer cannot show it, and says so.
+        std::fs::write(&cfg.audit_log, text.split_inclusive('\n').next().unwrap()).unwrap();
+        let cut = run(&cfg, "audit", json!({})).unwrap();
+        assert_eq!((&cut["state"], &cut["lines"]), (&json!("whole"), &json!(1)));
+        let limit = cut["limit"].as_str().unwrap();
+        assert!(limit.contains("a cut end") && limit.contains("a deleted file"));
+        assert_eq!(held(json!({ "hash": hash })), false);
+        std::fs::write(&cfg.audit_log, &text).unwrap();
+        // Nothing was written by all that. A check that is turned down leaves a line.
+        assert_eq!(std::fs::read_to_string(&cfg.audit_log).unwrap(), text);
+        let about = OPERATIONS.iter().find(|o| o.name == "audit").unwrap().about;
+        assert!(about.contains(crate::chain::LIMIT), "{about}");
+        let mut shut = cfg.clone();
+        shut.modes.introspect = false;
+        assert!(run(&shut, "audit", json!({})).is_err());
+        let now = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert!(now[text.len()..].contains("\"asked\":\"audit\""), "{now}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

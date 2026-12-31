@@ -15,7 +15,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::audit::{After, Audit};
+use crate::audit::{After, Audit, Begun, Ending, Start};
 use crate::capability::Danger;
 use crate::config::{Config, JobList, RemoteMcp, ScanAnswer, ScanTools};
 use crate::engagement::{Permit, Planned};
@@ -259,16 +259,14 @@ impl Remote {
         Ok(Value::Object(args))
     }
 
-    /// Send the call. Whether it may be sent was decided by the caller, in [`Hub`].
-    fn send(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
-        said(&self.ask(tool, args)?)
-    }
-
-    /// The server's answer as it came. An error here says nothing about whether the tool ran.
+    /// The server's answer as it came. Whether it may be asked was decided by the caller, in [`Hub`]. An error here says nothing about whether the tool ran.
     fn ask(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         self.request("tools/call", json!({ "name": tool, "arguments": args }))
     }
 }
+
+/// How a call ended for which there was no connection, in the audit log.
+const NOT_ASKED: &str = "not asked, no connection";
 
 /// What a tool answered, or why it refused.
 fn said(result: &Value) -> Result<Value, String> {
@@ -358,6 +356,9 @@ pub struct Hub {
     patience: Duration,
     /// Set when nobody waits for the answer any more. A scan is then not started.
     gone: Arc<AtomicBool>,
+    /// What is done now is not held up by a log that cannot be written: it stops a scan, or looks for one that
+    /// may run.
+    anyway: bool,
 }
 
 /// How often a job is looked for whose start got no answer.
@@ -388,10 +389,8 @@ impl Caller for Looking<'_> {
             return Err("the time to look for it is over".into());
         }
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
-        self.hub
-            .audit
-            .record("remote.call", &self.hub.caller, detail);
-        self.hub.remote(remote)?.send(tool, args)
+        let begun = self.hub.log(Start::Call, detail)?;
+        self.hub.send(begun, remote, tool, args)
     }
 }
 
@@ -418,6 +417,7 @@ impl Hub {
             pause: Duration::from_secs(1),
             patience: Duration::from_secs(10),
             gone: Arc::default(),
+            anyway: false,
         }
     }
 
@@ -435,8 +435,24 @@ impl Hub {
         })
     }
 
+    /// Do `work`, whose lines need not be written where `anyway` is set.
+    fn with<T>(&mut self, anyway: bool, work: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.anyway;
+        self.anyway |= anyway;
+        let done = work(self);
+        self.anyway = before;
+        done
+    }
+
+    /// Whether a tool is the one that cancels the jobs of a scanner.
+    fn stops(&self, remote: &str, tool: &str) -> bool {
+        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(|s| s.cancel == tool);
+        self.endpoints.iter().any(|e| e.name == remote && stops(e))
+    }
+
     /// The connection to a server. One that failed is made anew, so that a server that was
-    /// started again is asked, and its contract judged, again.
+    /// started again is asked, and its contract judged, again. Whoever connects asks for the tools, so that
+    /// has its line before anything is sent.
     fn remote(&mut self, name: &str) -> Result<&mut Remote, String> {
         self.open.retain(|_, remote| !remote.way.lost());
         if !self.open.contains_key(name) {
@@ -446,7 +462,13 @@ impl Hub {
             let scanners = self.endpoints.iter().filter_map(|e| e.scan.as_ref());
             let starts = scanners.map(|s| (s.start.clone(), Effect::Emit));
             endpoint.effects.extend(starts);
-            let remote = Remote::connect(&endpoint, &self.locals, &self.caller)?;
+            let begun = self.log(Start::Tools, json!({ "remote": name }))?;
+            let remote = Remote::connect(&endpoint, &self.locals, &self.caller);
+            begun.end(match &remote {
+                Ok(_) => Ending::done(),
+                Err(_) => Ending::failed(NOT_ASKED),
+            });
+            let remote = remote?;
             self.judged(name, "", remote.pinned())?;
             self.open.insert(name.into(), remote);
         }
@@ -457,9 +479,29 @@ impl Hub {
     /// with orchestrate mode on, and after the line in the audit log.
     pub fn tools(&mut self, remote: &str) -> Result<Vec<Tool>, String> {
         self.may_ask(remote)?;
-        self.known(remote)?;
-        self.log("remote.tools", json!({ "remote": remote }))?;
         Ok(self.remote(remote)?.tools.values().cloned().collect())
+    }
+
+    /// Send a call whose line is written, and write how it ended.
+    fn send(
+        &mut self,
+        begun: Begun,
+        remote: &str,
+        tool: &str,
+        args: &Value,
+    ) -> Result<Value, String> {
+        let told = match self.remote(remote) {
+            Err(why) => Err((NOT_ASKED, why)),
+            Ok(server) => match server.ask(tool, args) {
+                Err(why) => Err(("no answer that can be used", why)),
+                Ok(told) => said(&told).map_err(|why| ("the tool answered with an error", why)),
+            },
+        };
+        begun.end(match &told {
+            Ok(_) => Ending::done(),
+            Err((kind, _)) => Ending::failed(kind),
+        });
+        told.map_err(|(_, why)| why)
     }
 
     /// The hash of everything the server says about its tools. [`Hub::tools`] leaves the line.
@@ -499,8 +541,8 @@ impl Hub {
         }
         let args = server.scan_arguments(&tools, &tools.plan, permit)?;
         let detail = json!({ "remote": remote, "tool": tools.plan, "args": args });
-        self.log("remote.call", detail)?;
-        let answer = self.remote(remote)?.send(&tools.plan, &args)?;
+        let begun = self.log(Start::Call, detail)?;
+        let answer = self.send(begun, remote, &tools.plan, &args)?;
         // From here on every answer that is not a plan inside the permit turns the scan down.
         let plan = planned(&answer, &tools.answer);
         let plan = plan.and_then(|plan| {
@@ -588,13 +630,29 @@ impl Hub {
             "remote": remote, "tool": tools.start, "args": args, "plan": plan,
             "engagement": permit.reference(),
         });
-        self.log("remote.emit", detail)?;
-        let key = permit.key();
+        let begun = self.log(Start::Scan, detail)?;
+        let job = self.started(remote, &tools, &args, &plan, permit.key());
+        begun.end(match &job {
+            Ok(_) => Ending::done(),
+            Err(_) => Ending::failed("no scan goes on as planned"),
+        });
+        job
+    }
+
+    /// Send the start of a scan whose line is written, and judge the job that came of it.
+    fn started(
+        &mut self,
+        remote: &str,
+        tools: &ScanTools,
+        args: &Value,
+        plan: &Planned,
+        key: &str,
+    ) -> Result<Value, String> {
         let looked = |looks| (looks, args.get(&tools.arguments.label).is_some());
         // Without a server nothing is sent.
         self.remote(remote)?;
         self.unsure = true;
-        let mut jobs = match self.remote(remote)?.ask(&tools.start, &args) {
+        let mut jobs = match self.remote(remote)?.ask(&tools.start, args) {
             Ok(answer) => match said(&answer) {
                 Ok(job) => {
                     let id = job.pointer(&tools.job).cloned().unwrap_or_default();
@@ -603,16 +661,16 @@ impl Hub {
                         false => vec![(id, job)],
                         true => {
                             let why = "the answer names no job";
-                            let found = self.lost(remote, &tools, looked(LOOKS), key, why);
+                            let found = self.lost(remote, tools, looked(LOOKS), key, why);
                             // Without the name, its plan can still be judged.
                             found.or_else(|e| there.then(|| vec![(id, job)]).ok_or(e))?
                         }
                     }
                 }
                 // A refusal can come from something between weapon and the scanner.
-                Err(why) => self.lost(remote, &tools, looked(1), key, &why)?,
+                Err(why) => self.lost(remote, tools, looked(1), key, &why)?,
             },
-            Err(why) => self.lost(remote, &tools, looked(LOOKS), key, &why)?,
+            Err(why) => self.lost(remote, tools, looked(LOOKS), key, &why)?,
         };
         let mut faults = Vec::new();
         if jobs.len() > 1 {
@@ -629,16 +687,16 @@ impl Hub {
             let same = job.pointer(&tools.job_plan);
             let same = same.ok_or_else(|| "the job names no plan".to_string());
             let why = match same.and_then(|p| planned(p, &tools.answer)) {
-                Ok(p) if p.is(&plan) && n == first => {
+                Ok(p) if p.is(plan) && n == first => {
                     goes_on = Some(id);
                     continue;
                 }
-                Ok(p) if p.is(&plan) => format!("the job {id} runs beside the first one"),
+                Ok(p) if p.is(plan) => format!("the job {id} runs beside the first one"),
                 Ok(_) => "the job is not what was planned".into(),
                 Err(why) => why,
             };
             let end = self
-                .cancel(remote, &tools, id)
+                .cancel(remote, tools, id)
                 .unwrap_or_else(|e| format!("it may still be running, its key is {key}: {e}"));
             let detail = json!({ "remote": remote, "job": id, "why": why, "end": end,
                 "engagement": self.engagement });
@@ -672,6 +730,7 @@ impl Hub {
         if job.is_null() {
             return Err("the scanner did not name it".into());
         }
+        self.with(true, |hub| hub.remote(remote).map(drop))?;
         let server = self.remote(remote)?;
         server.cancels(tools)?;
         let answer = server.ask(&tools.cancel, &json!({ &tools.cancel_job: job }));
@@ -736,6 +795,7 @@ impl Hub {
         looks: usize,
     ) -> Result<Vec<Value>, String> {
         let (pause, until) = (self.pause, Instant::now() + self.patience);
+        let before = std::mem::replace(&mut self.anyway, true);
         let mut asking = Looking { hub: self, until };
         let mut found = crate::jobs::labelled(&mut asking, remote, list, label);
         for _ in 1..looks {
@@ -747,14 +807,17 @@ impl Hub {
             // A list that was read says more than a later one that was not.
             found = again.or(found);
         }
+        self.anyway = before;
         found
     }
 
-    /// What cannot be recorded is not sent. Only a stop is, see `call`.
-    fn log(&self, action: &str, detail: Value) -> Result<(), String> {
-        self.audit
-            .write(action, &self.caller, detail)
-            .map_err(|e| format!("nothing was sent, the audit log cannot be written: {e}"))
+    /// What cannot be recorded is not sent, but for what must go on `anyway`.
+    fn log(&self, what: Start, detail: Value) -> Result<Begun, String> {
+        if self.anyway {
+            return Ok(self.audit.begin_anyway(what, &self.caller, detail));
+        }
+        let begun = self.audit.begin(what, &self.caller, detail);
+        begun.map_err(|e| format!("nothing was sent, the audit log cannot be written: {e}"))
     }
 
     /// Record that a tool is not asked, and give back why.
@@ -805,21 +868,20 @@ impl Hub {
 
 impl Caller for Hub {
     fn check(&mut self, remote: &str, tool: &str) -> Result<(Effect, Danger), String> {
-        self.judge(remote, tool, self.looks.clone())
+        let (stops, looks) = (self.stops(remote, tool), self.looks.clone());
+        self.with(stops, |hub| hub.judge(remote, tool, looks))
     }
 
     fn call(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
         self.check(remote, tool)?;
         let detail = json!({ "remote": remote, "tool": tool, "args": args });
-        let stops = |e: &RemoteMcp| e.scan.as_ref().is_some_and(|s| s.cancel == tool);
-        match self.endpoints.iter().any(|e| e.name == remote && stops(e)) {
-            // A stop is never held up by a log that cannot be written.
-            true => self.audit.record("remote.call", &self.caller, detail),
-            false => self.log("remote.call", detail)?,
-        }
         let empty = Value::Object(Map::new());
         let args = if args.is_null() { &empty } else { args };
-        self.remote(remote)?.send(tool, args)
+        // A stop is never held up by a log that cannot be written.
+        self.with(self.stops(remote, tool), |hub| {
+            let begun = hub.log(Start::Call, detail)?;
+            hub.send(begun, remote, tool, args)
+        })
     }
 
     fn read(&mut self, remote: &str, tool: &str, args: &Value) -> Result<Value, String> {
@@ -1213,8 +1275,22 @@ pub(crate) mod tests {
         assert!(seen.lock().unwrap().is_empty(), "nobody was asked");
         hub.orchestrate = true;
         assert_eq!(hub.tools("m").unwrap().len(), 3);
-        assert_eq!(last()["action"], "remote.tools");
-        assert_eq!(last()["detail"], json!({ "remote": "m" }));
+        let log = std::fs::read_to_string(&audit).unwrap();
+        let asked: Value = log.lines().nth_back(1).unwrap().parse().unwrap();
+        assert_eq!(asked["action"], "remote.tools");
+        assert_eq!(asked["detail"], json!({ "remote": "m" }));
+        let of = crate::chain::hash_of(&asked.to_string());
+        assert_eq!(
+            (&last()["action"], &last()["of"]),
+            (&json!("end"), &json!(of))
+        );
+        assert!(last()["detail"].get("error").is_none());
+        // Nobody is there any more.
+        hub.open.clear();
+        hub.endpoints[0].url = "local:nobody".into();
+        assert!(hub.tools("m").is_err());
+        assert_eq!(last()["detail"]["error"], NOT_ASKED);
+        hub.endpoints[0].url = "local:here".into();
         // What cannot be written down is not asked.
         let (locals, seen) = inside(listing(), vec![]);
         (hub.locals, hub.audit) = (locals, Audit::new("src"));
@@ -1222,6 +1298,57 @@ pub(crate) mod tests {
         assert!(hub.tools("m").unwrap_err().contains("nothing was sent"));
         assert!(seen.lock().unwrap().is_empty());
         std::fs::remove_file(&audit).unwrap();
+    }
+
+    /// Whoever connects sends something, so its line is there before.
+    #[test]
+    fn a_neighbour_is_not_contacted_before_there_is_a_line() {
+        let (locals, seen) = inside(listing(), vec![]);
+        let (mut near, audit) = hub("local:here", &[], "FIRST");
+        near.locals = locals;
+        let kept = std::mem::replace(&mut near.audit, Audit::new("src"));
+        for why in [
+            near.call("m", "plan", &Value::Null).unwrap_err(),
+            near.check("m", "plan").unwrap_err(),
+            near.contract("m").unwrap_err(),
+        ] {
+            assert!(why.contains("nothing was sent"), "{why}");
+        }
+        assert_eq!(seen.lock().unwrap().len(), 0, "nobody heard anything");
+        // Nobody is there: that has its beginning and its end.
+        near.audit = kept;
+        near.endpoints[0].url = "local:nobody".into();
+        assert!(near.call("m", "plan", &Value::Null).is_err());
+        let log = std::fs::read_to_string(&audit).unwrap();
+        let all: Vec<Value> = log.lines().map(|l| l.parse().unwrap()).collect();
+        assert_eq!((all.len(), &all[0]["action"]), (2, &json!("remote.tools")));
+        assert_eq!(all[1]["detail"]["error"], NOT_ASKED);
+        let first = crate::chain::hash_of(log.lines().next().unwrap());
+        assert_eq!(all[1]["of"], first);
+        std::fs::remove_file(&audit).unwrap();
+        // The same over a socket.
+        let (url, seen) = server(hello());
+        let (mut far, _) = hub(&url, &[], "");
+        far.audit = Audit::new("src");
+        assert!(far.tools("m").unwrap_err().contains("nothing was sent"));
+        assert_eq!(seen.lock().unwrap().len(), 0);
+    }
+
+    /// A stop is sent also when it has to connect first and no line can be written.
+    #[test]
+    fn a_stop_without_a_log_connects_and_is_sent() {
+        let done = told(json!({ "id": "j", "state": "cancelled" }));
+        let (locals, seen) = inside(usual(&ALL), vec![done]);
+        let tools = tools_of_a_scanner();
+        let (mut hub, _) = hub("local:here", &[&tools.cancel], "STOP");
+        hub.endpoints[0].scan = Some(tools.clone());
+        (hub.locals, hub.audit) = (locals, Audit::new("src"));
+        let job = json!({ "job": "j" });
+        hub.call("m", &tools.cancel, &job).unwrap();
+        assert_eq!(count(&seen.lock().unwrap(), &tools.cancel), 1);
+        // Only the stop goes on without a line.
+        let why = hub.call("m", &tools.plan, &json!({})).unwrap_err();
+        assert!(why.contains("nothing was sent"), "{why}");
     }
 
     /// A caller that is gone when the plan comes starts nothing; one that goes after the start
@@ -1241,7 +1368,7 @@ pub(crate) mod tests {
         assert!(!audit.contains("remote.emit"), "{audit}");
         let (out, _, audit) = scan(usual(&ALL), answers(), |_| ());
         assert!(out.is_ok());
-        let last: Value = serde_json::from_str(audit.lines().last().unwrap()).unwrap();
+        let last: Value = audit.lines().nth_back(1).unwrap().parse().unwrap();
         assert_eq!(last["action"], "remote.emit.started");
         assert_eq!(last["detail"]["job"], "j");
         assert!(last["detail"]["key"]
@@ -1907,6 +2034,7 @@ pub(crate) mod tests {
         assert!(none.why.contains("its key is weapon-") && none.why.contains("it was not sent"));
         assert_eq!((none.unsure, sent), (false, 0));
         assert_eq!(audit.matches("\"remote.emit\"").count(), 1);
+        assert!(audit.contains("no scan goes on as planned"), "{audit}");
         // The answer names no job, so nobody knows.
         let (none, sent, _) = started(vec![plan(), told(Value::Null)], "UNNAMED");
         assert_eq!((none.unsure, sent), (true, 1));
@@ -1953,14 +2081,17 @@ pub(crate) mod tests {
             ]
             .contains(&wanted);
             assert_eq!(audit.matches("\"refused\"").count(), usize::from(forbidden));
-            assert_eq!(audit.lines().count(), usize::from(forbidden), "{audit}");
+            // Beside it stands only that the server was asked for its tools.
+            let asks = |l: &&str| l.contains("\"remote.tools\"") || l.contains("\"end\"");
+            let others = audit.lines().filter(|l| !asks(l)).count();
+            assert_eq!(others, usize::from(forbidden), "{audit}");
             let named = audit.matches("\"engagement\":\"letter\"").count();
             assert_eq!(named, usize::from(forbidden), "{audit}");
         }
         let deaf = |h: &mut Hub| h.audit = Audit::new("src");
         let (out, seen, _) = scan(usual(&ALL), vec![], deaf);
         assert!(out.unwrap_err().contains("nothing was sent"));
-        assert_eq!(seen.len(), 3, "not even the plan was asked for");
+        assert!(seen.is_empty(), "nobody was asked anything");
     }
 
     /// What the client excluded has to reach the tool that starts.

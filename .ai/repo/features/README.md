@@ -76,7 +76,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | Feature | command | http | mcp | rhai | webmcp | tested | documented | enforced | explained | landing | lab | production |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Arsenal](arsenal.md) | yes | gap | gap | gap | n/a | yes | yes | yes | yes | yes | gap | yes |
-| [Audit log](audit-log.md) | n/a | n/a | n/a | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Audit log](audit-log.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Correlation](correlation.md) | gap | gap | gap | gap | n/a | yes | yes | gap | gap | gap | gap | gap |
 | [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Exec gate](exec-gate.md) | n/a | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |

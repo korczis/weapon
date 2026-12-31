@@ -192,7 +192,7 @@ fn told(fact: &Value, words: bool, czech: bool) -> String {
     }
     let mut out = String::new();
     for (i, digit) in plain.chars().enumerate() {
-        if i > 0 && (plain.len() - i) % 3 == 0 {
+        if i > 0 && (plain.len() - i).is_multiple_of(3) {
             out.push(if czech { ' ' } else { ',' });
         }
         out.push(digit);

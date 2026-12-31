@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use weapon_arsenal::{clear, Asked, Limits, Mode, Plan, Tool};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{After, Audit, Ending};
 use weapon_core::config::Step;
 use weapon_core::engagement::Action;
 use weapon_core::transport::Transport;
@@ -316,10 +316,10 @@ impl What {
     }
 
     /// What the log calls the end of its jobs.
-    fn log(&self) -> &str {
+    fn log(&self) -> After {
         match self {
-            Self::Program(_) => "arsenal.end",
-            Self::Flow { .. } => "flow.end",
+            Self::Program(_) => After::Arsenal,
+            Self::Flow { .. } => After::Flow,
         }
     }
 
@@ -586,7 +586,7 @@ impl Server {
         let job = self.job(id)?;
         // A stop is never held up by a log that cannot be written.
         let audit = Audit::new(&self.cfg.audit_log);
-        audit.record("arsenal.stop", &self.caller, json!({ "job": id }));
+        audit.record_and_go("arsenal.stop", &self.caller, json!({ "job": id }));
         job.stop()?;
         let until = Instant::now() + STOPPING;
         while job.state()? == State::Running && Instant::now() < until {
@@ -610,8 +610,11 @@ impl Server {
                         "why": format!("stopped; the processes that kept it were gone{also}") });
                     // What ended before was told by whoever ended it.
                     if ran {
-                        let detail = json!({ "job": id, "group": group(&job), "end": end });
-                        audit.record(self.what.log(), &self.caller, detail);
+                        let mut how = Ending::told(&end).job(id);
+                        if let Some(group) = group(&job) {
+                            how = how.count("group", group);
+                        }
+                        audit.ended(self.what.log(), &self.caller, &began(&job), how);
                     }
                     if state == State::Lost {
                         job.finish(&end)?;
@@ -647,10 +650,26 @@ impl Server {
     }
 }
 
+/// The first event of a job. For a program it holds its process group and its line in the audit log.
+fn first(job: &Job) -> Value {
+    let page = job.page(0, 1).ok();
+    page.and_then(|page| page.events.into_iter().next())
+        .unwrap_or_default()
+}
+
 /// The process group of the program of a job, as the job told it.
 fn group(job: &Job) -> Option<i64> {
-    let began = job.page(0, 1).ok()?.events;
-    began.first()?["pid"].as_i64()
+    first(job)["pid"].as_i64()
+}
+
+/// The line of the audit log that says that a job starts, null when the job does not know it.
+fn began(job: &Job) -> Value {
+    let own = job.request().map(|request| request.log);
+    let own = own.unwrap_or_default();
+    if own.is_null() {
+        return first(job)["log"].clone();
+    }
+    own
 }
 
 /// Whether a process group of this user is there.

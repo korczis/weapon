@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod capability;
+pub mod chain;
 pub mod config;
 pub mod correlation;
 pub mod discovery;
@@ -28,6 +29,7 @@ pub mod remote;
 pub mod request;
 pub mod rhai_engine;
 mod rhai_guards;
+mod running;
 pub mod scripts;
 pub mod secret;
 pub mod transport;

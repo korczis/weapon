@@ -18,7 +18,7 @@ use rhai::{ParseErrorType, Position, Token, AST};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::audit::Audit;
+use crate::audit::{Audit, Begun, Ending, Programs, Start};
 use crate::capability::{execute_raw, Capability, InvokeResult};
 use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
@@ -391,7 +391,7 @@ pub fn run_script(
 }
 
 /// Run a script of the workspace by its place in the registry. It gets no shell, whoever calls,
-/// and no arguments, because a script has no way to read them.
+/// and no arguments, because a script has no way to read them. `begun` is its line in the audit log.
 pub fn run_saved(
     cfg: &Config,
     reg: Arc<Registry>,
@@ -399,7 +399,26 @@ pub fn run_saved(
     saved: &Capability,
     args: &[String],
     by: By,
+    begun: Begun,
 ) -> anyhow::Result<serde_json::Value> {
+    let said = saved_said(cfg, reg, audit, saved, args, by);
+    begun.end(match &said {
+        Ok(said) => Ending::done().cut(said.left_out > 0),
+        Err(_) => Ending::failed("the script failed or was stopped"),
+    });
+    let mut told = json!(said?);
+    told["kind"] = json!(saved.kind);
+    Ok(told)
+}
+
+fn saved_said(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    saved: &Capability,
+    args: &[String],
+    by: By,
+) -> anyhow::Result<Said> {
     anyhow::ensure!(
         args.is_empty(),
         "`{}` is a script and takes no arguments",
@@ -407,9 +426,7 @@ pub fn run_saved(
     );
     let script = std::fs::read_to_string(&saved.source)?;
     let by = By { shell: None, ..by };
-    let mut told = json!(run_script(cfg, reg, audit, &script, by)?);
-    told["kind"] = json!(saved.kind);
-    Ok(told)
+    run_script(cfg, reg, audit, &script, by)
 }
 
 /// Why a script may not go on.
@@ -436,6 +453,11 @@ impl End {
     /// The time counts from now, for everything that holds this end.
     pub(crate) fn begin(&self) {
         self.began.set(Instant::now());
+    }
+
+    /// When its time is over; none where that is too far away to tell.
+    fn until(&self) -> Option<Instant> {
+        self.began.get().checked_add(self.bounds.time)
     }
 
     fn reached(&self) -> Option<String> {
@@ -516,21 +538,20 @@ impl Host {
     /// Record a call, tell it, run it and tell its end. A stopped run starts nothing more.
     fn call(
         &self,
-        action: &str,
+        what: Start,
         detail: serde_json::Value,
         name: &str,
         args: &[String],
-        work: impl FnOnce() -> anyhow::Result<InvokeResult>,
+        work: impl FnOnce(&Programs) -> anyhow::Result<InvokeResult>,
     ) -> Answer {
         self.end.goes_on()?;
-        self.audit
-            .write(action, &self.caller, detail)
-            .map_err(|e| e.to_string())?;
+        let begun = self.audit.begin(what, &self.caller, detail);
+        let begun = begun.map_err(|e| e.to_string())?;
         (self.tell)(Event::Call {
             name: name.into(),
             args: args.to_vec(),
         });
-        let r = work().map_err(|e| e.to_string())?;
+        let r = begun.around(work).map_err(|e| e.to_string())?;
         (self.tell)(Event::Done {
             name: name.into(),
             exit: r.exit,
@@ -556,7 +577,9 @@ impl Host {
                 Call::Script(_) => Err(format!("`{id}` is a script and no script runs another")),
             });
         let program = judged.map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
-        self.call("rhai.invoke", detail, id, args, || program.run())
+        self.call(Start::ScriptInvoke, detail, id, args, |with| {
+            program.run(with)
+        })
     }
 }
 
@@ -640,9 +663,13 @@ pub fn run(
             let why = "exec mode is disabled (set modes.exec and an exec token)".into();
             return Err(h.refuse("rhai.sh", detail, why));
         };
-        h.call("rhai.sh", detail, "sh", &[command.into()], || {
-            Ok(execute_raw(shell, command, &root, &hidden)?)
-        })
+        h.call(
+            Start::ScriptShell,
+            detail,
+            "sh",
+            &[command.into()],
+            |with| Ok(execute_raw(shell, command, &root, &hidden, with)?),
+        )
     });
 
     let (h, whole) = (host.clone(), cfg.clone());
@@ -658,8 +685,14 @@ pub fn run(
             audit: h.audit.clone(),
             caller: &h.caller,
             gone: h.end.stop.clone(),
+            until: h.end.until(),
         };
-        rhai::serde::to_dynamic(desk.run(name, input)?)
+        let told = desk.run(name, input);
+        // An operation that ended because the script's time did is told as that.
+        if told.is_err() {
+            h.end.goes_on()?;
+        }
+        rhai::serde::to_dynamic(told?)
     });
 
     engine.register_fn("log", move |value: rhai::Dynamic| {
@@ -769,11 +802,23 @@ mod tests {
             ..echo_registry().all()[0].clone()
         };
         let cfg = with_shell();
+        let path = std::env::temp_dir().join(format!("weapon-saved-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
         let ask = |args: &[String]| {
+            let log = Audit::new(&path);
+            let begun = log.begin(Start::Invoke, "test", json!({})).unwrap();
             let (shell, by) = (cfg.operators_shell(), By::new("test"));
             let by = By { shell, ..by };
-            run_saved(&cfg, echo_registry(), audit(), &saved, args, by)
+            run_saved(&cfg, echo_registry(), log, &saved, args, by, begun)
         };
+        // How the last one ended, without how long it took.
+        let ended = || {
+            let log = std::fs::read_to_string(&path).unwrap();
+            let end: serde_json::Value = log.lines().last().unwrap().parse().unwrap();
+            assert_eq!(end["action"], "end");
+            (end["detail"]["error"].clone(), end["detail"]["cut"].clone())
+        };
+        let failed = json!("the script failed or was stopped");
         let told = ask(&[]).unwrap();
         assert_eq!(
             (&told["kind"], &told["printed"]),
@@ -781,12 +826,22 @@ mod tests {
         );
         let refused = told["result"].as_str().unwrap();
         assert!(refused.contains("exec mode is disabled"), "{told}");
+        assert_eq!(ended(), (json!(null), json!(false)));
         assert!(ask(&["x".into()])
             .unwrap_err()
             .to_string()
             .contains("no arguments"));
+        assert_eq!(ended(), (failed, json!(null)));
+        std::fs::write(
+            &source,
+            r#"let t = "0123456789"; for i in 0..11 { t += t; } for i in 0..100 { print(t); }"#,
+        )
+        .unwrap();
+        assert!(ask(&[]).unwrap()["left_out"].as_u64().unwrap() > 0);
+        assert_eq!(ended(), (json!(null), json!(true)));
         std::fs::remove_file(source).unwrap();
         assert!(ask(&[]).is_err());
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -807,6 +862,30 @@ mod tests {
     fn the_text_of_operate_names_every_operation() {
         let names = OPERATIONS.map(|o| o.name).join(", ");
         assert_eq!(OPERATE, format!("Run an operation of weapon: {names}"));
+    }
+
+    /// The check waits for a log that somebody holds, and the time of the script ends that.
+    #[test]
+    fn an_operation_ends_with_the_time_of_the_script() {
+        let log = std::env::temp_dir().join(format!("weapon-rhai-time-{}", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        let mut cfg = Config {
+            audit_log: log.clone(),
+            ..Config::default()
+        };
+        cfg.script.seconds = 1.try_into().unwrap();
+        let audit = Audit::new(&log);
+        audit.record("log", "test", json!({}));
+        let held = std::fs::File::open(&log).unwrap();
+        held.lock().unwrap();
+        let (reg, began) = (Arc::new(Registry::new(vec![])), Instant::now());
+        let script = "operate(\"audit\", #{})";
+        let end = run(&cfg, reg, audit, script, By::new("test"), |_| ());
+        let why = end.unwrap_err().message;
+        assert!(why.contains("longer than 1 seconds"), "{why}");
+        // The lock alone is waited for much longer.
+        assert!(began.elapsed() < Duration::from_secs(4), "{why}");
+        std::fs::remove_file(&log).unwrap();
     }
 
     #[test]
@@ -1033,8 +1112,9 @@ mod tests {
         let ask = |cfg: &Config, script: &str| {
             let end = run_script(cfg, reg.clone(), Audit::new(&path), script, "test");
             let log = std::fs::read_to_string(&path).unwrap();
-            let last: serde_json::Value =
-                serde_json::from_str(log.lines().last().unwrap()).unwrap();
+            let mut lines = log.lines().map(|l| l.parse::<serde_json::Value>().unwrap());
+            // Of a call that ran it is the last but its end.
+            let last = lines.rfind(|l| l["action"] != "end").unwrap();
             (end.map_err(|e| e.to_string()), last["action"].clone())
         };
         let shut = Config::default();

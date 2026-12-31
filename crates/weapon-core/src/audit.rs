@@ -1,20 +1,34 @@
 //! Append-only JSONL audit log. Every invocation, raw exec and refusal is recorded.
+//!
+//! What starts something writes its line first ([`Audit::begin`]) and a second one when it ended
+//! ([`Begun`]). In a file each line carries a number and the hash of the line before ([`crate::chain`]).
+//! Each line also has a random `salt`, which no answer hands out: without it a caller who is told the
+//! hash of a line could try what may stand in it until the hash fits.
+//!
+//! A line is handed to the system and not forced to the disk, so the last ones can be lost with the power.
 
-use std::fs::File;
-use std::io::Write;
+use std::fs::{File, TryLockError};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+
+use crate::capability::InvokeResult;
+use crate::chain::{self, Last, Line, MOST_LINE};
+use crate::running::{Running, Writing};
 
 /// Names each kind of line once: a new one has its name and stands in `ALL`, or it does not compile.
-macro_rules! after {
-    ($($(#[$about:meta])* $kind:ident = $action:literal,)+) => {
-        /// A line that tells what became of something the log already holds. The topic of the site
-        /// about the log names every one, and a test compares the two (`tests/docs.rs`).
+macro_rules! kinds {
+    ($(#[$all:meta])* $name:ident: $($(#[$about:meta])* $kind:ident = $action:literal,)+) => {
+        $(#[$all])*
         #[derive(Debug, Clone, Copy, PartialEq)]
-        pub enum After { $($(#[$about])* $kind,)+ }
+        pub enum $name { $($(#[$about])* $kind,)+ }
 
-        impl After {
+        impl $name {
             pub const ALL: &'static [Self] = &[$(Self::$kind,)+];
 
             /// The action of the line.
@@ -25,9 +39,18 @@ macro_rules! after {
     };
 }
 
-after! {
+kinds! {
+    /// A line that tells what became of something the log already holds. The topic of the site
+    /// about the log names every one, and a test compares the two (`tests/docs.rs`).
+    After:
+    /// Something of [`Start`] ended that has no end of its own below.
+    End = "end",
+    /// A flow ended.
+    Flow = "flow.end",
     /// A program of the arsenal ended.
     Arsenal = "arsenal.end",
+    /// A part of the output of such a program is missing.
+    ArsenalCut = "arsenal.cut",
     /// A follow of a job over `/live` ended.
     Follow = "follow.end",
     /// A handler of `weapon react` ran, with its error.
@@ -42,6 +65,249 @@ after! {
     ScanLost = "remote.emit.lost",
 }
 
+kinds! {
+    /// A line that says that something starts. Each gets a second line that names it in `of` once it
+    /// is over, and the check of the log lists those that have none.
+    Start:
+    /// A capability, a saved script among them.
+    Invoke = "invoke",
+    /// A command line of the exec mode.
+    Exec = "exec",
+    /// A capability that a script calls.
+    ScriptInvoke = "rhai.invoke",
+    /// A command line of a script.
+    ScriptShell = "rhai.sh",
+    /// A joined server is asked for its tools.
+    Tools = "remote.tools",
+    /// A tool of a joined server.
+    Call = "remote.call",
+    /// The request that starts a scan. It ends with the answer; the job goes on at its scanner.
+    Scan = "remote.emit",
+    /// A question to a library.
+    Library = "library.call",
+    /// A flow, with [`After::Flow`].
+    Flow = "flow.start",
+    /// A program of the arsenal, with [`After::Arsenal`].
+    Arsenal = "arsenal.run",
+    /// A follow of a job, with [`After::Follow`].
+    Follow = "follow",
+}
+
+impl Start {
+    pub(crate) fn named(action: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|s| s.action() == action)
+    }
+
+    /// The kind of line that says that it ended.
+    pub fn over(self) -> After {
+        match self {
+            Self::Flow => After::Flow,
+            Self::Arsenal => After::Arsenal,
+            Self::Follow => After::Follow,
+            _ => After::End,
+        }
+    }
+}
+
+impl After {
+    /// The kind of a line that says that something ended, for [`crate::chain`].
+    pub(crate) fn end(action: &str) -> Option<Self> {
+        Start::ALL
+            .iter()
+            .map(|s| s.over())
+            .find(|a| a.action() == action)
+    }
+}
+
+/// How something ended, in words of weapon's own or of the system's, exit codes and counts. Neither its
+/// output nor the text of its error goes into the log, because either may hold anything. Who needs the
+/// text finds it in the answer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Ending {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    /// Whether a part of the output is missing. Left out where nobody looked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cut: Option<bool>,
+    #[serde(flatten)]
+    more: Map<String, Value>,
+}
+
+impl Ending {
+    /// The beginnings of reasons that are weapon's own words, the longest first.
+    const REASONS: [&str; 2] = ["stopped, its time is over", "stopped"];
+
+    /// It gave its answer. Only a program has an exit code.
+    pub fn done() -> Self {
+        Self::default()
+    }
+
+    pub fn failed(kind: &'static str) -> Self {
+        Self::done().because(kind)
+    }
+
+    /// Of a program.
+    pub fn of(ran: &anyhow::Result<InvokeResult>) -> Self {
+        match ran {
+            Ok(ran) => Self::exited(ran.exit.map(i64::from)),
+            Err(e) => Self {
+                error: Some(match e.downcast_ref::<std::io::Error>() {
+                    Some(e) => e.kind().to_string(),
+                    None => "failed".into(),
+                }),
+                ..Self::default()
+            },
+        }
+    }
+
+    fn exited(exit: Option<i64>) -> Self {
+        Self {
+            exit,
+            error: exit.is_none().then(|| "ended by a signal".into()),
+            ..Self::default()
+        }
+    }
+
+    /// Of a run or a follow, from the last event that its reader was told: whether it exited, failed or
+    /// was stopped, and its numbers. Everything else in the event is left out.
+    pub fn told(end: &Value) -> Self {
+        let kind = end["event"].as_str().or(end["type"].as_str());
+        let why = end["why"].as_str().unwrap_or_default();
+        let known = Self::REASONS.iter().find(|known| why.starts_with(**known));
+        let mut how = match kind {
+            Some("exited") => Self::exited(end["code"].as_i64()),
+            Some("followed") => Self::done(),
+            _ => Self::failed(known.unwrap_or(&"failed")),
+        };
+        let all = end.as_object().into_iter().flatten();
+        let counts =
+            all.filter(|(name, v)| name.as_str() != "code" && (v.is_number() || v.is_boolean()));
+        how.more
+            .extend(counts.map(|(name, v)| (name.clone(), v.clone())));
+        how
+    }
+
+    /// The same with another reason.
+    pub fn because(self, kind: &'static str) -> Self {
+        Self {
+            error: Some(kind.into()),
+            ..self
+        }
+    }
+
+    /// Whether a part of the output is missing, for somebody who looked.
+    pub fn cut(self, cut: bool) -> Self {
+        Self {
+            cut: Some(cut),
+            ..self
+        }
+    }
+
+    /// With the name that weapon gave to a job.
+    pub fn job(mut self, id: &str) -> Self {
+        self.more.insert("job".into(), id.into());
+        self
+    }
+
+    pub fn count(mut self, what: &'static str, n: i64) -> Self {
+        self.more.insert(what.into(), n.into());
+        self
+    }
+}
+
+/// Something that started and whose line is written. It ends with [`Begun::end`]. One that is dropped
+/// before that, by a panic or on another way that nobody thought of, is told as such, and so is one that
+/// a server leaves behind ([`Audit::leave`]). Only one whose process was killed has no end.
+#[derive(Debug)]
+#[must_use = "its end belongs in the log"]
+pub struct Begun {
+    audit: Audit,
+    id: u64,
+    line: Value,
+}
+
+/// What the end of a beginning needs.
+#[derive(Debug)]
+struct Run {
+    what: Start,
+    caller: String,
+    line: Value,
+    since: Instant,
+}
+
+/// Starts programs that a server which is told to stop can end.
+#[derive(Debug, Clone, Default)]
+pub struct Programs(Running<Run>);
+
+impl Programs {
+    /// Start a program without an input and wait for its end. Blocking.
+    pub(crate) fn output(&self, command: &mut Command) -> io::Result<Output> {
+        self.0.output(command)
+    }
+}
+
+impl Begun {
+    /// The hash of the line it belongs to, for another process that may have to write the end. Null when
+    /// the line could not be written.
+    pub fn line(&self) -> &Value {
+        &self.line
+    }
+
+    /// Run a program and write how it ended.
+    pub fn around(
+        self,
+        work: impl FnOnce(&Programs) -> anyhow::Result<InvokeResult>,
+    ) -> anyhow::Result<InvokeResult> {
+        let ran = work(&Programs(self.audit.running.clone()));
+        self.end(Ending::of(&ran));
+        ran
+    }
+
+    pub fn end(self, how: Ending) {
+        self.tell(how, PATIENCE);
+    }
+
+    /// Nothing where the end is written already.
+    fn tell(&self, how: Ending, patience: Duration) {
+        if let Some((run, _writing)) = self.audit.running.over(self.id) {
+            self.audit.over(&run, how, patience);
+        }
+    }
+}
+
+impl Drop for Begun {
+    fn drop(&mut self) {
+        let why = match std::thread::panicking() {
+            true => "weapon panicked",
+            false => "nobody told how it ended",
+        };
+        self.tell(Ending::failed(why), HURRY);
+    }
+}
+
+/// How long a line waits for another process that writes to the same log.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// The same before a stop is sent, which nothing may hold up.
+const HURRY: Duration = Duration::from_millis(500);
+/// How long the programs of a server that is told to stop have to end by themselves, and how long after
+/// they were killed their ends are waited for.
+const LEAVE: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(1)];
+/// How long between two tries.
+const BETWEEN: Duration = Duration::from_micros(200);
+
+/// The most bytes that a pipe takes whole or not at all, on every system.
+const AT_ONCE: usize = 512;
+
+/// How far from its end a log is read for its last line, at first and at most. Past that a new chain
+/// begins, and the check says so.
+const NEAR: u64 = 4 << 10;
+const FAR: u64 = 4 * MOST_LINE as u64;
+
+/// The most characters of a reason that stand in the line of a request that was too long.
+const MOST_WHY: usize = 1000;
+
 /// A thin writer around the audit log path.
 #[derive(Debug, Clone)]
 pub struct Audit {
@@ -52,6 +318,12 @@ pub struct Audit {
     /// It was a device or a pipe when it was named, such as /dev/null or /dev/stderr. On Linux the
     /// second leads to `pipe:[7]`, which only the system can open, so it is opened by its name.
     device: bool,
+    /// Held by the thread that writes to a device or a pipe, which may take a line in pieces. True after
+    /// a line of which only a part went in.
+    torn: Arc<Mutex<bool>>,
+    /// Held by the one check that may run at a time.
+    checks: Arc<Mutex<()>>,
+    running: Running<Run>,
 }
 
 impl Audit {
@@ -64,19 +336,103 @@ impl Audit {
             path,
             place,
             device,
+            torn: Arc::default(),
+            checks: Arc::default(),
+            running: Running::default(),
         }
+    }
+
+    /// The same for a server, which ends the programs it started before it stops.
+    pub fn serving(self) -> Self {
+        self.running.serve();
+        self
+    }
+
+    /// Whether everything that began has its end.
+    pub fn idle(&self) -> bool {
+        self.running.idle()
+    }
+
+    /// End what runs, with a line for each, because the server was told to stop. Nothing begins any more.
+    /// Programs are asked to end and then killed; what still has no end then gets it here. Blocking, for
+    /// about four seconds at most.
+    pub fn leave(&self) {
+        self.running.leave();
+        for (hard, long) in LEAVE.into_iter().enumerate() {
+            self.running.stop(hard == 1);
+            if self.running.idle_by(Instant::now() + long) {
+                return;
+            }
+        }
+        let until = Instant::now() + HURRY;
+        loop {
+            for run in self.running.rest() {
+                let left = until.saturating_duration_since(Instant::now());
+                self.over(&run, Ending::failed("weapon was stopped"), left);
+            }
+            // A line that is just being written, and a beginning that comes of one.
+            if self.running.idle_by(until.min(Instant::now() + BETWEEN)) || Instant::now() >= until
+            {
+                return;
+            }
+        }
+    }
+
+    /// Write the end of a beginning.
+    fn over(&self, run: &Run, how: Ending, patience: Duration) {
+        let ms = run.since.elapsed().as_millis();
+        let how = json!(how.count("ms", ms.try_into().unwrap_or(i64::MAX)));
+        let what = run.what.over().action();
+        let _ = self.append(what, &run.caller, how, Some(&run.line), patience);
     }
 
     /// Record an event. Failures to write are logged but never fatal.
-    pub fn record(&self, action: &str, caller: &str, detail: serde_json::Value) {
-        if let Err(e) = self.write(action, caller, detail) {
-            tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
-        }
+    pub fn record(&self, action: &str, caller: &str, detail: Value) {
+        let _ = self.write(action, caller, detail);
+    }
+
+    /// Record what comes before a stop, which is sent whether or not the line can be written, and soon.
+    pub fn record_and_go(&self, action: &str, caller: &str, detail: Value) {
+        let _ = self.append(action, caller, detail, None, HURRY);
     }
 
     /// Record what became of something that is in the log already.
-    pub fn after(&self, what: After, caller: &str, detail: serde_json::Value) {
+    pub fn after(&self, what: After, caller: &str, detail: Value) {
         self.record(what.action(), caller, detail);
+    }
+
+    /// Record that something starts, before it does: the caller does not start it on an error.
+    pub fn begin(&self, what: Start, caller: &str, detail: Value) -> std::io::Result<Begun> {
+        let writing = self.running.enter()?;
+        let line = self.append(what.action(), caller, detail, None, PATIENCE)?;
+        Ok(self.begun(what, caller, line, writing))
+    }
+
+    /// The same for a stop, which is sent whether or not its line can be written.
+    pub fn begin_anyway(&self, what: Start, caller: &str, detail: Value) -> Begun {
+        let writing = self.running.enter_anyway();
+        let line = self.append(what.action(), caller, detail, None, HURRY);
+        self.begun(what, caller, line.unwrap_or_default(), writing)
+    }
+
+    /// `writing` ends once it is among those that are open.
+    fn begun(&self, what: Start, caller: &str, line: Value, _writing: Writing<Run>) -> Begun {
+        let id = self.running.opened(Run {
+            what,
+            caller: caller.into(),
+            line: line.clone(),
+            since: Instant::now(),
+        });
+        Begun {
+            audit: self.clone(),
+            id,
+            line,
+        }
+    }
+
+    /// Record the end of what the line `of` began, null when nobody knows it any more.
+    pub fn ended(&self, what: After, caller: &str, of: &Value, how: Ending) {
+        let _ = self.append(what.action(), caller, json!(how), Some(of), PATIENCE);
     }
 
     /// Record a request that weapon turned down, and give back the reason for the caller. It is
@@ -85,60 +441,372 @@ impl Audit {
         &self,
         asked: &str,
         caller: &str,
-        detail: serde_json::Value,
+        detail: Value,
         why: impl Into<String>,
     ) -> String {
         let why = why.into();
         let detail = json!({ "asked": asked, "why": why, "request": detail });
-        self.record("refused", caller, detail);
+        let told = self.put("refused", caller, detail, None, PATIENCE);
+        if let Err(No::Long(bytes)) = told {
+            self.too_long(asked, caller, &why, bytes);
+        }
         why
     }
 
     /// Record an event that must not happen unrecorded: the caller stops on an error.
-    pub fn write(
+    pub fn write(&self, action: &str, caller: &str, detail: Value) -> std::io::Result<()> {
+        self.append(action, caller, detail, None, PATIENCE)
+            .map(drop)
+    }
+
+    /// The line of a request whose own line would be too long. It holds the length and not the request.
+    fn too_long(&self, asked: &str, caller: &str, why: &str, bytes: usize) {
+        let why: String = why.chars().take(MOST_WHY).collect();
+        let detail = json!({ "asked": asked, "why": why, "request": { "bytes": bytes } });
+        let _ = self.put("refused", caller, detail, None, PATIENCE);
+    }
+
+    /// Write one line and give back its hash. What is too long for a line leaves a refusal in its place.
+    fn append(
         &self,
         action: &str,
         caller: &str,
-        detail: serde_json::Value,
-    ) -> std::io::Result<()> {
-        let entry = json!({
-            "ts": chrono::Utc::now().to_rfc3339(),
-            "action": action,
-            "caller": caller,
-            "detail": detail,
-        });
-        self.append(&entry)
+        detail: Value,
+        of: Option<&Value>,
+        patience: Duration,
+    ) -> std::io::Result<Value> {
+        let told = self.put(action, caller, detail, of, patience);
+        if let Err(No::Long(bytes)) = told {
+            self.too_long(action, caller, &No::Long(bytes).to_string(), bytes);
+        }
+        Ok(told?)
     }
 
-    fn append(&self, entry: &serde_json::Value) -> std::io::Result<()> {
-        let line = format!("{entry}\n");
+    /// A line that cannot be written is told to the operator, with the place of the log. Whoever asked for
+    /// the call learns the reason alone.
+    fn put(
+        &self,
+        action: &str,
+        caller: &str,
+        detail: Value,
+        of: Option<&Value>,
+        patience: Duration,
+    ) -> Result<Value, No> {
+        let told = self.try_put(action, caller, detail, of, Instant::now() + patience);
+        told.inspect_err(|e| {
+            tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
+        })
+    }
+
+    fn try_put(
+        &self,
+        action: &str,
+        caller: &str,
+        detail: Value,
+        of: Option<&Value>,
+        until: Instant,
+    ) -> Result<Value, No> {
+        let salt = salt()?;
+        let mut entry =
+            json!({ "action": action, "caller": caller, "detail": detail, "salt": salt });
+        if let Some(of) = of {
+            entry["of"] = of.clone();
+        }
         if self.device {
-            return open_device(&self.path)?.write_all(line.as_bytes());
+            let line = text(entry)?;
+            self.pour(line.as_bytes(), until)?;
+            return Ok(chain::hash_of(&line).into());
         }
         self.stays()?;
         // The place is a whole path, so only the root of the system has no folder above it.
         std::fs::create_dir_all(self.place.parent().unwrap_or(&self.place))?;
-        let mut file = open(&self.place)?;
-        // Once more, for a link that was planted between the first look and the opening.
+        // From the last line to the end of this one nobody else may write.
+        let held = loop {
+            let file = open(&self.place)?;
+            // Once more, for a link that was planted between the first look and the opening.
+            self.stays()?;
+            let held = hold(file, File::try_lock, until, &|| true)?;
+            // Somebody may have moved the file away while this waited, and what is written there is lost.
+            if stands(&held.0, &self.place)? {
+                break held;
+            }
+        };
+        let mut file = &held.0;
+        let (last, whole) = tail(file, FAR)?;
+        let link = last.next();
+        (entry["n"], entry["prev"]) = (link.n.into(), link.prev.into());
+        let line = text(entry)?;
+        // One write for the record and its line break, and for the break that a cut line lacks.
+        let end = if whole { "" } else { "\n" };
+        file.write_all(format!("{end}{line}").as_bytes())?;
+        Ok(chain::hash_of(&line).into())
+    }
+
+    /// Write to a device or a pipe, as long as somebody takes it.
+    fn pour(&self, line: &[u8], until: Instant) -> io::Result<()> {
+        const DEAF: &str = "nobody reads the pipe that is the audit log";
+        let mut torn = turn(&self.torn, until, DEAF)?;
+        let file = loop {
+            match open_device(&self.path) {
+                // A pipe that nobody has opened for reading.
+                Err(e) if nobody_reads(&e) => again(until, DEAF)?,
+                file => break file?,
+            }
+        };
+        // The next line stands alone also after one that was cut. What went in cannot be taken back.
+        if *torn {
+            push(&file, &mut &b"\n"[..], until, DEAF)?;
+        }
+        let mut rest = line;
+        let told = push(&file, &mut rest, until, DEAF);
+        *torn = told.is_err() && rest.len() < line.len();
+        told
+    }
+
+    /// Read the log to its end and say whether its chain is whole. `noted` is the hash of a line that
+    /// somebody kept. Nothing is written. What is written meanwhile is not read.
+    pub fn check(
+        &self,
+        noted: Option<&str>,
+        waited: &dyn Fn() -> bool,
+    ) -> std::io::Result<chain::Told> {
+        let no = |why: &str| Err(std::io::Error::other(why));
+        // Reading a long log is work, and whoever may look could ask for it many times at once.
+        let Ok(_one) = self.checks.try_lock() else {
+            return no("another check of it is running; ask again when that is over");
+        };
+        if self.device {
+            return no("it is a device or a pipe, which keeps no line");
+        }
         self.stays()?;
-        // One write for the record and its line break: append mode keeps a single write whole, so
-        // two records written at once never share a line.
-        file.write_all(line.as_bytes())
+        // Asked before the opening, which would wait at a pipe.
+        if !std::fs::metadata(&self.place)?.is_file() {
+            return no("it is no file");
+        }
+        let file = File::open(&self.place)?;
+        // Without a line that is only half written.
+        let held = hold(
+            file,
+            File::try_lock_shared,
+            Instant::now() + PATIENCE,
+            waited,
+        )?;
+        let (long, file) = (held.0.metadata()?.len(), held.0.try_clone()?);
+        drop(held);
+        chain::check(file.take(long), noted, waited)
     }
 
     /// Refuses a link on the way to the log. There was none when it was named.
     fn stays(&self) -> std::io::Result<()> {
         match crate::config::follow(&self.place).0.first() {
             None => Ok(()),
-            Some(link) => Err(std::io::Error::other(format!(
-                "a link was put on the way of the audit log: {}",
-                link.display()
-            ))),
+            Some(link) => {
+                tracing::warn!(link = %link.display(), "not followed");
+                Err(io::Error::other(
+                    "a link was put on the way of the audit log",
+                ))
+            }
         }
     }
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+}
+
+/// The text of a line, with the time it is written at. The times stand in the order of the lines as long as
+/// nobody sets the clock back, and the check counts where that happened.
+fn text(mut entry: Value) -> Result<String, No> {
+    entry["ts"] = chrono::Utc::now().to_rfc3339().into();
+    let line = line(&entry.to_string());
+    let fits = line.len() <= MOST_LINE;
+    fits.then_some(()).ok_or(No::Long(line.len()))?;
+    Ok(line)
+}
+
+/// A line of JSON for a terminal. JSON escapes the control characters up to U+001F only, and a terminal obeys
+/// some of the others too.
+pub fn line(json: &str) -> String {
+    // The first byte of each of them in UTF-8. Most lines have none, and an output can be long.
+    if ![0x7f, 0xc2].iter().any(|b| json.as_bytes().contains(b)) {
+        return format!("{json}\n");
+    }
+    let mut line = String::new();
+    for c in json.chars() {
+        match c {
+            '\u{7f}'..='\u{9f}' => line.push_str(&format!("\\u{:04x}", c as u32)),
+            _ => line.push(c),
+        }
+    }
+    line.push('\n');
+    line
+}
+
+/// 128 bits that nobody can guess, from the system.
+fn salt() -> std::io::Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::getrandom(&mut bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Why a line was not written.
+#[derive(Debug)]
+enum No {
+    /// It would have so many bytes.
+    Long(usize),
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for No {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Long(bytes) => write!(
+                to,
+                "a line of the audit log holds at most {MOST_LINE} bytes, and this one would have {bytes}"
+            ),
+            Self::Io(e) => e.fmt(to),
+        }
+    }
+}
+
+impl From<std::io::Error> for No {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
+}
+
+impl From<No> for std::io::Error {
+    fn from(no: No) -> Self {
+        match no {
+            No::Io(e) => e,
+            long => Self::new(ErrorKind::FileTooLarge, long.to_string()),
+        }
+    }
+}
+
+/// A log that is locked until this is dropped. Said aloud, since a process that is just being started
+/// may have a copy of the open file for a moment.
+struct Held(File);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // Closing the file does it as well.
+        let _ = self.0.unlock();
+    }
+}
+
+type Try = fn(&File) -> Result<(), TryLockError>;
+
+/// Lock the log against other processes, and against other threads of this one, for as long as somebody
+/// `waits` for it.
+fn hold(file: File, ask: Try, until: Instant, waits: &dyn Fn() -> bool) -> io::Result<Held> {
+    loop {
+        match ask(&file) {
+            Ok(()) => return Ok(Held(file)),
+            Err(TryLockError::WouldBlock) if !waits() => {
+                return Err(io::Error::other(chain::ALONE));
+            }
+            Err(TryLockError::WouldBlock) => {
+                again(until, "another process holds the audit log for too long")?;
+            }
+            Err(TryLockError::Error(e)) => {
+                let why = format!(
+                    "the audit log cannot be locked ({e}); name a file on another file system in `audit_log`"
+                );
+                return Err(std::io::Error::new(e.kind(), why));
+            }
+        }
+    }
+}
+
+/// Wait a moment before the next try, or give up with the reason.
+fn again(until: Instant, why: &'static str) -> io::Result<()> {
+    if Instant::now() >= until {
+        return Err(io::Error::new(ErrorKind::WouldBlock, why));
+    }
+    std::thread::sleep(BETWEEN);
+    Ok(())
+}
+
+/// Write all of `rest` that a pipe takes in time.
+fn push(mut file: &File, rest: &mut &[u8], until: Instant, why: &'static str) -> io::Result<()> {
+    while !rest.is_empty() {
+        let some = takes(file, rest.len());
+        let went = match some {
+            0 => Err(ErrorKind::WouldBlock.into()),
+            some => file.write(&rest[..some]),
+        };
+        match went {
+            Ok(n) => *rest = &rest[n..],
+            Err(e) if e.kind() == ErrorKind::WouldBlock => again(until, why)?,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// The turn of a thread of this process.
+fn turn<'a, T>(
+    of: &'a Mutex<T>,
+    until: Instant,
+    why: &'static str,
+) -> io::Result<MutexGuard<'a, T>> {
+    loop {
+        match of.try_lock() {
+            Err(std::sync::TryLockError::WouldBlock) => again(until, why)?,
+            Err(std::sync::TryLockError::Poisoned(held)) => return Ok(held.into_inner()),
+            Ok(held) => return Ok(held),
+        }
+    }
+}
+
+/// Whether an open file is still the one that has its name.
+#[cfg(unix)]
+fn stands(file: &File, place: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    let known = file.metadata()?;
+    match std::fs::symlink_metadata(place) {
+        Ok(now) => Ok((now.dev(), now.ino()) == (known.dev(), known.ino())),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// The last line of a log that can be read, with what follows it, and whether the last line has its
+/// break. In a log without such a line it is everything that stands there.
+fn tail(mut file: &File, far: u64) -> std::io::Result<(Last, bool)> {
+    let long = file.seek(SeekFrom::End(0))?;
+    let (mut near, mut bytes) = (NEAR, Vec::new());
+    loop {
+        let from = long.saturating_sub(near);
+        file.seek(SeekFrom::Start(from))?;
+        bytes.clear();
+        file.take(near).read_to_end(&mut bytes)?;
+        let whole = bytes.is_empty() || bytes.ends_with(b"\n");
+        if !whole {
+            bytes.push(b'\n');
+        }
+        // From the last one back, where each line begins. The first piece may be the rest of a line.
+        let breaks = (1..bytes.len()).rev().filter(|at| bytes[at - 1] == b'\n');
+        let begins = breaks.chain((from == 0).then_some(0));
+        let mut end = bytes.len();
+        for at in begins {
+            if let Some(line) = Line::read(&bytes[at..end]) {
+                let mut last = Last::default();
+                last.line(&line, &bytes[at..end]);
+                last.cut(&bytes[end..]);
+                return Ok((last, whole));
+            }
+            end = at;
+        }
+        if from == 0 || near >= far {
+            let mut last = Last::default();
+            if from == 0 {
+                last.cut(&bytes);
+            }
+            return Ok((last, whole));
+        }
+        near *= 4;
     }
 }
 
@@ -148,7 +816,7 @@ impl Audit {
 fn open(place: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut options = std::fs::OpenOptions::new();
-    options.create(true).append(true).mode(0o600);
+    options.read(true).create(true).append(true).mode(0o600);
     options.custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32);
     let file = options.open(place)?;
     let known = file.metadata()?;
@@ -164,32 +832,78 @@ fn open(place: &Path) -> std::io::Result<File> {
 fn closed(place: &Path, mode: u32, shut: std::io::Result<()>) -> std::io::Result<()> {
     shut.map_err(|e| {
         let why = format!(
-            "the audit log {} is open to other users (mode {:o}), and weapon may not close it to \
-            them, because it belongs to somebody else ({e}). Make it your own, or name another \
-            file in `audit_log`",
-            place.display(),
+            "the audit log is open to other users (mode {:o}), and weapon may not close it to them, \
+            because it belongs to somebody else ({e}). Make it your own, or name another file in \
+            `audit_log`",
             mode & 0o777
         );
+        tracing::warn!(place = %place.display(), "open to other users");
         std::io::Error::new(e.kind(), why)
     })
 }
 
-/// Open a device or a pipe as it is. A file that somebody put in its place is refused.
+/// Open a device or a pipe as it is, without waiting for a reader. A file that somebody put in its place
+/// is refused.
 fn open_device(path: &Path) -> std::io::Result<File> {
-    let file = std::fs::OpenOptions::new().append(true).open(path)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        rustix::fs::OFlags::NONBLOCK.bits() as i32,
+    );
+    let file = options.open(path)?;
     if file.metadata()?.is_file() {
-        let why = format!(
-            "the audit log {} was a device and is a file now",
-            path.display()
-        );
+        let why = "the audit log was a device and is a file now";
         return Err(std::io::Error::other(why));
     }
     Ok(file)
 }
 
+#[cfg(unix)]
+fn nobody_reads(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(rustix::io::Errno::NXIO.raw_os_error())
+}
+
+/// How much of `most` bytes can be written without waiting. A pipe that weapon opened says so itself. One
+/// that it was given, such as /dev/stderr on macOS, would wait, so it is asked first.
+#[cfg(unix)]
+fn takes(file: &File, most: usize) -> usize {
+    use rustix::event::{poll, PollFd, PollFlags, Timespec};
+    let flags = rustix::fs::fcntl_getfl(file);
+    if flags.is_ok_and(|f| f.contains(rustix::fs::OFlags::NONBLOCK)) {
+        return most;
+    }
+    let mut asked = [PollFd::new(file, PollFlags::OUT)];
+    let now = Timespec::default();
+    // An error is told by the write that follows.
+    let full = poll(&mut asked, Some(&now)).is_ok_and(|_| asked[0].revents().is_empty());
+    if full {
+        0
+    } else {
+        most.min(AT_ONCE)
+    }
+}
+
+#[cfg(not(unix))]
+fn stands(_: &File, _: &Path) -> io::Result<bool> {
+    Ok(true)
+}
+
+#[cfg(not(unix))]
+fn nobody_reads(_: &io::Error) -> bool {
+    false
+}
+
+#[cfg(not(unix))]
+fn takes(_: &File, most: usize) -> usize {
+    most
+}
+
 #[cfg(not(unix))]
 fn open(place: &Path) -> std::io::Result<File> {
     std::fs::OpenOptions::new()
+        .read(true)
         .create(true)
         .append(true)
         .open(place)
@@ -239,7 +953,7 @@ mod tests {
         // Neither the empty path nor a directory can be opened for appending.
         for path in ["", "src"] {
             let audit = Audit::new(path);
-            assert!(audit.append(&json!({})).is_err());
+            assert!(audit.write("invoke", "test", json!({})).is_err());
             audit.record("invoke", "test", json!({}));
             assert_eq!(audit.path(), Path::new(path));
         }
@@ -261,7 +975,9 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 2);
         std::fs::remove_file(&path).unwrap();
         // What is no file keeps its mode; weapon would not be allowed to change it.
-        Audit::new("/dev/null").append(&json!({})).unwrap();
+        let null = Audit::new("/dev/null");
+        null.write("invoke", "test", json!({})).unwrap();
+        assert!(null.check(None, &|| true).is_err());
     }
 
     /// On Linux the name of a pipe leads to `pipe:[7]`, which is no place in the file system.
@@ -272,10 +988,18 @@ mod tests {
         use std::os::fd::AsRawFd;
         let (reads, writes) = std::io::pipe().unwrap();
         let audit = Audit::new(format!("/dev/fd/{}", writes.as_raw_fd()));
-        audit.append(&json!({ "a": 1 })).unwrap();
+        let begun = audit.begin(Start::Exec, "test", json!({})).unwrap();
+        begun.end(Ending::done());
         drop(writes);
-        let line = BufReader::new(reads).lines().next().unwrap().unwrap();
-        assert_eq!(line, r#"{"a":1}"#);
+        let lines = BufReader::new(reads).lines().map(Result::unwrap);
+        let lines: Vec<String> = lines.collect();
+        let told: Vec<Value> = lines.iter().map(|l| l.parse().unwrap()).collect();
+        // Its lines cannot be read back, so they have no number, and an end names a hash.
+        assert_eq!(
+            (&told[0]["action"], &told[0]["n"]),
+            (&json!("exec"), &Value::Null)
+        );
+        assert_eq!(told[1]["of"], chain::hash_of(&lines[0]));
         // A file in its place is not written.
         let path = std::env::temp_dir().join(format!("weapon-audit-pipe-{}", std::process::id()));
         std::fs::write(&path, "").unwrap();
@@ -292,9 +1016,11 @@ mod tests {
         let why = closed(Path::new("/var/log/weapon"), 0o100_660, Err(no)).unwrap_err();
         assert_eq!(why.kind(), std::io::ErrorKind::PermissionDenied);
         let why = why.to_string();
-        for part in ["/var/log/weapon", "mode 660", "somebody else", "audit_log"] {
+        for part in ["mode 660", "somebody else", "audit_log"] {
             assert!(why.contains(part), "{part}: {why}");
         }
+        // Whoever asked for a call does not learn where the log is.
+        assert!(!why.contains("/var/log"), "{why}");
     }
 
     /// The operator's own link leads to the log for as long as it was there first.
@@ -356,6 +1082,560 @@ mod tests {
         let whole = |l: &str| serde_json::from_str::<serde_json::Value>(l).is_ok();
         assert_eq!(text.lines().filter(|l| whole(l)).count(), 1600);
         assert_eq!(text.lines().count(), 1600);
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.lines), (chain::State::Whole, 1600));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    fn fresh(name: &str) -> (PathBuf, Audit) {
+        let path = std::env::temp_dir().join(format!("weapon-audit-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let audit = Audit::new(&path);
+        (path, audit)
+    }
+
+    fn lines(path: &Path) -> Vec<Value> {
+        let text = std::fs::read_to_string(path).unwrap();
+        text.lines().map(|l| l.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn every_beginning_gets_an_end_that_names_it() {
+        let (path, audit) = fresh("ends");
+        let begin = || {
+            audit
+                .begin(Start::Exec, "test", json!({ "command": "x" }))
+                .unwrap()
+        };
+        let ran = |exit| {
+            move |_: &Programs| {
+                Ok(InvokeResult {
+                    exit,
+                    stdout: "s3cret".into(),
+                    stderr: String::new(),
+                    duration_ms: 0,
+                })
+            }
+        };
+        begin().around(ran(Some(3))).unwrap();
+        begin().around(ran(None)).unwrap();
+        let lost = std::io::Error::new(ErrorKind::NotFound, "s3cret");
+        assert!(begin().around(|_| Err(lost.into())).is_err());
+        assert!(begin().around(|_| anyhow::bail!("s3cret")).is_err());
+        begin().end(Ending::done().cut(true));
+        let flow = audit.begin(Start::Flow, "test", json!({})).unwrap();
+        let said = json!({ "event": "failed", "why": "s3cret", "left": 2, "steps": ["s3cret"] });
+        flow.end(Ending::told(&said).job("j"));
+        // One whose process is killed has none.
+        std::mem::forget(begin());
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.open.count, told.open.first[0].n), (1, 13));
+        assert_eq!(told.stray.count, 0);
+        let hashes: Vec<Value> = std::fs::read_to_string(&path)
+            .unwrap()
+            .lines()
+            .map(|line| chain::hash_of(line).into())
+            .collect();
+        let mut all = lines(&path);
+        for (at, wanted) in [
+            json!({ "exit": 3 }),
+            json!({ "error": "ended by a signal" }),
+            json!({ "error": "entity not found" }),
+            json!({ "error": "failed" }),
+            json!({ "cut": true }),
+            json!({ "error": "failed", "left": 2, "job": "j" }),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let end = &mut all[2 * at + 1];
+            let detail = end["detail"].as_object_mut().unwrap();
+            assert!(detail.remove("ms").unwrap().is_u64());
+            assert_eq!((&end["detail"], &end["of"]), (&wanted, &hashes[2 * at]));
+            assert_eq!(end["action"], if at == 5 { "flow.end" } else { "end" });
+        }
+        // Neither the output nor the text of an error.
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("s3cret"));
+        std::fs::remove_file(&path).unwrap();
+        // A stop begins also where nothing can be written.
+        let begun = Audit::new("src").begin_anyway(Start::Call, "test", json!({}));
+        assert_eq!(begun.line(), &Value::Null);
+        begun.end(Ending::failed("lost"));
+        assert!(Audit::new("src")
+            .begin(Start::Call, "test", json!({}))
+            .is_err());
+    }
+
+    /// A line in the shell of the system.
+    fn shell(line: &str) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", line]);
+        command
+    }
+
+    /// Every beginning has its end when a server was told to stop: of a program that obeys, of one that does
+    /// not, with what it started, and of something that weapon cannot end.
+    #[cfg(unix)]
+    #[test]
+    fn a_server_that_stops_ends_what_runs_and_writes_a_line_for_each() {
+        let (path, audit) = fresh("leave");
+        let audit = audit.serving();
+        let on = |n: usize| path.with_extension(format!("on{n}"));
+        let ran: Vec<_> = ["", "trap '' TERM; "]
+            .into_iter()
+            .enumerate()
+            .map(|(n, first)| {
+                let begun = audit.begin(Start::Exec, "test", json!(n)).unwrap();
+                let line = format!("{first}sleep 300 & touch {:?}; wait; sleep 300", on(n));
+                std::thread::spawn(move || {
+                    begun.around(|with| {
+                        let out = with.output(&mut shell(&line))?;
+                        Ok(InvokeResult {
+                            exit: out.status.code(),
+                            stdout: String::new(),
+                            stderr: String::new(),
+                            duration_ms: 0,
+                        })
+                    })
+                })
+            })
+            .collect();
+        for n in 0..2 {
+            while !on(n).exists() {
+                std::thread::yield_now();
+            }
+            std::fs::remove_file(on(n)).unwrap();
+        }
+        let neighbour = audit.begin(Start::Call, "test", json!({})).unwrap();
+        assert!(!audit.idle());
+        audit.leave();
+        assert!(audit.idle());
+        for one in ran {
+            assert_eq!(one.join().unwrap().unwrap().exit, None, "a signal ended it");
+        }
+        let why = audit.begin(Start::Exec, "test", json!({})).unwrap_err();
+        assert!(why.to_string().contains("weapon is stopping"), "{why}");
+        let late = Programs(audit.running.clone()).output(&mut shell("true"));
+        assert!(late.is_err(), "nothing starts any more");
+        // Its end is there. When the answer comes after all, no second one is written.
+        neighbour.end(Ending::done());
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.lines, told.open.count, told.stray.count), (6, 0, 0));
+        let log = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(log.matches("weapon was stopped").count(), 1, "{log}");
+        assert_eq!(log.matches("ended by a signal").count(), 2, "{log}");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// A pipe that nobody reads, or that is full, holds a call up for a moment and not for ever.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_without_a_reader_is_given_up() {
+        use std::io::{BufRead, BufReader};
+        let (path, _) = fresh("fifo");
+        let made = Command::new("mkfifo").arg(&path).status().unwrap();
+        assert!(made.success());
+        let audit = Audit::new(&path);
+        let begun = audit.begin_anyway(Start::Call, "test", json!({}));
+        assert_eq!(begun.line(), &Value::Null, "nobody reads it");
+        std::mem::forget(begun);
+        let mut options = std::fs::OpenOptions::new();
+        let options = std::os::unix::fs::OpenOptionsExt::custom_flags(
+            options.read(true),
+            rustix::fs::OFlags::NONBLOCK.bits() as i32,
+        );
+        let reads = options.open(&path).unwrap();
+        // More than a pipe holds, so that a part of it goes in and the rest does not.
+        let long = json!("x".repeat(4 << 20));
+        let begun = audit.begin_anyway(Start::Call, "test", long);
+        assert_eq!(begun.line(), &Value::Null, "it is full");
+        std::mem::forget(begun);
+        rustix::fs::fcntl_setfl(&reads, rustix::fs::OFlags::empty()).unwrap();
+        // Reading does not end while this is open.
+        let _open = open_device(&path).unwrap();
+        let writer = audit.clone();
+        let next = std::thread::spawn(move || writer.write("invoke", "test", json!("next")));
+        // After the part of the line that was cut the next one stands alone.
+        let mut lines = BufReader::new(reads).lines().map(Result::unwrap);
+        assert!(lines.next().unwrap().parse::<Value>().is_err());
+        let found: Value = lines.next().unwrap().parse().unwrap();
+        assert_eq!(found["detail"], "next");
+        next.join().unwrap().unwrap();
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// One that weapon was given, such as /dev/stderr on macOS, would wait in the write itself.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_that_waits_gets_what_fits_and_says_when_it_is_full() {
+        let (reads, writes) = std::io::pipe().unwrap();
+        let writes = File::from(std::os::fd::OwnedFd::from(writes));
+        assert_eq!((takes(&writes, 2000), takes(&writes, 7)), (AT_ONCE, 7));
+        let long = vec![b'x'; 4 << 20];
+        let mut rest = &long[..];
+        let why = push(&writes, &mut rest, Instant::now(), "full").unwrap_err();
+        assert_eq!((why.to_string(), takes(&writes, 7)), ("full".into(), 0));
+        assert!(rest.len() < long.len() && !rest.is_empty());
+        drop(reads);
+        // Another test may start a program, which holds a copy of the other end for a moment.
+        let why = push(&writes, &mut rest, Instant::now() + PATIENCE, "full").unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe);
+    }
+
+    /// Whoever moves the log away under its lock finds nothing in it later that came after.
+    #[cfg(unix)]
+    #[test]
+    fn a_log_that_was_moved_away_gets_no_line_any_more() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (path, audit) = fresh("moved");
+        audit.record("invoke", "test", json!({}));
+        let done = Arc::new(AtomicBool::new(false));
+        let writers: Vec<_> = (0..3)
+            .map(|_| {
+                let (audit, done) = (audit.clone(), done.clone());
+                std::thread::spawn(move || {
+                    let mut wrote = 0;
+                    while !done.load(Ordering::Relaxed) {
+                        audit.write("invoke", "test", json!({})).unwrap();
+                        wrote += 1;
+                    }
+                    wrote
+                })
+            })
+            .collect();
+        let mut moved = Vec::new();
+        for n in 0..100 {
+            let far = Instant::now() + 10 * PATIENCE;
+            let held = hold(open(&path).unwrap(), File::try_lock, far, &|| true).unwrap();
+            let to = path.with_extension(format!("moved{n}"));
+            std::fs::rename(&path, &to).unwrap();
+            assert!(!stands(&held.0, &path).unwrap());
+            moved.push((to, held.0.metadata().unwrap().len()));
+        }
+        done.store(true, Ordering::Relaxed);
+        let wrote: usize = writers.into_iter().map(|w| w.join().unwrap()).sum();
+        audit.write("invoke", "test", json!({})).unwrap();
+        let mut found = lines(&path).len();
+        for (to, long) in moved {
+            assert_eq!(std::fs::metadata(&to).unwrap().len(), long);
+            found += std::fs::read_to_string(&to).unwrap().lines().count();
+            std::fs::remove_file(to).unwrap();
+        }
+        assert_eq!(found, wrote + 2);
+        assert!(stands(&File::open(&path).unwrap(), &path.join("x")).is_err());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// A terminal takes some characters for commands that JSON leaves as they are.
+    #[test]
+    fn a_line_holds_no_character_that_a_terminal_obeys() {
+        let (path, audit) = fresh("c1");
+        let asked = json!("a\u{9b}31m\u{7f}\u{85}\u{1b}b\u{a0}é");
+        audit.write("invoke", "test", asked.clone()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let obeyed = |c: char| c.is_control() && c != '\n';
+        assert!(!text.contains(obeyed), "{text:?}");
+        assert_eq!(lines(&path)[0]["detail"], asked);
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!(told.state, chain::State::Whole);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_second_check_at_the_same_time_is_told_that_one_runs() {
+        let (path, audit) = fresh("one");
+        audit.record("invoke", "test", json!({}));
+        let (second, why) = (audit.clone(), std::cell::OnceCell::new());
+        let asks = || {
+            why.get_or_init(|| second.check(None, &|| true).unwrap_err().to_string());
+            true
+        };
+        assert_eq!(audit.check(None, &asks).unwrap().lines, 1);
+        assert!(why.get().unwrap().contains("another check"), "{why:?}");
+        assert!(audit.check(None, &|| true).is_ok(), "it is over now");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Its caller unwinds and nobody says how it ended.
+    #[test]
+    fn a_panic_leaves_an_end_too() {
+        let (path, audit) = fresh("panic");
+        let begun = audit.begin(Start::Arsenal, "test", json!({})).unwrap();
+        let ran = std::thread::spawn(|| begun.around(|_| panic!("s3cret"))).join();
+        assert!(ran.is_err());
+        drop(audit.begin(Start::Exec, "test", json!({})).unwrap());
+        let all = lines(&path);
+        assert_eq!(all[1]["action"], "arsenal.end");
+        assert_eq!(all[1]["detail"]["error"], "weapon panicked");
+        assert_eq!(all[3]["detail"]["error"], "nobody told how it ended");
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.open.count, told.stray.count), (0, 0));
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("s3cret"));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// What a reader was told may hold the words of a scanner. The log keeps numbers and its own words.
+    #[test]
+    fn an_end_keeps_no_text_of_others() {
+        for (told, kept) in [
+            (
+                json!({ "event": "exited", "code": 4 }),
+                json!({ "exit": 4 }),
+            ),
+            (
+                json!({ "event": "exited", "code": null }),
+                json!({ "error": "ended by a signal" }),
+            ),
+            (
+                json!({ "event": "failed", "why": "stopped, x" }),
+                json!({ "error": "stopped" }),
+            ),
+            (
+                json!({ "event": "failed", "why": "stopped, its time is over; x" }),
+                json!({ "error": "stopped, its time is over" }),
+            ),
+            (
+                json!({ "type": "followed", "state": "x", "records": 8, "partial": false, "id": "x" }),
+                json!({ "records": 8, "partial": false }),
+            ),
+            (
+                json!({ "type": "error", "message": "x", "cursor": 3 }),
+                json!({ "error": "failed", "cursor": 3 }),
+            ),
+            (json!("x"), json!({ "error": "failed" })),
+        ] {
+            assert_eq!(json!(Ending::told(&told)), kept, "{told}");
+        }
+        let how = Ending::told(&json!({ "event": "failed" })).because("the guard was killed");
+        assert_eq!(json!(how), json!({ "error": "the guard was killed" }));
+    }
+
+    /// A caller who learns the hash of a line, its number, action and time cannot try out its detail.
+    #[test]
+    fn the_hash_of_a_line_does_not_give_away_what_stands_in_it() {
+        let (path, audit) = fresh("salt");
+        let begin = || {
+            audit
+                .begin(Start::Exec, "test", json!({ "pin": 4711 }))
+                .unwrap()
+        };
+        std::mem::forget((begin(), begin()));
+        let all = lines(&path);
+        let salt = |at: usize| all[at]["salt"].as_str().unwrap().to_string();
+        // Nothing that counts or that a process keeps: two of 32 random digits are alike in about two places.
+        let many: Vec<String> = (0..20)
+            .map(|_| super::salt().unwrap())
+            .chain([salt(0), salt(1)])
+            .collect();
+        for (at, one) in many.iter().enumerate() {
+            assert_eq!(one.len(), 32);
+            for other in &many[..at] {
+                let alike = one
+                    .bytes()
+                    .zip(other.bytes())
+                    .filter(|(a, b)| a == b)
+                    .count();
+                assert!(alike < 16, "{one} {other}");
+            }
+        }
+        let told = json!(audit.check(None, &|| true).unwrap()).to_string();
+        assert!(!told.contains(&salt(0)) && !told.contains(&salt(1)) && !told.contains("pin"));
+        // All that the answer lacks, the detail guessed right, and still another hash.
+        let mut guess = all[1].clone();
+        guess.as_object_mut().unwrap().remove("salt");
+        assert!(!told.contains(&chain::hash_of(&guess.to_string())));
+        assert!(told.contains(&chain::hash_of(&all[1].to_string())));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_log_from_before_the_chain_goes_on_and_a_cut_line_holds_nothing_up() {
+        let (path, audit) = fresh("old");
+        // More than one look back, and a line that a crash cut.
+        let old = format!(
+            "{{\"action\":\"exec\",\"detail\":\"{}\"}}\n",
+            "x".repeat(20_000)
+        );
+        std::fs::write(&path, format!("{old}{{\"act")).unwrap();
+        audit.record("invoke", "test", json!({}));
+        audit.record("invoke", "test", json!({}));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let all: Vec<&str> = text.split_inclusive('\n').collect();
+        let read = |at: usize| all[at].parse::<Value>().unwrap();
+        // The next line answers for the last one that can be read and for the cut one after it.
+        let before = format!("{old}{{\"act\n");
+        assert_eq!((all[1], &read(2)["n"]), ("{\"act\n", &json!(1)));
+        assert_eq!(read(2)["prev"], crate::library::hash(before.as_bytes()));
+        assert_eq!(read(3)["prev"], chain::hash_of(all[2]));
+        assert_eq!(read(3)["n"], 2);
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.before), (chain::State::Whole, 2));
+        assert_eq!((told.cut.count, told.cut.lines), (1, vec![2]));
+        // A log whose last line is not found begins a new chain, and the check says so.
+        let file = File::open(&path).unwrap();
+        let near = |far| tail(&file, far).unwrap().0.next().n;
+        assert_eq!(near(FAR), 3);
+        std::fs::write(&path, format!("{}{}", all[2], "x".repeat(20_000))).unwrap();
+        let file = File::open(&path).unwrap();
+        assert_eq!(tail(&file, NEAR).unwrap().0.next(), Last::default().next());
+        assert_eq!(tail(&file, FAR).unwrap().0.next().n, 2);
+        // Where no line can be read, the first one answers for all that stands there.
+        std::fs::write(&path, "hello\n\nw").unwrap();
+        audit.record("invoke", "test", json!({}));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let first: Value = text.lines().last().unwrap().parse().unwrap();
+        assert_eq!(first["prev"], crate::library::hash(b"hello\n\nw\n"));
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.cut.count), (chain::State::Whole, 3));
+        std::fs::write(&path, text.replace("hello", "hallo")).unwrap();
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!(
+            (told.state, told.breaks.first[0].line),
+            (chain::State::Broken, 4)
+        );
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_line_that_is_too_long_is_refused_and_the_refusal_is_told_without_it() {
+        let (path, audit) = fresh("long");
+        let long = json!("x".repeat(MOST_LINE));
+        let why = audit.write("invoke", "test", long.clone()).unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::FileTooLarge);
+        assert_eq!(audit.refuse("invoke", "test", long, "closed"), "closed");
+        audit.refuse("invoke", "test", json!({}), "x".repeat(MOST_LINE));
+        let all = lines(&path);
+        assert_eq!((all.len(), &all[2]["n"]), (3, &json!(3)));
+        // The call left a refusal with its length, and so did the refusal with its own reason.
+        let bytes = |at: usize| all[at]["detail"]["request"]["bytes"].as_u64().unwrap();
+        assert!(bytes(0) > MOST_LINE as u64 && bytes(1) > MOST_LINE as u64);
+        let told = |at: usize| {
+            (
+                all[at]["action"].clone(),
+                all[at]["detail"]["asked"].clone(),
+            )
+        };
+        assert_eq!(told(0), ("refused".into(), "invoke".into()));
+        let why = |at: usize| all[at]["detail"]["why"].to_string();
+        assert!(why(0).contains("holds at most"), "{}", why(0));
+        assert_eq!(all[1]["detail"]["why"], "closed");
+        assert_eq!(all[2]["detail"]["why"].as_str().unwrap().len(), MOST_WHY);
+        std::fs::remove_file(&path).unwrap();
+        // Nothing of that stops weapon where nothing can be written.
+        let deaf = Audit::new("src");
+        assert!(deaf
+            .write("invoke", "test", json!("x".repeat(MOST_LINE)))
+            .is_err());
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_locked_says_what_to_do() {
+        let file = || File::open("Cargo.toml").unwrap();
+        let soon = Instant::now();
+        let no: Try = |_| Err(TryLockError::Error(ErrorKind::Unsupported.into()));
+        let why = hold(file(), no, soon, &|| true).err().unwrap();
+        assert_eq!(why.kind(), ErrorKind::Unsupported);
+        assert!(why.to_string().contains("`audit_log`"), "{why}");
+        // Nor is it waited for when nobody wants the answer.
+        let held: Try = |_| Err(TryLockError::WouldBlock);
+        let why = hold(file(), held, soon + PATIENCE, &|| false)
+            .err()
+            .unwrap();
+        assert_eq!(why.to_string(), chain::ALONE);
+    }
+
+    #[test]
+    fn only_a_file_can_be_checked() {
+        let why = |at: &str| Audit::new(at).check(None, &|| true).unwrap_err();
+        assert!(why("src").to_string().contains("no file"));
+        assert_eq!(why("src/none").kind(), ErrorKind::NotFound);
+    }
+
+    /// What the tests below do in a process of their own, which is this test once more.
+    const PART: &str = "WEAPON_TEST_LOG_PART";
+
+    fn process(part: &str, log: &Path) -> std::process::Command {
+        let mut again = std::process::Command::new(std::env::current_exe().unwrap());
+        again.args([
+            "--exact",
+            "--nocapture",
+            "audit::tests::a_part_of_another_process",
+        ]);
+        again.env(PART, part).env("WEAPON_TEST_LOG", log);
+        again
+    }
+
+    #[test]
+    fn a_part_of_another_process() {
+        let part = std::env::var(PART).unwrap_or_default();
+        let log = std::env::var_os("WEAPON_TEST_LOG").unwrap_or_default();
+        if part == "write" {
+            let audit = Audit::new(log);
+            for i in 0..100 {
+                let begun = audit.begin(Start::Invoke, "test", json!(i)).unwrap();
+                begun.end(Ending::done());
+            }
+        } else if part == "hold" {
+            let file = open(Path::new(&log)).unwrap();
+            let held = hold(file, File::try_lock, Instant::now() + PATIENCE, &|| true).unwrap();
+            // Half a line, and then it is killed.
+            let _ = (&held.0)
+                .write_all(b"{\"action\":\"inv")
+                .map(|()| println!("\nheld"));
+            let _ = std::io::stdin().read(&mut [0]);
+        }
+    }
+
+    #[test]
+    fn the_chain_is_whole_when_processes_write_at_once() {
+        let (path, audit) = fresh("processes");
+        let all: Vec<_> = (0..6)
+            .map(|_| {
+                process("write", &path)
+                    .stdout(std::process::Stdio::null())
+                    .spawn()
+                    .unwrap()
+            })
+            .collect();
+        for mut one in all {
+            assert!(one.wait().unwrap().success());
+        }
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.lines), (chain::State::Whole, 1200));
+        assert_eq!((told.cut.count, told.open.count), (0, 0));
+        assert_eq!((told.stray.count, told.back.count), (0, 0));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_process_that_is_killed_with_the_lock_leaves_it_free() {
+        use std::io::{BufRead, BufReader};
+        use std::process::Stdio;
+        let (path, audit) = fresh("killed");
+        audit.record("invoke", "test", json!({}));
+        let mut other = process("hold", &path);
+        let mut other = other
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut told = BufReader::new(other.stdout.take().unwrap()).lines();
+        assert!(told.any(|line| line.unwrap() == "held"));
+        // While it lives nobody else writes, and a stop does not wait for long.
+        audit.record_and_go("arsenal.stop", "test", json!({}));
+        let begun = audit.begin_anyway(Start::Call, "test", json!({}));
+        assert_eq!(begun.line(), &Value::Null);
+        let file = File::open(&path).unwrap();
+        let why = hold(file, File::try_lock, Instant::now(), &|| true)
+            .err()
+            .unwrap();
+        assert!(why.to_string().contains("another process holds"), "{why}");
+        other.kill().unwrap();
+        other.wait().unwrap();
+        audit.write("invoke", "test", json!({})).unwrap();
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.lines), (chain::State::Whole, 3));
+        assert_eq!(told.cut.lines, [2]);
         std::fs::remove_file(&path).unwrap();
     }
 }

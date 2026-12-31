@@ -24,6 +24,28 @@ Weapon.Follow.kept_is_the_stretch: Classical.choice, Quot.sound, propext
     Weapon.Follow.kept_is_the_stretch {Event : Type} (log : List Event) (pages : List Nat) (cursor : Nat) : List.take cursor log ++ (Follow.follow log cursor pages).fst = List.take (Follow.follow log cursor pages).snd log
 Weapon.Follow.resumed_is_whole: Classical.choice, Quot.sound, propext
     Weapon.Follow.resumed_is_whole {Event : Type} (log : List Event) (first second : List Nat) (ended : (Follow.follow log (Follow.follow log 0 first).snd second).snd = log.length) : (Follow.follow log 0 first).fst ++ (Follow.follow log (Follow.follow log 0 first).snd second).fst = log
+Weapon.Log.a_break_hides_no_other: Quot.sound, propext
+    Weapon.Log.a_break_hides_no_other {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log rest : List (Log.Line Hash Text)) (line : Log.Line Hash Text) (last : Option (Log.Line Hash Text)) (at_ : Nat) : Log.breaks hash last at_ (log ++ line :: rest) = Log.breaks hash last at_ (log ++ [line]) ++ Log.breaks hash (some line) (at_ + log.length + 1) rest
+Weapon.Log.a_changed_line_is_found: Quot.sound, propext
+    Weapon.Log.a_changed_line_is_found {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (log : List (Log.Line Hash Text)) (noted line : Log.Line Hash Text) (w : Log.whole hash (log ++ [noted]).reverse = true) (n : noted.n.isSome = true) (all : ∀ (l : Log.Line Hash Text), l ∈ log → l.n.isSome = true) (i : Nat) (inside : i < log.length) (numbered : line.n.isSome = true) (differ : line ≠ log[i]) : Log.whole hash (log.set i line ++ [noted]).reverse = false
+Weapon.Log.a_held_hash_fixes_what_it_covers: Quot.sound, propext
+    Weapon.Log.a_held_hash_fixes_what_it_covers {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (a b : List (Log.Line Hash Text)) (x y : Log.Line Hash Text) (same : hash x = hash y) : Log.covered hash (x :: a) <+: Log.covered hash (y :: b) ∨ Log.covered hash (y :: b) <+: Log.covered hash (x :: a)
+Weapon.Log.a_removed_line_is_found: Quot.sound, propext
+    Weapon.Log.a_removed_line_is_found {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (log : List (Log.Line Hash Text)) (noted : Log.Line Hash Text) (w : Log.whole hash (log ++ [noted]).reverse = true) (n : noted.n.isSome = true) (all : ∀ (l : Log.Line Hash Text), l ∈ log → l.n.isSome = true) (i : Nat) (inside : i < log.length) : Log.whole hash (log.eraseIdx i ++ [noted]).reverse = false
+Weapon.Log.a_whole_chain_is_covered: Quot.sound, propext
+    Weapon.Log.a_whole_chain_is_covered {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) (w : Log.whole hash log = true) : Log.chain log <+: Log.covered hash log
+Weapon.Log.an_inserted_line_is_found: Quot.sound, propext
+    Weapon.Log.an_inserted_line_is_found {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (log : List (Log.Line Hash Text)) (noted line : Log.Line Hash Text) (w : Log.whole hash (log ++ [noted]).reverse = true) (n : noted.n.isSome = true) (all : ∀ (l : Log.Line Hash Text), l ∈ log → l.n.isSome = true) (i : Nat) (inside : i ≤ log.length) (numbered : line.n.isSome = true) : Log.whole hash (log.insertIdx i line ++ [noted]).reverse = false
+Weapon.Log.ideal_has_no_collision: propext
+    Weapon.Log.ideal_has_no_collision {Text : Type} (a b : Log.Line (Log.Ideal Text) Text) (same : Log.ideal a = Log.ideal b) : a = b
+Weapon.Log.no_break_is_whole: Quot.sound, propext
+    Weapon.Log.no_break_is_whole {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) : (Log.breaks hash none 0 log).isEmpty = Log.whole hash log.reverse
+Weapon.Log.other_lines_before_it_are_found: Quot.sound, propext
+    Weapon.Log.other_lines_before_it_are_found {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (log other : List (Log.Line Hash Text)) (noted : Log.Line Hash Text) (w : Log.whole hash (log ++ [noted]).reverse = true) (n : noted.n.isSome = true) (all : ∀ (l : Log.Line Hash Text), l ∈ log → l.n.isSome = true) (allOther : ∀ (l : Log.Line Hash Text), l ∈ other → l.n.isSome = true) (differ : other ≠ log) : Log.whole hash (other ++ [noted]).reverse = false
+Weapon.Log.the_last_hash_fixes_the_chain: Quot.sound, propext
+    Weapon.Log.the_last_hash_fixes_the_chain {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (unique : ∀ (a b : Log.Line Hash Text), hash a = hash b → a = b) (a b : List (Log.Line Hash Text)) (x y : Log.Line Hash Text) (wa : Log.whole hash (x :: a) = true) (wb : Log.whole hash (y :: b) = true) (same : hash x = hash y) : Log.chain (x :: a) = Log.chain (y :: b)
+Weapon.Log.what_is_written_is_whole: propext
+    Weapon.Log.what_is_written_is_whole {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log : List (Log.Line Hash Text)) (texts : List Text) (w : Log.whole hash log = true) : Log.whole hash (Log.write hash log texts) = true
 Weapon.Tools.nothing_shown_without_introspect: propext
     Weapon.Tools.nothing_shown_without_introspect (m : Modes) (h : m.introspect = false) : Tools.met Tools.Needs.introspect m = false
 Weapon.Tools.nothing_without_orchestrate: propext
@@ -146,3 +168,15 @@ Weapon.step_bounded: Quot.sound, propext
     Weapon.step_bounded (g : Guard) (depth now : Nat) (recent : List Nat) (h : recent.length ≤ g.limit) : (step g depth now recent).length ≤ g.limit
 Weapon.without_exact: Classical.choice, Quot.sound, propext
     Weapon.without_exact (holes rs : List Range) (x : Nat) : among (without rs holes) x ↔ among rs x ∧ ∀ (h : Range), h ∈ holes → ¬holds h x
+_private.Weapon.Log.0.Weapon.Log.chain_cons: propext
+    Weapon.Log.chain_cons✝ {Hash Text : Type} (line : Log.Line Hash Text) (older : List (Log.Line Hash Text)) : Log.chain (line :: older) = if line.n.isSome = true then line :: Log.chain older else []
+_private.Weapon.Log.0.Weapon.Log.chain_of_numbered: Quot.sound, propext
+    Weapon.Log.chain_of_numbered✝ {Hash Text : Type} (log : List (Log.Line Hash Text)) (all : ∀ (l : Log.Line Hash Text), l ∈ log → l.n.isSome = true) : Log.chain log.reverse = log.reverse
+_private.Weapon.Log.0.Weapon.Log.covered_cons: none
+    Weapon.Log.covered_cons✝ {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (line : Log.Line Hash Text) (older : List (Log.Line Hash Text)) : Log.covered hash (line :: older) = line :: if (line.n.isSome && Log.follows hash older.head? line) = true then Log.covered hash older else []
+_private.Weapon.Log.0.Weapon.Log.linked: Quot.sound, propext
+    Weapon.Log.linked✝ {Hash Text : Type} [DecidableEq Hash] {hash : Log.Line Hash Text → Hash} {x : Log.Line Hash Text} {older : List (Log.Line Hash Text)} (w : Log.whole hash (x :: older) = true) (n : x.n.isSome = true) : x.prev = Option.map hash older.head? ∧ Log.whole hash older = true
+_private.Weapon.Log.0.Weapon.Log.no_break_after: Quot.sound, propext
+    Weapon.Log.no_break_after✝ {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (log older : List (Log.Line Hash Text)) (at_ : Nat) (w : Log.whole hash older = true) : (Log.breaks hash older.head? at_ log).isEmpty = Log.whole hash (log.reverse ++ older)
+_private.Weapon.Log.0.Weapon.Log.whole_of_append: propext
+    Weapon.Log.whole_of_append✝ {Hash Text : Type} [DecidableEq Hash] (hash : Log.Line Hash Text → Hash) (newer older : List (Log.Line Hash Text)) (w : Log.whole hash (newer ++ older) = true) : Log.whole hash older = true

@@ -30,7 +30,7 @@ scripts and Rhai modules; a native plugin loads only from a folder the operator 
 
 **Operations** are declared once, in [`operations.rs`](../crates/weapon-core/src/operations.rs). They
 reach the joined servers and the libraries: `tools`, `call`, `scan`, `jobs`, `records`, `engagement`,
-`stop`, `events`, `compare` and `library`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
+`stop`, `events`, `compare`, `library` and `audit`. Each has a name, one English sentence, an effect (`read`, `change` or `emit`), the JSON Schema of its input with
 an example, and the function that runs it. An operation answers once; the events of a scan are read
 page by page with `events`, and the socket `/live` [tells them as they come](federation.md#following-a-scan)
 ([`follow.rs`](../crates/weapon/src/follow.rs)).
@@ -105,7 +105,8 @@ one](federation.md) is configuration.
    never one that may reach the network.
 4. **The engagement.** `scan` and the active programs of the arsenal run only inside the operator's
    engagement: targets, ports, rate, time.
-5. **The audit log.** The intent is written first; if it cannot be written, nothing starts.
+5. **The audit log.** The intent is written first; if it cannot be written, nothing starts. A second line says
+   how it ended ([more](#the-audit-log)).
 
 The engagement covers these two and nothing else. The passive programs of the arsenal, such as `whois`,
 ask third parties without it. **A recipe, a script or a compiled program
@@ -115,12 +116,70 @@ what it reaches is your responsibility.
 Lean proves models of these decisions, in [`lean/Weapon/`](../lean/Weapon): the exec mode
 (`Basic`), the scope of a scan (`Egress`), the networks a program of the arsenal gets once the excluded
 addresses are cut out (`Exclusion`), the bounds on reactions (`Guard`), the origins of web pages
-(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`) and
-a follow that goes on after a lost connection (`Follow`). The proofs are about the models. The
+(`Live`), the cap on a correlation's score (`Correlation`), the difference of two scans (`Findings`), a follow
+that goes on after a lost connection (`Follow`) and the chain of the audit log (`Log`). The proofs are about the models. The
 cases of [`tests/proof-cases.json`](../tests/proof-cases.json) are written by the models, by each of
 them, and put to their Rust code, so a constant or a comparison that changes on one side fails. A model
 that shares no case is refused. For `Egress` an [exhaustive comparison](experiments/scope-gate/README.md)
 also runs the Rust code against plain sets of addresses. What no case touches is compared by a reader.
+
+## The audit log
+
+One line of JSON for each record, in [`audit.rs`](../crates/weapon-core/src/audit.rs):
+
+```json
+{"action":"invoke","caller":"mcp","detail":{"args":[],"id":"local-root-just-test"},"n":12,"prev":"9c1f…","salt":"51d0…","ts":"…"}
+{"action":"end","caller":"mcp","detail":{"exit":0,"ms":41},"n":13,"of":"e07a…","prev":"e07a…","salt":"c8b2…","ts":"…"}
+```
+
+- **An end for each beginning.** What starts something writes its line first and a second one when it is over:
+  `of` is the hash of the first, `exit` the exit code or `error` the kind of the error, `ms` the duration, and `cut`
+  whether a part of the output is missing, where somebody looked. The rest are counts and the id of a job. Neither the
+  output nor the text of an error is written, because either can hold the words of a scanner; the text is in the
+  answer. The action is `end`, or `arsenal.end`, `flow.end` and `follow.end`. A panic of weapon leaves an end as
+  well. A scan at a joined scanner ends for the log when the scanner has answered the start; the job goes on there.
+- **A chain.** `n` counts the lines and `prev` is the SHA-256 of the line before, its line break included:
+  `tail -n 1 .weapon/audit.jsonl | shasum -a 256` gives the `prev` of the next one. A line that cannot be read, such
+  as one that a crash cut, is covered together with the line before it, or, at the beginning of the file, by the
+  first line after it. In a log from before the chain, it begins with the first new line.
+- **A salt.** Each line holds random bits from the system, which no answer hands out. `weapon audit` tells hashes, and without the
+  salt a caller could try inputs until one fits the hash of somebody else's line.
+- **A lock.** The file is locked from the reading of the last line to the end of the new one. A call waits a few
+  seconds at most and then does not start; a stop waits half a second and is then sent without its line. A file that
+  was moved away meanwhile gets no line any more. A pipe that nobody reads is given up in the same time. At the HTTP
+  door four strangers at most wait for the log at once, and the others are only counted.
+- **A server that is told to stop.** On SIGTERM and Ctrl-C `weapon serve` and `weapon mcp` start nothing more and ask
+  the programs they run to end, with all that those started in their process group. After two seconds they kill what
+  is left, after another one they write "weapon was stopped" as the end of whatever still has none, such as a call
+  to a neighbour, whose work may go on there.
+- **What is too long.** A line has a greatest length, `MOST_LINE`. A request that would need a longer one does not start and leaves a `refused` line with its length.
+- **`weapon audit`** ([`chain.rs`](../crates/weapon-core/src/chain.rs)) reads the log line by line: whether the chain is
+  whole, how often it breaks, where and why, what began and has no end, the ends that belong to no beginning or to
+  one that had its end, the lines from before the chain, those that cannot be read, and the hash of the last line. A
+  break hides no later one. It also counts the lines that are older than the one before, as after a clock that was
+  set back. One check runs at a time in a server, and it ends when its caller goes or the time of its script is over. With `--hash` or `--line` it also says whether the log still holds a line that you noted,
+  and from which line on nothing before that one has changed. It exits 0 when the chain is whole, 1 when it is
+  broken, the noted line is not held or the log cannot be read, and 3 when no line has a number or some cannot be read.
+
+**What it does not show.** Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and
+a changed last line do not show. Whoever can write the file can do each of these, and the chain is whole after the next call or says `none`:
+
+- write a new chain from any line on, cut the end off, or delete the file, after which a new one begins;
+- change the last line, or overwrite it with something that cannot be read;
+- take the numbers off all lines, so that the log looks like one from before the chain. `none` therefore means not
+  checked, and has an exit code of its own.
+
+Note `last.hash` from time to time where they cannot write (it is null for a line without a salt, whose hash could
+give away what stands in it), or send the lines to another machine. There is no key,
+because it would lie beside the file.
+
+- A line is handed to the system and not forced to the disk. When the power fails, the last lines can be lost, and
+  the chain is whole without them.
+- A beginning without an end may be a run that still goes on, a weapon that was killed (SIGKILL), whose terminal was
+  closed or that crashed, or an end that could not be written. The check cannot tell which. A program that weapon
+  ran can go on after that, because nothing ends it.
+- A device or a pipe as the log has no chain.
+- The lines of an older weapon carry no number. Where one writes to the same file, the chain breaks and begins again.
 
 ## From a sentence to its test
 

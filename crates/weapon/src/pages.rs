@@ -283,6 +283,7 @@ mod tests {
                 audit,
                 caller: "test",
                 gone: Default::default(),
+                until: None,
             };
             let mut told = desk.run("engagement", json!({})).unwrap();
             let state = told.as_object_mut().unwrap().remove("state").unwrap();

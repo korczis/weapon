@@ -1,5 +1,6 @@
 //! The in-memory capability registry and the invocation entry point.
 
+use crate::audit::Programs;
 use crate::capability::{execute, Capability, CapabilityKind, Extra, Invocation, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::discovery;
@@ -47,9 +48,11 @@ pub struct Program<'a> {
 
 impl Program<'_> {
     /// Start it and wait for its end. Blocking.
-    pub fn run(&self) -> anyhow::Result<InvokeResult> {
-        let ran = execute(self.invocation, &self.extra, self.hidden);
-        ran.map_err(|e| anyhow::anyhow!("capability `{}`: {e}", self.id))
+    pub fn run(&self, with: &Programs) -> anyhow::Result<InvokeResult> {
+        let ran = execute(self.invocation, &self.extra, self.hidden, with);
+        // The kind stays: the audit log tells it.
+        Ok(ran
+            .map_err(|e| std::io::Error::new(e.kind(), format!("capability `{}`: {e}", self.id)))?)
     }
 }
 
@@ -166,7 +169,7 @@ impl Registry {
 #[cfg(test)]
 pub(crate) fn invoke(reg: &Registry, modes: &Modes, id: &str) -> Result<InvokeResult, String> {
     match reg.judge(modes, id, &[], None)? {
-        Call::Program(program) => program.run().map_err(|e| e.to_string()),
+        Call::Program(program) => program.run(&Programs::default()).map_err(|e| e.to_string()),
         Call::Script(saved) => Err(format!("{} is a script", saved.id)),
     }
 }

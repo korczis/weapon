@@ -20,12 +20,13 @@ chrono.workspace = true
 rhai.workspace = true
 ureq.workspace = true
 wasmi.workspace = true
+getrandom = "0.2"
 sha2.workspace = true
 tracing.workspace = true
 libloading = "0.8"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["event", "fs", "process"] }
 
 [dev-dependencies]
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
