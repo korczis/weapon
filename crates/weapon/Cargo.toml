@@ -29,6 +29,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+weapon-verify = { path = "../weapon-verify" }
 weapon-cases = { path = "../weapon-cases" }
 toml.workspace = true
 ureq.workspace = true

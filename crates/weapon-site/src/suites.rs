@@ -13,12 +13,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The suites in the order a reader meets them. Each has its words under `[tests.suites]`.
-pub const SUITES: [&str; 12] = [
+pub const SUITES: [&str; 13] = [
     "weapon-core",
     "weapon",
     "weapon-arsenal",
     "weapon-flow",
     "weapon-cases",
+    "weapon-verify",
     "neighbours",
     "proofs",
     "experiments",

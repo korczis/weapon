@@ -12,7 +12,7 @@ use weapon_cases::case::{Artifact, Made, Method, Run};
 use weapon_cases::item::{self, Course, Holds, State, KINDS};
 use weapon_cases::pack::{self, PACKS};
 use weapon_cases::report::{clear, Language};
-use weapon_cases::{read, store, Case, Cases, Item, Opened, Outcome, Review};
+use weapon_cases::{read, store, By, Case, Cases, Item, Opened, Outcome, Review};
 
 use crate::audit::{Ending, Start};
 use crate::config::Config;
@@ -29,11 +29,11 @@ pub fn cases(cfg: &Config) -> Cases {
 }
 
 /// A text of a client stands in the log as its hash.
-fn hashed_too<S: Serializer>(text: &Option<String>, to: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn hashed_too<S: Serializer>(text: &Option<String>, to: S) -> Result<S::Ok, S::Error> {
     hashed(text.as_deref().unwrap_or_default(), to)
 }
 
-fn counted<T, S: Serializer>(all: &[T], to: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn counted<T, S: Serializer>(all: &[T], to: S) -> Result<S::Ok, S::Error> {
     to.serialize_u64(all.len() as u64)
 }
 
@@ -69,6 +69,8 @@ pub(crate) enum View {
     Statements,
     Runs,
     Timeline,
+    /// What happened to the material, from its import to a confirmed receipt.
+    Custody,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -225,7 +227,7 @@ pub(crate) mod form {
             &["case"],
             json!({
                 "case": the_case(),
-                "view": { "type": "string", "enum": ["overview", "artifacts", "statements", "runs", "timeline"],
+                "view": { "type": "string", "enum": ["overview", "artifacts", "statements", "runs", "timeline", "custody"],
                     "description": "What to list; the overview says what the case still lacks" },
                 "offset": whole("How many entries to leave out, from `next` of the answer before"),
             }),
@@ -360,7 +362,7 @@ pub(crate) mod form {
                 "item": text("The id of the statement or action, such as c1 or m1"),
                 "to": { "type": "string", "enum": states, "description":
                     "The new state. An action goes from reviewed over authorized and performed to verified" },
-                "by": text("Who reviews. weapon does not verify the name"),
+                "by": text("Who reviews. The name is a claim; whoever shows a token of their own is noted beside it"),
                 "why": text("The reason"),
                 "supports": places("Places that show it; `performed` and `verified` need one"),
             }),
@@ -405,14 +407,22 @@ fn method(run: &Run) -> Value {
 }
 
 impl Desk<'_> {
-    fn shelf(&self) -> Result<Cases, String> {
+    /// The door and the verified caller, as a case notes them.
+    pub(crate) fn by(&self) -> By<'_> {
+        By {
+            door: self.caller,
+            who: self.audit.who(),
+        }
+    }
+
+    pub(crate) fn shelf(&self) -> Result<Cases, String> {
         // The folder lies beside the log, so what is judged of the log holds for it.
         self.cfg.log_stays()?;
         Ok(cases(self.cfg))
     }
 
     /// Change a case. The log says so before it happens, and nothing happens when it cannot.
-    fn change<T: Serialize>(
+    pub(crate) fn change<T: Serialize>(
         &self,
         name: &str,
         asked: &T,
@@ -469,25 +479,27 @@ impl Desk<'_> {
                 synthetic: asked.synthetic,
                 keep_days: asked.keep_days,
             };
-            let case = shelf.open(opened, self.caller)?;
+            let case = shelf.open(opened, self.by())?;
             Ok(json!({ "case": case.id, "stands": stands(&case) }))
         })
     }
 
     pub(crate) fn case(&self, asked: Look) -> Result<Value, String> {
-        let case = self.shelf()?.read(&asked.case)?;
+        let shelf = self.shelf()?;
+        let case = shelf.read(&asked.case)?;
         let (shown, next) = match asked.view {
             View::Overview => (
                 json!({ "opened": case.opened, "since": case.since, "stands": stands(&case),
                 "artifacts": case.artifacts.len(), "statements": case.items.len(), "runs": case.runs.len(),
                 "sources": { "asked": case.sources().len(), "together": case.together() },
-                "lines": case.lines, "head": case.head, "due": store::is_due(&case, chrono::Utc::now()) }),
+                "lines": case.lines, "head": case.head, "confirmed": crate::evidence::confirmed(&shelf, &case)?, "due": store::is_due(&case, chrono::Utc::now()) }),
                 None,
             ),
             View::Artifacts => page(&case.artifacts, asked.offset),
             View::Statements => page(&case.items, asked.offset),
             View::Runs => page(&case.runs, asked.offset),
             View::Timeline => page(&case.timeline(), asked.offset),
+            View::Custody => page(&case.custody, asked.offset),
         };
         let mut told = json!({ "case": case.id, "view": asked.view, "shown": shown, "next": next });
         clear(&mut told);
@@ -514,7 +526,7 @@ impl Desk<'_> {
                 acquired: asked.acquired.clone(),
                 made: None,
             };
-            let added = shelf.add(&asked.case, new, &bytes, self.caller)?;
+            let added = shelf.add(&asked.case, new, &bytes, self.by())?;
             let hash = weapon_cases::journal::hash(&bytes);
             Ok(json!({ "case": asked.case, "id": added.id, "again": added.again, "sha256": hash }))
         })
@@ -575,7 +587,7 @@ impl Desk<'_> {
                 limits: found.limits.clone(),
                 by: None,
             };
-            let run = shelf.ran(&case.id, run, self.caller)?;
+            let run = shelf.ran(&case.id, run, self.by())?;
             let mut made = Vec::new();
             for part in &found.parts {
                 let new = Artifact {
@@ -588,7 +600,7 @@ impl Desk<'_> {
                     acquired: from.acquired.clone(),
                     made: Some(Made { from: vec![from.id.clone()], run: run.clone() }),
                 };
-                let added = shelf.add(&case.id, new, &part.bytes, self.caller)?;
+                let added = shelf.add(&case.id, new, &part.bytes, self.by())?;
                 made.push(json!({ "id": added.id, "name": part.name, "media": part.media, "again": added.again }));
             }
             // The events are the only part of an export, and reading it again adds none a second time.
@@ -608,7 +620,7 @@ impl Desk<'_> {
                     replaces: None,
                     by: format!("weapon {}", asked.reader),
                 };
-                stated.push(shelf.say(&case.id, new, self.caller)?);
+                stated.push(shelf.say(&case.id, new, self.by())?);
             }
             Ok(json!({ "case": case.id, "run": run, "outcome": found.outcome, "limits": found.limits,
                 "made": made, "events": found.events.len(), "stated": stated }))
@@ -631,7 +643,7 @@ impl Desk<'_> {
                 limits: asked.limits.clone(),
                 by: Some(asked.by.clone()),
             };
-            let id = shelf.ran(&asked.case, run, self.caller)?;
+            let id = shelf.ran(&asked.case, run, self.by())?;
             let case = shelf.read(&asked.case)?;
             Ok(json!({ "case": case.id, "id": id, "outcome": asked.outcome, "together": case.together() }))
         })
@@ -660,7 +672,7 @@ impl Desk<'_> {
                 replaces: asked.replaces.clone(),
                 by: asked.by.clone(),
             };
-            let id = shelf.say(&asked.case, new, self.caller)?;
+            let id = shelf.say(&asked.case, new, self.by())?;
             Ok(json!({ "case": asked.case, "id": id, "state": State::Draft }))
         })
     }
@@ -673,7 +685,7 @@ impl Desk<'_> {
             .collect::<Result<_, _>>()?;
         self.change("review", &asked, |shelf| {
             let new = Review { item: asked.item.clone(), to: asked.to, by: asked.by.clone(), why: asked.why.clone(), supports };
-            shelf.review(&asked.case, new, self.caller)?;
+            shelf.review(&asked.case, new, self.by())?;
             let case = shelf.read(&asked.case)?;
             let course = item::kind(&case.item(&asked.item)?.item.kind).map_or(Course::Statement, |k| k.course);
             let ways: Vec<_> = State::ALL.iter().filter(|s| asked.to.leads_to(**s, course)).collect();
@@ -702,7 +714,7 @@ impl Desk<'_> {
                     limits: String::new(),
                     by: None,
                 };
-                let run = shelf.ran(&case.id, run, self.caller)?;
+                let run = shelf.ran(&case.id, run, self.by())?;
                 let mut ids = Vec::new();
                 for (name, media, bytes) in [
                     ("report.md", "text/markdown", made.text.clone()),
@@ -725,7 +737,7 @@ impl Desk<'_> {
                             run: run.clone(),
                         }),
                     };
-                    ids.push(shelf.add(&case.id, new, bytes.as_bytes(), self.caller)?.id);
+                    ids.push(shelf.add(&case.id, new, bytes.as_bytes(), self.by())?.id);
                 }
                 Ok(json!({ "case": case.id, "run": run, "artifacts": ids }))
             });

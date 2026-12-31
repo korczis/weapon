@@ -3,7 +3,7 @@
 //! Resolution order: built-in defaults -> optional TOML file -> environment
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::{NonZeroU16, NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
@@ -18,6 +18,7 @@ use crate::remote::Effect;
 use crate::risk::Dangers;
 use crate::secret::Secret;
 use crate::transport::Locals;
+use weapon_cases::who::{Kind, Who};
 
 /// Which exposure modes the server offers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -465,7 +466,7 @@ impl RemoteMcp {
             }
             (true, false) => {}
         }
-        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"];
+        let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"];
         for name in self.pass_env.iter().chain(&self.secret_env) {
             if name.is_empty() || name.contains(['=', '\0']) {
                 return wrong("names something else than a variable in `pass_env` or `secret_env`");
@@ -508,6 +509,66 @@ impl RemoteMcp {
                 "the `url` of the server {} holds a user or a password, and an address is shown to callers; name the variable that holds its token in `token_env`",
                 self.name
             )),
+        }
+    }
+}
+
+/// The fewest characters of a token of a principal. 32 hexadecimal digits hold 128 random bits.
+const SHORTEST: usize = 32;
+
+/// A person, a service or an agent that weapon can tell from others by a token of their own. It opens the
+/// same doors as the local token.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Principal {
+    pub id: String,
+    pub kind: Kind,
+    /// The person an agent acts for, by their `id`.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub acts_for: Option<String>,
+    /// The variable that holds the token. Unset, nobody can show it.
+    #[serde(default)]
+    pub token_env: String,
+    #[serde(skip)]
+    pub token: Secret,
+}
+
+impl Principal {
+    pub fn who(&self) -> Who {
+        Who {
+            id: self.id.clone(),
+            kind: self.kind,
+            acts_for: self.acts_for.clone(),
+        }
+    }
+}
+
+/// Somebody with a key that weapon does not have: a program on another machine, or the recipient of an export.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Witness {
+    pub name: String,
+    /// The public key, as `ssh-keygen` writes it: the kind and the key, without a comment.
+    pub key: String,
+    /// The program that reaches the witness, and its words. It reads a statement and answers it with a
+    /// signature. Without it the statement is signed and handed back by hand.
+    #[serde(default)]
+    pub command: Vec<String>,
+}
+
+impl Witness {
+    /// Its name and its key become one line of a list of signers, so neither may hold more than itself.
+    fn fits(&self) -> Result<(), String> {
+        let wrong = |why: &str| Err(format!("the witness `{}` {why}", self.name));
+        if !weapon_verify::statement::is_name(&self.name) {
+            return wrong("needs a `name` of letters, digits and . _ @ -");
+        }
+        let parts: Vec<_> = self.key.split(' ').collect();
+        let plain = |b: u8| b.is_ascii_alphanumeric() || b"+/=-@.".contains(&b);
+        let whole = |p: &&str| !p.is_empty() && p.bytes().all(plain);
+        match parts.len() == 2 && parts.iter().all(whole) {
+            true => Ok(()),
+            false => wrong("needs a `key` of two words, such as `ssh-ed25519 AAAA...`"),
         }
     }
 }
@@ -572,6 +633,17 @@ pub struct Config {
     /// makes a new one at each start and writes it beside the audit log.
     #[serde(default, skip_serializing)]
     pub local_token: Secret,
+    /// Who may show a token of their own instead of the local one, so that the log and the cases say who
+    /// worked and not only through which door.
+    #[serde(default, rename = "principal", skip_serializing_if = "Vec::is_empty")]
+    pub principals: Vec<Principal>,
+    /// Who signs how far a case stood, so that somebody else can tell whether it was changed since.
+    #[serde(default, rename = "witness", skip_serializing_if = "Vec::is_empty")]
+    pub witnesses: Vec<Witness>,
+    /// Who runs this process, for the command line and `weapon mcp`; [`Config::myself`] finds it. A server
+    /// asks each caller instead. It is not a setting.
+    #[serde(skip)]
+    pub me: Option<Who>,
     /// Origins of web pages, besides this server's own, that may open `/live`.
     #[serde(default)]
     pub live_origins: Vec<String>,
@@ -604,6 +676,9 @@ impl Default for Config {
             max_depth: 4,
             exec_token: Secret::default(),
             local_token: Secret::default(),
+            principals: Vec::new(),
+            witnesses: Vec::new(),
+            me: None,
             live_origins: Vec::new(),
             federation: Vec::new(),
         }
@@ -666,6 +741,21 @@ impl Config {
             }
         }
         self.danger.whole()?;
+        let mut names = BTreeSet::new();
+        if let Some(twice) = self
+            .witnesses
+            .iter()
+            .find(|w| !names.insert(w.name.clone()))
+        {
+            return Err(format!("two witnesses are named `{}`", twice.name));
+        }
+        for one in &mut self.witnesses {
+            one.fits()?;
+            if one.command.first().is_some_and(|c| c.contains('/')) {
+                let program = base.join(expand_tilde(Path::new(&one.command[0])));
+                one.command[0] = program.display().to_string();
+            }
+        }
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];
@@ -793,6 +883,7 @@ impl Config {
             None => Config::default(),
         };
         cfg.apply_env();
+        cfg.principals_fit().map_err(anyhow::Error::msg)?;
         cfg.root = expand_tilde(&cfg.root);
         Ok(cfg)
     }
@@ -819,6 +910,15 @@ impl Config {
         }
         if let Ok(v) = std::env::var("WEAPON_LOCAL_TOKEN") {
             self.local_token = v.into();
+        }
+        for one in self
+            .principals
+            .iter_mut()
+            .filter(|p| !p.token_env.is_empty())
+        {
+            if let Ok(v) = std::env::var(&one.token_env) {
+                one.token = v.into();
+            }
         }
         if let Ok(v) = std::env::var("WEAPON_LIVE_ORIGINS") {
             self.live_origins = v.split_whitespace().map(String::from).collect();
@@ -891,7 +991,78 @@ impl Config {
 
     /// The variables that hold weapon's own secrets. No program it starts gets them.
     pub fn secrets(&self) -> Vec<String> {
-        secrets(&self.federation)
+        let mut all = secrets(&self.federation);
+        let own = self.principals.iter().map(|p| p.token_env.clone());
+        all.extend(own.filter(|name| !name.is_empty()));
+        all
+    }
+
+    /// Whether the principals can be told apart, and whether their tokens stay with weapon.
+    fn principals_fit(&self) -> Result<(), String> {
+        let mut seen: Vec<&Principal> = Vec::new();
+        for one in &self.principals {
+            let wrong = |why: &str| Err(format!("the principal `{}` {why}", one.id));
+            if !weapon_verify::statement::is_name(&one.id) {
+                return wrong("needs an `id` of letters, digits and . _ @ -");
+            }
+            let person = |id: &String| {
+                let mut all = self.principals.iter();
+                all.any(|p| p.id == *id && p.kind == Kind::Person)
+            };
+            match (one.kind, &one.acts_for) {
+                (Kind::Agent, None) => {
+                    return wrong("is an agent; name in `for` the person it acts for")
+                }
+                (Kind::Agent, Some(id)) if !person(id) => {
+                    return wrong("acts for somebody who is no principal of the kind `person`")
+                }
+                (Kind::Person | Kind::Service, Some(_)) => {
+                    return wrong("has `for`, and only an agent acts for somebody")
+                }
+                _ => {}
+            }
+            let taken = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"];
+            let given = |r: &RemoteMcp| {
+                let mut all = r.pass_env.iter().chain(&r.secret_env).chain([&r.token_env]);
+                all.any(|name| *name == one.token_env)
+            };
+            if !one.token_env.is_empty()
+                && (taken.contains(&one.token_env.as_str()) || self.federation.iter().any(given))
+            {
+                return wrong("names in `token_env` a variable that has another use");
+            }
+            let token = one.token.reveal();
+            if one.token.is_set() && token.len() < SHORTEST {
+                return wrong(&format!("has a token of less than {SHORTEST} characters"));
+            }
+            let own = [&self.local_token, &self.exec_token].map(Secret::reveal);
+            let same = |other: &&Principal| {
+                other.id == one.id || (one.token.is_set() && other.token.reveal() == token)
+            };
+            if seen.iter().any(same) || (one.token.is_set() && own.contains(&token)) {
+                return wrong(
+                    "shares its `id` or its token with another, so nobody could tell them apart",
+                );
+            }
+            seen.push(one);
+        }
+        Ok(())
+    }
+
+    /// Who runs this process, for the command line and for `weapon mcp`: the one whose token stands in
+    /// WEAPON_TOKEN. A token that is nobody's is an error, or the work would be noted without a name.
+    pub fn myself(&self) -> Result<Option<Who>, String> {
+        let shown = std::env::var("WEAPON_TOKEN").unwrap_or_default();
+        self.of_token(&shown)
+    }
+
+    fn of_token(&self, shown: &str) -> Result<Option<Who>, String> {
+        if shown.is_empty() {
+            return Ok(None);
+        }
+        let known = self.knows(&shown.into()).and_then(|known| known.who());
+        let nobody = "WEAPON_TOKEN holds a token of no [[principal]] of the configuration";
+        known.map(Some).ok_or_else(|| nobody.into())
     }
 
     /// True when exec mode is both enabled and protected by a non-empty token.
@@ -901,7 +1072,7 @@ impl Config {
 }
 
 fn secrets(federation: &[RemoteMcp]) -> Vec<String> {
-    let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN"].map(String::from);
+    let own = ["WEAPON_LOCAL_TOKEN", "WEAPON_EXEC_TOKEN", "WEAPON_TOKEN"].map(String::from);
     let remote = federation
         .iter()
         .flat_map(|r| r.secret_env.iter().chain([&r.token_env]).cloned());

@@ -19,6 +19,7 @@ use crate::outcome::Outcome;
 use crate::pack::{self, End};
 use crate::redact::redact;
 use crate::store::Cases;
+use crate::who::Eyes;
 
 /// The form of the manifest.
 pub const VERSION: u32 = 1;
@@ -178,7 +179,15 @@ impl Writer<'_> {
         if let Some(last) = one.reviews.last() {
             let (by, why) = (plain(&last.review.by), plain(&last.review.why));
             let word = self.say.of(["reviewed by", "revidoval(a)"]);
-            self.line(&format!("  - {word} {by}: {why}"));
+            let eyes = self.say.of(match last.eyes {
+                Eyes::Two => [
+                    "verified as another person than the author",
+                    "ověřeno jako jiná osoba než autor",
+                ],
+                Eyes::Same => ["verified as the author", "ověřeno jako autor"],
+                Eyes::Unknown => ["the name is not verified", "jméno není ověřené"],
+            });
+            self.line(&format!("  - {word} {by} ({eyes}): {why}"));
             self.places(["shown by", "prokazuje"], &last.review.supports)?;
         }
         Ok(())

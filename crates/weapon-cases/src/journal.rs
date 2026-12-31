@@ -14,10 +14,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::case::Entry;
+use crate::who::{By, Who};
 
 /// The form of a line that this weapon writes. An older one is read by [`Line::read`]; a newer one is
-/// refused, because what it says would be guessed.
-pub const VERSION: u32 = 1;
+/// refused, because what it says would be guessed. Form 1 did not know `who`.
+pub const VERSION: u32 = 2;
 
 /// What the first line names as the one before it.
 pub const START: &str = "start";
@@ -32,8 +33,11 @@ pub struct Line {
     pub prev: String,
     /// When weapon wrote it, in UTC.
     pub at: String,
-    /// The door it came through, such as `cli` or `http`. weapon knows no users.
+    /// The door it came through, such as `cli` or `http`.
     pub caller: String,
+    /// Who came through it, if they showed a token of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<Who>,
     pub entry: Entry,
 }
 
@@ -46,9 +50,9 @@ impl Line {
     fn read(text: &str) -> Result<Self, String> {
         let Version { version } = serde_json::from_str(text).map_err(|e| e.to_string())?;
         match version {
-            VERSION => serde_json::from_str(text).map_err(|e| e.to_string()),
-            newer => Err(format!(
-                "it has the form {newer}, and this weapon knows forms up to {VERSION}"
+            1..=VERSION => serde_json::from_str(text).map_err(|e| e.to_string()),
+            other => Err(format!(
+                "it has the form {other}, and this weapon knows forms up to {VERSION}"
             )),
         }
     }
@@ -131,14 +135,21 @@ impl Journal {
     }
 
     /// Write one more line and wait until it is on the disk.
-    pub fn append(&mut self, at: String, caller: &str, entry: Entry) -> Result<(), String> {
+    pub fn append<'a>(
+        &mut self,
+        at: String,
+        by: impl Into<By<'a>>,
+        entry: Entry,
+    ) -> Result<(), String> {
+        let by = by.into();
         let (n, prev) = (self.lines.len() + 1, self.head.clone());
         let line = Line {
             n,
             version: VERSION,
             prev,
             at,
-            caller: caller.into(),
+            caller: by.door.into(),
+            who: by.who.cloned(),
             entry,
         };
         let mut text = serde_json::to_string(&line).expect("a line holds only texts and numbers");

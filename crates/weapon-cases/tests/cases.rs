@@ -555,12 +555,12 @@ fn what_was_changed_behind_weapon_shows() {
         ),
         (2, other.as_str(), true, true)
     );
-    std::fs::write(&journal, text.replacen("\"version\":1", "\"version\":2", 1)).unwrap();
+    std::fs::write(&journal, text.replacen("\"version\":2", "\"version\":3", 1)).unwrap();
     assert!(shelf
         .cases
         .read(&id)
         .unwrap_err()
-        .contains("knows forms up to 1"));
+        .contains("knows forms up to 2"));
     for wrong in ["nothing\n", "{\"version\":1}\n"] {
         std::fs::write(&journal, wrong).unwrap();
         assert!(shelf.cases.read(&id).unwrap_err().contains("line 1: "));

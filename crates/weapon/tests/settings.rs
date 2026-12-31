@@ -120,6 +120,17 @@ impl<'de> Deserializer<'de> for Asked<'_> {
         visitor.visit_newtype_struct(self)
     }
 
+    /// Any of the words will do.
+    fn deserialize_enum<V: Visitor<'de>>(
+        self,
+        _: &'static str,
+        words: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, Error> {
+        self.note();
+        visitor.visit_enum(words[0].into_deserializer())
+    }
+
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.note();
         visitor.visit_seq(Each {
@@ -154,7 +165,7 @@ impl<'de> Deserializer<'de> for Asked<'_> {
 
     serde::forward_to_deserialize_any! {
         i8 i16 i32 i128 u8 u128 f32 char bytes byte_buf unit unit_struct tuple
-        tuple_struct enum identifier ignored_any
+        tuple_struct identifier ignored_any
     }
 }
 
@@ -440,6 +451,11 @@ fn no_setting_stays_out_of_the_comparison() {
         table.is_some_and(|t| t.is_object() && t.get(name).is_none())
     };
     let hidden: Vec<String> = keys().into_iter().filter(hidden).collect();
-    assert_eq!(hidden, ["exec_token", "local_token"]);
+    assert_eq!(
+        hidden,
+        ["exec_token", "local_token", "principal", "witness"],
+        "two tokens, and two lists that are left out while they are empty"
+    );
+    assert!(own.principals.is_empty() && own.witnesses.is_empty());
     assert!(!own.exec_token.is_set() && !own.local_token.is_set());
 }

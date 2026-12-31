@@ -4,7 +4,8 @@
 
 A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
 end is a report that names the source of every statement. Why it is built this way stands in
-[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md).
+[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md), and how it is proved to somebody else in
+[ADR 0023](adr/0023-an-export-is-verified-without-weapon.md).
 
 ```sh
 weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
@@ -19,7 +20,7 @@ weapon case report CASE --language cs --keep --to out
 ```
 
 `CASE` stands for the id that the first command prints. The same goes over HTTP, MCP and Rhai: every line but the last option
-is one of the operations in [`federation.md`](federation.md). `weapon case export` writes the case with its originals into a new folder.
+is one of the operations in [`federation.md`](federation.md).
 
 ## What a case holds
 
@@ -55,6 +56,58 @@ last two need a place that shows it.
 **A run** says what a reader did and how it ended. A source that somebody asked, such as a register, is a run too: `weapon case source` keeps
 who asked it for what and how it answered, also when it did not. weapon asks nobody here and did not see the answer, so an
 outcome that is whole needs the artifact that holds it.
+
+**An answer of a program or a joined server** goes into the case whole. `weapon case gather` runs a `call` or a `lookup` and keeps
+the answer as an artifact, with the run, the input and the contract of the server that was in force. weapon cannot say
+whether an answer is all there is, so such a run is `partial`. One that failed is kept as a run without an answer.
+
+## Who did it
+
+The names behind `--by` are what somebody typed. A `[[principal]]` of the configuration has a token of their own, and what comes with it is
+noted under their `id` in the audit log and in the case, whatever name was typed: over HTTP as the bearer token, on the
+command line and for `weapon mcp` in `WEAPON_TOKEN`. Each review says how it compares with the author of the statement:
+
+| `eyes` | What it means |
+| --- | --- |
+| `two` | two persons, and both showed who they are |
+| `same` | one person did both, or an agent of theirs did one of it |
+| `unknown` | at least one of them did not show who they are |
+
+A token says who holds it. It gives nobody other rights than the local token does.
+
+## From a case to somebody else
+
+```sh
+weapon case gather CASE lookup '{"tool":"whois","target":"example.com"}'
+weapon case handle CASE verified --by "an analyst" --why "Before the export"
+weapon case export CASE --by "an analyst" --why "The client asked for the evidence"
+weapon case handle CASE handed_over --by "an analyst" --to "Example Ltd" --why "By hand"
+weapon case witness CASE --signed receipt.txt      # with the signature in receipt.txt.sig
+weapon case handle CASE receipt_confirmed --by "an analyst" --of k3 --why "The receipt is signed"
+weapon case show CASE custody                      # the whole way of the material, with who entered each step
+```
+
+**The export** is a folder inside the case, and its path stands in the answer. It holds the journal, the originals, the
+statements of the witnesses and a text that says how to verify it. The answer tells three things apart: that it was written, what each
+witness said, and what a look at the folder came to. What `--leave-out a1=reason` leaves out is named there with the reason, and such an
+export is never told as whole.
+
+**A witness** has a key that weapon does not have, best on a machine that the operator of weapon does not control. It learns the id of the case, the
+number of its lines and the hash of the last one, and nothing of what the case holds. `weapon-verify witness` is one: it remembers what it
+signed, and refuses a case that became shorter or whose last line is another one. `weapon case show` says up to which line somebody
+confirms the case. A witness that does not answer is told, and the export is written.
+
+**The recipient** needs a reference that came another way than the folder: the hash of the last line, or the public keys of the witnesses.
+
+```sh
+cargo install --locked --path crates/weapon-verify
+weapon-verify FOLDER --head HASH --signers FILE
+```
+
+It ends with 0 when all holds and is confirmed from outside, with 10 when something is broken and with 12 when it cannot tell.
+Without a reference it cannot tell, because the parts of a folder that somebody made anew fit each other as well. The program is a crate of its own that
+takes no code from the one that writes exports, and `README.txt` in the folder says how to do the same with `shasum` and
+`ssh-keygen` alone. `weapon-verify statement FOLDER --by NAME` prints what a recipient signs to confirm the receipt.
 
 ## How a run ends
 
@@ -116,17 +169,18 @@ The folder is named after the audit log with `.cases` behind it, so without a se
 Every case has a folder of its own there, with a journal and the originals. Each line of the journal holds the hash of the
 one before.
 
-- weapon knows no users. The name of a reviewer is what the caller wrote.
+- Who has no `[[principal]]` stays nameless: the name of a reviewer is then only what the caller wrote.
 - Whoever has the local token, or your account, reads every case. Clients that must be kept apart get a configuration each,
   with an audit log of its own.
 - The files are not encrypted by weapon.
 - The audit log holds the id of a case and the hashes of what was added, and no text of a client.
 - Known forms of secrets, such as keys, tokens and a password behind its name, are replaced in every answer and report. The original
-  keeps them, and so does `weapon case export`. A form that weapon does not know stays, so read a report before you hand it over.
+  keeps them, and so does an export, which holds the journal and the originals as they are. A form that weapon does not know stays, so read a report before you hand it over.
 - `keep_days` says when a client wants the case deleted. weapon shows that it is due and deletes nothing by itself.
   `weapon case forget` deletes the folder; a backup may still hold it.
 
 ## What it does not judge
 
 It does not say whether a document is genuine, a statement true or a review careful. The chain of the journal shows a change
-only to someone who noted its last hash elsewhere, for example from a report.
+only to someone who noted its last hash elsewhere, for example from a report, or who has the key of a witness. No witness knows what happened
+before the first line, or what nobody entered. A token and a key say who holds them, and a stolen one speaks for its owner.

@@ -808,7 +808,8 @@
         "artifacts",
         "statements",
         "runs",
-        "timeline"
+        "timeline",
+        "custody"
        ],
        "type": "string"
       }
@@ -1329,7 +1330,7 @@
      ],
      "properties": {
       "by": {
-       "description": "Who reviews. weapon does not verify the name",
+       "description": "Who reviews. The name is a claim; whoever shows a token of their own is noted beside it",
        "type": "string"
       },
       "case": {
@@ -1418,6 +1419,235 @@
      "type": "object"
     },
     "name": "report",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "input": {
+        "target": "example.com",
+        "tool": "whois"
+       },
+       "operation": "lookup"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "input": {
+       "description": "The input of that operation. What it refuses is refused here too",
+       "type": "object"
+      },
+      "operation": {
+       "description": "The operation to run",
+       "enum": [
+        "call",
+        "lookup"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "operation",
+      "input"
+     ],
+     "type": "object"
+    },
+    "name": "gather",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "act": "handed_over",
+       "artifacts": [
+        "a1"
+       ],
+       "by": "an analyst",
+       "case": "c-1-1",
+       "to": "the client",
+       "why": "The report was asked for"
+      }
+     ],
+     "properties": {
+      "act": {
+       "description": "What happened. For `verified` weapon reads the bytes again and compares their hashes",
+       "enum": [
+        "verified",
+        "copied",
+        "handed_over",
+        "receipt_confirmed",
+        "retention_changed",
+        "copy_disposed"
+       ],
+       "type": "string"
+      },
+      "artifacts": {
+       "description": "The artifacts it was about, such as a1; none means the whole case",
+       "items": {
+        "pattern": "^a[0-9]+$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "at": {
+       "description": "When it was done, as a date or a time with its zone, if that was not now",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who did it. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "keep_days": {
+       "description": "After how many days since its opening the case is to be deleted, for `retention_changed`",
+       "minimum": 1,
+       "type": "integer"
+      },
+      "of": {
+       "description": "The handover that is confirmed, such as k1, for `receipt_confirmed`",
+       "type": "string"
+      },
+      "to": {
+       "description": "Who got it, for `handed_over`",
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "act",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "handle",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "signature": {
+       "description": "The signature of that text, as ssh-keygen wrote it",
+       "type": "string"
+      },
+      "statement": {
+       "description": "Instead of asking: the text that a witness or a recipient signed",
+       "type": "string"
+      },
+      "witness": {
+       "description": "The name of a [[witness]] of the configuration with a `command`. Without it each of them is asked",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "witness",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first",
+    "effect": "emit",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "an analyst",
+       "case": "c-1-1",
+       "why": "The client asked for the evidence"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who exports. The name is a claim; whoever shows a token of their own is noted beside it",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "leave_out": {
+       "description": "Artifacts that are named and not contained",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "artifact": {
+          "description": "Its id",
+          "pattern": "^a[0-9]+$",
+          "type": "string"
+         },
+         "why": {
+          "description": "The reason, which the recipient reads",
+          "type": "string"
+         }
+        },
+        "required": [
+         "artifact",
+         "why"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "why": {
+       "description": "The reason, such as who asked for it",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "export_case",
     "needs": [
      "introspect",
      "orchestrate"
@@ -1597,8 +1827,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798739509444,
-      "id": "20261231175149-4b04d5fcb0ee",
+      "created": 1798751021060,
+      "id": "20261231210341-f3e28a0989d9",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1616,7 +1846,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231175149-4b04d5fcb0ee",
+    "job": "20261231210341-f3e28a0989d9",
     "offset": 0
    },
    "status": 200,
@@ -1632,8 +1862,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175149-4b04d5fcb0ee",
-    "after": "20261231175149-4b04d5fcb0ee"
+    "before": "20261231210341-f3e28a0989d9",
+    "after": "20261231210341-f3e28a0989d9"
    },
    "status": 400,
    "told": {
@@ -1660,11 +1890,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798739521729,
+    "created": 1798751033834,
     "events": 1,
     "finished": null,
-    "id": "20261231175201-26cfc9b13619",
-    "label": "weapon-53aff22ff52e53a2fcd42fc259590530",
+    "id": "20261231210353-c6603f932e03",
+    "label": "weapon-285e9d32e671c8a97e5d359eae8d5d2c",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -1702,7 +1932,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231175201-26cfc9b13619",
+    "job": "20261231210353-c6603f932e03",
     "offset": 0
    },
    "status": 200,
@@ -1719,8 +1949,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175149-4b04d5fcb0ee",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210341-f3e28a0989d9",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 200,
    "told": {
@@ -1764,8 +1994,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175149-4b04d5fcb0ee"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210341-f3e28a0989d9"
    },
    "status": 200,
    "told": {
@@ -1814,8 +2044,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 400,
    "told": {
@@ -1832,8 +2062,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798739521729,
-      "id": "20261231175201-26cfc9b13619",
+      "created": 1798751033834,
+      "id": "20261231210353-c6603f932e03",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -1844,8 +2074,8 @@
       "transmits": false
      },
      {
-      "created": 1798739509444,
-      "id": "20261231175149-4b04d5fcb0ee",
+      "created": 1798751021060,
+      "id": "20261231210341-f3e28a0989d9",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1864,7 +2094,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231175201-26cfc9b13619",
+    "job": "20261231210353-c6603f932e03",
     "offset": 0
    },
    "status": 200,
@@ -1881,8 +2111,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175149-4b04d5fcb0ee",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210341-f3e28a0989d9",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 200,
    "told": {
@@ -1919,8 +2149,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175149-4b04d5fcb0ee"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210341-f3e28a0989d9"
    },
    "status": 200,
    "told": {
@@ -1962,8 +2192,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 400,
    "told": {
@@ -1980,8 +2210,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798739521729,
-      "id": "20261231175201-26cfc9b13619",
+      "created": 1798751033834,
+      "id": "20261231210353-c6603f932e03",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -1992,8 +2222,8 @@
       "transmits": false
      },
      {
-      "created": 1798739509444,
-      "id": "20261231175149-4b04d5fcb0ee",
+      "created": 1798751021060,
+      "id": "20261231210341-f3e28a0989d9",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2012,11 +2242,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261231175201-26cfc9b13619"
+    "job": "20261231210353-c6603f932e03"
    },
    "status": 200,
    "told": {
-    "job": "20261231175201-26cfc9b13619",
+    "job": "20261231210353-c6603f932e03",
     "state": "cancelled"
    }
   },
@@ -2025,7 +2255,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231175201-26cfc9b13619",
+    "job": "20261231210353-c6603f932e03",
     "offset": 0
    },
    "status": 200,
@@ -2042,8 +2272,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175149-4b04d5fcb0ee",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210341-f3e28a0989d9",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 200,
    "told": {
@@ -2087,8 +2317,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175149-4b04d5fcb0ee"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210341-f3e28a0989d9"
    },
    "status": 200,
    "told": {
@@ -2137,8 +2367,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231175201-26cfc9b13619",
-    "after": "20261231175201-26cfc9b13619"
+    "before": "20261231210353-c6603f932e03",
+    "after": "20261231210353-c6603f932e03"
    },
    "status": 400,
    "told": {
@@ -2155,8 +2385,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798739521729,
-      "id": "20261231175201-26cfc9b13619",
+      "created": 1798751033834,
+      "id": "20261231210353-c6603f932e03",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -2167,8 +2397,8 @@
       "transmits": false
      },
      {
-      "created": 1798739509444,
-      "id": "20261231175149-4b04d5fcb0ee",
+      "created": 1798751021060,
+      "id": "20261231210341-f3e28a0989d9",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -2185,12 +2415,12 @@
  ],
  "run": [
   {
-   "ms": 13,
+   "ms": 71,
    "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -2200,7 +2430,7 @@
     },
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -2215,20 +2445,20 @@
    ]
   },
   {
-   "ms": 264,
+   "ms": 324,
    "cursor": 6,
    "frames": [
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 17:52:01 GMT"
+      "job": "20261231210353-c6603f932e03",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 21:03:54 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -2236,7 +2466,7 @@
     },
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
@@ -2245,7 +2475,7 @@
     {
      "data": {
       "found": 0,
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -2262,13 +2492,13 @@
    ]
   },
   {
-   "ms": 1770,
+   "ms": 1831,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -2285,12 +2515,12 @@
    ]
   },
   {
-   "ms": 13010,
+   "ms": 12908,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -2305,12 +2535,12 @@
    ]
   },
   {
-   "ms": 13011,
+   "ms": 12909,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261231175201-26cfc9b13619",
+     "job": "20261231210353-c6603f932e03",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -2324,7 +2554,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261231175201-26cfc9b13619",
+  "job": "20261231210353-c6603f932e03",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -2335,12 +2565,12 @@
  },
  "stopped": [
   {
-   "ms": 1273,
+   "ms": 1282,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -2353,12 +2583,12 @@
    ]
   },
   {
-   "ms": 1607,
+   "ms": 1633,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261231175201-26cfc9b13619",
+      "job": "20261231210353-c6603f932e03",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -2373,12 +2603,12 @@
    ]
   },
   {
-   "ms": 1608,
+   "ms": 1634,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261231175201-26cfc9b13619",
+     "job": "20261231210353-c6603f932e03",
      "lost": false,
      "missed": 0,
      "partial": true,

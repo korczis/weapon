@@ -19,6 +19,7 @@ use crate::cases::form;
 use crate::config::{Config, JobEvents};
 use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
+use crate::evidence;
 use crate::findings;
 use crate::jobs;
 use crate::library::{hash, Library};
@@ -82,7 +83,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 27] = [
+pub const OPERATIONS: [Operation; 31] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -473,6 +474,38 @@ pub const OPERATIONS: [Operation; 27] = [
         needs: Needs::Introspect,
         input: form::tell,
         run: |desk, own, input| desk.open(own, input, Desk::report),
+    },
+    Operation {
+        name: "gather",
+        about: "Run a call or a lookup for a case and keep its whole answer there, with the run, the contract and what is not known of it. The answer is untrusted",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::gather,
+        run: |desk, own, input| desk.open(own, input, Desk::gather),
+    },
+    Operation {
+        name: "handle",
+        about: "Enter what happened to the material of a case: verified again, copied, handed over, received, kept longer, or a copy destroyed",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: evidence::form::handle,
+        run: |desk, own, input| desk.open(own, input, Desk::handle),
+    },
+    Operation {
+        name: "witness",
+        about: "Have a witness elsewhere sign how many lines a case has and the hash of the last, or take what a recipient signed. A witness learns nothing of what the case holds",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::attest,
+        run: |desk, own, input| desk.open(own, input, Desk::witness),
+    },
+    Operation {
+        name: "export_case",
+        about: "Write a case to a folder that a recipient verifies without weapon. It holds the originals as they are, with every name and secret in them; each witness is asked first",
+        effect: Effect::Emit,
+        needs: Needs::Introspect,
+        input: evidence::form::export,
+        run: |desk, own, input| desk.open(own, input, Desk::export_case),
     },
     Operation {
         name: "forget_case",

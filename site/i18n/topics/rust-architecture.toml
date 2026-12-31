@@ -20,6 +20,7 @@ The repository is a Cargo workspace [@workspaces], so its crates share one lockf
 - `weapon` holds the [command line](topic:command-line), the [MCP server](topic:mcp-server) and the [HTTP server](topic:http-openapi);
 - `weapon-arsenal` knows the [programs of this machine](topic:local-arsenal) and judges a run of them, `weapon-flow` carries the run out, keeps its job and leads a [flow](topic:scan-flows) from one scanner to the next;
 - `weapon-cases` knows what [a case](topic:cases) is and what may be added to it. It depends on no other crate of weapon, starts no program and opens no connection;
+- `weapon-verify` reads [an exported case](topic:evidence-export) for its recipient and signs as a witness. It takes no code from the crate that writes the export, and of other programs it starts only `ssh-keygen`;
 - `weapon-site` derives this website, the lists and links of this page included.
 
 Dependencies point one way, from the surfaces to the core. A fourth surface would need no change in the library.
@@ -31,6 +32,7 @@ Repozitář je workspace Cargo [@workspaces], takže jeho části sdílejí jede
 - `weapon` obsahuje [příkazovou řádku](topic:command-line), [server MCP](topic:mcp-server) a [server HTTP](topic:http-openapi);
 - `weapon-arsenal` zná [programy tohoto stroje](topic:local-arsenal) a posuzuje jejich běh, `weapon-flow` ho provede, drží jeho úlohu a [vede flow](topic:scan-flows);
 - `weapon-cases` ví, co je [případ](topic:cases) a co do něj smí přibýt. Na žádné jiné části weaponu nezávisí, nespouští programy a neotevírá spojení;
+- `weapon-verify` čte [exportovaný případ](topic:evidence-export) pro jeho příjemce a podepisuje jako svědek. Od části, která export zapisuje, nepřebírá žádný kód a z cizích programů spouští jen `ssh-keygen`;
 - `weapon-site` odvozuje tento web včetně seznamů a odkazů na této stránce.
 
 Závislosti míří jedním směrem, od rozhraní k jádru. Čtvrté rozhraní by v knihovně nevyžadovalo žádnou změnu.

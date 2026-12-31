@@ -1,4 +1,4 @@
-<!-- of: 181fbba0 -->
+<!-- of: 7a60f50b -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
@@ -109,10 +109,10 @@ vzor LOTL nad vývojářskými nástroji řízený agentem zřetelný a měřite
 
 ### 3.1 Přehled
 
-`weapon` je jedna binárka nad čtyřmi knihovnami: `weapon-core` (registr schopností, připojené servery
+`weapon` je jedna binárka nad pěti knihovnami: `weapon-core` (registr schopností, připojené servery
 a brány), `weapon-arsenal` (nainstalované programy, jako je nmap, a brána před nimi), `weapon-flow` (spouští
-je a zastavuje, vede jejich úlohy a předává stroje z jednoho skeneru dalšímu) a `weapon-cases` (případ klienta: jeho
-podklady, výroky, revize a zpráva). Má tři vstupní rozhraní,
+je a zastavuje, vede jejich úlohy a předává stroje z jednoho skeneru dalšímu), `weapon-cases` (případ klienta: jeho
+podklady, výroky, revize a zpráva) a `weapon-verify` (ověřuje exportovaný případ pro jeho příjemce a od ostatních nepřebírá žádný kód). Má tři vstupní rozhraní,
 vrstvu pro skládání v Rhai a auditní log, do kterého se jen připisuje. Obrázek ukazuje registr; arzenál
 a připojené servery stojí vedle něj.
 
@@ -538,7 +538,7 @@ FFI u `dlopen`), sestavení důkazů v Leanu 4, bránu pro lockfile (jen veřejn
 v prohlížeči a auditem, vlastní brány repozitáře (`just gates`), test ukázky a experimenty. Potřebuje macOS,
 protože ho potřebuje jeden experiment. Benchmarky v Criterionu (`just bench`) pokrývají zjišťování,
 identifikátory, filtrování, skriptovací engine, auditní log, kontrolu zakázky, knihovnu, porovnání skenů
-případ i se zprávou a arzenál. Ukázka přidává `just demo` (od začátku do konce) a `just demo-test` (kontroly chování ukázky).
+případ i se zprávou, ověření jeho exportu a arzenál. Ukázka přidává `just demo` (od začátku do konce) a `just demo-test` (kontroly chování ukázky).
 Zveřejněný engine neobsahuje žádná data z prostředí.
 
 *Poctivý stav v době psaní.* Knihovna jádra i všechna tři vstupní rozhraní se sestaví a projdou svými testy,
@@ -595,9 +595,10 @@ co nemá konec, `weapon manifest` vypíše každou schopnost s jejím nebezpeč�
 `weapon drift` řekne, co se od takového výpisu změnilo, a `weapon react` sleduje úlohy masscanu a spouští na ně omezené obsluhy v Rhai se záznamem
 v auditu, které nástroje volají (meze hloubky rekurze a četnosti jsou dokázané v `lean/Weapon/Guard.lean`).
 `weapon case` vede případ klienta: `open_case`, `cases` a `case` ho založí, vypíšou a ukážou, `add_evidence`, `evidence` a
-`read_evidence` podklad přijmou, ukážou a přečtou, `source` uloží, jak odpověděl zdroj, kterého se někdo ptal, `state` a `review` přidají výrok a posoudí ho, `report` napíše zprávu a
-`forget_case` případ smaže. weapon nezná uživatele, takže jméno toho, kdo posuzoval, je to, co volající napsal, a kdo má token,
-přečte každý případ. To všechno je dostupné i přes HTTP a MCP; `react` tam obsluhy jen zkouší nanečisto na tom, co úloha dosud
+`read_evidence` podklad přijmou, ukážou a přečtou, `source` uloží, jak odpověděl zdroj, kterého se někdo ptal, `state` a `review` přidají výrok a posoudí ho, `report` napíše zprávu,
+`gather` uloží celou odpověď volání nebo dotazu, `handle` zapíše předání, `witness` nechá někoho jinde podepsat, kam až případ sahá, `export_case` zapíše složku,
+kterou příjemce ověří bez weaponu, a `forget_case` případ smaže. Kdo se prokáže vlastním tokenem, je zapsaný vedle napsaného jména; samotné jméno je jen to, co volající napsal,
+a kdo má token, přečte každý případ. To všechno je dostupné i přes HTTP a MCP; `react` tam obsluhy jen zkouší nanečisto na tom, co úloha dosud
 ohlásila. `weapon arsenal` spustí nainstalovaný program: nmap uvnitř zakázky a pasivní programy, jako jsou
 `whois` a `dig`. nmap je zároveň skener, `local:nmap`, takže ho spouští `weapon scan` a příkazy pro úlohy na
 něj dosáhnou na každém rozhraní. Flow, `local:flow`, řadí skenery za sebe a stroje, které jeden najde, předává
@@ -639,9 +640,10 @@ just demo-test       # kontroly chování ukázky
 | --- | --- |
 | Jádro: zjišťování, registr, schopnost, audit, Rhai, pluginy, konfigurace, zakázka, odchozí brána, operace, připojené servery, knihovny, nálezy, reakce | `crates/weapon-core/src/` |
 | Binárka: příkazová řádka + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formální model a důkazy | `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace) |
+| Formální model a důkazy | `lean/Weapon/Basic.lean` (brána pro exec), `lean/Weapon/Egress.lean` (rozsah odchozího provozu), `lean/Weapon/Evidence.lean` (export, svědek, čí oči posuzovaly), `lean/Weapon/Exclusion.lean` (vyloučené adresy), `lean/Weapon/Cases.lean` (revize případu, výsledek několika běhů), `lean/Weapon/Correlation.lean` (skóre napříč vrstvami), `lean/Weapon/Danger.lean` (jak se určí nebezpečí), `lean/Weapon/Findings.lean` (rozdíl dvou skenů, čtení jejich záznamů), `lean/Weapon/Flow.lean` (stroje předávané z jednoho skeneru dalšímu), `lean/Weapon/Follow.lean` (sledování úlohy po přerušeném spojení), `lean/Weapon/Guard.lean` (meze reakcí), `lean/Weapon/Live.lean` (původ stránek), `lean/Weapon/Log.lean` (řetěz auditního logu), `lean/Weapon/Tools.lean` (účinek nástroje připojeného serveru, režimy operace) |
 | Nainstalované programy: jejich katalog a brána, proces, který je spouští a zastavuje, jejich úlohy a flow | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Případy klientů: podklady, výroky, revize, služby jako data, zprávy | `crates/weapon-cases/` |
+| Ověření exportovaného případu a svědek | `crates/weapon-verify/` |
 | Web: data, kontroly | `crates/weapon-site/`, `site/` |
 | Brány kvality | `scripts/`, `justfile` |
 | Osnova přednášky | `TALK.md` |

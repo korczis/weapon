@@ -17,6 +17,7 @@ use weapon_core::registry::{Call, Filter};
 use weapon_core::request::{Invoke, Request, UNREAD};
 use weapon_core::rhai_engine::{self, By, Event, Fault, Said};
 use weapon_core::secret::{Known, Shown};
+use weapon_core::Who;
 use weapon_core::{scripts, Config, Registry};
 
 use crate::door::Knocks;
@@ -102,7 +103,7 @@ impl AppState {
                 }
             });
         }
-        let audit = Audit::new(&cfg.audit_log).serving();
+        let audit = Audit::new(&cfg.audit_log).by(cfg.me.clone()).serving();
         Self {
             cfg,
             reg,
@@ -227,6 +228,14 @@ impl AppState {
         };
         let told = tokio::task::spawn_blocking(write).await;
         told.unwrap_or(why.into())
+    }
+
+    /// The same server, whose lines in the log and in the cases name this caller.
+    pub fn by(&self, who: Option<Who>) -> Self {
+        Self {
+            audit: self.audit.by(who),
+            ..self.clone()
+        }
     }
 
     /// Refuse a caller of the server that does not show its local token. A server without one

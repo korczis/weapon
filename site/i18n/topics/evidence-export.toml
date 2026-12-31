@@ -1,0 +1,359 @@
+# A topic is a paper, as a use case is: a question, contributions, evidence, five section roles, numbered
+# floats and cited work. The numbers of the example are calculated by docs/experiments/topic-evidence-export/run.mjs.
+
+lab = "export"
+requires = ["cases"]
+sources = ["crates/weapon-verify/src/lib.rs", "crates/weapon-verify/src/statement.rs", "crates/weapon-verify/src/witness.rs", "crates/weapon-cases/src/export.rs", "crates/weapon-cases/src/custody.rs", "crates/weapon-cases/src/who.rs", "crates/weapon-core/src/evidence.rs", "lean/Weapon/Evidence.lean", "docs/adr/0023-an-export-is-verified-without-weapon.md"]
+
+title = { en = "An export that its recipient verifies", cs = "Export, který si příjemce ověří" }
+about = { en = "How a case leaves weapon so that somebody who trusts neither the program nor its operator can say what holds, what is broken and what nobody can tell.", cs = "Jak případ opouští weapon, aby ten, kdo nevěří programu ani jeho provozovateli, poznal, co platí, co je porušené a co nejde poznat." }
+keywords = { en = "chain of custody, tamper evidence, witness, signature, independent verification, identity", cs = "nakládání s důkazy, prokazatelnost zásahu, svědek, podpis, nezávislé ověření, identita" }
+
+[abstract]
+en = '''
+A folder of evidence can agree with itself in every part and still be false, because whoever made it may have made it twice. This paper describes how weapon hands a case over: originals, a journal in which each line holds the hash of the one before, and signatures of witnesses who learn how far the journal stood and nothing of what it says. The recipient needs one thing that came another way than the folder, a hash or a public key. Without it the check answers that it cannot tell, and Lean proves of its model that it never answers more. A constructed export with real hashes and signatures shows seven changes to three recipients. We then calculate what a witness leaves open: with a signature every 20 lines, 9.5 lines on average have no protection yet, and a second or third witness adds little when both obey the same person.
+'''
+cs = '''
+Složka s důkazy může sedět do posledního kousku, a přesto lhát, protože kdo ji vyrobil jednou, mohl ji vyrobit i podruhé. Text popisuje, jak weapon předává případ: originály, journal, v němž každý řádek obsahuje otisk předchozího, a podpisy svědků, kteří se dozvědí, kam až journal sahal, a nic z toho, co v něm stojí. Příjemce potřebuje jedinou věc, která k němu přišla jinou cestou než složka: otisk, nebo veřejný klíč. Bez ní kontrola odpoví, že to nejde poznat, a Lean o jejím modelu dokazuje, že víc neodpoví nikdy. Sestavený export se skutečnými otisky a podpisy ukazuje sedm změn třem příjemcům. Potom počítáme, co svědek nechává otevřené: s podpisem po každých 20 řádcích jich v průměru 9,5 ještě nic nechrání a druhý nebo třetí svědek přidá málo, když všichni poslouchají téhož člověka.
+'''
+
+[question]
+en = '''
+What has to travel with a case, and what has to travel apart from it, so that its recipient can check it with programs of their own choice and cannot be told that something holds when nobody outside confirms it?
+'''
+cs = '''
+Co musí cestovat s případem a co odděleně od něj, aby si ho příjemce ověřil programem podle vlastního výběru a aby mu nikdo netvrdil, že něco platí, když to nikdo zvenčí nepotvrdil?
+'''
+
+[[contributions]]
+en = "Three verdicts of a check, with the condition under which the best of them may be given ([eq:verdict])."
+cs = "Tři verdikty kontroly a podmínka, za které smí padnout ten nejlepší ([eq:verdict])."
+[[contributions]]
+en = "A witness that confirms how far a record stood and learns nothing of its content ([fig:way])."
+cs = "Svědek, který potvrdí, kam až záznam sahal, a o jeho obsahu se nic nedozví ([fig:way])."
+[[contributions]]
+en = "Seven changes of one constructed export, seen by three recipients with different references ([tab:changes])."
+cs = "Sedm změn jednoho sestaveného exportu očima tří příjemců, kteří mají různé údaje zvenčí ([tab:changes])."
+[[contributions]]
+en = "What stays open between two signatures, and what a further witness is worth when witnesses depend on each other ([tab:window], [tab:witnesses])."
+cs = "Co zůstává otevřené mezi dvěma podpisy a jakou cenu má další svědek, když na sobě svědci závisejí ([tab:window], [tab:witnesses])."
+
+[evidence]
+en = '''
+The export of the example is constructed. [A script makes its journal, changes it, checks real SHA-256 hashes and Ed25519 signatures, and compares each result with this text](test:experiments/topic-evidence-export). It follows the rules of weapon and is a second, separate implementation of them. What is said about weapon rests on its source code, tests and proofs at the revision that this page names. The probabilities are assumptions. No client and no engagement is described.
+'''
+cs = '''
+Export v příkladu je sestavený. [Skript vyrobí jeho journal, změní ho, zkontroluje skutečné otisky SHA-256 a podpisy Ed25519 a každý výsledek porovná s tímto textem](test:experiments/topic-evidence-export). Řídí se pravidly weaponu a je jejich druhou, samostatnou implementací. Co se tu říká o weaponu, stojí na jeho zdrojovém kódu, testech a důkazech v revizi, kterou uvádí tato stránka. Pravděpodobnosti jsou předpoklady. Text nepopisuje žádného klienta ani zakázku.
+'''
+
+[situation]
+en = '''
+A client receives a folder with documents, a report and a list of hashes. They calculate the hashes, and all of them fit. What do they know now?
+
+They know that the files are those the list names. The list came in the same folder, from the same hands. Had somebody replaced a contract, they would have written a new list. The check passes in both cases, and a green tick beside it says more than the check does.
+
+The same holds for a report that ends with "reviewed by two people". Two names stand there. One person may have typed both, or one of them belongs to a program that works for the other.
+
+This paper takes both apart. It asks which part of a claim the folder itself can carry, and it moves the rest to where the operator of weapon cannot reach.
+'''
+cs = '''
+Klient dostane složku s dokumenty, zprávou a seznamem otisků. Otisky přepočítá a všechny sedí. Co teď ví?
+
+Ví, že soubory jsou ty, které uvádí seznam. Ten ale přišel v téže složce a z týchž rukou. Kdyby někdo vyměnil smlouvu, napsal by k ní i nový seznam. Kontrola projde v obou případech a zelená značka vedle ní říká víc, než kolik kontrola zjistila.
+
+Podobně je to se zprávou, která končí slovy „posoudili dva lidé“. Stojí tam dvě jména. Obě mohl napsat jeden člověk, nebo jedno z nich patří programu, který pro toho druhého pracuje.
+
+Text obojí rozebírá. Ptá se, kterou část tvrzení unese složka sama, a zbytek přesouvá tam, kam provozovatel weaponu nedosáhne.
+'''
+
+[[sections]]
+id = "earlier"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Records that show a change.** Haber and Stornetta linked time stamps so that not even the service that issues them can move one unseen [@timestamp]. Crosby and Wallach build a log whose auditors can check that a later state contains an earlier one, and they point out that tampering which no auditor looks for stays hidden [@crosby].
+
+**Somebody else who looks.** Certificate Transparency makes certificate logs public and proves with Merkle trees that a log was only added to. Its specification says plainly that a log can still show different views to different clients, and leaves the remedy to other work [@ct2]. Syta and co-authors have a statement signed by many witnesses before a client accepts it [@cosi]. weapon borrows the idea of the witness and none of the scale: one or a few of them, each named by the operator and known to the recipient.
+
+**Two programs for one question.** Knight and Leveson had 27 versions of one program written independently, ran a million tests, and found that they failed together substantially more often than independence would allow [@knight-leveson]. A second program is therefore a help and no guarantee, also here.
+
+**Handling evidence.** RFC 3227 asks for a record of who handled evidence, when, and of every change of custody [@rfc3227]. The W3C model PROV names the agents that are responsible, and lets one act on behalf of another [@prov]. Both describe what to write down. Who may be believed about it is the subject here.
+'''
+cs = '''
+**Záznamy, na kterých je změna vidět.** Haber a Stornetta provázali časová razítka tak, aby žádné nemohla nepozorovaně posunout ani služba, která je vydává [@timestamp]. Crosby a Wallach staví log, u kterého může kontrolor ověřit, že pozdější stav obsahuje dřívější, a upozorňují, že zásah, po kterém se nikdo nedívá, zůstane skrytý [@crosby].
+
+**Někdo další, kdo se dívá.** Certificate Transparency zveřejňuje logy certifikátů a pomocí Merkleových stromů dokazuje, že se do nich jen přidávalo. Její specifikace otevřeně říká, že log může různým klientům ukazovat různé podoby, a nápravu nechává na jiných [@ct2]. Syta a spoluautoři nechají výrok podepsat mnoha svědky, než ho klient přijme [@cosi]. weapon si bere myšlenku svědka, ne ten rozsah: svědek je jeden nebo jich je pár, provozovatel každého jmenuje a příjemce ho zná.
+
+**Dva programy na jednu otázku.** Knight a Levesonová nechali nezávisle napsat 27 verzí jednoho programu, spustili milion testů a zjistili, že verze selhávají společně podstatně častěji, než by odpovídalo nezávislosti [@knight-leveson]. Druhý program tedy pomáhá, ale nic nezaručuje, a platí to i tady.
+
+**Zacházení s důkazy.** RFC 3227 chce záznam o tom, kdo a kdy s důkazem pracoval a kdy přešel do jiných rukou [@rfc3227]. Model PROV konsorcia W3C jmenuje ty, kdo za něco odpovídají, a dovoluje, aby jeden jednal za druhého [@prov]. Obojí popisuje, co zapsat. Komu se v tom dá věřit, je téma tohoto textu.
+'''
+
+[[sections]]
+id = "verdict"
+role = "model"
+title = { en = "Holds, broken, cannot tell", cs = "Platí, porušeno, nelze poznat" }
+formula = "holds(E) ⇔ ¬ broken(E) ∧ leftOut(E) = ∅ ∧ 0 < n ≤ c(E)"
+[sections.text]
+en = '''
+A check that knows two answers has to put its ignorance into one of them. The check of an export has three.
+
+It answers **broken** when a part contradicts another part or a reference: a line does not follow the one before, a file has another hash, a signature is not that of the witness it names. In [eq:verdict] this is `broken(E)`, and [a contradiction is never told as mere ignorance](test:proofs/Evidence.a_contradiction_shows).
+
+It answers **holds** only if nothing is broken, nothing was left out, and a reference from outside confirms the journal up to its last line. There *n* is the number of lines and c(E) the last line that such a reference confirms. Lean proves both directions that matter to a reader: [what holds is unbroken, whole and confirmed to the end](test:proofs/Evidence.holds_is_whole), and [without a reference from outside nothing holds](test:proofs/Evidence.nothing_holds_by_itself), however well the parts agree.
+
+In every other case it answers **cannot tell**. This is the usual answer for a folder that arrived alone, and it is a statement about the evidence and not about the sender.
+
+A recipient has two sorts of reference. The first is the hash of the last line, read out over the telephone or printed in a signed letter. The second is the public key of a witness. The hash speaks for one export. The key speaks for every export that this witness will ever sign, but only as far as it signed.
+'''
+cs = '''
+Kontrola, která zná dvě odpovědi, musí svou nevědomost vydávat za jednu z nich. Kontrola exportu má tři.
+
+**Porušeno** odpoví, když si část odporuje s jinou částí nebo s údajem zvenčí: řádek nenavazuje na předchozí, soubor má jiný otisk, podpis nepatří svědkovi, kterého uvádí. V [eq:verdict] je to `broken(E)` a [rozpor se nikdy neohlásí jako pouhá nevědomost](test:proofs/Evidence.a_contradiction_shows).
+
+**Platí** odpoví, jen když není nic porušené, nic nechybí a údaj zvenčí potvrzuje journal až po poslední řádek. *n* je počet řádků a c(E) poslední řádek, který takový údaj potvrzuje. Lean dokazuje obojí, co čtenáře zajímá: [co platí, je neporušené, úplné a potvrzené do konce](test:proofs/Evidence.holds_is_whole) a [bez údaje zvenčí neplatí nic](test:proofs/Evidence.nothing_holds_by_itself), ať k sobě části sedí sebelíp.
+
+Ve všech ostatních případech odpoví **nelze poznat**. U složky, která přišla sama, je to obvyklá odpověď a říká něco o důkazech, ne o odesílateli.
+
+Příjemce může mít dva druhy údajů zvenčí. První je otisk posledního řádku, přečtený do telefonu nebo vytištěný v podepsaném dopise. Druhý je veřejný klíč svědka. Otisk ručí za jeden export. Klíč ručí za každý, který svědek kdy podepíše, ale jen potud, kam jeho podpis sahá.
+'''
+
+[[sections]]
+id = "way"
+role = "method"
+title = { en = "From an operation to a receipt", cs = "Od operace k potvrzení o převzetí" }
+[sections.text]
+en = '''
+[fig:way] shows the way. [One test walks it from the first question to the signed receipt](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon).
+
+1. **Gather.** [`gather`](op:gather) runs a call to a joined server or a lookup for the case. The whole answer becomes an artifact with its run, its input and the contract of the server. weapon cannot know what a source held back, so the run counts as a part. [A question without an answer is kept as that](test:weapon/evidence::a_failure_of_one_part_is_told_and_is_no_failure_of_another).
+2. **Handle.** [`handle`](op:handle) enters what people did with the material: a copy, a handover, a longer retention. For "verified" weapon reads the bytes again. The export enters itself.
+3. **Witness.** [`witness`](op:witness) sends four things to a program that the operator chose: the case, its number of lines, the hash of the last one, and a time that the witness replaces by its own. The witness signs with a key that weapon does not have.
+4. **Export.** [`export_case`](op:export_case) asks each witness, writes the folder and looks at it as a recipient would. These are three results. A witness that is silent does not stop the export and is not passed over in the answer.
+5. **Verify.** The recipient runs `weapon-verify` with their reference, or follows the instructions in the folder with `shasum` and `ssh-keygen`. The signatures have the format of OpenSSH, whose namespace keeps a signature made for one purpose from passing for another [@sshsig].
+6. **Confirm.** The recipient signs a statement of the same form, and the case takes it as it takes that of a witness.
+
+The export holds everything as it is. Names and secrets in the originals are in it too, so it belongs only to somebody who may read them all. [An artifact that is left out is named with the reason](test:weapon/evidence::what_is_left_out_is_named_and_what_does_not_fit_is_refused), and such an export is never told as whole.
+
+A slow check is one that people skip. A [benchmark](test:benchmarks/export_verify_200) follows how long the check of a case with two hundred statements takes.
+'''
+cs = '''
+Cestu ukazuje [fig:way]. [Jeden test ji projde od první otázky po podepsané potvrzení](test:weapon/evidence::an_operation_becomes_an_export_that_its_recipient_verifies_without_weapon).
+
+1. **Získání.** [`gather`](op:gather) pro případ zavolá připojený server nebo spustí dotaz. Celá odpověď se stane podkladem i se svým během, vstupem a kontraktem serveru. Co zdroj zamlčel, weapon vědět nemůže, takže se běh počítá jako část. [Otázka bez odpovědi se uloží jako otázka bez odpovědi](test:weapon/evidence::a_failure_of_one_part_is_told_and_is_no_failure_of_another).
+2. **Zacházení.** [`handle`](op:handle) zapíše, co s podklady udělali lidé: kopii, předání, delší uchování. U „ověřeno“ weapon bajty znovu přečte. Export se zapíše sám.
+3. **Svědek.** [`witness`](op:witness) pošle programu, který zvolil provozovatel, čtyři věci: případ, počet řádků, otisk posledního z nich a čas, který svědek nahradí svým. Podepisuje klíčem, který weapon nemá.
+4. **Export složky.** [`export_case`](op:export_case) se zeptá každého svědka, zapíše složku a podívá se na ni očima příjemce. To jsou tři výsledky. Mlčící svědek export nezastaví a odpověď ho nezamlčí.
+5. **Ověření.** Příjemce spustí `weapon-verify` se svým údajem zvenčí, nebo postupuje podle návodu ve složce se `shasum` a `ssh-keygen`. Podpisy mají formát OpenSSH, jehož jmenný prostor brání tomu, aby podpis určený k jednomu účelu prošel za podpis k jinému [@sshsig].
+6. **Potvrzení.** Příjemce podepíše prohlášení ve stejné podobě a případ ho přijme stejně jako to od svědka.
+
+Export obsahuje všechno beze změny. Jsou v něm i jména a tajné údaje z originálů, takže patří jen tomu, kdo je smí číst všechny. [Vynechaný podklad je v něm uvedený i s důvodem](test:weapon/evidence::what_is_left_out_is_named_and_what_does_not_fit_is_refused) a takový export se nikdy neoznačí za úplný.
+
+Pomalou kontrolu lidé rádi vynechají. Jak dlouho trvá kontrola případu se dvěma sty výroky, sleduje [měření](test:benchmarks/export_verify_200).
+'''
+[sections.figure]
+caption = { en = "The way of a case to its recipient. The key of the witness takes another way than the folder", cs = "Cesta případu k příjemci. Klíč svědka jde jinudy než složka" }
+nodes = [
+  { id = "operation", kind = "surface", label = { en = "Authorised operation", cs = "Autorizovaná operace" } },
+  { id = "case", kind = "core", label = { en = "Case with its journal", cs = "Případ s journalem" } },
+  { id = "witness", kind = "peer", label = { en = "Witness elsewhere", cs = "Svědek jinde" } },
+  { id = "export", kind = "core", label = { en = "Export folder", cs = "Složka s exportem" } },
+  { id = "recipient", kind = "defense", label = { en = "Recipient with weapon-verify", cs = "Příjemce s weapon-verify" } },
+]
+edges = [
+  ["operation", "case", "default"],
+  ["case", "witness", "default"],
+  ["witness", "case", "peer"],
+  ["case", "export", "default"],
+  ["export", "recipient", "default"],
+  ["witness", "recipient", "defense"],
+  ["recipient", "case", "peer"],
+]
+legend.peer = { en = "a signature", cs = "podpis" }
+legend.defense = { en = "the public key, another way", cs = "veřejný klíč, jinou cestou" }
+
+[[sections]]
+id = "who"
+role = "method"
+title = { en = "Whose eyes looked", cs = "Čí oči se dívaly" }
+[sections.text]
+en = '''
+A name in a form is a claim. The operator can give a person, a service or an agent a token of their own. What comes with it is noted under that identity, [on the command line, over HTTP, MCP and in scripts](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface), beside the name that was typed. Neither replaces the other, because a difference between them is worth seeing.
+
+From this the case derives how a review stands to the statement. "Two" is said only when [both showed who they are and are different people](test:proofs/Evidence.two_were_verified). An agent has a token too, and names the person it acts for. [The two together are one pair of eyes](test:proofs/Evidence.an_agent_is_no_second_person), in either order. If one of them showed nothing, the relation is unknown.
+
+A token proves who holds it. It does not prove who sits at the keyboard, and it adds no right: the identity answers "who", and the modes of weapon answer "may they".
+'''
+cs = '''
+Jméno ve formuláři je jen tvrzení. Provozovatel může člověku, službě nebo agentovi dát vlastní token. Co s ním přijde, zapíše se pod touto identitou, [v příkazové řádce, přes HTTP, MCP i ve skriptech](test:weapon/who::whoever_shows_their_own_token_is_named_on_every_surface), vedle jména, které někdo napsal. Jedno nenahrazuje druhé, protože rozdíl mezi nimi stojí za pozornost.
+
+Z toho případ odvodí, jak se má revize k výroku. „Dva“ řekne, jen když [oba prokázali, kdo jsou, a jsou to různí lidé](test:proofs/Evidence.two_were_verified). Agent má token také a uvádí člověka, za kterého jedná. [Dohromady jsou jeden pár očí](test:proofs/Evidence.an_agent_is_no_second_person), ať posuzuje kterýkoli z nich. Když se jeden neprokázal ničím, je vztah neznámý.
+
+Token dokazuje, kdo ho drží. Nedokazuje, kdo sedí u klávesnice, a nepřidává žádné právo: na „kdo“ odpovídá identita, na „smí“ režimy weaponu.
+'''
+
+[[sections]]
+id = "changes"
+role = "evaluation"
+title = { en = "Constructed example: seven changes, three recipients", cs = "Sestavený příklad: sedm změn, tři příjemci" }
+[sections.text]
+en = '''
+The constructed case has 20 lines and three originals. A witness signed after lines 12 and 20. [tab:changes] gives the verdict to a recipient with the folder alone, to one who noted the hash of the last line, and to one who has the key of the witness.
+
+The first row is the honest export. A recipient without a reference cannot tell, and this has to be so: the fourth row looks the same to them. There somebody rewrote line 8 and chained everything after it anew.
+
+The fifth and the seventh row show the limit of the key. If the signatures are taken away, or only the early one is kept, nothing contradicts it. The verdict falls from "holds" to "cannot tell" and does not reach "broken". A recipient who expected a signature has to ask where it is. The noted hash does better in both, because it speaks for this one export.
+
+The last row is no forgery. An original is missing and the export says so. No reference turns that into "holds".
+'''
+cs = '''
+Sestavený případ má 20 řádků a tři originály. Svědek podepsal po řádcích 12 a 20. [tab:changes] uvádí verdikt pro příjemce, který má jen složku, pro toho, kdo si poznamenal otisk posledního řádku, a pro toho, kdo má klíč svědka.
+
+První řádek tabulky je poctivý export. Příjemce bez údaje zvenčí nepozná nic a musí to tak být: čtvrtý řádek pro něj vypadá stejně. Někdo v něm přepsal řádek 8 a všechno po něm znovu zřetězil.
+
+Pátý a sedmý řádek ukazují, kde končí možnosti klíče. Když podpisy zmizí nebo zbude jen ten dřívější, nic si neodporuje. Verdikt klesne z „platí“ na „nelze poznat“ a na „porušeno“ nedosáhne. Příjemce, který podpis čekal, se musí zeptat, kde je. Poznamenaný otisk je v obou případech lepší, protože ručí právě za tento export.
+
+Poslední řádek není padělek. Originál chybí a export to říká. „Platí“ z toho neudělá žádný údaj.
+'''
+[sections.table]
+caption = { en = "What the check answers about the constructed export", cs = "Co kontrola odpoví o sestaveném exportu" }
+[sections.table.body]
+en = '''
+| What was changed | The folder alone | With the noted hash | With the key of the witness |
+|---|---|---|---|
+| Nothing | cannot tell | holds | holds |
+| One original | broken | broken | broken |
+| One line | broken | broken | broken |
+| Line 8 and all after it, chained anew | cannot tell | broken | broken |
+| The same, without the signatures | cannot tell | broken | cannot tell |
+| The same, signed with another key | cannot tell | broken | broken |
+| Line 15 and all after it, only the first signature kept | cannot tell | broken | cannot tell |
+| One original left out and named | cannot tell | cannot tell | cannot tell |
+'''
+cs = '''
+| Co se změnilo | Jen složka | S poznamenaným otiskem | S klíčem svědka |
+|---|---|---|---|
+| Nic | nelze poznat | platí | platí |
+| Jeden originál | porušeno | porušeno | porušeno |
+| Jeden řádek | porušeno | porušeno | porušeno |
+| Řádek 8 a vše po něm, znovu zřetězené | nelze poznat | porušeno | porušeno |
+| Totéž, bez podpisů | nelze poznat | porušeno | nelze poznat |
+| Totéž, podepsané jiným klíčem | nelze poznat | porušeno | porušeno |
+| Řádek 15 a vše po něm, zbyl jen první podpis | nelze poznat | porušeno | nelze poznat |
+| Jeden originál vynechaný a uvedený | nelze poznat | nelze poznat | nelze poznat |
+'''
+
+[[sections]]
+id = "window"
+role = "evaluation"
+title = { en = "What stays open between two signatures", cs = "Co zůstává otevřené mezi dvěma podpisy" }
+[sections.text]
+en = '''
+A witness protects the past from the moment it signs. Whoever wants to rewrite something can do so unseen until then. If a witness signs after every *k*-th line and somebody asks at any point, (*k* − 1) / 2 lines on average have no protection yet, and at worst *k* − 1. [tab:window] gives three values.
+
+weapon asks witnesses at each export, and whenever [`witness`](op:witness) is called. A case that is exported once, at its end, was open to its operator the whole time. The signature then shows that nothing changed after the export and says nothing about the weeks before. Whoever expects a dispute has the case signed early, for instance right after the originals arrive.
+
+The witness itself is held to its word. [It never signs two different pasts of one case](test:proofs/Evidence.a_witness_never_signs_two_pasts) and [never a case that became shorter](test:proofs/Evidence.a_shorter_case_is_not_signed), as long as its memory is kept. Without a memory it would sign whatever it is asked, and its signature would only date a hash.
+'''
+cs = '''
+Svědek chrání minulost od chvíle, kdy podepíše. Do té doby ji může kdokoli s přístupem ke složce nepozorovaně přepsat. Když svědek podepisuje po každém *k*-tém řádku a někdo se zeptá v libovolné chvíli, nechrání ještě nic průměrně (*k* − 1) / 2 řádků, v nejhorším případě *k* − 1. Tři hodnoty uvádí [tab:window].
+
+weapon se svědků ptá při každém exportu a pokaždé, když někdo zavolá [`witness`](op:witness). Případ, který se exportuje jednou, až na konci, měl jeho provozovatel po celou dobu volně v rukou. Podpis pak dokládá, že se nic nezměnilo po exportu, a o předchozích týdnech neříká nic. Kdo čeká spor, nechá případ podepsat brzy, třeba hned po převzetí originálů.
+
+Na vlastní slovo je vázaný i svědek. [Nikdy nepodepíše dvě různé minulosti jednoho případu](test:proofs/Evidence.a_witness_never_signs_two_pasts) ani [případ, který se zkrátil](test:proofs/Evidence.a_shorter_case_is_not_signed), dokud o svou paměť nepřijde. Bez paměti by podepsal cokoli a jeho podpis by otisku jen přidal datum.
+'''
+[sections.table]
+caption = { en = "Lines that no signature protects yet", cs = "Řádky, které ještě nechrání žádný podpis" }
+[sections.table.body]
+en = '''
+| A signature every … lines | On average | At worst |
+|---:|---:|---:|
+| 1 | 0 | 0 |
+| 5 | 2 | 4 |
+| 20 | 9.5 | 19 |
+'''
+cs = '''
+| Podpis po … řádcích | V průměru | Nejhůř |
+|---:|---:|---:|
+| 1 | 0 | 0 |
+| 5 | 2 | 4 |
+| 20 | 9,5 | 19 |
+'''
+
+[[sections]]
+id = "witnesses"
+role = "discussion"
+title = { en = "What a second witness is worth", cs = "Jakou cenu má druhý svědek" }
+[sections.text]
+en = '''
+Suppose that a witness signs anything it is asked with a chance of 10 %, because it was bribed, broken into or badly set up. If witnesses fail independently, three of them all fail far less often than one. The second column of [tab:witnesses] shows it.
+
+They seldom are independent. The same administrator installs them, or they run at the same provider. Let a share of the failures have such a common cause, which hits all of them at once. With a share of a tenth, the chance that three witnesses fail together rises from 0.10 to 1.09 %, 11 times as much. With a half, the second witness brings the chance down to 5.50 % and the third hardly further. The finding of Knight and Leveson about programs [@knight-leveson] warns of the same assumption.
+
+So the question for a second witness is not how many there are. It is who could make both of them sign. A witness at the recipient, or at the other side of a dispute, is worth more than three at the operator.
+
+The same holds for the check. `weapon-verify` takes no code from the crates that write an export, so a mistake in one does not hide in the other by itself. Both were made by the same hands and may share a misunderstanding. This is why the folder describes how to do without either.
+'''
+cs = '''
+Předpokládejme, že svědek s pravděpodobností 10 % podepíše cokoli, protože ho někdo podplatil, naboural nebo špatně nastavil. Pokud svědci selhávají nezávisle, selžou tři najednou mnohem vzácněji než jeden. Ukazuje to druhý sloupec [tab:witnesses].
+
+Nezávislí ale bývají málokdy. Instaluje je tentýž správce nebo běží u téhož poskytovatele. Ať má část selhání takovou společnou příčinu, která zasáhne všechny naráz. Je-li to desetina, vzroste pravděpodobnost společného selhání tří svědků z 0,10 na 1,09 %, tedy 11krát. Je-li to polovina, srazí ji druhý svědek na 5,50 % a třetí už skoro ne. Před stejným předpokladem varuje zjištění Knighta a Levesonové o programech [@knight-leveson].
+
+U druhého svědka tedy nejde o to, kolik jich je. Jde o to, kdo by dokázal přimět k podpisu oba. Svědek u příjemce nebo u protistrany ve sporu má větší cenu než tři u provozovatele.
+
+Totéž platí pro kontrolu. `weapon-verify` nepřebírá žádný kód od částí, které export zapisují, takže se chyba jedné strany sama neskryje v druhé. Obě ale napsaly stejné ruce a mohou sdílet stejný omyl. Proto složka popisuje, jak se obejít bez obou.
+'''
+[sections.table]
+caption = { en = "The chance that every witness signs a false past", cs = "Pravděpodobnost, že falešnou minulost podepíší všichni svědci" }
+[sections.table.body]
+en = '''
+| Witnesses | Independent | A tenth of the failures in common | A half in common |
+|---:|---:|---:|---:|
+| 1 | 10.00 % | 10.00 % | 10.00 % |
+| 2 | 1.00 % | 1.90 % | 5.50 % |
+| 3 | 0.10 % | 1.09 % | 5.05 % |
+'''
+cs = '''
+| Svědků | Nezávislí | Desetina selhání společná | Polovina společná |
+|---:|---:|---:|---:|
+| 1 | 10,00 % | 10,00 % | 10,00 % |
+| 2 | 1,00 % | 1,90 % | 5,50 % |
+| 3 | 0,10 % | 1,09 % | 5,05 % |
+'''
+
+[boundary]
+en = '''
+- **Verified is not true.** The check says that the record is the one the witness saw. A lie that was entered at the start passes every check.
+- **A witness under the control of the operator proves nothing against the operator.** weapon cannot see who controls it. The recipient has to ask.
+- **Nothing speaks for the time before the first signature.**
+- **The time is that of the clock of the witness.** It is no qualified time stamp under eIDAS. What a court accepts is a question for a lawyer.
+- **A stolen token or key speaks for its owner.** weapon has no list of revoked ones: the operator takes the entry out of the configuration, and the recipient takes the key off their list.
+- **An export holds personal data and secrets as they are.** It is not encrypted. How it travels is up to those who send it.
+- **An answer that `gather` keeps is what weapon was told.** It calls no such answer whole, because it does not know what the source left out. A capability run with [`invoke`](op:invoke) is not kept in a case.
+- **A handover in the case is a claim** until the recipient signs for it.
+- **The probabilities are assumptions**, and the tables show how a result depends on them. How often real witnesses fail, nobody measured here.
+'''
+cs = '''
+- **Ověřené není pravdivé.** Kontrola říká, že záznam je ten, který viděl svědek. Lež zapsaná na začátku projde vším.
+- **Svědek, kterého ovládá provozovatel, proti provozovateli nic nedokazuje.** weapon nevidí, kdo ho ovládá. Musí se zeptat příjemce.
+- **Za dobu před prvním podpisem neručí nic.**
+- **Čas je z hodin svědka.** Není to kvalifikované časové razítko podle eIDAS. Co uzná soud, je otázka pro právníka.
+- **Ukradený token nebo klíč mluví za svého majitele.** Seznam zneplatněných weapon nemá: provozovatel záznam odebere z konfigurace a příjemce klíč ze svého seznamu.
+- **Export obsahuje osobní i tajné údaje beze změny.** Není šifrovaný. Jak bude cestovat, je na těch, kdo ho posílají.
+- **Odpověď, kterou uloží `gather`, je to, co weapon dostal.** Nic z toho nevydává za úplné a neví, co zdroj vynechal. Schopnost spuštěná přes [`invoke`](op:invoke) se do případu neukládá.
+- **Předání zapsané v případu je tvrzení**, dokud ho příjemce nepodepíše.
+- **Pravděpodobnosti jsou předpoklady** a tabulky ukazují, jak na nich výsledek závisí. Jak často selhávají skuteční svědci, tu nikdo neměřil.
+'''
+
+[outcome]
+en = '''
+A folder can prove that it agrees with itself, and no more. The rest has to come from somebody whom the sender does not command, by a way the folder did not take. weapon makes that part small: one line of hexadecimal digits or one public key. It gives its best verdict only when that part is there, and says "cannot tell" when it is not.
+
+What the example shows for the reader is a habit. Ask who holds the key of the witness, when it first signed, and what was left out. If these three answers are good, the hashes do the remaining work. If they are not, a perfect set of hashes changes nothing.
+'''
+cs = '''
+Složka dokáže doložit, že souhlasí sama se sebou, a nic víc. Zbytek musí přijít od někoho, komu odesílatel neporoučí, a cestou, kterou složka nešla. weapon tento díl zmenšuje na jeden řádek šestnáctkových číslic nebo na jeden veřejný klíč. Nejlepší verdikt vydá, jen když ho má, a jinak řekne „nelze poznat“.
+
+Čtenář si z příkladu může odnést zvyk. Zeptejte se, kdo má klíč svědka, kdy svědek podepsal poprvé a co bylo vynecháno. Jsou-li tyto tři odpovědi dobré, zbytek práce udělají otisky. Nejsou-li, nezmění na tom nic ani dokonalá sada otisků.
+'''
