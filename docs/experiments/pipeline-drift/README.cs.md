@@ -1,4 +1,4 @@
-<!-- of: e669e5be -->
+<!-- of: 9c6e3e97 -->
 # Posun pipeline: pět změn proti čtyřem signálům
 
 *[English](README.md)*
@@ -20,6 +20,9 @@ node docs/experiments/pipeline-drift/run.mjs target/debug/weapon
 | Dřív nalezený skript téhož jména | ne | ne | ano | ano | doběhla |
 | Přidaný nesouvisející skript | ne | ne | ano | ano | doběhla |
 | Zaznamenáno | 1 z 5 | 1 z 5 | 3 z 5 | 5 z 5 | 2 z 5 |
+
+Sloupec logu porovnává řádky, které říkají, o co se žádalo, stejně jako článek. Od 30. prosince 2026 říká druhý
+řádek, jak každé volání skončilo. S ním log pozná i recept, který skončí chybou, tedy 2 z 5.
 
 Skript přijme ladicí i ostré sestavení (`cargo build -p weapon`) a potřebuje Node 22, bash a
 [just](https://just.systems). Pracuje v dočasné složce, na konci ji smaže a skončí
