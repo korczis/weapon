@@ -19,6 +19,7 @@ import * as proofs from '../scripts/gates/proofs.mjs';
 import * as rules from '../scripts/gates/rules.mjs';
 import * as generated from '../scripts/gates/generated.mjs';
 import * as numbers from '../scripts/gates/numbers.mjs';
+import * as papers from '../scripts/gates/papers.mjs';
 import * as read from '../scripts/gates/read.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as translations from '../scripts/gates/translations.mjs';
@@ -978,6 +979,23 @@ test('address: the site has one, and a configuration without it is refused', () 
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
   assert.ok(address.SITE.endsWith('/weapon/'));
+});
+
+test('papers: an article below the bar is refused unless it is listed, and one above it leaves the list', async () => {
+  const kept = 'scripts/gates/papers-baseline.json';
+  const root = folder({ [kept]: list(entry('paper', 'topics/a'), entry('connections', 'topics/a: theorems')) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  const found = [{ check: 'paper', finding: 'topics/a', why: ['0 figures'] }, { check: 'connections', finding: 'topics/a: theorems', why: [] }];
+  assert.equal((await heard(() => papers.main(root, found))).code, 0);
+  const more = await heard(() => papers.main(root, [...found, { check: 'connections', finding: 'services/b: benchmarks', why: [] }]));
+  assert.equal(more.code, 1);
+  assert.match(more.said, /not listed: connections: services\/b: benchmarks/);
+  assert.match((await heard(() => papers.main(root, found.slice(1)))).said, /no longer fails, take it out of .*: paper: topics\/a/);
+  // The program of the site is asked about this repository, and one that cannot answer says why.
+  assert.ok(papers.lacking(ROOT).every((f) => ['paper', 'connections'].includes(f.check)));
+  assert.throws(() => papers.lacking(ROOT, join(TMP, 'no-site')), /weapon-site papers did not answer/);
 });
 
 test('numbers: a number in a text has a claim, a program or a cited work behind it', async () => {

@@ -1,4 +1,4 @@
-<!-- of: 9157155d -->
+<!-- of: e258c66a -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*
@@ -223,7 +223,7 @@ zkoušelo na síti čtenáře.
 
 ## Jak se změna dostane na web
 
-Od testů k živému webu vede jedno workflow, `ci`: brány Rustu, skuteční sousedé, důkazy a experimenty článků, pak web,
+Od testů k živému webu vede jedno workflow, `ci`: brány Rustu, skuteční sousedé, důkazy, benchmarky a experimenty článků, pak web
 a na main nakonec nasazení a kontrola produkce.
 
 - Nic, čemu neprošly testy, se nezveřejní a starší commit nikdy nenahradí novější web.

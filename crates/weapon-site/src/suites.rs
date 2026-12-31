@@ -5,14 +5,15 @@
 //! results can show it too. How it ended comes from the logs alone (`results`), which must hold
 //! the same tests: a test this reading misses stops a build that has results.
 
-use crate::topics::tests_of;
+use crate::project::REPO;
+use crate::topics::{files_of, operations_of, tests_of};
 use crate::{read, scripts, told};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The suites in the order a reader meets them. Each has its words under `[tests.suites]`.
-pub const SUITES: [&str; 10] = [
+pub const SUITES: [&str; 11] = [
     "weapon-core",
     "weapon",
     "weapon-arsenal",
@@ -20,6 +21,7 @@ pub const SUITES: [&str; 10] = [
     "neighbours",
     "proofs",
     "experiments",
+    "benchmarks",
     "weapon-site",
     "browser",
     "scripts",
@@ -38,6 +40,8 @@ pub enum State {
     Model,
     /// An experiment measured it again and got the published result.
     Measured,
+    /// A benchmark ran whole. Its time is of one hosted machine and no promise.
+    Timed,
     /// It runs on this build itself, after its pages were made. Nobody sees them unless it passed
     /// there (`results::confirm`).
     Published,
@@ -56,6 +60,7 @@ impl State {
             State::StandIn => "stand_in",
             State::Model => "model",
             State::Measured => "measured",
+            State::Timed => "timed",
             State::Published => "published",
             State::LeftOut => "left_out",
             State::Unknown => "unknown",
@@ -120,6 +125,11 @@ pub fn found(root: &Path) -> Result<Vec<Test>, String> {
             .iter()
             .filter_map(|(file, text)| experiment(file, text)),
     );
+    for name in folder(&root.join("crates"))? {
+        let mut timed = Vec::new();
+        files(root, &format!("crates/{name}/benches"), ".rs", &mut timed)?;
+        out.extend(timed.iter().flat_map(|(file, text)| benches(file, text)));
+    }
     let mut others = Vec::new();
     for (at, end) in [
         ("tests", ".mjs"),
@@ -559,10 +569,12 @@ fn experiment(file: &str, text: &str) -> Option<Test> {
         .trim_end_matches(".mjs")
         .trim_end_matches("/run")
         .replace('/', "-");
-    let comment = scripts::heading(text);
+    let comment = scripts::heading(text).replace(" See README.md.", "");
+    // How to run it stands on its page, which gives the command.
+    let comment = comment.split(" Usage: ").next().unwrap_or_default();
     Some(Test {
         suite: "experiments".into(),
-        about: said(&comment.replace(" See README.md.", ""), &name),
+        about: said(comment, &name),
         note: None,
         name,
         file: file.into(),
@@ -575,14 +587,162 @@ fn experiment(file: &str, text: &str) -> Option<Test> {
     })
 }
 
+/// The Czech twins of the documents, by their paths.
+pub fn twins(root: &Path) -> Result<BTreeSet<String>, String> {
+    let mut held = Vec::new();
+    files(root, "docs", ".cs.md", &mut held)?;
+    Ok(held.into_iter().map(|(file, _)| file).collect())
+}
+
+/// The benchmarks of a file, each with the comment above the function that times it.
+fn benches(file: &str, text: &str) -> Vec<Test> {
+    let mut out = Vec::new();
+    for f in functions(text) {
+        for (i, line) in f.body.lines().enumerate() {
+            let Some((_, rest)) = line.split_once("bench_function(\"") else {
+                continue;
+            };
+            let name = rest.split('"').next().unwrap_or_default();
+            out.push(Test {
+                suite: "benchmarks".into(),
+                name: name.into(),
+                about: said("", name),
+                note: Some(said(&f.doc, "")).filter(|n| !n.is_empty()),
+                file: file.into(),
+                line: f.line + i,
+                run: ("bench".into(), name.into()),
+                kind: State::Timed,
+                state: State::Unknown,
+                took: None,
+                why: None,
+            });
+        }
+    }
+    out
+}
+
+/// An operation as the API reference shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Operation {
+    /// How a text names it, `](op:<name>)`.
+    pub name: String,
+    pub anchor: String,
+    /// Its tool over MCP.
+    pub tool: String,
+}
+
+/// What a paper has to lead to, so that a reader can check it: the kinds, in the order of the page.
+pub const CONNECTIONS: [&str; 6] = [
+    "documents",
+    "tests",
+    "theorems",
+    "benchmarks",
+    "experiments",
+    "operations",
+];
+
 /// The tests, and the date of their run when this build knows how they ended.
 #[derive(Debug, Default)]
 pub struct Evidence {
     pub tests: Vec<Test>,
     pub known: Option<String>,
+    pub operations: Vec<Operation>,
+    /// The documents that have a Czech twin.
+    pub twins: BTreeSet<String>,
 }
 
 impl Evidence {
+    /// The operations that a text names and the program does not have.
+    pub fn strange(&self, named: impl Iterator<Item = (String, String)>) -> Vec<String> {
+        let lost = named.filter(|(_, name)| !self.operations.iter().any(|o| o.name == *name));
+        lost.map(|(at, name)| format!("{at}: weapon has no operation `{name}`"))
+            .collect()
+    }
+
+    /// The address of a file of the repository; that of its Czech twin for a Czech reader.
+    fn file(&self, path: &str, lang: usize, commit: &str) -> String {
+        let (bare, at) = path.split_once('#').map_or((path, ""), |(p, at)| (p, at));
+        let twin = bare.replace(".md", ".cs.md");
+        match lang == 1 && at.is_empty() && self.twins.contains(&twin) {
+            true => format!("{REPO}/blob/{commit}/{twin}"),
+            false => format!("{REPO}/blob/{commit}/{path}"),
+        }
+    }
+
+    /// A text with the files it names as links to them.
+    pub fn sources(&self, text: &str, lang: usize, commit: &str) -> String {
+        let named = files_of(text);
+        named.iter().fold(text.to_string(), |text, path| {
+            text.replace(
+                &format!("](src:{path})"),
+                &format!("]({})", self.file(path, lang, commit)),
+            )
+        })
+    }
+
+    /// Everything a paper leads to by which its reader can check it, by kind.
+    pub fn connections(
+        &self,
+        text: &str,
+        lang: usize,
+        commit: &str,
+        url: &dyn Fn(&str) -> String,
+    ) -> Value {
+        let mut out: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+        for kind in CONNECTIONS {
+            out.insert(kind, Vec::new());
+        }
+        let mut add = |kind: &'static str, row: Value| {
+            let rows = out.entry(kind).or_default();
+            if !rows.contains(&row) {
+                rows.push(row);
+            }
+        };
+        for path in files_of(text) {
+            if path.starts_with("docs/") && path.split('#').next().unwrap_or("").ends_with(".md") {
+                add(
+                    "documents",
+                    json!({ "name": path, "url": self.file(&path, lang, commit) }),
+                );
+            }
+        }
+        for t in self.named(text) {
+            let kind = match t.suite.as_str() {
+                "proofs" => "theorems",
+                "benchmarks" => "benchmarks",
+                "experiments" => "experiments",
+                _ => "tests",
+            };
+            let mut row = json!({ "name": t.name, "about": t.about, "state": t.state.key(),
+                                  "url": url(&t.path()) });
+            if let Some(took) = &t.took {
+                row["took"] = json!(took);
+            }
+            add(kind, row);
+        }
+        for name in operations_of(text) {
+            for o in self.operations.iter().filter(|o| o.name == name) {
+                add(
+                    "operations",
+                    json!({ "name": o.name, "tool": o.tool, "url": url(&format!("api/#{}", o.anchor)) }),
+                );
+            }
+        }
+        // The examples in one comment share its sentence, and each link needs a text of its own.
+        for rows in out.values_mut() {
+            let mut told: BTreeMap<String, usize> = BTreeMap::new();
+            for row in rows {
+                let about = row["about"].as_str().unwrap_or_default().to_string();
+                let times = told.entry(about.clone()).or_default();
+                *times += 1;
+                if *times > 1 && !about.is_empty() {
+                    row["about"] = json!(format!("{about} ({times})"));
+                }
+            }
+        }
+        json!(out)
+    }
+
     /// The tests that a text names and no suite holds.
     pub fn missing(&self, named: impl Iterator<Item = (String, String)>) -> Vec<String> {
         let held: BTreeSet<String> = self.tests.iter().map(Test::id).collect();
@@ -619,11 +779,15 @@ impl Evidence {
     /// A text with the tests it names as links to their rows.
     pub fn linked(&self, text: &str, url: &dyn Fn(&str) -> String) -> String {
         let named = self.named(text);
-        named.iter().fold(text.to_string(), |text, t| {
+        let text = named.iter().fold(text.to_string(), |text, t| {
             text.replace(
                 &format!("](test:{})", t.id()),
                 &format!("]({})", url(&t.path())),
             )
+        });
+        self.operations.iter().fold(text, |text, o| {
+            let at = url(&format!("api/#{}", o.anchor));
+            text.replace(&format!("](op:{})", o.name), &format!("]({at})"))
         })
     }
 

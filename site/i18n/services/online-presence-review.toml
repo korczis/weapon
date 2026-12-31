@@ -1,77 +1,443 @@
+# A service is a paper too (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
+
 applications = ["osint-due-diligence"]
 
 title = { en = "Online presence and reputation review", cs = "Prověrka online stopy a pověsti" }
-about = { en = "What a stranger can find out about you or your company, how the media write about you, and what to do about it.", cs = "Co o vás nebo o vaší firmě zjistí cizí člověk, jak o vás píšou média a co s tím udělat." }
+about = { en = "What a stranger can find out about you or your company, how separate traces combine into an identification, and what to correct or have removed first.", cs = "Co o vás nebo o vaší firmě zjistí cizí člověk, jak lze podle jednotlivých stop dohromady určit osobu a co opravit nebo nechat odstranit jako první." }
+keywords = { en = "online footprint, re-identification, anonymity set, base-rate fallacy, right to erasure, delisting", cs = "online stopa, zpětné určení osoby, velikost skupiny, chyba základní četnosti, právo na výmaz, odstranění z výsledků hledání" }
 
 [abstract]
 en = '''
-We read your own footprint the way an investor, a journalist or an attacker would: public posts, press, old accounts and, only if you open them to us, your mailbox and private profiles. You get the findings in order of consequence and a recommendation for each.
+A person or a company asks what strangers can learn about them from public traces, and what to do about it. This paper describes the review we carry out for the client alone. It rests on two calculations. The first asks how many people fit everything that the pages under one nickname say together, and orders removals by how much that number grows. The second asks how likely a profile under a person's name is to be that person's, given how many others bear the name. On a constructed footprint, removing pages one at a time by their effect stops at a group of 4 people, while three pages chosen together reach 20. On a constructed common name, a profile that agrees in name and region belongs to somebody else in 85.5 % of cases. weapon asks the registries about the client's own domain and logs the questions. People do the rest.
 '''
 cs = '''
-Vaši vlastní stopu přečteme tak, jak by ji četl investor, novinář nebo útočník: veřejné příspěvky, tisk, staré účty a schránku i soukromé profily jen tehdy, když nám je sami otevřete. Dostanete zjištění seřazená podle následků a ke každému doporučení.
+Člověk nebo firma se ptá, co se o nich dá zjistit z veřejných stop a co s tím. Text popisuje prověrku, kterou děláme jen pro klienta samotného. Stojí na dvou výpočtech. První zjišťuje, kolik lidí odpovídá všemu, co dohromady prozrazují stránky pod jednou přezdívkou, a řadí odstranění podle toho, o kolik tento počet vzroste. Druhý zjišťuje, s jakou pravděpodobností patří profil pod určitým jménem právě danému člověku, když totéž jméno nosí i jiní. Na sestavené stopě se odstraňování po jedné stránce podle účinku zastaví na skupině 4 lidí, kdežto tři stránky vybrané společně dosáhnou 20. U sestaveného běžného jména patří profil, který souhlasí jménem a krajem, v 85,5 % případů někomu jinému. weapon se ptá registrů na klientovu vlastní doménu a dotazy zapisuje do logu. Zbytek dělají lidé.
+'''
+
+[question]
+en = '''
+What can a stranger conclude about you from public traces, how sure may that stranger be, and which corrections or removals change the conclusion most?
+'''
+cs = '''
+Co si o vás cizí člověk může z veřejných stop vyvodit, jak si tím může být jistý a která oprava nebo odstranění ten závěr změní nejvíc?
+'''
+
+[[contributions]]
+en = "A measure of a footprint as a whole: the number of people who fit everything the remaining pages say ([eq:combination], [fig:combination])."
+cs = "Míra pro stopu jako celek: počet lidí, kteří odpovídají všemu, co prozrazují zbývající stránky ([eq:combination], [fig:combination])."
+[[contributions]]
+en = "A rule for attributing a profile by name that counts the namesakes, and a class that such evidence can never leave by itself ([eq:attribution])."
+cs = "Pravidlo pro přiřazení profilu podle jména, které počítá i jmenovce, a třída, z níž se takový důkaz sám nikdy nedostane ([eq:attribution])."
+[[contributions]]
+en = "Four steps for a finding, each with its addressee, its legal ground and what may stand in its way ([tab:steps])."
+cs = "Čtyři kroky pro každý nález, u každého adresát, právní důvod a to, co mu může stát v cestě ([tab:steps])."
+[[contributions]]
+en = "Two constructed examples in which the order of removal and the attribution come out differently from what the single items suggest ([tab:plans], [tab:namesakes])."
+cs = "Dva sestavené příklady, v nichž pořadí odstranění i přiřazení profilu vyjdou jinak, než by člověk soudil z jednotlivých údajů ([tab:plans], [tab:namesakes])."
+
+[evidence]
+en = '''
+Published research on re-identification, profile matching and removal, European and Czech law read in December 2026, the source code, tests and proofs of weapon at the revision named on this page, and two constructed numerical examples. No client, person or engagement is described. The paper is not legal advice.
+'''
+cs = '''
+Text stojí na publikovaném výzkumu zpětného určování osob, párování profilů a odstraňování údajů, na evropském a českém právu čteném v prosinci 2026, na zdrojovém kódu, testech a důkazech weaponu v revizi uvedené na této stránce a na dvou sestavených číselných příkladech. Nepopisuje žádného klienta, osobu ani zakázku. Není právní radou.
 '''
 
 [context]
 en = '''
-You do not see your own footprint whole. An old post, a comment under someone else's article and a forgotten account say little apart. Side by side they are what a stranger reads before the first meeting, and what an extortionist reads before the first message.
+You do not see your own footprint whole. An old post, a comment under someone else's article and a forgotten account say little apart. A search engine puts them side by side: the Court of Justice describes its results for a name as a structured overview from which anyone can establish a more or less detailed profile [@google-spain]. An investor reads it before the first meeting, a journalist before the first question, an extortionist before the first message.
+
+Two mistakes are easy to make here. The first is to judge each trace alone and find it harmless. The second is to take every page with the right name for a page about the right person. The first leaves you exposed; the second lets somebody else's past count as yours. The review looks for both.
+
+The subject of the review is the client. [Checks of another company](application:osint-due-diligence) before a contract ask a different question and need a different lawful basis.
 '''
 cs = '''
-Vlastní stopu nevidíte celou. Starý příspěvek, komentář pod cizím článkem a zapomenutý účet toho každý zvlášť moc neřeknou. Vedle sebe jsou tím, co si cizí člověk přečte před první schůzkou a vyděrač před první zprávou.
+Vlastní stopu nevidíte celou. Starý příspěvek, komentář pod cizím článkem a zapomenutý účet toho každý zvlášť moc neřeknou. Vyhledávač je postaví vedle sebe: Soudní dvůr popisuje jeho výsledky pro jméno jako strukturovaný přehled, z něhož si kdokoli sestaví více či méně podrobný profil [@google-spain]. Investor si ho přečte před první schůzkou, novinář před první otázkou a vyděrač před první zprávou.
+
+Snadno se tu udělají dvě chyby. První je posoudit každou stopu zvlášť a shledat ji neškodnou. Druhou je mít každou stránku se správným jménem za stránku o správném člověku. Kvůli první zůstanete odkrytí, kvůli druhé se vám přičte cizí minulost. Prověrka hledá obě.
+
+Předmětem prověrky je klient. Když [z veřejných zdrojů prověřujeme](application:osint-due-diligence) firmu před smlouvou, ptáme se na něco jiného a potřebujeme jiný právní základ.
 '''
 
 [supplies]
 en = '''
 - the names, accounts and domains that are yours, and proof that they are
 - your decision on private sources: a mailbox or a closed profile is read only with the written consent of the person who holds it
-- what worries you, if something already does
+- what worries you, if something already does, and who should not be able to find you
 '''
 cs = '''
 - jména, účty a domény, které jsou vaše, a doklad, že vaše jsou
 - rozhodnutí o soukromých zdrojích: schránku nebo uzavřený profil čteme jen s písemným souhlasem toho, komu patří
-- co vás znepokojuje, pokud už něco takového je
+- co vás znepokojuje, pokud už něco takového je, a kdo by vás najít neměl
 '''
 
 [deliverable]
 en = '''
-A report with each finding, its address, its date and who can see it. For each we recommend one of four steps: leave it, correct it, ask for its removal, or hand it to a lawyer. Media coverage is shown over time, with its tone.
+A report with each finding, its address, its date, who can see it and whether it is about you, about a namesake or undecided. For each we recommend one of four steps: leave it, correct it, ask for its removal, or hand it to a lawyer. The removals come in an order, with the reason for it. Media coverage is shown over time, with its tone.
 '''
 cs = '''
-Zpráva s každým zjištěním, jeho adresou, datem a tím, kdo ho vidí. Ke každému doporučíme jeden ze čtyř kroků: nechat být, opravit, požádat o odstranění, nebo předat právníkovi. Mediální ohlas ukážeme v čase a s jeho tónem.
+Zpráva, ve které je u každého nálezu adresa, datum, kdo ho vidí a zda se týká vás, nebo jmenovce, případně že to rozhodnout nejde. Ke každému doporučíme jeden ze čtyř kroků: nechat být, opravit, požádat o odstranění, nebo předat právníkovi. Odstranění mají pořadí a u něj důvod. Mediální ohlas ukážeme v čase a s jeho tónem.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Few attributes are enough.** Sweeney asked of a data release that each person in it be indistinguishable from at least *k* − 1 others [@kanon]. Golle estimated that sex, postal code and full date of birth single out 63 % of the population of the United States [@unique]. We apply the idea to pages that nobody released as a set.
+
+**Accounts can be joined.** Perito et al. showed that a rare username often suffices to link profiles on different services [@usernames]. Goga et al. linked accounts through the place, time and style of posts, even where the names differed [@innocuous].
+
+**Joining goes wrong at scale.** The same first author later found that matching across whole networks is much less accurate than tests on samples had suggested, because many different users have similar attributes [@profile-matching]. Axelsson gave the general reason for intrusion detection: where the thing sought is rare, false alarms dominate even a good detector [@axelsson]. He et al. measured four paid removal services; only 41.1 % of the records that the services identified were about the participant [@pii-removal].
+
+**Removal leaves traces.** Xue et al. showed that a third party can rediscover links delisted from a search engine, and with them the name of the person who asked [@delisted]. A request therefore has a cost of its own.
+'''
+cs = '''
+**Stačí málo údajů.** Sweeneyová požadovala, aby byl každý člověk ve zveřejněných datech nerozlišitelný nejméně od *k* − 1 dalších [@kanon]. Golle odhadl, že pohlaví, poštovní směrovací číslo a úplné datum narození jednoznačně určí 63 % obyvatel Spojených států [@unique]. Tutéž myšlenku používáme na stránky, které jako jeden soubor nikdo nezveřejnil.
+
+**Účty se dají spojit.** Perito a kol. ukázali, že ke spojení profilů na různých službách často stačí vzácná přezdívka [@usernames]. Goga a kol. spojovali účty podle místa, času a stylu příspěvků, i když se jména lišila [@innocuous].
+
+**Ve velkém se spojování plete.** Táž první autorka později zjistila, že párování napříč celými sítěmi je mnohem méně přesné, než naznačovaly pokusy na vzorcích, protože podobné údaje má mnoho různých uživatelů [@profile-matching]. Obecný důvod popsal Axelsson u detekce průniků: kde je hledaný jev vzácný, převáží falešné poplachy i u dobrého detektoru [@axelsson]. He a kol. změřili čtyři placené služby pro odstraňování údajů. Jen 41,1 % záznamů, které služby označily, se týkalo účastníka [@pii-removal].
+
+**I odstranění zanechá stopu.** Xue a kol. ukázali, že třetí osoba dokáže znovu najít odkazy odstraněné z vyhledávače a s nimi i jméno toho, kdo o to požádal [@delisted]. Žádost je tedy krok, který sám něco stojí.
+'''
+
+[[sections]]
+id = "combination"
+role = "model"
+title = { en = "What the traces say together", cs = "Co stopy prozradí dohromady" }
+formula = "k(R) = N · ∏ pₐ ,   a ∈ A(R)"
+[sections.text]
+en = '''
+Take a nickname that the client does not want tied to their name. Several pages carry it, and each page gives away some attributes of its author. Let *N* be the number of people who could be the author, *p* the share of them who have an attribute, and *A*(*R*) the attributes that some page still shows once the set of pages *R* is gone. [eq:combination] gives the expected number of people who fit all of them. A value far below one means that no second person is to be expected: whoever fits is probably the client.
+
+Two properties follow. An attribute that two pages show survives the removal of either one. The effect of a removal is therefore a property of the set of pages, not of a page. And a page that carries both the nickname and the name ends the calculation: the group is then one person, whatever is done elsewhere, so such a page is always dealt with first.
+
+[eq:combination] multiplies shares as if the attributes were independent. They seldom are. We therefore calculate each plan at least twice, the second time with the strongest dependence we can defend.
+'''
+cs = '''
+Vezměme přezdívku, kterou klient nechce mít spojenou se svým jménem. Nese ji několik stránek a každá o svém autorovi něco prozradí. *N* je počet lidí, kteří mohou být autorem, *p* podíl těch, kdo mají daný znak, a *A*(*R*) znaky, které některá stránka stále ukazuje, když zmizí skupina stránek *R*. [eq:combination] dává očekávaný počet lidí, kteří odpovídají všem těmto znakům. Hodnota hluboko pod jednou znamená, že druhého takového člověka čekat nelze: kdo odpovídá, je pravděpodobně klient.
+
+Plynou z toho dvě věci. Znak, který ukazují dvě stránky, přežije odstranění kterékoli z nich. Účinek odstranění je proto vlastností skupiny stránek, ne jedné stránky. A stránka, na které stojí přezdívka i jméno, výpočet ukončí: skupinu pak tvoří jediný člověk, ať se jinde udělá cokoli, takže taková stránka má vždy přednost.
+
+[eq:combination] násobí podíly, jako by na sobě znaky nezávisely. To málokdy platí. Každý plán proto počítáme nejméně dvakrát, podruhé s nejsilnější závislostí, kterou dokážeme obhájit.
+'''
+[sections.figure]
+caption = { en = "The constructed footprint: five pages under one nickname and the attributes each gives away. The client holds accounts A, C and D; pages B and E belong to others", cs = "Sestavená stopa: pět stránek pod jednou přezdívkou a znaky, které každá prozrazuje. Účty A, C a D patří klientovi, stránky B a E někomu jinému" }
+nodes = [
+  { id = "a", kind = "surface", label = { en = "A: forum profile", cs = "A: profil na fóru" } },
+  { id = "c", kind = "surface", label = { en = "C: photo album", cs = "C: fotoalbum" } },
+  { id = "d", kind = "surface", label = { en = "D: old advertisement", cs = "D: starý inzerát" } },
+  { id = "b", kind = "peer", label = { en = "B: club results", cs = "B: výsledky klubu" } },
+  { id = "e", kind = "peer", label = { en = "E: local article", cs = "E: článek v místním tisku" } },
+  { id = "year", kind = "core", label = { en = "Year of birth", cs = "Rok narození" } },
+  { id = "dog", kind = "core", label = { en = "Breed of dog", cs = "Plemeno psa" } },
+  { id = "town", kind = "core", label = { en = "Town", cs = "Město" } },
+  { id = "club", kind = "core", label = { en = "Club", cs = "Klub" } },
+  { id = "job", kind = "core", label = { en = "Occupation", cs = "Povolání" } },
+]
+edges = [
+  ["a", "town", "default"],
+  ["a", "year", "default"],
+  ["c", "town", "default"],
+  ["c", "dog", "default"],
+  ["d", "town", "default"],
+  ["d", "job", "default"],
+  ["b", "town", "peer"],
+  ["b", "club", "peer"],
+  ["e", "job", "peer"],
+  ["e", "club", "peer"],
+]
+legend.default = { en = "shown by a page the client can close", cs = "ukazuje stránka, kterou může klient zavřít" }
+legend.peer = { en = "shown by a page that belongs to others", cs = "ukazuje stránka, která patří jiným" }
+
+[[sections]]
+id = "attribution"
+role = "model"
+title = { en = "Whose profile it is", cs = "Čí je to profil" }
+formula = "P = 1 / ( 1 + (n − 1) · f )"
+[sections.text]
+en = '''
+Now the other direction: a page carries a name, and the question is whether it is about the client. Let *n* people bear the name, the client among them, and let *f* be the share of the namesakes who fit everything else the page says. If the page fits the client fully and each bearer was equally likely to be its subject, [eq:attribution] gives the probability that it is about the client.
+
+The base-rate error is to read *f* alone. "Only one in ten would fit by chance" sounds like nine to one in favour. With many namesakes it is nothing of the kind, because the chance of a coincidence is taken once for each of them.
+
+Even a high *P* is a statement about coincidence. We therefore class a finding that rests on a name and matching attributes as *possible* and never as *confirmed*. It leaves that class only through evidence of another kind: the client recognises the account, or a source that the client controls links to it. The client can simply be asked, which is the advantage of this review over any review by a stranger.
+
+[weapon applies the same discipline to devices](topic:weak-evidence). Its operation [`correlate`](op:correlate) joins a radio sighting to a network one by maker, model and time, and its score [never passes 25 of 100](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model). For the model of the calculation [that ceiling is proven for every distance in time](test:proofs/Correlation.score_capped). The ceiling is a decision, not a measured rate. The operation knows nothing of people or accounts; we take over the rule, not the program.
+'''
+cs = '''
+Teď opačným směrem: stránka nese jméno a otázka zní, zda se týká klienta. Jméno nosí *n* lidí včetně klienta a *f* je podíl jmenovců, kteří odpovídají všemu ostatnímu, co stránka uvádí. Pokud stránka klientovi odpovídá úplně a každý nositel jména na ní mohl být se stejnou pravděpodobností, udává [eq:attribution] pravděpodobnost, že jde o klienta.
+
+Chyba základní četnosti spočívá v tom, že se čte jen *f*. „Náhodou by odpovídal jen každý desátý“ zní jako devět ku jedné pro klienta. Při mnoha jmenovcích to vůbec neplatí, protože náhodná shoda dostane příležitost u každého z nich.
+
+I vysoké *P* vypovídá jen o náhodě. Nález, který stojí na jménu a shodných znacích, proto řadíme mezi *možné*, nikdy mezi *potvrzené*. Z této třídy ho dostane jen důkaz jiného druhu: klient účet pozná, nebo na něj odkazuje zdroj, který klient sám ovládá. Klienta se totiž můžeme prostě zeptat, a v tom má tato prověrka výhodu před každou, kterou dělá cizí člověk.
+
+[Stejně přísný je weapon u zařízení](topic:weak-evidence). Jeho operace [`correlate`](op:correlate) spojuje rádiové pozorování se síťovým podle výrobce, modelu a času a její skóre [nikdy nepřekročí 25 ze 100](test:weapon-core/correlation::tests::the_score_is_the_one_of_its_model). Pro model výpočtu je [tento strop dokázaný při jakémkoli časovém odstupu](test:proofs/Correlation.score_capped). Strop je rozhodnutí, ne naměřená četnost. O lidech a účtech operace nic neví. Přebíráme pravidlo, ne program.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "Procedure", cs = "Postup" }
+[sections.text]
+en = '''
+The review follows [fig:procedure].
+
+1. **Mandate.** The client proves identity and control of the accounts. We write down the purpose, the sources that may be read and the lawful basis for each. How long the material is kept is settled in the mandate.
+2. **Collection.** We search as a stranger would, signed in nowhere, under every form of the name, with and without diacritics. Each page is saved with its address and the day it was read. We contact nobody and use no false profile.
+3. **Attribution.** Each page is marked as the client's, a namesake's or undecided, by the rule above. The client confirms or denies.
+4. **Combination.** The attributes of the confirmed pages are listed, and [eq:combination] is calculated for every set of pages that could realistically go.
+5. **Order.** What endangers somebody, such as a home address beside a threat, is ranked first, whatever the calculation says. After that we look for the smallest set of pages that reaches the group the client wants, and among equal sets for the one with the fewest requests to others.
+6. **Steps and return.** Who sends the requests, who records the answers and whether the search is repeated is settled in the mandate. A repetition makes sense, since pages come back and copies surface.
+
+**Tone.** Software can sort press mentions into positive, neutral and negative and draw the trend. The score misses irony, and a neutral court report can hurt more than an angry comment. Word lists carry their field with them: in company reports almost three quarters of the words that a common dictionary counts as negative are typically not negative there [@tone-words]. We use the score to decide what a person reads first. In the report it appears only as a trend, marked as a machine's estimate, never as a finding.
+'''
+cs = '''
+Prověrka probíhá podle [fig:procedure].
+
+1. **Mandát.** Klient doloží svou totožnost a to, že účty ovládá. Zapíšeme účel, zdroje, které se smějí číst, a právní základ každého z nich. Jak dlouho se podklady uchovají, určí mandát.
+2. **Sběr.** Hledáme jako cizí člověk, nikde nepřihlášení, pod všemi podobami jména, s diakritikou i bez ní. Každou stránku uložíme s adresou a dnem, kdy jsme ji četli. Nikoho neoslovujeme a nepoužíváme falešné profily.
+3. **Přiřazení.** U každé stránky se podle pravidla výše uvede, zda je klientova, jmenovcova, nebo nerozhodnutá. Klient to potvrdí, nebo popře.
+4. **Složení.** Vypíšeme znaky z potvrzených stránek a pro každou skupinu stránek, která reálně může zmizet, spočítáme [eq:combination].
+5. **Pořadí.** Co někoho ohrožuje, třeba adresa bydliště vedle výhrůžky, se řadí jako první, ať výpočet vyjde jakkoli. Potom hledáme nejmenší skupinu stránek, která dosáhne velikosti, jakou klient chce, a ze stejně velkých tu, kde je třeba žádat nejméně cizích lidí.
+6. **Kroky a návrat.** Kdo žádosti pošle, kdo zapíše odpovědi a zda se hledání zopakuje, určí mandát. Opakování má smysl, protože stránky se vracejí a objevují se kopie.
+
+**Tón.** Software umí roztřídit zmínky v tisku na pozitivní, neutrální a negativní a vykreslit vývoj. Skóre nepozná ironii a neutrální zpráva ze soudu může uškodit víc než rozzlobený komentář. Seznamy slov s sebou nesou svůj obor: téměř tři čtvrtiny slov, která běžný slovník počítá za negativní, ve výročních zprávách firem zpravidla negativní nejsou [@tone-words]. Podle skóre určujeme, co bude člověk číst jako první. Ve zprávě je jen jako vývoj v čase, označený jako strojový odhad, nikdy jako nález.
+'''
+[sections.figure]
+caption = { en = "The review, from the mandate to the repeated search", cs = "Prověrka od mandátu po opakované hledání" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate", cs = "Mandát" } },
+  { id = "collect", kind = "core", label = { en = "Collection", cs = "Sběr" } },
+  { id = "attribute", kind = "core", label = { en = "Attribution", cs = "Přiřazení" } },
+  { id = "client", kind = "surface", label = { en = "Client confirms", cs = "Klient potvrdí" } },
+  { id = "combine", kind = "core", label = { en = "Combination", cs = "Složení" } },
+  { id = "order", kind = "core", label = { en = "Order", cs = "Pořadí" } },
+  { id = "steps", kind = "surface", label = { en = "Four steps", cs = "Čtyři kroky" } },
+  { id = "danger", kind = "defense", label = { en = "Danger to a person", cs = "Ohrožení člověka" } },
+]
+edges = [
+  ["mandate", "collect", "default"],
+  ["collect", "attribute", "default"],
+  ["attribute", "client", "default"],
+  ["client", "combine", "default"],
+  ["combine", "order", "default"],
+  ["order", "steps", "default"],
+  ["collect", "danger", "defense"],
+  ["danger", "steps", "defense"],
+  ["steps", "collect", "surface"],
+]
+legend.default = { en = "order of work", cs = "pořadí práce" }
+legend.defense = { en = "urgent, without calculation", cs = "naléhavé, bez výpočtu" }
+legend.surface = { en = "repeated search", cs = "opakované hledání" }
+
+[[sections]]
+id = "steps"
+role = "method"
+title = { en = "Four steps and their legal ground", cs = "Čtyři kroky a jejich právní důvod" }
+[sections.text]
+en = '''
+[tab:steps] assigns each finding one step. Under the General Data Protection Regulation a person may have inaccurate data about them rectified (Article 16) and, on the grounds listed in Article 17(1), have data erased. The right ends where the processing is necessary for freedom of expression and information (Article 17(3)(a)). The controller has to answer without undue delay and within one month; where the complexity and number of requests make it necessary, this can be extended by two more (Article 12(3)) [@gdpr].
+
+A search engine is a separate addressee. It can be obliged to drop a link from the results for a person's name even when the page itself is lawful and stays; the person's role in public life can tip the balance the other way. The Court decided this under the directive that preceded the Regulation [@google-spain]. Whoever claims that a page is false must show, with the evidence that can reasonably be asked of them, that the information or a part of it that is not minor is manifestly inaccurate, but need not first win a case against its publisher [@tu-re]. European law requires the link to go from the versions for all Member States, not from every version in the world [@google-cnil]. The page, and searches by other words, remain.
+
+These rights belong to people. The Regulation does not cover data about legal persons [@gdpr]. A Czech company relies instead on § 135 of the Civil Code, which protects its name (paragraph 1) and its reputation (paragraph 2); only for the reputation does it make an exception, for news reporting among others, and even that must not conflict with the legitimate interests of the company [@civil-code].
+'''
+cs = '''
+[tab:steps] přiřazuje každému nálezu jeden krok. Podle obecného nařízení o ochraně osobních údajů má člověk právo na opravu nepřesných údajů (článek 16) a z důvodů vyjmenovaných v čl. 17 odst. 1 na jejich výmaz. Toto právo končí tam, kde je zpracování nezbytné pro svobodu projevu a informací (čl. 17 odst. 3 písm. a)). Správce musí odpovědět bez zbytečného odkladu, nejpozději do jednoho měsíce; je-li to nutné kvůli složitosti a počtu žádostí, lze lhůtu prodloužit o další dva (čl. 12 odst. 3) [@gdpr].
+
+Vyhledávač je samostatný adresát. Může mít povinnost vypustit odkaz z výsledků pro jméno člověka, i když je stránka sama zákonná a zůstane. Role člověka ve veřejném životě může převážit misku vah na druhou stranu. Soudní dvůr tak rozhodl ještě podle směrnice, která nařízení předcházela [@google-spain]. Kdo tvrdí, že stránka neříká pravdu, musí důkazy, které po něm lze rozumně žádat, doložit, že je zjevně nepřesná informace nebo její nikoli nepodstatná část, nemusí ale nejdřív vyhrát spor s jejím vydavatelem [@tu-re]. Evropské právo žádá, aby odkaz zmizel z verzí pro všechny členské státy, ne ze všech verzí na světě [@google-cnil]. Stránka zůstává a hledání podle jiných slov ji najde.
+
+Tato práva patří lidem. Na údaje o právnických osobách se nařízení nevztahuje [@gdpr]. Česká firma se opírá o § 135 občanského zákoníku, který chrání její název (odst. 1) i pověst (odst. 2); jen u pověsti dává výjimku mimo jiné zpravodajství, a ani to nesmí být v rozporu s oprávněnými zájmy firmy [@civil-code].
+'''
+[sections.table]
+caption = { en = "The four steps for a finding", cs = "Čtyři kroky pro nález" }
+[sections.table.body]
+en = '''
+| Step | When | Addressee | What may stand in the way |
+|---|---|---|---|
+| Leave it | removal changes neither the group nor the reader's conclusion | nobody | a later page may give it weight |
+| Correct it | a fact is wrong, or a namesake is taken for the client | whoever runs the page; the client's own page for a clarification | an opinion is not an inaccurate fact |
+| Ask for removal | the account is the client's, or a ground for erasure or delisting exists | the service, the publisher, then the search engine | freedom of expression, copies, attention drawn by the request |
+| Hand to a lawyer | a threat, a refusal, a court or criminal matter, a running deadline | the client's lawyer | cost, time and publicity of a dispute |
+'''
+cs = '''
+| Krok | Kdy | Adresát | Co může stát v cestě |
+|---|---|---|---|
+| Nechat být | odstranění nezmění velikost skupiny ani závěr čtenáře | nikdo | váhu mu může dát pozdější stránka |
+| Opravit | údaj je chybný nebo si čtenář plete klienta se jmenovcem | provozovatel stránky, pro vysvětlení klientův vlastní web | názor není nepřesný údaj |
+| Požádat o odstranění | účet patří klientovi nebo existuje důvod k výmazu či vypuštění odkazu | služba, vydavatel, potom vyhledávač | svoboda projevu, kopie, pozornost, kterou žádost vzbudí |
+| Předat právníkovi | výhrůžka, odmítnutí, soudní nebo trestní věc, běžící lhůta | klientův právník | cena, délka a publicita sporu |
+'''
+
+[[sections]]
+id = "domain"
+role = "method"
+title = { en = "The client's own domain, and what asking discloses", cs = "Klientova vlastní doména a co prozradí samotný dotaz" }
+[sections.text]
+en = '''
+A domain is a trace as well: who registered it, which subdomains public sources know, which old pages an archive keeps, which similar names somebody else has registered. This is the part that weapon can do. The operation [`lookup`](op:lookup) runs one [passive program](topic:local-arsenal) on our machine about one name, and [the answer is the same from the command line, over HTTP, over MCP and in a script](test:weapon/surfaces::a_passive_program_is_asked_alike_on_every_surface). An active program is out of its reach: [nmap is refused and does not start](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started). [The document on the arsenal](src:docs/arsenal.md) lists the programs and their exact commands.
+
+Passive does not mean unseen. A registry, a web archive or a name server learns the name and the address it was asked from. For name servers this is a known privacy problem: the data is public, but the fact that somebody asked for it should not be [@rfc9076]. weapon cannot take a question back, and it asks for no engagement before a lookup. So the client agrees to the list of names first. We enter only domains that are the client's; a search for similar names also looks up the variants derived from them.
+
+The [audit log](topic:audit-log) then holds [the start and the end of each run and the surface it came through](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked), including the domain, but neither the answer nor the person who asked. Each question waits for its line in the log, so the cost of a line matters: a log that slowed the work would soon be bypassed, and [a benchmark times the writing of one line](test:benchmarks/audit_line). A review can keep its log in a file of its own, and the client can take the hash of its last line. With it, until the log is deleted, the operation [`audit`](op:audit) [finds that line again or says that it is gone](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for), and [in the model of the chain a changed earlier line is found](test:proofs/Log.a_changed_line_is_found), provided that no two lines share a hash. [What the log does not show](src:docs/ARCHITECTURE.md) is written down too: a search made in a browser is not in it, so we keep that list by hand.
+'''
+cs = '''
+Stopou je i doména: kdo ji registroval, které subdomény znají veřejné zdroje, které staré stránky drží archiv a která podobná jména si registroval někdo jiný. Tohle je část, kterou umí weapon. Operace [`lookup`](op:lookup) spustí na našem počítači jeden [pasivní program](topic:local-arsenal) s jedním jménem a [odpověď je stejná z příkazové řádky, přes HTTP, přes MCP i ve skriptu](test:weapon/surfaces::a_passive_program_is_asked_alike_on_every_surface). Na aktivní program nedosáhne: [nmap odmítne a nespustí](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started). Programy a jejich přesné příkazy uvádí [dokument o arzenálu](src:docs/arsenal.md).
+
+Pasivní neznamená neviditelný. Registr, webový archiv nebo jmenný server se dozví jméno i adresu, ze které dotaz přišel. U jmenných serverů je to známý problém soukromí: údaje jsou veřejné, ale to, že se na ně někdo ptal, by být nemělo [@rfc9076]. weapon dotaz vzít zpět neumí a zakázku před ním nevyžaduje. Klient proto nejdřív odsouhlasí seznam jmen. Zadáváme jen domény, které jsou jeho; hledání podobných jmen se ptá i na varianty z nich odvozené.
+
+[Auditní log](topic:audit-log) pak obsahuje [začátek a konec každého běhu a rozhraní, kterým dotaz přišel](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked), včetně domény, ale bez odpovědi a bez jména toho, kdo se ptal. Každý dotaz čeká na svůj řádek v logu, a proto záleží na tom, kolik času řádek zabere: log, který by práci zdržoval, by brzy někdo obešel. [Benchmark měří zápis jednoho řádku](test:benchmarks/audit_line). Prověrka může mít log v samostatném souboru a klient si může vzít otisk jeho posledního řádku. Dokud log není smazaný, operace [`audit`](op:audit) podle něj [řádek znovu najde, nebo řekne, že chybí](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for), a [v modelu řetězu se pozná i změna dřívějšího řádku](test:proofs/Log.a_changed_line_is_found), pokud žádné dva řádky nemají stejný otisk. Popsané je i to, [co log neukáže](src:docs/ARCHITECTURE.md). Hledání v prohlížeči v něm není, takže jeho seznam vedeme ručně.
+'''
+[[sections]]
+id = "plans"
+role = "evaluation"
+title = { en = "Constructed example: which pages to remove", cs = "Sestavený příklad: které stránky odstranit" }
+[sections.text]
+en = '''
+The footprint in [fig:combination] is constructed. The author could be any of 8,000,000 adults; one adult in 80 lives in the town, one in 50 was born in the year, one in 250 belongs to the club, one in 400 keeps the breed of dog and one in 100 has the occupation. The client wants at least 20 people to fit. [A script calculates every set of pages](test:experiments/service-online-presence-review); [tab:plans] shows the telling ones.
+
+No attribute looks dangerous, yet the expected number of people who fit all of them is 0.0002. In practice that is the client alone. Ranked one by one, page C helps most, times 400, and page A, times 50. After these two, no single further page changes anything, because the occupation and the club each stand on two pages. The plan that reaches 20 is B, C and E, and two of its three pages need somebody else's consent. The ranking of single pages had shown no effect for either of them.
+
+**Another assumption.** Suppose that the club is more popular in the town than elsewhere, so that one in 50 of the town's adults belongs to it and not one in 250. The town and the club are then no longer independent, and pages A and C, both the client's own, are enough. One plausible change of a share saves two requests to other people.
+
+**Where the method fails.** Suppose that an archive holds a copy of page B that nobody found. The plan B, C, E then leaves an expected 0.08 where the report says 20. The number speaks of the pages that were found, not of the internet, and the report says so beside it.
+'''
+cs = '''
+Stopa na [fig:combination] je sestavená. Autorem může být kdokoli z 8 000 000 dospělých; ve městě žije jeden dospělý z 80, v daném roce se narodil jeden z 50, do klubu patří jeden z 250, psa toho plemene má jeden ze 400 a povolání jeden ze 100. Klient chce, aby odpovídalo nejméně 20 lidí. [Skript spočítá každou skupinu stránek](test:experiments/service-online-presence-review), [tab:plans] ukazuje ty, na kterých je něco vidět.
+
+Žádný znak nevypadá nebezpečně, ale očekávaný počet lidí, kteří odpovídají všem, je 0,0002. Prakticky je to jen klient sám. Při posouzení po jedné zvětší tento počet nejvíc stránka C, 400krát, a stránka A, 50krát. Po nich už žádná další stránka sama nic nezmění, protože povolání i klub jsou uvedené vždy na dvou stránkách. Plán, který dosáhne 20, je B, C a E, a u dvou z těch tří stránek je třeba, aby souhlasil někdo jiný. Pořadí po jedné stránce přitom u žádné z nich neukázalo žádný účinek.
+
+**Jiný předpoklad.** Dejme tomu, že je klub ve městě oblíbenější než jinde, takže do něj patří jeden z 50 dospělých ve městě, a ne jeden z 250. Město a klub pak na sobě závisejí a stačí stránky A a C, obě klientovy vlastní. Jedna uvěřitelná změna podílu ušetří dvě žádosti cizím lidem.
+
+**Kde metoda selže.** Dejme tomu, že archiv drží kopii stránky B, kterou nikdo nenašel. U plánu B, C, E pak vyjde 0,08, zatímco zpráva uvádí 20. Číslo vypovídá o nalezených stránkách, ne o internetu, a zpráva to uvádí hned vedle něj.
+'''
+[sections.table]
+caption = { en = "Expected number of people who fit what remains (constructed)", cs = "Očekávaný počet lidí, kteří odpovídají tomu, co zbude (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Pages removed | Count | Independent shares | Club in the town | One copy unseen |
+|---|---:|---:|---:|---:|
+| none | 0 | 0.0002 | 0.001 | 0.0002 |
+| C | 1 | 0.08 | 0.4 | 0.08 |
+| A, C | 2 | 4 | 20 | 4 |
+| A, C, D (own accounts) | 3 | 4 | 20 | 4 |
+| B, C, E | 3 | 20 | 20 | 0.08 |
+| A, B, C, E | 4 | 1,000 | 1,000 | 4 |
+'''
+cs = '''
+| Odstraněné stránky | Počet | Nezávislé podíly | Klub ve městě | Jedna kopie přehlédnutá |
+|---|---:|---:|---:|---:|
+| nic | 0 | 0,0002 | 0,001 | 0,0002 |
+| C | 1 | 0,08 | 0,4 | 0,08 |
+| A, C | 2 | 4 | 20 | 4 |
+| A, C, D (vlastní účty) | 3 | 4 | 20 | 4 |
+| B, C, E | 3 | 20 | 20 | 0,08 |
+| A, B, C, E | 4 | 1 000 | 1 000 | 4 |
+'''
+
+[[sections]]
+id = "namesakes"
+role = "evaluation"
+title = { en = "Constructed example: a page under the client's name", cs = "Sestavený příklad: stránka pod klientovým jménem" }
+[sections.text]
+en = '''
+A search finds an unpleasant page under the client's name. [tab:namesakes] puts [eq:attribution] to two constructed names: a common one, borne by 60 people, and a rare one, borne by 3 people. In both, one namesake in 10 lives in the region, one in 5 was born in the decade and one in 20 has the occupation.
+
+For the common name, a reader who stops at the region is wrong in 85.5 % of such cases. This matters even when the page is not the client's, since a stranger will stop there. The answer to such a page is a clarification, not a removal: where the page holds no data about the client, the GDPR gives the client no right to have it erased, but the client can publish what tells the two apart.
+
+**Another assumption.** The number of bearers is the weakest input. If a spelling without diacritics doubles it, the third row falls from 45.9 % to 29.6 %.
+
+**Where the method fails.** The last row gives 94.4 % and 99.8 %. Somebody who impersonates the client copies the name, the region and the occupation on purpose, and [eq:attribution] then points at the client with near certainty and is wrong. It counts coincidences, and this is none. The paper on [attribution after an account takeover](use-case:operation-gray-harbor) shows how to weigh a trace that may have been planted.
+'''
+cs = '''
+Hledání najde nepříjemnou stránku pod klientovým jménem. [tab:namesakes] dosazuje do [eq:attribution] dvě sestavená jména: běžné, které nosí 60 lidí, a vzácné, které nosí 3 lidé. U obou platí, že v kraji žije jeden jmenovec z 10, v daném desetiletí se narodil jeden z 5 a povolání má jeden z 20.
+
+Kdo se u běžného jména spokojí s krajem, v 85,5 % takových případů se splete. Záleží na tom, i když stránka klientova není, protože cizí člověk se právě tam zastaví. Odpovědí na takovou stránku je vysvětlení, ne odstranění: pokud stránka neobsahuje údaje o klientovi, GDPR mu právo na její výmaz nedává, může ale zveřejnit, čím se od jmenovce liší.
+
+**Jiný předpoklad.** Nejslabším vstupem je počet nositelů jména. Když ho zápis bez diakritiky zdvojnásobí, klesne třetí řádek ze 45,9 % na 29,6 %.
+
+**Kde metoda selže.** Poslední řádek dává 94,4 % a 99,8 %. Kdo se za klienta vydává, převezme jméno, kraj i povolání záměrně. [eq:attribution] pak téměř s jistotou ukáže na klienta, a splete se. Počítá náhodné shody a tohle náhoda není. Jak vážit stopu, kterou mohl někdo podstrčit, ukazuje text o [atribuci po převzetí účtu](use-case:operation-gray-harbor).
+'''
+[sections.table]
+caption = { en = "Probability that the page is about the client (constructed)", cs = "Pravděpodobnost, že se stránka týká klienta (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| What agrees | Other bearers expected to fit, common name | Common name | Rare name |
+|---|---:|---:|---:|
+| the name alone | 59.00 | 1.7 % | 33.3 % |
+| and the region | 5.90 | 14.5 % | 83.3 % |
+| and the decade of birth | 1.18 | 45.9 % | 96.2 % |
+| and the occupation | 0.06 | 94.4 % | 99.8 % |
+'''
+cs = '''
+| Co souhlasí | Očekávaný počet dalších nositelů běžného jména, kteří odpovídají | Běžné jméno | Vzácné jméno |
+|---|---:|---:|---:|
+| jen jméno | 59,00 | 1,7 % | 33,3 % |
+| a kraj | 5,90 | 14,5 % | 83,3 % |
+| a desetiletí narození | 1,18 | 45,9 % | 96,2 % |
+| a povolání | 0,06 | 94,4 % | 99,8 % |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the numbers are for.** The shares come from public statistics where they exist and from judgement where they do not. The group sizes serve to compare plans, and a plan that wins only under one assumption is reported as such. A stranger who already knows the client needs far fewer attributes than the model grants; for a former colleague the population is the office.
+
+**Before anyone looks and after they have.** Early, the review is housekeeping: close the accounts, correct the errors, know the weak points. Once a story is out or a threat has arrived, it establishes what is actually public, where we found it and the earliest date we could verify. The original source may stay unknown. A sudden clean-up at that moment can itself become part of the story, and it can destroy evidence, so pages should be saved before anything is closed; who does it is settled in the mandate. If the threat is extortion, the order of reports follows [another paper](use-case:operation-split-horizon) and the police come first.
+
+**The review is itself a risk.** It gathers in one file what was scattered, and an attacker could not wish for a better source. The mandate should therefore settle who may read the file, how it is protected and how long it is kept, and the same for the log that names the domain.
+'''
+cs = '''
+**K čemu čísla jsou.** Podíly bereme z veřejných statistik, kde existují, a jinde z úsudku. Velikosti skupin slouží k porovnání plánů, a když plán vyhraje jen za jednoho předpokladu, zpráva to uvede. Kdo už klienta zná, potřebuje mnohem méně znaků, než s kolika model počítá: pro bývalého kolegu je celou populací kancelář.
+
+**Než se někdo podívá a poté.** Včas je prověrka úklidem: zavřít účty, opravit chyby, znát slabá místa. Když už článek vyšel nebo přišla výhrůžka, určí, co je opravdu veřejné, kde jsme to našli a od kterého data to lze doložit. Původní zdroj může zůstat neznámý. Náhlý úklid se v tu chvíli může sám stát součástí kauzy a může zničit důkazy, takže by se stránky měly uložit dřív, než se cokoli zavře; kdo to udělá, určí mandát. Jde-li o vydírání, řídí se pořadí oznámení [jiným textem](use-case:operation-split-horizon) a první je policie.
+
+**Riziko je i prověrka sama.** Shromáždí do jednoho spisu, co bylo rozptýlené, a lepší zdroj by si útočník nemohl přát. Mandát by proto měl určit, kdo smí spis číst, jak je chráněný a jak dlouho se uchová, a totéž pro log, ve kterém je jméno domény.
 '''
 
 [basis]
 en = '''
-Your own data is read with your consent, which you can withdraw. Other people appear in it too: they write to you and comment on you. Your consent does not cover them: their data needs a lawful basis of its own, even where it is public. Without one we leave the source out. Their data is kept out of the report unless the finding cannot be understood without it. A company cannot consent for its employees.
+Your own data is read with your consent (Article 6(1)(a) of the Regulation), which you can withdraw [@gdpr]. Other people appear in it too: they write to you and comment on you. Your consent does not cover them. Their data needs a lawful basis of its own, even where it is public. It may be a legitimate interest under Article 6(1)(f), if the interests of those people do not override it, and that balance is written down before the source is read. Without a basis we leave the source out. Special categories of data, such as health or political opinions, also need an exception under Article 9(2), and data on criminal convictions may be processed only as Article 10 allows.
+
+People whose data we obtain from elsewhere must as a rule be told, within a month at the latest and no later than the first disclosure to another recipient, unless an exception in Article 14(5) applies [@gdpr]. Their data is kept out of the report unless the finding cannot be understood without it. A company cannot consent for its employees.
 '''
 cs = '''
-Vaše vlastní údaje čteme s vaším souhlasem, který můžete odvolat. Jsou v nich ale i další lidé: píšou vám a komentují vás. Váš souhlas se na ně nevztahuje: jejich údaje potřebují vlastní právní základ, i když jsou veřejné. Bez něj zdroj vynecháme. Jejich údaje do zprávy nedáváme, pokud se zjištění dá pochopit bez nich. Firma nemůže dát souhlas za své zaměstnance.
+Vaše vlastní údaje čteme s vaším souhlasem (čl. 6 odst. 1 písm. a) nařízení), který můžete odvolat [@gdpr]. Jsou v nich ale i další lidé: píšou vám a komentují vás. Váš souhlas se na ně nevztahuje. Jejich údaje potřebují vlastní právní základ, i když jsou veřejné. Může jím být oprávněný zájem podle čl. 6 odst. 1 písm. f), pokud nad ním nepřevažují zájmy těchto lidí, a toto poměření se zapíše dřív, než se zdroj čte. Bez právního základu zdroj vynecháme. Zvláštní kategorie údajů, třeba o zdraví nebo politických názorech, potřebují navíc výjimku podle čl. 9 odst. 2 a údaje o rozsudcích v trestních věcech se smějí zpracovávat, jen jak dovoluje článek 10.
+
+Lidé, jejichž údaje získáme odjinud než od nich, se to zpravidla musí dozvědět, nejpozději do měsíce a ne později než při prvním zpřístupnění dalšímu příjemci, neplatí-li některá výjimka z čl. 14 odst. 5 [@gdpr]. Jejich údaje do zprávy nedáváme, pokud se nález dá pochopit bez nich. Firma nemůže dát souhlas za své zaměstnance.
 '''
 
 [does_not_fit]
 en = '''
-We do not write reviews, bury criticism or approach the people who wrote it. Nobody can promise that a publisher or a platform will remove anything. We do not review another private person for you, a partner or a former employee included.
+We do not review another private person for you, a partner or a former employee included. We do not write reviews, bury criticism or approach the people who wrote it. Buying leaked data, trying passwords, entering accounts that are not yours and naming who stands behind an anonymous page are not part of this service.
+
+Nobody can promise that a publisher or a platform will remove anything, and nobody can promise that everything was found. Closed groups, private messages and the databases of data brokers mostly stay out of sight of a review from public sources. A group of a certain size is no guarantee of safety either: a determined person can check twenty people one by one.
+
+weapon does not search social networks or the press, read mailboxes, decide whose profile a page is, calculate the two equations, score tone or send requests. It asks registries, archives and name servers about a domain and keeps the record of having asked. The answers are what a third party wrote, and a person checks them.
 '''
 cs = '''
-Nepíšeme recenze, nezahlazujeme kritiku a neoslovujeme lidi, kteří ji napsali. Nikdo nemůže slíbit, že vydavatel nebo platforma něco odstraní. Neprověřujeme pro vás jinou soukromou osobu, a to ani partnera nebo bývalého zaměstnance.
+Neprověřujeme pro vás jinou soukromou osobu, a to ani partnera nebo bývalého zaměstnance. Nepíšeme recenze, nezahlazujeme kritiku a neoslovujeme lidi, kteří ji napsali. Nákup uniklých dat, zkoušení hesel, vstup do účtů, které nejsou vaše, ani zjišťování, kdo stojí za anonymní stránkou, do této služby nepatří.
+
+Nikdo nemůže slíbit, že vydavatel nebo platforma něco odstraní, a nikdo nemůže slíbit, že se našlo všechno. Uzavřené skupiny, soukromé zprávy a databáze obchodníků s údaji zůstávají při prověrce z veřejných zdrojů většinou mimo dohled. Bezpečí nezaručuje ani velikost skupiny: kdo je odhodlaný, prověří dvacet lidí jednoho po druhém.
+
+weapon neprohledává sociální sítě ani tisk, nečte schránky, nerozhoduje, čí je který profil, nepočítá ani jednu z obou rovnic, neměří tón a neposílá žádosti. Ptá se registrů, archivů a jmenných serverů na doménu a vede záznam o tom, že se ptal. Odpovědi napsal někdo třetí a kontroluje je člověk.
 '''
 
-[[sections]]
-id = "tone"
-title = { en = "What a tone score is worth", cs = "Co znamená skóre tónu" }
-[sections.text]
+[outcome]
 en = '''
-Software can sort press mentions into positive, neutral and negative and draw the trend. The score is basic: it misses irony, and a neutral court report can hurt more than an angry comment. We use it to decide what a person reads first. In the report it appears only as a trend, marked as a machine's estimate, never as a finding.
+A footprint is judged as a whole or it is misjudged. In the constructed example the page-by-page ranking stopped at 4 people and the client's own three accounts did no better, while a plan it had not suggested reached 20. A common name with a matching region pointed at the wrong person far more often than at the right one.
+
+Two habits follow for the client. Ask of a removal what the remaining pages still say, and ask of a page with your name how many others bear it. What the numbers cannot give is certainty that nothing was missed. A useful next step would be a blind trial with volunteers, in which one team plans removals and another, which has not seen the plan, tries to identify the person from what is left.
 '''
 cs = '''
-Software umí roztřídit zmínky v tisku na pozitivní, neutrální a negativní a vykreslit vývoj. Skóre je jednoduché: nepozná ironii a neutrální zpráva ze soudu může uškodit víc než rozzlobený komentář. Určujeme podle něj, co bude člověk číst jako první. Ve zprávě je jen jako vývoj v čase, označený jako strojový odhad, nikdy jako zjištění.
-'''
-[[sections]]
-id = "timing"
-title = { en = "Before anyone looks and after they have", cs = "Než se někdo podívá a poté" }
-[sections.text]
-en = '''
-Early, the review is housekeeping: close the accounts, correct the errors, know the weak points. Once a story is out or a threat has arrived, it establishes what is actually public, where we found it and the earliest date we could verify. The original source may stay unknown.
-'''
-cs = '''
-Včas je prověrka úklidem: zavřít účty, opravit chyby, znát slabá místa. Když už článek vyšel nebo přišla výhrůžka, určí, co je opravdu veřejné, kde jsme to našli a od kterého data to lze doložit. Původní zdroj může zůstat neznámý.
+Stopu je třeba posoudit jako celek, jinak ji člověk posoudí špatně. V sestaveném příkladu se pořadí po jedné stránce zastavilo na 4 lidech a zavřít všechny tři klientovy účty nepomohlo víc, kdežto plán, který z něj nevyplýval, dosáhl 20. Běžné jméno se shodným krajem ukázalo na nesprávného člověka mnohem častěji než na správného.
+
+Klient si z toho může odnést dva zvyky. U odstranění se ptát, co stále říkají zbývající stránky, a u stránky se svým jménem, kolik dalších lidí ho nosí. Jistotu, že se nic nepřehlédlo, čísla nedají. Užitečným dalším krokem by byl slepý pokus s dobrovolníky, při němž by jeden tým odstranění naplánoval a druhý, který plán neviděl, by se z toho, co zbylo, pokusil člověka určit.
 '''

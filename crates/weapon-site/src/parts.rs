@@ -52,13 +52,14 @@ const TOPIC: [Part; 6] = [
     part!("sources", "/topics/sources", "sources"),
     part!("references", "/topics/references", "refs"),
 ];
-const USE_CASE: [Part; 8] = [
+const USE_CASE: [Part; 9] = [
     part!("abstract", "/topics/abstract", "abstract"),
     part!("question", "/paper/question", "question"),
     part!("situation", "/paper/introduction", "situation", true),
     Part::Sections(true),
     part!("boundary", "/paper/limits", "boundary", true),
     part!("outcome", "/paper/conclusion", "outcome", true),
+    part!("connections", "/paper/connections", "connections"),
     part!("references", "/topics/references", "refs"),
     part!("cite", "/paper/cite", "id"),
 ];
@@ -70,15 +71,24 @@ const APPLICATION: [Part; 6] = [
     part!("does-not-fit", "/applications/does_not_fit", "does_not_fit"),
     part!("references", "/topics/references", "refs"),
 ];
-const SERVICE: [Part; 9] = [
+const SERVICE: [Part; 13] = [
     part!("abstract", "/topics/abstract", "abstract"),
-    part!("context", "/services/context", "context"),
     part!("supplies", "/services/supplies", "supplies"),
     part!("deliverable", "/services/deliverable", "deliverable"),
-    Part::Sections(false),
-    part!("basis", "/services/basis", "basis"),
-    part!("does-not-fit", "/services/does_not_fit", "does_not_fit"),
+    part!("question", "/paper/question", "question"),
+    part!("context", "/services/context", "context", true),
+    Part::Sections(true),
+    part!("basis", "/services/basis", "basis", true),
+    part!(
+        "does-not-fit",
+        "/services/does_not_fit",
+        "does_not_fit",
+        true
+    ),
+    part!("outcome", "/paper/conclusion", "outcome", true),
+    part!("connections", "/paper/connections", "connections"),
     part!("references", "/topics/references", "refs"),
+    part!("cite", "/paper/cite", "id"),
     part!("contact", "/services/contact/title", "id"),
 ];
 
@@ -196,8 +206,9 @@ mod tests {
             told(Family::Service),
             [
                 "abstract: Abstract",
-                "one: One +",
-                "two: Two",
+                "one: 1. One +",
+                "two: 2. Two",
+                "cite: Cite",
                 "contact: Write to us"
             ]
         );
