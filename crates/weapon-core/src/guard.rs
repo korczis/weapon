@@ -92,6 +92,41 @@ mod tests {
         }
     }
 
+    /// The history and the chains that `firings_bounded` and `chain_bounded` speak of.
+    #[test]
+    fn firings_and_chains_are_those_of_the_model() {
+        let all = include_str!("../../../tests/proof-cases.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        for case in all["firings"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap();
+            let events: Vec<(u32, u64)> =
+                serde_json::from_value(case["in"]["events"].clone()).unwrap();
+            let mut guard = Guard::new(of("most") as u32, of("limit") as usize, of("window"));
+            let (mut now, mut log) = (0, Vec::new());
+            for (depth, wait) in events {
+                now += wait;
+                if guard.admit(depth, None, now) == Verdict::Run {
+                    log.push(now);
+                }
+            }
+            let inside = guard.recent.iter().filter(|t| now < **t + of("window"));
+            let told = serde_json::json!({ "log": log, "inside": inside.count() });
+            assert_eq!(told, case["out"], "{case}");
+        }
+        for case in all["chain"].as_array().unwrap() {
+            let of = |name: &str| case["in"][name].as_u64().unwrap();
+            let mut guard = Guard::new(of("most") as u32, usize::MAX, 1);
+            let mut length = 0;
+            // The first event, then the tries: each is caused by the last one that ran.
+            for _ in 0..=of("tries") {
+                if guard.admit(length, None, 0) == Verdict::Run {
+                    length += 1;
+                }
+            }
+            assert_eq!(length, case["out"], "{case}");
+        }
+    }
+
     #[test]
     fn depth_is_bounded() {
         let mut guard = Guard::new(2, 10, 1000);

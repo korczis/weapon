@@ -4,8 +4,8 @@
  * One projection → ELK Layered → fixed positions on Cytoscape.js. A node is a card on the page's
  * surface with a stripe in the colour of its role; an edge follows the route ELK found, coloured
  * and dashed by kind. Hover, focus or a tap lights a node's edges and fades the rest. The drawing
- * goes left to right where that reads at full size and top to bottom otherwise, fits its box, and
- * the box takes its height. The page never scrolls sideways.
+ * goes left to right where that reads at full size and top to bottom otherwise, with as many cards
+ * in a row as the width holds, fits its box, and the box takes its height. The page never scrolls sideways.
  *
  * A plain wheel and one finger scroll the page. Ctrl or Cmd and the wheel, two fingers, the buttons
  * and the keys zoom; a mouse drag, two fingers and the arrow keys pan.
@@ -20,14 +20,11 @@
     return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
   }
   function token(name) { return set('color-' + name); }
-  // The stripe of a card says its role. A kind's edge has a colour and, if it is optional, dashes.
+  // The stripe of a card says its role. A kind's edge has a colour, a pattern and a width.
   var EDGE = { offense: 1, defense: 1, surface: 1, peer: 1 };
   var WIDE = { w: 176, h: 52, font: 13, gap: 48 };
   var COMPACT = { w: 124, h: 62, font: 12, gap: 32 };
-  var READABLE = 0.85; // under this scale another layout is tried
-  // From left to right, from top to bottom, then with two nodes side by side and with one: a wide
-  // layer on a phone would shrink every label with it.
-  var WAYS = [['RIGHT'], ['DOWN'], ['DOWN', 2], ['DOWN', 1]];
+  var READABLE = 0.85; // under this scale the next layout is tried
   var PAD = 12;
   var STEP = 1.25; // of one press of a button or a key
   var PAN = 60;
@@ -40,14 +37,11 @@
     return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
 
-  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN', `beside` the most nodes of a layer.
-  function layout(ELK, proj, dir, size, beside) {
+  // Lay a projection out with ELK. `dir` is 'RIGHT' or 'DOWN'; `row` is the most cards of one row.
+  function layout(ELK, proj, dir, size, row) {
     return new ELK().layout({
       id: 'root',
-      layoutOptions: Object.assign(beside ? {
-        'elk.layered.layering.strategy': 'COFFMAN_GRAHAM',
-        'elk.layered.layering.coffmanGraham.layerBound': String(beside),
-      } : {}, {
+      layoutOptions: Object.assign({
         'elk.algorithm': 'layered',
         'elk.direction': dir,
         'elk.edgeRouting': 'ORTHOGONAL',
@@ -55,20 +49,20 @@
         'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
         'elk.layered.spacing.nodeNodeBetweenLayers': String(size.gap),
         'elk.spacing.nodeNode': '20',
+      }, row && {
+        'elk.layered.layering.strategy': 'COFFMAN_GRAHAM',
+        'elk.layered.layering.coffmanGraham.layerBound': String(row),
+        'elk.spacing.nodeNode': '12',
+        'elk.spacing.edgeNode': '8',
+        'elk.spacing.edgeEdge': '6',
+        'elk.layered.spacing.edgeNodeBetweenLayers': '8',
+        'elk.layered.spacing.edgeEdgeBetweenLayers': '8',
       }),
       children: proj.nodes.map(function (n) { return { id: n.id, width: size.w, height: size.h }; }),
       edges: proj.edges.map(function (e, i) {
         return { id: 'e' + i, sources: [e.source], targets: [e.target] };
       }),
     }).then(function (laid) { laid.dir = dir; return laid; });
-  }
-
-  // The first way that reads in this width; where none does, the last, a single column.
-  function readable(ELK, proj, size, width, ways) {
-    return layout(ELK, proj, ways[0][0], size, ways[0][1]).then(function (laid) {
-      if (ways.length === 1 || width / laid.width >= READABLE) return laid;
-      return readable(ELK, proj, size, width, ways.slice(1));
-    });
   }
 
   // Cytoscape's weights and distances of the bend points, relative to the line between the ends.
@@ -102,7 +96,8 @@
   }
 
   function styles() {
-    var line = function (e) { return token('line-' + (EDGE[e.data('kind')] ? e.data('kind') : 'plain')); };
+    var kind = function (e) { return EDGE[e.data('kind')] ? e.data('kind') : 'plain'; };
+    var line = function (e) { return token('line-' + kind(e)); };
     var surface = token('neutral-primary'), lit = token('brand');
     var dur = reduceMotion() ? '0' : '140ms';
     return [
@@ -129,10 +124,10 @@
       {
         selector: 'edge',
         style: {
-          width: 1.5, 'curve-style': 'straight',
+          width: function (e) { return parseFloat(set('width-' + kind(e))); }, 'curve-style': 'straight',
           'source-endpoint': 'data(from)', 'target-endpoint': 'data(to)',
           'line-color': line, 'target-arrow-color': line,
-          'line-style': function (e) { return set('line-' + e.data('kind')) || 'solid'; },
+          'line-style': function (e) { return set('line-' + kind(e)); },
           'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
           'transition-property': 'opacity', 'transition-duration': dur,
         },
@@ -142,7 +137,7 @@
         style: { 'curve-style': 'segments', 'edge-distances': 'endpoints', 'segment-weights': 'data(weights)', 'segment-distances': 'data(distances)' },
       },
       { selector: '.dim', style: { opacity: 0.25 } },
-      { selector: 'edge.lit', style: { width: 3.5, 'line-color': lit, 'target-arrow-color': lit, 'z-index': 9 } },
+      { selector: 'edge.lit', style: { width: 4.5, 'line-color': lit, 'target-arrow-color': lit, 'z-index': 9 } },
       { selector: 'node.lit', style: { 'border-color': lit } },
     ];
   }
@@ -221,6 +216,24 @@
     }, { passive: true });
   }
 
+  // The first layout that reads in `width`: to the right, down, then down with fewer cards in a row.
+  // When none does, the one that comes nearest. `dir` leaves only the layouts of one direction.
+  function readable(ELK, proj, dir, size, width) {
+    var fits = Math.floor((width - 2 * PAD + 12) / (size.w + 12));
+    var ways = [{ dir: 'RIGHT' }, { dir: 'DOWN' }];
+    for (var row = fits; row > 0; row--) ways.push({ dir: 'DOWN', row: row });
+    ways = ways.filter(function (way) { return !dir || way.dir === dir; });
+    function next(i, best) {
+      if (i === ways.length) return best;
+      return layout(ELK, proj, ways[i].dir, size, ways[i].row).then(function (laid) {
+        laid.scale = Math.min(1, (width - 2 * PAD) / laid.width);
+        if (laid.scale >= READABLE) return laid;
+        return next(i + 1, best && best.scale >= laid.scale ? best : laid);
+      });
+    }
+    return next(0, null);
+  }
+
   // Render `proj` into `el`. opts: { dir, full }; without `dir` the more readable one is taken.
   function render(ELK, cytoscape, el, proj, opts) {
     var width = el.clientWidth;
@@ -228,12 +241,10 @@
     var touch = coarsePointer();
     if (!el._wired) wire(el);
 
-    var ways = WAYS.filter(function (way) { return !opts.dir || way[0] === opts.dir; });
-    return readable(ELK, proj, size, width, ways).then(function (laid) {
+    return readable(ELK, proj, opts.dir, size, width).then(function (laid) {
       el.textContent = '';
       el.removeAttribute('data-graph-fallback');
-      var scale = Math.min(1, (width - 2 * PAD) / laid.width);
-      el.style.height = opts.full ? '' : Math.ceil(laid.height * scale) + 2 * PAD + 'px';
+      el.style.height = opts.full ? '' : Math.ceil(laid.height * laid.scale) + 2 * PAD + 'px';
 
       var cy = cytoscape({
         container: el,

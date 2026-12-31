@@ -180,7 +180,7 @@ formula = "Rᵢ = pᵢ · bᵢ · oᵢ ,     S* = argmax { Σ Rᵢ : i ∈ S,  �
 en = '''
 For a finding *i*, let *p* be the probability that it is exploited during the transaction, *b* its consequence on a scale from 1 to 5, *o* the probability that the observer finds it, and *c* the hours needed to repair it. The modelled loss *R* is the product of the first three. With *H* hours available, the plan is the set *S* of [eq:ranking]: the selection with the largest total loss that fits into the time.
 
-This is the 0/1 knapsack problem. Findings number in the hundreds and hours in the tens, so an exact solution is cheap. In practice we take findings in descending order of R/c, skip those that no longer fit, and compare the result with the exact optimum. The greedy order has a further advantage: it can be explained to a board in one sentence.
+This is the knapsack problem, variant 0/1. Findings number in the hundreds and hours in the tens, so an exact solution is cheap. In practice we take findings in descending order of R/c, skip those that no longer fit, and compare the result with the exact optimum. The greedy order has a further advantage: it can be explained to a board in one sentence.
 
 The inputs are estimates. *p* can start from a published exploitation score where a finding is a known vulnerability [@epss]; for a disclosed secret it is set high by the presumption stated above. *b* and *o* are judgements, and they are recorded beside the finding so that another analyst can dispute them.
 '''

@@ -17,6 +17,7 @@ rules: [project.refusals-are-logged-and-doors-closed]
 ## What it does
 
 The editor marks faults as you type and completes the ids of the capabilities found.
+When CodeMirror cannot be loaded, the page says so, and a plain box writes, runs and saves instead.
 
 ## What it does not do
 

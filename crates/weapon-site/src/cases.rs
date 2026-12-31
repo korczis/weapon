@@ -14,7 +14,7 @@ use crate::model::{self, Words};
 use crate::paper;
 use crate::project::{s, REPO};
 use crate::suites::Evidence;
-use crate::topics::{cites, marks, tests_of, Mark};
+use crate::topics::{cites, files_of, marks, tests_of, Mark};
 
 /// The states an entity may declare, strongest first. The label is localised in the template.
 const STATUS: [&str; 3] = ["shipped", "partial", "research"];
@@ -312,12 +312,20 @@ impl Cases {
 
     /// Every test an entity says it rests on, with the entity.
     pub fn tests(&self) -> Vec<(String, String)> {
+        self.named(tests_of)
+    }
+
+    /// Every file an entity leads to, with the entity.
+    pub fn files(&self) -> Vec<(String, String)> {
+        self.named(files_of)
+    }
+
+    fn named(&self, of: fn(&str) -> Vec<String>) -> Vec<(String, String)> {
         let families = [&self.use_cases, &self.applications, &self.services];
         let named = |(id, words): (&String, &Words)| {
             let at = id.clone();
-            tests_of(&prose(&words.by_lang[0]))
-                .into_iter()
-                .map(move |t| (at.clone(), t))
+            let all = of(&prose(&words.by_lang[0])).into_iter();
+            all.map(move |t| (at.clone(), t))
         };
         families.into_iter().flatten().flat_map(named).collect()
     }

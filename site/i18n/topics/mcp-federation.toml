@@ -40,15 +40,15 @@ Volat lze jen adresy `http://`. Záznam jako `stdio://algoglyph` je v seznamu a 
 [[sections]]
 id = "rule"
 title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
-formula = "effect(t) = read,    if readOnlyHint(t) = true\n          change,  if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
+formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
 [sections.text]
 en = '''
-MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A server that says nothing about a tool therefore cannot have it called.
+MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A server that says nothing about a tool therefore cannot have it called. Nor can one that says of a tool that it only reads and also that it reaches the outside world: [the reach decides](test:proofs/Tools.open_world_emits), and [no word of the operator lowers it](test:proofs/Tools.operator_never_lowers).
 
 This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
 '''
 cs = '''
-MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat.
+MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat. A nejde ani ten, o kterém server říká, že jen čte, a zároveň že sahá do okolního světa: [rozhoduje dosah](test:proofs/Tools.open_world_emits) a [správce ho nemůže zmírnit](test:proofs/Tools.operator_never_lowers).
 
 Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
 '''
@@ -91,12 +91,12 @@ title = { en = "A console in your browser", cs = "Konzole v prohlížeči" }
 en = '''
 `weapon serve` carries a page for all of this. It plans a scan, follows it live, stops it and compares two, and it talks only to that server. [Its own page](topic:scan-console) explains it and lets you try it on a recorded scan.
 
-Every operation of weapon has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason.
+Under *Operations with joined programs* each operation that needs a joined program has a form there, made from the schema that MCP and HTTP publish, and so has every tool of a joined server that weapon is permitted to call. The others are listed with the reason. The other operations of weapon are on its page `/swagger`, which the console links.
 '''
 cs = '''
 Na tohle všechno má `weapon serve` stránku. Sken naplánuje, živě sleduje, zastaví a dva porovná a mluví jen s tímto serverem. Vysvětluje ji [samostatný výklad](topic:scan-console), kde si ji vyzkoušíte na zaznamenaném skenu.
 
-Každá operace weaponu tam má formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod.
+V oddílu *Operace s připojenými programy* tam má každá operace, která připojený program potřebuje, formulář vytvořený ze schématu, které zveřejňují MCP a HTTP, a stejně tak každý nástroj připojeného serveru, který weapon smí volat. U ostatních stojí důvod. Zbylé operace weaponu najdete na jeho stránce `/swagger`, na kterou konzole odkazuje.
 '''
 [[sections]]
 id = "client"

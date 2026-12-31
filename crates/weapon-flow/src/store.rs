@@ -19,7 +19,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::turn::{self, is_own, own_folder};
+use crate::turn::{is_own, own_folder, Lock};
 
 /// The most events of one page, whatever is asked for, and about how many bytes it may have.
 const MOST: usize = 500;
@@ -85,7 +85,7 @@ pub struct Kept {
     pub job: Job,
     /// Where the events go, each a whole line.
     pub events: File,
-    pub(crate) _lock: File,
+    pub(crate) _lock: Lock,
 }
 
 fn private(path: &Path) -> io::Result<File> {
@@ -123,12 +123,11 @@ impl Store {
         let id = format!("n-{created:016}-{}", std::process::id());
         // It gets its name when it is complete and locked, so nobody takes it for a lost one.
         let unnamed = self.0.join(format!(".{id}"));
-        let made = || -> io::Result<(File, File)> {
+        let made = || -> io::Result<(File, Lock)> {
             folder(&unnamed)?;
             private(&unnamed.join("asked.json"))?.write_all(&serde_json::to_vec(request)?)?;
             let events = private(&unnamed.join("events.jsonl"))?;
-            let lock = private(&unnamed.join("lock"))?;
-            turn::lock(&lock)?;
+            let lock = Lock::take(private(&unnamed.join("lock"))?)?.ok_or(ErrorKind::WouldBlock)?;
             std::fs::rename(&unnamed, self.0.join(&id))?;
             Ok((events, lock))
         };
@@ -295,7 +294,7 @@ impl Job {
     pub fn state(&self) -> Result<State, String> {
         // The lock is asked first: a keeper writes the end before it lets go.
         let lock = self.told(File::open(self.folder.join("lock")))?;
-        let free = self.told(turn::is_free(&lock).map_err(io::Error::from))?;
+        let free = self.told(Lock::is_free(lock).map_err(io::Error::from))?;
         Ok(match self.end()? {
             Some(end) if end["code"] == 0 => State::Succeeded,
             Some(end) if end["event"] == "failed" && self.folder.join("stop").exists() => {
@@ -385,18 +384,6 @@ mod tests {
         }
     }
 
-    /// End the keeping of a job, and wait until that shows: a process that another test starts holds
-    /// the lock too, until it becomes its program.
-    fn lose(kept: Kept) {
-        let job = kept.job.clone();
-        drop(kept);
-        let free = |_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            job.state() != Ok(State::Running)
-        };
-        assert!((0..100).any(free));
-    }
-
     fn write(job: &Job, text: &str) {
         let file = OpenOptions::new()
             .append(true)
@@ -418,7 +405,7 @@ mod tests {
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Running)));
-        lose(kept);
+        drop(kept);
         let asked: Vec<_> = (0..4).map(|_| ask(job.clone())).collect();
         let told: Vec<Vec<_>> = asked.into_iter().map(|t| t.join().unwrap()).collect();
         assert!(told.iter().flatten().all(|s| *s == Ok(State::Lost)));
@@ -496,7 +483,7 @@ mod tests {
         let (_desk, store) = Desk::new("lost");
         let kept = store.create(&request()).unwrap();
         let job = kept.job.clone();
-        lose(kept);
+        drop(kept);
         write(&job, "{\"n\":1}\n{\"n\":");
         let page = job.page(0, 9).unwrap();
         assert_eq!(

@@ -267,7 +267,7 @@ en = '''
 | Exec is off by default | theorem, unit test | match of model and code |
 | The shell needs the right token | tests on both paths | not proven; comparison is not constant-time |
 | A scan stays in the engagement | theorems, single constructor, tests | IPv6 is not modelled |
-| Foreign pages are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven |
+| Requests that name a foreign page are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven |
 | No call without a log line | tests with an unwritable log | listing the tools of a remote server is not logged |
 | Refusals are logged | tests and a vector, added after the review | malformed requests leave no line; a line that cannot be written gives only a warning |
 | Danger limits invocation | tests, added after the review | recipes and scripts are all marked medium; not proven |
@@ -279,7 +279,7 @@ cs = '''
 | Exec je ve výchozím stavu vypnutý | věta, jednotkový test | shoda modelu a kódu |
 | Shell vyžaduje správný token | testy na obou cestách | není dokázáno, porovnání netrvá konstantní dobu |
 | Sken zůstane v zakázce | věty, jediný konstruktor, testy | IPv6 v modelu není |
-| Cizí stránky se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno |
+| Požadavky, které uvádějí cizí stránku, se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno |
 | Bez řádku v logu není volání | testy s logem, do něhož nejde psát | výpis nástrojů vzdáleného serveru se nezapisuje |
 | Odmítnutí se zapisují | testy a vektor, přidané po posouzení | chybně zadané žádosti řádek nezanechají, řádek, který nejde zapsat, vyvolá jen varování |
 | Nebezpečnost omezuje volání | testy, přidané po posouzení | recepty a skripty mají všechny označení medium, není dokázáno |

@@ -65,7 +65,7 @@ pub struct Unanswered {
     #[serde(flatten)]
     pub port: Port,
     /// The scan that saw it open.
-    pub open_in: &'static str,
+    pub open_in: Side,
 }
 
 /// What a scan found, and what it asked.
@@ -339,6 +339,164 @@ pub fn changes(before: &Seen, after: &Seen) -> (Vec<Port>, Vec<Port>) {
     (without(after, before), without(before, after))
 }
 
+/// Which of the two compared jobs, by its name in the question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    Before,
+    After,
+}
+
+/// Which of the lists of ports, by its name in the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum List {
+    Opened,
+    Closed,
+    Unanswered,
+}
+
+/// Why a difference may say less than it seems to: a code and its values. Whoever shows it has the
+/// words; [`Caveat`] adds the English ones for those who have none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "code", content = "values", rename_all = "snake_case")]
+pub enum Reason {
+    Unfinished {
+        job: Side,
+    },
+    SentNothing {
+        job: Side,
+    },
+    NoOpenPort {
+        job: Side,
+    },
+    /// None open, and at least one that gave no answer: lost packets look the same.
+    NoOpenPortSomeSilent {
+        job: Side,
+    },
+    UnknownStatus {
+        job: Side,
+        records: usize,
+    },
+    Swapped {},
+    OtherTargets {},
+    /// A resumed scan and another shard have the same plan. The other way round it says too much:
+    /// masscan names a file of the job in the plan, so two equal scans can differ here.
+    OtherOptions {},
+    /// The scanner has no word for a silent port, and the other scan has a port that this one lacks.
+    SilenceUntold {
+        job: Side,
+    },
+    Cut {
+        list: List,
+        told: usize,
+        all: usize,
+        hosts: usize,
+        all_hosts: usize,
+    },
+}
+
+impl Reason {
+    /// One of each, for the test of a surface that has words of its own.
+    pub fn every() -> [Self; 10] {
+        let job = Side::Before;
+        [
+            Self::Unfinished { job },
+            Self::SentNothing { job },
+            Self::NoOpenPort { job },
+            Self::NoOpenPortSomeSilent { job },
+            Self::UnknownStatus { job, records: 1 },
+            Self::Swapped {},
+            Self::OtherTargets {},
+            Self::OtherOptions {},
+            Self::SilenceUntold { job },
+            Self::Cut {
+                list: List::Opened,
+                told: 1,
+                all: 2,
+                hosts: 1,
+                all_hosts: 2,
+            },
+        ]
+    }
+}
+
+impl std::fmt::Display for Reason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let called = |job: &Side| match job {
+            Side::Before => "the earlier job",
+            Side::After => "the later job",
+        };
+        match self {
+            Self::Unfinished { job } => write!(f, "{} did not run to its end", called(job)),
+            Self::SentNothing { job } => {
+                write!(f, "{} sent nothing, so it found nothing", called(job))
+            }
+            Self::NoOpenPort { job } => write!(
+                f,
+                "{} tells no open port: none was open, or its results went elsewhere",
+                called(job)
+            ),
+            Self::NoOpenPortSomeSilent { job } => write!(
+                f,
+                "{} tells no open port, and some ports gave no answer",
+                called(job)
+            ),
+            Self::UnknownStatus { job, records } => write!(
+                f,
+                "{} has records of an unknown status, left out: {records}",
+                called(job)
+            ),
+            Self::Swapped {} => f.write_str(
+                "the earlier job was made after the later one: opened and closed are swapped",
+            ),
+            Self::OtherTargets {} => f.write_str("the scans asked different addresses or ports"),
+            Self::OtherOptions {} => f.write_str(
+                "the scans may have run with different options, so one may cover only a part",
+            ),
+            Self::SilenceUntold { job } => write!(
+                f,
+                "{} does not tell which ports gave no answer, so a port that it lacks may only be a \
+                 lost packet",
+                called(job)
+            ),
+            Self::Cut {
+                list,
+                told,
+                all,
+                hosts,
+                all_hosts,
+            } => {
+                let list = match list {
+                    List::Opened => "opened",
+                    List::Closed => "closed",
+                    List::Unanswered => "unanswered",
+                };
+                write!(
+                    f,
+                    "{list} tells {told} of {all} ports, on {hosts} of {all_hosts} hosts"
+                )
+            }
+        }
+    }
+}
+
+/// A reason as it is answered: `{ code, values, says }`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Caveat {
+    #[serde(flatten)]
+    pub reason: Reason,
+    /// The same in English, for the command line, a script or an agent.
+    pub says: String,
+}
+
+impl From<Reason> for Caveat {
+    fn from(reason: Reason) -> Self {
+        let says = reason.to_string();
+        Self { reason, says }
+    }
+}
+
 /// Take out of both lists the ports that the other scan heard nothing from. A filter that drops the
 /// packets, or a lost packet, is no closed port. `lean/Weapon/Findings.lean` proves that every
 /// difference stands in exactly one of the three lists.
@@ -364,7 +522,7 @@ pub fn unanswered(
 
 /// The ports of a list, and a caveat when there are too many: then every host tells one port before
 /// any host tells a second one, so a host that answers on every port hides nobody.
-pub fn first(name: &str, ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Port> {
+pub fn first(list: List, ports: Vec<Port>, caveats: &mut Vec<Caveat>) -> Vec<Port> {
     let all = ports.len();
     if all <= MOST_PORTS {
         return ports;
@@ -381,59 +539,51 @@ pub fn first(name: &str, ports: Vec<Port>, caveats: &mut Vec<String>) -> Vec<Por
     let mut told: Vec<Port> = in_turn.into_iter().map(|(_, port)| port).collect();
     told.sort_unstable();
     let hosts = told.iter().map(|p| p.ip).collect::<BTreeSet<_>>().len();
-    caveats.push(format!(
-        "`{name}` tells {MOST_PORTS} of {all} ports, on {hosts} of {} hosts",
-        of_host.len()
-    ));
+    let cut = Reason::Cut {
+        list,
+        told: told.len(),
+        all,
+        hosts,
+        all_hosts: of_host.len(),
+    };
+    caveats.push(cut.into());
     told
 }
 
 /// Why the difference may say less than it seems to.
-pub fn caveats(before: &Seen, after: &Seen) -> Vec<String> {
+pub fn caveats(before: &Seen, after: &Seen) -> Vec<Caveat> {
     let mut all = Vec::new();
-    for (name, scan) in [("before", before), ("after", after)] {
+    for (job, scan) in [(Side::Before, before), (Side::After, after)] {
         if !scan.done {
-            all.push(format!("`{name}` did not run to its end"));
+            all.push(Reason::Unfinished { job });
         }
         if !scan.transmits {
-            all.push(format!("`{name}` sent nothing, so it found nothing"));
+            all.push(Reason::SentNothing { job });
         } else if scan.open.is_empty() && !scan.silent.is_empty() {
-            all.push(format!(
-                "`{name}` tells no open port, and some ports gave no answer"
-            ));
+            all.push(Reason::NoOpenPortSomeSilent { job });
         } else if scan.open.is_empty() {
-            all.push(format!(
-                "`{name}` tells no open port: none was open, or its results went elsewhere"
-            ));
+            all.push(Reason::NoOpenPort { job });
         }
         if scan.unknown > 0 {
-            let n = scan.unknown;
-            all.push(format!(
-                "`{name}` has {n} records of an unknown status, left out"
-            ));
+            let records = scan.unknown;
+            all.push(Reason::UnknownStatus { job, records });
         }
     }
     if before.created > after.created {
-        all.push("`before` was made after `after`: opened and closed are swapped".into());
+        all.push(Reason::Swapped {});
     }
     if (&before.ranges, &before.ports) != (&after.ranges, &after.ports) {
-        all.push("the scans asked different addresses or ports".into());
+        all.push(Reason::OtherTargets {});
     } else if before.fingerprint != after.fingerprint {
-        // A resumed scan and another shard have the same plan. The other way round it says too much:
-        // masscan names a file of the job in the plan, so two equal scans can differ here.
-        all.push(
-            "the scans may have run with different options, so one may cover only a part".into(),
-        );
+        all.push(Reason::OtherOptions {});
     }
-    for (name, scan, other) in [("before", before, after), ("after", after, before)] {
+    let sides = [(Side::Before, before, after), (Side::After, after, before)];
+    for (job, scan, other) in sides {
         if !scan.tells_silence && !other.open.is_subset(&scan.open) {
-            all.push(format!(
-                "`{name}` does not tell which ports gave no answer, so a port that it lacks may only be a \
-                 lost packet"
-            ));
+            all.push(Reason::SilenceUntold { job });
         }
     }
-    all
+    all.into_iter().map(Caveat::from).collect()
 }
 
 /// Whether the labels are the connected components: the ends of each edge have one label, so no
@@ -634,7 +784,7 @@ mod tests {
         let part = of_nmap(vec![silent("1-21,23-60"), one, other]).unwrap();
         let told = caveats(&whole, &part);
         assert_eq!(told.len(), 1, "{told:?}");
-        assert!(told[0].contains("some ports gave no answer"));
+        assert!(told[0].says.contains("some ports gave no answer"));
         let told = |before: &Seen, after: &Seen| {
             let (mut opened, mut closed) = changes(before, after);
             let unknown = unanswered(before, after, &mut opened, &mut closed);
@@ -664,7 +814,7 @@ mod tests {
             let got = read(&mut pages, "nmap", &scan, &at, "j", until).unwrap();
             assert_eq!(got.tells_silence, wanted);
             let told = caveats(&whole, &got);
-            let warned = told.iter().any(|c| c.contains("lost packet"));
+            let warned = told.iter().any(|c| c.says.contains("lost packet"));
             assert_ne!(warned, wanted, "{told:?}");
         }
         // Of another protocol it says nothing.
@@ -782,7 +932,7 @@ mod tests {
         // So do two jobs look that wrote binary files: succeeded, the same plan, no records.
         let told = caveats(&seen(vec![]), &seen(vec![]));
         assert_eq!(told.len(), 2, "{told:?}");
-        assert!(told[0].contains("results went elsewhere"));
+        assert!(told[0].says.contains("results went elsewhere"));
     }
 
     #[test]
@@ -815,17 +965,26 @@ mod tests {
         // masscan does not say which ports were silent, and each scan lacks a port of the other.
         let told = caveats(&before, &after);
         assert_eq!(told.len(), 2, "{told:?}");
-        assert!(told[0].contains("`before` does not tell") && told[1].contains("`after` does not"));
+        let untold = |job| Reason::SilenceUntold { job };
+        assert_eq!(told[0].reason, untold(Side::Before));
+        assert_eq!(told[1].reason, untold(Side::After));
         assert!(caveats(&before, &before).is_empty());
         // Resumed, or written elsewhere: the same plan with another fingerprint.
         after.fingerprint = "g".into();
-        assert!(caveats(&before, &after)[0].contains("only a part"));
+        assert!(caveats(&before, &after)[0].says.contains("only a part"));
         after.ports = "443".into();
         (after.done, after.transmits, after.created) = (false, false, 1);
         let told = caveats(&before, &after);
         assert_eq!(told.len(), 6, "{told:?}");
-        assert!(told[0].contains("`after`") && told[2].contains("swapped"));
-        assert!(told[3].contains("different addresses"));
+        assert_eq!(
+            json!(told[0]),
+            json!({ "code": "unfinished", "values": { "job": "after" }, "says": "the later job did not run to its end" })
+        );
+        assert_eq!(told[2].reason, Reason::Swapped {});
+        assert!(told[2]
+            .says
+            .contains("earlier job was made after the later one"));
+        assert!(told[3].says.contains("different addresses"));
     }
 
     #[test]
@@ -836,7 +995,53 @@ mod tests {
         let (opened, closed) = changes(&before, &after);
         assert_eq!((opened.len(), closed.len()), (0, 1));
         assert_eq!(groups(&before, &by(), &mut components), Ok(vec![]));
-        assert!(caveats(&before, &after)[0].contains("1 records of an unknown status"));
+        let odd = Reason::UnknownStatus {
+            job: Side::After,
+            records: 1,
+        };
+        assert_eq!(caveats(&before, &after)[0].reason, odd);
+        assert!(odd.to_string().ends_with("unknown status, left out: 1"));
+    }
+
+    #[test]
+    fn every_reason_is_listed_once_and_has_a_sentence() {
+        // A new reason does not compile here until it has a place, and then the list lacks it.
+        let place = |reason: &Reason| match reason {
+            Reason::Unfinished { .. } => 0,
+            Reason::SentNothing { .. } => 1,
+            Reason::NoOpenPort { .. } => 2,
+            Reason::NoOpenPortSomeSilent { .. } => 3,
+            Reason::UnknownStatus { .. } => 4,
+            Reason::Swapped {} => 5,
+            Reason::OtherTargets {} => 6,
+            Reason::OtherOptions {} => 7,
+            Reason::SilenceUntold { .. } => 8,
+            Reason::Cut { .. } => 9,
+        };
+        let every = Reason::every();
+        assert!(every.iter().map(place).eq(0..every.len()));
+        for reason in every {
+            let told = json!(Caveat::from(reason));
+            assert!(told["says"].as_str().is_some_and(|says| says.len() > 20));
+            assert!(told["code"].is_string(), "{told}");
+            assert!(told["values"].is_object(), "{told}");
+        }
+        // Each list that can be cut has a name of its own.
+        for (list, name) in [
+            (List::Opened, "opened"),
+            (List::Closed, "closed"),
+            (List::Unanswered, "unanswered"),
+        ] {
+            let (told, all, hosts, all_hosts) = (1, 2, 1, 2);
+            let cut = Reason::Cut {
+                list,
+                told,
+                all,
+                hosts,
+                all_hosts,
+            };
+            assert!(cut.to_string().starts_with(&format!("{name} tells 1 of 2")));
+        }
     }
 
     #[test]
@@ -854,11 +1059,13 @@ mod tests {
             (0..n).map(host).collect()
         };
         let mut told = Vec::new();
-        assert_eq!(first("opened", vec![port.clone()], &mut told).len(), 1);
+        assert_eq!(first(List::Opened, vec![port.clone()], &mut told).len(), 1);
         assert!(told.is_empty());
-        let many = first("opened", hosts(MOST_PORTS + 1), &mut told);
+        let many = first(List::Closed, hosts(MOST_PORTS + 1), &mut told);
         assert_eq!(many.len(), MOST_PORTS);
-        assert!(told[0].ends_with("of 10001 ports, on 10000 of 10001 hosts"));
+        let says = "closed tells 10000 of 10001 ports, on 10000 of 10001 hosts";
+        assert_eq!(told[0].says, says);
+        assert_eq!(json!(told[0])["values"]["list"], "closed");
         // Hosts that answer on many ports come first, and the one after them is still told.
         let on = |ip: &str, port: u16| Port {
             ip: ip.parse().unwrap(),
@@ -869,7 +1076,9 @@ mod tests {
         let mut ports: Vec<Port> = noisy.map(|(h, p)| on(&format!("192.0.2.{h}"), p)).collect();
         ports.push(on("192.0.2.200", 22));
         ports.sort();
-        let told = first("opened", ports, &mut Vec::new());
+        let mut cut = Vec::new();
+        let told = first(List::Opened, ports, &mut cut);
+        assert!(cut[0].says.starts_with("opened tells 10000 of 10101 ports"));
         assert!(told.is_sorted());
         assert_eq!((told.len(), told[MOST_PORTS - 1].port), (MOST_PORTS, 22));
         // TCP has a port 0, and a host that answers there differs from one that does not.

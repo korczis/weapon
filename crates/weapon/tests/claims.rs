@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::{json, Value};
+use weapon_core::config::ScriptLimits;
 use weapon_core::reactor::Limits;
 
 fn root() -> std::path::PathBuf {
@@ -95,7 +96,12 @@ fn theorems() -> BTreeMap<String, usize> {
         let count = axioms.split(", ").filter(|a| *a != "none").count();
         (name.rsplit('.').next().unwrap().to_string(), count)
     };
-    read("lean/theorems.txt").lines().map(row).collect()
+    // What a theorem states stands below its name, moved in.
+    let text = read("lean/theorems.txt");
+    text.lines()
+        .filter(|l| !l.starts_with(' '))
+        .map(row)
+        .collect()
 }
 
 fn facts() -> Value {
@@ -110,12 +116,24 @@ fn facts() -> Value {
     let limits = Limits::default();
     let burst: usize = (0..=limits.depth).map(|d| limits.calls.pow(d)).sum();
     all["limits"] = json!({ "depth": limits.depth, "per_minute": limits.per_minute, "burst": burst,
-        "calls": limits.calls, "steps": limits.operations, "seconds": limits.deadline.as_secs() });
+        "calls": limits.calls, "steps": limits.script.operations, "seconds": limits.script.time.as_secs() });
     let findings = read("crates/weapon-core/src/findings.rs");
     for name in ["MOST_PORTS", "MOST_RECORDS", "MOST_PAGES", "MOST_RANGES"] {
         all["findings"][name] = constant(&findings, name).into();
     }
+    let engine = read("crates/weapon-core/src/rhai_engine.rs");
+    for name in ["CALLS", "ARGUMENTS"] {
+        all["script"][name] = constant(&engine, name).into();
+    }
+    // The script itself and each function that runs have variables of their own.
+    let usual = ScriptLimits::default();
+    let values = usual.variables.get() as u64 * (constant(&engine, "CALLS") + 1);
+    all["script"]["mib"] = (values * usual.text_bytes.get() as u64 / (1 << 20)).into();
+    let live = read("crates/weapon/src/live.rs");
+    all["live"]["READS"] = constant(&live, "READS").into();
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
+    let door = read("crates/weapon/src/door.rs");
+    all["door"] = json!({ "logged": constant(&door, "LOGGED") });
     let (keep, flow) = (
         read("crates/weapon-flow/src/keep.rs"),
         read("crates/weapon-flow/src/flow.rs"),

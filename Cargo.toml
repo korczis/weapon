@@ -22,7 +22,9 @@ toml = "0.8"
 walkdir = "2"
 regex = "1"
 chrono = { version = "0.4", features = ["serde", "clock"], default-features = false }
-rhai = { version = "1", features = ["serde"] }
+# One exact version: `internals` opens the hook that stops a script while it is read (rhai_engine.rs),
+# and Rhai promises nothing about it from one version to the next. Raise it with the tests of that file.
+rhai = { version = "=1.27.0", features = ["serde", "internals"] }
 ureq = { version = "2", default-features = false, features = ["json"] }
 wasmi = { version = "2.0.6", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"] }
 sha2 = "0.10"
@@ -35,3 +37,26 @@ clap = { version = "4", features = ["derive", "env"] }
 [profile.release]
 opt-level = 3
 lto = "thin"
+
+# The interpreter of the libraries. Unoptimized, one question to algoglyph takes ten seconds and more, in every
+# test that asks. Both lines belong together: optimized, wasmi relies on tail calls, which debug assertions
+# break, and then it overflows the stack. It learns of them itself only from Cargo 1.93 on (its build.rs).
+[profile.dev.package.wasmi]
+opt-level = 3
+debug-assertions = false
+
+[profile.dev.package.wasmi_collections]
+opt-level = 3
+debug-assertions = false
+
+[profile.dev.package.wasmi_core]
+opt-level = 3
+debug-assertions = false
+
+[profile.dev.package.wasmi_ir]
+opt-level = 3
+debug-assertions = false
+
+[profile.dev.package.wasmparser]
+opt-level = 3
+debug-assertions = false

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { build, ENTRY_POINTS, RECIPE_FOLDERS } from './tree.mjs';
+import { build, ENTRY_POINTS, RECIPE_FOLDERS } from './tree.shared.mjs';
 
 if (!process.argv[2]) {
   console.error('usage: node run.mjs <weapon binary>');

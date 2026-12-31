@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# e2e.test.sh — assertions over the weapon demo against the synthetic lab.
+# The demo finds its synthetic lab, lists it, runs both pipelines and leaves its audit log.
 #
 # This is the demo's test coverage: it proves the generated lab, discovery, the
 # summary, and both Rhai pipelines behave as the paper and talk claim. Exits
@@ -9,7 +9,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LAB="$(mktemp -d "${TMPDIR:-/tmp}/weapon-lab-test.XXXXXX")"
-BIN="${WEAPON_BIN:-$ROOT/target/debug/weapon}"
+BIN="${WEAPON_BIN:-${CARGO_TARGET_DIR:-$ROOT/target}/debug/weapon}"
 pass=0
 trap 'rm -rf "$LAB"' EXIT
 

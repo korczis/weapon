@@ -5,12 +5,12 @@
  * WebSocket. Both are answered here from site/scan-recording.json, which tests/console-record.mjs takes
  * from the real programs. Nothing leaves the page. What was not recorded is refused, never made up.
  */
-(async function () {
+(function () {
   'use strict';
 
   const live = window.weaponLive;
   const root = document.querySelector('[data-console]');
-  const { recording, refusal } = JSON.parse(document.querySelector('[data-page-data]').textContent);
+  const { recording, refusal, words, missing, bringing } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const asked = JSON.parse(JSON.stringify(recording.hello.operations.find((one) => one.name === 'scan').input.examples[0]));
   const EARLY = 20; // a timer and the clock may differ by a little
 
@@ -78,7 +78,7 @@
     const found = recording.answers.find((one) => one.name === name && fits(one) && plain(one.input) === plain(input));
     if (!found) {
       const { targets, ports } = asked.action;
-      return [400, { error: refusal.replace('{targets}', targets.join(', ')).replace('{ports}', ports) }];
+      return [400, { page: true, error: refusal.replace('{targets}', targets.join(', ')).replace('{ports}', ports) }];
     }
     if (found.when === 'idle') job = { begun: performance.now(), stopped: null };
     if (name === 'stop') {
@@ -94,17 +94,33 @@
     const [status, told] = answer(url.slice(1), JSON.parse(options.body));
     return new Response(JSON.stringify(told), { status });
   };
-  // `recorded` tells the console that no server stands behind it. The page keeps its own light or dark.
-  window.weaponLive = { ...live, recorded: true, connection, given: () => 'recording', theme: () => {} };
+  // `recorded` tells the console that no server stands behind it.
+  window.weaponLive = { ...live, recorded: true, connection, own: () => '', given: () => 'recording' };
 
-  await live.load(root.dataset.console);
-  root.querySelector('[data-local]').readOnly = true;
+  const { load, gap: hole } = window.weaponParts;
+  const gap = hole(words.graph.again, () => {
+    gap.say(bringing);
+    bring();
+  });
+  root.before(gap.el);
+  async function bring() {
+    try {
+      await load(root.dataset.console);
+    } catch {
+      gap.say(missing);
+      return;
+    }
+    const token = root.querySelector('[data-local]');
+    token.readOnly = true;
+    if (gap.leave()) token.focus();
+    cut.disabled = false;
+  }
   const cut = document.querySelector('[data-cut]');
-  cut.disabled = false;
   cut.onclick = () => {
     const { hear } = link;
     link.open = false;
     link.timers.forEach(clearTimeout);
     hear({ type: 'closed' });
   };
+  bring();
 })();

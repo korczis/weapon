@@ -16,8 +16,8 @@ namespace Weapon
 
 /-- One step of a flow: the batches it began, and the hosts that wait for the next one. -/
 structure Line where
-  begun : List (List Nat) := []
-  waiting : List Nat := []
+  begun : List (List Nat)
+  waiting : List Nat
 
 /-- What can happen to a step. -/
 inductive Happens
@@ -45,7 +45,7 @@ def Line.after (ok : Nat → Prop) [DecidablePred ok] (l : Line) : Happens → L
 
 /-- A whole history, from a step that knows nothing. -/
 def Line.run (ok : Nat → Prop) [DecidablePred ok] (all : List Happens) : Line :=
-  all.foldl (Line.after ok) {}
+  all.foldl (Line.after ok) ⟨[], []⟩
 
 /-- Taking a batch neither loses a host nor adds one. -/
 theorem idle_keeps (ok : Nat → Prop) [DecidablePred ok] (l : Line) (n : Nat) :
@@ -96,7 +96,7 @@ theorem foldl_sound (ok : Nat → Prop) [DecidablePred ok] (all : List Happens) 
 
 theorem run_sound (ok : Nat → Prop) [DecidablePred ok] (all : List Happens) :
     (∀ x ∈ (Line.run ok all).known, ok x) ∧ (Line.run ok all).known.Nodup :=
-  foldl_sound ok all {} ⟨by simp [Line.known], by simp [Line.known]⟩
+  foldl_sound ok all ⟨[], []⟩ ⟨by simp [Line.known], by simp [Line.known]⟩
 
 /-- Whatever was found, a batch holds only hosts that were asked for and not excluded. -/
 theorem batch_stays_inside (targets holes : List Range) (all : List Happens)
@@ -153,7 +153,7 @@ theorem none_forgotten (ok : Nat → Prop) [DecidablePred ok] (all : List Happen
     (done : (Line.run ok all).waiting = []) (x : Nat)
     (hm : Happens.found x ∈ all) (hx : ok x) :
     ∃ batch ∈ (Line.run ok all).begun, x ∈ batch := by
-  have known := foldl_knows ok all {} x hm hx
+  have known := foldl_knows ok all ⟨[], []⟩ x hm hx
   change x ∈ (Line.run ok all).known at known
   rw [Line.known, done, List.append_nil] at known
   obtain ⟨batch, hb, h⟩ := List.mem_flatten.mp known

@@ -26,7 +26,8 @@ of them told engagements in the past tense without a single source.
 - **Evidence is named.** A constructed example is called constructed and its arithmetic is
   computed. A claim about weapon links the source, the test or the theorem that carries it.
 - **A measurement can be repeated.** Its script lives in `docs/experiments/<name>/`, compares its
-  result with the published one and runs in CI (`scripts/experiments.sh`).
+  result with the published one and runs in CI (`scripts/experiments.sh`). Every script there runs but one
+  named `*.shared.mjs`, a module that another experiment takes.
 - **A work is checked before it is cited**: its DOI at Crossref, or its official page.
 - **Threat papers serve the defender.** They model stages, dependencies and costs, and give no
   operational instructions.
@@ -53,10 +54,11 @@ just experiments
 
 ```json
 {
-  "gates": ["site", "site-browser", "experiments", "coverage"],
+  "gates": ["site", "site-browser", "experiments", "gates-tested", "coverage"],
   "tests": [
     "crates/weapon-site/tests/site.rs",
     "tests/site-suite.mjs",
+    "tests/gates.test.mjs",
     "scripts/experiments.sh"
   ]
 }

@@ -3,10 +3,14 @@
 //! else than it was asked.
 
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::secret::Shown;
+
+/// What the audit log holds of an input that cannot be read. The caller gets the reason; the log does
+/// not, because the reason quotes the input, and an unknown field may hold anything, a token too.
+pub const UNREAD: &str = "the input cannot be read";
 
 /// An input with one way to read it and one schema, for the OpenAPI document and the MCP tool.
 pub trait Request: DeserializeOwned {
@@ -26,8 +30,8 @@ fn schema(required: &str, properties: Value) -> Value {
         "properties": properties })
 }
 
-/// Which capability to run, and its arguments.
-#[derive(Debug, Deserialize)]
+/// Which capability to run, and its arguments. Written to the audit log as it was read.
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Invoke {
     pub id: String,
@@ -89,15 +93,6 @@ pub fn take_token(input: &mut Value) -> Shown {
     token
 }
 
-impl Invoke {
-    /// The line of the log: the id and the arguments as they came, also when they cannot be read.
-    /// Another key is left out, since it may hold anything; the refusal names it.
-    pub fn asked(input: &Value) -> Value {
-        let args = input.get("args").cloned();
-        json!({ "id": input.get("id"), "args": args.unwrap_or_else(|| json!([])) })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,7 +107,7 @@ mod tests {
             read(whole.clone()),
             Ok(("a".into(), vec!["x".into(), "80".into()]))
         );
-        assert_eq!(Invoke::asked(&whole), whole);
+        assert_eq!(json!(Invoke::read(&whole).unwrap()), whole);
         for wrong in [
             json!({ "id": "a", "args": ["x", 80] }),
             json!({ "id": "a", "args": "x" }),
@@ -123,8 +118,6 @@ mod tests {
         ] {
             assert!(read(wrong.clone()).is_err(), "{wrong}");
         }
-        let secret = json!({ "id": "a", "token": "t" });
-        assert_eq!(Invoke::asked(&secret), json!({ "id": "a", "args": [] }));
     }
 
     /// The names a type takes stand in serde's own refusal of another one.

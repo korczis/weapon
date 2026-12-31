@@ -30,6 +30,10 @@ export async function shownCalls(browser, l, env, open) {
   mine.push({ id, says: ARGS, calls: { cli: await lab('cli'), mcp: await lab('mcp'), http: await lab('http') } });
   // The page names the usual address; the server of this test has a free port.
   const usual = `${await page.locator('script[data-server]').getAttribute('data-server')}/`;
+  // Every example of the reference of the API, with the recipe that its names are taken from.
+  await view.visit(`${l.prefix}api/`);
+  const examples = await page.$$eval('[data-op]', (all) => all.map((row) => ({ path: row.dataset.op,
+    http: row.querySelector('[data-example=http] pre')?.textContent, mcp: row.querySelector('[data-example=mcp] pre')?.textContent })));
   await view.close(`${l.lang} shown calls`);
 
   const dir = mkdtempSync(join(tmpdir(), 'weapon-shown-'));
@@ -39,8 +43,9 @@ export async function shownCalls(browser, l, env, open) {
       mkdirSync(join(dir, dirname(file)), { recursive: true });
       writeFileSync(join(dir, file), PRINTS[file.split('.').pop()]);
     }
+    writeFileSync(join(dir, 'justfile'), 'test:\n    @echo tested\n');
     const { WEAPON_LOCAL_TOKEN, WEAPON_CONFIG, ...rest } = process.env;
-    const options = { cwd: dir, env: { ...rest, PATH: `${dirname(PROGRAM)}${delimiter}${rest.PATH}`, WEAPON_ROOT: dir, RUST_LOG: 'warn' } };
+    const options = { cwd: dir, env: { ...rest, PATH: `${dirname(PROGRAM)}${delimiter}${rest.PATH}`, WEAPON_ROOT: '.', RUST_LOG: 'warn' } };
     server = await serving([], { ...options, env: { ...options.env, WEAPON_BIND: '127.0.0.1:0' } });
     const said = (text) => JSON.parse(text).stdout?.trimEnd().split('\n');
     for (const { id, says, calls } of mine) {
@@ -53,6 +58,25 @@ export async function shownCalls(browser, l, env, open) {
       const http = await run('bash', ['-c', calls.http.replace(usual, server.url)], options);
       assert.deepEqual(said(http), says, `${calls.http}\n${http}`);
     }
+    // Each is understood: the server knows the caller, the route and every field. What it then refuses
+    // is a server or a mode that this folder does not have.
+    const foreign = /unknown field|missing field|invalid type|not an object|unknown operation/;
+    const ran = [];
+    const refused = new Map();
+    for (const { path, http, mcp } of examples.filter((one) => one.http)) {
+      const command = http.replace(usual, server.url).replace(/^curl /, "curl -s -w '\\n%{http_code}' ");
+      const [, body, code] = /^([^]*)\n(\d+)$/.exec((await run('bash', ['-c', command], options)).trim());
+      assert.ok(!['401', '404', '405', '422'].includes(code) && !foreign.test(body), `${path}: ${code} ${body}`);
+      if (mcp) {
+        const { result, error } = JSON.parse(await run('weapon', ['mcp'], { ...options, input: `${mcp}\n` }));
+        assert.ok(!error && !foreign.test(result.content[0].text), `${path}: ${JSON.stringify(error ?? result)}`);
+      }
+      if (code === '200') ran.push(path);
+      else refused.set(path, `${code} ${body.slice(0, 300)}`);
+    }
+    assert.ok(examples.length > 20 && ran.length > 3, `only ${ran} of ${examples.length} answered`);
+    // These need nothing but the folder, and just for its recipe.
+    for (const path of ['/invoke', '/rhai', '/capabilities/{id}']) assert.ok(ran.includes(path), `${path}: ${refused.get(path) ?? 'has no example'}`);
   } finally {
     server?.child.kill();
     rmSync(dir, { recursive: true, force: true });

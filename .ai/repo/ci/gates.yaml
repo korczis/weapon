@@ -46,7 +46,7 @@ gates:
     summary: the site builds with the result of every test in this run, each test a text names exists and passed, every page is whole in both languages and in one look
   - id: gates-tested
     job: site
-    runs: node --test --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
+    runs: node --test --test-reporter=spec --experimental-test-coverage --test-coverage-include=scripts/gates/*.mjs --test-coverage-lines=100 tests/gates.test.mjs
     summary: each gate of scripts/gates refuses what it must, and the tests run every line of them
   - id: ci-model
     job: site
@@ -76,6 +76,10 @@ gates:
     job: site
     runs: node tests/site.e2e.mjs
     summary: a reader can use both languages in a real browser, and the tests run every line of the site's scripts
+  - id: site-results
+    job: site
+    runs: cargo run -q -p weapon-site -- passed site evidence
+    summary: every test the site shows as passed before publication is in the logs of this build, and no other
   - id: site-audit
     job: site
     runs: node scripts/gates/site-audit.mjs

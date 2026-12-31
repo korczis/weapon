@@ -1,17 +1,21 @@
 //! Rhai is weapon's extensibility layer: pipelines that compose capabilities.
 //!
 //! [`FUNCTIONS`] is the small, safe API a script gets. A fresh engine is built per run; the
-//! registry is shared read-only. [`check`] says where a script does not parse, [`run`] tells
+//! registry is shared read-only. Every engine of weapon, the reactor's too, comes from [`engine`], so
+//! none is without a bound. [`check`] says where a script does not parse, [`run`] tells
 //! what it does while it runs, ends at the bounds of the configuration and can be stopped,
 //! [`run_script`] answers its value with what it printed, and [`run_saved`] does so for a script that is a capability.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::panic::resume_unwind;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use rhai::{Array, Engine, EvalAltResult, Map, Position};
+use rhai::module_resolvers::DummyModuleResolver;
+use rhai::{Array, Engine, EvalAltResult, LexError, Map, OptimizationLevel};
+use rhai::{ParseErrorType, Position, Token, AST};
 use serde::Serialize;
 use serde_json::json;
 
@@ -19,8 +23,9 @@ use crate::audit::Audit;
 use crate::capability::{execute_raw, Capability, InvokeResult};
 use crate::config::{Config, Modes, ScriptLimits};
 use crate::operations::{Desk, OPERATIONS};
-use crate::registry::Registry;
-use crate::request::{Invoke, Request};
+use crate::registry::{Call, Registry};
+use crate::request::{Invoke, Request, UNREAD};
+use crate::rhai_guards;
 use crate::secret::Shell;
 
 /// One function weapon gives to a script.
@@ -153,16 +158,194 @@ impl From<String> for Fault {
 type Answer = Result<String, Box<EvalAltResult>>;
 type Value = Result<rhai::Dynamic, Box<EvalAltResult>>;
 
-fn engine() -> Engine {
+/// How deep a script nests and how deep its functions call each other. They are no settings: more
+/// would not fit the stack of a script, and that ends the whole program.
+const DEPTH: usize = 64;
+const CALLS: usize = 16;
+/// What a script gets to parse and run on. The bounds above fit it in every kind of build: one without
+/// optimization that counts its lines took more than the 2 MiB of a server's thread.
+const STACK: usize = 16 << 20;
+/// The most arguments of one call. Each is a value of its own, and no variable.
+const ARGUMENTS: usize = 32;
+const NO_IMPORT: &str =
+    "`import` is refused: a script runs no other file, because it could name any file \
+    that the user of weapon can read";
+
+/// The bounds of one engine.
+#[derive(Debug, Clone)]
+pub struct Bounds {
+    /// How long it goes on, reading the script and waiting included.
+    pub time: Duration,
+    /// The most steps, as Rhai counts them.
+    pub operations: u64,
+    text_bytes: usize,
+    items: usize,
+    variables: usize,
+    /// What the settings of the first two are called.
+    named: [&'static str; 2],
+}
+
+impl Bounds {
+    fn too_large(&self) -> String {
+        format!(
+            "a value holds more than {} bytes of text (script.text_bytes) \
+            or {} entries (script.items)",
+            self.text_bytes, self.items
+        )
+    }
+}
+
+impl ScriptLimits {
+    fn bounds(&self, seconds: u64, operations: u64, named: [&'static str; 2]) -> Bounds {
+        Bounds {
+            time: Duration::from_secs(seconds),
+            operations,
+            text_bytes: self.text_bytes.get(),
+            items: self.items.get(),
+            variables: self.variables.get(),
+            named,
+        }
+    }
+
+    /// The bounds of a script that somebody starts, and of looking for its faults.
+    pub fn of_a_run(&self) -> Bounds {
+        let named = ["script.seconds", "script.operations"];
+        self.bounds(self.seconds.get(), self.operations.get(), named)
+    }
+
+    /// The bounds of one handler and one event, and of loading the handlers.
+    pub fn of_a_reaction(&self) -> Bounds {
+        let named = ["script.reaction_seconds", "script.reaction_operations"];
+        let operations = self.reaction_operations.get();
+        self.bounds(self.reaction_seconds.get(), operations, named)
+    }
+}
+
+/// The one way to an engine. It carries every bound, and a `sleep` that keeps to them: Rhai's own would
+/// wait past every end. What the script prints is given to `say`, also what it prints with `debug`: Rhai
+/// writes both to stdout, where the answers of `weapon mcp` go.
+pub(crate) fn engine(end: &End, say: impl Fn(&str) + 'static) -> Engine {
+    let bounds = &end.bounds;
     let mut engine = Engine::new();
-    engine.set_max_expr_depths(128, 128);
+    // Folding the constants of a script runs it while it is read: a few lines made a gigabyte of
+    // text, and each `switch` in another doubled the time.
+    engine.set_optimization_level(OptimizationLevel::None);
+    engine.set_max_expr_depths(DEPTH, DEPTH);
+    engine.set_max_call_levels(CALLS);
+    engine.set_max_operations(bounds.operations);
+    engine.set_max_variables(bounds.variables);
+    engine.set_max_string_size(bounds.text_bytes);
+    engine.set_max_array_size(bounds.items);
+    engine.set_max_map_size(bounds.items);
+    // Rhai's own resolver opens files. The parser refuses the word already, and says why.
+    engine.set_module_resolver(DummyModuleResolver::new());
+    write_real_json(&mut engine);
+    rhai_guards::guard(&mut engine);
+    let say = Rc::new(say);
+    let shown = say.clone();
+    engine.on_print(move |text| say(text));
+    engine.on_debug(move |text, _, _| shown(text));
+
+    let at = end.clone();
+    engine.on_progress(move |step| {
+        let looks = step % STEPS == 0 || at.stop.load(Ordering::Relaxed);
+        looks.then(|| at.reached()).flatten().map(Into::into)
+    });
+    let (at, open) = (end.clone(), RefCell::new(Vec::new()));
+    let read = move |token, _, _: &_| taken(&at, &mut open.borrow_mut(), token);
+    // Rhai calls a hook deprecated that may change with a version, and says so itself.
+    #[expect(deprecated)]
+    engine.on_parse_token(read);
+
+    let at = end.clone();
+    engine.register_fn("sleep", move |seconds: i64| at.sleep(seconds as f64));
+    let at = end.clone();
+    engine.register_fn("sleep", move |seconds: f64| at.sleep(seconds));
     engine
 }
 
-/// Parse a script without running it.
-pub fn check(script: &str) -> Option<Fault> {
-    let parsed = engine().compile(script);
-    parsed.err().map(|e| Fault::new(&e, e.position()))
+/// What the parser gets for a word once it has to end. After the inside of a text such as `\`${1}\`` it
+/// takes only a fault of that text, and panics at any other.
+fn cut_off() -> Token {
+    Token::LexError(LexError::UnterminatedString.into())
+}
+
+/// A word of a script as the parser gets it: refused when the script is over, opens a file or gives a
+/// call too many arguments.
+fn taken(end: &End, open: &mut Vec<Option<usize>>, token: Token) -> Token {
+    if end.reached().is_some() {
+        return cut_off();
+    }
+    if token == Token::Import {
+        return Token::LexError(LexError::Runtime(NO_IMPORT.into()).into());
+    }
+    if crowded(open, &token) {
+        let why = format!("a call takes at most {ARGUMENTS} arguments");
+        return Token::LexError(LexError::Runtime(why).into());
+    }
+    token
+}
+
+/// Whether this word begins an argument too many. `open` has the brackets that are open, and for a round
+/// one how many commas came.
+fn crowded(open: &mut Vec<Option<usize>>, token: &Token) -> bool {
+    match token {
+        Token::LeftParen => open.push(Some(0)),
+        Token::LeftBracket | Token::QuestionBracket | Token::LeftBrace | Token::MapStart => {
+            open.push(None);
+        }
+        Token::RightParen | Token::RightBracket | Token::RightBrace => {
+            open.pop();
+        }
+        Token::Comma => {
+            if let Some(Some(commas)) = open.last_mut() {
+                *commas += 1;
+                return *commas >= ARGUMENTS;
+            }
+        }
+        _ => {}
+    }
+    false
+}
+
+/// Read a script. It ends like a run does, because the parser asks at each word.
+pub(crate) fn compile(engine: &Engine, end: &End, script: &str) -> Result<AST, Fault> {
+    let read = engine.compile(script);
+    read.map_err(|e| match end.reached() {
+        Some(why) => Fault::new(&terminated(&why), e.position()),
+        None if literal_too_large(&e.0) => {
+            Fault::new(&terminated(&end.bounds.too_large()), e.position())
+        }
+        None => Fault::new(&e, e.position()),
+    })
+}
+
+fn literal_too_large(error: &ParseErrorType) -> bool {
+    matches!(error, ParseErrorType::LiteralTooLarge(..))
+}
+
+/// Do this on a thread with the stack of a script, whatever thread asks, and wait for it.
+pub fn on_its_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    on_a_stack(STACK, work)
+}
+
+fn on_a_stack<T: Send>(size: usize, work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    std::thread::scope(|all| {
+        let thread = std::thread::Builder::new().stack_size(size);
+        let begun = thread.spawn_scoped(all, work);
+        let begun = begun.map_err(|why| format!("no thread for a script: {why}"))?;
+        Ok(begun.join().unwrap_or_else(|why| resume_unwind(why)))
+    })
+}
+
+/// Parse a script without running it, until `stop` is set. Blocking.
+pub fn check(limits: &ScriptLimits, script: &str, stop: Arc<AtomicBool>) -> Option<Fault> {
+    let look = || {
+        let end = End::new(limits.of_a_run(), stop);
+        compile(&engine(&end, |_| ()), &end, script).map(|_| ())
+    };
+    let read = on_its_stack(look).map_err(Fault::from);
+    read.and_then(|read| read).err()
 }
 
 /// How many printed bytes an answer holds. A script that prints for ever fills no memory.
@@ -178,17 +361,18 @@ pub struct Said {
     pub left_out: usize,
 }
 
-fn none(count: &usize) -> bool {
+pub(crate) fn none(count: &usize) -> bool {
     *count == 0
 }
 
 impl Said {
-    fn print(&mut self, text: String) {
+    /// Keep a line, as long as all of them hold no more than `most` bytes.
+    pub(crate) fn print(&mut self, text: &str, most: usize) {
         let held: usize = self.printed.iter().map(String::len).sum();
-        if self.left_out > 0 || held + text.len() > MOST_PRINTED {
+        if self.left_out > 0 || held + text.len() > most {
             self.left_out += 1;
         } else {
-            self.printed.push(text);
+            self.printed.push(text.into());
         }
     }
 }
@@ -219,16 +403,16 @@ pub fn run_script(
     script: &str,
     by: By,
 ) -> anyhow::Result<Said> {
-    let said = Rc::new(RefCell::new(Said::default()));
+    let said = Arc::new(Mutex::new(Said::default()));
     let sink = said.clone();
     let hear = move |event| {
         if let Event::Print { text } = event {
-            sink.borrow_mut().print(text);
+            sink.lock().unwrap().print(&text, MOST_PRINTED);
         }
     };
     let value = run(cfg, reg, audit, script, by, hear);
     let result = value.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?;
-    let said = said.take();
+    let said = std::mem::take(&mut *said.lock().unwrap());
     Ok(Said { result, ..said })
 }
 
@@ -254,60 +438,54 @@ pub fn run_saved(
     Ok(told)
 }
 
-/// Why a run may not go on.
+/// Why a script may not go on.
 #[derive(Clone)]
-struct End {
+pub(crate) struct End {
     stop: Arc<AtomicBool>,
-    began: Instant,
-    limits: ScriptLimits,
+    began: Rc<Cell<Instant>>,
+    bounds: Bounds,
+}
+
+fn terminated(why: &str) -> String {
+    format!("Script terminated: {why}")
 }
 
 impl End {
+    pub(crate) fn new(bounds: Bounds, stop: Arc<AtomicBool>) -> Self {
+        Self {
+            stop,
+            began: Rc::new(Cell::new(Instant::now())),
+            bounds,
+        }
+    }
+
+    /// The time counts from now, for everything that holds this end.
+    pub(crate) fn begin(&self) {
+        self.began.set(Instant::now());
+    }
+
     fn reached(&self) -> Option<String> {
         if self.stop.load(Ordering::Relaxed) {
             return Some("stopped".into());
         }
-        let seconds = self.limits.seconds;
-        let over = self.began.elapsed() >= Duration::from_secs(seconds.get());
-        over.then(|| format!("it ran longer than {seconds} seconds (script.seconds)"))
+        let Bounds { time, named, .. } = &self.bounds;
+        let over = self.began.get().elapsed() >= *time;
+        over.then(|| {
+            format!(
+                "it ran longer than {} seconds ({})",
+                time.as_secs(),
+                named[0]
+            )
+        })
     }
 
-    /// The fault of a run. Rhai's own text of an end leaves out which one it was.
-    fn fault(&self, error: &EvalAltResult) -> Fault {
-        let why = match error.unwrap_inner() {
-            EvalAltResult::ErrorTerminated(why, _) => why.to_string(),
-            EvalAltResult::ErrorTooManyOperations(_) => {
-                let most = self.limits.operations;
-                format!("it took more than {most} steps (script.operations)")
-            }
-            _ => return Fault::new(error, error.position()),
-        };
-        let told = format!("Script terminated: {why}");
-        Fault::new(&told, error.position())
-    }
-}
-
-/// How many steps pass between two looks at the clock.
-const STEPS: u64 = 256;
-
-/// What the functions of one run share.
-struct Host {
-    reg: Arc<Registry>,
-    audit: Audit,
-    caller: String,
-    end: End,
-    tell: Box<dyn Fn(Event)>,
-}
-
-impl Host {
     fn goes_on(&self) -> Result<(), Box<EvalAltResult>> {
-        let end = self.end.reached().map(rhai::Dynamic::from);
+        let end = self.reached().map(rhai::Dynamic::from);
         end.map_or(Ok(()), |why| {
             Err(EvalAltResult::ErrorTerminated(why, Position::NONE).into())
         })
     }
 
-    /// Rhai's own `sleep` would wait past every end.
     fn sleep(&self, seconds: f64) -> Result<(), Box<EvalAltResult>> {
         const SLICE: Duration = Duration::from_millis(50);
         let wanted = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX);
@@ -319,6 +497,48 @@ impl Host {
         Ok(())
     }
 
+    /// The fault of a run. Rhai's own text leaves out which bound it was, and what to set.
+    pub(crate) fn fault(&self, error: &EvalAltResult) -> Fault {
+        let Bounds {
+            operations,
+            variables,
+            named,
+            ..
+        } = &self.bounds;
+        let why = match error.unwrap_inner() {
+            EvalAltResult::ErrorTerminated(why, _) => why.to_string(),
+            EvalAltResult::ErrorTooManyOperations(_) => {
+                format!("it took more than {operations} steps ({})", named[1])
+            }
+            EvalAltResult::ErrorTooManyVariables(_) => {
+                format!("it has more than {variables} variables (script.variables)")
+            }
+            EvalAltResult::ErrorStackOverflow(_) => {
+                format!("its functions call each other more than {CALLS} deep")
+            }
+            EvalAltResult::ErrorDataTooLarge(..) => self.bounds.too_large(),
+            // The script is read when `eval` reads it.
+            EvalAltResult::ErrorParsing(e, _) if literal_too_large(e) => self.bounds.too_large(),
+            _ => return Fault::new(error, error.position()),
+        };
+        Fault::new(&terminated(&why), error.position())
+    }
+}
+
+/// How many steps pass between two looks at the clock.
+const STEPS: u64 = 256;
+
+/// What the functions of one run share.
+struct Host {
+    reg: Arc<Registry>,
+    audit: Audit,
+    caller: String,
+    shell: Option<Shell>,
+    end: End,
+    tell: Box<dyn Fn(Event)>,
+}
+
+impl Host {
     /// Record a call, tell it, run it and tell its end. A stopped run starts nothing more.
     fn call(
         &self,
@@ -328,7 +548,7 @@ impl Host {
         args: &[String],
         work: impl FnOnce() -> anyhow::Result<InvokeResult>,
     ) -> Answer {
-        self.goes_on()?;
+        self.end.goes_on()?;
         self.audit
             .write(action, &self.caller, detail)
             .map_err(|e| e.to_string())?;
@@ -351,21 +571,24 @@ impl Host {
     }
 
     fn invoke(&self, modes: &Modes, id: &str, args: &[String]) -> Answer {
-        self.goes_on()?;
+        self.end.goes_on()?;
         let detail = json!({ "id": id, "args": args });
         let open = modes.orchestrate.then_some(());
-        open.ok_or_else(|| "orchestrate mode is disabled".to_string())
-            .and_then(|()| self.reg.permitted(modes, id))
-            .map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
-        self.call("rhai.invoke", detail, id, args, || {
-            self.reg.invoke(modes, id, args)
-        })
+        let judged = open
+            .ok_or_else(|| "orchestrate mode is disabled".to_string())
+            .and_then(|()| self.reg.judge(modes, id, args, self.shell.as_ref()))
+            .and_then(|call| match call {
+                Call::Program(program) => Ok(program),
+                Call::Script(_) => Err(format!("`{id}` is a script and no script runs another")),
+            });
+        let program = judged.map_err(|why| self.refuse("rhai.invoke", detail.clone(), why))?;
+        self.call("rhai.invoke", detail, id, args, || program.run())
     }
 }
 
 /// Rhai's own `to_json` writes a control character as `\u{0}`, which is no JSON, and a banner of
 /// a scanned host holds such characters.
-pub(crate) fn write_real_json(engine: &mut Engine) {
+fn write_real_json(engine: &mut Engine) {
     engine.register_fn("to_json", |map: Map| -> Answer {
         let told = serde_json::to_string(&rhai::Dynamic::from_map(map));
         Ok(told.as_ref().map_err(ToString::to_string).cloned()?)
@@ -380,6 +603,17 @@ pub fn run(
     audit: Audit,
     script: &str,
     by: By,
+    tell: impl Fn(Event) + Send + 'static,
+) -> Result<String, Fault> {
+    on_its_stack(|| run_here(cfg, reg, audit, script, by, tell))?
+}
+
+fn run_here(
+    cfg: &Config,
+    reg: Arc<Registry>,
+    audit: Audit,
+    script: &str,
+    by: By,
     tell: impl Fn(Event) + 'static,
 ) -> Result<String, Fault> {
     let By {
@@ -387,34 +621,20 @@ pub fn run(
         shell,
         stop,
     } = by;
-    let mut engine = engine();
-    write_real_json(&mut engine);
-    let end = End {
-        stop,
-        began: Instant::now(),
-        limits: cfg.script.clone(),
-    };
+    let end = End::new(cfg.script.of_a_run(), stop);
     let host = Rc::new(Host {
         reg,
         audit,
         caller: caller.into(),
+        shell,
         end: end.clone(),
         tell: Box::new(tell),
     });
-    engine.set_max_operations(end.limits.operations.get());
-    let at = end.clone();
-    engine.on_progress(move |step| {
-        let looks = step % STEPS == 0 || at.stop.load(Ordering::Relaxed);
-        looks.then(|| at.reached()).flatten().map(Into::into)
+
+    let h = host.clone();
+    let mut engine = engine(&end, move |text| {
+        (h.tell)(Event::Print { text: text.into() });
     });
-
-    let h = host.clone();
-    engine.register_fn("sleep", move |seconds: i64| h.sleep(seconds as f64));
-    let h = host.clone();
-    engine.register_fn("sleep", move |seconds: f64| h.sleep(seconds));
-
-    let h = host.clone();
-    engine.on_print(move |text| (h.tell)(Event::Print { text: text.into() }));
 
     let look = cfg.may_look();
     let may_look = look.clone();
@@ -442,17 +662,18 @@ pub fn run(
     engine.register_fn("invoke", move |id: &str, args: Array| -> Answer {
         let args: serde_json::Value = rhai::serde::from_dynamic(&args.into())?;
         let input = json!({ "id": id, "args": args });
-        let read = Invoke::read(&input);
-        let asked = read.map_err(|why| h.refuse("rhai.invoke", input, why))?;
+        let asked = Invoke::read(&input).inspect_err(|_| {
+            drop(h.refuse("rhai.invoke", json!({ "id": id }), UNREAD.into()));
+        })?;
         h.invoke(&modes, &asked.id, &asked.args)
     });
 
     let (root, hidden) = (cfg.root.clone(), cfg.secrets());
     let h = host.clone();
     engine.register_fn("sh", move |command: &str| -> Answer {
-        h.goes_on()?;
+        h.end.goes_on()?;
         let detail = json!({ "command": command });
-        let Some(shell) = &shell else {
+        let Some(shell) = &h.shell else {
             let why = "exec mode is disabled (set modes.exec and an exec token)".into();
             return Err(h.refuse("rhai.sh", detail, why));
         };
@@ -463,7 +684,7 @@ pub fn run(
 
     let (h, whole) = (host.clone(), cfg.clone());
     engine.register_fn("operate", move |name: &str, input: Map| -> Value {
-        h.goes_on()?;
+        h.end.goes_on()?;
         let input = rhai::serde::from_dynamic(&input.into())?;
         (h.tell)(Event::Call {
             name: name.into(),
@@ -473,6 +694,7 @@ pub fn run(
             cfg: &whole,
             audit: h.audit.clone(),
             caller: &h.caller,
+            gone: h.end.stop.clone(),
         };
         rhai::serde::to_dynamic(desk.run(name, input)?)
     });
@@ -484,7 +706,8 @@ pub fn run(
         (host.tell)(Event::Log { message });
     });
 
-    let value = engine.eval::<rhai::Dynamic>(script);
+    let read = compile(&engine, &end, script)?;
+    let value = engine.eval_ast::<rhai::Dynamic>(&read);
     value.map(|v| v.to_string()).map_err(|e| end.fault(&e))
 }
 
@@ -493,6 +716,7 @@ mod tests {
     use super::*;
     use crate::capability::{Capability, CapabilityKind, Danger, Invocation};
     use crate::secret::tests::with_shell;
+    use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::sync::Mutex;
 
@@ -755,11 +979,11 @@ mod tests {
             reg: echo_registry(),
             audit: audit(),
             caller: "test".into(),
-            end: End {
-                stop: Arc::new(AtomicBool::new(true)),
-                began: Instant::now(),
-                limits: ScriptLimits::default(),
-            },
+            shell: None,
+            end: End::new(
+                ScriptLimits::default().of_a_run(),
+                Arc::new(AtomicBool::new(true)),
+            ),
             tell: Box::new(|_| {}),
         };
         (host.tell)(Event::Print { text: "".into() });
@@ -781,8 +1005,9 @@ mod tests {
 
     #[test]
     fn a_fault_says_where() {
-        assert_eq!(check("let a = 1;\na + 1"), None);
-        let fault = check("let a = 1;\nlet = 2;").unwrap();
+        let look = |script| check(&ScriptLimits::default(), script, Arc::default());
+        assert_eq!(look("let a = 1;\na + 1"), None);
+        let fault = look("let a = 1;\nlet = 2;").unwrap();
         assert_eq!((fault.line, fault.column), (Some(2), Some(5)));
         let (value, _) = told(&Config::default(), "let a = 1;\nnope(a)");
         assert_eq!(value.unwrap_err().line, Some(2));
@@ -809,7 +1034,7 @@ mod tests {
     }
 
     #[test]
-    fn an_argument_that_is_no_text_is_refused_and_logged_as_it_was_asked() {
+    fn an_argument_that_is_no_text_is_refused_and_not_logged() {
         let path = std::env::temp_dir().join(format!("weapon-rhai-args-{}", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let ask = r#"invoke("echo", ["--ports", 80, "x"])"#;
@@ -820,9 +1045,527 @@ mod tests {
         let log = std::fs::read_to_string(&path).unwrap();
         let line: serde_json::Value = serde_json::from_str(&log).unwrap();
         assert_eq!(line["action"], "refused");
-        let asked = json!({ "id": "echo", "args": ["--ports", 80, "x"] });
-        assert_eq!(line["detail"]["request"], asked);
+        assert_eq!(line["detail"]["request"], json!({ "id": "echo" }));
+        assert_eq!(line["detail"]["why"], UNREAD);
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// What `invoke` turns down is a refusal in the log and no call, and a recipe gets no word that
+    /// its shell would read as more, unless the script itself has a shell.
+    #[test]
+    fn a_script_gives_a_recipe_plain_words_and_its_refusals_are_logged_as_such() {
+        let path = std::env::temp_dir().join(format!("weapon-rhai-plain-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let recipe = Capability {
+            id: "recipe".into(),
+            kind: CapabilityKind::JustRecipe,
+            ..echo_registry().all()[0].clone()
+        };
+        let saved = Capability {
+            id: "saved".into(),
+            kind: CapabilityKind::RhaiPipeline,
+            ..recipe.clone()
+        };
+        let reg = Arc::new(Registry::new(vec![recipe, saved]));
+        let ask = |cfg: &Config, script: &str| {
+            let end = run_script(cfg, reg.clone(), Audit::new(&path), script, "test");
+            let log = std::fs::read_to_string(&path).unwrap();
+            let last: serde_json::Value =
+                serde_json::from_str(log.lines().last().unwrap()).unwrap();
+            (end.map_err(|e| e.to_string()), last["action"].clone())
+        };
+        let shut = Config::default();
+        for (script, wanted) in [
+            (r#"invoke("recipe", ["x; id"])"#, "puts it into a shell"),
+            (r#"invoke("saved")"#, "no script runs another"),
+            (r#"invoke("nobody")"#, "unknown capability"),
+        ] {
+            let (end, action) = ask(&shut, script);
+            assert!(end.unwrap_err().contains(wanted), "{script}");
+            assert_eq!(action, "refused", "{script}");
+        }
+        for (cfg, word) in [(shut, "x"), (with_shell(), "x; id")] {
+            let (end, action) = ask(&cfg, &format!("invoke(\"recipe\", [\"{word}\"])"));
+            assert!(end.unwrap().result.contains(&format!("hi {word}")));
+            assert_eq!(action, "rhai.invoke");
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// How a script ends under these lines of `[script]`.
+    fn bounded(bounds: &str, script: &str) -> Result<String, String> {
+        let cfg: Config = toml::from_str(&format!("[script]\n{bounds}")).unwrap();
+        let end = run_script(&cfg, echo_registry(), audit(), script, "test");
+        end.map(|s| s.result).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn reading_a_script_takes_no_longer_than_it_is_long() {
+        let begun = Instant::now();
+        let nested = format!("{}1{}", "switch 1 { _ => ".repeat(24), "}".repeat(24));
+        assert_eq!(bounded("seconds = 60", &nested).unwrap(), "1");
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    /// Folding constants made a gigabyte of 459 bytes, before the first step of the script.
+    #[test]
+    fn a_value_has_a_largest_size() {
+        let chain = (1..20).map(|i| format!("const A{i} = A{0} + A{0};", i - 1));
+        let folded = format!(
+            "const A0 = \"xxxxxxxx\";{} A19.len()",
+            chain.collect::<String>()
+        );
+        for script in [
+            &*folded,
+            r#"let s = "xxxxxxxx"; for i in 0..18 { s += s } s.len()"#,
+            r#"let s = "x"; s.pad(2000000, "x"); 1"#,
+            r#"let s = "x"; s.pad(1000000, "č"); 1"#,
+            r#"let s = "x"; s.pad(9000, "x"); let a = []; loop { a.push(s) }"#,
+            "let b = blob(2000000); 1",
+        ] {
+            let why = bounded("", script).unwrap_err();
+            assert!(why.contains("script.text_bytes"), "{why}");
+            assert!(why.contains("script.items"), "{why}");
+        }
+        for script in [
+            "[1, 2, 3, 4, [5, 6]]",
+            "[1, 2, 3, 4, 5, 6]",
+            "eval(`[1, 2, 3, 4, 5, 6]`)",
+        ] {
+            let why = bounded("items = 5", script).unwrap_err();
+            assert!(why.contains("5 entries (script.items)"), "{script}: {why}");
+        }
+        // What a map holds counts, and its names as well.
+        let maps = |bounds: &str, map: &str| {
+            bounded(bounds, &format!("let l = []; l.pad(10, #{map}); l.len()"))
+        };
+        assert_eq!(maps("items = 50", "{ a: 1 }").unwrap(), "10");
+        let why = maps("items = 50", "{ a: [1, 2, 3, 4, 5, 6] }").unwrap_err();
+        assert!(why.contains("script.items"), "{why}");
+        let name = "n".repeat(30);
+        let why = maps("text_bytes = 200", &format!("{{ {name}: 1 }}")).unwrap_err();
+        assert!(why.contains("script.text_bytes"), "{why}");
+        let wide = r#"let s = "x"; s.pad(2000000, "x"); s.len()"#;
+        assert_eq!(bounded("text_bytes = 4000000", wide).unwrap(), "2000000");
+    }
+
+    /// Rhai's own `pad` went round for good with nothing to pad with, and held its thread.
+    #[test]
+    fn a_text_is_padded_and_padding_ends() {
+        for (padded, wanted) in [
+            (r#"s.pad(5, "")"#, "ab"),
+            (r#"s.pad(-1, "x")"#, "ab"),
+            (r#"s.pad(1, "x")"#, "ab"),
+            (r#"s.pad(7, "čd")"#, "abčdčdč"),
+        ] {
+            let (told, end) = std::sync::mpsc::channel();
+            let script = format!(r#"let s = "ab"; {padded}; s"#);
+            std::thread::spawn(move || told.send(bounded("seconds = 5", &script)));
+            let end = end.recv_timeout(Duration::from_secs(20)).expect(padded);
+            assert_eq!(end.unwrap(), wanted, "{padded}");
+        }
+    }
+
+    /// The parser asks at each word, so a script ends while it is read as well.
+    #[test]
+    fn reading_a_script_ends_when_it_has_to() {
+        let long = "let a = 1;".repeat(100);
+        let stopped = Arc::new(AtomicBool::new(true));
+        let why = check(&ScriptLimits::default(), &long, stopped).unwrap();
+        assert_eq!(why.message, "Script terminated: stopped");
+        let mut bounds = ScriptLimits::default().of_a_run();
+        bounds.time = Duration::ZERO;
+        let end = End::new(bounds, Arc::default());
+        let why = compile(&engine(&end, |_| ()), &end, &long).unwrap_err();
+        assert!(why.message.contains("(script.seconds)"), "{}", why.message);
+    }
+
+    /// Wherever the parser is, it ends with a fault and does not panic.
+    #[test]
+    fn a_script_may_be_cut_off_at_every_word() {
+        let odd = r#"let a = #{ b: [1, -2, !true], c: `x${1 + a?.b?[0]}y${"z"}` }; const D = 0x1f;
+            switch a { 1 | 2 if true => 3, 4..5 => {}, _ => { throw 1 } }
+            fn f(x) { do { x += 1; continue; } until x > 2; return x ?? 4; }
+            for (v, i) in 0..=3 { while f.call(|y| y) { break } } if a { } else if b { } else { }
+            try { a.b[0] = f(); } catch (e) { loop { } } import "m" as m; export a as z; m::g();"#;
+        let example = include_str!("../../../examples/pipelines/compare-scans.rhai");
+        for script in [odd, example] {
+            for most in 0.. {
+                let mut engine = engine(
+                    &End::new(ScriptLimits::default().of_a_run(), Arc::default()),
+                    |_| (),
+                );
+                let seen = Rc::new(Cell::new(0));
+                let count = seen.clone();
+                #[expect(deprecated)]
+                engine.on_parse_token(move |token, _, _| {
+                    count.set(count.get() + 1);
+                    if count.get() > most {
+                        cut_off()
+                    } else {
+                        token
+                    }
+                });
+                let read = engine.compile(script);
+                if seen.get() <= most {
+                    assert!(read.is_ok(), "{read:?}");
+                    break;
+                }
+                assert!(read.is_err(), "{most}");
+            }
+        }
+    }
+
+    /// One call made a terabyte of two texts of a megabyte. Here it would make 400 MB, 20 times.
+    #[test]
+    fn a_replacement_knows_its_size_before_it_is_made() {
+        let script = r#"let s = "x"; s.pad(20000, "x"); let t = s; t.replace("x", s); 1"#;
+        let begun = Instant::now();
+        for _ in 0..20 {
+            let why = bounded("", script).unwrap_err();
+            assert!(why.contains("script.text_bytes"), "{why}");
+        }
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(1), "{took:?}");
+        for (old, new) in [(r#""x""#, "'č'"), ("'x'", r#""yy""#), ("'x'", "'č'")] {
+            let script = format!(r#"let s = "xxxxxx"; s.replace({old}, {new}); s"#);
+            let why = bounded("text_bytes = 11", &script).unwrap_err();
+            assert!(why.contains("11 bytes of text"), "{script}: {why}");
+        }
+    }
+
+    /// The size went round past the largest number, and the list was made.
+    #[test]
+    fn a_list_is_padded_within_its_bound_only() {
+        for by in [
+            "4611686018427387904, [1, 2, 3]",
+            "100001, 0",
+            r#"99999, "0123456789ab""#,
+        ] {
+            let why = bounded("", &format!("let a = []; a.pad({by}); a.len()")).unwrap_err();
+            assert!(why.contains("a value holds more than"), "{by}: {why}");
+        }
+        assert_eq!(
+            bounded("", "let a = [1]; a.pad(100000, 0); a.len()").unwrap(),
+            "100000"
+        );
+    }
+
+    /// Each of these asks a function of the script about every entry. What that answers was kept, and
+    /// what it did to `this` as well, and nothing was measured before the last entry.
+    #[test]
+    fn what_a_function_makes_of_many_entries_is_measured_after_each() {
+        let cfg: Config = toml::from_str("[script]\nitems = 1000").unwrap();
+        let grows = |call: &str| {
+            let head = "let a = []; a.pad(100, 0); let m = #{}; for i in 0..100 { m[`k${i}`] = 0 }";
+            let (value, seen) = told(&cfg, &format!("{head} {call}"));
+            let why = value.expect_err(call).message;
+            assert!(why.contains("1000 entries (script.items)"), "{call}: {why}");
+            assert_eq!(seen.len(), 2, "{call}");
+        };
+        let made = "print(1); blob(900)";
+        grows(&format!("a.map(|x| {{ {made} }})"));
+        grows(&format!("a.zip(a, |x, y| {{ {made} }})"));
+        grows(&format!("m.map(|k, v| {{ {made} }})"));
+        for (of, name, says) in [
+            ("a", "for_each", "()"),
+            ("a", "map", "1"),
+            ("a", "filter", "true"),
+            ("a", "drain", "true"),
+            ("a", "retain", "true"),
+            ("a", "some", "false"),
+            ("a", "all", "true"),
+            ("a", "index_of", "false"),
+            ("a", "find", "false"),
+            ("a", "find_map", "()"),
+            ("m", "map", "1"),
+            ("m", "filter", "true"),
+            ("m", "drain", "true"),
+            ("m", "retain", "true"),
+        ] {
+            let args = if of == "m" { "k" } else { "" };
+            grows(&format!(
+                "{of}.{name}(|{args}| {{ print(1); this = blob(900); {says} }})"
+            ));
+        }
+        // By its name, as older scripts give a function.
+        for name in [
+            "map", "filter", "drain", "retain", "some", "all", "index_of",
+        ] {
+            let says = !["some", "index_of"].contains(&name);
+            grows(&format!(
+                "fn f() {{ print(1); this = blob(900); {says} }} a.{name}(\"f\")"
+            ));
+        }
+        for name in ["reduce", "reduce_rev"] {
+            grows(&format!(
+                "a.{name}(|sum| {{ print(1); this = blob(900); 1 }})"
+            ));
+        }
+    }
+
+    /// The functions that weapon has in place of Rhai's own answer what those answer.
+    #[test]
+    fn a_guarded_function_answers_as_rhais_own() {
+        let cfg = Config::default();
+        for script in [
+            r#"let s = "a-b-c"; s.replace("-", "+++"); s"#,
+            r#"let s = "a-b-c"; s.replace("", "."); s"#,
+            r#"let s = ""; s.replace("", "."); s"#,
+            r#"let s = "aaa"; s.replace('a', "bc"); s"#,
+            r#"let s = "aaa"; s.replace("aa", 'b'); s"#,
+            r#"let s = "aaa"; s.replace('a', 'b'); s"#,
+            r#"let s = "ab"; s.pad(5, "xy"); s"#,
+            "let a = [1]; a.pad(4, [2]); a",
+            "let a = [1]; a.pad(-4, 2); a",
+            "[1, 2, 3].map(|x| x * 2)",
+            "[1, 2, 3].map(|x, i| x * i)",
+            "[1, 2, 3].map(|| this + 1)",
+            "const A = [1, 2, 3]; A.map(|x| x + 1)",
+            "[].map(|x| x)",
+            "[1, 2].map(|x| nope(x))",
+            "[1, 2, 3].zip([4, 5], |x, y| x + y)",
+            "[1, 2, 3].zip([4, 5], |x, y, i| [x, y, i])",
+            "let a = [1, 2, 3]; a.for_each(|| this *= 2); a",
+            "let a = [1, 2, 3]; a.for_each(|i| this *= i); a",
+            "[1, 2, 3, 4].filter(|x| x % 2 == 0)",
+            "[1, 2, 3, 4].filter(|x, i| x * i > 5)",
+            "let a = [1, 2, 3, 4]; [a.drain(|x| x > 2), a]",
+            "let a = [1, 2, 3, 4]; [a.retain(|x, i| i > 2), a]",
+            "[[1, 2].some(|x| x > 1), [1, 2].some(|x| x > 2), [].some(|x| true)]",
+            "[[1, 2].all(|x| x > 1), [1, 2].all(|x| x > 0), [].all(|x| false)]",
+            "[[5, 6].index_of(|x| x > 5), [5, 6].index_of(|x| x > 6), [5, 6].index_of(6)]",
+            "[[5, 6, 7].index_of(|x| x > 4, 1), [5, 6].index_of(|x| x > 4, -1), [5].index_of(|x| true, 9)]",
+            "[[5, 6].index_of(|x| x > 4, -9), [5, 6, 7].find(|x| x > 5), [5].find(|x| x > 5)]",
+            "[[5, 6, 7].find(|x| x > 4, 2), [5, 6].find(|x, i| i == 1)]",
+            "[[5, 6].find_map(|x| if x > 5 { x * 2 }), [5].find_map(|x| ()), [5, 6].find_map(|x| x, -1)]",
+            "[[1, 2, 3].reduce(|s, x| (s ?? 0) + x), [1, 2, 3].reduce(|s, x, i| s + x * i, 10)]",
+            "[1, 2, 3].reduce_rev(|s, x| if s.type_of() == \"()\" { [x] } else { s + x })",
+            "[1, 2, 3].reduce_rev(|s, x, i| s + x * i, 10)",
+            "[].reduce(|s, x| s, 4)",
+            r#"fn f(x) { x > 1 } let a = [1, 2]; [a.map("f"), a.filter("f"), a.some("f"), a.all("f")]"#,
+            r#"fn f(x) { x > 1 } let a = [1, 2]; let b = a; [a.drain("f"), a, b.retain("f"), b]"#,
+            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce("f"), a.reduce("f", 5)]"#,
+            r#"fn f(s, x) { (s ?? 0) + x } let a = [1, 2]; [a.reduce_rev("f"), a.reduce_rev("f", 5)]"#,
+            r#"fn f(x) { x > 1 } [[1, 2].index_of("f"), [2, 2].index_of("f", 1), [].index_of("f")]"#,
+            r#"let a = ["b", "c d", 3, "b"]; [a.index_of("b"), a.index_of("b", 1), a.index_of("c d"), a.index_of("e")]"#,
+            r#"fn f(x) { nope(x) } [1].index_of("f")"#,
+            r#"[1].map("no name")"#,
+            "let m = #{ a: 1, b: 2 }; [m.map(|k, v| k + v), m.map(|k| this * 2)]",
+            "let m = #{ a: 1, b: 2 }; [m.filter(|k| this > 1), m.filter(|k, v| v < 2)]",
+            "let m = #{ a: 1, b: 2 }; [m.drain(|k| k == \"a\"), m]",
+            "let m = #{ a: 1, b: 2 }; [m.retain(|k, v| v > 1), m]",
+        ] {
+            let own = Engine::new().eval::<rhai::Dynamic>(script);
+            let own = own.map(|v| v.to_string()).map_err(|e| Fault::new(&e, e.position()));
+            assert_eq!(told(&cfg, script).0, own, "{script}");
+        }
+        // What fails in the middle leaves the list as it was.
+        let kept =
+            "let a = [1, 2]; try { a.drain(|x| if x == 2 { throw 1 } else { true }) } catch { } a";
+        assert_eq!(told(&cfg, kept).0.unwrap(), "[1, 2]");
+    }
+
+    /// Every function that Rhai gives to a script, by what keeps its answer in bounds, with how many
+    /// kinds of it there are. One that a new version of Rhai brings is in no line and fails the test.
+    const JUDGED: [(&str, &str); 6] = [
+        ("answers with a number, a yes or no, a part of what it was given, or nothing",
+            "! 1, != 15, % 12, & 9, * 12, ** 11, - 22, -= 2, / 12, < 13, << 9, <= 13, == 15, > 13, >= 13, \
+             >> 9, E 1, PI 1, ^ 9, | 9, abs 7, acos 1, acosh 1, asin 1, asinh 1, atan 2, atanh 1, bytes 1, \
+             ceiling 1, chop 2, clear 4, contains 7, cos 1, cosh 1, crop 4, elapsed 1, end 2, ends_with 2, \
+             exit 2, exp 1, extract 8, floor 1, fraction 1, get 4, get$bits 1, get$bytes 1, get$ceiling 1, \
+             get$elapsed 1, get$end 2, get$floor 1, get$fraction 1, get$int 1, get$is_anonymous 1, \
+             get$is_empty 5, get$is_even 10, get$is_exclusive 2, get$is_finite 1, get$is_inclusive 2, \
+             get$is_infinite 1, get$is_nan 1, get$is_odd 10, get$is_zero 12, get$len 3, get$name 1, \
+             get$round 1, get$start 2, get$tag 1, get_bit 1, get_bits 3, hypot 1, int 1, is_anonymous 1, \
+             is_empty 6, is_even 10, is_exclusive 2, is_finite 1, is_inclusive 2, is_infinite 1, is_nan 1, \
+             is_odd 10, is_zero 12, len 4, ln 1, log 2, max 20, min 20, name 1, parse_be_float 3, \
+             parse_be_int 3, parse_float 1, parse_int 2, parse_le_float 3, parse_le_int 3, pop 4, remove 5, \
+             reverse 2, round 1, set 4, set$tag 1, set_bit 1, set_bits 3, set_tag 1, shift 2, sign 7, \
+             sin 1, sinh 1, sqrt 1, start 2, starts_with 2, sub_string 4, tag 1, take 1, tan 1, tanh 1, \
+             timestamp 1, to_degrees 1, to_float 12, to_int 13, to_radians 1, trim 1, truncate 3, \
+             write_ascii 3, write_be 6, write_le 6, write_utf8 3"),
+        ("joins what it was given, and no more",
+            "+ 32, += 8, append 7, fill_with 1, insert 2, mixin 1, push 2, splice 6"),
+        ("keeps, orders or drops the entries it was given, and hands out copies of them",
+            "dedup 3, order 2, order_by 1, order_desc 1, sort 3, sort_by 1, sort_desc 1"),
+        ("writes each byte or entry anew, at a fixed most for each",
+            "as_string 1, chars 5, debug 11, get$chars 1, get_fn_metadata_list 3, keys 1, make_lower 2, \
+             make_upper 2, parse_json 1, print 10, split 8, split_rev 4, to_array 1, to_binary 10, to_blob 1, \
+             to_chars 1, to_debug 10, to_hex 10, to_lower 2, to_octal 10, to_string 9, to_upper 2, values 1"),
+        ("goes on step by step in a loop of the script, which counts the steps",
+            "bits 5, range 32"),
+        ("compares the number it was given with the bound first",
+            "blob 3"),
+    ];
+
+    /// The kinds of a guarded function that stay Rhai's own, as they take no function of the script:
+    /// they give a part of a list or a place in one. `pad` with a letter and of a blob compare the
+    /// length first.
+    const LEFT: &str = "drain 6, index_of 6, pad 2, retain 6";
+
+    #[test]
+    fn no_function_of_rhai_is_unjudged() {
+        let kinds = |engine: &Engine, all: bool| {
+            let kind = |f: rhai::FuncInfo| {
+                Some((f.metadata.name.to_string(), f.metadata.param_types.clone()))
+            };
+            engine.collect_fn_metadata(None, kind, all)
+        };
+        let ours = engine(
+            &End::new(ScriptLimits::default().of_a_run(), Arc::default()),
+            |_| (),
+        );
+        let ours = kinds(&ours, false);
+        let (mut found, mut left) = (BTreeMap::new(), BTreeMap::new());
+        for (name, types) in kinds(&Engine::new(), true) {
+            let guarded = ours.iter().any(|(n, _)| *n == name);
+            if ours.contains(&(name.clone(), types)) {
+                continue;
+            }
+            let into = if guarded { &mut left } else { &mut found };
+            *into.entry(name).or_insert(0) += 1;
+        }
+        let read = |list: &str| -> BTreeMap<String, usize> {
+            let each = list.split(", ").map(|one| one.rsplit_once(' ').unwrap());
+            each.map(|(name, n)| (name.into(), n.parse().unwrap()))
+                .collect()
+        };
+        let judged: BTreeMap<_, _> = JUDGED.iter().flat_map(|(_, list)| read(list)).collect();
+        assert_eq!(found, judged);
+        assert_eq!(left, read(LEFT));
+    }
+
+    /// Rhai writes `debug` to stdout, where `weapon mcp` answers and `weapon rhai` puts the value.
+    #[test]
+    fn debug_is_told_and_counted_like_print() {
+        let cfg = Config::default();
+        let script = r#"print("a"); debug("a"); debug(#{ b: 1 }); 7"#;
+        let said = run_script(&cfg, echo_registry(), audit(), script, "test").unwrap();
+        assert_eq!(said.printed, ["a", "\"a\"", "#{\"b\": 1}"]);
+        let much = r#"let s = "x"; s.pad(400000, 'x'); for i in 0..5 { debug(s); }"#;
+        let said = run_script(&cfg, echo_registry(), audit(), much, "test").unwrap();
+        assert_eq!((said.printed.len(), said.left_out), (2, 3));
+    }
+
+    /// The most a script holds is its variables, times the functions that run, times one value.
+    #[test]
+    fn what_a_script_holds_has_an_end() {
+        let small = "variables = 4\ntext_bytes = 1000";
+        let big = &*format!("\"{}\"", "x".repeat(900));
+        let deep = format!("fn f() {{ let a = {big}; let b = {big}; f() }} f()");
+        let wide = format!("fn f() {{ let a = {big}; let b = {big}; {{ let c = {big}; let d = {big}; let e = 1; }} }} f()");
+        let list = format!("let a = []; loop {{ a.push({big}) }}");
+        let many = format!("let a = 1; a.f({})", [big; ARGUMENTS + 1].join(", "));
+        let text = format!(
+            "let a = 1; a.f(`${{{big}}}`, {})",
+            [big; ARGUMENTS].join(", ")
+        );
+        let hidden = format!(
+            "let a = 1; eval(`a.f({})`)",
+            ["a"; ARGUMENTS + 1].join(", ")
+        );
+        for (script, wanted) in [
+            (deep, "more than 16 deep"),
+            (wide, "4 variables (script.variables)"),
+            (list, "1000 bytes of text (script.text_bytes)"),
+            (many, "at most 32 arguments"),
+            (text, "at most 32 arguments"),
+            (hidden, "at most 32 arguments"),
+        ] {
+            let why = bounded(small, &script).unwrap_err();
+            assert!(why.contains(wanted), "{script}: {why}");
+        }
+    }
+
+    /// Too deep a script is refused by the parser. A deeper stack would end the program itself. The
+    /// thread that asks has less than any server gives, so a script cannot be on it.
+    #[test]
+    fn the_deepest_script_fits_its_stack() {
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        small.spawn(deepest_scripts).unwrap().join().unwrap();
+    }
+
+    /// A machine without room for the stack is an answer, and a fault of weapon is not hidden.
+    #[test]
+    fn a_thread_that_is_refused_or_panics_is_told() {
+        let why = on_a_stack(1 << 60, || ()).unwrap_err();
+        assert!(why.starts_with("no thread for a script: "), "{why}");
+        let broken = std::thread::spawn(|| on_its_stack(|| panic!("a fault of weapon")));
+        let why = broken.join().unwrap_err();
+        assert_eq!(why.downcast_ref(), Some(&"a fault of weapon"));
+    }
+
+    fn deepest_scripts() {
+        for (open, close) in [
+            ("(", ")"),
+            ("[", "]"),
+            ("{", "}"),
+            ("#{a:", "}"),
+            ("if true {", "}"),
+            ("if ", "{ true }"),
+            ("switch 1 { _ => ", "}"),
+            ("try { ", "} catch {}"),
+            ("(|x| { ", " }).call(1)"),
+            ("`${", "}`"),
+            ("- ", ""),
+        ] {
+            let look = |script: &str| check(&ScriptLimits::default(), script, Arc::default());
+            let nested = |inner, n| format!("{}{inner}{}", open.repeat(n), close.repeat(n));
+            assert!(look(&nested("1", 4000)).is_some(), "{open}");
+            // A function that calls itself has as many of these on the stack as it may.
+            let own = |n| format!("fn f(n) {{ {} }} f(1000)", nested("f(n - 1)", n));
+            let deepest = (1..=DEPTH)
+                .rev()
+                .find(|n| look(&own(*n)).is_none())
+                .unwrap();
+            assert!(deepest >= 4, "{open}: {deepest}");
+            let script = own(deepest);
+            assert!(bounded("", &script).is_err(), "{open}");
+        }
+    }
+
+    #[test]
+    fn a_script_has_a_largest_number_of_variables() {
+        let script = (0..9)
+            .map(|i| format!("let a{i} = {i};"))
+            .collect::<String>();
+        let why = bounded("variables = 8", &script).unwrap_err();
+        assert!(why.contains("8 variables (script.variables)"), "{why}");
+        assert!(bounded("variables = 9", &script).is_ok());
+    }
+
+    /// `import` ran any script file that the user can read, also for a caller over HTTP and MCP.
+    #[test]
+    fn a_script_runs_no_other_file() {
+        let folder = std::env::temp_dir().join(format!("weapon-import-{}", std::process::id()));
+        let root = folder.join("workspace");
+        std::fs::create_dir_all(&root).unwrap();
+        for held in [&folder, &root] {
+            std::fs::write(held.join("other.rhai"), "fn told() { 7 }").unwrap();
+        }
+        let up = "../".repeat(std::env::current_dir().unwrap().components().count() - 1);
+        let relative = format!(
+            "{up}{}",
+            folder.display().to_string().trim_start_matches('/')
+        );
+        let inside = root.display().to_string();
+        let cfg = Config {
+            root,
+            ..Config::default()
+        };
+        for place in [folder.display().to_string(), inside, relative] {
+            let import = format!("import \"{place}/other\" as o; o::told()");
+            let text = format!("`${{{import}}}`");
+            for script in [format!("eval({import:?})"), import, text] {
+                let end = run_script(&cfg, echo_registry(), audit(), &script, "test");
+                let told = end.map_or_else(|e| e.to_string(), |s| s.result);
+                let refused = told.contains("a script runs no other file");
+                assert!(refused, "{script}: {told}");
+            }
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

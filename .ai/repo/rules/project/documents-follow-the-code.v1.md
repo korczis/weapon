@@ -58,11 +58,16 @@ changed code, which would have stopped 13 of the last 26 merges, and no check of
 to nothing git tracks, a path in code marks that starts with a folder of this repository and does not
 exist, a `weapon` command or long option, a `just` recipe or a `WEAPON_` variable that nothing reads,
 a TOML example the program refuses, a stale derived list, and a crate, submodule, proof, script
-function or workflow that its document leaves out. The hooks run it before each commit and push, and CI
+function or workflow that its document leaves out. The OpenAPI document needs no comparison: it, the router
+and the list at `/` are made from the one table in `crates/weapon/src/routes.rs`, and a test refuses an address
+served beside it. `crates/weapon/tests/rules.rs` refuses a port of this machine that is neither the default of
+the server nor one of `weapon.example.toml`, in `README.md`, `docs/` and the texts of the site. The hooks run it before each commit and push, and CI
 runs it with the tests, so a clone without the hooks is judged too. Decision records are held to their links only.
 
 `crates/weapon/tests/examples.rs` fails when a script under `examples/` is run by no test, when one says
-something else than its table, and when the page about Rhai leaves out a function in either language.
+something else than its table, and when the page about Rhai leaves out a function in either language. That page, the editor and the matrix of
+features know the functions of `FUNCTIONS`: `crates/weapon-core/tests/rhai_functions.rs` refuses one that the
+engine gives to a script beside that list. The functions of a reaction (`reactor.rs`) are not in it.
 
 `crates/weapon/tests/settings.rs` asks serde for every key of the configuration, at every depth. It fails
 when `weapon.example.toml` leaves one out, or shows another default without saying so; when the table of
@@ -70,8 +75,9 @@ when `weapon.example.toml` leaves one out, or shows another default without sayi
 below a table of the configuration that does not exist.
 
 `scripts/gates/generated.mjs` refuses a listed file, region or source that is gone, a check that its gate
-does not run, and what the list leaves out: a marked region, a file that says it is generated, a script
-that takes `--write` or `--check`. It does not find a generated file without a mark whose program takes
+does not run, and what the list leaves out: a marked region, a file of any kind that says it is generated, a
+script that takes `--write` or `--check`. A check counts only as a whole command that a gate or its shell script
+always runs and stops at: in a comment, in a block or before `|| true` it asks nothing. It does not find a generated file without a mark whose program takes
 neither option. The list says which entries need Lean or the real neighbours: `just generate` names them
 and leaves them to CI. The hook refuses a generated file with changes that are not staged, and one that it
 wrote from a listed source with such changes, because the commit would not hold what the file says.
@@ -96,10 +102,15 @@ cargo test -p weapon --test examples
   "gates": ["documents", "coverage", "existence", "generated", "renewed", "gates-tested"],
   "tests": [
     "crates/weapon/tests/docs.rs::the_documents_follow_the_code",
+    "crates/weapon/tests/docs.rs::a_changed_limit_and_a_list_without_its_marks_are_refused",
+    "crates/weapon/tests/rules.rs::a_text_names_no_other_port_of_this_machine",
+    "crates/weapon/src/routes.rs::every_method_that_is_served_stands_in_the_table",
+    "crates/weapon/src/routes.rs::no_address_is_served_beside_the_table",
     "tests/gates.test.mjs",
     "crates/weapon/tests/settings.rs::the_example_and_the_documents_name_every_setting",
     "crates/weapon/tests/examples.rs::every_example_says_what_it_is_for",
-    "crates/weapon/tests/examples.rs::the_page_about_rhai_names_every_function"
+    "crates/weapon/tests/examples.rs::the_page_about_rhai_names_every_function",
+    "crates/weapon-core/tests/rhai_functions.rs::a_script_gets_no_function_that_the_list_does_not_name"
   ]
 }
 ```
