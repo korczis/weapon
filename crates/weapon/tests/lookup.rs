@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -55,9 +55,22 @@ impl Desk {
         longest: Duration,
         gone: bool,
     ) -> Result<Value, String> {
+        let weapon = env!("CARGO_BIN_EXE_weapon");
+        self.ask_through(weapon, home, tool, longest, &AtomicBool::new(gone))
+    }
+
+    /// Ask through a program that is started in the place of weapon.
+    fn ask_through(
+        &self,
+        program: &str,
+        home: OsString,
+        tool: &str,
+        longest: Duration,
+        gone: &AtomicBool,
+    ) -> Result<Value, String> {
         let file = self.0.join("weapon.toml");
         let again = Again {
-            program: env!("CARGO_BIN_EXE_weapon").into(),
+            program: program.into(),
             args: vec!["--config".into(), file.clone().into()],
             // The home is a part of the configuration, which both have to read alike.
             vars: vec![("PATH".into(), self.path().into()), ("HOME".into(), home)],
@@ -72,7 +85,7 @@ impl Desk {
                 tool: tool.into(),
                 target: "example.com".into(),
             },
-            gone: &AtomicBool::new(gone),
+            gone,
         };
         look_up(&again, &question, longest)
     }
@@ -194,6 +207,37 @@ fn nobody_waits_so_nothing_is_told() {
     let why = desk.ask("whois", LONGEST, true).unwrap_err();
     assert!(why.contains("nobody waits"), "{why}");
     assert!(desk.log().is_empty(), "no run was started");
+}
+
+#[test]
+fn a_caller_who_goes_while_it_runs_ends_the_program() {
+    let desk = Desk::new("went", "echo $$ > \"$D/pid\"\nexec sleep 600", "");
+    let (gone, home) = (AtomicBool::new(false), std::env::var_os("HOME").unwrap());
+    let weapon = env!("CARGO_BIN_EXE_weapon");
+    let why = std::thread::scope(|s| {
+        s.spawn(|| {
+            desk.program_runs();
+            gone.store(true, Ordering::SeqCst);
+        });
+        desk.ask_through(weapon, home, "whois", LONGEST, &gone)
+    });
+    assert!(why.unwrap_err().contains("nobody waits"));
+    desk.program_is_gone();
+}
+
+#[test]
+fn a_weapon_that_does_not_start_again_is_told() {
+    let desk = Desk::new("lost", "exit 0", "");
+    let home = std::env::var_os("HOME").unwrap();
+    let why = desk.ask_through(
+        "/nowhere/weapon",
+        home,
+        "whois",
+        LONGEST,
+        &AtomicBool::new(false),
+    );
+    let why = why.unwrap_err();
+    assert!(why.contains("`whois` was not started"), "{why}");
 }
 
 #[test]

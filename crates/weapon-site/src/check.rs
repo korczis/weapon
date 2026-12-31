@@ -412,8 +412,16 @@ fn meta(page: &mut Page, attrs: &[(String, String)]) {
     }
 }
 
-/// Keep a text that holds at least one word.
+/// Keep a text that holds at least one word. A number with its unit, such as `15 min`, holds none.
 fn say(page: &mut Page, text: &str) {
+    let mut parts = text.split_whitespace();
+    let number =
+        |w: &str| w.starts_with(|c: char| c.is_ascii_digit()) && !w.contains(char::is_alphabetic);
+    let unit = |w: &str| w.len() <= 3 && w.chars().all(|c| c.is_ascii_lowercase());
+    if parts.next().is_some_and(number) && parts.next().is_some_and(unit) && parts.next().is_none()
+    {
+        return;
+    }
     let word = |w: &str| w.chars().filter(|c| c.is_alphabetic()).count() > 1;
     if text.split_whitespace().any(word) {
         page.said.insert(text.trim().into());

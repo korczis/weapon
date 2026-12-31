@@ -359,9 +359,9 @@ findings_read_10000 = { en = "comparing scans", cs = "porovnání skenů" }
 findings_groups_300 = { en = "comparing scans", cs = "porovnání skenů" }
 library_survey_frame_1024 = { en = "a library", cs = "knihovnu" }
 cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjmutí adres" }
-read_1000_open_ports = { en = "reading open ports", cs = "čtení otevřených portů" }
-case_read_200 = { en = "the cases of clients", cs = "případy klientů" }
-case_report_200 = { en = "the cases of clients", cs = "případy klientů" }
+read_1000_open_ports = { en = "open ports", cs = "otevřené porty" }
+case_read_200 = { en = "cases", cs = "případy" }
+case_report_200 = { en = "cases", cs = "případy" }
 
 [[list]]
 file = "README.md"

@@ -141,7 +141,7 @@ impl Journal {
             caller: caller.into(),
             entry,
         };
-        let mut text = serde_json::to_string(&line).map_err(|e| e.to_string())?;
+        let mut text = serde_json::to_string(&line).expect("a line holds only texts and numbers");
         text.push('\n');
         let written = || -> io::Result<()> {
             self.file.set_len(self.end)?;
@@ -155,5 +155,28 @@ impl Journal {
         self.head = hash(text.as_bytes());
         self.lines.push(line);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::case::Opened;
+
+    #[test]
+    fn a_line_that_cannot_be_written_is_not_said() {
+        let path = std::env::temp_dir().join(format!("weapon-journal-{}", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let mut journal = Journal {
+            file: File::open(&path).unwrap(),
+            path: path.clone(),
+            lines: Vec::new(),
+            head: START.into(),
+            end: 0,
+        };
+        let told = journal.append("now".into(), "test", Entry::Opened(Opened::default()));
+        assert!(told.unwrap_err().starts_with("the journal "));
+        assert!(journal.lines.is_empty() && journal.head == START);
+        std::fs::remove_file(&path).unwrap();
     }
 }

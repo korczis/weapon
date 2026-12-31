@@ -263,7 +263,11 @@ label and items are derived. Each entity is one file, rendered by
 A use case is a **paper**: a question, contributions, related work, a model, a method, an
 evaluation, limits and verified references, with figures, tables and equations the build numbers,
 and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a
-part (rule `project.use-case-is-a-paper`). The measurements the papers report are scripts in
+part (rule `project.use-case-is-a-paper`). The same bar holds for every service, and in time for every application
+and topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
+an article leads to the documents, tests, theorems, benchmarks, experiments and operations of the API that carry it, or
+says why one of these cannot exist. `node scripts/gates/papers.mjs` refuses the rest; the older articles below the bar
+stand in a list that only shrinks. The measurements the papers report are scripts in
 `docs/experiments/`; `just experiments` runs them again and compares them with the published
 numbers. An application says where weapon fits and where it does *not*. Every cross-link between a case and an
 application is checked both ways, the voice is held to `docs/register.md` (name the failure, prove
@@ -387,7 +391,7 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   [`.ai/repo/ci/`](.ai/repo/ci/README.md) and compared with the workflows.
 
 So `just verify` leaves out `just bench`, `just neighbours`, `just done` and the comparison of the site's results
-with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks only a short run of the core's.
+with the logs of every CI job (`weapon-site passed`), and a gate compares it with CI. CI runs the neighbours too, and of the benchmarks a short run, whose times the site shows beside the articles that name them.
 
 ## Layout
 

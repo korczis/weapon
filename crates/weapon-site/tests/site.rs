@@ -57,6 +57,7 @@ introduction = { en = "Introduction", cs = "Úvod" }
 limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
 conclusion = { en = "Conclusion", cs = "Závěr" }
 cite = { en = "Cite this paper", cs = "Citovat tento text" }
+connections = { en = "Where to check it", cs = "Kde si to ověřit" }
 [labs.editor]
 examples = { en = "Examples", cs = "Příklady" }
 [code.langs]
@@ -272,20 +273,19 @@ en = "Works [@book]."
 cs = "Funguje [@book]."
 "#;
 
-/// A use case with everything the build asks of a paper: its own texts, then the apparatus.
+/// A use case or a service with everything the build asks of a paper: its own texts, then the apparatus.
 fn paper(base: &str) -> String {
     let head = base.split("[[sections]]").next().unwrap();
     let (said, rekl) = ("word ".repeat(330), "slovo ".repeat(330));
     let cited: String = (0..8).map(|i| format!("[@w{i}] ")).collect();
-    let mut out = head.replacen(
-        "[situation]",
-        "keywords = { en = \"scans\", cs = \"skeny\" }\n\
+    let first = ["[situation]", "context = "];
+    let first = first.into_iter().find(|key| head.contains(key)).unwrap();
+    let apparatus = "keywords = { en = \"scans\", cs = \"skeny\" }\n\
          question = { en = \"Which one?\", cs = \"Který?\" }\n\
          evidence = { en = \"The tests.\", cs = \"Testy.\" }\n\
          contributions = [{ en = \"One\", cs = \"Jedna\" }, { en = \"Two\", cs = \"Dvě\" }, \
-         { en = \"See [eq:model]\", cs = \"Viz [eq:model]\" }]\n[situation]",
-        1,
-    );
+         { en = \"See [eq:model]\", cs = \"Viz [eq:model]\" }]\n";
+    let mut out = head.replacen(first, &format!("{apparatus}{first}"), 1);
     out = out.replace("en = \"Short.\"", &format!("en = \"{said}\""));
     out = out.replace("cs = \"Krátce.\"", &format!("cs = \"{rekl}\""));
     out = out.replace("en = \"Brief.\"", &format!("en = \"{said}\""));
@@ -337,6 +337,7 @@ supplies = { en = "A name.", cs = "Jméno." }
 deliverable = { en = "A file.", cs = "Spis." }
 basis = { en = "A mandate.", cs = "Mandát." }
 does_not_fit = { en = "Not a person.", cs = "Ne osobu." }
+outcome = { en = "It holds.", cs = "Platí to." }
 [[sections]]
 id = "s"
 title = { en = "First", cs = "První" }
@@ -594,6 +595,7 @@ fn a_claim_and_its_test_lead_to_each_other() {
     let mut evidence = Evidence {
         tests: vec![test("a", State::Model), test("b", State::LeftOut)],
         known: Some("2026-12-30".into()),
+        ..Evidence::default()
     };
     let of = |evidence: &Evidence| files_with(&caps(), ABOUT, WORDS, evidence);
     let files = of(&evidence).unwrap();
@@ -653,6 +655,7 @@ fn a_claim_and_its_test_lead_to_each_other() {
             .map(|n| test(n, State::Model))
             .into(),
         known: evidence.known.clone(),
+        ..Evidence::default()
     };
     assert_eq!(
         told(".cs", &many),
@@ -660,7 +663,7 @@ fn a_claim_and_its_test_lead_to_each_other() {
     );
     let unknown = Evidence {
         tests: vec![test("a", State::Unknown)],
-        known: None,
+        ..Evidence::default()
     };
     assert_eq!(told(".cs", &unknown), ["1 kontrola", "1 test"]);
     // The same as data, in the search and for programs.
@@ -1085,6 +1088,15 @@ fn each_fault_is_refused() {
         check::faults(&site, &["MCP".into()]).join("\n")
     };
     let cs = "cs/index.html";
+    // A number with its unit reads alike in both languages and is no text left untranslated.
+    let mut site = built();
+    for file in ["index.html", cs] {
+        let text = site[file].replace("</h1>", "</h1><p>15 min</p>");
+        assert_ne!(text, site[file]);
+        site.insert(file.into(), text);
+    }
+    let found = check::faults(&site, &["MCP".into()]).join("\n");
+    assert!(!found.contains("15 min"), "{found}");
     for (file, from, to, why) in [
         (
             cs,
@@ -1219,7 +1231,7 @@ fn temp(name: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join("i18n/applications")).unwrap();
     std::fs::write(dir.join("i18n/applications/engage.toml"), APPLICATION).unwrap();
     std::fs::create_dir_all(dir.join("i18n/services")).unwrap();
-    std::fs::write(dir.join("i18n/services/vet.toml"), SERVICE).unwrap();
+    std::fs::write(dir.join("i18n/services/vet.toml"), paper(SERVICE)).unwrap();
     std::fs::write(dir.join("i18n/references.toml"), works()).unwrap();
     std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     std::fs::write(dir.join("i18n/capabilities.toml"), ABOUT).unwrap();
@@ -1232,6 +1244,22 @@ fn temp(name: &str) -> PathBuf {
 fn the_commands_write_the_data_and_judge_the_build() {
     let dir = temp("run");
     let (site, caps) = (dir.to_str().unwrap(), dir.join("caps.json"));
+    // What each article lacks, for the gate: the papers only connections, the others the bar too.
+    let said: Value = serde_json::from_str(&run(&["papers", site]).unwrap()).unwrap();
+    let lacks = |check: &str| -> Vec<&str> {
+        let of = said
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["check"] == check);
+        of.map(|f| f["finding"].as_str().unwrap()).collect()
+    };
+    assert_eq!(
+        lacks("paper"),
+        ["applications/engage", "topics/one", "topics/two"]
+    );
+    assert!(lacks("connections").contains(&"services/vet: benchmarks"));
+    assert!(!lacks("connections").contains(&"use-cases/job: theorems"));
     let spec = dir.join("openapi.json");
     let evidence = dir.join("evidence");
     let data = [

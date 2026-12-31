@@ -1009,14 +1009,18 @@ async function recovers(page) {
   assert.deepEqual(drawn, { failed: true, next: true }, 'one failed drawing stops all later ones');
 }
 
-/** Every use case is a whole paper: numbered parts, floats and references that lead somewhere, its
+/** Every use case and every service is a whole paper: numbered parts, floats and references that lead somewhere, its
     figures drawn; and one click prints it, in the light theme, with every figure as a picture. */
 async function papers(browser, l, env) {
   const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
   const { page } = view;
-  await view.visit(`${l.prefix}use-cases/`);
-  const list = await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href));
+  const list = [];
+  for (const family of ['use-cases/', 'services/']) {
+    await view.visit(`${l.prefix}${family}`);
+    list.push(...await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href)));
+  }
   for (const url of list) {
+    const service = url.includes('/services/');
     await view.visit(url.slice(env.base.length));
     const facts = await page.evaluate(() => {
       const paper = document.querySelector('.paper');
@@ -1025,7 +1029,8 @@ async function papers(browser, l, env) {
         gap: parts.findIndex((n, i) => n !== i + 1),
         parts: parts.length,
         lost: [...paper.querySelectorAll('a[href^="#"]')].filter((a) => !document.getElementById(a.hash.slice(1))).map((a) => a.hash),
-        marks: /\[@|\[(fig|tab|eq):|\]\((topic|src):/.test(paper.innerText),
+        marks: /\[@|\[(fig|tab|eq):|\]\((topic|src|test|op):/.test(paper.innerText),
+        kinds: [...paper.querySelectorAll('[data-connections] [data-kind]')].filter((k) => k.querySelector('a, p')).length,
         refs: paper.querySelectorAll('#references li').length,
         tables: paper.querySelectorAll('.paper-table table').length,
         figures: paper.querySelectorAll('.figure').length,
@@ -1033,7 +1038,7 @@ async function papers(browser, l, env) {
       };
     });
     assert.ok(facts.gap === -1 && facts.parts >= 8 && !facts.lost.length && !facts.marks && facts.refs >= 8
-      && facts.tables >= 2 && facts.figures >= 1 && facts.scholarly, `${url}: ${JSON.stringify(facts)}`);
+      && facts.tables >= 2 && facts.figures >= 1 && facts.scholarly && (!service || facts.kinds === 6), `${url}: ${JSON.stringify(facts)}`);
     await accessible(page, url);
   }
   // The figure fills the screen and gives it back on Escape.
@@ -1232,6 +1237,12 @@ async function menus(browser, l, env) {
   }
   await view.visit(`${l.prefix}services/`);
   assert.equal(await page.locator('#terms dt').count(), 4);
+  assert.equal(await page.locator('#steps li').count(), 6);
+  // The questions are those of the services in the list above, each with what its paper leads to.
+  const asked = await page.$$eval('[data-questions] dt a', (all) => all.map((a) => a.href.split('#')[0]));
+  assert.deepEqual(asked, await page.$$eval('main ul li a.case', (all) => all.map((a) => a.href)));
+  assert.equal(await page.locator('[data-questions] [data-kind]').count(), asked.length * 6, 'a service lacks a kind of connection');
+  assert.equal(await page.locator('[data-questions] a[href$="#connections"]').count(), asked.length);
   const mailbox = await contact(page, await page.locator('h1').innerText());
   await accessible(page, `${l.lang} services`);
   for (const list of ['services', 'use-cases', 'applications']) {
@@ -1342,7 +1353,7 @@ async function rehearsal(browser, l, env) {
 
 const says = (page, selector, wanted) => page.waitForFunction(
   ([at, text]) => document.querySelector(at)?.innerText.replace(/[\s\u00a0]/g, '').includes(text),
-  [selector, wanted], { timeout: WAIT });
+  [selector, wanted.replace(/\s/g, '')], { timeout: WAIT });
 const green = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('success'), at, { timeout: WAIT });
 const red = (page, at) => page.waitForFunction((s) => document.querySelector(s).className.includes('danger'), at, { timeout: WAIT });
 

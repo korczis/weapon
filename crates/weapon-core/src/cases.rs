@@ -754,15 +754,59 @@ mod tests {
 
     #[test]
     fn a_service_needs_only_operations_that_exist() {
+        let known = |need: &str| OPERATIONS.iter().any(|o| o.name == need);
         for pack in PACKS.iter() {
             assert!(!pack.needs.is_empty(), "{}", pack.id);
-            for need in &pack.needs {
-                assert!(
-                    OPERATIONS.iter().any(|o| o.name == need),
-                    "{}: {need}",
-                    pack.id
-                );
-            }
+            let gone: Vec<_> = pack.needs.iter().filter(|n| !known(n)).collect();
+            assert!(gone.is_empty(), "{}: {gone:?}", pack.id);
         }
+    }
+
+    #[test]
+    fn what_a_caller_gives_wrong_is_refused_and_a_broken_case_hides_no_other() {
+        let dir = std::env::temp_dir().join(format!("weapon-core-cases-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Default::default()
+        };
+        let desk = Desk {
+            cfg: &cfg,
+            audit: crate::audit::Audit::new(&cfg.audit_log),
+            caller: "test",
+            gone: Default::default(),
+            until: None,
+        };
+        let open = || {
+            let asked = json!({ "title": "t", "question": "q\u{1b}[31m?", "client": "c" });
+            let told = desk.run("open_case", asked).unwrap();
+            told["case"].as_str().unwrap().to_string()
+        };
+        let (good, broken) = (open(), open());
+        let both = json!({ "case": good, "name": "n", "media": "text/plain", "source": "s", "text": "a", "base64": "YQ==" });
+        assert!(desk
+            .run("add_evidence", both)
+            .unwrap_err()
+            .contains("not both"));
+        let coded = json!({ "case": good, "name": "n", "media": "text/plain", "source": "s", "base64": "!!" });
+        let why = desk.run("add_evidence", coded).unwrap_err();
+        assert!(why.starts_with("`base64` cannot be read: "));
+        let number = json!({ "case": good, "kind": "hypothesis", "text": "x", "by": "me", "facts": { "instead_of": 1 } });
+        let why = desk.run("state", number).unwrap_err();
+        assert_eq!(why, "the fact `instead_of` is a text");
+        // What would steer a terminal does not leave in a report.
+        let report = desk.run("report", json!({ "case": good })).unwrap();
+        assert!(!report["text"].as_str().unwrap().contains('\u{1b}'));
+        let folder = dir.join("audit.jsonl.cases").join(&broken);
+        std::fs::remove_file(folder.join("journal.jsonl")).unwrap();
+        let told = desk.run("cases", json!({})).unwrap();
+        let failed = |id: &str| {
+            let all = told["cases"].as_array().unwrap();
+            all.iter()
+                .any(|c| c["case"] == id && c["error"].is_string())
+        };
+        assert!(failed(&broken) && !failed(&good), "{told}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

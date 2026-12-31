@@ -68,6 +68,10 @@ gates:
     job: site
     runs: node scripts/gates/numbers.mjs
     summary: a number in a published text is claimed, derived or cited, but for a list that only shrinks
+  - id: papers
+    job: site
+    runs: node scripts/gates/papers.mjs
+    summary: every article is a paper in both languages and leads to what it can be checked by, but for a list that only shrinks
   - id: read
     job: site
     runs: node scripts/gates/read.mjs

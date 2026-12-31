@@ -470,16 +470,10 @@ mod tests {
             let read = export(id, value);
             assert_eq!(read.outcome, Outcome::Found, "{id}: {}", read.limits);
             let one = &read.events[0];
-            assert_eq!(
-                (one.actor.as_str(), one.id.as_str(), one.line),
-                ("ann@example.com", "1", 1),
-                "{id}"
-            );
-            assert_eq!(
-                (one.does.as_str(), one.object.as_str()),
-                (does, object),
-                "{id}"
-            );
+            let who = (one.actor.as_str(), one.id.as_str(), one.line);
+            assert_eq!(who, ("ann@example.com", "1", 1), "{id}");
+            let what = (one.does.as_str(), one.object.as_str());
+            assert_eq!(what, (does, object), "{id}");
             assert_eq!(moment(&one.at), moment(at), "{id}");
             let line: Value = serde_json::from_slice(&read.parts[0].bytes).unwrap();
             assert_eq!(line, json!(one));
@@ -514,6 +508,9 @@ mod tests {
             Outcome::Unreadable
         );
         assert_eq!(export("okta", json!("text")).outcome, Outcome::Unreadable);
+        // A single record without a list around it.
+        let alone = export("okta", one("1", "2026-05-01T00:00:00Z"));
+        assert_eq!((alone.outcome, alone.events.len()), (Outcome::Found, 1));
         // One object per line, one of them cut.
         let text = format!("{}\n{{\"uuid\":\n", one("1", "2026-05-01T00:00:00Z"));
         let cut = super::read("okta", text.as_bytes()).unwrap();
@@ -573,17 +570,10 @@ mod tests {
     fn a_mail_gives_its_headers_its_text_and_its_attachments() {
         let read = read("mail", MAIL.as_bytes()).unwrap();
         let names: Vec<_> = read.parts.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(
-            names[..3],
-            ["headers.txt", "body.txt", "proof.pdf"],
-            "{names:?}"
-        );
+        assert_eq!(names[..3], ["headers.txt", "body.txt", "proof.pdf"]);
         let text = |n: usize| String::from_utf8_lossy(&read.parts[n].bytes).into_owned();
-        assert!(
-            text(0).starts_with("Received: from b.example.com by a.example.com;"),
-            "{}",
-            text(0)
-        );
+        let first = "Received: from b.example.com by a.example.com;";
+        assert!(text(0).starts_with(first));
         assert_eq!(text(1).trim(), "Pay by Friday.");
         assert_eq!(
             (text(2).as_str(), read.parts[2].media.as_str()),

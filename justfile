@@ -73,6 +73,7 @@ gates:
     node scripts/gates/generated.mjs
     node scripts/gates/numbers.mjs
     node scripts/gates/translations.mjs
+    node scripts/gates/papers.mjs
     node scripts/gates/read.mjs
     node scripts/gates/existence.mjs
 

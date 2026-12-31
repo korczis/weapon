@@ -561,8 +561,10 @@ fn what_was_changed_behind_weapon_shows() {
         .read(&id)
         .unwrap_err()
         .contains("knows forms up to 1"));
-    std::fs::write(&journal, "nothing\n").unwrap();
-    assert!(shelf.cases.read(&id).is_err());
+    for wrong in ["nothing\n", "{\"version\":1}\n"] {
+        std::fs::write(&journal, wrong).unwrap();
+        assert!(shelf.cases.read(&id).unwrap_err().contains("line 1: "));
+    }
     std::fs::remove_file(&journal).unwrap();
     std::os::unix::fs::symlink("/etc/hosts", &journal).unwrap();
     assert!(shelf.cases.read(&id).unwrap_err().contains("is not a file"));
@@ -609,6 +611,23 @@ fn two_writers_lose_nothing() {
         .collect();
     ids.dedup();
     assert_eq!(ids.len(), 20);
+}
+
+/// The disk refuses: what was asked for is told as not done, and nothing half made stays behind.
+#[test]
+fn what_the_disk_refuses_is_told() {
+    let shelf = shelf("refused");
+    let id = shelf.open("extortion");
+    let objects = shelf.root.join(&id).join("objects");
+    std::fs::create_dir_all(objects.join(hash(b"x")).join("full")).unwrap();
+    let told = shelf.cases.add(&id, artifact("x"), b"x", "cli");
+    assert!(told.err().unwrap().contains("the artifact was not written"));
+    assert_eq!(std::fs::read_dir(&objects).unwrap().count(), 1);
+    assert!(shelf.read(&id).artifacts.is_empty());
+    std::fs::create_dir_all(shelf.root.join(format!(".{id}")).join("full")).unwrap();
+    let told = shelf.cases.forget(&id).unwrap_err();
+    assert!(told.contains("the case was not deleted whole"), "{told}");
+    assert_eq!(shelf.read(&id).id, id);
 }
 
 #[test]

@@ -225,7 +225,7 @@ network.
 ## How a change reaches the site
 
 One workflow, `ci`, leads from the tests to the live site: the Rust gates, the real neighbours, the
-proofs and the papers' experiments, then the site, then on main the deploy and a check of production.
+proofs, the benchmarks and the papers' experiments, then the site, then on main the deploy and a check of production.
 
 - Nothing goes live whose tests did not pass, and no older commit replaces a newer site.
 - Two merges in a row end with the newer one. The older run may stop at its deploy; its commit goes

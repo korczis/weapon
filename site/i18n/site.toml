@@ -645,6 +645,7 @@ neighbour = { label = { en = "with the real neighbour, nothing sent outside", cs
 stand_in = { label = { en = "with a stand-in", cs = "s náhradou" }, about = { en = "The test answered in place of the program weapon works with.", cs = "Za program, se kterým weapon pracuje, odpovídal test." } }
 model = { label = { en = "proven for a model", cs = "dokázáno pro model" }, about = { en = "Lean proved it of a model of the code, not of the code.", cs = "Lean to dokázal o modelu kódu, ne o kódu samotném." } }
 measured = { label = { en = "measured", cs = "změřeno" }, about = { en = "An experiment ran again and gave the published result.", cs = "Experiment proběhl znovu a dal zveřejněný výsledek." } }
+timed = { label = { en = "timed", cs = "čas změřen" }, about = { en = "The benchmark ran in the same run that built this page. Its time is of one hosted machine, not a promise.", cs = "Benchmark proběhl při stejném běhu, který sestavil tuto stránku. Čas platí pro jeden hostovaný stroj a nic neslibuje." } }
 published = { label = { en = "passed before publication", cs = "prošlo před zveřejněním" }, about = { en = "It ran in the same run that built this page. The page is published only if it passes.", cs = "Běželo při stejném běhu, který sestavil tuto stránku. Ta se zveřejní, jen když test projde." } }
 left_out = { label = { en = "not run", cs = "nespuštěno" }, about = { en = "It was left out, for the reason beside it.", cs = "Test se vynechal z uvedeného důvodu." } }
 unknown = { label = { en = "no results in this build", cs = "bez výsledků v tomto sestavení" }, about = { en = "This build was made without the logs of the tests.", cs = "Sestavení vzniklo bez logů z testů." } }
@@ -657,6 +658,7 @@ weapon-cases = { label = { en = "Cases", cs = "Případy" }, about = { en = "Wha
 neighbours = { label = { en = "Real neighbours", cs = "Skuteční sousedé" }, about = { en = "weapon against the real masscan, nmap, waveglass, Majordomus and algoglyph. Scans run offline, against this machine itself or in a closed network, so no packet of a scan leaves the machine.", cs = "weapon proti skutečným programům masscan, nmap, waveglass, Majordomus a algoglyph. Skeny běží offline, proti tomuto počítači samotnému nebo v uzavřené síti, takže žádný paket skenu neopustí počítač." } }
 proofs = { label = { en = "Theorems", cs = "Matematické důkazy" }, about = { en = "What Lean proves about models of the exec gate, the scan scope and the limits of reactions. Further models cover the addresses left after exclusions, the hosts a flow hands on, the difference of two scans, a follow after a lost connection, the origin of web pages, what a tool of a joined server may do, the chain of the audit log, the review of a case and the score that links radio and network observations.", cs = "Co Lean dokazuje o modelech brány exec, rozsahu skenu a limitů reakcí. Další modely popisují adresy, které zbudou po vyloučení, stroje, které předává flow, rozdíl dvou skenů, sledování po ztraceném spojení, původ webových stránek, co smí nástroj připojeného serveru, řetěz auditního logu, revizi případu a skóre, které spojuje pozorování z rádia a ze sítě." } }
 experiments = { label = { en = "Experiments", cs = "Experimenty" }, about = { en = "The measurements the papers report. Each runs again before the site is published and has to give the published result.", cs = "Měření, o kterých píšou odborné texty. Před zveřejněním webu proběhne každé znovu a musí dát zveřejněný výsledek." } }
+benchmarks = { label = { en = "Benchmarks", cs = "Benchmarky" }, about = { en = "How long the parts that run on every call take: a line of the audit log, the gate before a scan, the comparison of two scans. Each is timed in the run that builds this site.", cs = "Jak dlouho trvá to, co běží při každém volání: zápis do auditního logu, kontrola před skenem, porovnání dvou skenů. Každý se měří při běhu, který sestavuje tento web." } }
 weapon-site = { label = { en = "This website", cs = "Tento web" }, about = { en = "The program that builds these pages and refuses a site with a missing language, a dead link or a test without a result.", cs = "Program, který tyto stránky sestavuje a odmítne web s chybějícím jazykem, mrtvým odkazem nebo testem bez výsledku." } }
 browser = { label = { en = "In a browser", cs = "V prohlížeči" }, about = { en = "What a reader does on this site and in the console of weapon, in Czech and in English, in a real browser.", cs = "Co čtenář dělá na tomto webu a v konzoli weaponu, česky i anglicky, ve skutečném prohlížeči." } }
 scripts = { label = { en = "Release checks and the demo", cs = "Kontroly před vydáním a ukázka" }, about = { en = "The scripts that judge a change and publish this site, each put to what it has to refuse, and the demo on its synthetic lab.", cs = "Skripty, které posuzují změny a zveřejňují tento web, a každý musí odmítnout, co odmítnout má. K tomu ukázka v syntetické laboratoři." } }
@@ -711,11 +713,32 @@ status_label = { en = "Software behind it", cs = "Software v pozadí" }
 prev = { en = "Previous service", cs = "Předchozí služba" }
 next = { en = "Next service", cs = "Další služba" }
 terms_title = { en = "Whom we work for, and whom we do not", cs = "Pro koho pracujeme a pro koho ne" }
+steps_title = { en = "How a job goes", cs = "Jak zakázka probíhá" }
+questions_title = { en = "What each service asks, and where you can check it", cs = "Na co se která služba ptá a kde si ji ověříte" }
+questions_lead = { en = "Each service has a paper of its own: a question, a method, an example with calculated numbers, the works it rests on and the limits of the answer. Below are the questions, and how much of each paper you can read, run or call yourself.", cs = "Každá služba má svůj odborný text: otázku, metodu, příklad se spočítanými čísly, práce, o které se opírá, a meze odpovědi. Níže jsou ty otázky a u každé to, co si z textu můžete sami přečíst, spustit nebo zavolat." }
 # The one place the address is written: every page, link and JSON-LD record reads it from here.
 [services.contact]
 title = { en = "Write to us", cs = "Napište nám" }
 text = { en = "Name the service and how we can safely reply. Leave out names, case details and attachments: we agree on a safe way to send them first. Email can identify you, so if that puts you at risk, do not use it.", cs = "Uveďte službu a to, jak vám můžeme bezpečně odpovědět. Jména, podrobnosti případu ani přílohy neposílejte: nejdřív se domluvíme, jak je předat bezpečně. Email vás může prozradit, takže pokud by vás to ohrozilo, nepoužívejte ho." }
 email = { same = "korczis@gmail.com" }
+[[services.steps]]
+title = { en = "The question", cs = "Otázka" }
+text = { en = "You say what you have to decide. We put it as a question that evidence can answer, or tell you that it cannot.", cs = "Řeknete, o čem se rozhodujete. Převedeme to na otázku, na kterou se dá odpovědět doklady, nebo vám řekneme, že to nejde." }
+[[services.steps]]
+title = { en = "The mandate", cs = "Mandát" }
+text = { en = "The purpose, the scope, the lawful basis and the end are written down before anything is collected.", cs = "Účel, rozsah, právní základ a konec práce jsou napsané dřív, než se cokoli sbírá." }
+[[services.steps]]
+title = { en = "The collection", cs = "Sběr" }
+text = { en = "Only sources the mandate names. Each finding carries its source and the day it was read, and what the software did stands in its log.", cs = "Jen ze zdrojů, které mandát jmenuje. Každé zjištění má zdroj a den, kdy jsme ho četli, a co udělal software, stojí v jeho logu." }
+[[services.steps]]
+title = { en = "The judgement", cs = "Posouzení" }
+text = { en = "A person weighs the findings. Weak evidence stays weak, and what could not be established is called that.", cs = "Zjištění váží člověk. Slabý důkaz zůstává slabým a u toho, co se zjistit nepodařilo, to také stojí." }
+[[services.steps]]
+title = { en = "The report", cs = "Zpráva" }
+text = { en = "You receive the answer, the evidence behind it and the points where it could be wrong.", cs = "Dostanete odpověď, doklady k ní a místa, kde se může mýlit." }
+[[services.steps]]
+title = { en = "The end", cs = "Konec" }
+text = { en = "The work stops where the mandate ends. A new question needs a new one.", cs = "Práce končí tam, kde mandát. Nová otázka potřebuje nový." }
 [[services.terms]]
 title = { en = "The mandate comes first", cs = "Nejdřív mandát" }
 text = { en = "No work starts without a written purpose, a scope and a lawful basis. If we cannot name one, we decline.", cs = "Bez písemného účelu, rozsahu a právního základu práce nezačne. Když ho neumíme pojmenovat, zakázku odmítneme." }
@@ -773,8 +796,18 @@ evidence = { en = "Basis of evidence", cs = "Na čem text stojí" }
 introduction = { en = "Introduction", cs = "Úvod" }
 limits = { en = "Limitations and scope", cs = "Omezení a rozsah platnosti" }
 conclusion = { en = "Conclusion", cs = "Závěr" }
-cite = { en = "Cite this use case", cs = "Citovat tento případ užití" }
+cite = { en = "Cite this paper", cs = "Citovat tento text" }
+connections = { en = "Where to check it", cs = "Kde si to ověřit" }
+connections_about = { en = "Everything this paper leads to that you can read, run or call yourself.", cs = "Vše, na co text odkazuje a co si můžete sami přečíst, spustit nebo zavolat." }
 print = { en = "Print or save as PDF", cs = "Vytisknout nebo uložit jako PDF" }
+
+[paper.kinds]
+documents = { en = "Documents", cs = "Dokumentace" }
+tests = { en = "Tests of the program", cs = "Testy programu" }
+theorems = { en = "Theorems in Lean", cs = "Důkazy v Leanu" }
+benchmarks = { en = "Benchmarks", cs = "Benchmarky" }
+experiments = { en = "Experiments and calculations", cs = "Experimenty a výpočty" }
+operations = { en = "Operations of the API", cs = "Operace API" }
 
 [figure_edges]
 default = { en = "leads to the next step", cs = "vede k dalšímu kroku" }
@@ -1298,7 +1331,7 @@ review_by = { en = "Who reviews. weapon does not verify the name", cs = "Kdo pos
 item = { en = "The id of the statement or action, such as c1 or m1", cs = "Id výroku nebo opatření, třeba c1 nebo m1" }
 review_supports = { en = "Places that show it; `performed` and `verified` need one", cs = "Místa, která to ukazují; provedení a ověření potřebují aspoň jedno" }
 review_to = { en = "The new state. An action goes from reviewed over authorized and performed to verified", cs = "Nový stav. Opatření jde od revize přes autorizaci a provedení k ověření" }
-review_why = { en = "The reason", cs = "Důvod" }
+review_why = { en = "The reason", cs = "Proč tak rozhodl" }
 keep = { en = "Keep the report and its manifest in the case, so that it can be found later as it was", cs = "Uložit zprávu s manifestem do případu, aby se dala později najít, jak byla" }
 language = { en = "The language of the text around the statements", cs = "Jazyk textu kolem výroků" }
 forget_case_title = { en = "The title of the case, so that no wrong one is deleted", cs = "Název případu, aby se nesmazal jiný" }

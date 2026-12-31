@@ -1,22 +1,63 @@
+# A service is a paper too: the bar of project.use-case-is-a-paper holds, and its example is calculated
+# by docs/experiments/service-external-attack-surface.
+
 applications = ["authorized-external-pentest", "osint-due-diligence"]
 
 title = { en = "External attack surface review", cs = "Prověrka vnější útočné plochy" }
-about = { en = "What of yours answers from the internet, including the parts nobody in the company remembers setting up.", cs = "Co z vaší firmy odpovídá z internetu, včetně toho, na co si ve firmě už nikdo nevzpomene." }
+about = { en = "What of yours answers from the internet, including the parts nobody in the company remembers setting up, and how much the search may have missed.", cs = "Co z vaší firmy odpovídá z internetu, včetně toho, na co si ve firmě už nikdo nevzpomene, a kolik toho mohlo při hledání uniknout." }
+keywords = { en = "attack surface, asset inventory, authorized scanning, capture-recapture, port states, scope of authorization", cs = "útočná plocha, soupis aktiv, autorizovaný sken, metoda opakovaného odchytu, stavy portů, rozsah pověření" }
 
 [abstract]
 en = '''
-We find the domains, addresses and services that lead to you, first from public records, without scanning them, then with a scan inside a scope you sign. You get an inventory with an owner for each item, or a note that it has none.
+We find the domains, addresses and services that lead to you, first from public records, without scanning them, then with a scan inside a scope you sign. You get an inventory with an owner for each item, or a note that it has none. This paper explains how the two lists are joined and what the result can support. The overlap of two lists gives an estimate of what both missed, but only under an assumption about how the lists depend on each other. In a constructed organisation with 60 addresses, the usual estimate says 53.9, and two sources of one origin make a list look complete when it holds little more than half. The paper then treats a port that gave no answer as unknown, not as closed, and shows what this changes when two scans are compared. weapon asks the public sources it knows, keeps scans inside the engagement and compares them. People decide what belongs to you.
 '''
 cs = '''
-Najdeme domény, adresy a služby, které vedou k vám, nejdřív z veřejných záznamů, bez skenování, potom skenem v rozsahu, který podepíšete. Dostanete soupis, kde má každá položka vlastníka, nebo poznámku, že žádného nemá.
+Najdeme domény, adresy a služby, které vedou k vám, nejdřív z veřejných záznamů, bez skenování, potom skenem v rozsahu, který podepíšete. Dostanete soupis, kde má každá položka vlastníka, nebo poznámku, že žádného nemá. Tento text vysvětluje, jak se oba seznamy spojují a co se z výsledku dá vyvodit. Z překryvu dvou seznamů lze odhadnout, co oběma uniklo, ale jen s předpokladem o tom, jak na sobě seznamy závisejí. V sestavené organizaci s 60 adresami vychází obvyklý odhad 53,9 a dva zdroje stejného původu vzbudí dojem, že je seznam úplný, i když obsahuje jen o málo víc než polovinu. Port, který neodpověděl, pak bereme jako neznámý, ne jako zavřený, a ukazujeme, co se tím změní při porovnání dvou skenů. weapon se ptá veřejných zdrojů, které zná, drží skeny v mezích zakázky a porovnává je. O tom, co patří vám, rozhodují lidé.
+'''
+
+[question]
+en = '''
+Given public records, a scan limited by a signed scope and an organisation that does not know all its own systems, what can be said about what is reachable from the internet, how much was missed, and what changed since the last scan?
+'''
+cs = '''
+Máme veřejné záznamy, sken omezený podepsaným rozsahem a organizaci, která nezná všechny své systémy. Co lze říct o tom, co je dostupné z internetu, kolik toho uniklo a co se od minulého skenu změnilo?
+'''
+
+[[contributions]]
+en = "A separation of what each source says from what it leaves open, so that a name, an address and an owner are never taken for one fact ([tab:sources])."
+cs = "Rozlišení toho, co který zdroj říká a co nechává otevřené, aby se jméno, adresa a vlastník nebraly jako jeden údaj ([tab:sources])."
+[[contributions]]
+en = "An estimate of what was missed that shows its assumption about dependence as a number the reader can change ([eq:overlap])."
+cs = "Odhad toho, co uniklo, ve kterém je předpoklad o závislosti vidět jako číslo, které může čtenář změnit ([eq:overlap])."
+[[contributions]]
+en = "A constructed case in which the estimate is too low, gives no answer, or looks right for a wrong reason ([tab:coverage])."
+cs = "Sestavený případ, ve kterém je odhad příliš nízký, nevyjde vůbec, nebo vypadá dobře ze špatného důvodu ([tab:coverage])."
+[[contributions]]
+en = "A rule for comparing two scans that never reports silence as a repair ([tab:changes])."
+cs = "Pravidlo pro porovnání dvou skenů, které mlčení nikdy nevydává za nápravu ([tab:changes])."
+
+[evidence]
+en = '''
+The argument rests on published studies, standards and statutes, on the source code of weapon at the revision named above with its tests and proofs, and on one constructed example. No client, network or finding is described, and no number in the example was measured on a real network.
+'''
+cs = '''
+Text se opírá o publikované studie, normy a zákony, o zdrojový kód weaponu v revizi uvedené výše s jeho testy a důkazy a o jeden sestavený příklad. Nepopisujeme žádného klienta, síť ani nález a žádné číslo v příkladu nebylo naměřeno na skutečné síti.
 '''
 
 [context]
 en = '''
-The server that gets breached is seldom on the diagram. It was a test, a campaign, an acquisition. It still has your name on its certificate, and an attacker finds it in the same public log you never read.
+The server that gets breached is seldom on the diagram. It was a test, a campaign, an acquisition. It still has your name on its certificate, and an attacker finds it in the same public log you never read. A study that placed bait names in certificate logs saw them used to pick scanning targets within minutes of issuance [@ct-rise].
+
+A defender can look in two ways. Public records can be read without touching the systems they describe, but they also name things that no longer exist. A scan asks the systems themselves. It sees what answers, at one time, from one place, and only where it is allowed to look.
+
+The usual report joins the two lists and stops, and the reader takes the length of the table for coverage. We also ask how much is probably still missing and how much of that answer is assumption. A repeated scan raises one more question: a line that disappeared may be a service that somebody switched off, or a packet that somebody dropped.
 '''
 cs = '''
-Server, přes který dojde k průniku, málokdy bývá na schématu. Byl to test, kampaň, koupená firma. V certifikátu má pořád vaše jméno a útočník ho najde ve stejném veřejném logu, který jste nikdy nečetli.
+Server, přes který dojde k průniku, málokdy bývá na schématu. Byl to test, kampaň, koupená firma. V certifikátu má pořád vaše jméno a útočník ho najde ve stejném veřejném logu, který jste nikdy nečetli. Studie, která do logů certifikátů umístila návnady, zaznamenala, že podle nich někdo vybíral cíle skenování už pár minut po vydání certifikátu [@ct-rise].
+
+Obránce se může dívat dvěma způsoby. Veřejné záznamy lze číst, aniž se dotknete systémů, které popisují, jenže uvádějí i věci, které už neexistují. Sken se ptá přímo systémů. Vidí, co odpovídá, v jednu chvíli, z jednoho místa a jen tam, kam se podívat smí.
+
+Běžná zpráva oba seznamy spojí a tím skončí. Čtenář pak délku tabulky považuje za pokrytí. My se ptáme i na to, kolik toho nejspíš ještě chybí a jaká část té odpovědi je předpoklad. Opakovaný sken přidává další otázku: řádek, který zmizel, může být služba, kterou někdo vypnul, nebo paket, který někdo zahodil.
 '''
 
 [supplies]
@@ -24,54 +65,376 @@ en = '''
 - the domains and address ranges you know about
 - written authority over them, including from the host or cloud provider where the contract requires it
 - the hours, the ports, the rate and the addresses to leave alone
+- a person who can say of a found system whether it is yours, and a contact for the case that the scan disturbs something
 '''
 cs = '''
 - domény a rozsahy adres, o kterých víte
 - písemné oprávnění k nim, i od poskytovatele hostingu nebo cloudu, pokud ho smlouva vyžaduje
 - hodiny, porty, rychlost a adresy, kterých se nemáme dotýkat
+- člověka, který o nalezeném systému řekne, zda je váš, a kontakt pro případ, že sken něco naruší
 '''
 
 [deliverable]
 en = '''
-An inventory of what answers, how it was found and how sure we are that it is yours. Then a list of what to close, ordered by how widely each service is exposed and what its misuse could lead to.
+An inventory of what answers, how it was found and how sure we are that it is yours. Then a list of what to close, ordered by how widely each service is exposed and what its misuse could lead to. Beside the inventory stands the estimate of what both lists missed, with the assumption it was made under, and a list of ports that gave no answer. You also receive the [audit log](topic:audit-log) of the scans.
 '''
 cs = '''
-Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to vaše. K tomu seznam, co zavřít, seřazený podle toho, odkud je služba dostupná a k čemu by mohlo vést její zneužití.
+Soupis toho, co odpovídá, jak jsme to našli a nakolik je jisté, že je to vaše. K tomu seznam, co zavřít, seřazený podle toho, odkud je služba dostupná a k čemu by mohlo vést její zneužití. Vedle soupisu stojí odhad toho, co oběma seznamům uniklo, i s předpokladem, za kterého vznikl, a seznam portů, které neodpověděly. Dostanete také [auditní log](topic:audit-log) skenů.
 '''
 
 [basis]
 en = '''
-Your written authorization, for named addresses, ports, a rate and a time. Before a [scan](topic:scoped-recon) starts, weapon [refuses one outside the addresses and ports, above the rate agreed for one run, or one that could outlast the end date](test:weapon-core/engagement::tests::every_limit_is_asked). It does not know a start date or hours of the day: we keep those ourselves. A newly found address is scanned only after you add it to the signed scope. Reading public records needs no authorization from you, though data protection law still applies.
+Your written authorization, for named addresses, ports, a rate and a time. Before a [scoped scan](topic:scoped-recon) starts, weapon [refuses one outside the addresses and ports, above the rate agreed for one run, or one that could outlast the end date](test:weapon-core/engagement::tests::every_limit_is_asked). It does not know a start date or hours of the day: we keep those ourselves. A newly found address is scanned only after you add it to the signed scope.
+
+The EU directive on attacks against information systems has member states punish intentional access without right that infringes a security measure, at least in cases that are not minor (Article 3). "Without right" means not authorised by the owner or another right holder, or not permitted under national law (Article 2(d)) [@attacks-directive]. In Czech law § 230(1) of the Criminal Code covers whoever overcomes a security measure and thereby gains unauthorised access to a computer system or a part of it [@cz-criminal-code]. We do not rely on a view that a probe of a port falls outside such provisions. We therefore ask for the authorization beforehand. Whether it is sufficient depends on who holds rights in the system and on national law, and since a rented system has more than one right holder, the provider's terms matter too.
+
+Reading public records needs no authorization from you, though data protection law still applies. Registers name people, and Article 14 of the GDPR sets out, with exceptions, what a controller must tell a person whose data came from elsewhere [@gdpr].
 '''
 cs = '''
-Vaše písemné pověření pro vyjmenované adresy, porty, rychlost a čas. Než [sken](topic:scoped-recon) začne, weapon [odmítne takový, který míří mimo tyto adresy a porty, překračuje rychlost dohodnutou pro jeden běh nebo by mohl přesáhnout konec pověření](test:weapon-core/engagement::tests::every_limit_is_asked). Datum začátku ani denní hodiny nezná: ty hlídáme sami. Nově nalezenou adresu skenujeme, až když ji doplníte do podepsaného rozsahu. Ke čtení veřejných záznamů vaše pověření není potřeba, ochrana osobních údajů ale platí i tam.
+Vaše písemné pověření pro vyjmenované adresy, porty, rychlost a čas. Než [sken](topic:scoped-recon) začne, weapon [odmítne takový, který míří mimo tyto adresy a porty, překračuje rychlost dohodnutou pro jeden běh nebo by mohl přesáhnout konec pověření](test:weapon-core/engagement::tests::every_limit_is_asked). Datum začátku ani hodiny, ve kterých se smí skenovat, nezná: ty hlídáme sami. Nově nalezenou adresu skenujeme, až když ji doplníte do podepsaného rozsahu.
+
+Směrnice EU o útocích na informační systémy ukládá členským státům trestat úmyslný neoprávněný přístup, při kterém je porušeno bezpečnostní opatření, alespoň v případech, které nejsou méně závažné (článek 3). Neoprávněné je to, co nepovolil vlastník ani jiný držitel práv k systému nebo co nedovoluje vnitrostátní právo (čl. 2 písm. d)) [@attacks-directive]. V českém právu dopadá § 230 odst. 1 trestního zákoníku na toho, kdo překoná bezpečnostní opatření, a tím neoprávněně získá přístup k počítačovému systému nebo k jeho části [@cz-criminal-code]. Nespoléháme na výklad, že dotaz na port pod taková ustanovení nespadá. Proto chceme pověření předem. Zda stačí, záleží na tom, kdo má k systému práva, a na vnitrostátním právu. A protože pronajatý systém má víc držitelů práv, záleží i na podmínkách poskytovatele.
+
+Ke čtení veřejných záznamů vaše pověření není potřeba, ochrana osobních údajů ale platí i tam. V registrech jsou jména lidí a článek 14 GDPR stanoví, i s výjimkami, co musí správce sdělit člověku, jehož údaje získal odjinud [@gdpr].
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Scanning at scale.** ZMap sends one probe to each address by default, and its authors estimated that a single packet finds about 98 % of the listening hosts [@zmap]. Censys turned such scans into a record that anybody can query [@censys]. An exposed service may therefore already stand in somebody's database.
+
+**What a scan misses.** Wan et al. scanned from seven networks and found that a single origin misses on average 1.6 to 8.4 % of HTTP hosts and 8.3 to 18.2 % of SSH hosts, because of blocking, packet loss and outages [@scan-origin]. Bano et al. showed that the meaning of a reply, and of its absence, depends on the probe, the protocol, filters near the target and the time [@liveness].
+
+**What a record leaves behind.** Liu, Hao and Wang studied DNS records that still point to a resource nobody holds any more, and found 467 exploitable ones in popular and university domains [@dangling]. An old record is a finding of its own, even when no server answers.
+
+**Estimating the unseen.** Capture-recapture estimates a population from the overlap of incomplete lists. Zander, Andrew and Armitage used it to estimate how many IPv4 addresses are in use, including those that no source had seen [@ghosts]. Fienberg gave the case of several lists its form as a table with one missing cell [@recapture-tables], and Chao et al. treat the dependence between lists that biases a simple estimate [@list-dependence]. Gerritse, van der Heijden and Bakker vary that dependence deliberately and ask researchers to report how much the estimate moves [@overlap-sensitivity]. We follow them. An [inventory of one host](use-case:inventory-host-reachability) meets the same difficulty inside a machine.
+
+**Rules for testing.** NIST describes external testing and rules of engagement, and notes that what discovery returns is seldom completely accurate [@nist-testing].
+'''
+cs = '''
+**Skenování ve velkém.** ZMap posílá ve výchozím nastavení na každou adresu jediný dotaz a jeho autoři odhadli, že jeden paket najde asi 98 % naslouchajících strojů [@zmap]. Censys z takových skenů udělal záznam, ve kterém může hledat kdokoli [@censys]. Vystavená služba tedy už může být v něčí databázi.
+
+**Co skenu unikne.** Wan a kol. skenovali ze sedmi sítí a zjistili, že z jednoho místa unikne v průměru 1,6 až 8,4 % strojů s HTTP a 8,3 až 18,2 % strojů s SSH, a to kvůli blokování, ztrátám paketů a výpadkům [@scan-origin]. Bano a kol. ukázali, že význam odpovědi i mlčení závisí na druhu dotazu, protokolu, filtrech poblíž cíle a na čase [@liveness].
+
+**Co po sobě záznam nechá.** Liu, Hao a Wang zkoumali záznamy DNS, které pořád ukazují na prostředek, který už nikomu nepatří, a v oblíbených a univerzitních doménách jich našli 467 zneužitelných [@dangling]. Starý záznam je sám o sobě nález, i když žádný server neodpovídá.
+
+**Odhad toho, co není vidět.** Metoda opakovaného odchytu odhaduje velikost populace z překryvu neúplných seznamů. Zander, Andrew a Armitage s ní odhadli, kolik adres IPv4 se používá, včetně těch, které neviděl žádný zdroj [@ghosts]. Fienberg popsal případ několika seznamů jako tabulku s jedním chybějícím polem [@recapture-tables] a Chao a kol. rozebírají závislost mezi seznamy, která jednoduchý odhad zkresluje [@list-dependence]. Gerritse, van der Heijden a Bakker tuto závislost záměrně mění a chtějí, aby se uvádělo, jak moc se tím odhad pohne [@overlap-sensitivity]. Tím se řídíme. Na stejnou potíž naráží uvnitř jednoho stroje [soupis toho, co se na něm dá spustit](use-case:inventory-host-reachability).
+
+**Pravidla testování.** NIST popisuje vnější testování i pravidla zakázky a upozorňuje, že výsledky zjišťování bývají málokdy zcela přesné [@nist-testing].
+'''
+
+[[sections]]
+id = "sources"
+role = "model"
+title = { en = "A name, an address and an owner are three facts", cs = "Jméno, adresa a vlastník jsou tři různé údaje" }
+[sections.text]
+en = '''
+A certificate gives a name. DNS gives the address the name leads to today. A registry says to whom the address block was assigned, and at a cloud provider that is the provider. Only somebody inside the organisation can say: this is ours, and this person looks after it. [tab:sources] lists what each source says and where it stops.
+
+The inventory therefore keeps three columns apart: how the item was found, on what evidence it is attributed to you, and who confirmed it. An item without the last one stays in the list with the note "no owner". That is often the most useful line of the report.
+
+What is counted has to be fixed first. We count IPv4 addresses inside the signed ranges on which at least one of your services runs. One address can carry many names, so an overlap of names with addresses would mean nothing.
+'''
+cs = '''
+Certifikát uvádí jméno. DNS říká, na kterou adresu jméno dnes vede. Registr uvádí, komu byl blok adres přidělen, a u cloudu je to poskytovatel. Říct „tohle je naše a stará se o to tenhle člověk“ dokáže jen někdo uvnitř organizace. [tab:sources] ukazuje, co který zdroj říká a kde končí.
+
+Soupis proto drží odděleně tři sloupce: jak se položka našla, podle čeho ji přičítáme vám a kdo to potvrdil. Položka, které chybí to poslední, v seznamu zůstává s poznámkou „bez vlastníka“. Často je to nejužitečnější řádek zprávy.
+
+Nejdřív musí být jasné, co se počítá. Počítáme adresy IPv4 v podepsaných rozsazích, na kterých běží aspoň jedna vaše služba. Jedna adresa může nést mnoho jmen, takže překryv jmen s adresami by nic neznamenal.
+'''
+[sections.table]
+caption = { en = "The sources of the inventory, what each says and what it leaves open", cs = "Zdroje soupisu, co který říká a co nechává otevřené" }
+[sections.table.body]
+en = '''
+| Source | Says | Leaves open |
+|---|---|---|
+| Certificate logs | which names were put on certificates | whether a server still stands behind the name |
+| DNS records | which address a name leads to now | whose machine it is |
+| Registry of domains and addresses | who registered them | which customer uses an address of a provider |
+| Web archives | which pages once answered | whether anything answers today |
+| Your own records and invoices | what somebody pays for or remembers | what everybody forgot |
+| Scan inside the scope | which ports replied, from one place, at one time | why the others were silent, and who owns what |
+'''
+cs = '''
+| Zdroj | Co říká | Co nechává otevřené |
+|---|---|---|
+| Logy certifikátů | na která jména byly vydány certifikáty | zda za jménem ještě stojí server |
+| Záznamy DNS | na kterou adresu jméno vede teď | čí je to stroj |
+| Registr domén a adres | kdo je zaregistroval | který zákazník používá adresu poskytovatele |
+| Webové archivy | které stránky kdysi odpovídaly | zda dnes něco odpovídá |
+| Vaše vlastní evidence a faktury | za co někdo platí nebo co si pamatuje | na co všichni zapomněli |
+| Sken v rozsahu zakázky | které porty odpověděly, z jednoho místa a v jednu chvíli | proč ostatní mlčely a co komu patří |
+'''
+
+[[sections]]
+id = "overlap"
+role = "model"
+title = { en = "What the overlap can say about the rest", cs = "Co překryv říká o zbytku" }
+formula = "N(θ) = a + b − m + θ · (a − m)(b − m) / m"
+[sections.text]
+en = '''
+Let the records lead to *a* addresses, let the scan see *b*, and let *m* be in both. Together the lists hold *a* + *b* − *m*. [eq:overlap] adds what neither saw.
+
+The number θ is the odds ratio between the lists: how many times higher the odds of being seen by the scan are for an address that the records know than for one they do not. With θ equal to one the lists are independent, and the formula is the classic estimate from two samples. With θ above one the same addresses are easy for both, the overlap is too large, and the classic estimate is too low.
+
+Two lists cannot reveal θ: every positive value fits the three counts equally well. It is an assumption, and the report shows it as one. For records and a scan we expect θ above one, because a web server tends to have both a certificate and an open port. If that holds, the classic estimate is a floor, apart from the chance error of short lists. When it lies clearly above the length of the joined list, the search is not finished. An estimate close to that length does not show that it is.
+
+Four more conditions stand behind the formula. The set must not change between the two lists. Matching must be right. Every counted address must have had a chance to be in both lists. And if *m* is zero, there is no answer at all.
+'''
+cs = '''
+Záznamy vedou na *a* adres, sken jich vidí *b* a v obou seznamech je jich *m*. Dohromady mají seznamy *a* + *b* − *m* adres. [eq:overlap] k nim přidává to, co neviděl ani jeden.
+
+Číslo θ je poměr šancí mezi seznamy: kolikrát vyšší šanci, že ji uvidí sken, má adresa, kterou záznamy znají, proti adrese, kterou neznají. Je-li θ rovno jedné, seznamy jsou nezávislé a vzorec dává klasický odhad ze dvou výběrů. Je-li θ větší než jedna, jsou pro oba seznamy snadné tytéž adresy, překryv je příliš velký a klasický odhad příliš nízký.
+
+Ze dvou seznamů se θ zjistit nedá: třem počtům vyhovuje každá kladná hodnota stejně dobře. Je to předpoklad a zpráva ho tak uvádí. U záznamů a skenu čekáme θ větší než jedna, protože webový server mívá certifikát i otevřený port. Platí-li to, je klasický odhad dolní mez, nepočítáme-li náhodnou chybu krátkých seznamů. Leží-li zřetelně nad délkou spojeného seznamu, hledání neskončilo. Odhad blízký této délce neukazuje, že skončilo.
+
+Za vzorcem stojí ještě čtyři podmínky. Množina se mezi oběma seznamy nesmí změnit. Párování musí být správné. Každá počítaná adresa musela mít šanci dostat se do obou seznamů. A je-li *m* nula, odpověď není žádná.
+'''
+
+[[sections]]
+id = "order"
+role = "method"
+title = { en = "Records first, packets second", cs = "Nejdřív záznamy, potom pakety" }
+[sections.text]
+en = '''
+The work follows [fig:order]. Certificate logs, DNS and registries show many names before any scan. We read them first, because what they show decides which ranges you sign.
+
+For this step weapon offers [`lookup`](op:lookup), which asks one passive program about one name: `whois`, `dig`, `subfinder`, `gau` or `dnstwist`. [The answer comes back as a list of lines and the log names the surface the question came through](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked), and [a program that sends packets to the target, such as nmap, is refused there](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started). Passive does not mean invisible: a registry, an archive or a name server learns the name, and a DNS or whois query [can still reach a server you run](src:docs/arsenal.md). weapon neither reads certificate logs itself nor joins the answers into an inventory. A person does that, with other tools where needed.
+
+Only then does the scan start, with masscan or nmap driven by weapon. [`engagement`](op:engagement) tells what is granted and until when. [`scan`](op:scan) can first only plan, and [each scan weapon starts is written](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) to the [audit log](topic:audit-log) you receive with the report. [`records`](op:records) reads what a job found.
+
+We then match the lists by address. An address that only the records know may be switched off, filtered or outside the ranges. One that only the scan knows has no public name we found, so its owner has to be asked for. Each new address outside the scope goes back to you for a signature, and the scan of it waits.
+'''
+cs = '''
+Práce postupuje podle [fig:order]. Logy certifikátů, DNS a registry ukážou řadu jmen ještě před skenem. Čteme je nejdřív, protože podle nich se rozhoduje, které rozsahy podepíšete.
+
+Pro tento krok má weapon operaci [`lookup`](op:lookup), která se zeptá jednoho pasivního programu na jedno jméno: `whois`, `dig`, `subfinder`, `gau` nebo `dnstwist`. [Odpověď se vrátí jako seznam řádků a v logu stojí, kterým rozhraním dotaz přišel](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). [Program, který posílá pakety na cíl, třeba nmap, tu weapon odmítne](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started). Pasivní neznamená neviditelný: registr, archiv nebo jmenný server se jméno dozví a dotaz do DNS nebo whois [může dojít až na server, který provozujete](src:docs/arsenal.md). Logy certifikátů weapon sám nečte a odpovědi do soupisu nespojuje. To dělá člověk, podle potřeby i s jinými nástroji.
+
+Teprve potom začne sken, který provádí masscan nebo nmap řízený weaponem. [`engagement`](op:engagement) řekne, co je povoleno a do kdy. [`scan`](op:scan) umí nejdřív jen plánovat a [každý sken, který weapon spustí, se zapíše](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) do [auditního logu](topic:audit-log), který dostanete se zprávou. [`records`](op:records) přečte, co úloha našla.
+
+Potom seznamy spárujeme podle adres. Adresa, kterou znají jen záznamy, může být vypnutá, filtrovaná nebo mimo rozsahy. K té, kterou zná jen sken, jsme nenašli veřejné jméno a na vlastníka se musíme ptát. Každá nová adresa mimo rozsah se vrací k vám k podpisu a její sken do té doby čeká.
+'''
+[sections.figure]
+caption = { en = "From public records to a compared inventory; a new address goes back for a signature before anything is sent to it", cs = "Od veřejných záznamů k porovnanému soupisu; nová adresa se vrací k podpisu dřív, než se na ni cokoli pošle" }
+nodes = [
+  { id = "records", kind = "surface", label = { en = "Public records", cs = "Veřejné záznamy" } },
+  { id = "own", kind = "surface", label = { en = "Your own records", cs = "Vaše evidence" } },
+  { id = "scope", kind = "defense", label = { en = "Signed scope", cs = "Podepsaný rozsah" } },
+  { id = "plan", kind = "defense", label = { en = "Plan compared", cs = "Porovnaný plán" } },
+  { id = "scan", kind = "core", label = { en = "Scan", cs = "Sken" } },
+  { id = "match", kind = "core", label = { en = "Matched by address", cs = "Párování podle adres" } },
+  { id = "estimate", kind = "core", label = { en = "Estimate of the rest", cs = "Odhad zbytku" } },
+  { id = "owner", kind = "surface", label = { en = "Owner confirmed", cs = "Potvrzený vlastník" } },
+  { id = "again", kind = "core", label = { en = "Later scan compared", cs = "Porovnání s dalším skenem" } },
+]
+edges = [
+  ["records", "scope", "defense"],
+  ["own", "scope", "defense"],
+  ["scope", "plan", "defense"],
+  ["plan", "scan", "defense"],
+  ["records", "match", "default"],
+  ["scan", "match", "default"],
+  ["match", "scope", "surface"],
+  ["match", "estimate", "default"],
+  ["match", "owner", "surface"],
+  ["owner", "again", "default"],
+]
+
+[[sections]]
+id = "bounds"
+role = "method"
+title = { en = "What keeps the scan inside", cs = "Co drží sken v mezích" }
+[sections.text]
+en = '''
+Between the signed letter and the first packet stand two comparisons. The request is judged against the engagement. Then the plan is judged, and [the planned addresses, ports and rate are compared with the permission](test:weapon-core/engagement::tests::a_plan_is_judged_by_what_the_scanner_says). masscan says itself what it understood, so a target that it reads differently from us is found here, before it is scanned. nmap is not asked: weapon [works out its plan itself](src:docs/arsenal.md) and judges the command line that nmap gets.
+
+For the addresses this chain is proven on a model: [if the request is permitted and the plan lies inside the request, every planned address lies inside the engagement](test:proofs/plan_stays_in_engagement). Ports and rate are held by tests, not by this theorem. Nor does it say that a scanner does what it planned: weapon does not see the packets. With nmap [more of them go out than the rate says](src:docs/arsenal.md), because the system repeats a connection request that gets no answer.
+
+nmap gets networks and no list of exceptions, so the excluded addresses are cut out of the target first. In the model [an excluded address is never handed over](test:proofs/excluded_never_handed), and a test checks [the code for every target and every pair of exclusions in a small address space](test:weapon-arsenal/target::tests::a_program_gets_every_permitted_address_and_no_excluded_one).
+
+A slow check tempts people to skip it, so its cost is watched. One benchmark times [the judgement of a request and the comparison of the scanner's plan with it](test:benchmarks/engagement_permit_and_cover). Another times [cutting a hundred single addresses out of a large network and writing the rest as networks](test:benchmarks/cut_100_addresses_out_of_a_slash_15), because a long list of exceptions must not become a reason to leave one out.
+'''
+cs = '''
+Mezi podepsaným pověřením a prvním paketem stojí dvě porovnání. Žádost se posoudí podle zakázky. Potom se posoudí plán a [plánované adresy, porty a rychlost se porovnají s povolením](test:weapon-core/engagement::tests::a_plan_is_judged_by_what_the_scanner_says). masscan sám řekne, jak žádosti rozuměl, takže cíl, který čte jinak než my, se odhalí tady, dřív než ho začne skenovat. nmapu se weapon neptá: [plán si vypočte sám](src:docs/arsenal.md) a posoudí příkaz, který nmap dostane.
+
+Pro adresy je tento řetěz dokázaný na modelu: [je-li žádost povolená a plán leží uvnitř žádosti, leží každá plánovaná adresa uvnitř zakázky](test:proofs/plan_stays_in_engagement). Porty a rychlost hlídají testy, ne tato věta. Neříká ani to, že skener udělá, co naplánoval: weapon pakety nevidí. U nmapu jich [odejde víc, než udává rychlost](src:docs/arsenal.md), protože systém opakuje žádost o spojení, která zůstala bez odpovědi.
+
+nmap dostává sítě, ne seznam výjimek, a vyloučené adresy se proto z cíle nejdřív vyříznou. V modelu se [vyloučená adresa programu nikdy nepředá](test:proofs/excluded_never_handed) a test prověřuje [kód pro každý cíl a každou dvojici výjimek v malém adresním prostoru](test:weapon-arsenal/target::tests::a_program_gets_every_permitted_address_and_no_excluded_one).
+
+Pomalá kontrola svádí k tomu, aby se vynechala, a proto sledujeme, kolik zabere času. Jeden benchmark měří [posouzení žádosti a porovnání plánu skeneru s ní](test:benchmarks/engagement_permit_and_cover). Druhý měří [vyříznutí sta jednotlivých adres z velké sítě a zápis zbytku v podobě sítí](test:benchmarks/cut_100_addresses_out_of_a_slash_15), protože délka seznamu výjimek se nesmí stát důvodem, proč některou vynechat.
+'''
+
+[[sections]]
+id = "coverage"
+role = "evaluation"
+title = { en = "Constructed example: 60 addresses, two lists", cs = "Sestavený příklad: 60 adres, dva seznamy" }
+[sections.text]
+en = '''
+The organisation in [tab:coverage] is constructed, so its truth is known. It has 60 addresses with a service: 40 web servers and 20 other machines. The records find most web servers and few of the others. The scan finds most web servers and half of the others. [A script calculates every number of this section again](test:experiments/service-external-attack-surface).
+
+Joined, the lists hold 51 addresses. The classic estimate is 53.9, so the report would say that about three are missing. Nine are missing, and eight of them are not web servers.
+
+**Changing the assumption.** The same three counts allow very different totals. An odds ratio of 0.5 gives 52.5, one of 2 gives 56.9. The true ratio is 3.07, and with it the formula returns 60. A reviewer never sees that value. The spread of the rows is the honest result.
+
+**Splitting the lists.** Inside each of the two groups the lists were made independent, and there the estimate is exact. The dependence came from mixing easy and difficult systems. Counting by kind of service is therefore the first remedy, as long as each group keeps enough matches.
+
+**Two sources that are one.** Suppose the second list is no scan but an archive that was itself filled from the same records. The estimate is 35.2, and the joined list of 35 looks complete. It holds 58 % of the truth. Agreement between sources counts only when they could have disagreed.
+
+**Right for a wrong reason.** Leave six addresses outside the signed ranges among the records. The scan never had a chance to see them. The estimate rises to 63.4, which is nearer to 60 than the clean 53.9, although it now describes another set, one of 66 addresses. Two errors have hidden each other.
+
+**No answer.** Two short lists with nothing in common give no estimate. That is a result too: the lists may describe different things, or write one address in two ways.
+'''
+cs = '''
+Organizace v [tab:coverage] je sestavená, a proto u ní známe skutečný stav. Má 60 adres, na kterých běží nějaká služba: 40 webových serverů a 20 jiných strojů. Záznamy najdou většinu webových serverů a málo z ostatních. Sken najde většinu webových serverů a polovinu ostatních. [Každé číslo této části znovu počítá skript](test:experiments/service-external-attack-surface).
+
+Spojené seznamy mají 51 adres. Klasický odhad je 53,9, takže by ve zprávě stálo, že chybějí asi tři. Chybí jich devět a osm z nich nejsou webové servery.
+
+**Jiný předpoklad.** Stejným třem počtům vyhovují velmi různé celkové počty. Poměr šancí 0,5 dává 52,5, poměr 2 dává 56,9. Skutečný poměr je 3,07 a s ním vzorec vrátí 60. Tuto hodnotu posuzovatel nikdy neuvidí. Poctivým výsledkem je rozpětí mezi řádky.
+
+**Rozdělení seznamů.** Uvnitř každé z obou skupin jsou seznamy sestavené jako nezávislé a tam je odhad přesný. Závislost vznikla smícháním snadných a obtížných systémů. Prvním opatřením je tedy počítat podle druhu služby, dokud v každé skupině zbývá dost shod.
+
+**Dva zdroje, které jsou jeden.** Řekněme, že druhým seznamem není sken, ale archiv, který se sám plnil ze stejných záznamů. Odhad je 35,2 a spojený seznam s 35 adresami vypadá úplný. Ve skutečnosti obsahuje 58 % adres. Shoda zdrojů má váhu, jen když se mohly neshodnout.
+
+**Dobře ze špatného důvodu.** Nechme mezi záznamy šest adres mimo podepsané rozsahy. Sken neměl šanci je vidět. Odhad vzroste na 63,4, což je blíž k 60 než čistých 53,9, přestože teď popisuje jinou množinu, o 66 adresách. Dvě chyby se navzájem zakryly.
+
+**Žádná odpověď.** Dva krátké seznamy, které nemají nic společného, žádný odhad nedají. I to je výsledek: seznamy možná popisují různé věci, nebo zapisují tutéž adresu dvěma způsoby.
+'''
+[sections.table]
+caption = { en = "Estimates for a constructed organisation; the truth is known only because the example was made up", cs = "Odhady pro sestavenou organizaci; skutečný stav známe jen proto, že je příklad vymyšlený" }
+[sections.table.body]
+en = '''
+| Lists and assumption | First | Second | In both | Estimate | Truth |
+|---|---:|---:|---:|---:|---:|
+| Records and scan, independent | 34 | 46 | 29 | 53.9 | 60 |
+| The same, odds ratio 0.5 | 34 | 46 | 29 | 52.5 | 60 |
+| The same, odds ratio 2 | 34 | 46 | 29 | 56.9 | 60 |
+| The same, true odds ratio 3.07 | 34 | 46 | 29 | 60.0 | 60 |
+| Web servers alone, independent | 30 | 36 | 27 | 40.0 | 40 |
+| Other machines alone, independent | 4 | 10 | 2 | 20.0 | 20 |
+| Records and an archive made from them | 34 | 30 | 29 | 35.2 | 60 |
+| Records with six addresses outside the ranges, and scan | 40 | 46 | 29 | 63.4 | 66 |
+| Two short lists of other machines | 4 | 5 | 0 | none | 20 |
+'''
+cs = '''
+| Seznamy a předpoklad | První | Druhý | V obou | Odhad | Skutečnost |
+|---|---:|---:|---:|---:|---:|
+| Záznamy a sken, nezávislé | 34 | 46 | 29 | 53,9 | 60 |
+| Tytéž, poměr šancí 0,5 | 34 | 46 | 29 | 52,5 | 60 |
+| Tytéž, poměr šancí 2 | 34 | 46 | 29 | 56,9 | 60 |
+| Tytéž, skutečný poměr šancí 3,07 | 34 | 46 | 29 | 60,0 | 60 |
+| Jen webové servery, nezávislé | 30 | 36 | 27 | 40,0 | 40 |
+| Jen ostatní stroje, nezávislé | 4 | 10 | 2 | 20,0 | 20 |
+| Záznamy a archiv, který z nich vznikl | 34 | 30 | 29 | 35,2 | 60 |
+| Záznamy s šesti adresami mimo rozsahy a sken | 40 | 46 | 29 | 63,4 | 66 |
+| Dva krátké seznamy ostatních strojů | 4 | 5 | 0 | žádný | 20 |
+'''
+
+[[sections]]
+id = "changes"
+role = "evaluation"
+title = { en = "Two scans: silence is not a repair", cs = "Dva skeny: mlčení není náprava" }
+[sections.text]
+en = '''
+A machine on whose port nobody listens answers a TCP connection request with a reset [@rfc9293]. nmap calls such a port closed. It calls a port filtered when filtering keeps its probes away, so that it cannot tell whether the port is open [@nmap-states]. The first is an observation, the second the lack of one. Even a reset does not prove that the service is gone, since a firewall may send it for the machine.
+
+[`compare`](op:compare) keeps the two apart by the rule in [tab:changes]. [A port that was open and then gave no answer is reported neither as closed nor as opened](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). On a model it is proven that [no difference is lost or invented by setting the silent ports apart](test:proofs/Findings.told_all) and that [none is told as a change and as unanswered at once](test:proofs/Findings.told_once). That a port really changed is not proven.
+
+In the constructed pair of scans, 28 ports were open the first time and 25 the second. A plain difference reports seven closed and four opened. With silence set apart, two closed, one opened and eight are unanswered. A report built on the plain difference would have confirmed seven repairs, five of which nobody saw. The five that fell silent would have to be asked again, from another place or at another hour, if the mandate covers a repeated scan. For the three that are open now, no later scan can say what they were before.
+
+This needs a scanner that says which ports were silent. nmap does. With masscan, which does not, all eleven differences look like changes, and weapon [adds the caveat that a lost packet looks like a closed port](test:weapon-core/findings::tests::what_opened_and_closed_is_told_with_its_caveats). A repair can therefore be confirmed only with a scanner that reports silence, such as nmap; whether repairs are checked, and when, is settled in the mandate. [The rules for comparing scans](src:docs/federation.md) list the other caveats.
+
+The lists behind a difference have to be whole as well. [When a page of records is missing, weapon answers with an error and not with a shorter list](test:weapon-core/findings::tests::a_list_that_was_cut_is_never_taken_for_a_whole_one). A benchmark times [the difference of two scans with ten thousand open ports each](test:benchmarks/findings_changes_10000), because a cheap comparison can follow every scan and not only the last one.
+'''
+cs = '''
+Stroj, na jehož portu nic nenaslouchá, odpoví na žádost o spojení TCP resetem [@rfc9293]. nmap takový port označí za zavřený. Za filtrovaný ho označí, když filtrování nepustí jeho dotazy k portu, takže nejde určit, zda je otevřený [@nmap-states]. První je pozorování, druhé jen to, že žádné nemáme. Ani reset nedokazuje, že služba zmizela, protože ho za stroj může poslat firewall.
+
+[`compare`](op:compare) obojí odlišuje podle pravidla v [tab:changes]. [Port, který byl otevřený a pak neodpověděl, neohlásí jako zavřený ani jako otevřený](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). Na modelu je dokázáno, že se [oddělením mlčících portů žádný rozdíl neztratí ani nepřidá](test:proofs/Findings.told_all) a že [žádný není uveden zároveň jako změna a jako port bez odpovědi](test:proofs/Findings.told_once). Že se port opravdu změnil, dokázané není.
+
+V sestavené dvojici skenů bylo napoprvé otevřených 28 portů a podruhé 25. Prostý rozdíl hlásí sedm zavřených a čtyři otevřené. Když se mlčení oddělí, zavřely se dva, otevřel se jeden a osm zůstává bez odpovědi. Zpráva postavená na prostém rozdílu by potvrdila sedm náprav, z nichž pět nikdo neviděl. Na pět portů, které zmlkly, by bylo třeba zeptat se znovu, z jiného místa nebo v jinou hodinu, pokud mandát opakovaný sken zahrnuje. U tří, které jsou otevřené teď, už žádný pozdější sken neřekne, jaké byly předtím.
+
+Je k tomu potřeba skener, který řekne, které porty mlčely. nmap to říká. S masscanem, který to neříká, vypadá všech jedenáct rozdílů jako změna a weapon [připojí výhradu, že ztracený paket vypadá jako zavřený port](test:weapon-core/findings::tests::what_opened_and_closed_is_told_with_its_caveats). Nápravu proto může potvrdit jen skener, který mlčení hlásí, třeba nmap; zda a kdy se nápravy ověřují, určí mandát. Další výhrady uvádějí [pravidla pro porovnání skenů](src:docs/federation.md).
+
+Úplné musí být i seznamy, ze kterých rozdíl vznikl. [Chybí-li stránka záznamů, weapon odpoví chybou, ne kratším seznamem](test:weapon-core/findings::tests::a_list_that_was_cut_is_never_taken_for_a_whole_one). Benchmark měří [rozdíl dvou skenů, z nichž každý má deset tisíc otevřených portů](test:benchmarks/findings_changes_10000), protože levné porovnání může následovat po každém skenu, ne jen po posledním.
+'''
+[sections.table]
+caption = { en = "How a pair of observations of one port is told, with a scanner that names the silent ports", cs = "Jak se uvede dvojice pozorování jednoho portu, když skener mlčící porty vyjmenuje" }
+[sections.table.body]
+en = '''
+| Earlier scan | Later scan | `compare` says | The report says | Ports in the example |
+|---|---|---|---|---:|
+| open | open | nothing | still reachable | 21 |
+| open | replied, not open | closed | not reachable at the later scan | 2 |
+| open | no answer | unanswered | unknown, ask again | 5 |
+| replied, not open | open | opened | new since the earlier scan | 1 |
+| no answer | open | unanswered | open now, earlier state unknown | 3 |
+| asked in one scan only | open in the other | opened or closed, with a caveat | not comparable | 0 |
+'''
+cs = '''
+| Dřívější sken | Pozdější sken | Co řekne `compare` | Co řekne zpráva | Portů v příkladu |
+|---|---|---|---|---:|
+| otevřený | otevřený | nic | pořád dostupný | 21 |
+| otevřený | odpověděl, není otevřený | zavřel se | při pozdějším skenu nedostupný | 2 |
+| otevřený | bez odpovědi | bez odpovědi | nevíme, zeptat se znovu | 5 |
+| odpověděl, nebyl otevřený | otevřený | otevřel se | nový od dřívějšího skenu | 1 |
+| bez odpovědi | otevřený | bez odpovědi | teď otevřený, dřívější stav neznáme | 3 |
+| dotázaný jen v jednom skenu | otevřený v tom druhém | otevřel se nebo se zavřel, s výhradou | nelze porovnat | 0 |
+'''
+
+[[sections]]
+id = "timing"
+role = "discussion"
+title = { en = "Before an attack and after it", cs = "Před útokem a po něm" }
+[sections.text]
+en = '''
+Before, the review is the shortest list of things to switch off. After, it shows what is still reachable at the time of the scan; it cannot prove or exclude a past way in. It does not contain the breach or recover data: that is a responder's work, and it comes first.
+
+**What to do with the estimate.** It is no grade. It decides whether to go on looking and where. When the range is wide, a third list of another origin is worth more than a longer scan: invoices, cloud accounts, a talk with the people who ran the last campaign.
+
+**What threatens the result.** Addresses in a cloud change hands, so the lists should be made close together. A match that was overlooked makes the overlap smaller and the estimate larger. One scanning place misses hosts that block it. The counts in the example were set by hand and carry no sampling error; real ones do, and short lists carry much of it. Attribution is a judgement, which is why each item shows its evidence.
+
+**What the record is worth.** The log shows which scans weapon started and under which authorization, and [`audit`](op:audit) tells whether its chain is whole. Scans started past weapon are not in it. An [authorized external test](application:authorized-external-pentest) can begin where this inventory ends.
+'''
+cs = '''
+Předem je prověrka nejkratší seznam věcí k vypnutí. Poté ukáže, co je v době skenu pořád dostupné; dřívější cestu dovnitř neprokáže ani nevyloučí. Průnik nezastaví a data neobnoví: to je práce týmu pro reakci na incidenty a ta má přednost.
+
+**K čemu je odhad.** Není to známka. Rozhoduje se podle něj, zda hledat dál a kde. Je-li rozpětí široké, má třetí seznam jiného původu větší cenu než delší sken: faktury, účty v cloudu, rozhovor s lidmi, kteří dělali poslední kampaň.
+
+**Co výsledek ohrožuje.** Adresy v cloudu mění uživatele, seznamy proto mají vzniknout krátce po sobě. Přehlédnutá shoda zmenší překryv a zvětší odhad. Z jednoho místa nejsou vidět stroje, které ho blokují. Počty v příkladu jsou zadané ručně a nemají výběrovou chybu; skutečné ji mají a u krátkých seznamů je velká. Přiřazení k vám je úsudek, a proto je u každé položky vidět, o co se opírá.
+
+**Jakou cenu má záznam.** V logu je, které skeny weapon spustil a na základě jakého pověření, a [`audit`](op:audit) řekne, zda je jeho řetěz celý. Skeny spuštěné mimo weapon v něm nejsou. [Autorizovaný externí test](application:authorized-external-pentest) může začít tam, kde tento soupis končí.
 '''
 
 [does_not_fit]
 en = '''
 It is not a penetration test: we do not exploit what we find. It does not cover a competitor or a supplier that has not agreed. An empty list means nothing answered during the scan, not that nothing is there.
+
+The scan covers IPv4 addresses. An engagement in weapon names no IPv6 addresses and no host names, so the scan leaves them out; whether they are reviewed by hand is settled in the mandate. What stands behind a login or in a service rented under somebody else's name appears only if a record or a person points to it.
+
+weapon asks passive programs, checks a scan against the engagement, starts it, keeps the log and compares two scans. It does not find owners, match the lists, compute the estimate or order the repairs. Its bounds hold only for what goes through it: [a script of yours that scans by itself is not checked against the engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). We use none in this service.
+
+The page is not legal advice. Whether your authority over a rented system is sufficient is a question for your lawyer and the provider.
 '''
 cs = '''
 Není to penetrační test: co najdeme, nezneužíváme. Netýká se konkurence ani dodavatele, který nesouhlasil. Prázdný seznam znamená, že během skenu nic neodpovědělo, ne že tam nic není.
+
+Sken pokrývá adresy IPv4. Zakázka ve weaponu nezná adresy IPv6 ani jména strojů, a sken je proto vynechá; zda se posoudí ručně, určí mandát. Co stojí za přihlášením nebo ve službě pronajaté na cizí jméno, se objeví, jen když na to ukáže záznam nebo člověk.
+
+weapon se ptá pasivních programů, porovná sken se zakázkou, spustí ho, vede log a porovná dva skeny. Vlastníky nehledá, seznamy nepáruje, odhad nepočítá a pořadí oprav neurčuje. Jeho meze platí jen pro to, co jde přes něj: [váš skript, který skenuje sám, se se zakázkou neporovnává](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). V této službě žádný takový nepoužíváme.
+
+Stránka není právní rada. Zda vaše oprávnění k pronajatému systému stačí, je otázka pro vašeho právníka a pro poskytovatele.
 '''
 
-[[sections]]
-id = "order"
-title = { en = "Records first, packets second", cs = "Nejdřív záznamy, potom pakety" }
-[sections.text]
+[outcome]
 en = '''
-Certificate logs, DNS and registries show many names before any scan. A DNS or whois query can still reach a server you run. Only then does the scan start, with masscan driven by weapon, and [each scan weapon starts is written](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) to the [audit log](topic:audit-log) you receive with the report.
+A list of what answers is useful on the day it is made. It becomes evidence when it says how each item was found, who confirmed it and what the search could have missed. In the constructed example the classic estimate reports three missing addresses where nine are missing, and two sources of one origin make a list with 58 % of the addresses look complete. The assumption about dependence therefore belongs beside the number.
+
+The same care applies to change. Of eleven differences between the two constructed scans, three are observed and eight are silence. The next step for a reader is small: take the last scan you were given and ask which of its closed ports replied.
 '''
 cs = '''
-Logy certifikátů, DNS a registry ukážou řadu jmen ještě před skenem. Dotaz do DNS nebo whois přesto může dojít až na server, který provozujete. Teprve potom začne sken, který provádí masscan řízený weaponem, a [každý sken, který weapon spustí, se zapíše](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) do [auditního logu](topic:audit-log), který dostanete se zprávou.
-'''
-[[sections]]
-id = "timing"
-title = { en = "Before an attack and after it", cs = "Před útokem a po něm" }
-[sections.text]
-en = '''
-Before, it is the shortest list of things to switch off. After, it shows what is still reachable at the time of the scan; it cannot prove or exclude a past way in. It does not contain the breach or recover data: that is a responder's work, and it comes first.
-'''
-cs = '''
-Předem je to nejkratší seznam věcí k vypnutí. Poté ukáže, co je v době skenu pořád dostupné; dřívější cestu dovnitř nedokáže ani nevyloučí. Průnik nezastaví a data neobnoví: to je práce týmu reakce na incidenty a ta má přednost.
+Seznam toho, co odpovídá, je užitečný v den, kdy vznikl. Důkazem se stane, až když říká, jak se která položka našla, kdo ji potvrdil a co mohlo při hledání uniknout. V sestaveném příkladu hlásí klasický odhad tři chybějící adresy tam, kde jich chybí devět, a dva zdroje stejného původu vzbudí dojem úplnosti u seznamu, který má 58 % adres. Předpoklad o závislosti proto patří hned vedle čísla.
+
+Stejná opatrnost platí pro změny. Z jedenácti rozdílů mezi dvěma sestavenými skeny jsou tři pozorované a osm je mlčení. Další krok čtenáře je malý: vezměte poslední sken, který jste dostali, a zeptejte se, které z jeho zavřených portů odpověděly.
 '''

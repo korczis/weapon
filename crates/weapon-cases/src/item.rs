@@ -478,6 +478,8 @@ mod tests {
 
     #[test]
     fn every_kind_has_its_own_letter() {
+        let of = |make: fn(&'static str, &'static str, Holds) -> Fact| make("n", "a", Holds::Text);
+        assert!(of(needed).required && !of(fact).required);
         for one in KINDS {
             let same = KINDS
                 .iter()
@@ -509,10 +511,8 @@ mod tests {
         ] {
             let mut wrong = whole;
             wrong[at].1 = value;
-            assert!(
-                check("relation", &wrong).unwrap_err().contains(why),
-                "{why}"
-            );
+            let told = check("relation", &wrong).unwrap_err();
+            assert!(told.contains(why), "{told}");
         }
         assert!(check("relation", &whole[..4])
             .unwrap_err()

@@ -1,17 +1,31 @@
-//! What makes a use case a paper: its apparatus, its numbered floats and the bar it is held to.
+//! What makes a use case or a service a paper: its apparatus, its numbered floats and the bar it is held to.
 //!
-//! A use case is read by people who judge the method before the claim. So the build asks for what
+//! A paper is read by people who judge the method before the claim. So the build asks for what
 //! a reviewer asks for: a question, stated contributions, the kind of evidence, related work, a
 //! model, a method, an evaluation, a discussion, and enough cited work to check it all against.
 //! Figures, tables and equations are numbered here and must be referred to in the text.
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
+use crate::cases::{prose, CLOSING, OPENING};
+use crate::model::Words;
 use crate::project::s;
-use crate::topics::cites;
+use crate::relations;
+use crate::suites::{Evidence, CONNECTIONS};
+use crate::topics::{cites, files_of, operations_of, tests_of};
+
+/// Words a reader takes in per minute.
+const PACE: usize = 200;
+
+/// Every use case and every service is a paper. A topic becomes one when it states its question, and then
+/// it is held to all of it.
+pub fn is_one(record: &Value) -> bool {
+    !record["question"].is_null()
+}
 
 /// The parts a paper must have, in the order it must have them. The introduction, the limits and
-/// the conclusion are the blocks `situation`, `boundary` and `outcome`.
+/// the conclusion are the blocks `situation`, `boundary` and `outcome`, those of a service `context`,
+/// `does_not_fit` and `outcome`.
 pub const ROLES: [&str; 5] = ["related", "model", "method", "evaluation", "discussion"];
 /// The texts before the sections that only a paper has.
 const APPARATUS: [&str; 4] = ["keywords", "question", "evidence", "contributions"];
@@ -110,6 +124,75 @@ pub fn numbered(paper: &mut Value, floats: &[Float]) {
     }
 }
 
+/// An article in one language as its page shows it: marks turned into links, floats and references
+/// numbered, the tests each part rests on, and what a reader can check a paper by.
+pub fn told(
+    record: &Value,
+    lang: usize,
+    evidence: &Evidence,
+    commit: &str,
+    url: &dyn Fn(&str) -> String,
+    works: &Map<String, Value>,
+) -> Value {
+    let mut told = record.clone();
+    let text = prose(record);
+    let mut cited: Vec<String> = Vec::new();
+    for key in cites(&text) {
+        if !cited.contains(&key) {
+            cited.push(key);
+        }
+    }
+    let floats = floats(record, lang);
+    let finish = |text: &str| -> Value {
+        let mut text = evidence.sources(&referred(text, &floats), lang, commit);
+        text = relations::linked(&evidence.linked(&text, url), url);
+        for (i, key) in cited.iter().enumerate() {
+            let n = i + 1;
+            text = text.replace(&format!("[@{key}]"), &format!("[\\[{n}\\]](#ref-{n})"));
+        }
+        json!(text)
+    };
+    let loose = relations::blocks(record).into_iter();
+    let loose = loose.filter(|(section, _)| section.is_none());
+    let loose: Vec<String> = loose.map(|(_, text)| text).collect();
+    told["rests"] = evidence.rests(&loose.join("\n"), url);
+    let mut connections = evidence.connections(&text, lang, commit, url);
+    let some = CONNECTIONS.iter().any(|k| connections[*k] != json!([]));
+    let without = record["without"].as_object().cloned();
+    connections["without"] = json!(without.unwrap_or_default());
+    if some && is_one(record) {
+        told["connections"] = connections;
+    }
+    for block in OPENING.into_iter().chain(CLOSING) {
+        if !record[block].is_null() {
+            told[block] = finish(s(record, block));
+        }
+    }
+    for section in told["sections"].as_array_mut().into_iter().flatten() {
+        section["rests"] = evidence.rests(&self::section(section), url);
+        section["text"] = finish(s(section, "text"));
+        for (float, key) in [
+            ("figure", "caption"),
+            ("table", "caption"),
+            ("table", "body"),
+        ] {
+            if section[float][key].is_string() {
+                section[float][key] = finish(s(&section[float], key));
+            }
+        }
+    }
+    let stated = told.get_mut("contributions").and_then(Value::as_array_mut);
+    for stated in stated.into_iter().flatten() {
+        *stated = finish(stated.as_str().unwrap_or_default());
+    }
+    numbered(&mut told, &floats);
+    let words = text.split_whitespace().count();
+    told["words"] = json!(words);
+    told["minutes"] = json!(words.div_ceil(PACE));
+    told["refs"] = cited.iter().map(|k| works[k].clone()).collect();
+    told
+}
+
 /// Everything that keeps one language of a use case from being a paper.
 pub fn faults(id: &str, lang: &str, paper: &Value) -> Vec<String> {
     let mut out = Vec::new();
@@ -131,15 +214,8 @@ pub fn faults(id: &str, lang: &str, paper: &Value) -> Vec<String> {
     if !firsts.is_sorted() {
         say(format!("the roles do not follow {ROLES:?}"));
     }
-    let blocks = [
-        "abstract",
-        "question",
-        "evidence",
-        "situation",
-        "boundary",
-        "outcome",
-    ];
-    let mut text: Vec<String> = blocks.iter().map(|k| s(paper, k).to_string()).collect();
+    let blocks = OPENING.iter().chain(&CLOSING);
+    let mut text: Vec<String> = blocks.map(|k| s(paper, k).to_string()).collect();
     text.extend(list(&paper["contributions"]).filter_map(|c| c.as_str().map(String::from)));
     text.extend(sections.iter().map(|x| section(x)));
     let text = text.join("\n");
@@ -203,6 +279,52 @@ pub fn faults(id: &str, lang: &str, paper: &Value) -> Vec<String> {
             }
         }
     }
+    out
+}
+
+/// The kinds of `CONNECTIONS` that an article neither leads to nor explains the lack of. Its reader
+/// needs a document, a test, a theorem, a benchmark, an experiment and an operation of the API, each
+/// named by the sentence it supports. Where one cannot exist, `[without]` says why.
+pub fn unconnected(record: &Value) -> Vec<&'static str> {
+    let text = prose(record);
+    let (tests, files) = (tests_of(&text), files_of(&text));
+    let in_suite = |suites: &[&str]| {
+        let mut tests = tests.iter().filter_map(|t| t.split_once('/'));
+        tests.any(|(suite, _)| suites.contains(&suite))
+    };
+    let there = |kind: &str| match kind {
+        "documents" => files.iter().any(|f| f.starts_with("docs/")),
+        "theorems" => in_suite(&["proofs"]),
+        "benchmarks" => in_suite(&["benchmarks"]),
+        "experiments" => in_suite(&["experiments"]),
+        "operations" => !operations_of(&text).is_empty(),
+        _ => tests.iter().any(|t| {
+            !["proofs/", "benchmarks/", "experiments/"]
+                .iter()
+                .any(|s| t.starts_with(s))
+        }),
+    };
+    let lost = CONNECTIONS.into_iter().filter(|kind| !there(kind));
+    lost.filter(|kind| s(&record["without"], kind).trim().is_empty())
+        .collect()
+}
+
+/// What an article lacks, as the gate `papers` lists it: whether it is a paper at all, and each kind
+/// of connection.
+pub fn findings(id: &str, words: &Words) -> Vec<Value> {
+    let mut out = Vec::new();
+    let langs = crate::LANGS.iter().zip(&words.by_lang);
+    let short: Vec<String> = langs
+        .flat_map(|((lang, _), record)| faults(id, lang, record))
+        .collect();
+    if !short.is_empty() {
+        out.push(json!({ "check": "paper", "finding": id, "why": short }));
+    }
+    // Both languages carry the same marks.
+    let lost = unconnected(&words.by_lang[0]).into_iter();
+    out.extend(lost.map(
+        |kind| json!({ "check": "connections", "finding": format!("{id}: {kind}"), "why": [] }),
+    ));
     out
 }
 
@@ -276,6 +398,33 @@ mod tests {
         ] {
             assert!(said.contains(why), "{why}: {said}");
         }
+    }
+
+    #[test]
+    fn an_article_says_what_it_leads_to_or_why_not() {
+        let mut record = paper();
+        assert_eq!(unconnected(&record), CONNECTIONS);
+        record["question"] = json!(
+            "[a](src:docs/a.md) [b](src:a.rs) [c](test:weapon/m::t) [d](test:proofs/T.a) \
+             [e](test:benchmarks/line) [f](test:experiments/gate)"
+        );
+        assert_eq!(unconnected(&record), ["operations"]);
+        record["without"] = json!({ "operations": " " });
+        assert_eq!(unconnected(&record), ["operations"]);
+        let words = |record: &Value| Words {
+            by_lang: [record.clone(), record.clone()],
+            same: Vec::new(),
+        };
+        let said = findings("topics/a", &words(&record));
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(said[0]["finding"], "topics/a: operations");
+        record["without"] = json!({ "operations": "It asks no server." });
+        assert_eq!(unconnected(&record), Vec::<&str>::new());
+        record["keywords"] = Value::Null;
+        let said = findings("topics/a", &words(&record));
+        assert_eq!(said[0]["check"], "paper");
+        let why = said[0]["why"].to_string();
+        assert!(why.contains("needs `keywords`"), "{why}");
     }
 
     #[test]

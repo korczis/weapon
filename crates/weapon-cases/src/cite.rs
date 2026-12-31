@@ -135,6 +135,12 @@ mod tests {
     }
 
     #[test]
+    fn the_whole_of_a_text_is_the_text() {
+        let whole: Cite = "a1".to_string().try_into().unwrap();
+        assert_eq!(whole.find("one\ntwo"), Ok("one\ntwo".into()));
+    }
+
+    #[test]
     fn a_place_is_written_one_way() {
         for text in ["a3", "a3#L4", "a3#L4-7", "a3#P2"] {
             let read = cite(text).unwrap();

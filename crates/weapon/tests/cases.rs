@@ -298,7 +298,7 @@ fn what_is_wrong_is_refused_with_its_reason() {
     assert_eq!(place.case(&["list"])["cases"].as_array().unwrap().len(), 1);
 }
 
-fn mcp(place: &Place, name: &str, input: &Value) -> Value {
+fn call_tool(place: &Place, name: &str, input: &Value) -> Value {
     use std::io::Write;
     let mut child = place
         .command()
@@ -308,7 +308,7 @@ fn mcp(place: &Place, name: &str, input: &Value) -> Value {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": format!("weapon_{name}"), "arguments": input } });
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": input } });
     writeln!(child.stdin.take().unwrap(), "{call}").unwrap();
     let out = child.wait_with_output().unwrap();
     let told: Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -360,9 +360,9 @@ fn one_case_goes_through_every_surface() {
         row("1", "2026-05-01T08:00:00Z", "user.session.start")
     ])
     .to_string();
-    let added = mcp(
+    let added = call_tool(
         &place,
-        "add_evidence",
+        "weapon_add_evidence",
         &json!({ "case": c, "name": "okta.json", "media": "application/json", "source": "the client", "text": export }),
     );
     assert_eq!(added["id"], "a1", "{added}");
@@ -396,7 +396,10 @@ fn one_case_goes_through_every_surface() {
     // What was asked elsewhere is kept with its outcome, and a silence makes the whole a part.
     let silent = json!({ "case": c, "source": "the mail provider", "asked": "sign-ins of May", "outcome": "denied",
         "at": "2026-05-04", "by": "an analyst" });
-    assert_eq!(mcp(&place, "source", &silent)["together"], "denied");
+    assert_eq!(
+        call_tool(&place, "weapon_source", &silent)["together"],
+        "denied"
+    );
     let typed = place.case(&[
         "source",
         &c,
@@ -429,7 +432,7 @@ fn one_case_goes_through_every_surface() {
         told["shown"][0]["text"], "ann@example.com: user.session.start",
         "{told}"
     );
-    assert_eq!(told, mcp(&place, "case", &input));
+    assert_eq!(told, call_tool(&place, "weapon_case", &input));
     assert_eq!(told, script(&place.0, &place, "case", &input));
     assert_eq!(told, place.case(&["show", &c, "timeline"]));
     let page = http(
@@ -469,4 +472,183 @@ fn a_long_artifact_is_read_in_pages() {
         (&raw["is_text"], &raw["lines"], &raw["artifact"]["bytes"]),
         (&json!(false), &json!(0), &json!(2))
     );
+}
+
+/// Four cases side by side: one each for the command, HTTP, MCP and a script.
+struct Doors<'a> {
+    place: &'a Place,
+    server: common::Served,
+    cases: [String; 4],
+}
+
+impl Doors<'_> {
+    /// One step through every door. What each answers is the same, but for the id of its case, when it
+    /// was opened, and the hash that stands on that time.
+    fn everywhere(&mut self, name: &str, words: &[&str], input: &Value) -> Value {
+        let asked = |case: &str| {
+            let mut input = input.clone();
+            input["case"] = json!(case);
+            input
+        };
+        let ask = ureq::post(&format!("{}/{name}", self.server.url));
+        let ask = ask.set("authorization", "Bearer local");
+        let [typed, web, tool, script_of] = &self.cases;
+        let mut line = vec![words[0], typed];
+        line.extend(&words[1..]);
+        let told = [
+            self.place.case(&line),
+            ask.send_json(asked(web)).unwrap().into_json().unwrap(),
+            call_tool(self.place, &format!("weapon_{name}"), &asked(tool)),
+            script(&self.place.0, self.place, name, &asked(script_of)),
+        ];
+        let mut same = told.iter().zip(&self.cases).map(|(told, case)| {
+            let mut told = told.clone();
+            for of_its_own in ["/shown/head", "/shown/since"] {
+                if let Some(value) = told.pointer_mut(of_its_own) {
+                    value.take();
+                }
+            }
+            told.to_string().replace(case.as_str(), "C")
+        });
+        let first = same.next().unwrap();
+        same.for_each(|other| assert_eq!(first, other, "{name}"));
+        told[0].clone()
+    }
+}
+
+/// The whole course of a case, from the file to its end, through each door on its own.
+#[test]
+fn every_door_does_the_whole_work() {
+    let place = place("doors");
+    let mut serve = place.command();
+    serve.arg("serve");
+    let server = common::serving(serve);
+    let url = server.url.clone();
+    let post = |path: &str, input: &Value| -> Value {
+        let ask = ureq::post(&format!("{url}{path}")).set("authorization", "Bearer local");
+        ask.send_json(input).unwrap().into_json().unwrap()
+    };
+    let open = json!({ "title": "t", "question": "q", "client": "c", "service": "extortion" });
+    let words = [
+        "open",
+        "t",
+        "--question",
+        "q",
+        "--client",
+        "c",
+        "--service",
+        "extortion",
+    ];
+    let cases = [
+        place.case(&words),
+        post("/open_case", &open),
+        call_tool(&place, "weapon_open_case", &open),
+        script(&place.0, &place, "open_case", &open),
+    ];
+    let mut doors = Doors {
+        place: &place,
+        server,
+        cases: cases.map(|told| id(&told)),
+    };
+
+    let coded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, MAIL);
+    doors.everywhere(
+        "add_evidence",
+        &[
+            "add",
+            "mail.eml",
+            "--source",
+            "s",
+            "--media",
+            "message/rfc822",
+        ],
+        &json!({ "name": "mail.eml", "source": "s", "media": "message/rfc822", "base64": coded }),
+    );
+    let read = doors.everywhere(
+        "read_evidence",
+        &["read", "a1", "mail"],
+        &json!({ "artifact": "a1", "reader": "mail" }),
+    );
+    assert_eq!(read["outcome"], "found", "{read}");
+    let text = doors.everywhere("evidence", &["text", "a3"], &json!({ "artifact": "a3" }));
+    assert_eq!(text["shown"][0]["untrusted_text"], "Pay by Friday.");
+    let asked = doors.everywhere(
+        "source",
+        &[
+            "source",
+            "the mail provider",
+            "headers",
+            "unavailable",
+            "--at",
+            "2026-05-04",
+            "--by",
+            "b",
+        ],
+        &json!({ "source": "the mail provider", "asked": "headers", "outcome": "unavailable",
+            "at": "2026-05-04", "by": "b" }),
+    );
+    assert_eq!(asked["together"], "unavailable");
+    let said = doors.everywhere(
+        "state",
+        &[
+            "state",
+            "claim",
+            "It asks for money",
+            "--by",
+            "b",
+            "--fact",
+            "standing=source",
+            "--supports",
+            "a3#L1",
+        ],
+        &json!({ "kind": "claim", "text": "It asks for money", "by": "b",
+            "facts": { "standing": "source" }, "supports": ["a3#L1"] }),
+    );
+    assert_eq!(said["id"], "c1", "{said}");
+    doors.everywhere(
+        "review",
+        &["review", "c1", "confirmed", "--by", "r", "--why", "read"],
+        &json!({ "item": "c1", "to": "confirmed", "by": "r", "why": "read" }),
+    );
+    let shown = doors.everywhere("case", &["show"], &json!({}));
+    assert_eq!(shown["shown"]["sources"]["asked"], 1, "{shown}");
+    // The report says when the case stood so, which differs from door to door.
+    for (case, name) in doors
+        .cases
+        .clone()
+        .iter()
+        .zip(["cli", "http", "mcp", "rhai"])
+    {
+        let told = place.case(&["report", case]);
+        let text = told["text"].as_str().unwrap();
+        assert!(text.contains("the source did not answer"), "{name}: {text}");
+    }
+    let [_, web, tool, script_of] = doors.cases.clone();
+    for told in [
+        post("/report", &json!({ "case": web })),
+        call_tool(&place, "weapon_report", &json!({ "case": tool })),
+        script(&place.0, &place, "report", &json!({ "case": script_of })),
+    ] {
+        assert!(
+            told["text"].as_str().unwrap().contains("It asks for money"),
+            "{told}"
+        );
+    }
+    let listed = |told: Value| told["cases"].as_array().map(Vec::len);
+    assert_eq!(listed(place.case(&["list"])), Some(4));
+    assert_eq!(listed(post("/cases", &json!({}))), Some(4));
+    assert_eq!(
+        listed(call_tool(&place, "weapon_cases", &json!({}))),
+        Some(4)
+    );
+    assert_eq!(
+        listed(script(&place.0, &place, "cases", &json!({}))),
+        Some(4)
+    );
+    doors.everywhere(
+        "forget_case",
+        &["forget", "--title", "t"],
+        &json!({ "title": "t" }),
+    );
+    assert_eq!(listed(place.case(&["list"])), Some(0));
 }

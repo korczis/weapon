@@ -39,7 +39,7 @@ const ENV = [
  * the tests of a job said: scripts/evidence.sh stops at an error by itself.
  */
 const SHELLS = ['shell: bash', 'shell: /usr/local/bin/bash --noprofile --norc -eo pipefail {0}',
-  ...['rust', 'neighbours', 'lean', 'demo', 'build', 'gates', 'browser'].map((job) => `shell: bash scripts/evidence.sh ${job} -eo pipefail {0}`),
+  ...['rust', 'bench', 'neighbours', 'lean', 'demo', 'build', 'gates', 'browser'].map((job) => `shell: bash scripts/evidence.sh ${job} -eo pipefail {0}`),
   'shell: /usr/local/bin/bash scripts/evidence.sh experiments -eo pipefail {0}'];
 const RUNNERS = ['runs-on: ubuntu-latest', 'runs-on: [self-hosted, weapon]'];
 /** The only job that writes, and what. */

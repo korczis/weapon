@@ -6,7 +6,7 @@ requires = ["audit-log"]
 sources = ["crates/weapon-cases/src/case.rs", "crates/weapon-cases/src/item.rs", "crates/weapon-cases/src/outcome.rs", "crates/weapon-cases/src/store.rs", "crates/weapon-cases/src/report.rs", "crates/weapon-core/src/cases.rs", "lean/Weapon/Cases.lean", "docs/cases.md", "docs/adr/0018-a-case-is-a-journal-beside-the-log.md"]
 
 title = { en = "A case from the material to the report", cs = "Případ od podkladů ke zprávě" }
-about = { en = "How weapon keeps what a client handed over, what is said about it and who reviewed that, so that a reader of the report can go back to the source of every statement and see what nobody knows.", cs = "Jak weapon uchovává, co klient předal, co se o tom tvrdí a kdo to posoudil, aby se čtenář zprávy od každého výroku dostal zpátky ke zdroji a viděl i to, co nikdo neví." }
+about = { en = "How weapon keeps what a client handed over, what is said about it and who reviewed that, so that every statement of a report leads back to its source.", cs = "Jak weapon uchovává, co klient předal, co se o tom tvrdí a kdo to posoudil, aby se od každého výroku ve zprávě dalo dojít zpátky ke zdroji." }
 keywords = { en = "provenance, chain of custody, missing answers, review, hash chain, record linkage", cs = "původ údajů, nakládání s důkazy, chybějící odpovědi, revize, řetěz otisků, párování záznamů" }
 
 [abstract]
@@ -148,7 +148,7 @@ formula = "w(R) = (R ≠ ∅) ∧ ∀ r ∈ R : w(r) ,     none(R) = w(R) ∧ �
 en = '''
 The exit code of a program does not say how much it saw. weapon therefore gives a run one of eleven outcomes, and only two of them are whole: `found` and `nothing_found`. The others say why something is missing, for example `unavailable`, `denied` or `limit_exceeded`.
 
-In [eq:whole], *R* is the set of runs that answer one question, *w(r)* says that the run *r* looked at all it was asked to look at, and *f(r)* that it found something. The answer is whole only if there was a run at all and each one is whole. "No record" needs that, and it needs every run to have found nothing.
+In [eq:whole], *R* is the set of runs that answer one question, `w(r)` says that the run *r* looked at all it was asked to look at, and `f(r)` that it found something. The answer is whole only if there was a run at all and each one is whole. "No record" needs that, and it needs every run to have found nothing.
 
 Lean proves both halves of a model: [one run that did not see everything makes the whole answer incomplete](test:proofs/Cases.a_part_never_becomes_the_whole), and [whoever says "nothing" needs every run whole and empty](test:proofs/Cases.nothing_needs_all). The function `together` in Rust [gives the answers of the model to the same questions](test:weapon-cases/proof_cases::several_runs_say_together_what_their_model_says). So does the lab above. Its three sources with five states each make 125 combinations. Only 8 of them are whole. In 64 combinations no source reports a record, and in one of these the report may say that there is none.
 
@@ -157,7 +157,7 @@ This is Reiter's distinction, kept for each question. A whole run closes the wor
 cs = '''
 Návratový kód programu neříká, kolik toho program viděl. weapon proto dává běhu jeden z jedenácti výsledků a úplné jsou z nich jen dva: `found` a `nothing_found`. Ostatní říkají, proč něco chybí, například `unavailable`, `denied` nebo `limit_exceeded`.
 
-V [eq:whole] je *R* množina běhů, které odpovídají na jednu otázku, *w(r)* říká, že si běh *r* prohlédl vše, co měl, a *f(r)*, že něco našel. Odpověď je úplná, jen když vůbec nějaký běh byl a každý z nich je úplný. „Záznam není“ potřebuje právě to a k tomu, aby žádný běh nic nenašel.
+V [eq:whole] je *R* množina běhů, které odpovídají na jednu otázku, `w(r)` říká, že si běh *r* prohlédl vše, co měl, a `f(r)`, že něco našel. Odpověď je úplná, jen když vůbec nějaký běh byl a každý z nich je úplný. „Záznam není“ potřebuje právě to a k tomu, aby žádný běh nic nenašel.
 
 Lean obě poloviny dokazuje pro model: [jediný běh, který neviděl všechno, udělá celou odpověď neúplnou](test:proofs/Cases.a_part_never_becomes_the_whole) a [kdo říká „nic“, potřebuje všechny běhy úplné a prázdné](test:proofs/Cases.nothing_needs_all). Funkce `together` v Rustu [odpovídá na stejné otázky stejně jako model](test:weapon-cases/proof_cases::several_runs_say_together_what_their_model_says). Stejně odpovídá i laboratoř výše. Její tři zdroje po pěti stavech dávají 125 kombinací. Úplných je z nich jen 8. V 64 kombinacích žádný zdroj nehlásí nález a jen v jedné z nich smí zpráva říct, že záznam není.
 
@@ -364,7 +364,7 @@ en = '''
 | **End** | | | cannot be decided | answered |
 '''
 cs = '''
-| Id | Výrok | Cituje | První zpráva | Druhá zpráva |
+| Označení | Výrok | Cituje | První zpráva | Druhá zpráva |
 |---|---|---|---|---|
 | c1 | Podepisující je jednatelem Sample Ltd | první výpis | potvrzeno | nahradil ho c2 |
 | c2 | Podepisující byl jednatelem do března | novější výpis | – | potvrzeno |

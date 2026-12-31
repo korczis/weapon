@@ -129,7 +129,15 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - name: Run criterion (short)
+        shell: bash scripts/evidence.sh bench -eo pipefail {0}
         run: cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases --bench discovery --bench arsenal --bench cases -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+      - name: Keep what the benchmarks said, for the site
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-bench
+          path: evidence/bench.log
+          if-no-files-found: error
+          overwrite: true
 
   lean:
     name: lean4 proofs
@@ -190,10 +198,11 @@ jobs:
           overwrite: true
 
   # Built, checked, browser-tested and audited once, after the tests. On main the tested files are the
-  # ones the deploy publishes. The benchmarks do not gate: a busy runner would hold a release.
+  # ones the deploy publishes. A benchmark has to run, since the papers show it; no time it takes
+  # holds a release, for a hosted machine can be busy.
   site:
     name: site in both languages
-    needs: [rust, neighbours, lean, experiments]
+    needs: [rust, bench, neighbours, lean, experiments]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

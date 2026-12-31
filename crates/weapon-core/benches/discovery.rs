@@ -119,10 +119,12 @@ fn bench_audit(c: &mut Criterion) {
             })
         })
     });
-    fs::remove_file(&path).unwrap();
+    // Not there when only another benchmark was asked for.
+    let _ = fs::remove_file(&path);
 }
 
-/// What the gate costs one scan: judge the action, then compare the scanner's plan with it.
+/// What the gate costs one scan: judge the action, then compare the scanner's plan with it. Both
+/// pass, so every limit is read.
 fn bench_permit(c: &mut Criterion) {
     let engagement: Engagement =
         toml::from_str(include_str!("../../../engagement.example.toml")).unwrap();
@@ -133,16 +135,19 @@ fn bench_permit(c: &mut Criterion) {
         ports: engagement.ports.clone(),
         rate: engagement.rate,
         seconds: engagement.seconds,
-        offline: true,
+        offline: false,
     };
     let plan = Planned {
         transmits: true,
-        ranges: action.targets.clone(),
+        // The network without the one address that the example excludes.
+        ranges: vec!["192.0.2.0".into(), "192.0.2.2-192.0.2.255".into()],
         ports: action.ports.clone(),
         rate: action.rate as f64,
         fingerprint: "f".into(),
         steps: vec![],
     };
+    let permit = engagement.permit(action.clone(), now).unwrap();
+    permit.covers(&plan).unwrap();
     c.bench_function("engagement_permit_and_cover", |b| {
         b.iter(|| {
             engagement
