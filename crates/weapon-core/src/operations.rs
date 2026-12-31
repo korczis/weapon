@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::audit::{Audit, Ending, Start};
+use crate::cases::form;
 use crate::config::{Config, JobEvents};
 use crate::correlation::{correlate, VENDOR_TIME_CAP};
 use crate::engagement::{Action, Engagement};
@@ -80,7 +81,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 14] = [
+pub const OPERATIONS: [Operation; 25] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -362,6 +363,94 @@ pub const OPERATIONS: [Operation; 14] = [
         },
         run: |desk, own, input| desk.open(own, input, Desk::audit),
     },
+    Operation {
+        name: "cases",
+        about: "The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| desk.open(own, input, Desk::cases),
+    },
+    Operation {
+        name: "open_case",
+        about: "Open a case for a question of a client. It gets a folder of its own on this machine, and nothing of it is found from another case",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::open,
+        run: |desk, own, input| desk.open(own, input, Desk::open_case),
+    },
+    Operation {
+        name: "case",
+        about: "What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: form::look,
+        run: |desk, own, input| desk.open(own, input, Desk::case),
+    },
+    Operation {
+        name: "add_evidence",
+        about: "Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::hand,
+        run: |desk, own, input| desk.open(own, input, Desk::add_evidence),
+    },
+    Operation {
+        name: "evidence",
+        about: "Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: form::show,
+        run: |desk, own, input| desk.open(own, input, Desk::evidence),
+    },
+    Operation {
+        name: "read_evidence",
+        about: "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::read_out,
+        run: |desk, own, input| desk.open(own, input, Desk::read_evidence),
+    },
+    Operation {
+        name: "source",
+        about: "Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::asked,
+        run: |desk, own, input| desk.open(own, input, Desk::source),
+    },
+    Operation {
+        name: "state",
+        about: "Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::say,
+        run: |desk, own, input| desk.open(own, input, Desk::state),
+    },
+    Operation {
+        name: "review",
+        about: "Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::judge,
+        run: |desk, own, input| desk.open(own, input, Desk::review),
+    },
+    Operation {
+        name: "report",
+        about: "Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::tell,
+        run: |desk, own, input| desk.open(own, input, Desk::report),
+    },
+    Operation {
+        name: "forget_case",
+        about: "Delete a case with all it holds, for good. The title has to be repeated",
+        effect: Effect::Change,
+        needs: Needs::Introspect,
+        input: form::forget,
+        run: |desk, own, input| desk.open(own, input, Desk::forget_case),
+    },
 ];
 
 /// What one rehearsal does at most, so that a request ends: firings it tells, the time after which it
@@ -370,11 +459,11 @@ const FIRINGS: usize = 500;
 const REHEARSAL: Duration = Duration::from_secs(30);
 const ONE_FIRING: Duration = Duration::from_secs(10);
 
-fn text(about: &str) -> Value {
+pub(crate) fn text(about: &str) -> Value {
     json!({ "type": "string", "description": about })
 }
 
-fn object(required: &[&str], properties: Value, example: Value) -> Value {
+pub(crate) fn object(required: &[&str], properties: Value, example: Value) -> Value {
     json!({ "type": "object", "additionalProperties": false, "required": required,
         "properties": properties, "examples": [example] })
 }
@@ -405,7 +494,7 @@ struct Scan {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Nothing {}
+pub(crate) struct Nothing {}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -457,7 +546,7 @@ struct Rehearsal {
     script: String,
 }
 
-fn hashed<S: serde::Serializer>(script: &str, to: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn hashed<S: serde::Serializer>(script: &str, to: S) -> Result<S::Ok, S::Error> {
     to.serialize_str(&hash(script.as_bytes()))
 }
 
@@ -1573,7 +1662,11 @@ mod tests {
 
     #[test]
     fn every_operation_describes_an_input_it_takes() {
-        let cfg = Config::default();
+        let dir = dir("examples");
+        let cfg = Config {
+            audit_log: dir.join("audit.jsonl"),
+            ..Config::default()
+        };
         for operation in &OPERATIONS {
             let told = json!(operation);
             assert_eq!(told["name"], operation.name);
@@ -1596,5 +1689,6 @@ mod tests {
         assert!(run(&cfg, "nope", json!({}))
             .unwrap_err()
             .contains("no operation"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

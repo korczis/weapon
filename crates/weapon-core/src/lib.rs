@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod capability;
+pub mod cases;
 pub mod chain;
 pub mod config;
 pub mod correlation;

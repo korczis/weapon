@@ -311,6 +311,7 @@ in = "proof"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "bráně exec" }
+Cases = { en = "where the review of a case may lead", cs = "kam smí vést revize případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scope gate", cs = "bráně rozsahu" }
 Exclusion = { en = "excluded ones are cut out", cs = "po odečtení vyloučených" }
@@ -328,6 +329,7 @@ in = "tests.suites.proofs.about"
 of = "proofs"
 [list.names]
 Basic = { en = "exec gate", cs = "brány exec" }
+Cases = { en = "the review of a case", cs = "revizi případu" }
 Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
 Egress = { en = "scan scope", cs = "rozsahu skenu" }
 Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
@@ -358,6 +360,8 @@ findings_groups_300 = { en = "comparing scans", cs = "porovnání skenů" }
 library_survey_frame_1024 = { en = "a library", cs = "knihovnu" }
 cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjmutí adres" }
 read_1000_open_ports = { en = "reading open ports", cs = "čtení otevřených portů" }
+case_read_200 = { en = "the cases of clients", cs = "případy klientů" }
+case_report_200 = { en = "the cases of clients", cs = "případy klientů" }
 
 [[list]]
 file = "README.md"
@@ -378,6 +382,8 @@ findings_groups_300 = "reading, difference and grouping of scans"
 library_survey_frame_1024 = "the benchmark of the library"
 cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
+case_read_200 = "a case with its report"
+case_report_200 = "a case with its report"
 
 [[list]]
 file = "PAPER.md"
@@ -398,6 +404,8 @@ findings_groups_300 = "the comparison of scans"
 library_survey_frame_1024 = "the library"
 cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
 read_1000_open_ports = "and the arsenal"
+case_read_200 = "a case with its report"
+case_report_200 = "a case with its report"
 
 [[list]]
 file = "README.md"
@@ -485,6 +493,7 @@ Guard = "bounds on reactions"
 Tools = "the effect of a joined server's tool"
 [list.but]
 Correlation = "a score, no control"
+Cases = "it judges statements and stops no program"
 Findings = "it reads results and stops nothing"
 Follow = "it reads events and stops nothing"
 

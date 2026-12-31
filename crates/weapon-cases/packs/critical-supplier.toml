@@ -1,0 +1,51 @@
+id = "critical-supplier"
+version = 1
+title = { en = "Critical supplier", cs = "Kritický dodavatel" }
+question = { en = "What stops when a supplier fails, and what replaces it?", cs = "Co se zastaví, když dodavatel vypadne, a co ho nahradí?" }
+output = { en = "A map of dependencies with impact, replacement and open tasks", cs = "Mapa závislostí s dopadem, náhradou a otevřenými úkoly" }
+limits = { en = "A contract shows what was agreed, not that a replacement works. Only a test shows that.", cs = "Smlouva ukazuje, co bylo sjednáno, ne že náhrada funguje. To ukáže jen zkouška." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+helps = ["call"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "services"
+holds = "entity"
+where = { type = "service" }
+about = { en = "The services of the client", cs = "Služby klienta" }
+
+[[step]]
+id = "suppliers"
+holds = "entity"
+where = { type = "company" }
+about = { en = "The suppliers", cs = "Dodavatelé" }
+
+[[step]]
+id = "dependencies"
+holds = "relation"
+where = { relation = "depends_on" }
+judged = true
+about = { en = "What depends on whom, with the impact", cs = "Co na kom závisí a s jakým dopadem" }
+
+[[step]]
+id = "replacements"
+holds = "relation"
+where = { relation = "replaces" }
+optional = true
+about = { en = "What can take over", cs = "Co může převzít provoz" }
+
+[[step]]
+id = "action"
+holds = "action"
+judged = true
+about = { en = "Tasks for what is missing", cs = "Úkoly k tomu, co chybí" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }

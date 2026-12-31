@@ -298,7 +298,15 @@
     return { error: words.join(': ') || JSON.stringify(error) };
   }
 
-  window.weaponLabs = { lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
+  // outcome.rs of weapon-cases, together: the answer is whole only when every run is.
+  function together(all) {
+    const whole = (outcome) => outcome === 'found' || outcome === 'nothing_found';
+    if (!all.length) return 'not_verified_live';
+    if (!all.every(whole)) return all.length === 1 ? all[0] : 'partial';
+    return all.includes('found') ? 'found' : 'nothing_found';
+  }
+
+  window.weaponLabs = { together, lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -409,6 +417,9 @@
     }),
     doorsLab: lab({ on: true, set: true, sent: false }, {
       get doors() { return doors(this); },
+    }),
+    casesLab: lab({ first: 'found', second: 'unavailable', third: 'found' }, {
+      get said() { return together([this.first, this.second, this.third]); },
     }),
     libraryLab: lab({ entry: true, alloc: true, free: true, input: false, run: false, output: false, changed: false, imports: '', answer: '' }, {
       preset: (answer) => ({ answer }),

@@ -1,0 +1,128 @@
+# Cases: from the material to the report
+
+*[Česky](cases.cs.md)*
+
+A case holds what a client handed over, what is said about it, who reviewed that, and what is still not known. Its
+end is a report that names the source of every statement. Why it is built this way stands in
+[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md).
+
+```sh
+weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
+weapon case add CASE mail.eml --source "the client" --media message/rfc822
+weapon case read CASE a1 mail                      # the headers, the text and the attachments become a2, a3, …
+weapon case source CASE "a company register" "company 00000000" unavailable --at 2026-12-31 --by "an analyst"
+weapon case text CASE a3                           # each line with the place to cite
+weapon case state CASE decision "One mail with a deadline" --by "an analyst" --fact result=decided --supports a3#L1
+weapon case review CASE d1 confirmed --by "a reviewer" --why "The mail says so"
+weapon case show CASE                              # what it holds and what it still lacks
+weapon case report CASE --language cs --keep --to out
+```
+
+`CASE` stands for the id that the first command prints. The same goes over HTTP, MCP and Rhai: every line but the last option
+is one of the operations in [`federation.md`](federation.md). `weapon case export` writes the case with its originals into a new folder.
+
+## What a case holds
+
+**An artifact** is a file as it came, kept under its SHA-256. The same file handed over twice under the same name and from the same source is one artifact. What weapon reads out of it is
+another artifact, and that one names the run it came from. An original is never changed.
+
+**A statement** has a kind, and the kind says which facts it needs and whether it has to cite a place. `a3` is an
+artifact, `a3#L4-7` its lines four to seven and `a3#P2` a page. A place that is not there is refused.
+
+<!-- derived:kinds -->
+| Kind | First id | Has to cite | Has to say | May say |
+| --- | --- | --- | --- | --- |
+| `observation` | `o1` | yes |  | `at`, `valid_from`, `valid_to` |
+| `event` | `t1` | yes | `at` | `source_id`, `actor`, `does`, `object`, `reach` |
+| `entity` | `e1` | yes | `type` | `identifier`, `scheme`, `jurisdiction`, `owner`, `valid_from`, `valid_to` |
+| `relation` | `r1` | yes | `from`, `to`, `relation`, `standing`, `basis` | `impact`, `valid_from`, `valid_to` |
+| `claim` | `c1` | yes | `standing` | `at`, `valid_from`, `valid_to` |
+| `hypothesis` | `h1` | no |  | `instead_of` |
+| `requirement` | `q1` | no | `code` | `catalogue` |
+| `assessment` | `s1` | no | `of`, `result` |  |
+| `finding` | `f1` | yes |  | `about`, `impact` |
+| `question` | `u1` | no |  | `ask` |
+| `recommendation` | `n1` | no | `because` |  |
+| `decision` | `d1` | yes | `result` |  |
+| `action` | `m1` | no | `owner` | `because`, `due` |
+<!-- /derived -->
+
+**A review** says who judged the statement and why. What was confirmed or rejected stays that way; a correction is a new statement
+that names the old one. A relation that rests on a shared name, address, country or domain stays a candidate, because
+strangers share those. A measure goes from its review over the authorization to being carried out and verified, and the
+last two need a place that shows it.
+
+**A run** says what a reader did and how it ended. A source that somebody asked, such as a register, is a run too: `weapon case source` keeps
+who asked it for what and how it answered, also when it did not. weapon asks nobody here and did not see the answer, so an
+outcome that is whole needs the artifact that holds it.
+
+## How a run ends
+
+The exit code of a program is not enough: a register that did not answer and a register without a record can end alike. Only an
+outcome that is whole may stand for "nothing is there", and several runs are whole together only when each of them is. The report says that of all the sources that were asked; one that was asked
+the same again counts with its last answer.
+
+<!-- derived:outcomes -->
+| Outcome | Whole | What it says |
+| --- | --- | --- |
+| `found` | yes | finished with results |
+| `nothing_found` | yes | finished, no matching record in the named scope |
+| `partial` | no | a part of the result only |
+| `unavailable` | no | the source did not answer |
+| `denied` | no | the source refused access |
+| `invalid_input` | no | the input was refused |
+| `limit_exceeded` | no | a limit was exceeded |
+| `cancelled` | no | cancelled |
+| `contract_failed` | no | the answer could not be read |
+| `dependency_missing` | no | a program it needs is not there |
+| `not_verified_live` | no | nobody verified it on the live source |
+<!-- /derived -->
+
+## The services it can follow
+
+A service is a file with its steps, its output and its limits. A case keeps the version it was opened with. It is at its end when no
+step is left and the decision is confirmed, or when a confirmed decision says that the question cannot be
+decided and the case names what is not known.
+
+<!-- derived:services -->
+| Service | The question | What the client gets | Limits |
+| --- | --- | --- | --- |
+| `company-before-signing` | Who is the other side, who acts for it, and what speaks against signing? | A dossier with the sources of every statement, contradictions and gaps | A register shows what was entered into it, not what is true. A shared name is no identity. |
+| `own-exposure` | Which of the client's own things can be reached from the internet, and who answers for them? | An inventory with owners, findings and measures | It covers the inventory that was handed over. What is missing there is missing here. |
+| `compliance-evidence` | Which requirements do the documents show to be met, and which not? | A table of requirements with documents, contradictions and gaps | A document shows what was written down, not that it is done. Whether the law is met is for a lawyer. |
+| `reputation` | What is said in public about the client, where does it come from, and is it true? | A timeline of statements with their first source and an assessment | A copy of a text is no second source. A search never finds everything that was published. |
+| `critical-supplier` | What stops when a supplier fails, and what replaces it? | A map of dependencies with impact, replacement and open tasks | A contract shows what was agreed, not that a replacement works. Only a test shows that. |
+| `taken-over-account` | Was the account used by somebody else, since when, and is it the client's again? | A timeline, measures and the evidence that the account is restored | An account is not a person and not a device. What the export does not cover may have happened. |
+| `suspected-leak` | Did data leave, or could they only have been read? | A conclusion that keeps reachable, opened and transferred apart, with other explanations | An opened file is no proof of a transfer. A missing record is no proof that nothing happened. |
+| `extortion` | What exactly was sent, when and from where, and what goes to the police? | A package with the originals, a timeline and exact identifiers, for review | A sender can be forged. The package says what was received, not who wrote it. |
+| `recovery` | What was restored, what was verified, and what was not? | A state of recovery with the parts that are not restored or not verified | A backup that nobody restored is not verified. An entry here restores nothing. |
+<!-- /derived -->
+
+## What weapon reads
+
+`mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The others are audit exports: the
+name of each, its form and the address of its description stand in
+[`exports.toml`](../crates/weapon-cases/exports.toml). weapon reads the file you hand it and asks no service. A line that it
+could not read makes the run partial, and the answer says how many there were. With `events` the earliest events found also
+become statements on the timeline.
+
+## Where it lies and who can read it
+
+The folder is named after the audit log with `.cases` behind it, so without a setting it is `.weapon/audit.jsonl.cases`. Only your account may enter it.
+Every case has a folder of its own there, with a journal and the originals. Each line of the journal holds the hash of the
+one before.
+
+- weapon knows no users. The name of a reviewer is what the caller wrote.
+- Whoever has the local token, or your account, reads every case. Clients that must be kept apart get a configuration each,
+  with an audit log of its own.
+- The files are not encrypted by weapon.
+- The audit log holds the id of a case and the hashes of what was added, and no text of a client.
+- Known forms of secrets, such as keys, tokens and a password behind its name, are replaced in every answer and report. The original
+  keeps them, and so does `weapon case export`. A form that weapon does not know stays, so read a report before you hand it over.
+- `keep_days` says when a client wants the case deleted. weapon shows that it is due and deletes nothing by itself.
+  `weapon case forget` deletes the folder; a backup may still hold it.
+
+## What it does not judge
+
+It does not say whether a document is genuine, a statement true or a review careful. The chain of the journal shows a change
+only to someone who noted its last hash elsewhere, for example from a report.

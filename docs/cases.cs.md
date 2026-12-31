@@ -1,0 +1,125 @@
+<!-- of: 7845676b -->
+# Případy: od podkladů ke zprávě
+
+*[English](cases.md)*
+
+Případ drží, co klient předal, co se o tom tvrdí, kdo to posoudil a co se pořád neví. Na jeho konci je zpráva,
+která u každého výroku uvádí zdroj. Proč je postavený právě takhle, vysvětluje
+[ADR 0018](adr/0018-a-case-is-a-journal-beside-the-log.md).
+
+```sh
+weapon case open "Constructed threat" --question "What was sent?" --client "Example Ltd" --service extortion --synthetic
+weapon case add CASE mail.eml --source "the client" --media message/rfc822
+weapon case read CASE a1 mail                      # z hlaviček, textu a příloh vzniknou a2, a3, …
+weapon case source CASE "a company register" "company 00000000" unavailable --at 2026-12-31 --by "an analyst"
+weapon case text CASE a3                           # každý řádek s místem pro citaci
+weapon case state CASE decision "One mail with a deadline" --by "an analyst" --fact result=decided --supports a3#L1
+weapon case review CASE d1 confirmed --by "a reviewer" --why "The mail says so"
+weapon case show CASE                              # co obsahuje a co mu ještě chybí
+weapon case report CASE --language cs --keep --to out
+```
+
+`CASE` zastupuje id, které vypíše první příkaz. Totéž jde přes HTTP, MCP i Rhai: kromě poslední volby je každý řádek
+jedna z operací ve [`federation.md`](federation.cs.md). `weapon case export` zapíše případ i s originály do nové složky.
+
+## Co případ obsahuje
+
+**Podklad** je soubor tak, jak přišel, uložený pod svým SHA-256. Když týž soubor předáte dvakrát pod stejným názvem a od stejného zdroje, zůstane jeden. Co z něj weapon přečte, je
+další podklad, který uvádí běh, z něhož vznikl. Originál se nikdy nezmění.
+
+**Výrok** má druh a ten říká, které údaje potřebuje a zda musí citovat místo. `a3` je podklad, `a3#L4-7` jeho čtvrtý až
+sedmý řádek a `a3#P2` strana. Místo, které neexistuje, weapon odmítne.
+
+<!-- derived:kinds-cs -->
+| Druh | První id | Musí citovat | Musí říct | Může říct |
+| --- | --- | --- | --- | --- |
+| `observation` | `o1` | ano |  | `at`, `valid_from`, `valid_to` |
+| `event` | `t1` | ano | `at` | `source_id`, `actor`, `does`, `object`, `reach` |
+| `entity` | `e1` | ano | `type` | `identifier`, `scheme`, `jurisdiction`, `owner`, `valid_from`, `valid_to` |
+| `relation` | `r1` | ano | `from`, `to`, `relation`, `standing`, `basis` | `impact`, `valid_from`, `valid_to` |
+| `claim` | `c1` | ano | `standing` | `at`, `valid_from`, `valid_to` |
+| `hypothesis` | `h1` | ne |  | `instead_of` |
+| `requirement` | `q1` | ne | `code` | `catalogue` |
+| `assessment` | `s1` | ne | `of`, `result` |  |
+| `finding` | `f1` | ano |  | `about`, `impact` |
+| `question` | `u1` | ne |  | `ask` |
+| `recommendation` | `n1` | ne | `because` |  |
+| `decision` | `d1` | ano | `result` |  |
+| `action` | `m1` | ne | `owner` | `because`, `due` |
+<!-- /derived -->
+
+**Revize** říká, kdo výrok posoudil a proč. Co bylo potvrzeno nebo odmítnuto, takové zůstane; oprava je nový výrok, který uvádí ten
+starý. Vztah, který se opírá jen o stejné jméno, adresu, zemi nebo doménu, zůstává kandidátem, protože ty mívají společné i cizí
+lidé. Opatření jde od revize přes autorizaci k provedení a ověření a poslední dva kroky potřebují místo, které je dokládá.
+
+**Běh** říká, co čtečka udělala a jak skončila. Během je i zdroj, kterého se někdo ptal, třeba rejstřík: `weapon case source` uloží, kdo
+se ho ptal a na co a jak odpověděl, i když neodpověděl. weapon se tu nikoho neptá a odpověď neviděl, takže úplný výsledek
+potřebuje podklad, který ji obsahuje.
+
+## Jak běh končí
+
+Návratový kód programu nestačí: rejstřík, který neodpověděl, a rejstřík bez záznamu mohou skončit stejně. Jen úplný výsledek smí
+znamenat „nic tam není“, a několik běhů je dohromady úplných, jen když je úplný každý z nich. Zpráva to říká o všech dotázaných zdrojích; u zdroje, kterého se někdo ptal na totéž znovu, platí poslední
+odpověď.
+
+<!-- derived:outcomes-cs -->
+| Výsledek | Úplný | Co říká |
+| --- | --- | --- |
+| `found` | ano | dokončeno s výsledky |
+| `nothing_found` | ano | dokončeno, v uvedeném rozsahu není odpovídající záznam |
+| `partial` | ne | jen část výsledku |
+| `unavailable` | ne | zdroj neodpověděl |
+| `denied` | ne | zdroj odmítl přístup |
+| `invalid_input` | ne | vstup byl odmítnut |
+| `limit_exceeded` | ne | byl překročen limit |
+| `cancelled` | ne | zrušeno |
+| `contract_failed` | ne | odpověď se nepodařilo přečíst |
+| `dependency_missing` | ne | chybí program, který potřebuje |
+| `not_verified_live` | ne | nikdo to neověřil na živém zdroji |
+<!-- /derived -->
+
+## Služby, podle kterých může postupovat
+
+Služba je soubor se svými kroky, výstupem a mezemi. Případ si drží verzi, se kterou byl založen. Na konci je, když nezbývá žádný krok a
+rozhodnutí je potvrzené, nebo když potvrzené rozhodnutí říká, že otázku rozhodnout nelze, a případ uvádí, co se neví.
+
+<!-- derived:services-cs -->
+| Služba | Otázka | Co klient dostane | Meze |
+| --- | --- | --- | --- |
+| `company-before-signing` | Kdo je druhá strana, kdo za ni jedná a co mluví proti podpisu? | Spis se zdrojem každého tvrzení, s rozpory a mezerami | Rejstřík ukazuje, co do něj bylo zapsáno, ne co je pravda. Shoda jména není totožnost. |
+| `own-exposure` | Které klientovy věci jsou dostupné z internetu a kdo za ně odpovídá? | Soupis s odpovědnými lidmi, nálezy a opatřeními | Pokrývá předaný soupis. Co v něm chybí, chybí i tady. |
+| `compliance-evidence` | Které požadavky podklady dokládají a které ne? | Tabulka požadavků s podklady, rozpory a mezerami | Dokument ukazuje, co bylo zapsáno, ne že se to děje. Soulad se zákonem posuzuje právník. |
+| `reputation` | Co se o klientovi veřejně říká, odkud to pochází a je to pravda? | Časová osa tvrzení s prvním zdrojem a posouzením | Převzatý text není druhý zdroj. Hledání nikdy nenajde vše, co vyšlo. |
+| `critical-supplier` | Co se zastaví, když dodavatel vypadne, a co ho nahradí? | Mapa závislostí s dopadem, náhradou a otevřenými úkoly | Smlouva ukazuje, co bylo sjednáno, ne že náhrada funguje. To ukáže jen zkouška. |
+| `taken-over-account` | Používal účet někdo jiný, od kdy, a má ho klient zase pod kontrolou? | Časová osa, opatření a doklad o obnovení účtu | Účet není člověk ani zařízení. Co export nepokrývá, se stát mohlo. |
+| `suspected-leak` | Odešla data, nebo je jen bylo možné přečíst? | Závěr, který odlišuje dostupnost, otevření a přenos, i s jinými vysvětleními | Otevřený soubor nedokazuje přenos. Chybějící záznam nedokazuje, že se nic nestalo. |
+| `extortion` | Co přesně přišlo, kdy a odkud, a co se předá policii? | Balíček s originály, časovou osou a přesnými identifikátory k revizi | Odesílatele lze zfalšovat. Balíček říká, co přišlo, ne kdo to napsal. |
+| `recovery` | Co bylo obnoveno, co ověřeno a co ne? | Stav obnovy s částmi, které obnovené nebo ověřené nejsou | Záloha, kterou nikdo neobnovil, není ověřená. Zápis v tomto spisu nic neobnovuje. |
+<!-- /derived -->
+
+## Co weapon přečte
+
+`mail` rozdělí zprávu na hlavičky, text a přílohy. `table` čte CSV s řádkem názvů. Ostatní jsou auditní exporty: jméno každého,
+jeho podoba a adresa popisu stojí v [`exports.toml`](../crates/weapon-cases/exports.toml). weapon čte soubor, který mu předáte, a žádné
+služby se neptá. Řádek, který přečíst nešel, udělá z běhu částečný a odpověď řekne, kolik takových bylo. S volbou `events` se nejstarší
+nalezené události zapíšou i na časovou osu.
+
+## Kde leží a kdo ho přečte
+
+Složka se jmenuje po auditním logu a má za jménem `.cases`, bez nastavení tedy `.weapon/audit.jsonl.cases`. Vstoupit do ní smí jen váš účet.
+Každý případ v ní má vlastní složku s journalem a originály. Každý řádek journalu obsahuje hash toho předchozího.
+
+- weapon nezná uživatele. Jméno toho, kdo posuzuje, je to, co volající napsal.
+- Kdo má lokální token nebo váš účet, přečte každý případ. Klienti, kteří se nesmějí potkat, dostanou každý vlastní
+  konfiguraci s vlastním auditním logem.
+- weapon soubory nešifruje.
+- Auditní log obsahuje id případu a hashe toho, co přibylo, a žádný text klienta.
+- Známé podoby tajných údajů, jako jsou klíče, tokeny a heslo za svým názvem, se v každé odpovědi i zprávě nahradí. V originálu zůstanou, a tedy i v
+  `weapon case export`. Podoba, kterou weapon nezná, projde, proto zprávu před předáním přečtěte.
+- `keep_days` říká, kdy chce klient případ smazat. weapon ukáže, že nastal čas, a sám nic nesmaže.
+  `weapon case forget` smaže složku; v záloze může zůstat.
+
+## Co neposuzuje
+
+Neříká, zda je dokument pravý, výrok pravdivý nebo revize pečlivá. Řetěz journalu prozradí změnu jen tomu, kdo si jeho poslední
+hash poznamenal jinde, třeba ze zprávy.

@@ -24,7 +24,7 @@ coverage:
 
 # Criterion benchmarks for the core.
 bench:
-    cargo bench -p weapon-core -p weapon-arsenal
+    cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases
 
 # Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:

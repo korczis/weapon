@@ -1,3 +1,19 @@
+Weapon.Cases.a_judgement_stays: propext
+    Weapon.Cases.a_judgement_stays (t : Cases.State) : Cases.judges Cases.State.confirmed t = false ∧ Cases.judges Cases.State.rejected t = false
+Weapon.Cases.a_part_never_becomes_the_whole: Classical.choice, Quot.sound, propext
+    Weapon.Cases.a_part_never_becomes_the_whole (all : List Cases.Outcome) (one : Cases.Outcome) (h : one ∈ all) (part : one.whole = false) : (Cases.together all).whole = false
+Weapon.Cases.answered_is_complete: propext
+    Weapon.Cases.answered_is_complete (s : Cases.Stands) (h : Cases.ending s = Cases.End.answered) : s.decided = true ∧ s.cannotDecide = false ∧ s.left = 0
+Weapon.Cases.nothing_needs_all: Quot.sound, propext
+    Weapon.Cases.nothing_needs_all (all : List Cases.Outcome) (w : (Cases.together all).whole = true) (n : (Cases.together all).found = false) : all ≠ [] ∧ ∀ (one : Cases.Outcome), one ∈ all → one.whole = true ∧ one.found = false
+Weapon.Cases.performed_was_authorized: propext
+    Weapon.Cases.performed_was_authorized (been : List Cases.State) (h : Cases.went (Cases.State.performed :: been) = true) : Cases.State.authorized ∈ been
+Weapon.Cases.undecided_says_why: propext
+    Weapon.Cases.undecided_says_why (s : Cases.Stands) (h : Cases.ending s = Cases.End.cannotDecide) : s.cannotDecide = true ∧ s.asks = true
+Weapon.Cases.verified_was_authorized_and_performed: propext
+    Weapon.Cases.verified_was_authorized_and_performed (been : List Cases.State) (h : Cases.went (Cases.State.verified :: been) = true) : Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been
+Weapon.Cases.what_went_before: propext
+    Weapon.Cases.what_went_before (been : List Cases.State) (s : Cases.State) : Cases.went (s :: been) = true → (s = Cases.State.authorized → Cases.State.reviewed ∈ been) ∧ (s = Cases.State.performed → Cases.State.authorized ∈ been) ∧ (s = Cases.State.unverified ∨ s = Cases.State.verified → Cases.State.authorized ∈ been ∧ Cases.State.performed ∈ been)
 Weapon.Correlation.base_le_cap: none
     Weapon.Correlation.base_le_cap (modelMatch : Bool) : Correlation.base modelMatch ≤ Correlation.cap
 Weapon.Correlation.penalty_mono: propext

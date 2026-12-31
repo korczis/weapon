@@ -516,6 +516,93 @@ fn in_czech(mut list: String, words: &[(&str, &str)]) -> String {
     list
 }
 
+/// How an operation is typed. Those on a case are the commands of one command.
+fn typed(operation: &str) -> &str {
+    match operation {
+        "cases" => "case list",
+        "open_case" => "case open",
+        "case" => "case show",
+        "add_evidence" => "case add",
+        "evidence" => "case text",
+        "read_evidence" => "case read",
+        "source" => "case source",
+        "state" => "case state",
+        "review" => "case review",
+        "report" => "case report",
+        "forget_case" => "case forget",
+        other => other,
+    }
+}
+
+fn yes(is: bool, czech: bool) -> &'static str {
+    [["no", "ne"], ["yes", "ano"]][is as usize][czech as usize]
+}
+
+/// The kinds of statements of a case, with the facts that each has to say.
+fn kinds(czech: bool) -> String {
+    let head = [
+        "| Kind | First id | Has to cite | Has to say | May say |",
+        "| Druh | První id | Musí citovat | Musí říct | Může říct |",
+    ][czech as usize];
+    let row = |k: &weapon_cases::item::Kind| {
+        let facts = |required: bool| {
+            let all = k.facts.iter().filter(|f| f.required == required);
+            all.map(|f| format!("`{}`", f.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        format!(
+            "| `{}` | `{}1` | {} | {} | {} |",
+            k.name,
+            k.prefix,
+            yes(k.cites, czech),
+            facts(true),
+            facts(false)
+        )
+    };
+    let rows: Vec<String> = weapon_cases::item::KINDS.iter().map(row).collect();
+    format!(
+        "{head}\n| --- | --- | --- | --- | --- |\n{}",
+        rows.join("\n")
+    )
+}
+
+fn outcomes(czech: bool) -> String {
+    let head = [
+        "| Outcome | Whole | What it says |",
+        "| Výsledek | Úplný | Co říká |",
+    ][czech as usize];
+    let row = |o: &weapon_cases::Outcome| {
+        format!(
+            "| `{}` | {} | {} |",
+            o.word(),
+            yes(o.is_whole(), czech),
+            o.told()[czech as usize]
+        )
+    };
+    let rows: Vec<String> = weapon_cases::Outcome::ALL.iter().map(row).collect();
+    format!("{head}\n| --- | --- | --- |\n{}", rows.join("\n"))
+}
+
+fn services(czech: bool) -> String {
+    let head = [
+        "| Service | The question | What the client gets | Limits |",
+        "| Služba | Otázka | Co klient dostane | Meze |",
+    ][czech as usize];
+    let said = |t: &weapon_cases::pack::Text| if czech { t.cs.clone() } else { t.en.clone() };
+    let row = |p: &weapon_cases::pack::Pack| {
+        format!(
+            "| `{}` | {} | {} | {} |",
+            p.id,
+            said(&p.question),
+            said(&p.output),
+            said(&p.limits)
+        )
+    };
+    let rows: Vec<String> = weapon_cases::pack::PACKS.iter().map(row).collect();
+    format!("{head}\n| --- | --- | --- | --- |\n{}", rows.join("\n"))
+}
+
 fn surfaces_in_czech() -> String {
     let words = [
         ("| Surface | How | Entry points |", "| Rozhraní | Jak | Vstupní body |"),
@@ -646,7 +733,8 @@ fn derived(name: &str) -> String {
         "operations" => {
             let row = |o: &weapon_core::operations::Operation| {
                 let n = o.name;
-                format!("| {} | `weapon {n}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
+                let typed = typed(n);
+                format!("| {} | `weapon {typed}` | `POST /{n}` | `weapon_{n}` | `operate(\"{n}\", #{{…}})` | {} |", o.about, o.needs.modes().join(", "))
             };
             let head = "| Operation | Command line | HTTP | MCP | Rhai | Modes |\n| --- | --- | --- | --- | --- | --- |\n";
             let rows: Vec<String> = OPERATIONS.iter().map(row).collect();
@@ -665,6 +753,9 @@ fn derived(name: &str) -> String {
         "functions-cs" => functions_in_czech(),
         "arsenal-cs" => arsenal_in_czech(),
         "arsenal" => weapon_arsenal::catalog::table().trim_end().into(),
+        "kinds" | "kinds-cs" => kinds(name == "kinds-cs"),
+        "outcomes" | "outcomes-cs" => outcomes(name == "outcomes-cs"),
+        "services" | "services-cs" => services(name == "services-cs"),
         other => panic!("nothing derives `{other}`"),
     }
 }
@@ -710,6 +801,11 @@ fn complete(read: &dyn Fn(&str) -> String) -> Vec<String> {
         ("docs/federation.md", table),
         ("docs/arsenal.md", marks(&["arsenal"])),
         ("docs/arsenal.cs.md", marks(&["arsenal-cs"])),
+        ("docs/cases.md", marks(&["kinds", "outcomes", "services"])),
+        (
+            "docs/cases.cs.md",
+            marks(&["kinds-cs", "outcomes-cs", "services-cs"]),
+        ),
     ];
     let mut faults = Vec::new();
     for (file, names) in wanted {
@@ -823,6 +919,7 @@ fn source(of: &str, known: &Known) -> Vec<String> {
             let of = [
                 "weapon-core/benches/discovery",
                 "weapon-arsenal/benches/arsenal",
+                "weapon-cases/benches/cases",
             ];
             let all = of.iter().map(|f| format!("crates/{f}.rs"));
             all.flat_map(|f| after(&f, "c.bench_function(\"")).collect()
