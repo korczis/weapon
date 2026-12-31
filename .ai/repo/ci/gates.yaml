@@ -72,6 +72,10 @@ gates:
     job: site
     runs: node scripts/gates/papers.mjs
     summary: every article is a paper in both languages and leads to what it can be checked by, but for a list that only shrinks
+  - id: uses
+    job: site
+    runs: node scripts/gates/uses.mjs
+    summary: a test, a gate, a hook or a workflow runs every capability, but for a list that only shrinks and gives the reasons
   - id: read
     job: site
     runs: node scripts/gates/read.mjs

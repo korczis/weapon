@@ -461,6 +461,53 @@ fn the_page_of_the_rules_leads_to_each_test_or_to_its_file() {
 }
 
 #[test]
+fn what_holds_a_capability_leads_to_its_place_in_the_language_of_the_page() {
+    let mut words = model::load(WORDS).unwrap();
+    for lang in &mut words.by_lang {
+        lang["uses"] = json!({ "all": { "run-sh": {
+            "state": "tested", "gates": [{ "id": "g" }], "files": [{ "file": ".githooks/pre-commit" }],
+            "by": [{ "id": "peer" }], "rules": [{ "id": "r" }],
+            "tests": [{ "path": "tests/gates/#a" }, { "file": "demo/e2e.sh" }] } } });
+    }
+    // A theorem of the way every capability shares.
+    let shared = Test {
+        suite: "proofs".into(),
+        name: "allowed_iff".into(),
+        about: "It holds.".into(),
+        note: None,
+        file: "lean/A.lean".into(),
+        line: 7,
+        run: ("lean".into(), "allowed_iff".into()),
+        kind: State::Model,
+        state: State::Model,
+        took: None,
+        why: None,
+    };
+    let evidence = Evidence {
+        tests: vec![shared],
+        ..Default::default()
+    };
+    let files = files_in(&caps(), ABOUT, words, &evidence).unwrap();
+    let front: toml::Table = files["content/c/run-sh.cs.md"]
+        .trim_matches(['+', '\n'])
+        .parse()
+        .unwrap();
+    let extra = &front["extra"];
+    let url = |kind: &str, at: usize| extra["uses"][kind][at]["url"].as_str().unwrap().to_string();
+    let blob = |file: &str| format!("https://github.com/korczis/weapon/blob/0123456789/{file}");
+    assert_eq!(url("gates", 0), blob(".ai/repo/ci/gates.yaml"));
+    assert_eq!(url("files", 0), blob(".githooks/pre-commit"));
+    assert_eq!(url("by", 0), "/weapon/cs/c/peer/");
+    assert_eq!(url("rules", 0), "/weapon/cs/rules/#r");
+    assert_eq!(url("tests", 0), "/weapon/cs/tests/gates/#a");
+    assert_eq!(url("tests", 1), blob("demo/e2e.sh"));
+    assert!(url("way", 0).starts_with("/weapon/cs/tests/proofs/#"));
+    assert!(extra["rhai"].to_string().contains("run-sh"));
+    let told: Value = serde_json::from_str(&files["static/data/uses.json"]).unwrap();
+    assert_eq!(told["run-sh"]["state"], "tested");
+}
+
+#[test]
 fn every_capability_and_kind_gets_a_page_in_both_languages() {
     let files = files(&caps(), ABOUT).unwrap();
     for page in [

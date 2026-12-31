@@ -2592,7 +2592,7 @@ mod tests {
             "hash -p /x y",
             "./scripts/release.sh",
             "bash x.sh",
-            "just build",
+            "just compile",
             "node a.js",
             "osascript a.scpt",
             "python a.py",

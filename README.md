@@ -285,7 +285,8 @@ part (rule `project.use-case-is-a-paper`). The same bar holds for every service,
 and topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
 an article leads to the documents, tests, theorems, benchmarks, experiments and operations of the API that carry it, or
 says why one of these cannot exist. `node scripts/gates/papers.mjs` refuses the rest; the older articles below the bar
-stand in a list that only shrinks. The measurements the papers report are scripts in
+stand in a list that only shrinks. The page of a capability shows its calls and what holds it, read from the files that
+name it (rule `project.a-capability-shows-what-holds-it`); `node scripts/gates/uses.mjs` refuses one that nothing runs. The measurements the papers report are scripts in
 `docs/experiments/`; `just experiments` runs them again and compares them with the published
 numbers. An application says where weapon fits and where it does *not*. Every cross-link between a case and an
 application is checked both ways, the voice is held to `docs/register.md` (name the failure, prove

@@ -1808,6 +1808,8 @@ const LABS = {
     await green(page, '[data-answer]');
     const found = await page.locator('[data-answer]').innerText();
     for (const id of ['first', 'third']) await page.locator(`#lab-${id}`).selectOption('nothing_found');
+    // Green before and after: only the words tell that the new answer is drawn.
+    await settled(page, async () => await page.locator('[data-answer]').innerText() !== found);
     await green(page, '[data-answer]');
     assert.notEqual(await page.locator('[data-answer]').innerText(), found);
     await page.locator('#lab-third').selectOption('denied');
@@ -1873,6 +1875,12 @@ async function table(browser, l, env) {
   await count(rows, 1);
   await page.locator('#filter').fill('zzzz');
   await page.locator('section p[role=status]').waitFor();
+  await page.locator('[data-clear]').click();
+  await count(rows, 10);
+  // What holds a capability: the filter, and the page that says it, with a call for each surface.
+  await page.locator('#held').selectOption('by_hand');
+  await page.waitForFunction(() => location.search.includes('state=by_hand'));
+  await settled(page, async () => Number(await page.locator('[data-found]').innerText()) < total);
   await page.locator('[data-clear]').click();
   await count(rows, 10);
   await accessible(page, `${l.lang} table`);
@@ -2084,8 +2092,14 @@ async function unstored(browser, l, env) {
 async function phone(browser, l, env) {
   const view = await open(browser, { ...PHONE, locale: l.lang }, env);
   const { page } = view;
+  await view.visit(`${l.prefix}c/local-root-just-build/`);
+  await shown(page.locator('[data-held=by_hand] [data-reason]'));
   await view.visit(`${l.prefix}c/local-root-just-verify/`);
   await accessible(page, `${l.lang} capability`);
+  assert.ok(await overflow(page) <= 0, 'a capability scrolls sideways');
+  assert.equal(await page.locator('[data-calls] pre').count(), 3, 'a script, a program and an agent have their call');
+  assert.ok(await page.locator('#held [data-kind=tests] a').count() > 0, 'the tests that name it');
+  assert.equal(await page.locator('#held [data-kind=way] a').count(), 4);
   if (env.shots) await page.screenshot({ path: join(env.shots, `capability-${l.lang}-phone.png`), fullPage: true });
   await view.visit(l.prefix);
   await drawn(page);

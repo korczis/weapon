@@ -1,4 +1,4 @@
-<!-- of: d9e14650 -->
+<!-- of: 1f46c306 -->
 # weapon
 
 *[English](README.md)*
@@ -278,7 +278,8 @@ s obrázky, tabulkami a rovnicemi, které čísluje sestavení, a s tlačítkem,
 `project.every-article-is-a-paper`): všechny kreslí jedna šablona, `site/templates/paper.html`, a článek vede
 k dokumentům, testům, větám, benchmarkům, experimentům a operacím API, o které se opírá, nebo řekne, proč některé z nich
 být nemůže. Ostatní odmítne `node scripts/gates/papers.mjs`; starší články, které na to zatím nedosáhnou, drží seznam,
-který se jen zkracuje. Měření, o kterých články píšou, jsou skripty v `docs/experiments/`; `just experiments` je
+který se jen zkracuje. Stránka schopnosti ukazuje, jak ji zavolat a co ji drží, přečtené ze souborů, které ji jmenují
+(pravidlo `project.a-capability-shows-what-holds-it`); `node scripts/gates/uses.mjs` odmítne tu, kterou nic nespouští. Měření, o kterých články píšou, jsou skripty v `docs/experiments/`; `just experiments` je
 spustí znovu a porovná se zveřejněnými čísly. Použití říká, kam weapon patří a kam *ne*. Každý odkaz mezi případem
 a použitím se kontroluje oběma směry, hlas se řídí `docs/register.md` (pojmenovat selhání, doložit kontrolu, uvést mez)
 a úvodní stránka k nim vede bílé, šedé i černé čtení.

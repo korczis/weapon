@@ -214,15 +214,18 @@ fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) -> Vec<PathBuf> {
     missed
 }
 
+/// Say of a file that it is not listed, and why.
+fn unlisted(path: &Path, why: &str) {
+    tracing::warn!(path = %path.display(), %why, "not listed");
+}
+
 /// One script and its text, which define each other: they come from one reading.
 fn pipeline(path: &Path) -> Option<(Capability, String)> {
     let read = || match crate::scripts::own_file(path) {
         true => text_of(path),
         false => Err("is no plain file".into()),
     };
-    let place = path.display();
-    let warn = |why: &String| tracing::warn!("{place} {why}");
-    let text = read().inspect_err(warn).ok()?;
+    let text = read().map_err(|why| unlisted(path, &why)).ok()?;
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -377,13 +380,11 @@ fn discover_just(
     judge: bool,
     out: &mut Vec<Capability>,
 ) -> bool {
-    let place = path.display();
-    let warn = |why: &String| tracing::warn!("{place} {why}");
     let read = match judge {
         true => crate::justfile::read(path, root),
         false => crate::justfile::names(path),
     };
-    let read = read.inspect_err(warn);
+    let read = read.map_err(|why| unlisted(path, &why));
     let done = read.is_ok();
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let label = rel_label(path, module, root);
