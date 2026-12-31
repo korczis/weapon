@@ -18,7 +18,7 @@ use serde_json::{json, Map, Value};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::Config;
 
-pub(crate) const REPO: &str = "https://github.com/korczis/weapon";
+pub(crate) const REPO: &str = "https://github.com/korczis/weaponized";
 /// A link of the words to a topic.
 const TOPIC: &str = "](topic:";
 /// What a node of the graph may say it does to another, and the look of that edge.

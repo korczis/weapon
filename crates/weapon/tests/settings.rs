@@ -103,7 +103,8 @@ impl<'de> Deserializer<'de> for Asked<'_> {
         deserialize_u32 visit_u32 1;
         deserialize_u64 visit_u64 1;
         deserialize_f64 visit_f64 1.0;
-        deserialize_str visit_str "";
+        // Read as a time too, which asks for a text.
+        deserialize_str visit_str "2000-01-01T00:00:00Z";
         deserialize_string visit_str "";
         deserialize_any visit_str "";
     }

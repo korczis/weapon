@@ -73,6 +73,9 @@ command line and for `weapon mcp` in `WEAPON_TOKEN`. Each review says how it com
 | `same` | one person did both, or an agent of theirs did one of it |
 | `unknown` | at least one of them did not show who they are |
 
+`until` says when a right ends. From then on its token opens nothing, and a session that began with it starts nothing more. The right
+of an agent ends with that of its person.
+
 A token says who holds it. It gives nobody other rights than the local token does.
 
 ## From a case to somebody else

@@ -1,4 +1,4 @@
-<!-- of: 9ba2ade0 -->
+<!-- of: 2f870d2b -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -72,6 +72,9 @@ pod jeho `id`, ať je napsané jméno jakékoli: přes HTTP jako bearer token, v
 | `two` | dva lidé a oba prokázali, kdo jsou |
 | `same` | obojí udělal jeden člověk, nebo jednu část jeho agent |
 | `unknown` | aspoň jeden z nich neprokázal, kdo je |
+
+`until` říká, kdy oprávnění končí. Od té chvíle token nic neotevře a relace, která s ním začala, už nic nespustí. Oprávnění agenta končí
+s oprávněním jeho člověka.
 
 Token říká, kdo ho drží. Jiná práva než lokální token nikomu nedává.
 

@@ -125,6 +125,7 @@ impl Config {
         let who = self.principals.iter().filter(|p| p.token.opens(shown));
         // Every token is compared, so the time does not tell which one is near.
         let who = who.fold(None, |found, p| found.or(Some(p.who())));
+        let who = who.filter(|who| self.in_force(Some(who)).is_ok());
         (own || who.is_some()).then_some(Known { who })
     }
 

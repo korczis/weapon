@@ -735,10 +735,12 @@ impl Desk<'_> {
             true => serde_json::from_value::<T>(input).map_err(|e| e.to_string()),
             false => Err("the input is not an object".into()),
         };
-        operation.needs.met(self.cfg).map_err(|why| {
-            let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
-            self.audit.refuse(operation.name, self.caller, detail, why)
-        })?;
+        let may = self.cfg.in_force(self.audit.who());
+        may.and_then(|()| operation.needs.met(self.cfg))
+            .map_err(|why| {
+                let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
+                self.audit.refuse(operation.name, self.caller, detail, why)
+            })?;
         go(self, asked?)
     }
 
@@ -1203,6 +1205,35 @@ mod tests {
         let start: Value = serde_json::from_str(seen.last().unwrap()).unwrap();
         assert_eq!(start["params"]["name"], "masscan_scan_start");
         assert_eq!(start["params"]["arguments"]["exclude"], left);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A session goes on after its token was shown, and the right behind it may end in the meantime.
+    #[test]
+    fn a_right_that_ended_starts_nothing() {
+        let dir = dir("ended");
+        let mut cfg = scanner(&dir, vec![]);
+        let principals = json!([
+            { "id": "ann", "kind": "person", "until": "2026-01-01T00:00:00Z" },
+            { "id": "ben", "kind": "person", "until": "9999-01-01T00:00:00Z" },
+            { "id": "assistant", "kind": "agent", "for": "ann" },
+        ]);
+        cfg.principals = serde_json::from_value(principals).unwrap();
+        let asks = |n: usize| Desk {
+            cfg: &cfg,
+            audit: Audit::new(&cfg.audit_log).by(Some(cfg.principals[n].who())),
+            caller: "test",
+            gone: Arc::default(),
+            until: None,
+        };
+        // Neither the person nor the agent of theirs, whose own entry has no end.
+        for n in [0, 2] {
+            let why = asks(n).run("engagement", json!({})).unwrap_err();
+            assert_eq!(why, "the right of `ann` ended 2026-01-01 00:00:00 UTC");
+        }
+        asks(1).run("engagement", json!({})).unwrap();
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("the right of `ann` ended").count(), 2, "{log}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

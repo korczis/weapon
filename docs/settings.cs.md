@@ -160,6 +160,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `principal.id` | musí být uvedené |
 | `principal.kind` | musí být uvedené |
 | `principal.token_env` | nic |
+| `principal.until` | nic |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |

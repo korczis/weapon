@@ -1,6 +1,6 @@
 // The check of production after a deploy (the job "Verify production"): wait until the live site
 // contains the commit of this run (GITHUB_SHA), take the tree it was built from, and run the browser
-// suite and the site audit of that tree on the live address.
+// suite and the site audit of that tree on the live address, after the check of the domain (domain.mjs).
 //
 //   node scripts/gates/production.mjs     exit 0 passed, 1 refused; needs the whole history
 //
@@ -32,6 +32,7 @@ export async function main(env = process.env, { run = shell, act = start, second
     console.log(`production: judging ${there}`);
     const passed = act(['git', 'checkout', '-q', '--detach', there]) === 0
       && act(['bash', 'scripts/site-deps.sh', '--browser']) === 0
+      && act(['node', 'scripts/gates/domain.mjs']) === 0
       && act(['node', 'scripts/verify-production.mjs'], { SERVED: there, WAIT_SECONDS: String(Math.min(PAGES, left())) }) === 0
       && act(['node', 'scripts/gates/site-audit.mjs', SITE]) === 0;
     if (passed) return 0;

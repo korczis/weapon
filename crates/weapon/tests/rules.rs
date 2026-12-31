@@ -32,10 +32,18 @@ fn the_address_of_the_site_stands_once() {
         .lines()
         .find_map(|l| l.strip_prefix("base_url = "));
     let base = line.expect("a base_url").trim_matches('"');
-    let (host, folder) = base.rsplit_once('/').expect("a folder");
+    // The host ends at the first slash, and a site without a folder has none.
+    let (host, folder) = match base.trim_start_matches("https://").split_once('/') {
+        Some((_, folder)) => (base.trim_end_matches(folder).trim_end_matches('/'), folder),
+        None => (base, ""),
+    };
+    let folder = match folder {
+        "" => "/".to_string(),
+        folder => format!("/{folder}/"),
+    };
     let library = text("crates/weapon-site/src/lib.rs");
     assert!(library.contains(&format!("ORIGIN: &str = \"{host}\"")));
-    assert!(library.contains(&format!("ROOT: &str = \"/{folder}/\"")));
+    assert!(library.contains(&format!("ROOT: &str = \"{folder}\"")));
     assert!(text("site/static/robots.txt").contains(&format!("Sitemap: {base}/sitemap.xml")));
     let asks = |f: &str| {
         f.starts_with("scripts/") || f.starts_with("site/templates/") || f.starts_with("tests/")
@@ -47,6 +55,55 @@ fn the_address_of_the_site_stands_once() {
         typed.is_empty(),
         "the address is typed in {typed:?}; ask scripts/gates/address.mjs or `d.origin`"
     );
+}
+
+/// Where the text names a former address of the site or of the repository, by its line.
+fn old_addresses(text: &str) -> Vec<usize> {
+    let old = [
+        "korczis.github.io/weapon",
+        "korczis/weapon",
+        "owner:\"korczis\",name:\"weapon",
+    ];
+    // A longer name, such as that of a neighbour, is another one.
+    let ends =
+        |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let names = |line: &str| {
+        old.iter().any(|name| {
+            line.match_indices(name)
+                .any(|(at, _)| ends(&line[at + name.len()..]))
+        })
+    };
+    let lines = text.lines().enumerate().filter(|(_, line)| names(line));
+    lines.map(|(n, _)| n + 1).collect()
+}
+
+/// The site and the repository moved once (ADR 0022), and an old address leads on only for a while.
+#[test]
+fn no_file_names_an_old_address() {
+    let old = "korczis/weapon";
+    for bad in [
+        format!("git clone https://github.com/{old}"),
+        format!("{old}/pull/1"),
+    ] {
+        assert_eq!(old_addresses(&format!("one\n{bad}\n")), [2]);
+    }
+    for good in ["ized", "-ceh-site", "_x"] {
+        assert!(old_addresses(&format!("{old}{good}")).is_empty());
+    }
+    let own = [
+        "docs/adr/0022-the-address-is-weaponized-dev.md",
+        "crates/weapon/tests/rules.rs",
+    ];
+    let all = tracked();
+    let found = all.iter().filter(|(f, _)| !own.contains(&f.as_str()));
+    let found = found.map(|(f, text)| (f, old_addresses(text)));
+    let found: Vec<_> = found.filter(|(_, lines)| !lines.is_empty()).collect();
+    assert!(found.is_empty(), "an old address (ADR 0022): {found:?}");
+    let (_, cargo) = all
+        .iter()
+        .find(|(f, _)| f == "Cargo.toml")
+        .expect("it is tracked");
+    assert!(cargo.contains("repository = \"https://github.com/korczis/weaponized\""));
 }
 
 /// The default address of the server is Config's. A script, page or browser test takes it from
@@ -406,6 +463,12 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             has("verify", "    name: Verify production") && has("verify", "    needs: deploy"),
             "production is not verified after the deploy",
         ),
+        (
+            place("rust", "uses: taiki-e/install-action@just").is_some()
+                && place("rust", "uses: taiki-e/install-action@just")
+                    < place("rust", "run: bash scripts/coverage.sh"),
+            "the tests rely on a cache for just, which they start",
+        ),
         (!loose_step(workflow), "a step may be skipped or may fail"),
     ];
     let broken = rules.iter().filter(|(holds, _)| !holds);
@@ -635,6 +698,11 @@ fn only_what_passed_the_tests_is_published() {
             "      - uses: ./.github/actions/site\n",
             "      - uses: ./.github/actions/site\n        continue-on-error: true\n",
             "a step may be skipped",
+        ),
+        (
+            "      - uses: taiki-e/install-action@just\n",
+            "",
+            "rely on a cache",
         ),
         ("name: Verify production", "name: check", "not verified"),
         ("    needs: deploy\n", "", "not verified"),

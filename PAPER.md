@@ -4,7 +4,7 @@
 
 **Author.** Tomas Korcak
 **Venue.** CEH coursework / DEFCON-style technical session (working paper)
-**Artifact.** `weapon` — pure-Rust capability broker, MIT, <https://github.com/korczis/weapon>
+**Artifact.** `weapon` — pure-Rust capability broker, MIT, <https://github.com/korczis/weaponized>
 **Status.** Working paper accompanying an end-to-end, reproducible lab demo.
 
 ---
@@ -690,7 +690,7 @@ latent abuses as part of the record.
 The README lists [what the gates need](README.md#quality-bar-enforced-from-day-one).
 
 ```sh
-git clone https://github.com/korczis/weapon && cd weapon
+git clone https://github.com/korczis/weaponized && cd weaponized
 just verify          # lint, tests, coverage, Lean, lockfile, site, gates,
                      # browser test, site audit, demo test, experiments
 just bench           # Criterion benchmarks

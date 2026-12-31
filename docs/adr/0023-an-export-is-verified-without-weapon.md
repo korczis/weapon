@@ -33,6 +33,8 @@ weapon nor its operator can judge the result, without a second registry and a se
   the run, the input and the contract in force. The run is `partial`, because weapon cannot know what a program left out. A failure is a run too.
 - **Whoever shows a token of their own is named.** `[[principal]]` gives an id, a kind and the variable that holds the token. The id
   stands beside the typed name in the log and in the journal, and replaces neither. A token gives no right that the local one lacks.
+- **A right has an end.** `until` is asked again before each thing that runs, because a session outlives the moment in which
+  its token was shown. An agent's right ends with that of its person.
 - **An agent is no second person.** It names the person it acts for, and the two together are one pair of eyes.
 - **The journal gets a second form**, in which a line may carry who entered it. Lines of the first form stay as they are and are read.
 - **A witness signs four things**: the case, how many lines it has, the hash of the last, and the time on its own clock. It

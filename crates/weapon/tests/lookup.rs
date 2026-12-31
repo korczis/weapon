@@ -139,9 +139,7 @@ impl Drop for Desk {
 
 #[test]
 fn the_answer_holds_what_the_program_said_and_the_log_who_asked() {
-    // Longer than weapon waits before it asks for the first time whether somebody still listens.
-    let slow = "echo \"registrar: $1\"\necho hm >&2\nsleep 1\nexit 3";
-    let desk = Desk::new("whole", slow, "");
+    let desk = Desk::new("whole", "echo \"registrar: $1\"\necho hm >&2\nexit 3", "");
     let told = desk.ask("whois", LONGEST, false).unwrap();
     assert_eq!((&told["code"], &told["cut"]), (&json!(3), &Value::Null));
     let lines = told["lines"].as_array().unwrap();

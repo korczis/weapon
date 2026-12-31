@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::{NonZeroU16, NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
@@ -526,6 +527,9 @@ pub struct Principal {
     /// The person an agent acts for, by their `id`.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub acts_for: Option<String>,
+    /// When the right ends. Without it, it lasts as long as the entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<DateTime<Utc>>,
     /// The variable that holds the token. Unset, nobody can show it.
     #[serde(default)]
     pub token_env: String,
@@ -971,6 +975,24 @@ impl Config {
         open.ok_or_else(|| "introspect mode is disabled".into())
     }
 
+    /// Refuses whoever has no right any more. A session outlives the moment in which a token was shown, so
+    /// this is asked before each thing that runs. The right of an agent ends with that of its person.
+    pub fn in_force(&self, who: Option<&Who>) -> Result<(), String> {
+        let now = Utc::now();
+        let of = |who: &Who, id: &str| id == who.id || Some(id) == who.acts_for.as_deref();
+        let mut all = self.principals.iter();
+        let ended = all.find_map(|p| {
+            let theirs = who.is_some_and(|who| of(who, &p.id));
+            p.until
+                .filter(|end| theirs && *end <= now)
+                .map(|end| (&p.id, end))
+        });
+        match ended {
+            Some((id, end)) => Err(format!("the right of `{id}` ended {end}")),
+            None => Ok(()),
+        }
+    }
+
     /// Refuses a caller that wants to run something while `modes.orchestrate` is off.
     pub fn may_run(&self) -> Result<(), String> {
         let open = self.modes.orchestrate.then_some(());
@@ -1061,7 +1083,7 @@ impl Config {
             return Ok(None);
         }
         let known = self.knows(&shown.into()).and_then(|known| known.who());
-        let nobody = "WEAPON_TOKEN holds a token of no [[principal]] of the configuration";
+        let nobody = "WEAPON_TOKEN holds a token of no [[principal]] of the configuration, or of one whose `until` has passed";
         known.map(Some).ok_or_else(|| nobody.into())
     }
 

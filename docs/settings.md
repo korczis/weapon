@@ -159,6 +159,7 @@ change, so to fill a very long list entry by entry takes long.
 | `principal.id` | has to be there |
 | `principal.kind` | has to be there |
 | `principal.token_env` | none |
+| `principal.until` | none |
 | `rhai_dir` | `".weapon/scripts"` |
 | `root` | `"~/dev"` |
 | `script.items` | `100000` |

@@ -279,6 +279,42 @@ fn a_token_that_is_nobodys_and_principals_that_cannot_be_told_apart_stop_weapon(
     }
 }
 
+/// A right has an end, and from then on its token opens nothing on any surface.
+#[test]
+fn a_token_whose_time_is_over_is_nobodys() {
+    let ended = PRINCIPALS.replacen(
+        "id = 'ann'",
+        "id = 'ann'\nuntil = '2026-01-01T00:00:00Z'",
+        1,
+    );
+    let lasting = "id = 'ben'\nuntil = '9999-01-01T00:00:00Z'";
+    let place = place("ended", &ended.replacen("id = 'ben'", lasting, 1));
+    // The agent of ann has no longer right than ann.
+    for own in [ANN, BOT] {
+        let out = place.command(own).args(["case", "list"]).output().unwrap();
+        assert!(!out.status.success(), "{}", said(&out));
+        assert!(
+            said(&out).contains("whose `until` has passed"),
+            "{}",
+            said(&out)
+        );
+    }
+    let mut serve = place.command(BEN);
+    serve.arg("serve");
+    let server = common::serving(serve);
+    let opened = json!({ "title": "t", "question": "q", "client": "c", "synthetic": true });
+    let ask = |token: &str| {
+        let ask = ureq::post(&format!("{}/open_case", server.url));
+        let ask = ask.set("authorization", &format!("Bearer {token}"));
+        match ask.send_json(opened.clone()) {
+            Ok(told) => told.status(),
+            Err(ureq::Error::Status(code, _)) => code,
+            Err(why) => panic!("{why}"),
+        }
+    };
+    assert_eq!([ANN, BOT, BEN].map(ask), [401, 401, 200]);
+}
+
 /// A program that weapon starts learns no token of a person.
 #[test]
 fn no_program_learns_the_token_of_a_person() {

@@ -292,6 +292,7 @@ effects = { receiver = "read", spectrum = "read", devices = "read", emissions = 
 # [[principal]]
 # id = "analyst"
 # kind = "person"      # person, service or agent
+# until = "2027-06-30T00:00:00Z"   # when the right ends; without it, it lasts as long as the entry
 # token_env = "TOKEN_OF_ANALYST"
 #
 # [[principal]]
