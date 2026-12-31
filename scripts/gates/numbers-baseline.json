@@ -15,7 +15,7 @@
     },
     {
       "check": "docs/experiments/agent-reach/README.md",
-      "finding": "1 script; 19 tools; 6 capabilities",
+      "finding": "1 script; 6 capabilities",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
@@ -141,7 +141,7 @@
     },
     {
       "check": "site/i18n/use-cases/audit-mcp-agent-reach.toml",
-      "finding": "19 advertised; 19 nabízených; 19 tools; 19 nástrojů; 4 corrects; 6 capabilities; 1 script; 6 schopností; 1 skript",
+      "finding": "4 corrects; 6 capabilities; 1 script; 6 schopností; 1 skript",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },

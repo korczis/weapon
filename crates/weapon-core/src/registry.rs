@@ -46,9 +46,9 @@ pub struct Program<'a> {
 }
 
 impl Program<'_> {
-    /// Start it and wait for its end. Blocking.
-    pub fn run(&self) -> anyhow::Result<InvokeResult> {
-        let ran = execute(self.invocation, &self.extra, self.hidden);
+    /// Start it and wait for its end, or stop it when it says more than `most` bytes. Blocking.
+    pub fn run(&self, most: usize) -> anyhow::Result<InvokeResult> {
+        let ran = execute(self.invocation, &self.extra, self.hidden, most);
         ran.map_err(|e| anyhow::anyhow!("capability `{}`: {e}", self.id))
     }
 }
@@ -166,7 +166,7 @@ impl Registry {
 #[cfg(test)]
 pub(crate) fn invoke(reg: &Registry, modes: &Modes, id: &str) -> Result<InvokeResult, String> {
     match reg.judge(modes, id, &[], None)? {
-        Call::Program(program) => program.run().map_err(|e| e.to_string()),
+        Call::Program(program) => program.run(usize::MAX).map_err(|e| e.to_string()),
         Call::Script(saved) => Err(format!("{} is a script", saved.id)),
     }
 }
@@ -260,6 +260,19 @@ mod tests {
             ..modes
         };
         assert!(invoke(&r, &elevated, "echo").unwrap().success());
+    }
+
+    #[test]
+    fn a_program_that_is_not_there_is_named() {
+        let mut gone = cap("gone", CapabilityKind::Script, "script");
+        gone.invocation = Some(Invocation {
+            program: "/no/such/program".into(),
+            args: vec![],
+            cwd: std::env::temp_dir(),
+            max_extra: None,
+        });
+        let why = invoke(&Registry::new(vec![gone]), &Modes::default(), "gone").unwrap_err();
+        assert!(why.starts_with("capability `gone`: "), "{why}");
     }
 
     #[test]

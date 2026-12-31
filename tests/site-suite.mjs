@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { patient } from './ask.mjs';
 import { consoles } from './console-suite.mjs';
+import { readers } from './reader-suite.mjs';
 import { firstScan } from './first-scan.mjs';
 import { shownCalls } from './shown-calls.mjs';
 
@@ -20,6 +21,10 @@ export const LANGS = [
   { lang: 'en', other: 'cs', prefix: '', otherPrefix: 'cs/', query: 'coverage', gate: 'closed commands' },
   { lang: 'cs', other: 'en', prefix: 'cs/', otherPrefix: '', query: 'vyjimky', gate: 'zavrene prikazy' },
 ];
+
+/** What a browser does that lets no page store anything: even asking for the storage throws. */
+export const NO_STORAGE = () => ['localStorage', 'sessionStorage'].forEach((name) => Object.defineProperty(window, name, {
+  get() { throw new DOMException(`${name} is denied for this document`, 'SecurityError'); } }));
 
 /** A page that remembers every error, and `visit`, which keeps coverage across loads. */
 export async function open(browser, options, env) {
@@ -67,6 +72,10 @@ export async function open(browser, options, env) {
 export const WAIT = 20_000;
 const shown = (locator) => locator.waitFor({ timeout: WAIT });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: WAIT });
+/** Wait until `holds`: the address changes before the rows are drawn, all of them in one go. */
+async function settled(page, holds) {
+  for (let i = 0; i < 50 && !await holds(); i++) await page.waitForTimeout(100);
+}
 async function count(rows, wanted) {
   for (let i = 0; i < 50 && await rows.count() !== wanted; i++) await rows.page().waitForTimeout(100);
   assert.equal(await rows.count(), wanted);
@@ -178,6 +187,10 @@ async function landing(browser, l, env) {
   assert.equal(await page.getAttribute('html', 'lang'), l.lang);
   for (const id of SECTIONS) assert.equal(await page.locator(`section#${id}, div#${id}`).count(), 1, `#${id}`);
 
+  // Who we are and what we take on come first: rule project.home-page-speaks-for-the-cell.
+  const order = await page.locator('main section[id]').evaluateAll((all) => all.map((one) => one.id));
+  assert.deepEqual(order.slice(0, 3), ['top', 'use-cases', 'services'], 'the home page starts with something else');
+
   // The reader's language is offered, never forced; a dismissal is remembered.
   const hint = page.locator('[data-language-hint]');
   await shown(hint);
@@ -196,7 +209,7 @@ async function landing(browser, l, env) {
   if (env.shots) await page.screenshot({ path: join(env.shots, `landing-${l.lang}-desktop.png`), fullPage: true });
 
   // The promise about a scan leads to what it does not cover, and to a section that is there.
-  const beside = await page.locator('[data-promise] a').getAttribute('href');
+  const beside = await page.locator('#surfaces a[href$="#beside"]').getAttribute('href');
   assert.ok(await sectionOf(page, beside), `the promise leads to no section: ${beside}`);
   // Every mark beside an entry of the lists is explained under them: a category or state in the list
   // of marks, a shade by its own panel.
@@ -318,16 +331,24 @@ async function moved(page, was) {
   }, was);
   return at(page);
 }
-/** Where a node is on the screen: one with a page of its own, or the free corner of the box. */
+/** Where a node is on the screen: one with a page of its own, or the free corner of the box, below the
+    bar of the page, which can lie over a tall one. */
 const spot = (page, name) => page.evaluate((what) => {
   const box = document.getElementById('tools-graph');
   const rect = box.getBoundingClientRect();
-  if (what === 'corner') return { x: rect.left + 4, y: rect.top + 4 };
+  if (what === 'corner') {
+    const x = rect.left + 4;
+    let y = rect.top + 4;
+    while (!box.contains(document.elementFromPoint(x, y))) if ((y += 4) > rect.bottom) throw new Error('something lies over the whole graph');
+    return { x, y };
+  }
   const node = box._cy.nodes().filter((n) => n.data('href')).first();
   const { x, y } = node.renderedPosition();
   return { x: rect.left + x, y: rect.top + y };
 }, name);
-const shot = async (env, target, name) => { if (env.shots) await target.screenshot({ path: join(env.shots, `${name}.png`) }); };
+/** A picture, kept where the run asks for them. It is always taken: one of a figure taller than the window
+    changes what the browser says of its pointer, and a run without pictures would not see that. */
+const shot = (env, target, name) => target.screenshot(env.shots ? { path: join(env.shots, `${name}.png`) } : {});
 
 /** Every graph is moved by buttons, by keys while it has the focus, and by the wheel with Ctrl; the
     page keeps its plain wheel, its keys and its Tab; and the drawing follows the size of its box. */
@@ -512,6 +533,83 @@ async function graphs(browser, l, env) {
   await view.close(`${l.lang} graphs`);
 }
 
+/** A graph whose library does not come says so, and that it stands below as text. It is drawn when the
+    reader asks again, and a paper is printed without it. */
+async function undrawn(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    let broken = true;
+    await page.route('**/vendor/elk.bundled.js*', (route) => (broken ? route.abort() : route.fallback()));
+    await view.visit(l.prefix);
+    const figure = page.locator('figure', { has: page.locator('#tools-graph') });
+    const words = JSON.parse(await page.locator('[data-graph-words]').textContent());
+    await figure.scrollIntoViewIfNeeded();
+    await shown(figure.locator('[data-missing]'));
+    assert.equal(await figure.locator('[data-missing] [role=status]').textContent(), `${words.missing} ${words.instead}`);
+    assert.ok(await page.locator('#tools-graph').isHidden(), 'the box still promises a drawing');
+    assert.ok(await figure.locator('details li').count() > 1, 'there is no text below');
+    assert.ok(await overflow(page) <= 0);
+    if (env.shots) await figure.screenshot({ path: join(env.shots, `undrawn-site-${l.lang}-${viewport.width}.png`) });
+    broken = false;
+    await figure.locator('[data-again]').click();
+    await drawn(page);
+    await gone(figure.locator('[data-missing]'));
+    broken = true;
+    await view.visit(`${l.prefix}use-cases/`);
+    await view.visit(await page.locator('main a.case').first().evaluate((a, base) => a.href.slice(base.length), env.base));
+    await page.evaluate(() => { window.print = () => { window.printed = true; }; });
+    await page.locator('[data-print]').click();
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await view.close(`${l.lang} undrawn`, /Failed to load resource/);
+  }
+}
+
+/** The editor and the console of a topic whose script does not come: the page says so where they would
+    stand, the editor is a plain box meanwhile, and each comes when the reader asks again. */
+async function unloaded(browser, l, env) {
+  for (const viewport of [{ width: 1280, height: 900 }, PHONE.viewport]) {
+    const view = await open(browser, { viewport, locale: l.lang, reducedMotion: 'reduce', colorScheme: 'light' }, env);
+    const { page } = view;
+    const lab = page.locator('#lab');
+    const missing = lab.locator('[data-missing]').first();
+    const again = lab.locator('[data-again]').first();
+    let broken = true;
+    const barred = (route) => (broken ? route.abort() : route.fallback());
+    await page.route('**/vendor/codemirror.js*', barred);
+    await page.route('**/vendor/console.js*', barred);
+    const told = async (words) => {
+      await shown(missing);
+      assert.equal(await missing.locator('[role=status]').textContent(), words.missing);
+      assert.ok(await overflow(page) <= 0);
+      await accessible(page, `${l.lang} ${page.url()} without its script`);
+      if (env.shots) await lab.screenshot({ path: join(env.shots, `unloaded-${new URL(page.url()).pathname.split('/').at(-2)}-${l.lang}-${viewport.width}.png`) });
+    };
+    const data = async () => JSON.parse(await page.locator('[data-page-data]').textContent());
+    await view.visit(`${l.prefix}topics/rhai-editor/`);
+    await lab.scrollIntoViewIfNeeded();
+    const { words } = await data();
+    await told(words);
+    await page.getByLabel(words.editing, { exact: true }).fill('let here = 1;');
+    broken = false;
+    await again.click();
+    await lab.locator('.cm-line', { hasText: 'let here = 1;' }).waitFor({ timeout: WAIT });
+    await gone(missing);
+    broken = true;
+    await view.visit(`${l.prefix}topics/scan-console/`);
+    await told(await data());
+    assert.ok(await lab.locator('[data-cut]').isDisabled(), 'there is no connection to cut');
+    broken = false;
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await lab.locator('[data-said=engagement][data-kind=valid]').waitFor({ timeout: WAIT });
+    await gone(missing);
+    assert.ok(await lab.locator('[data-local]').evaluate((el) => el === document.activeElement), 'the keyboard lost its place');
+    assert.ok(await lab.locator('[data-cut]').isEnabled());
+    await view.close(`${l.lang} unloaded`, /Failed to load resource/);
+  }
+}
+
 /** The graph under a finger: one scrolls the page wherever it starts, two zoom, and in the full
     screen, where nothing scrolls, one moves the graph. A swipe that starts on a node opens nothing. */
 async function fingers(browser, l, env) {
@@ -624,7 +722,14 @@ async function fingers(browser, l, env) {
   await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const tap = async (name) => { const { x, y } = await spot(page, name); await page.touchscreen.tap(x, y); };
   const lit = (yes) => page.waitForFunction((want) => (document.getElementById('tools-graph')._cy.elements('.dim').length > 0) === want, yes);
+  // A mouse that rests on the node has lit it already, and the first tap still opens nothing.
+  const rest = await spot(page, 'node');
+  await page.mouse.move(rest.x - 300, rest.y);
+  await page.mouse.move(rest.x + 2, rest.y + 2, { steps: 5 });
+  await lit(true);
   await tap('node');
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), env.base + l.prefix, 'the first tap opened a page');
   await lit(true);
   await tap('corner');
   await lit(false);
@@ -652,6 +757,8 @@ async function models(page) {
       permission: labs.permission,
       rpc: (x) => facts(labs.rpc(x)),
       scope: (x) => labs.scope({ rate_max: 1000, rate: 100, time_max: 600, time: 60, ...x }),
+      correlate: labs.correlate,
+      flow: (x) => labs.flow(x).map((e) => (e.verdict === 'job' ? e.text : e.verdict)),
       guard: labs.guard,
       reactions: (x) => labs.reactions(x).map((e) => e.verdict),
       audit: labs.audit,
@@ -963,6 +1070,66 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** A paper prints although the library of its figures does not come: the reader's theme returns, and
+    the next print asks for the library again. */
+async function printing(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  await view.visit(`${l.prefix}use-cases/`);
+  const url = await page.locator('main ul li a.case').first().evaluate((a) => a.href);
+  const library = '**/vendor/elk.bundled.js*';
+  await page.route(library, (route) => route.abort());
+  await view.visit(url.slice(env.base.length));
+  await page.evaluate(() => {
+    window.print = () => { window.printed = { dark: document.documentElement.classList.contains('dark'), drawn: document.querySelectorAll('.figure .drawn').length }; };
+  });
+  const print = async () => {
+    await page.click('[data-print]');
+    await page.waitForFunction(() => window.printed, null, { timeout: WAIT });
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout: WAIT });
+    return page.evaluate(() => { const p = window.printed; window.printed = null; return p; });
+  };
+  assert.deepEqual(await print(), { dark: false, drawn: 0 }, 'without the library');
+  await page.unroute(library);
+  assert.deepEqual(await print(), { dark: false, drawn: await page.locator('.figure').count() }, 'the library is not asked for again');
+  await view.close(`${l.lang} printing`, /ERR_FAILED|did not load/);
+}
+
+/** What a reader of the other language is offered: a notice, not an error, so nothing in it is red,
+    and every word of it is in the language it offers. */
+async function offer(browser, l, env) {
+  for (const width of [390, 1280]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const what = `${l.lang} offer, ${width} px, ${colorScheme}`;
+      const view = await open(browser, { viewport: { width, height: 844 }, locale: l.other, colorScheme, reducedMotion: 'reduce' }, env);
+      const { page } = view;
+      await view.visit(l.prefix);
+      const hint = page.locator('[data-language-hint]');
+      await shown(hint);
+      const { colours, langs, small } = await hint.evaluate((box) => {
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const grey = (colour) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = colour;
+          pen.fillRect(0, 0, 1, 1);
+          const rgb = [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          return Math.max(...rgb) - Math.min(...rgb) < 16;
+        };
+        const parts = [box, ...box.querySelectorAll('*')];
+        const looks = parts.flatMap((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.borderTopColor]; });
+        return { colours: looks.filter((c) => !grey(c)), langs: [...new Set(parts.map((el) => el.closest('[lang]').lang))],
+          small: [...box.querySelectorAll('a, button')].filter((el) => el.getBoundingClientRect().height < 44).length };
+      });
+      assert.deepEqual({ colours, langs, small }, { colours: [], langs: [l.other], small: 0 }, what);
+      assert.equal(await hint.getByRole('button').innerText(), { en: 'Dismiss', cs: 'Zavřít' }[l.other], what);
+      assert.ok(await overflow(page) <= 0, what);
+      await accessible(page, what);
+      if (env.shots) await page.screenshot({ path: join(env.shots, `offer-${l.lang}-${width}-${colorScheme}.png`) });
+      await view.close(what);
+    }
+  }
+}
+
 /** The contact of a service: its link writes to the address it shows, with the page as subject. */
 async function contact(page, subject) {
   const link = page.locator('#contact a[href^="mailto:"]');
@@ -1114,6 +1281,8 @@ async function rehearsal(browser, l, env) {
   await wait('[data-new] [data-fact=transmits]', say.no);
   await reach('[data-act=start]');
   await page.keyboard.press('Enter');
+  // It is drawn once the scan runs. Who goes on before that passes the place where it will be.
+  await page.locator('[data-act=stop]').waitFor();
   await reach('[data-act=stop]');
   await page.keyboard.press('Enter');
   // The question stands on the harmless answer; the other one is a step back.
@@ -1418,7 +1587,7 @@ const LABS = {
     assert.deepEqual(sent, [], 'the lab sends nothing');
     await at('[data-tab=scan]').click();
   },
-  async editor(page) {
+  async editor(page, view, path) {
     await page.locator('#lab').scrollIntoViewIfNeeded();
     await shows(page, 'off');
     await tokens(page);
@@ -1444,6 +1613,16 @@ const LABS = {
     await page.waitForSelector('.editor-full', { state: 'detached' });
     await page.locator('[data-address]').fill('ws://[');
     await page.locator('[data-act=connect]').click();
+    await shows(page, 'off');
+    // A server that never says hello is told once. Only one that has said it is dialled again.
+    await page.routeWebSocket('ws://nobody.invalid/live', (socket) => socket.close());
+    await view.visit(path);
+    await page.locator('#lab').scrollIntoViewIfNeeded();
+    await shows(page, 'off');
+    await page.locator('[data-address]').fill('ws://nobody.invalid/live');
+    await page.locator('[data-act=connect]').click();
+    const closed = await page.evaluate(() => JSON.parse(document.querySelector('[data-page-data]').textContent).words.connection.closed);
+    await page.locator('[data-said=link][data-kind=error]').filter({ hasText: closed }).waitFor({ timeout: WAIT });
     await shows(page, 'off');
   },
   async recipes(page) {
@@ -1499,6 +1678,26 @@ const LABS = {
     await count(page.locator('[data-verdict=duplicate]'), 2);
     await page.locator('#lab-events').fill('masscan.record {');
     await count(page.locator('[data-verdict=invalid]'), 1);
+  },
+  async correlate(page) {
+    await says(page, '[data-score]', '20');
+    // The other maker joins nothing, a rehearsal beside the world is refused, an emptied field is no number.
+    await page.locator('#lab-network_vendor').fill('globex');
+    await page.locator('[data-score]').waitFor({ state: 'hidden' });
+    await page.locator('#lab-network_vendor').fill('acme');
+    await page.locator('#lab-gap').fill('0');
+    await says(page, '[data-score]', '25');
+    await page.locator('#lab-gap').fill('');
+    await page.locator('[data-score]').waitFor({ state: 'hidden' });
+  },
+  async flow(page) {
+    await count(page.locator('[data-verdict=job]'), 2);
+    await count(page.locator('[data-verdict=ended]'), 1);
+    // An excluded machine ends the flow earlier, before the second job.
+    await page.locator('#lab-excluded').fill('192.0.2.12');
+    await count(page.locator('[data-verdict=job]'), 1);
+    await page.locator('#lab-targets').fill('nonsense');
+    await count(page.locator('[data-verdict]'), 0);
   },
   async guard(page) {
     await says(page, '[data-ran]', '25');
@@ -1613,6 +1812,7 @@ async function evidence(browser, l, env) {
   assert.ok(all > 50, `${all} tests of weapon`);
   await page.locator('#filter').fill('TOKEN');
   await page.waitForFunction(() => location.search === '?q=TOKEN');
+  await settled(page, async () => await rows.count() < all);
   const some = await rows.count();
   assert.ok(some > 3 && some < all, `${some} of ${all}`);
   await view.visit(`${l.prefix}tests/weapon/?q=TOKEN`);
@@ -1634,7 +1834,9 @@ async function evidence(browser, l, env) {
   if (results) {
     await page.locator('#state').selectOption('stand_in');
     await page.waitForFunction(() => location.search === '?state=stand_in');
-    for (const state of await rows.evaluateAll((found) => found.map((r) => r.dataset.state))) assert.equal(state, 'stand_in');
+    const states = () => rows.evaluateAll((found) => found.map((r) => r.dataset.state));
+    await settled(page, async () => (await states()).every((state) => state === 'stand_in'));
+    for (const state of await states()) assert.equal(state, 'stand_in');
     assert.ok(await rows.count() > 0);
   }
 
@@ -1665,6 +1867,7 @@ async function evidence(browser, l, env) {
   await page.locator('#kind-menu input[value=proofs]').focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => location.search === '?kind=proofs');
+  await settled(page, async () => await found() < total);
   assert.ok(await found() < total);
   await page.keyboard.press('Escape');
   await page.locator('#filter').fill('exec');
@@ -1727,6 +1930,44 @@ async function crawl(browser, l, env) {
   assert.ok(seen.size > 20, `${l.lang}: only ${seen.size} pages found by links`);
   await view.close(`${l.lang} crawl`);
   return seen.size;
+}
+
+/** The site in a browser that stores nothing: a page of each kind and every lab open without an error,
+    the look follows the system, and what the reader chooses holds on the page. */
+async function unstored(browser, l, env) {
+  const view = await open(browser, { viewport: { width: 1280, height: 900 }, locale: l.lang, reducedMotion: 'reduce', colorScheme: l.lang === 'cs' ? 'dark' : 'light' }, env);
+  const { page } = view;
+  await page.addInitScript(NO_STORAGE);
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const system = l.lang === 'cs';
+  await view.visit(`${l.prefix}topics/`);
+  const labs = await page.$$eval('[data-has-lab]', (all) => all.map((a) => a.href));
+  const kinds = new Map();
+  for (const url of await page.evaluate(async () => [...(await (await fetch(document.querySelector('link[rel=canonical]').href.replace(/(cs\/)?topics\/$/, 'sitemap.xml'))).text()).matchAll(/<loc>([^<]+)/g)].map((one) => one[1]))) {
+    const path = url.slice(env.base.length);
+    if (path.startsWith('cs/') === (l.lang === 'cs')) {
+      const [kind, ...rest] = path.slice(l.prefix.length).split('/').filter(Boolean);
+      kinds.set(`${kind} ${rest.length}`, path);
+    }
+  }
+  assert.ok(kinds.size > 10, `only ${kinds.size} kinds of pages`);
+  for (const path of [...kinds.values(), ...new Set(labs.map((url) => url.slice(env.base.length)))]) {
+    await view.visit(path);
+    assert.equal(await dark(), system, `${path}: not the look of the system`);
+    // Alpine has started every part of it.
+    assert.equal(await page.locator('[x-cloak]').count(), 0, path);
+    await page.locator('#lab').scrollIntoViewIfNeeded({ timeout: 200 }).catch(() => {});
+  }
+  // The other language is offered, and the reader's choice leads there.
+  await view.visit(l.otherPrefix);
+  const offer = page.locator('[data-offer]');
+  await shown(offer);
+  await page.locator('[data-theme-toggle]').click();
+  assert.equal(await dark(), !system, 'the button of the look does nothing');
+  await offer.locator('a').click();
+  await page.waitForURL(env.base + l.prefix);
+  await gone(page.locator('[data-offer]'));
+  await view.close(`${l.lang} unstored`);
 }
 
 /** What only a small touch screen shows, and the switch of language. */
@@ -2014,7 +2255,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, apiPage, rules, menus, labs, rehearsal, crawl, landing, graphs, fingers, phone, narrow, table, evidence, highlight, code, plain];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 
@@ -2039,7 +2280,7 @@ export async function suite(browser, env) {
         console.log(`  ok    ${name}${pages ? `, ${pages} pages` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
       } catch (e) {
         failed.push(name);
-        const at = [...e.stack.replace(e.message, '').matchAll(/site-suite\.mjs:\d+/g)].map((m) => m[0].slice(15)).join(' < ');
+        const at = [...e.stack.replace(e.message, '').matchAll(/(?:site|reader)-suite\.mjs:\d+/g)].map((m) => m[0].replace('-suite.mjs', '')).join(' < ');
         console.error(`  FAIL  ${name}: ${e.message} ${at}`);
       }
     }

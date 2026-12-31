@@ -1,6 +1,6 @@
 /*
  * weapon — the parts of a page that the site, the console and the editor have in common: light and
- * dark, and a graph in its figure with the controls that move it.
+ * dark, a script brought on demand, and a graph in its figure with the controls that move it.
  *
  * It is the first script of every page and runs before the page is drawn, so that a dark page is
  * dark from the start. No text lives here: the page gives the words. graph.js draws; this only
@@ -12,20 +12,63 @@
   const root = document.documentElement;
   const isDark = () => root.classList.contains('dark');
 
+  /* ---- What a page remembers ---- */
+
+  /** What the reader chose for every visit. Everything else is of this tab. */
+  const CHOICES = ['color-theme', 'language'];
+  const room = (name) => (CHOICES.includes(name) ? localStorage : sessionStorage);
+  /** What the browser did not take: it may let no page store anything, or have no room left. */
+  const held = new Map();
+  /** What was kept under a name, otherwise null. */
+  function kept(name) {
+    if (held.has(name)) return held.get(name);
+    try {
+      return room(name).getItem(name);
+    } catch {
+      return null;
+    }
+  }
+  /** Keeps a text, at least as long as the page stands. Without room for it a reload finds the one
+      before: an older draft is more than none, and a server says that a token is not of this start. */
+  function keep(name, value) {
+    try {
+      room(name).setItem(name, value);
+      held.delete(name);
+    } catch {
+      held.set(name, value);
+    }
+  }
+
   /* ---- Light and dark: as the reader chose, otherwise as the system has it. ---- */
 
-  let chosen = null;
-  try {
-    chosen = localStorage.getItem('color-theme');
-  } catch { }
+  const chosen = kept('color-theme');
   root.classList.toggle('dark', chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   // The button is templates/partials/theme-button.html on every page.
   document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-theme-toggle]')) return;
     root.classList.toggle('dark');
-    localStorage.setItem('color-theme', isDark() ? 'dark' : 'light');
+    keep('color-theme', isDark() ? 'dark' : 'light');
     dispatchEvent(new Event('theme'));
   });
+
+  /* ---- A script brought when it is needed ---- */
+
+  const brought = new Map();
+  /** Once for each address. One that did not come is forgotten, so that asking again asks the server. */
+  function load(src) {
+    if (!brought.has(src)) {
+      brought.set(src, new Promise((done, fail) => {
+        const tag = Object.assign(document.createElement('script'), { src, onload: done });
+        tag.onerror = () => {
+          brought.delete(src);
+          tag.remove();
+          fail(new Error(src));
+        };
+        document.head.append(tag);
+      }));
+    }
+    return brought.get(src);
+  }
 
   /* ---- A graph ---- */
 
@@ -58,6 +101,46 @@
     seen.observe(box);
   }
 
+  /** Tab goes round inside a part that covers the page, and never to what lies behind it. */
+  function stay(box, event) {
+    if (event.key !== 'Tab') return;
+    const all = [...box.querySelectorAll('a[href], button:enabled, input, summary, [tabindex="0"]')]
+      .filter((el) => el.checkVisibility());
+    const [end, next] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+    const at = document.activeElement; // the box itself takes the focus when its text is clicked
+    if (at !== box && at !== end && box.contains(at)) return;
+    event.preventDefault();
+    next.focus();
+  }
+
+  /**
+   * What stands where something could not be loaded: a sentence, and a button that calls `retry`.
+   * `again` is the word on the button.
+   */
+  function gap(again, retry) {
+    const told = document.createElement('p');
+    told.setAttribute('role', 'status');
+    const ask = button('btn', { again: '' }, retry);
+    ask.textContent = again;
+    const el = Object.assign(document.createElement('div'), { hidden: true, className: 'well grid justify-items-start gap-3 p-4' });
+    el.dataset.missing = '';
+    el.append(told, ask);
+    return {
+      el,
+      say(text) {
+        el.hidden = false;
+        told.textContent = text;
+      },
+      /** Takes it away, and answers whether the keyboard stood there and needs another place. */
+      leave() {
+        const had = el.contains(document.activeElement);
+        el.hidden = true;
+        told.textContent = '';
+        return had;
+      },
+    };
+  }
+
   /**
    * A graph in its figure. The figure holds a `[data-graph-tools]` for the controls and a
    * `[data-graph-frame]` around the box that is drawn in. The site adds this to an Alpine component,
@@ -68,9 +151,11 @@
     full: false,
     drawing: null,
     drawn: false,
-    /** `load` brings ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */
-    mount(figure, { box, data, words, load }) {
-      Object.assign(this, { figure, box, data, words, load });
+    /** Whether something lies over the figure and has the keys. */
+    covered: () => false,
+    /** `files` are ELK, Cytoscape and graph.js; `words` are those of the site's `ui`. */
+    mount(figure, { box, data, words, files }) {
+      Object.assign(this, { figure, box, data, words, files });
       this.moves = MOVES.map(([name, word, path]) => {
         const el = button('btn w-11 px-0', { act: name }, () => this.act(name));
         el.setAttribute('aria-label', words[word]);
@@ -86,14 +171,19 @@
       this.hint.dataset.hint = '';
       figure.querySelector('[data-graph-tools]').append(...this.moves, this.turn, this.fill);
       this.frame = figure.querySelector('[data-graph-frame]');
-      this.frame.append(this.hint);
+      this.gap = gap(words.again, () => this.draw());
+      this.frame.append(this.hint, this.gap.el);
       // A plain wheel scrolls the page past the graph; a note says what zooms it.
       this.frame.addEventListener('wheel', (event) => {
         this.hint.hidden = !this.drawn || event.ctrlKey || event.metaKey;
         clearTimeout(this.quiet);
         this.quiet = setTimeout(() => { this.hint.hidden = true; }, 1500);
       }, { passive: true });
-      addEventListener('keydown', (event) => { if (event.key === 'Escape') this.restore(); });
+      addEventListener('keydown', (event) => {
+        if (!this.full || this.covered()) return;
+        if (event.key === 'Escape') this.maximize();
+        else stay(figure, event);
+      });
       this.update();
       whenSeen(box, () => {
         this.draw();
@@ -129,15 +219,25 @@
       else this.draw();
     },
     act(name) { window.weaponGraph.act(this.box, name); },
+    /** Without its libraries there is no drawing: the figure says so, and where the same is found. */
+    missing(is) {
+      const had = !is && this.gap.leave();
+      if (is) this.gap.say(`${this.words.missing} ${this.words.instead}`);
+      // How a drawing is moved is no help while there is none.
+      for (const el of [this.box, document.getElementById(this.box.getAttribute('aria-describedby'))]) el.hidden = is;
+      if (had) this.box.focus();
+    },
     // One drawing after another: some take two layouts, so side by side an older one could end last.
     // One that failed is waited for too, and does not stop the next.
     draw() {
-      this.drawing = Promise.all([Promise.allSettled([this.drawing]), this.load()]).then(async () => {
+      if (!this.gap.el.hidden) this.gap.say(this.words.bringing);
+      this.drawing = Promise.all([Promise.allSettled([this.drawing]), ...this.files.map(load)]).then(async () => {
+        this.missing(false);
         this.width = this.box.clientWidth;
         await window.weaponGraph.render(window.ELK, window.cytoscape, this.box, this.data, { dir: this.dir, full: this.full });
         this.drawn = !!this.box._cy;
         this.update();
-      });
+      }, () => this.missing(true));
       return this.drawing;
     },
     // From the direction on the screen: until the first flip the drawing chooses its own.
@@ -147,13 +247,11 @@
     },
     maximize() {
       this.full = !this.full;
+      document.documentElement.classList.toggle('overflow-hidden', this.full); // the page behind it stands still
       this.update();
       this.draw();
     },
-    restore() {
-      if (this.full) this.maximize();
-    },
   });
 
-  window.weaponParts = { isDark, graph };
+  window.weaponParts = { isDark, kept, keep, load, gap, stay, graph };
 })();

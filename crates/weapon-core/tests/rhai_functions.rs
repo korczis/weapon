@@ -5,7 +5,7 @@ use weapon_core::rhai_engine::FUNCTIONS;
 
 /// Functions of Rhai itself that the engine puts a guarded one in place of. The reader finds them in
 /// the book of Rhai.
-const GUARDED: [&str; 23] = [
+const GUARDED: [&str; 24] = [
     "!=",
     "==",
     "all",
@@ -19,6 +19,7 @@ const GUARDED: [&str; 23] = [
     "index_of",
     "map",
     "pad",
+    "parse_json",
     "reduce",
     "reduce_rev",
     "replace",

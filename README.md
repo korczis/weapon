@@ -72,25 +72,28 @@ For your **own** systems, or ones you are contracted to test.
 - **Programs on this machine, in the same engagement.** `weapon arsenal run nmap 192.0.2.0/28 --ports 80,443
   --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
   permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
-  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. Programs
+  top of it. A second process of weapon kills nmap when its time is over or when weapon ends. As
+  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
-  engagement. Command line only, limits included: [`docs/arsenal.md`](docs/arsenal.md).
+  engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
+- **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
+  opens nothing: it picks a host among those that were asked for (`lean/Weapon/Flow.lean`), and every job
+  spends a permit of its own: [`docs/flows.md`](docs/flows.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
 - **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
-  waveglass, majordomus and algoglyph. Nothing is transmitted.
-- **Cross-layer correlation, with a capped score (ADR 0001 §3).** The core library has a function,
-  which no command or server calls yet, that can join a physical (RF)
+  waveglass, majordomus, algoglyph and nmap. Nothing leaves the machine.
+- **Cross-layer correlation, with a capped score (ADR 0001 §3).** `weapon correlate` joins a physical (RF)
   [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +
   time-window coincidence is *capped* at a low confidence
   ([`VENDOR_TIME_CAP`](crates/weapon-core/src/correlation.rs)) — weak evidence
   stays weak — and the join is **refused** outright (not merely scored low) on a
   same-layer pair, a simulated-vs-real mismatch, an unknown time (a replay), or a
   clock error wider than the window. Time proximity can only lower the score,
-  never raise it; a join emits nothing. The cap and the time-monotonicity are
+  never raise it; a join emits nothing. HTTP, MCP, Rhai and WebMCP ask the same. The cap and the time-monotonicity are
   proven in Lean4 (`lean/Weapon/Correlation.lean`). weapon never decodes IQ: a
-  physical Observation would come from a decoded frame, and nothing feeds one in yet.
+  person or a script writes the physical Observation from a decoded frame, and nothing feeds one in by itself.
 - **Threat model & self-audit.** See [`PAPER.md`](PAPER.md) §6 for a frank audit
   of the tool against its own safety claims (CORS and the local token, the `sh()` token path, plugin
   loading, `danger`, the log of refusals), the fixes and their limits.
@@ -147,11 +150,11 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 <!-- derived:surfaces -->
 | Surface | How | Entry points |
 | --- | --- | --- |
-| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `react`, `arsenal`, `serve`, `mcp` |
-| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
-| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
+| CLI | `weapon <cmd>` | `discover`, `openapi`, `list`, `describe`, `summary`, `functions`, `invoke`, `rhai`, `tools`, `call`, `scan`, `library`, `jobs`, `records`, `engagement`, `stop`, `events`, `compare`, `correlate`, `react`, `arsenal`, `serve`, `mcp` |
+| MCP (stdio) | `weapon mcp` | `weapon_summary`, `weapon_discover`, `weapon_list`, `weapon_describe`, `weapon_invoke`, `weapon_rhai`, `weapon_rhai_check`, `weapon_rhai_functions`, `weapon_exec`, `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
+| HTTP + Swagger | `weapon serve` | `/call`, `/capabilities`, `/capabilities/{id}`, `/compare`, `/console`, `/correlate`, `/discover`, `/editor`, `/engagement`, `/events`, `/exec`, `/healthz`, `/invoke`, `/jobs`, `/library`, `/live`, `/react`, `/records`, `/rhai`, `/rhai/check`, `/rhai/functions`, `/scan`, `/stop`, `/summary`, `/tools`; the page is `/swagger`, and `weapon openapi` prints the document |
 | Browser | `weapon serve` | `/console` (Operations as forms, scans planned and followed, two scans compared; a page over the operations and /live); `/editor` (The Rhai editor, a page that talks to /live) |
-| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library` |
+| WebMCP | `/console` in a browser that has it | `weapon_tools`, `weapon_call`, `weapon_scan`, `weapon_jobs`, `weapon_records`, `weapon_engagement`, `weapon_stop`, `weapon_events`, `weapon_compare`, `weapon_library`, `weapon_correlate`, `weapon_react` |
 <!-- /derived -->
 
 ## Console
@@ -164,7 +167,7 @@ that sends nothing.
   see. It lists the scanner's jobs, also those of other clients, follows one while it runs, reads the
   records of an old one, and asks before it stops one. When the connection drops, it goes on where it was;
   when the scanner does not answer for a few seconds, it says so. What you typed stays in the tab, also
-  in the other language.
+  in the other language; in a browser that lets no page store anything, only until you leave the page.
 - **Compare** says what opened and closed between two jobs, and which hosts answered alike, as a table
   and as a graph.
 - **Operations** has one form for each operation above, made from its JSON Schema, and one for each tool
@@ -172,7 +175,8 @@ that sends nothing.
 
 In a browser that has [WebMCP](https://webmachinelearning.github.io/webmcp/), the page offers the operations
 to the browser's agent. What reads runs at once. A call that changes something, and a scan the agent has
-planned, waits until you allow it on the page.
+planned, waits until you allow it on the page. The rest of the page does not need it: when its script cannot
+be loaded, the page says so and offers another try.
 [How that was decided](docs/ARCHITECTURE.md#the-agent-of-a-browser).
 
 Names, banners and errors come from strangers and are shown as text only. The page loads and asks nothing
@@ -185,7 +189,7 @@ address the server prints after `editor:`; it brings the local token, which `run
 The address is printed only in a terminal. Otherwise open `/editor#local=<token>` with the token from
 the file.
 The editor has highlighting, completion of the capabilities found, faults as you type,
-run, stop and save. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
+run, stop and save. When CodeMirror cannot be loaded, a plain box takes its place and runs and saves the same. It talks to `/live`, a WebSocket with one JSON object per frame; the protocol
 is at the top of `crates/weapon/src/live.rs`. The same socket [follows a scan](docs/federation.md#following-a-scan) while it runs. The server accepts its own page only. Name others in
 `live_origins` or `WEAPON_LIVE_ORIGINS`, separated by spaces. `sh()` in a script run there needs
 exec mode and the caller's token.
@@ -204,7 +208,7 @@ A script gets these functions and no others:
 | `count() -> int` | The number of capabilities; introspect mode only |
 | `invoke(id, args = []) -> string` | Run a capability; answers its result as JSON text |
 | `sh(command) -> string` | Run a shell command; exec mode only |
-| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library |
+| `operate(name, input) -> value` | Run an operation of weapon: tools, call, scan, jobs, records, engagement, stop, events, compare, library, correlate, react |
 | `log(value)` | Write a line to the audit log |
 | `print(value)` | Show a value in the output |
 <!-- /derived -->
@@ -234,7 +238,8 @@ Every graph, on the site and in the console, is one component: `site/static/asse
 it and `parts.js` beside it carries its controls. Buttons, a pinch or
 Ctrl/⌘ and the wheel zoom it; with the focus on it, `+`, `-`, `0` and the arrow keys do the same and
 move it. A plain wheel and one finger always scroll the page, and the drawing follows the size of
-its box.
+its box. When its libraries do not load, the figure says so and where the same stands as text, and it
+can be tried again.
 
 The **use cases** (`site/i18n/use-cases/`) and **applications** (`site/i18n/applications/`) are
 further entity families: the job a reader brings weapon to do, and the engagement those jobs

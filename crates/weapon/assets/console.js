@@ -13,7 +13,8 @@
 (function () {
   'use strict';
 
-  const { field, given, load, own, pause } = window.weaponLive;
+  const { field, given, own, pause } = window.weaponLive;
+  const { load, kept: stored, keep: put } = window.weaponParts;
   const { words, lang } = JSON.parse(document.querySelector('[data-page-data]').textContent);
   const root = document.querySelector('[data-console]');
   const ROW = 44; // the height of a line of the table, a finger wide
@@ -120,13 +121,13 @@
     if (kind !== 'error') write(el, ...rich(message));
     else write(el, `${server ? words.refused : words.failed}: `, server ? quoted(message) : message, more);
   }
-  /** No second press while the first is answered. The focus stays where the reader had it. */
+  /** No second press while the first is answered. The focus comes back, unless the reader went on. */
   function hold(el, within = el) {
     const had = within.contains(document.activeElement);
     el.disabled = true;
     return () => {
       el.disabled = false;
-      if (had) el.focus();
+      if (had && [document.body, el].includes(document.activeElement)) el.focus();
     };
   }
   /** Name and value, side by side. What nobody told is left out. */
@@ -149,8 +150,8 @@
    * another scanner and a reload bring it back. Only a plan does not outlive them.
    */
   const drafts = {
-    read: (name) => JSON.parse(sessionStorage.getItem(`weapon-form:${name}`) || '{}'),
-    write: (name, values) => sessionStorage.setItem(`weapon-form:${name}`, JSON.stringify(values)),
+    read: (name) => JSON.parse(stored(`weapon-form:${name}`) || '{}'),
+    write: (name, values) => put(`weapon-form:${name}`, JSON.stringify(values)),
   };
   /** What stands in a control, before anybody reads a value out of it. */
   const raw = (el) => (el.type === 'checkbox' ? el.checked : el.value);
@@ -208,6 +209,10 @@
       const el = make('input', { className: 'control', value: value ?? '', autocomplete: 'off', spellcheck: false });
       return [el, () => el.value];
     },
+    script(schema, value) {
+      const el = make('textarea', { className: 'control py-2 font-mono', rows: 8, spellcheck: false, value: value ?? '' });
+      return [el, () => el.value];
+    },
     json(schema, value, name) {
       const el = make('textarea', { className: 'control py-2 font-mono', rows: 3, spellcheck: false, value: value === undefined ? '' : JSON.stringify(value) });
       return [el, () => {
@@ -222,6 +227,7 @@
   function kindOf(schema) {
     const type = [schema.type].flat().find((t) => t !== 'null');
     if (schema.enum) return 'choice';
+    if (schema.contentMediaType) return 'script';
     if (type === 'array' && schema.items?.type === 'string') return 'lines';
     if (type === 'integer') return 'number';
     return CONTROLS[type] ? type : 'json';
@@ -419,8 +425,15 @@
   const agent = (() => {
     // The lab of the public site plays a recording: it has no server, so it offers no agent anything.
     const { recorded } = window.weaponLive;
-    const ready = recorded ? Promise.resolve() : load('/editor/webmcp.js');
     const said = status('agent');
+    said.tabIndex = -1; // the keyboard stands here when the button beside it goes
+    const gap = window.weaponParts.gap(words.graph.again, () => {
+      gap.say(words.agent_bringing);
+      start();
+    });
+    // Resolved once webmcp.js is there; the rest of the page never waits for it.
+    let arrived;
+    const here = new Promise((done) => { arrived = done; });
     const calls = make('div', { className: 'grid min-w-0 gap-4', data: { agent: '' } });
     calls.setAttribute('aria-live', 'assertive');
     let mine = new AbortController();
@@ -448,22 +461,35 @@
       if (name === 'scan' && !input.plan) jobs.read();
       return told;
     };
-    const stop = () => mine.abort();
+    function stop() {
+      if (recorded) return;
+      mine.abort();
+      if (gap.leave()) said.focus();
+      if (said.dataset.kind !== 'off') tell(said, 'off', words.agent_off);
+    }
     /** Offered while the page is connected, and to nobody else than this browser. */
     async function start() {
       if (recorded) return;
-      stop();
+      mine.abort();
       mine = new AbortController();
       const { signal } = mine;
       const { page_tools: tools, operations: all } = link.hello;
-      await ready;
-      const told = await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
+      try {
+        await load('/editor/webmcp.js');
+      } catch {
+        if (!signal.aborted) gap.say(words.agent_missing);
+        return;
+      }
+      arrived();
+      // The connection may have ended meanwhile, before the script came or before the browser answered.
+      const told = !signal.aborted && await window.weaponTools.offer({ tools, operations: all, send, consent, words, signal });
       if (signal.aborted) return;
+      if (gap.leave()) said.focus();
       if (!told) tell(said, 'none', words.agent_none);
       else if (told.refused.length) tell(said, 'error', told.refused.join('; '));
       else tell(said, 'on', say(words.agent_on, { n: number(tools.length), api: told.api }));
     }
-    return { ready, said, calls, start, stop };
+    return { here, said, gap: gap.el, calls, start, stop };
   })();
 
   /* ---- A table that draws only the lines in view ---- */
@@ -840,6 +866,7 @@
       el,
       follow,
       open,
+      has: (job) => job === now.job,
       /** What the followed job tells of itself, which is newer than any list; nothing of another one. */
       telling: (of, job) => (now.over || of !== now.remote || job !== now.job ? null : { state: now.state, records: records.size() }),
       again() {
@@ -911,7 +938,7 @@
       // The list is made anew; the reader's place in it is not lost.
       const here = document.activeElement.closest('[data-jobs] [data-job]')?.dataset.job;
       list.replaceChildren(...all.map((job) => entry(job, of)));
-      if (here) ([...list.children].find((one) => one.dataset.job === here)?.querySelector('button') || again).focus();
+      if (here) ([...list.children].find((one) => one.dataset.job === here)?.lastElementChild || again).focus();
       foreign.hidden = !all.some(({ state: word, ...rest }) => !words.states[word] || written(rest));
       warning.textContent = all.some((job) => job.open) ? words.one_at_a_time : '';
       readers.forEach((one) => one(all));
@@ -1029,13 +1056,6 @@
     return { nodes, edges };
   }
 
-  /** What draws, brought once and only when something is to be drawn. */
-  let brought = null;
-  const library = () => {
-    brought ??= Promise.all(['elk.js', 'cytoscape.js', 'graph.js'].map((file) => load(`/editor/${file}`)));
-    return brought;
-  };
-
   /** The drawing stands beside the table, never in its place; too many cards say nothing. */
   function drawing(groups, out) {
     const drawn = projection(groups);
@@ -1052,7 +1072,7 @@
       make('p', { id, className: 'mt-2 text-sm' }, `${words.graph.light} ${words.graph.help}`));
     // It fills the screen, so the place beside the table is its parent's.
     out.append(make('div', { className: 'min-w-0 self-start' }, figure));
-    window.weaponParts.graph().mount(figure, { box, data: drawn, words: words.graph, load: library });
+    window.weaponParts.graph().mount(figure, { box, data: drawn, words: { ...words.graph, instead: words.graph_instead }, files: ['elk.js', 'cytoscape.js', 'graph.js'].map((file) => `/editor/${file}`) });
   }
 
   function groups(all) {
@@ -1119,9 +1139,10 @@
         const parts = [make('h3', { className: 'font-semibold text-heading [overflow-wrap:anywhere]', data: { pair: '' } }, say(words.compared, input))];
         if (answer.caveats.length) parts.push(under(words.caveats), make('ul', { className: 'list-disc pl-5', data: { caveats: '' } }, ...answer.caveats.map((one) => make('li', { data: { caveat: one.code } }, caveat(one)))));
         if (answer.not_grouped) parts.push(note(make('span', {}, `${words.not_grouped}: `, quoted(answer.not_grouped)), 'ungrouped'));
-        for (const name of ['opened', 'closed']) {
+        // Only some scanners tell that a port gave no answer.
+        for (const name of ['opened', 'closed', ...(answer.unanswered.length ? ['unanswered'] : [])]) {
           const ports = table(name, words[name]);
-          ports.add(answer[name]);
+          ports.add(name === 'unanswered' ? answer[name].map((one) => ({ ...one, open_in: words[one.open_in] })) : answer[name]);
           parts.push(under(`${words[name]}: ${number(answer[name].length)}`), answer[name].length ? ports.el : note(words.none_changed, 'none'));
         }
         const both = make('div', { className: 'grid min-w-0 gap-4 lg:grid-cols-2' });
@@ -1167,15 +1188,20 @@
       const found = Object.fromEntries(names.filter((key) => here[key]).map((key) => [key, here[key]]));
       return names.every((key) => key in found) ? { ...example, ...found } : found;
     }
-    /** The same call on every surface. */
+    /** The same call on every surface, as webmcp.js writes it: shown as soon as that is there. */
     function calls(name, value) {
-      const tool = window.weaponTools && link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
-      const every = tool ? Object.entries(window.weaponTools.samples(name, tool.name, value)) : [];
-      return make('details', { className: 'well min-w-0', hidden: !tool, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls),
-        ...every.map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } }, make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+      const el = make('details', { className: 'well min-w-0', hidden: true, data: { calls: '' } }, make('summary', { className: 'flex min-h-11 cursor-pointer items-center px-4' }, words.calls));
+      agent.here.then(() => {
+        const tool = link.hello.page_tools.find((one) => one._meta['weapon/operation'] === name);
+        if (!tool) return; // no agent is offered it, so there are no calls to show
+        el.append(...Object.entries(window.weaponTools.samples(name, tool.name, value)).map(([surface, text]) => make('div', { className: 'grid min-w-0 gap-1 border-t border-default p-4', data: { call: surface } },
+          make('p', { className: 'mark' }, surface), code(text, `${surface}: ${name}`))));
+        el.hidden = false;
+      });
+      return el;
     }
     const every = make('a', { className: 'inline-flex min-h-11 items-center font-medium text-fg-brand underline', href: root.dataset.api, data: { api: '' } }, words.operations_every);
-    return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
+    return [make('p', { className: 'text-sm' }, say(words.operations_about, { n: number(all.length) })), row(every), agent.said, agent.gap, ...all.map((one) => entry(one.name, one.effect, rich(words.asks[one.name] || one.about), () => {
       const { properties = {}, examples: [example = {}] = [] } = one.input;
       const value = known(example);
       return [shut(one) || form({
@@ -1207,9 +1233,19 @@
     return jobs.read();
   }
 
+  /** The job in the address, opened as soon as the server lets this page read, and once. */
+  async function arrive() {
+    const [remote, wanted] = [jobs.pick.value, asked.get('job')];
+    const listed = await refresh();
+    // Whoever chose something else in the meantime keeps it.
+    if (!remote || !wanted || ['missing', 'stale'].includes(token.dataset.kind) || remote !== jobs.pick.value || wanted !== asked.get('job') || watch.has(wanted)) return;
+    const known = listed.find((one) => one.id === wanted);
+    if (known?.open) watch.follow(remote, wanted, known.transmits);
+    else watch.open(remote, wanted, known || { state: words.unlisted });
+  }
+
   /** The first `hello` says what there is; the page is made from it once. */
   async function begin() {
-    await agent.ready;
     const { operations: all, scanners, introspect } = link.hello;
     const none = () => [note(introspect ? words.no_scanner : words.no_look, 'none')];
     jobs.offer(scannerOf(asked.get('remote'))?.name);
@@ -1219,20 +1255,13 @@
     bodies.compare.append(heading(words.compare), ...(scanners.length ? compare() : none()));
     bodies.operations.append(heading(words.operations_title), ...operations(all));
     if (!key.value) tell(token, 'missing', words.no_token);
-    const wanted = asked.get('job');
-    const remote = jobs.pick.value;
-    const listed = await refresh();
-    // Whoever chose something else in the meantime keeps it.
-    if (!remote || !wanted || !key.value || remote !== jobs.pick.value || wanted !== asked.get('job')) return;
-    const known = listed.find((one) => one.id === wanted);
-    if (known?.open) watch.follow(remote, wanted, known.transmits);
-    else watch.open(remote, wanted, known || { state: words.unlisted });
+    await arrive();
   }
 
   const nav = make('nav', { className: 'flex flex-wrap gap-2' }, ...tabs);
   nav.setAttribute('aria-label', words.views);
   root.append(make('section', { className: 'panel grid gap-3 p-4' }, linked, token), agent.calls, nav, ...Object.values(bodies));
-  key.addEventListener('change', refresh);
+  key.addEventListener('change', arrive);
   jobs.pick.addEventListener('change', () => {
     remember({ remote: jobs.pick.value, job: '', before: '', after: '' });
     jobs.clear();

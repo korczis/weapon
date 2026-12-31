@@ -5,13 +5,19 @@
 //! level is an entry of a list or of a map, so `script.items` bounds how deep that goes, and
 //! [`with_room`] gives the script a thread whose stack holds it. The entries do not show what a function
 //! holds: `|| g` keeps `g`, and that may be such a function again, without end. [`kept`] and
-//! [`no_bound_function`] let no script keep a function that holds a value, so none is inside another.
+//! [`no_bound_function`] let no script keep a function that holds a value, so none is inside another. What
+//! nests as deep as a text is long, a text that is read as a script inside another, no script can ask for:
+//! the engine has no `eval`, and reads JSON as data.
 
 use std::cell::Cell;
+use std::marker::PhantomData;
 use std::thread::Builder;
 
 use rhai::{ASTNode, Array, Dynamic, Engine, EvalAltResult, EvalContext, Expr, FnPtr, Map, Stmt};
 use rhai::{FnCallExpr, Position, AST};
+use serde::de::DeserializeOwned;
+
+use crate::rhai_guards;
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
@@ -21,27 +27,85 @@ const LEVEL: usize = 4 << 10;
 /// Lists and maps are each bounded by `items`, and a value may have both. One call may put such a value
 /// into another before it is measured; measuring, copying and dropping that takes half a level at most.
 const LEVELS: usize = 2;
-/// What everything else needs, as `the_deepest_script_fits_the_stack_of_a_thread` shows.
-const REST: usize = 8 << 20;
-/// The entries of a value on a thread without room. It has 2 MiB at least, and this takes half.
-const NO_ROOM: usize = (1 << 20) / (LEVEL * LEVELS);
+/// What everything else needs, as `the_deepest_script_fits_its_stack` shows.
+const REST: usize = 32 << 20;
 /// How deep a value may nest that leaves the script. A reader of JSON takes no more either.
 const OUT: usize = 128;
 
 thread_local! {
-    static ROOM: Cell<usize> = const { Cell::new(NO_ROOM) };
+    static ROOM: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-/// The most entries that a value may have on this thread.
-pub(crate) fn room() -> usize {
-    ROOM.get()
+/// That this thread has the stack of a script. Only [`with_room`] makes one, and reading or running a script
+/// asks for it, so nothing does either on another thread. That the stack is large enough is no matter of
+/// types: tests hold that. Each example that must not compile stands below one that does and differs in one line.
+///
+/// ```
+/// use weapon_core::rhai_room::{with_room, Room};
+/// use std::marker::PhantomData;
+/// fn reads(_: &Room) {}
+/// let there: PhantomData<*const ()> = PhantomData;
+/// with_room(100, |room| reads(room)).unwrap();
+/// ```
+///
+/// ```compile_fail,E0451
+/// use weapon_core::rhai_room::{with_room, Room};
+/// use std::marker::PhantomData;
+/// fn reads(_: &Room) {}
+/// let there: PhantomData<*const ()> = PhantomData;
+/// reads(&Room { items: 100, _here: there });
+/// ```
+///
+/// It is lent for the work only and does not go to another thread:
+///
+/// ```
+/// fn sent(_: impl Send) {}
+/// weapon_core::rhai_room::with_room(100, |_| sent(100)).unwrap();
+/// ```
+///
+/// ```compile_fail,E0277
+/// fn sent(_: impl Send) {}
+/// weapon_core::rhai_room::with_room(100, |room| sent(room)).unwrap();
+/// ```
+///
+/// Without it no reaction is loaded:
+///
+/// ```no_run
+/// use weapon_core::{audit::Audit, reactor::{Limits, Reactor}, rhai_room::Room};
+/// fn loads(room: &Room) {
+///     Reactor::load(room, "", todo!(), Limits::default(), false, Audit::new("log")).ok();
+/// }
+/// ```
+///
+/// ```compile_fail,E0061
+/// use weapon_core::{audit::Audit, reactor::{Limits, Reactor}, rhai_room::Room};
+/// fn loads(room: &Room) {
+///     Reactor::load("", todo!(), Limits::default(), false, Audit::new("log")).ok();
+/// }
+/// ```
+pub struct Room {
+    items: usize,
+    /// A pointer is for one thread.
+    _here: PhantomData<*const ()>,
+}
+
+impl Room {
+    fn here(items: usize) -> Self {
+        let _here = PhantomData;
+        Self { items, _here }
+    }
+
+    /// The most entries that a value may have here.
+    pub(crate) fn items(&self) -> usize {
+        self.items
+    }
 }
 
 /// Do something on a thread whose stack holds a value of so many entries, however it nests, and wait for
-/// it. On such a thread already it is done at once.
-pub fn with_room<T: Send>(items: usize, work: impl FnOnce() -> T + Send) -> Result<T, String> {
-    if room() >= items {
-        return Ok(work());
+/// it. On such a thread already it is done at once. Any other may be too small for the script itself.
+pub fn with_room<T: Send>(items: usize, work: impl FnOnce(&Room) -> T + Send) -> Result<T, String> {
+    if let Some(held) = ROOM.get().filter(|held| *held >= items) {
+        return Ok(work(&Room::here(held)));
     }
     let none = |why: &dyn std::fmt::Display| {
         format!("no stack for values of {items} entries (script.items): {why}")
@@ -51,8 +115,8 @@ pub fn with_room<T: Send>(items: usize, work: impl FnOnce() -> T + Send) -> Resu
         .and_then(|n| n.checked_add(REST));
     let stack = stack.ok_or_else(|| none(&"it is too large"))?;
     let work = || {
-        ROOM.set(items);
-        work()
+        ROOM.set(Some(items));
+        work(&Room::here(items))
     };
     std::thread::scope(|all| {
         let thread = Builder::new().name("script".into()).stack_size(stack);
@@ -69,11 +133,17 @@ fn nests(value: &Dynamic, most: usize) -> bool {
     map.is_some_and(|map| most == 0 || map.values().any(|v| nests(v, most - 1)))
 }
 
-/// A value of the script for everything outside it, whose threads have an ordinary stack.
-pub(crate) fn out<T: serde::de::DeserializeOwned>(value: &Dynamic) -> Fallible<T> {
+/// Whether a value may leave the script: threads outside it have an ordinary stack.
+pub(crate) fn leaves(engine: &Engine, value: &Dynamic) -> Fallible<()> {
     if nests(value, OUT) {
         return Err(format!("a value that nests more than {OUT} deep stays in the script").into());
     }
+    rhai_guards::measure(engine, value)
+}
+
+/// A value of the script for everything outside it.
+pub(crate) fn out<T: DeserializeOwned>(engine: &Engine, value: &Dynamic) -> Fallible<T> {
+    leaves(engine, value)?;
     rhai::serde::from_dynamic(value)
 }
 
@@ -113,30 +183,43 @@ fn asks(call: &FnCallExpr, asked: &Expr, before: usize) -> bool {
 /// that is not where the function is asked.
 pub(crate) fn kept(script: &AST) -> Option<(String, Position)> {
     let mut found = None;
-    script.walk(&mut |path: &[ASTNode]| {
-        let [above @ .., ASTNode::Expr(function), ASTNode::Stmt(Stmt::Share(names))] = path else {
-            return true;
-        };
-        let asked = match above.last() {
-            Some(ASTNode::Expr(Expr::MethodCall(call, _))) => asks(call, function, 1),
-            Some(ASTNode::Expr(Expr::FnCall(call, _)) | ASTNode::Stmt(Stmt::FnCall(call, _))) => {
-                asks(call, function, 0)
-            }
-            _ => false,
-        };
-        if !asked {
-            let (name, _) = &names[0];
-            found = Some((bound(&name.name), name.pos));
-        }
-        asked
-    });
+    script.walk(&mut |path: &[ASTNode]| look(path, &mut found));
     found
+}
+
+/// Look at the last node of the path. Answers whether to go on.
+fn look(path: &[ASTNode], found: &mut Option<(String, Position)>) -> bool {
+    let (above, function, names) = match path {
+        // Rhai's walk leaves out what a `break` gives. It is the only node with something inside that it does
+        // not go into: `no_place_for_a_function_is_left_out` has them all.
+        [.., ASTNode::Stmt(Stmt::BreakLoop(Some(given), ..))] => {
+            let mut path = path.to_vec();
+            return given.walk(&mut path, &mut |path: &[ASTNode]| look(path, found));
+        }
+        [above @ .., ASTNode::Expr(function), ASTNode::Stmt(Stmt::Share(names))] => {
+            (above, function, names)
+        }
+        _ => return true,
+    };
+    let asked = match above.last() {
+        Some(ASTNode::Expr(Expr::MethodCall(call, _))) => asks(call, function, 1),
+        Some(ASTNode::Expr(Expr::FnCall(call, _)) | ASTNode::Stmt(Stmt::FnCall(call, _))) => {
+            asks(call, function, 0)
+        }
+        _ => false,
+    };
+    if !asked {
+        let (name, _) = &names[0];
+        *found = Some((bound(&name.name), name.pos));
+    }
+    asked
 }
 
 fn bound(name: &str) -> String {
     format!(
         "a function that takes `{name}` from around it is written where it is asked, as in \
-        `list.map(|x| x + {name})`: kept, it could hold others without end"
+        `list.map(|x| x + {name})`: kept, it could hold others without end. One that is kept takes it \
+        as an argument, as in `let f = |x, {name}| x + {name};`"
     )
 }
 
@@ -180,7 +263,7 @@ mod tests {
             (
                 |a| {
                     let mut engine = Engine::new();
-                    crate::rhai_guards::guard(&mut engine);
+                    rhai_guards::guard(&mut engine, &Default::default());
                     engine
                         .set_max_string_size(1 << 20)
                         .set_max_array_size(DEEP)
@@ -217,20 +300,118 @@ mod tests {
 
     #[test]
     fn a_thread_has_the_room_that_was_asked_for() {
-        assert_eq!(room(), NO_ROOM);
-        let inside = || {
-            let here = std::thread::current().id();
-            let same = with_room(4000, || std::thread::current().id());
-            (room(), same == Ok(here))
+        let id = |_: &Room| std::thread::current().id();
+        let inside = |room: &Room| {
+            let same = with_room(4000, |inner| (id(inner), inner.items()));
+            (room.items(), same == Ok((id(room), 5000)))
         };
         assert_eq!(with_room(5000, inside), Ok((5000, true)));
-        assert_eq!(room(), NO_ROOM);
+        assert_ne!(with_room(1, id), Ok(std::thread::current().id()));
         for many in [usize::MAX, usize::MAX / LEVEL / LEVELS - REST] {
-            let why = with_room(many, || ()).unwrap_err();
+            let why = with_room(many, |_| ()).unwrap_err();
             assert!(why.contains("(script.items)"), "{why}");
         }
-        let panics = std::panic::catch_unwind(|| with_room(5000, || panic!("as it was")));
+        let panics = std::panic::catch_unwind(|| with_room(5000, |_| panic!("as it was")));
         assert_eq!(panics.unwrap_err().downcast_ref(), Some(&"as it was"));
+    }
+
+    /// Wherever a script can write down a function that holds a value, it is found. The first word of what
+    /// Rhai shows of a statement is its kind, and each kind that has something inside is here, but for
+    /// `FnCall`: only the optimizer makes that one, and it is off.
+    #[test]
+    fn no_place_for_a_function_is_left_out() {
+        let kept_here = "f(|| n)";
+        let mut kinds = BTreeSet::new();
+        for place in [
+            "HERE;",
+            "let x = HERE;",
+            "const X = HERE;",
+            "export let x = HERE;",
+            "let x = 0; x = HERE;",
+            "let x = 0; x += HERE;",
+            "let x = [0]; x[HERE] = 1;",
+            "let x = #{}; x.y = HERE;",
+            "if HERE {}",
+            "if true { HERE; }",
+            "if true {} else { HERE; }",
+            "if true {} else if HERE {}",
+            "switch HERE { _ => 1 }",
+            "switch 1 { 1 => HERE }",
+            "switch 1 { 1 if HERE => 1 }",
+            "switch 1 { 0..3 => HERE }",
+            "switch 1 { 0..3 if HERE => 1 }",
+            "switch 1 { 1 => 1, _ => HERE }",
+            "while HERE {}",
+            "while true { HERE; }",
+            "loop { HERE; }",
+            "do { HERE; } while true",
+            "do {} while HERE",
+            "do {} until HERE",
+            "for i in HERE {}",
+            "for i in 0..1 { HERE; }",
+            "{ HERE; }",
+            "try { HERE; } catch {}",
+            "try {} catch { HERE; }",
+            "try {} catch (e) { HERE; }",
+            "loop { break HERE; }",
+            "while true { break HERE; }",
+            "loop { break loop { break HERE; }; }",
+            "loop { break [1, #{ a: loop { break g(HERE); } }]; }",
+            "return HERE;",
+            "throw HERE;",
+            "import HERE as x;",
+            "fn own() { let n = 1; HERE; }",
+            "fn own() { let n = 1; loop { break HERE; } }",
+            "g(HERE);",
+            "1 + g(HERE);",
+            "n.g(HERE);",
+            "n?.g(HERE);",
+            "n.y.g(HERE).z;",
+            "`${HERE}`;",
+            "[HERE];",
+            "#{ a: HERE };",
+            "n[HERE];",
+            "n[0][HERE];",
+            "n in HERE;",
+            "-HERE;",
+            "(HERE);",
+            "true && HERE;",
+            "false || HERE;",
+            "() ?? HERE;",
+            "[1].map(|x| HERE);",
+            "[1].map(|x| loop { break HERE; });",
+        ] {
+            let mut engine = Engine::new();
+            engine.set_optimization_level(rhai::OptimizationLevel::None);
+            let script = format!("let n = 1; {}", place.replace("HERE", kept_here));
+            let read = engine.compile(&script).expect(place);
+            read.walk(&mut |path: &[ASTNode]| {
+                if let Some(ASTNode::Stmt(one)) = path.last() {
+                    let shown = format!("{one:?}");
+                    kinds.insert(shown.split(['(', ' ']).next().map(String::from));
+                }
+                true
+            });
+            assert!(kept(&read).is_some(), "{place}");
+        }
+        for kind in [
+            "Assignment",
+            "Block",
+            "BreakLoop",
+            "Do",
+            "Expr",
+            "For",
+            "If",
+            "Import",
+            "Return",
+            "Share",
+            "Switch",
+            "TryCatch",
+            "Var",
+            "While",
+        ] {
+            assert!(kinds.contains(&Some(kind.into())), "{kind}: {kinds:?}");
+        }
     }
 
     /// A function of Rhai that takes another is in the table, or takes it for a look at itself.

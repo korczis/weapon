@@ -58,10 +58,14 @@ title = { en = "Rehearsal before action", cs = "Nejdřív nanečisto" }
 en = '''
 Without `--live` a reaction [only rehearses](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Tools that their server [declares read-only](topic:mcp-federation) are really called, so the script sees real answers. A call that could change something is recorded and answered with `planned: true`. The printed lines then show what the script would have done, on real data. A tool that may reach the network is refused even with `--live`: a scan starts only [inside the engagement](topic:scoped-recon).
 
+A program or an agent can rehearse too: `POST /react`, `weapon_react` and `operate("react", …)` take a script and the id of a job, [run the handlers on what the job has told so far](test:weapon-core/operations::tests::handlers_are_rehearsed_on_a_job_and_change_nothing) and answer the firings. There is no `--live` there. To act on findings, a person starts the command.
+
 The rehearsal is not a full simulation. A script that uses the answer of a skipped call takes a different path from the live one.
 '''
 cs = '''
 Bez přepínače `--live` se reakce [jen zkouší](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing). Nástroje, které jejich server [prohlašuje za pouze čtoucí](topic:mcp-federation), se opravdu zavolají, takže skript vidí skutečné odpovědi. Volání, které by mohlo něco změnit, se zaznamená a dostane odpověď `planned: true`. Vypsané řádky pak na skutečných datech ukážou, co by skript udělal. Nástroj, který může sáhnout na síť, se odmítne i s `--live`: sken začne jen [v rozsahu zakázky](topic:scoped-recon).
+
+Zkoušet může i program nebo agent: `POST /react`, `weapon_react` a `operate("react", …)` vezmou skript a id úlohy, [spustí obsluhy na tom, co úloha zatím oznámila](test:weapon-core/operations::tests::handlers_are_rehearsed_on_a_job_and_change_nothing), a odpoví, co se spustilo. `--live` tam není. Aby se na nález opravdu reagovalo, musí člověk spustit příkaz.
 
 Zkouška není úplná simulace. Skript, který pracuje s odpovědí vynechaného volání, půjde jinou cestou než naostro.
 '''

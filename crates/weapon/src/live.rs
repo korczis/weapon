@@ -529,11 +529,8 @@ pub(crate) mod tests {
         )
         .await;
         assert_eq!(said["items"], json!([]));
-        assert!(
-            begun.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            begun.elapsed()
-        );
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{took:?}");
         std::fs::remove_dir_all(root).unwrap();
     }
 

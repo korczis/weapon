@@ -259,8 +259,9 @@
       });
 
       // Light a node's neighbourhood; dim the rest.
-      var active = null;
+      var active = null, tapped = null; // a mouse lights a node too, and that is no first tap
       function lightUp(node) {
+        if (active !== node) tapped = null;
         active = node;
         var nb = node.closedNeighborhood();
         cy.elements().addClass('dim');
@@ -268,9 +269,15 @@
         nb.nodes().addClass('lit');
         node.connectedEdges().removeClass('dim').addClass('lit');
       }
-      function clearLight() { active = null; cy.elements().removeClass('dim lit'); }
-      cy.on('mouseover', 'node', function (e) { lightUp(e.target); });
-      cy.on('mouseout', 'node', function () { if (!touch) clearLight(); });
+      function clearLight() { active = tapped = null; cy.elements().removeClass('dim lit'); }
+      cy.on('mouseover', 'node', function (e) {
+        lightUp(e.target);
+        el.style.cursor = e.target.data('href') ? 'pointer' : '';
+      });
+      cy.on('mouseout', 'node', function () {
+        el.style.cursor = '';
+        if (!touch) clearLight();
+      });
       // Tapping the background clears a stuck highlight (the only way to reset on touch).
       cy.on('tap', function (e) { if (e.target === cy) clearLight(); });
       // Tap a node: light it; a node with a page opens it (second tap on an
@@ -278,10 +285,10 @@
       cy.on('tap', 'node', function (e) {
         var node = e.target, href = node.data('href');
         if (!href) { lightUp(node); return; }
-        if (touch && active !== node) { lightUp(node); return; }
+        // The event says that it was a finger: a device with a mouse may not call itself a touch device.
+        if (/^touch/.test(e.originalEvent.type) && tapped !== node) { lightUp(node); tapped = node; return; }
         window.location.href = href;
       });
-      cy.nodes('[href]').forEach(function (n) { n.style('cursor', 'pointer'); });
 
       el._cy = cy;
       el._dir = laid.dir;

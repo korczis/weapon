@@ -103,13 +103,13 @@ jobs:
             external/masscan/rust
             external/waveglass/native/server
             external/algoglyph
-      - name: The capture library masscan loads
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev
+      - name: nmap, and the capture library masscan loads
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpcap-dev nmap
       # The console of `weapon serve` runs in a browser here, against the real scanner.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Both paths end to end, nothing transmitted
+      - name: Both paths end to end, no packet of a scan leaves the machine
         shell: bash scripts/evidence.sh neighbours -eo pipefail {0}
         run: bash scripts/neighbours.sh
       - name: Keep what the tests said, for the site

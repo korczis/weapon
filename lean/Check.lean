@@ -85,6 +85,18 @@ instance (before after : List Nat) (p : Nat) :
     Decidable (Findings.closed (· ∈ before) (· ∈ after) p) := by
   unfold Findings.closed; infer_instance
 
+instance (before after silent : List Nat) (p : Nat) :
+    Decidable (Findings.toldOpened (· ∈ before) (· ∈ after) (· ∈ silent) p) := by
+  unfold Findings.toldOpened; infer_instance
+
+instance (before after silent : List Nat) (p : Nat) :
+    Decidable (Findings.toldClosed (· ∈ before) (· ∈ after) (· ∈ silent) p) := by
+  unfold Findings.toldClosed; infer_instance
+
+instance (before after silentBefore silentAfter : List Nat) (p : Nat) :
+    Decidable (Findings.unanswered (· ∈ before) (· ∈ after) (· ∈ silentBefore) (· ∈ silentAfter) p) := by
+  unfold Findings.unanswered; infer_instance
+
 /-- A scanner with `job` records that tells `page` at a time, calls the total `total` and puts the
 next page `skew` too far. -/
 def scanner (job page total skew : Nat) (at_ : Nat) : Findings.Page Nat :=
@@ -127,6 +139,9 @@ def hint : String → Option Bool
   | "true" => some true
   | "false" => some false
   | _ => none
+
+def host (x : Nat) : Json := toJson x
+def idle (most : Nat) : Json := toJson [most]
 
 /-- Every question. A border stands beside what lies on either side of it. -/
 def questions : List Question := [
@@ -265,6 +280,25 @@ def questions : List Question := [
       let opened := ports.filter fun p => decide (Findings.opened (· ∈ before) (· ∈ after) p)
       let closed := ports.filter fun p => decide (Findings.closed (· ∈ before) (· ∈ after) p)
       return json% { "opened": $(opened), "closed": $(closed) } },
+  { name := "unanswered"
+    cases :=
+      let scans : List (List Nat) := [[], [1], [1, 2]]
+      let silent : List (List Nat) := [[], [1], [2, 3], [0, 1, 2, 65535]]
+      scans.flatMap fun before => scans.flatMap fun after =>
+        silent.flatMap fun first => silent.map fun second =>
+          json% { "before": $(before), "after": $(after), "silent_before": $(first), "silent_after": $(second) }
+    answer := fun case => do
+      let (before, after) := (← field (List Nat) case "before", ← field (List Nat) case "after")
+      let first ← field (List Nat) case "silent_before"
+      let second ← field (List Nat) case "silent_after"
+      let ports := [0, 1, 2, 3, 65535]
+      let opened := ports.filter fun p =>
+        decide (Findings.toldOpened (· ∈ before) (· ∈ after) (· ∈ first) p)
+      let closed := ports.filter fun p =>
+        decide (Findings.toldClosed (· ∈ before) (· ∈ after) (· ∈ second) p)
+      let unknown := ports.filter fun p =>
+        decide (Findings.unanswered (· ∈ before) (· ∈ after) (· ∈ first) (· ∈ second) p)
+      return json% { "opened": $(opened), "closed": $(closed), "unanswered": $(unknown) } },
   { name := "read"
     cases := [
         -- the job's records, those of a page, what the job and the page call the total, the skew
@@ -286,7 +320,39 @@ def questions : List Question := [
     answer := fun case => do
       let log := List.range (← field Nat case "log")
       let (kept, cursor) := Follow.follow log (← field Nat case "cursor") (← field (List Nat) case "pages")
-      return json% { "kept": $(kept), "cursor": $(cursor) } }]
+      return json% { "kept": $(kept), "cursor": $(cursor) } },
+  { name := "joined"
+    cases := ([[], [(5, 9)], [(1, 2), (3, 4)], [(1, 2), (4, 5)], [(1, 9), (2, 3), (11, 12)],
+        [(1, 4), (1, 6), (7, 7)], [(0, most32), (3, 4)], [(0, most32 - 1), (most32, most32)],
+        [(0, 0), (most32, most32)]] : List Ranges).map fun of => json% { "of": $(pairs of) }
+    answer := fun case => return pairs (joined (← ranges case "of")) },
+  { name := "handed"
+    cases :=
+      let targets : List Ranges := [[(8, 15)], [(7, 16)], [(0, 1), (3, 3)], [(0, most32)],
+        [(most32 - 2, most32)]]
+      let holes : List Ranges := [[], [(8, 8)], [(15, 20)], [(9, 14), (11, 12)], [(0, most32)],
+        [(most32, most32)], [(0, 7), (16, most32)]]
+      targets.flatMap fun of => holes.map fun without =>
+        json% { "of": $(pairs of), "without": $(pairs without) }
+    answer := fun case => return pairs (handed (← ranges case "of") (← ranges case "without")) },
+  -- A number of `all` is a host that was found, and `[n]` an idle step that takes at most so many.
+  -- Each asks for 10 to 20 and 30 without 15 to 16.
+  { name := "flow"
+    cases := ([[], [host 10], [host 9, host 10, host 20, host 21, idle 9],
+        [host 14, host 15, host 16, host 17, idle 9], [host 30, host 29, host 31, idle 1],
+        [host 12, host 12, idle 9, host 12, idle 9], [idle 3, host 11, idle 0, idle 1, idle 1],
+        [host 13, host 11, host 12, idle 2, host 10, host 13, idle 1, idle 5]] : List (List Json)).map
+      fun all => json% { "of": [[10, 20], [30, 30]], "without": [[15, 16]], "all": $(all) }
+    answer := fun case => do
+      let ok := allowed (← ranges case "of") (← ranges case "without")
+      let all ← (← field (List Json) case "all").mapM fun one => match fromJson? (α := Nat) one with
+        | .ok x => .ok (Happens.found x)
+        | .error _ => return Happens.idle (← fromJson? (α := List Nat) one).sum
+      let line := Line.run ok all
+      -- A batch is told in order, since the code tells it as ranges.
+      let begun := line.begun.map (·.mergeSort)
+      return json% { "begun": $(begun), "waiting": $(line.waiting.length),
+        "known": $(line.known.length) } }]
 
 /-- What a definition is made of, through the library and this file, and no further. -/
 partial def reach (env : Environment) (seen : NameSet) (name : Name) : NameSet :=

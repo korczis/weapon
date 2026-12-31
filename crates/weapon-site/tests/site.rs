@@ -22,6 +22,13 @@ description = { en = "What it is", cs = "Co to je" }
 href = "#a"
 label = { en = "First", cs = "První" }
 about = { en = "One", cs = "Jedna" }
+[[footer]]
+title = { en = "For programs", cs = "Pro programy" }
+links = [
+  { href = "api/", label = { en = "The API", cs = "Rozhraní" } },
+  { href = "tests/", label = { en = "What was tested", cs = "Co je otestováno" } },
+  { href = "/llms.txt", label = { en = "For models", cs = "Pro modely" } },
+]
 [[menus]]
 id = "services"
 [[menus]]
@@ -479,8 +486,27 @@ fn every_capability_and_kind_gets_a_page_in_both_languages() {
         ["Rhai", "Shell", "desk@example.org", "{n} test", "peer"]
     );
     let search: Value = serde_json::from_str(&files["static/data/search.cs.json"]).unwrap();
-    assert_eq!(search.as_array().unwrap().len(), 11);
-    assert_eq!(search[1]["kind"], "Služba");
+    let found = |url: &str| -> Vec<&Value> {
+        let rows = search.as_array().unwrap().iter();
+        rows.filter(|r| r["url"] == url).collect()
+    };
+    for url in [
+        "/weapon/cs/api/",
+        "/weapon/cs/services/#contact",
+        "/weapon/cs/services/vet/",
+    ] {
+        assert_eq!(found(url).len(), 1, "{url}: {search}");
+    }
+    assert_eq!(found("/weapon/cs/services/vet/")[0]["kind"], "Služba");
+    // What the foot links to is found under the title of its column, and the API page only once.
+    for (url, name) in [
+        ("/weapon/cs/tests/", "Co je otestováno"),
+        ("/weapon/llms.txt", "Pro modely"),
+    ] {
+        let row = json!({ "name": name, "about": "", "url": url, "kind": "Pro programy" });
+        assert_eq!(found(url), [&row], "{search}");
+    }
+    assert_eq!(search.as_array().unwrap().len(), 15);
     assert_eq!(cs["surfaces"]["tabs"][0]["url"], "/weapon/cs/topics/one/");
     assert_eq!(flow["data"]["nodes"][2]["href"], "/weapon/cs/topics/one/");
     assert_eq!(cs["topics_list"][1]["lab"], "guard");
@@ -633,6 +659,85 @@ fn a_claim_and_its_test_lead_to_each_other() {
     assert!(said.contains("[tests.suites] lacks experiments"), "{said}");
 }
 
+/// The owner's order of 2026-12-30, in docs/register.md: the top of the home page speaks of the
+/// trouble we take on. The tools have their own section below it.
+#[test]
+fn the_top_of_the_home_page_names_no_tool() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/i18n/site.toml");
+    let words: toml::Value = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut tools: Vec<String> = ["scanner", "radio", "script", "skener", "rádio", "skript"]
+        .map(String::from)
+        .to_vec();
+    for item in words["tools"]["items"].as_array().unwrap() {
+        let name = item["name"]["same"].as_str().unwrap().to_lowercase();
+        if name != "weapon" {
+            tools.push(name);
+        }
+    }
+    assert!(tools.len() > 6, "the tools of the page are read: {tools:?}");
+    for (section, key) in [
+        ("hero", "badge"),
+        ("hero", "title"),
+        ("hero", "lead"),
+        ("hero", "note"),
+        ("meta", "title"),
+        ("meta", "description"),
+        ("meta", "og_alt"),
+    ] {
+        for lang in ["en", "cs"] {
+            let text = words[section][key][lang].as_str().unwrap().to_lowercase();
+            let named: Vec<_> = tools.iter().filter(|t| text.contains(*t)).collect();
+            assert!(named.is_empty(), "{section}.{key}.{lang} names {named:?}");
+        }
+    }
+}
+
+/// The trouble the owner named on 2026-12-27, discretion and the mandate stand together at the top
+/// of the home page, in both languages: rule project.home-page-speaks-for-the-cell.
+#[test]
+fn the_top_of_the_home_page_names_the_trouble_and_the_mandate() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/i18n/site.toml");
+    let words: toml::Value = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for (key, lang, wanted) in [
+        ("title", "en", ["we don’t ask", "we don’t talk"].as_slice()),
+        ("title", "cs", &["neptáme se", "nemluvíme o tom"]),
+        (
+            "lead",
+            "en",
+            &[
+                "others will not",
+                "identity theft",
+                "ransomware",
+                "extortion",
+                "signed mandate",
+                "between us",
+            ],
+        ),
+        (
+            "lead",
+            "cs",
+            &[
+                "jiní řešit nechtějí",
+                "krádež identity",
+                "ransomware",
+                "vydírání",
+                "podepsaný mandát",
+                "mezi námi",
+            ],
+        ),
+        ("note", "en", &["legal", "agreed in writing"]),
+        ("note", "cs", &["legální", "písemně dohodnuté"]),
+    ] {
+        let text = words["hero"][key][lang].as_str().unwrap().to_lowercase();
+        for part in wanted {
+            assert!(
+                text.contains(part),
+                "hero.{key}.{lang} does not say {part:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_menu_of_the_navbar_is_its_family_of_pages() {
     let files = files(&caps(), ABOUT).unwrap();
@@ -683,6 +788,7 @@ fn a_name_and_a_mark_stand_in_one_place() {
             "[edges]\npeer = { en = \"not yet\", cs = \"zatím ne\" }\n",
         )
         .replace("[ui]\n", "[ui]\nand = { en = \"and\", cs = \"a\" }\n");
+    let words = format!("{words}\n[[usecases.bands]]\ncode = \"triage\"\n");
     let cs = shared(&words);
     assert_eq!(cs["nav"][1]["label"], "Služby");
     assert_eq!(cs["nav"][2]["about"], "a a b");
@@ -695,8 +801,9 @@ fn a_name_and_a_mark_stand_in_one_place() {
     assert_eq!(node("b")["role"], "peer");
     let legend = flow["legend"].as_array().unwrap();
     assert!(legend.contains(&json!({ "kind": "peer", "label": "zatím ne" })));
-    // Each mark of the lists has its meaning, once.
+    // Each mark of the lists has its meaning, once; a shade is explained by its own panel.
     let marks = cs["marks"].as_array().unwrap();
+    assert!(marks.iter().all(|mark| mark["label"] != "Třídění"));
     assert!(marks.contains(&json!({ "group": "category", "label": "Hledání", "about": "Hledat" })));
     for (from, to, why) in [
         (
@@ -1104,6 +1211,7 @@ fn the_commands_write_the_data_and_judge_the_build() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
+    run(&["set", site]).unwrap();
     assert!(run(&["check", site]).unwrap().contains("4 pages"));
     std::fs::remove_file(dir.join("public/llms.txt")).unwrap();
     assert!(run(&["check", site])

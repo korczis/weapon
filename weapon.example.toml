@@ -57,7 +57,8 @@ elevated = false     # invoke capabilities marked high danger, such as native pl
 
 # When a script ends that does not end by itself, and how large a value of it may grow, over every
 # surface. These are the defaults. Reading the script counts as well. A program or a call that the
-# script waits for is not cut short: the script ends after it.
+# script waits for is not cut short: the script ends after it. Only a program that says more than
+# `text_bytes` is stopped.
 [script]
 seconds = 3600           # the longest it runs, waiting included
 operations = 100000000   # the most steps it takes, as Rhai counts them
@@ -119,6 +120,7 @@ rate = "/rate"
 transmits = "/transmits"
 fingerprint = "/fingerprint"
 refusal = "/refusal"
+# steps = "/steps"              # for a scanner that hands the work to others, as a flow does
 
 [federation.scan.events]
 tool = "masscan_jobs_events"
@@ -182,9 +184,21 @@ service = "/service"
 banner = "/banner"
 open = ["open", "up"]
 closed = ["closed"]
+# unanswered = ["filtered"]     # for a scanner that tells which ports gave no answer, as nmap does
+# silent = "/unanswered"         # a job's own count of them, null when it cannot tell
+# ports = "/ports"              # and where a record lists several ports, as "1-21,23"
 steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500
+
+# A flow of its own: masscan looks for open ports, and nmap looks at each host as soon as it is found.
+# Every step is the name of a scanner in this file. docs/flows.md explains it, and federation/flow.toml
+# has the [federation.scan] that belongs here.
+# [[federation]]
+# name = "look-closer"
+# url = "local:flow"
+# allow = ["flow_scan_start", "flow_jobs_cancel"]
+# steps = [{ scanner = "masscan", ports = "22,80,443" }, { scanner = "nmap" }]
 
 # waveglass, a software radio (https://github.com/korczis/waveglass). A server that says
 # nothing about a tool has it refused; `effects` says it instead.

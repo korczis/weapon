@@ -31,6 +31,15 @@ route or one early return that goes around the check.
   outside elevated mode. A path that writes its line first asks `Registry::permitted` before it, so
   that the refusal is logged as one. A saved script runs in the engine and not in
   `Registry::invoke`; it asks `Registry::permitted` as well.
+- A script, a reaction as well, is read and run only on the thread that `with_room` in
+  `crates/weapon-core/src/rhai_room.rs` makes. A stack that overflows ends the whole server. The compiler
+  holds one half of this, that the thread is the right one: `End::new`, which every engine and every reading
+  of a script needs, and `Reactor::load` ask for a `Room`, which only `with_room` lends. Do not give `Room`
+  another way to be made. The other half, that the stack is large enough, the compiler does not see. It
+  rests on bounds and on tests: no value nests deeper than `script.items`, no script keeps a function that
+  holds a value, and no function runs a text as a script, neither `eval` nor Rhai's own `parse_json`. A new
+  function of the engine, or a new version of Rhai, that lets a script nest anything else needs a bound and
+  a case in those tests.
 - A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
 
 The features this rule binds: [Audit log](../../features/audit-log.md),
@@ -44,7 +53,9 @@ The features this rule binds: [Audit log](../../features/audit-log.md),
 # Failure behaviour
 
 `cargo test` fails when a request without the token is answered, when a refusal leaves no line or
-when a capability marked `high` runs outside elevated mode. The experiments `invocation-log` and
+when a capability marked `high` runs outside elevated mode. It fails as well when one of the
+`compile_fail` examples of `Room` compiles: making one by hand, sending it to another thread, or loading
+a reaction without it. The experiments `invocation-log` and
 `agent-reach` exit 1 when the number of lines a request leaves changes. No check finds a new path
 by itself: the author adds its refusal to the tests, and the reviewer asks for it.
 
@@ -62,6 +73,11 @@ just experiments
     "crates/weapon/src/http.rs::anything_but_a_read_needs_the_local_token_and_a_refusal_is_logged",
     "crates/weapon/src/app.rs::a_capability_marked_high_waits_for_elevated_mode",
     "crates/weapon/tests/log_first.rs::what_cannot_be_logged_does_not_start",
+    "crates/weapon-core/src/rhai_room.rs::a_thread_has_the_room_that_was_asked_for",
+    "crates/weapon-core/src/rhai_engine.rs::the_deepest_script_fits_its_stack",
+    "crates/weapon-core/src/rhai_engine.rs::the_deepest_value_fits_the_stack_of_a_script",
+    "crates/weapon-core/src/rhai_engine.rs::json_is_read_as_data",
+    "crates/weapon-core/src/rhai_room.rs::no_place_for_a_function_is_left_out",
     "docs/experiments/invocation-log/requests.mjs",
     "demo/tests/e2e.test.sh"
   ]

@@ -7,9 +7,8 @@
 
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::net::TcpListener;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -23,9 +22,10 @@ use weapon_core::library::{hash, Library, LibraryEntry};
 
 use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect, Hub};
+use weapon_core::rhai_room::{with_room, Room};
 
 mod common;
-use common::{cutting, start, Cut, Neighbour};
+use common::{cutting, serving, start, Cut, Neighbour, Served, ANY};
 
 /// How weapon asks masscan: the table a user copies.
 fn tools() -> ScanTools {
@@ -382,12 +382,16 @@ fn the_library_of_waveglass_remembers_what_its_radio_showed() {
 #[test]
 #[ignore = "needs the neighbours: scripts/neighbours.sh"]
 fn the_example_reaction_asks_the_real_masscan() {
+    with_room(1000, example_in).unwrap();
+}
+
+fn example_in(room: &Room) {
     let (server, hub) = masscan();
     let script = include_str!("../../../examples/reactions/look-closer.rhai");
     let hub = std::rc::Rc::new(std::cell::RefCell::new(hub));
     let log = server.dir.join("react.jsonl");
     let audit = Audit::new(&log);
-    let mut reactor = Reactor::load(script, hub, Limits::default(), true, audit).unwrap();
+    let mut reactor = Reactor::load(room, script, hub, Limits::default(), true, audit).unwrap();
     let mut told = |ip: &str| {
         let data = json!({ "ip": ip, "port": 443, "status": "open" });
         json!(reactor.dispatch(Event::new("masscan", "record", data), 0))
@@ -481,14 +485,8 @@ struct Weapon {
     config: PathBuf,
     dir: PathBuf,
     url: String,
-    server: Child,
-}
-
-impl Drop for Weapon {
-    fn drop(&mut self) {
-        let _ = self.server.kill();
-        let _ = self.server.wait();
-    }
+    /// Ends with this value.
+    _server: Served,
 }
 
 impl Weapon {
@@ -505,12 +503,8 @@ impl Weapon {
         let dir = scanner.dir.join("weapon");
         std::fs::create_dir_all(dir.join("root")).unwrap();
         let survey = std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh");
-        let free = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
         let config = json!({
-            "root": dir.join("root"), "bind": free.to_string(), "local_token": "local",
+            "root": dir.join("root"), "bind": ANY, "local_token": "local",
             "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
             "library": [{ "name": "survey", "path": survey, "entry": "wg_call",
                 "alloc": "wg_alloc", "free": "wg_free",
@@ -525,29 +519,21 @@ impl Weapon {
         let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
                      rate = 100\nseconds = 30\nexpires = '2999-01-01T00:00:00Z'";
         std::fs::write(dir.join("engagement.toml"), grant).unwrap();
-        Self::serve(dir, &free.to_string())
+        Self::serve(dir)
     }
 
     /// Start the server whose configuration stands in `dir`.
-    fn serve(dir: PathBuf, free: &str) -> Self {
+    fn serve(dir: PathBuf) -> Self {
         let config = dir.join("weapon.toml");
         let mut serve = Self::command(&config);
-        serve
-            .arg("serve")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let url = format!("http://{free}");
-        let server = serve.spawn().unwrap();
-        let end = Instant::now() + Duration::from_secs(30);
-        while ureq::get(&url).call().is_err() {
-            assert!(Instant::now() < end, "weapon does not serve");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        serve.arg("serve");
+        let server = serving(serve);
+        let url = server.url.clone();
         Self {
             config,
             dir,
             url,
-            server,
+            _server: server,
         }
     }
 
@@ -592,8 +578,8 @@ impl Weapon {
     }
 
     fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let map = input.to_string().replace('{', "#{");
-        let script = format!("#{{ told: operate(\"{name}\", {map}) }}.to_json()");
+        let asked = format!("parse_json(`{input}`)");
+        let script = format!("#{{ told: operate(\"{name}\", {asked}) }}.to_json()");
         let answer = self.http("rhai", &json!({ "script": script }))?;
         let text = answer["result"].as_str().unwrap();
         let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
@@ -648,6 +634,26 @@ fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     let pages: Vec<_> = pages.into_iter().map(Result::unwrap).collect();
     assert!(!pages[0]["events"].as_array().unwrap().is_empty());
     assert!(pages.iter().all(|p| *p == pages[0]), "{pages:?}");
+
+    // Handlers are rehearsed on the real job, alike wherever they are asked for.
+    let script = "on(\"masscan.*\", #{ once: [\"job\"] }, |event| \
+                  tool(\"masscan\", \"masscan_jobs_get\", #{ job: event.data.job }));";
+    let input = json!({ "remote": "masscan", "job": id, "script": script });
+    for told in [
+        weapon.http("react", &input),
+        weapon.mcp("react", &input),
+        weapon.rhai("react", &input),
+    ] {
+        let told = told.unwrap();
+        assert_eq!(
+            (&told["finished"], &told["cut"]),
+            (&json!(true), &json!(false))
+        );
+        let ran = told["firings"].as_array().unwrap().iter();
+        let ran: Vec<_> = ran.filter(|f| f["verdict"] == "run").collect();
+        assert_eq!(ran.len(), 1, "{told}");
+        assert_eq!(ran[0]["calls"][0]["made"], true, "{told}");
+    }
 
     // Both found nothing, and the answer says why. No library is named, so nothing is grouped.
     let later = ids.last().unwrap();
@@ -801,20 +807,17 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     scanner.hub(entry(&[]));
     let dir = scanner.dir.join("weapon");
     std::fs::create_dir_all(dir.join("root")).unwrap();
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let bind = free.local_addr().unwrap().to_string();
-    drop(free);
     let write = |allow: &[&str]| {
-        let config = json!({ "root": dir.join("root"), "bind": bind, "local_token": "local",
+        let config = json!({ "root": dir.join("root"), "bind": ANY, "local_token": "local",
             "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
             "federation": [entry(allow)] });
         std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
     };
     write(&both);
-    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
+    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '1-443'\n\
                  rate = 100\nseconds = 60\nexpires = '2999-01-01T00:00:00Z'";
     std::fs::write(dir.join("engagement.toml"), grant).unwrap();
-    let weapon = Weapon::serve(dir.clone(), &bind);
+    let weapon = Weapon::serve(dir.clone());
     for told in weapon.everywhere("engagement", &json!({}), &["engagement"]) {
         assert_eq!(told.unwrap()["state"], "valid");
     }
@@ -826,6 +829,8 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
             .unwrap();
         job["id"].as_str().unwrap().to_string()
     };
+    // 1600 packets at 100 a second, so that it still runs when every door has asked for it.
+    let long = || scan("1-100");
     let socket = || async {
         let url = format!("{}/live", weapon.url.replace("http", "ws"));
         let mut socket = tokio_tungstenite::connect_async(url).await.unwrap().0;
@@ -868,6 +873,11 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     for place in ["ip", "port", "proto", "status"] {
         has(&records[0], &places["record"][place]);
     }
+    // masscan tells no ports without an answer.
+    assert_eq!(
+        (&places["record"]["ports"], &places["unanswered"]),
+        (&Value::Null, &json!([]))
+    );
     for place in ["state", "reason", "partial"] {
         has(data("state").last().unwrap(), &places[place]);
     }
@@ -904,7 +914,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     assert_eq!(joined, events(&heard(&mut c, |_| false).await));
 
     // Records come while it runs. It is stopped through every door; only the job says it is over.
-    let id = scan("80");
+    let id = long();
     say(&mut c, follow(&id, 0)).await;
     let record = |f: &[Value]| f.iter().any(|f| f["name"] == "masscan.record");
     heard(&mut c, record).await;
@@ -915,11 +925,10 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     );
     for told in listed {
         let told = told.unwrap();
-        let job = &told["jobs"][0];
-        assert_eq!(
-            (&job["id"], &job["open"], &told["more"]),
-            (&json!(id), &json!(true), &json!(false))
-        );
+        // masscan puts jobs of the same second in any order, so the first one may be another.
+        let mut jobs = told["jobs"].as_array().unwrap().iter();
+        let job = jobs.find(|job| job["id"] == *id).unwrap();
+        assert_eq!((&job["open"], &told["more"]), (&json!(true), &json!(false)));
         assert_eq!(
             (&job["ranges"], &job["transmits"]),
             (&json!(["192.0.2.0/28"]), &json!(true))
@@ -1008,7 +1017,7 @@ async fn a_masscan_job_is_followed_stopped_and_known_after_a_restart() {
     // A server that dies ends the follow with an error. Started again, it no longer has the events
     // and calls the job finished; the job itself says that it was cut short, and the end of the
     // follow that events were lost.
-    let id = scan("80");
+    let id = long();
     say(&mut c, follow(&id, 0)).await;
     // Longer than the log that the server begins again with.
     let many = |f: &[Value]| events(f).len() > 12 && f.last().unwrap()["type"] == "at";

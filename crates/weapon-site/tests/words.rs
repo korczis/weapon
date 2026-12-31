@@ -190,10 +190,11 @@ fn the_promise_of_the_landing_names_its_exception() {
         .find(|s| s["id"].as_str() == Some("beside"))
         .unwrap();
     for lang in ["en", "cs"] {
-        for text in [&words["hero"]["note"], &words["surfaces"]["lead"]] {
-            let text = text[lang].as_str().unwrap();
-            assert!(text.contains("](topic:scoped-recon#beside)"), "{text}");
-        }
+        let text = words["surfaces"]["lead"][lang].as_str().unwrap();
+        assert!(text.contains("](topic:scoped-recon#beside)"), "{text}");
+        // The note at the top speaks of our work. One that speaks of the program owes the exception too.
+        let text = words["hero"]["note"][lang].as_str().unwrap();
+        assert!(!text.contains("weapon"), "{text}");
         // The section rests on a test that runs such a script.
         let text = beside["text"][lang].as_str().unwrap();
         let test = "](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement)";

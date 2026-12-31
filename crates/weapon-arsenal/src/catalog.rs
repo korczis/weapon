@@ -9,7 +9,7 @@ use serde::Serialize;
 use weapon_core::engagement::Action;
 use weapon_core::{Danger, Ipv4Range};
 
-use crate::target::{blocks, without, Target};
+use crate::target::{blocks, without, written, Target};
 
 /// Whether a program sends anything to its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -107,10 +107,13 @@ pub const TOOLS: [Tool; 6] = [
         mode: Mode::Active,
         about: "Open TCP ports, by connecting to them",
         // No ping, no name lookups and no version probes, whose rate `--max-rate` does not limit.
+        // In a local network nmap asks by ARP in spite of `-Pn`, if it may, and leaves out who is
+        // silent; so that is turned off as well.
         args: &[
             Fixed("-sT"),
             Fixed("-n"),
             Fixed("-Pn"),
+            Fixed("--disable-arp-ping"),
             Fixed("-p"),
             Ports,
             Fixed("--max-rate"),
@@ -140,7 +143,7 @@ impl Tool {
     /// excluded addresses.
     pub fn plan(&self, target: &Target, permitted: Option<&Action>) -> Result<Plan, String> {
         let networks = match (target, permitted) {
-            (Target::Range(range), Some(action)) => networks(*range, action)?,
+            (Target::Ranges(ranges), Some(action)) => networks(ranges, action)?,
             _ => Vec::new(),
         };
         let limit = |read: fn(&Action) -> String| {
@@ -184,14 +187,38 @@ impl Tool {
     }
 }
 
+/// The most bytes of networks on a command line. macOS takes 1 MiB with the environment.
+const LONGEST: usize = 1 << 19;
+
+/// Refuse a range that is excluded as a whole: left out, it would look like one where nothing was
+/// found.
+pub(crate) fn none_excluded(ranges: &[Ipv4Range], action: &Action) -> Result<(), String> {
+    let excluded = excluded(action)?;
+    let gone = ranges
+        .iter()
+        .find(|r| without(&[**r], &excluded).is_empty());
+    gone.map_or(Ok(()), |range| {
+        Err(format!("every address of {} is excluded", written(range)))
+    })
+}
+
+fn excluded(action: &Action) -> Result<Vec<Ipv4Range>, String> {
+    action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect()
+}
+
 /// The networks an action leaves of its target.
-fn networks(range: Ipv4Range, action: &Action) -> Result<Vec<String>, String> {
-    let excluded: Result<Vec<_>, _> = action.exclude.iter().map(|e| Ipv4Range::parse(e)).collect();
-    let left = without(range, &excluded?);
-    if left.is_empty() {
-        return Err("every address of the target is excluded".into());
+fn networks(ranges: &[Ipv4Range], action: &Action) -> Result<Vec<String>, String> {
+    none_excluded(ranges, action)?;
+    let excluded = excluded(action)?;
+    let networks: Vec<_> = without(ranges, &excluded).iter().flat_map(blocks).collect();
+    let length: usize = networks.iter().map(|n| n.len() + 1).sum();
+    if length > LONGEST {
+        return Err(format!(
+            "the target without what is excluded has {} networks, too many for a command line",
+            networks.len()
+        ));
     }
-    Ok(left.iter().flat_map(blocks).collect())
+    Ok(networks)
 }
 
 /// Every program as a Markdown table, the one in `docs/arsenal.md`.
@@ -212,6 +239,27 @@ pub fn table() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn a_target_that_is_excluded_or_too_long_is_refused() {
+        let ranges = |text: &str| -> Vec<_> {
+            let parts = text.split(',');
+            parts.map(|one| Ipv4Range::parse(one).unwrap()).collect()
+        };
+        // The rest of the list would run, and nothing would say that this one did not.
+        let why = networks(&ranges("192.0.2.6,192.0.2.0/30"), &action()).unwrap_err();
+        assert_eq!(why, "every address of 192.0.2.0/30 is excluded");
+        let holes = |n: u32| (0..n).map(|i| Ipv4Addr::from(0xC612_0001 + 2 * i).to_string());
+        let with = |n| Action {
+            exclude: holes(n).collect(),
+            ..action()
+        };
+        let all = ranges("198.18.0.0/15");
+        assert!(networks(&all, &with(1000)).is_ok());
+        let why = networks(&all, &with(50_000)).unwrap_err();
+        assert!(why.ends_with("too many for a command line"), "{why}");
+    }
 
     fn action() -> Action {
         Action {
@@ -248,8 +296,12 @@ mod tests {
         };
         assert_eq!(
             line("nmap").join(" "),
-            "-sT -n -Pn -p 80,443 --max-rate 50 -oX - 192.0.2.4 192.0.2.6/31"
+            "-sT -n -Pn --disable-arp-ping -p 80,443 --max-rate 50 -oX - 192.0.2.4 192.0.2.6/31"
         );
+        // An exclusion is cut out of every range of a list.
+        let hosts = Target::list("192.0.2.6,192.0.2.2-192.0.2.4,192.0.2.5").unwrap();
+        let plan = get("nmap").unwrap().plan(&hosts, Some(&action())).unwrap();
+        assert_eq!(plan.networks, ["192.0.2.4", "192.0.2.6"]);
         let nothing = Action {
             exclude: vec!["192.0.2.0/24".into()],
             ..action()

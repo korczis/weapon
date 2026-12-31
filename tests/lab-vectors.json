@@ -23,7 +23,7 @@
   "rpc": [
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", "out": { "id": 1 } },
     { "in": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}", "out": { "id": "a", "version": "2024-11-05" } },
-    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library"] } },
+    { "in": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}", "out": { "id": 5, "tools": ["weapon_summary", "weapon_discover", "weapon_list", "weapon_describe", "weapon_invoke", "weapon_rhai", "weapon_rhai_check", "weapon_rhai_functions", "weapon_exec", "weapon_tools", "weapon_call", "weapon_scan", "weapon_jobs", "weapon_records", "weapon_engagement", "weapon_stop", "weapon_events", "weapon_compare", "weapon_library", "weapon_correlate", "weapon_react"] } },
     { "in": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", "out": null },
     { "in": "  ", "out": null },
     { "in": "{\"id\":2,\"method\":\"resources/list\"}", "out": { "id": 2, "code": -32601 } },
@@ -32,6 +32,30 @@
     { "in": "{\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"weapon_summary\"}}", "out": { "id": 3, "failed": false } },
     { "in": "{\"id\":6,\"method\":\"tools/call\"}", "out": { "id": 6, "failed": true, "text": "unknown tool: " } },
     { "in": "{\"id\":4,", "out": { "id": null, "code": -32700 } }
+  ],
+  "correlate": [
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": 20 },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":0,"window":30,"error":2,"replay":false,"mixed":false}, "out": 25 },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":30,"window":30,"error":2,"replay":false,"mixed":false}, "out": 0 },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":31,"window":30,"error":2,"replay":false,"mixed":false}, "out": "none" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-10","gap":15,"window":30,"error":2,"replay":false,"mixed":false}, "out": 6 },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"","network_model":"","gap":0,"window":30,"error":2,"replay":false,"mixed":false}, "out": 12 },
+    { "in": {"radio_vendor":"acme","network_vendor":"globex","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": "none" },
+    { "in": {"radio_vendor":" ","network_vendor":" ","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":false}, "out": "none" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":false,"mixed":true}, "out": "mixed" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":true,"mixed":false}, "out": "replay" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":31,"replay":false,"mixed":false}, "out": "clock" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":0,"window":0,"error":0,"replay":false,"mixed":false}, "out": 25 },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":6,"window":30,"error":2,"replay":true,"mixed":true}, "out": "mixed" },
+    { "in": {"radio_vendor":"acme","network_vendor":"acme","radio_model":"gate-9","network_model":"gate-9","gap":29,"window":29,"error":2,"replay":false,"mixed":false}, "out": 0 }
+  ],
+  "flow": [
+    { "in": { "targets": "192.0.2.0/27", "excluded": "192.0.2.12", "most": 256, "found": "192.0.2.10\n192.0.2.11\nidle\n192.0.2.10\n192.0.2.12\n192.0.2.36\nidle\n" }, "out": ["waits", "waits", "192.0.2.10-192.0.2.11", "known", "outside", "ended", "ended"] },
+    { "in": { "targets": "192.0.2.1-192.0.2.9", "excluded": "", "most": 2, "found": "192.0.2.9\n192.0.2.3\n192.0.2.4\nidle\n192.0.2.9\nidle\nidle" }, "out": ["waits", "waits", "waits", "192.0.2.3, 192.0.2.9", "known", "192.0.2.4", "nothing"] },
+    { "in": { "targets": "0.0.0.0/0", "excluded": "192.0.2.0/24", "most": 9, "found": "255.255.255.255\n0.0.0.0\n255.255.255.254\n\nnas\nidle\n192.0.2.255" }, "out": ["waits", "waits", "waits", "invalid", "0.0.0.0, 255.255.255.254-255.255.255.255", "outside"] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "", "most": 0, "found": "192.0.2.1\nidle" }, "out": ["waits", "nothing"] },
+    { "in": { "targets": "nowhere", "excluded": "", "most": 9, "found": "192.0.2.1" }, "out": [] },
+    { "in": { "targets": "192.0.2.0/27", "excluded": "nowhere", "most": 9, "found": "192.0.2.1" }, "out": [] }
   ],
   "scope": [
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.128/25" }, "out": "permit" },
@@ -45,6 +69,11 @@
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2" }, "out": "invalid" },
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.256" }, "out": "invalid" },
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.9-192.0.2.3" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": -5 }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": "" }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate_max": 0.5 }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "time": -1, "expired": true }, "out": "invalid" },
+    { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": 0 }, "out": "permit" },
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": 2000 }, "out": "rate_exceeded" },
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "time": 601 }, "out": "deadline_exceeded" },
     { "in": { "granted": "192.0.2.0/24", "target": "192.0.2.1", "rate": 2000, "other": true }, "out": "nonce_mismatch" },

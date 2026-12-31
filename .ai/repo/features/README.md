@@ -77,16 +77,17 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Arsenal](arsenal.md) | yes | gap | gap | gap | n/a | yes | yes | yes | yes | yes | gap | yes |
 | [Audit log](audit-log.md) | n/a | n/a | n/a | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
-| [Correlation](correlation.md) | gap | gap | gap | gap | n/a | yes | yes | gap | gap | gap | gap | gap |
+| [Correlation](correlation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Discovery](discovery.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Exec gate](exec-gate.md) | n/a | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Federation](federation.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| [Flows](flows.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [HTTP API](http-api.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | n/a | yes |
 | [Invocation](invocation.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | yes | gap | gap | gap | gap |
 | [MCP server](mcp-server.md) | yes | n/a | yes | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Native plugins](native-plugins.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
-| [Reactions](reactions.md) | yes | gap | gap | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
+| [Reactions](reactions.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai editor](rhai-editor.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Rhai pipelines](rhai-pipelines.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Console](scan-console.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |

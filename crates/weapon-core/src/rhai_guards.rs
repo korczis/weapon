@@ -15,6 +15,8 @@
 use rhai::{Array, Blob, Dynamic, Engine, EvalAltResult, FnPtr, ImmutableString, Map};
 use rhai::{NativeCallContext as Context, Position};
 
+use crate::rhai_engine::{Ended, Why};
+
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 type List<'a> = &'a mut Array;
 
@@ -71,11 +73,23 @@ impl Held {
     }
 
     fn within(self, engine: &Engine) -> Fallible<()> {
-        let fits = self.text <= engine.max_string_size()
-            && self.items <= engine.max_array_size()
-            && self.fields <= engine.max_map_size();
+        let fits = self.fits(engine.max_string_size(), engine.max_array_size());
         fits.then_some(()).ok_or_else(too_large)
     }
+
+    /// Lists and maps have the same bound, each its own.
+    fn fits(self, text: usize, items: usize) -> bool {
+        self.text <= text && self.items <= items && self.fields <= items
+    }
+}
+
+/// Measure a value before all of it is written anew in one step. Rhai does not count the names in a map.
+pub(crate) fn measure(engine: &Engine, value: &Dynamic) -> Fallible<()> {
+    Held::of(value).within(engine)
+}
+
+pub(crate) fn fits(value: &Dynamic, text: usize, items: usize) -> bool {
+    Held::of(value).fits(text, items)
 }
 
 fn too_large() -> Box<EvalAltResult> {
@@ -201,13 +215,17 @@ fn find_map(ctx: &Context, mut list: Array, asked: &FnPtr, start: i64) -> Fallib
     Ok(Dynamic::UNIT)
 }
 
-/// Whether two values are the same, looking at each part of them once.
+/// Whether two values are the same, looking at each part of them once. A list and something else are not:
+/// Rhai would look through the whole list before it says so, and that for each entry it is compared with.
 fn same(ctx: &Context, a: &mut Dynamic, b: &mut Dynamic) -> Fallible<bool> {
     if let (Some(mut a), Some(mut b)) = (a.write_lock::<Array>(), b.write_lock::<Array>()) {
         return same_lists(ctx, &mut a, &mut b);
     }
     if let (Some(mut a), Some(mut b)) = (a.write_lock::<Map>(), b.write_lock::<Map>()) {
         return same_maps(ctx, &mut a, &mut b);
+    }
+    if a.is_array() != b.is_array() || a.is_map() != b.is_map() {
+        return Ok(false);
     }
     let alike = a.type_id() == b.type_id();
     match ctx.call_native_fn_raw("==", true, &mut [a, b]) {
@@ -234,6 +252,13 @@ fn same_maps(ctx: &Context, a: &mut Map, b: &mut Map) -> Fallible<bool> {
     Ok(same)
 }
 
+/// Add to a text what still fits its bound.
+fn put(ctx: &Context, into: &mut String, more: &str) -> Fallible<()> {
+    within(into.len().saturating_add(more.len()), ctx)?;
+    into.push_str(more);
+    Ok(())
+}
+
 /// Write a value into one text, as Rhai writes what is inside another.
 fn write(ctx: &Context, value: &mut Dynamic, into: &mut String) -> Fallible<()> {
     if let Some(mut list) = value.write_lock::<Array>() {
@@ -243,29 +268,26 @@ fn write(ctx: &Context, value: &mut Dynamic, into: &mut String) -> Fallible<()> 
         return write_map(ctx, &mut map, into);
     }
     let told = ctx.call_native_fn_raw("to_debug", true, &mut [value])?;
-    into.push_str(&told.into_immutable_string().unwrap_or_default());
-    within(into.len(), ctx)
+    put(ctx, into, &told.into_immutable_string().unwrap_or_default())
 }
 
 fn write_list(ctx: &Context, list: &mut Array, into: &mut String) -> Fallible<()> {
-    into.push('[');
+    put(ctx, into, "[")?;
     for (i, entry) in list.iter_mut().enumerate() {
-        into.push_str(if i > 0 { ", " } else { "" });
+        put(ctx, into, if i > 0 { ", " } else { "" })?;
         write(ctx, entry, into)?;
     }
-    into.push(']');
-    Ok(())
+    put(ctx, into, "]")
 }
 
 fn write_map(ctx: &Context, map: &mut Map, into: &mut String) -> Fallible<()> {
-    into.push_str("#{");
+    put(ctx, into, "#{")?;
     for (i, (name, value)) in map.iter_mut().enumerate() {
-        into.push_str(if i > 0 { ", " } else { "" });
-        into.push_str(&format!("{name:?}: "));
+        put(ctx, into, if i > 0 { ", " } else { "" })?;
+        put(ctx, into, &format!("{name:?}: "))?;
         write(ctx, value, into)?;
     }
-    into.push('}');
-    Ok(())
+    put(ctx, into, "}")
 }
 
 /// The place of a value in a list.
@@ -382,36 +404,50 @@ fn replace(ctx: &Context, text: &mut ImmutableString, old: &str, new: &str) -> F
 /// Put weapon's own in place of the functions that no bound reaches into. One that Rhai lets a
 /// script call on a constant takes a copy of the list, because a function that may change it is
 /// refused there. One that takes entries out works on a copy as well, so a list is whole when the
-/// function of the script fails.
-pub(crate) fn guard(engine: &mut Engine) {
+/// function of the script fails. `ended` says so when a text could not be written whole.
+pub(crate) fn guard(engine: &mut Engine, ended: &Ended) {
     text(engine);
     lists(engine);
     maps(engine);
     compares(engine);
-    writes(engine);
+    writes(engine, ended);
 }
 
-fn list_text(ctx: Context, mut list: Array) -> Fallible<String> {
+fn list_text(ctx: &Context, mut list: Array) -> Fallible<String> {
     let mut text = String::new();
-    write_list(&ctx, &mut list, &mut text)?;
+    write_list(ctx, &mut list, &mut text)?;
     Ok(text)
 }
 
-fn map_text(ctx: Context, mut map: Map) -> Fallible<String> {
+fn map_text(ctx: &Context, mut map: Map) -> Fallible<String> {
     let mut text = String::new();
-    write_map(&ctx, &mut map, &mut text)?;
+    write_map(ctx, &mut map, &mut text)?;
     Ok(text)
 }
 
-fn writes(engine: &mut Engine) {
-    engine.register_fn("print", list_text);
-    engine.register_fn("debug", list_text);
-    engine.register_fn("to_string", list_text);
-    engine.register_fn("to_debug", list_text);
-    engine.register_fn("print", map_text);
-    engine.register_fn("debug", map_text);
-    engine.register_fn("to_string", map_text);
-    engine.register_fn("to_debug", map_text);
+/// Where Rhai puts a value into another text, as in `\`${a}\`` or `"" + a`, it takes a `to_string` that failed
+/// for none, and writes the whole value itself. So this one never fails: it answers nothing and says in
+/// `ended` that the script ends, which every step asks.
+fn never_fails(ended: &Ended, text: Fallible<String>) -> String {
+    text.unwrap_or_else(|_| {
+        ended.set(ended.get().or(Some(Why::Size)));
+        String::new()
+    })
+}
+
+fn writes(engine: &mut Engine, ended: &Ended) {
+    let at = ended.clone();
+    let list = move |c: Context, l: Array| never_fails(&at, list_text(&c, l));
+    let at = ended.clone();
+    let map = move |c: Context, m: Map| never_fails(&at, map_text(&c, m));
+    engine.register_fn("to_string", list.clone());
+    engine.register_fn("to_debug", list);
+    engine.register_fn("to_string", map.clone());
+    engine.register_fn("to_debug", map);
+    engine.register_fn("print", |c: Context, l: Array| list_text(&c, l));
+    engine.register_fn("debug", |c: Context, l: Array| list_text(&c, l));
+    engine.register_fn("print", |c: Context, m: Map| map_text(&c, m));
+    engine.register_fn("debug", |c: Context, m: Map| map_text(&c, m));
 }
 
 fn compares(engine: &mut Engine) {

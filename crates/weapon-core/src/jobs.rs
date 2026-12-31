@@ -305,7 +305,22 @@ pub fn labelled(
     list: &JobList,
     label: &str,
 ) -> Result<Vec<Value>, String> {
-    let ours = |job: &&Value| job.pointer(&list.label).and_then(Value::as_str) == Some(label);
+    known(caller, remote, list, label, None)
+}
+
+/// [`labelled`], and the job with this id when it shows no label. One with another label is somebody
+/// else's: a scanner that was started anew can give an id again.
+pub fn known(
+    caller: &mut dyn Caller,
+    remote: &str,
+    list: &JobList,
+    label: &str,
+    id: Option<&Value>,
+) -> Result<Vec<Value>, String> {
+    let ours = |job: &&Value| match job.pointer(&list.label).and_then(Value::as_str) {
+        Some(shown) => shown == label,
+        None => id.is_some() && job.pointer(&list.id) == id,
+    };
     let mut found = Vec::new();
     search(caller, remote, list, &mut |jobs| {
         found.extend(jobs.iter().filter(ours).cloned());
@@ -511,6 +526,7 @@ mod tests {
     use crate::guard::Verdict;
     use crate::reactor::{Limits, Reactor};
     use crate::remote::Effect;
+    use crate::rhai_room::{with_room, Room};
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -955,6 +971,10 @@ mod tests {
 
     /// Runs a script over a scanner with one job until all is quiet; its firings, and the jobs.
     fn react(script: &str, live: bool) -> (Vec<Firing>, usize) {
+        with_room(1000, |room| react_in(room, script, live)).unwrap()
+    }
+
+    fn react_in(room: &Room, script: &str, live: bool) -> (Vec<Firing>, usize) {
         let scanner = Rc::new(RefCell::new(Scanner {
             jobs: vec!["j0".into()],
             calls: 0,
@@ -962,7 +982,8 @@ mod tests {
         let log = std::env::temp_dir().join(format!("weapon-watch-{}", std::process::id()));
         let audit = Audit::new(log);
         let limits = Limits::default();
-        let mut reactor = Reactor::load(script, scanner.clone(), limits, live, audit).unwrap();
+        let mut reactor =
+            Reactor::load(room, script, scanner.clone(), limits, live, audit).unwrap();
         let (mut all, asked) = (Vec::new(), scanner.clone());
         let mut rest = |pause| {
             assert!(asked.borrow().calls < 100, "the reaction feeds itself");

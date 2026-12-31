@@ -236,7 +236,7 @@ impl AppState {
             };
             audit.write("invoke", caller, detail).map_err(message)?;
             match call {
-                Call::Program(program) => program.run().map(|ran| json!(ran)),
+                Call::Program(program) => program.run(usize::MAX).map(|ran| json!(ran)),
                 // A saved script gets no shell, whoever calls it.
                 Call::Script(saved) => {
                     let by = By {
@@ -284,8 +284,8 @@ impl AppState {
         let stop = wait.0.clone();
         let look = move || rhai_engine::check(&cfg.script, &script, stop);
         let found = tokio::task::spawn_blocking(look).await;
-        let found = found.unwrap_or_else(|e| Some(Fault::from(e.to_string())));
-        found.into_iter().collect()
+        let found = found.map_err(message).map_err(Fault::from);
+        found.unwrap_or_else(Some).into_iter().collect()
     }
 
     /// Run one of weapon's own operations (`weapon_core::operations`). When its caller goes before a
@@ -363,11 +363,12 @@ impl AppState {
         };
         self.audit.write("exec", caller, detail).map_err(message)?;
         let (root, hidden) = (self.cfg.root.clone(), self.cfg.secrets());
-        let result =
-            tokio::task::spawn_blocking(move || execute_raw(&shell, &command, &root, &hidden))
-                .await
-                .map_err(message)?
-                .map_err(message)?;
+        let result = tokio::task::spawn_blocking(move || {
+            execute_raw(&shell, &command, &root, &hidden, usize::MAX)
+        })
+        .await
+        .map_err(message)?
+        .map_err(message)?;
         serde_json::to_value(result).map_err(message)
     }
 }

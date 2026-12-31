@@ -10,21 +10,36 @@ A key that has to be there belongs to a table you may leave out as a whole, such
 The sizes under `[script]` hold for one value: `script.text_bytes` for its text and `script.items` for its
 entries, with everything inside it. `script.variables` is for the script, and again for each of its functions
 that runs. Its functions call each other 16 deep at most, and a call takes at most 32 arguments. What all of
-it takes together, the names in a map included, is held by `script.memory_mib`, 1,024 MiB by default. weapon
-has its own in place of those functions of Rhai that make a large value in one call, such as `replace`, or
+it takes together, the names in a map included, is held by `script.memory_mib`, 1,024 MiB by default. That is
+looked at between two steps, and one step may copy the values it is given, so for a moment a script may hold up
+to three times as much. The stack of its thread is not counted. All these bounds are for one script: many that run at
+once take as much each, and no bound holds for all of them together.
+
+weapon has its own in place of those functions of Rhai that make a large value in one call, such as `replace`, or
 gather what a function says about each entry, such as `map`: they know the size first, or measure after each
-entry. Comparing two values and writing one as a text look at each part once, so one step is short also over
-the largest value, and `script.seconds` ends the script soon after. A script that goes past one of these bounds ends, and the error names the setting. A value is counted
-anew at each change, so to fill a very long list entry by entry takes long.
+entry. Comparing two values, looking for one in a list and writing one as a text go over each part once. The
+clock is read between two steps, so a script ends after the step it is in: sorting a very long list is one. A
+script that goes past one of these bounds ends, and the error names the setting. A value is counted anew at
+each change, so to fill a very long list entry by entry takes long.
+
+Once the time, the steps or the memory are used up, or somebody stops the script, it does not go on: `try`
+catches none of that, and no further line of a function runs that `map` or `sort` still asks. The other bounds
+end the script too, but in a function that another function asks, `catch` may take their error and go on. The
+steps of such a function count like all others.
+
+`eval` is refused, because no bound holds how deep one text is run inside another. `parse_json` reads JSON and
+nothing more. A program that `invoke` or `sh` starts is waited for, and is stopped only when it says more than
+`script.text_bytes` on its output or on its error output; the call then answers with an error that says so.
 
 A script runs on a thread of its own, whose stack holds a value of `script.items` entries however deep they
-nest. The more entries you allow, the more address space each script asks for; where the system refuses it, no
-script starts and the error names `script.items`. A value that nests more than 128 deep stays inside the
+nest. With the default that thread asks for 813 MiB of address space, and takes memory only for the part it
+uses. The more entries you allow, the more it asks for; where the system refuses it, no script starts and the
+error names `script.items`. A value that nests more than 128 deep stays inside the
 script: `to_json`, `operate`, `invoke`, `tool` and `emit` refuse it.
 
 A function that takes a variable from around it is written where it is asked: `list.map(|x| x + n)` works,
 `let f = |x| x + n;` is refused, and so is `curry`. Kept in a variable, such functions could hold each other
-without end.
+without end. A function that you keep takes the value as an argument: `let f = |x, n| x + n; f.call(2, n)`.
 
 <!-- settings -->
 | Setting | Without it |
@@ -44,6 +59,7 @@ without end.
 | `federation.scan.answer.ranges` | has to be there |
 | `federation.scan.answer.rate` | has to be there |
 | `federation.scan.answer.refusal` | has to be there |
+| `federation.scan.answer.steps` | none |
 | `federation.scan.answer.transmits` | has to be there |
 | `federation.scan.arguments.exclude` | has to be there |
 | `federation.scan.arguments.key` | has to be there |
@@ -105,17 +121,23 @@ without end.
 | `federation.scan.records.open` | has to be there |
 | `federation.scan.records.page` | has to be there |
 | `federation.scan.records.port` | has to be there |
+| `federation.scan.records.ports` | none |
 | `federation.scan.records.presence` | has to be there |
 | `federation.scan.records.proto` | has to be there |
 | `federation.scan.records.records` | has to be there |
 | `federation.scan.records.service` | has to be there |
+| `federation.scan.records.silent` | none |
 | `federation.scan.records.state` | has to be there |
 | `federation.scan.records.status` | has to be there |
 | `federation.scan.records.steady` | has to be there |
 | `federation.scan.records.tool` | has to be there |
 | `federation.scan.records.total` | has to be there |
+| `federation.scan.records.unanswered` | none |
 | `federation.scan.start` | has to be there |
 | `federation.sources` | none |
+| `federation.steps` | none |
+| `federation.steps.ports` | none |
+| `federation.steps.scanner` | has to be there |
 | `federation.timeout_seconds` | `60` |
 | `federation.token_env` | none |
 | `federation.url` | has to be there |

@@ -7,7 +7,7 @@
           <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4" stroke-linecap="round"/></svg>
           <span class="sr-only xl:not-sr-only xl:ms-2">{{ d.ui.search }}</span><kbd class="ms-2 hidden well px-1.5 text-sm text-body xl:inline">Ctrl K</kbd>
         </button>
-        {% for a in x.alternates %}{% if a.lang != lang %}<a href="{{ a.path }}" hreflang="{{ a.lang }}" lang="{{ a.lang }}" x-data="language" @click="choose('{{ a.lang }}')" class="{{ icon }} font-medium" data-language-switch>{{ d.ui.other_lang }}</a>{% endif %}{% endfor %}
+        {% for a in x.alternates %}{% if a.lang != lang %}<a href="{{ a.path }}" hreflang="{{ a.lang }}" lang="{{ a.lang }}" x-data="language" @click="choose('{{ a.lang }}'); carry($el)" class="{{ icon }} font-medium" data-language-switch>{{ d.ui.other_lang }}</a>{% endif %}{% endfor %}
         {{ load_data(path="templates/partials/theme-button.html", format="plain") | replace(from="{theme}", to=d.ui.theme) | safe }}
         <button type="button" data-collapse-toggle="site-menu" class="{{ icon }} noscript:hidden lg:hidden" aria-controls="site-menu" aria-expanded="false">
           <span class="sr-only">{{ d.ui.menu }}</span><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h14"/></svg>

@@ -119,6 +119,7 @@ fn bench_permit(c: &mut Criterion) {
         ports: action.ports.clone(),
         rate: action.rate as f64,
         fingerprint: "f".into(),
+        steps: vec![],
     };
     c.bench_function("engagement_permit_and_cover", |b| {
         b.iter(|| {

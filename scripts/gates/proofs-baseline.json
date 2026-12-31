@@ -1,11 +1,4 @@
 {
   "description": "Definitions of lean/Weapon that no question of lean/Check.lean reaches. A new one is refused.",
-  "entries": [
-    {
-      "check": "Weapon.holds",
-      "finding": "no question of lean/Check.lean reaches it",
-      "reason": "It says in a theorem that an address lies in a range; the code compares ranges and never one address.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    }
-  ]
+  "entries": []
 }

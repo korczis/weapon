@@ -324,13 +324,7 @@ impl Lang<'_> {
             .into_iter()
             .flatten();
         let names: Vec<&str> = items.map(|i| s(i, "name")).collect();
-        match names.split_last() {
-            Some((last, [])) => last.to_string(),
-            Some((last, others)) => {
-                format!("{} {} {last}", others.join(", "), self.word("ui", "and"))
-            }
-            None => String::new(),
-        }
+        listed(&names, self.word("ui", "and"))
     }
 
     /// What the marks beside the use cases and applications mean: each that a list shows, once. The
@@ -1069,6 +1063,22 @@ impl Lang<'_> {
                     "kind": self.word("ui", "explore") })
             })
             .collect();
+        // The API page and what the foot of every page links to.
+        rows.push(
+            json!({ "name": self.word("api", "title"), "about": self.word("api", "description"),
+                "url": self.url("api/"), "kind": self.word("api", "one") }),
+        );
+        for column in self.words["footer"].as_array().into_iter().flatten() {
+            let links = column["links"].as_array().into_iter().flatten();
+            rows.extend(links.filter(|l| s(l, "href") != "api/").map(|l| {
+                json!({ "name": l["label"], "about": "", "url": self.href(s(l, "href")),
+                        "kind": column["title"] })
+            }));
+        }
+        let contact = &self.words["services"]["contact"];
+        rows.push(json!({ "name": contact["title"], "about": contact["text"],
+            "url": format!("{}#contact", self.url("services/")),
+            "kind": self.word("services", "one") }));
         for (group, family) in [
             ("services", &cases.services),
             ("usecases", &cases.use_cases),
@@ -1254,6 +1264,17 @@ pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
 
+/// Names as a sentence lists them.
+fn listed(names: &[&str], and: &str) -> String {
+    match names {
+        [others @ .., before, last] => {
+            let others: String = others.iter().map(|name| format!("{name}, ")).collect();
+            format!("{others}{before} {and} {last}")
+        }
+        _ => names.concat(),
+    }
+}
+
 /// A meta description within the 50-to-170-character window the gate asks for, from a longer
 /// `about`: the whole text when it already fits, else its first sentences up to the window, else
 /// a word-boundary cut with an ellipsis. Lengths are counted in characters, as the gate counts.
@@ -1296,7 +1317,19 @@ fn pretty(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::summary;
+    use super::{listed, summary};
+
+    #[test]
+    fn names_are_listed_as_a_sentence_lists_them() {
+        for (names, wanted) in [
+            (&[][..], ""),
+            (&["a"], "a"),
+            (&["a", "b"], "a and b"),
+            (&["a", "b", "c"], "a, b and c"),
+        ] {
+            assert_eq!(listed(names, "and"), wanted);
+        }
+    }
 
     #[test]
     fn a_short_about_is_its_own_description() {

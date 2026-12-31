@@ -1,0 +1,91 @@
+# How weapon asks its own nmap for a scan: names and places, no code. The same table stands in a
+# `[[federation]]` entry with `url = "local:nmap"` as `[federation.scan]`; docs/federation.md explains
+# each line. The server behind it is a part of weapon, `crates/weapon-flow/src/server.rs`.
+# It takes no `offline`: nmap cannot scan without sending, so weapon refuses such a scan.
+
+plan = "nmap_scan_plan"
+start = "nmap_scan_start"
+cancel = "nmap_jobs_cancel"
+cancel_job = "job"
+job = "/id"
+job_plan = "/plan"
+
+[arguments]
+targets = "range"
+exclude = "exclude"
+ports = "ports"
+rate = "rate"
+seconds = "deadline-seconds"
+offline = "offline"
+key = "idempotency-key"
+label = "idempotency-key"
+
+[answer]
+ranges = "/ranges"
+ports = "/ports"
+rate = "/rate"
+transmits = "/transmits"
+fingerprint = "/fingerprint"
+refusal = "/refusal"
+
+[events]
+tool = "nmap_jobs_events"
+job = "job"
+after = "after"
+limit = "limit"
+wait = "wait-ms"
+cursor = "/cursor"
+missed = "/missed"
+events = "/events"
+finished = "/finished"
+kind = "/type"
+data = "/data"
+state = "/state"
+reason = "/reason"
+partial = "/partial"
+page = 500
+wait_ms = 5000
+
+[events.kinds]
+record = "record"
+state = "state"
+
+[events.jobs]
+tool = "nmap_jobs_list"
+limit = "limit"
+after = "after"
+jobs = "/jobs"
+next = "/next"
+id = "/id"
+state = "/state"
+label = "/label"
+open = ["running"]
+page = 500
+
+[records]
+job_tool = "nmap_jobs_get"
+tool = "nmap_jobs_results"
+job = "job"
+offset = "offset"
+limit = "limit"
+state = "/state"
+done = "succeeded"
+created = "/created"
+count = "/records"
+records = "/records"
+next = "/next"
+total = "/total"
+ip = "/ip"
+port = "/port"
+proto = "/proto"
+status = "/status"
+service = "/service"
+banner = "/banner"
+open = ["open"]
+closed = []
+unanswered = ["filtered"]
+ports = "/ports"
+silent = "/unanswered"
+steady = []
+presence = []
+page = 500

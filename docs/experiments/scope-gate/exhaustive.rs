@@ -33,6 +33,7 @@ fn the_gate_agrees_with_sets_of_addresses() {
                 rate: 1.0,
                 transmits: true,
                 fingerprint: "f".into(),
+                steps: vec![],
             };
             (plan, set(a) | set(b))
         })

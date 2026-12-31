@@ -30,6 +30,11 @@ tool is called only when its server marks it read-only and `effects` does not sa
 Every other call is only recorded, also when `effects` says `read`. With `--live` it is made, if the tool may run. A tool that may reach the network is
 refused in a handler either way: a scan starts only through `weapon scan`, inside the engagement.
 
+HTTP, MCP, WebMCP and `operate` in a script can only rehearse: `POST /react` and `weapon_react` take
+`remote`, `job` and the text of the `script`, run the handlers on what the job has told so far, and
+answer the `firings`. They follow nothing and have no `--live`. One request takes no further event after
+30 seconds, tells at most 500 firings and gives each 10 seconds; `cut` says that it stopped early.
+
 | Function | Does |
 |---|---|
 | `on(name, handler)` | runs the handler for events of that name; a final `*` matches any ending |
@@ -61,8 +66,13 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
 - `script.reaction_seconds` and `script.reaction_operations` change these two bounds. The size of a value
   and the number of variables are bounded as in every script (`script.text_bytes`, `script.items`,
   `script.variables`).
-- `script.memory_mib` bounds the memory of a firing, and of loading the script.
-- A handler has no shell, file or network access, no `import` and no `eval`.
+- `script.memory_mib` bounds the memory of the script from its start: loading it, one firing, and what a
+  handler keeps from one event to the next in a variable from around it. When it is full, the firing ends
+  with an error that names the setting, and the handlers begin anew: the top of the script runs again, and
+  what they kept is forgotten, which the error says too. What `once` and `limit` remember stays, as long as
+  the script registers as many handlers as before. Keep a number or a short key in such a variable, not a
+  banner: a scanned host chooses how long that is, and so could make the handlers forget.
+- A handler has no shell, file or network access. As in every script, there is no `import` and no `eval`.
 - What a handler prints, with `print` or `debug`, stands in `printed` of its firing and never on a line
   of its own, so a banner with a line break cannot pass for a firing. A firing keeps a bounded part of it
   and counts the lines it left out in `left_out`. What the script prints while it is loaded goes to stderr.

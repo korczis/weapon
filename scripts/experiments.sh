@@ -4,7 +4,7 @@
 # Usage: bash scripts/experiments.sh [path to the weapon binary]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-weapon="${1:-target/debug/weapon}"
+weapon="${1:-${CARGO_TARGET_DIR:-target}/debug/weapon}"
 [ -x "$weapon" ] || { echo "no weapon at $weapon: cargo build -p weapon"; exit 1; }
 failed=0 ran=0
 for script in docs/experiments/*/*.mjs; do

@@ -34,6 +34,8 @@ fn count(more: usize, less: usize) {
     // No size is above `isize::MAX`: a `Layout` cannot be made of one.
     let change = more as isize - less as isize;
     HELD.with(|h| h.set(h.get().wrapping_add(change)));
+    #[cfg(test)]
+    tests::MOST.with(|m| m.set(m.get().max(held())));
 }
 
 // SAFETY: every call is handed to `System` with what came, and its answer is given back unchanged. The
@@ -61,8 +63,20 @@ unsafe impl GlobalAlloc for Counting {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    thread_local! {
+        pub(super) static MOST: Cell<isize> = const { Cell::new(0) };
+    }
+
+    /// The most that this thread held at any moment of the work, beyond what it held before.
+    pub(crate) fn most<T>(work: impl FnOnce() -> T) -> (T, isize) {
+        let before = held();
+        MOST.with(|m| m.set(before));
+        let done = work();
+        (done, MOST.with(Cell::get) - before)
+    }
 
     #[test]
     fn what_a_thread_holds_is_counted() {
@@ -75,6 +89,8 @@ mod tests {
         assert_eq!(held(), start);
         let kept = aside(|| Vec::<u8>::with_capacity(700));
         assert_eq!(held(), start);
+        let ((), most) = most(|| drop(Vec::<u8>::with_capacity(3000)));
+        assert_eq!((held(), most), (start, 3000));
         // Another thread has a number of its own.
         std::thread::spawn(move || drop(kept)).join().unwrap();
         assert!((held() - start).abs() < 700);
