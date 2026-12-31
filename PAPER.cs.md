@@ -1,11 +1,11 @@
-<!-- of: 181fbba0 -->
+<!-- of: ee400043 -->
 # Vývojářské prostředí jako zbraň: fáze po průniku řízená agentem jako vzor living off the land
 
 *[English](PAPER.md)*
 
 **Autor.** Tomas Korcak
 **Určení.** Práce pro kurz CEH / technické vystoupení ve stylu DEFCON (pracovní článek)
-**Artefakt.** `weapon`, zprostředkovatel schopností čistě v Rustu, MIT, <https://github.com/korczis/weapon>
+**Artefakt.** `weapon`, zprostředkovatel schopností čistě v Rustu, MIT, <https://github.com/korczis/weaponized>
 **Stav.** Pracovní článek k opakovatelné laboratorní ukázce od začátku do konce.
 
 ---
@@ -625,7 +625,7 @@ nám patří, a skrytá zneužití samotného nástroje opravujeme jako součás
 Co brány potřebují, [vypisuje README](README.cs.md#laťka-kvality-vynucená-od-prvního-dne).
 
 ```sh
-git clone https://github.com/korczis/weapon && cd weapon
+git clone https://github.com/korczis/weaponized && cd weaponized
 just verify          # lint, testy, pokrytí, Lean, lockfile, web, brány,
                      # test v prohlížeči, audit webu, test ukázky, experimenty
 just bench           # benchmarky v Criterionu

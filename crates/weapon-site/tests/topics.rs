@@ -58,7 +58,7 @@ fn marks_become_links_and_numbers() {
     assert_eq!(one["lab"], "");
     let two = &told[0];
     let text = two["sections"][0]["text"].as_str().unwrap();
-    assert!(text.contains("](https://github.com/korczis/weapon/blob/abc/b.rs)"));
+    assert!(text.contains("](https://github.com/korczis/weaponized/blob/abc/b.rs)"));
     assert!(topics.sources().contains(&"b.rs".to_string()));
     // A work is kept as long as a topic or a use case cites it.
     let more =

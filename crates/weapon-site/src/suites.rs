@@ -352,9 +352,26 @@ fn stand_ins(text: &str, functions: &[Function], mut known: BTreeSet<String>) ->
     }
 }
 
+/// The files that a library declares for its tests alone, by `#[cfg(test)]` over `mod name;`.
+fn whole_for_tests(files: &[(String, String)]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for (file, text) in files {
+        let Some(folder) = file.strip_suffix("lib.rs") else {
+            continue;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        for pair in lines.windows(2).filter(|p| p[0] == "#[cfg(test)]") {
+            let name = pair[1].strip_prefix("mod ");
+            let name = name.and_then(|n| n.strip_suffix(';'));
+            out.extend(name.map(|name| format!("{folder}{name}.rs")));
+        }
+    }
+    out
+}
+
 /// The part of a file that only tests see.
-fn tested(file: &str, text: &str) -> usize {
-    if file.contains("/tests/") {
+fn tested(file: &str, text: &str, whole: &BTreeSet<String>) -> usize {
+    if file.contains("/tests/") || whole.contains(file) {
         return 0;
     }
     text.lines()
@@ -363,10 +380,11 @@ fn tested(file: &str, text: &str) -> usize {
 }
 
 fn rust_tests(files: &[(String, String)]) -> Vec<Test> {
+    let whole = whole_for_tests(files);
     let read: Vec<(Vec<Function>, String)> = files
         .iter()
         .map(|(file, text)| {
-            let from = tested(file, text);
+            let from = tested(file, text, &whole);
             let own = functions(text)
                 .into_iter()
                 .filter(|f| f.line > from)

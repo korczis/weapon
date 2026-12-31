@@ -1102,7 +1102,7 @@ async function articles(browser, l, env) {
     const hash = await last.getAttribute('href');
     await last.click();
     await shown(page.locator(`${hash}:target`));
-    assert.ok(await page.locator('aside nav[aria-labelledby] a[href*="/weapon/"]').count() > 2, `${at}: no related page`);
+    assert.ok(await page.locator('aside nav[aria-labelledby] a[href^="/"]').count() > 2, `${at}: no related page`);
     await accessible(page, at);
     // The browser's own menu gives a page no time to draw: light ink at once, and each figure that
     // has no picture as its text. After it the screen is as it was.

@@ -1,9 +1,9 @@
-<!-- of: 1f46c306 -->
+<!-- of: 5fcd0790 -->
 # weapon
 
 *[English](README.md)*
 
-[![ci](https://github.com/korczis/weapon/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/ci.yml)
+[![ci](https://github.com/korczis/weaponized/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weaponized/actions/workflows/ci.yml)
 [![licence: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 [![kategorie: penetrační testování](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.cs.md)
 
@@ -22,7 +22,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
 | [algoglyph](https://korczis.github.io/algoglyph/) | počítá signál uvnitř waveglassu a seskupuje hostitele skenu |
 | [Majordomus](https://majordomus.dev) | dohlíží, aby práce na nich všech držela svá pravidla |
 
-- **Web:** <https://korczis.github.io/weapon/> se zaznamenaným skenem, články a laboratořemi
+- **Web:** <https://weaponized.dev/> se zaznamenaným skenem, články a laboratořemi
 - **Připojení nástroje:** [`docs/federation.md`](docs/federation.cs.md)
 - **Článek:** [`PAPER.md`](PAPER.cs.md): model hrozeb, ATT&CK, detekce a audit nástroje proti jeho vlastním tvrzením
 - **Přednáška:** [`TALK.md`](TALK.cs.md)
@@ -186,7 +186,7 @@ Odpověď je 200, když program běžel; jeho vlastní výsledek je v `exit`.
 ## Konzole
 
 `weapon serve` nabízí také stránku `/console` (`?lang=cs` pro češtinu): otevřete adresu vypsanou za
-`console:`. [Vyzkoušejte ji na webu](https://korczis.github.io/weapon/topics/scan-console/) nad zaznamenaným skenem,
+`console:`. [Vyzkoušejte ji na webu](https://weaponized.dev/topics/scan-console/) nad zaznamenaným skenem,
 který nic neposílá.
 
 - **Sken** ukáže zakázku, naplánuje sken a spustí ho jen z plánu přesně těch hodnot, které vidíte. Vypíše úlohy
@@ -252,7 +252,7 @@ odmítne.
 
 ## Web
 
-<https://korczis.github.io/weapon/> anglicky a <https://korczis.github.io/weapon/cs/> česky.
+<https://weaponized.dev/> anglicky a <https://weaponized.dev/cs/> česky.
 Vykresluje ho Zola ze složky `site/`, s komponentami Flowbite Pro a s Alpine.js. Každý text je v `site/i18n/` ve dvojici
 jazyků; sestavení odmítne jeden bez druhého a nový recept, skript nebo server potřebuje svou větu v obou. Dlaždice
 o vašich vlastních nástrojích, o způsobech, jak je volat, a o bráně vedou každá na své téma (`site/i18n/topics/`):
@@ -296,7 +296,7 @@ registr tohoto repozitáře; `?cap=<id>` v adrese otevře jeho položku.
 
 Věta, která se opírá o test, větu v Leanu nebo experiment, na ně odkazuje, v `site/i18n/` adresou
 `test:<suite>/<name>`, a test odkazuje zpátky. Každý z nich má řádek na stránce
-[Co je otestováno](https://korczis.github.io/weapon/tests/), se zdrojem, způsobem běhu a výsledkem; totéž jako data je
+[Co je otestováno](https://weaponized.dev/tests/), se zdrojem, způsobem běhu a výsledkem; totéž jako data je
 `data/tests.json`. Řádky se čtou ze zdrojů a výsledky z logů toho běhu CI, který web sestavuje
 (`scripts/evidence.sh`), takže sestavení zastaví test, na který se odkazuje a který už neexistuje, test, který neprošel,
 i neúplný log (pravidlo `project.a-claim-shows-its-test`). Testy v prohlížeči běží na hotovém webu; jejich log se před
@@ -327,8 +327,8 @@ a `weapon call` pak používají jeho nástroje ([jak](docs/federation.cs.md)).
 Stáhněte jen submoduly, které potřebujete:
 
 ```sh
-git clone https://github.com/korczis/weapon
-cd weapon
+git clone https://github.com/korczis/weaponized
+cd weaponized
 git submodule update --init external/algoglyph external/masscan external/waveglass
 ```
 

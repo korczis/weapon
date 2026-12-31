@@ -163,15 +163,18 @@ pub(crate) fn watch(
         .flat_map(|t| t.files.clone())
         .collect::<Vec<_>>();
     let asked = to.clone();
+    // Whoever is gone before the run begins ends it at once.
+    let mut over = stop();
     let look = move || {
         for n in 1u32.. {
+            if over && asked.send(Word::Stop("asked to stop".into())).is_ok() {
+                break;
+            }
             std::thread::sleep(LOOK);
             if n % LOOKS == 1 {
                 touch(&files);
             }
-            if stop() && asked.send(Word::Stop("asked to stop".into())).is_ok() {
-                break;
-            }
+            over = stop();
         }
     };
     apart(look).map_err(failed)?;
@@ -251,8 +254,8 @@ pub(crate) fn watch(
     let _ = last.send((said.clone(), line.unwrap_or_default()));
     drop(turn);
     let whole = settle(&inbox, rest);
-    let given_up = || (!whole).then(|| "not all of the output was read".into());
-    let cut = cut.try_recv().ok().or(lost).or_else(given_up);
+    let given_up = (!whole).then_some(String::from("not all of the output was read"));
+    let cut = cut.try_recv().ok().or(lost).or(given_up);
     if cut.is_some() && !logged && end.is_some() {
         // The guard logs what it sees itself, and this is what it could not see.
         let how = Ending::failed("not all of the output was passed on").cut(true);
