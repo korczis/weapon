@@ -4,7 +4,7 @@
 //! overrides. Exec mode is off by default and must be turned on explicitly.
 
 use std::collections::BTreeMap;
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::{NonZeroU16, NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -450,6 +450,9 @@ pub struct Config {
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
     /// without a file at the current folder.
     pub audit_log: PathBuf,
+    /// After how many days a job of nmap or of a flow is deleted once nothing of it runs. Without it
+    /// every job is kept.
+    pub keep_jobs_days: Option<NonZeroU16>,
     /// Directory of Rhai pipeline scripts (relative paths resolve under `root`).
     pub rhai_dir: PathBuf,
     /// Directory of native plugins (.so/.dll/.dylib). Empty, the default, loads none. Loading
@@ -486,6 +489,7 @@ impl Default for Config {
             modes: Modes::default(),
             script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
+            keep_jobs_days: None,
             rhai_dir: PathBuf::from(".weapon/scripts"),
             plugins_dir: PathBuf::new(),
             max_depth: 4,
