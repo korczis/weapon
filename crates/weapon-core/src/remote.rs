@@ -1349,6 +1349,14 @@ pub(crate) mod tests {
         assert_eq!(all[1]["detail"]["error"], NOT_ASKED);
         let first = crate::chain::hash_of(log.lines().next().unwrap());
         assert_eq!(all[1]["of"], first);
+        // The same when the connection was lost after the line of the call.
+        let begun = near.log(Start::Call, json!({ "remote": "m" })).unwrap();
+        near.send(begun, "m", "plan", &Value::Null).unwrap_err();
+        let log = std::fs::read_to_string(&audit).unwrap();
+        let end: Value = log.lines().last().unwrap().parse().unwrap();
+        assert_eq!(end["detail"]["error"], NOT_ASKED);
+        let call = log.lines().find(|l| l.contains("\"remote.call\"")).unwrap();
+        assert_eq!(end["of"], crate::chain::hash_of(call));
         std::fs::remove_file(&audit).unwrap();
         // The same over a socket.
         let (url, seen) = server(hello());

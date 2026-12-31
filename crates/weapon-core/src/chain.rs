@@ -740,6 +740,11 @@ mod tests {
                 Some(crate::library::hash(bytes.as_bytes()))
             );
         }
+        // A whole last line without its break is read as the next writer would leave it.
+        let text = whole.concat();
+        let (with, without) = (told(&text, None), told(text.trim_end(), None));
+        assert_eq!((without.state, without.lines), (State::Whole, 2));
+        assert_eq!(without.last.unwrap().hash, with.last.unwrap().hash);
         let many = "?\n".repeat(MOST_TOLD + 1);
         let cut = told(&many, None).cut;
         assert_eq!((cut.count, cut.lines.len()), (101, MOST_TOLD));

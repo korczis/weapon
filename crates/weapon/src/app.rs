@@ -567,6 +567,18 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn a_program_that_leaves_waits_for_the_ends_of_what_began() {
+        use weapon_core::audit::{Ending, Start};
+        let state = with_a_recipe();
+        let begun = state.audit.begin(Start::Call, "test", json!({})).unwrap();
+        let mut idle = std::pin::pin!(state.idle());
+        let soon = tokio::time::timeout(Duration::from_millis(50), &mut idle);
+        assert!(soon.await.is_err());
+        begun.end(Ending::done());
+        idle.await;
+    }
+
+    #[tokio::test]
     async fn introspect_disabled_shows_only_the_modes() {
         let modes = Modes {
             introspect: false,

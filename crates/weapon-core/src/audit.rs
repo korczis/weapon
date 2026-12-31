@@ -409,16 +409,15 @@ impl Audit {
             }
         }
         let until = Instant::now() + HURRY;
-        loop {
+        let mut idle = false;
+        while !idle {
             for run in self.running.rest() {
                 let left = until.saturating_duration_since(Instant::now());
                 self.over(&run, Ending::failed("weapon was stopped"), left);
             }
             // A line that is just being written, and a beginning that comes of one.
-            if self.running.idle_by(until.min(Instant::now() + BETWEEN)) || Instant::now() >= until
-            {
-                return;
-            }
+            idle = self.running.idle_by(until.min(Instant::now() + BETWEEN));
+            idle |= Instant::now() >= until;
         }
     }
 
@@ -1910,5 +1909,26 @@ mod tests {
         assert_eq!((told.state, told.lines), (chain::State::Whole, 3));
         assert_eq!(told.cut.lines, [2]);
         std::fs::remove_file(&path).unwrap();
+        // One that ends by itself frees it the same way.
+        let gone = process("hold", &path).stdin(Stdio::null()).output();
+        assert!(gone.unwrap().status.success());
+        audit.write("invoke", "test", json!({})).unwrap();
+        assert_eq!(audit.check(None, &|| true).unwrap().cut.lines, [1]);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// A thread waits for its turn no longer than it may, and one that panicked is no reason to.
+    #[test]
+    fn a_turn_ends_with_its_time_and_outlives_a_panic() {
+        let of = Mutex::new(1);
+        let held = of.lock().unwrap();
+        assert!(turn(&of, Instant::now(), "it is held").is_err());
+        drop(held);
+        let panics = || {
+            let _held = of.lock().unwrap();
+            panic!("on purpose");
+        };
+        assert!(std::thread::scope(|s| s.spawn(panics).join()).is_err());
+        assert_eq!(*turn(&of, Instant::now(), "it is held").unwrap(), 1);
     }
 }

@@ -1127,6 +1127,17 @@ mod tests {
         let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
         let ends = log.matches("\"action\":\"end\"").count();
         assert_eq!((log.matches("library.call").count(), ends), (2, 2));
+        // One that fails has its end too, and the next question is not asked.
+        let bytes = library::module(&library::FROM_ZERO, &library::answers("no answer"), false);
+        let mut broken = library::entry(&bytes);
+        (broken.name, broken.path) = ("b".into(), dir.join("b.wasm"));
+        std::fs::write(&broken.path, &bytes).unwrap();
+        cfg.libraries.push(broken);
+        let asked = json!({ "name": "b", "questions": [{ "q": 1 }, { "q": 2 }] });
+        run(&cfg, "library", asked).unwrap_err();
+        let log = std::fs::read_to_string(&cfg.audit_log).unwrap();
+        assert_eq!(log.matches("library.call").count(), 3);
+        assert_eq!(log.matches("\"error\":\"the library failed\"").count(), 1);
         let other = json!({ "name": "x", "questions": [] });
         assert!(run(&cfg, "library", other)
             .unwrap_err()

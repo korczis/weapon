@@ -101,11 +101,11 @@ theorem ideal_has_no_collision (a b : Line (Ideal Text) Text) (same : ideal a = 
   cases ap <;> cases bp <;> simp_all [ideal]
 
 omit [DecidableEq Hash] in
-private theorem chain_cons (line : Line Hash Text) (older : List (Line Hash Text)) :
+theorem chain_cons (line : Line Hash Text) (older : List (Line Hash Text)) :
     chain (line :: older) = if line.n.isSome then line :: chain older else [] := by
   simp only [chain, List.takeWhile_cons]
 
-private theorem linked {hash : Line Hash Text → Hash} {x : Line Hash Text}
+theorem linked {hash : Line Hash Text → Hash} {x : Line Hash Text}
     {older : List (Line Hash Text)} (w : whole hash (x :: older) = true) (n : x.n.isSome) :
     x.prev = older.head?.map hash ∧ whole hash older = true := by
   obtain ⟨n, hx⟩ := Option.isSome_iff_exists.mp n
@@ -143,7 +143,7 @@ theorem the_last_hash_fixes_the_chain (hash : Line Hash Text → Hash)
         have older := ih b m (linked wa n).2 (linked wb n).2
         rw [chain_cons, chain_cons (older := m :: b), older]
 
-private theorem whole_of_append (hash : Line Hash Text → Hash) (newer older : List (Line Hash Text))
+theorem whole_of_append (hash : Line Hash Text → Hash) (newer older : List (Line Hash Text))
     (w : whole hash (newer ++ older) = true) : whole hash older = true := by
   induction newer with
   | nil => simpa using w
@@ -151,7 +151,7 @@ private theorem whole_of_append (hash : Line Hash Text → Hash) (newer older : 
     simp only [List.cons_append, whole, Bool.and_eq_true] at w
     exact ih w.2
 
-private theorem no_break_after (hash : Line Hash Text → Hash) (log older : List (Line Hash Text))
+theorem no_break_after (hash : Line Hash Text → Hash) (log older : List (Line Hash Text))
     (at_ : Nat) (w : whole hash older = true) :
     (breaks hash older.head? at_ log).isEmpty = whole hash (log.reverse ++ older) := by
   induction log generalizing older at_ with
@@ -185,7 +185,7 @@ theorem a_break_hides_no_other (hash : Line Hash Text → Hash) (log rest : List
     simp only [List.cons_append, breaks, List.append_assoc, List.length_cons]
     rw [ih, show at_ + 1 + log.length + 1 = at_ + (log.length + 1) + 1 by omega]
 
-private theorem covered_cons (hash : Line Hash Text → Hash) (line : Line Hash Text)
+theorem covered_cons (hash : Line Hash Text → Hash) (line : Line Hash Text)
     (older : List (Line Hash Text)) : covered hash (line :: older) =
       line :: if line.n.isSome && follows hash older.head? line then covered hash older else [] := rfl
 
@@ -235,7 +235,7 @@ theorem a_whole_chain_is_covered (hash : Line Hash Text → Hash) (log : List (L
     | true => simpa [w.1] using ih w.2
 
 omit [DecidableEq Hash] in
-private theorem chain_of_numbered (log : List (Line Hash Text)) (all : ∀ l ∈ log, l.n.isSome) :
+theorem chain_of_numbered (log : List (Line Hash Text)) (all : ∀ l ∈ log, l.n.isSome) :
     chain log.reverse = log.reverse := by
   have all : ∀ l ∈ log.reverse, l.n.isSome := by simpa using all
   revert all
