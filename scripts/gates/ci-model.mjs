@@ -23,7 +23,7 @@ import { sources } from './sources.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
 const MODEL = '.ai/repo/ci/gates.yaml';
-const WORKFLOWS = ['ci.yml'];
+const WORKFLOWS = ['ci.yml', 'domain.yml'];
 /** The variables a workflow or a step may set, each with its value. */
 const ENV = [
   'CARGO_TERM_COLOR: always',
@@ -79,7 +79,7 @@ const SETUP = [
   'just --version && cargo fetch --locked && cargo build -p weapon',
 ];
 /** May stand beside a gate in its step. */
-const PREPARES = ['bash scripts/site-deps.sh --browser'];
+const PREPARES = ['bash scripts/site-deps.sh --browser', 'bash scripts/site-deps.sh'];
 const AUDITS = { site: ['node scripts/gates/site-audit.mjs', 'the build'], verify: ['node scripts/gates/production.mjs', 'production'] };
 /** These ask git what was before, so their job needs the whole history. */
 const COMPARES = /^node scripts\/gates\/(existence|site-audit|served|production)\.mjs/;
@@ -92,7 +92,7 @@ const FINISH = { id: 'done', runs: 'node scripts/gates/done.mjs' };
  * production; and the comparison of the site's results, which needs the logs of every job of CI.
  * Coverage writes its report to a file only for the log of CI.
  */
-const NOT_LOCAL = { gates: ['bench', 'neighbours', 'site-results'], jobs: ['deploy', 'verify'] };
+const NOT_LOCAL = { gates: ['bench', 'neighbours', 'site-results'], jobs: ['deploy', 'verify', 'domain'] };
 const REPORT = ' --lcov --output-path lcov.info';
 /** What stands around the steps of an action of this repository. */
 const ACTION = /^(?:(?:name|description): .+|runs:| {2}using: composite)$/;
