@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nmap-metadata": {
+      "command": "../nmap/mcp/target/release/nmap-metadata",
+      "args": []
+    }
+  }
+}

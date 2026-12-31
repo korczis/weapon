@@ -10,7 +10,7 @@ edition = "2021"
 rust-version = "1.89"
 license = "MIT"
 authors = ["Tomas Korcak <korczis@gmail.com>"]
-repository = "https://github.com/korczis/weapon"
+repository = "https://github.com/korczis/weaponized"
 description = "Penetration testing tool in Rust: drives scanners, a software radio and your own scripts from one CLI, API and MCP server, inside an agreed scope."
 
 [workspace.dependencies]
