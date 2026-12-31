@@ -10,7 +10,7 @@ use std::ffi::OsString;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
 use serde_json::json;
-use weapon_core::audit::Audit;
+use weapon_core::audit::{Audit, Begun, Start};
 use weapon_core::engagement::{Action, Engagement, Permit, Planned};
 use weapon_core::Config;
 
@@ -61,6 +61,8 @@ pub struct Run {
     pub limit: Option<(u64, DateTime<Utc>)>,
     pub audit: Audit,
     pub caller: String,
+    /// Its line in the log, which waits for its end.
+    pub begun: Begun,
 }
 
 fn judge(
@@ -174,9 +176,9 @@ impl Cleared {
             "engagement": permit.map(Permit::reference),
             "seconds": seconds,
         });
-        self.audit
-            .write("arsenal.run", &self.caller, detail)
-            .map_err(|e| format!("not started, the audit log cannot be written: {e}"))?;
+        let begun = self.audit.begin(Start::Arsenal, &self.caller, detail);
+        let begun =
+            begun.map_err(|e| format!("not started, the audit log cannot be written: {e}"))?;
         Ok(Run {
             // The permit was asked just now, so the sum is a time and before the engagement ends.
             limit: seconds.map(|s| (s, now + TimeDelta::seconds(s as i64))),
@@ -184,6 +186,7 @@ impl Cleared {
             env: self.env,
             audit: self.audit,
             caller: self.caller,
+            begun,
         })
     }
 }

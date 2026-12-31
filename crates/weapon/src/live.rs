@@ -139,8 +139,8 @@ impl<'de, T> Deserialize<'de> for Locked<T> {
 }
 
 impl<T: DeserializeOwned> Locked<T> {
-    fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
-        let known = session.state.knows(&self.shown, kind, "live")?;
+    async fn open(self, session: &mut Session, kind: &str) -> Result<(Known, T), String> {
+        let known = session.state.knows(&self.shown, kind, "live").await?;
         session.known = true;
         let asked = serde_json::from_value(self.asked.into());
         Ok((known, asked.map_err(|e| e.to_string())?))
@@ -150,7 +150,7 @@ impl<T: DeserializeOwned> Locked<T> {
 pub(crate) async fn upgrade(State(state): State<AppState>, socket: WebSocketUpgrade) -> Response {
     let Ok(place) = state.sockets.clone().try_acquire_owned() else {
         let why = format!("a server keeps at most {MOST} sockets open");
-        state.turn_away("GET /live", "live", &why);
+        state.turn_away("GET /live", "live", &why).await;
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({ "error": why })),
@@ -330,7 +330,7 @@ impl Session {
                 Ok(json!({ "type": "diagnostics", "items": items }))
             }
             Ask::Run(locked) => {
-                let (known, asked) = locked.open(self, "run")?;
+                let (known, asked) = locked.open(self, "run").await?;
                 self.run(&known, id.clone(), asked).await?;
                 Ok(Value::Null)
             }
@@ -339,10 +339,11 @@ impl Session {
                 Ok(Value::Null)
             }
             Ask::Follow(locked) => {
-                let (known, asked) = locked.open(self, "follow")?;
+                let (known, asked) = locked.open(self, "follow").await?;
                 self.unused(id)?;
                 self.follows
-                    .begin(&known, &self.state, &self.tell, id, asked)?;
+                    .begin(&known, &self.state, &self.tell, id, asked)
+                    .await?;
                 Ok(Value::Null)
             }
             Ask::Unfollow(Nothing {}) => {
@@ -350,16 +351,16 @@ impl Session {
                 Ok(Value::Null)
             }
             Ask::Files(Nothing {}) => {
-                self.state.may_look("files", "live")?;
+                self.state.may_look("files", "live").await?;
                 Ok(json!({ "type": "files", "names": self.files() }))
             }
             Ask::Open(Open { name }) => {
-                self.state.may_look("open", "live")?;
+                self.state.may_look("open", "live").await?;
                 let script = scripts::open(&self.state.cfg, &name).map_err(|e| e.to_string())?;
                 Ok(json!({ "type": "file", "name": name, "script": script }))
             }
             Ask::Save(locked) => {
-                let (known, Save { name, script }) = locked.open(self, "save")?;
+                let (known, Save { name, script }) = locked.open(self, "save").await?;
                 self.state.save_script(&known, &name, &script).await?;
                 let names = self.files();
                 let ids = self.ids().await;

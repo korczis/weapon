@@ -30,10 +30,13 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `exec_token` | nic |
 | `federation` | nic |
 | `federation.allow` | nic |
+| `federation.command` | nic |
 | `federation.contract` | nic |
 | `federation.description` | nic |
 | `federation.effects` | nic |
+| `federation.folder` | nic |
 | `federation.name` | musí být uvedené |
+| `federation.pass_env` | nic |
 | `federation.scan.answer.fingerprint` | musí být uvedené |
 | `federation.scan.answer.ports` | musí být uvedené |
 | `federation.scan.answer.ranges` | musí být uvedené |
@@ -114,13 +117,14 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `federation.scan.records.total` | musí být uvedené |
 | `federation.scan.records.unanswered` | nic |
 | `federation.scan.start` | musí být uvedené |
+| `federation.secret_env` | nic |
 | `federation.sources` | nic |
 | `federation.steps` | nic |
 | `federation.steps.ports` | nic |
 | `federation.steps.scanner` | musí být uvedené |
 | `federation.timeout_seconds` | `60` |
 | `federation.token_env` | nic |
-| `federation.url` | musí být uvedené |
+| `federation.url` | nic |
 | `groups.capability` | musí být uvedené |
 | `groups.library` | musí být uvedené |
 | `groups.most_edges` | musí být uvedené |

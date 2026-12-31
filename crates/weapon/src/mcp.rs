@@ -24,7 +24,7 @@ const PROTOCOL_VERSION: &str = "2024-11-05";
 /// How many calls run at once. The others wait for their turn, in their order.
 const MOST_CALLS: usize = 16;
 
-/// How long a script may go on after its client closed the input. A client that sent its calls and
+/// How long a script or a joined program may go on after its client closed the input. A client that sent its calls and
 /// then closed still gets the answers of the short ones.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -49,7 +49,8 @@ fn answered(
 /// The transport-agnostic MCP loop: read newline-delimited JSON-RPC from
 /// `input`, write responses to `output`. Stdio wiring lives in `main.rs`.
 ///
-/// It ends when the input does and every call has its answer. A script gets [`GRACE`] for that.
+/// It ends when the input does and every call has its answer. A script and a joined program
+/// get [`GRACE`] for that.
 pub(crate) async fn run<R, W>(state: AppState, input: R, mut output: W) -> anyhow::Result<()>
 where
     R: AsyncRead + Unpin,
@@ -94,6 +95,9 @@ where
     let ending = tokio::spawn(async move {
         tokio::time::sleep(GRACE).await;
         state.stop_scripts();
+        // A question to a program that has ended, or that would start one, fails at once.
+        let programs = state.cfg.programs.clone();
+        let _ = tokio::task::spawn_blocking(move || programs.end()).await;
     });
     while let Some(done) = calls.join_next().await {
         tell(&mut output, answered(done, &mut running)).await?;
@@ -251,7 +255,10 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
         // A caller that may not look is told that first, and it is logged.
         let looks = ["discover", "list", "describe"];
         let looks = looks.iter().find(|word| name == format!("weapon_{word}"));
-        let closed = looks.and_then(|word| state.may_look(word, "mcp").err());
+        let closed = match looks {
+            Some(word) => state.may_look(word, "mcp").await.err(),
+            None => None,
+        };
         return (closed.unwrap_or(why), true);
     }
     match name {
@@ -444,10 +451,25 @@ mod tests {
                 "weapon_compare",
                 "weapon_library",
                 "weapon_correlate",
-                "weapon_react"
+                "weapon_react",
+                "weapon_audit"
             ]
         );
         assert_eq!(names, READS);
+    }
+
+    #[tokio::test]
+    async fn the_log_is_checked_over_mcp() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.audit_log = cfg.root.join("audit.jsonl");
+        let s = AppState::new(cfg);
+        let args = json!({ "id": "local-say-sh", "args": ["hi"] });
+        let (text, err) = call_tool(&s, "weapon_invoke", &args).await;
+        assert!(!err, "{text}");
+        let (text, err) = call_tool(&s, "weapon_audit", &json!({})).await;
+        let told: Value = serde_json::from_str(&text).unwrap();
+        let whole = (err, &told["state"], &told["lines"]);
+        assert_eq!(whole, (false, &json!("whole"), &json!(2)));
     }
 
     #[tokio::test]

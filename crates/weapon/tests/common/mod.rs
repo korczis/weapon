@@ -130,6 +130,29 @@ pub fn serving(mut command: Command) -> Served {
     }
 }
 
+#[cfg(unix)]
+impl Served {
+    /// Tell it to stop and wait for its end.
+    pub fn stop(&mut self) -> std::process::ExitStatus {
+        let pid = self.child.id().to_string();
+        let told = Command::new("/bin/kill").args(["-TERM", &pid]).status();
+        assert!(told.unwrap().success());
+        ended(&mut self.child)
+    }
+}
+
+/// The end of a process that was told to stop.
+pub fn ended(child: &mut Child) -> std::process::ExitStatus {
+    let began = Instant::now();
+    loop {
+        if let Some(end) = child.try_wait().unwrap() {
+            return end;
+        }
+        assert!(began.elapsed() < Duration::from_secs(60), "it goes on");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 impl Drop for Served {
     fn drop(&mut self) {
         let _ = self.child.kill();

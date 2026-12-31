@@ -432,10 +432,10 @@ contributor adds a surface.
   answer, and the cancellation of a job). A refusal stands when its
   line cannot be written, with a warning. *Limits:* a flood at the HTTP door past 60 a minute per reason is
   counted, not listed; successful reads of weapon's own lists, the text of a script,
-  most malformed requests and the outcomes of calls are not recorded, except how a run of the arsenal, a
-  flow or a follow on `/live` ended, a scan whose start went wrong, and the error of a reaction. A call of a tool at a
-  joined server leaves a line even when it only reads, and so does reading the list of its tools. Of 15 MCP requests, 9 leave a
-  line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
+  and most malformed requests are not recorded. What was started leaves a second line with how it ended, never with
+  its output. A file that somebody rewrote, or whose last line somebody changed, shows it only against a hash kept elsewhere. A call of a tool at a
+  joined server leaves a line even when it only reads, and so does reading the list of its tools. Of 15 MCP requests, 10 leave a
+  line and 5 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
 ---
 
@@ -491,7 +491,7 @@ artifact, the sixth is not built, and each is a direct answer to a phase of §5.
 | --- | --- | --- |
 | **Enforced authorization** | a local token on every HTTP request that is more than a read, and the exec token checked by value on every HTTP, MCP and `/live` path including Rhai `sh()`, while the operator's own command line only needs one to be set (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
 | **Isolation** | explicit scope/root; the server binds loopback unless the operator names another address, and reads need no token there either; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
-| **Audit trail** | append-only JSONL of every invoke, exec, call of a joined server or library, run of the arsenal, flow and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); shipping and monitoring it is the operator's part | Phase IV |
+| **Audit trail** | append-only JSONL of every invoke, exec, call of a joined server or library, run of the arsenal, flow and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); the end of what ran, and a chain of hashes that `weapon audit` checks and that shows a cut end, a deleted or rewritten file and a changed last line only against a hash kept elsewhere; shipping and monitoring it is the operator's part | Phase IV |
 | **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode, default-deny (F4); a confirmation of each call is not built | Phases III–IV |
 | **Scope-bound egress** | a scan through a joined server and a run of nmap need a `Permit`, which only the engagement check can build; its decision is proven on a model in Lean, and the plan of a joined scanner is compared with it. The generic call path refuses tools that may reach the network. A local recipe or script, and a passive program of the arsenal such as `whois`, is outside this control (ADR 0001 §4) | Phases I, III |
 | **Immediate stop** | **not built**: one flag or signal that would disable orchestrate and exec at once, and a revocable token | Phase V / the "genuinely dark point" |
@@ -505,9 +505,9 @@ difference between a promise and an architecture.
 Lean are the exec gate, the scan scope with the comparison of the scanner's plan, the addresses that
 are left once the excluded ones are cut out, the hosts a flow hands from one scanner to the next, the
 bounds on reactions, the effect of a joined server's tool with the modes an operation needs
-(`lean/Weapon/Tools.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
+(`lean/Weapon/Tools.lean`), what the chain of the log shows (`lean/Weapon/Log.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
-server emits around it. Apart from the origin rule, the remediations of F1–F5 are implemented and
+server emits around it. Apart from the origin rule and the rule of the chain, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a
 read (F1), the exec-token comparison on the remote Rhai `sh()` path (F2), discovery that loads
 no plugin of the scanned tree (F3), refusal of `High` capabilities outside elevated mode (F4)
@@ -570,7 +570,7 @@ line-coverage gate (target 100%, two documented exemptions: the I/O bootstrap in
 (public registries only), the site with its browser test and its audit, the repository's own gates
 (`just gates`), the demo test and the experiments. It needs
 macOS, because one experiment does. Criterion benchmarks
-(`just bench`) cover discovery, slugs, filtering, the script engine, the engagement check, the
+(`just bench`) cover discovery, slugs, filtering, the script engine, the audit log, the engagement check, the
 library, the comparison of scans and the arsenal. The demo adds
 `just demo` (end to end) and `just demo-test` (assertions on the demo's
 behavior). The published engine embeds no workspace data.
@@ -632,7 +632,8 @@ invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events`
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
-network one may be of one device, and `weapon react` follows masscan's jobs
+network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, and
+`weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). All of these are served over HTTP and MCP too;
 there `react` only rehearses the handlers on what a job has told so far. `weapon arsenal` runs an installed program: nmap inside the engagement, and passive ones such as
@@ -680,7 +681,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |

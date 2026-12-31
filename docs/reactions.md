@@ -56,7 +56,7 @@ masscan's events are `masscan.state`, `masscan.progress`, `masscan.record`, `mas
   count as one deeper, so jobs that cause jobs end too. weapon knows only what its own run
   started: a job whose start was not answered, or one from before a restart, counts as depth 0.
 - A watch looks at the list about every 5 seconds (`wait_ms`). Each look and each read of a job is
-  a line in the audit log: about 17,000 a day with no job open.
+  a call of the scanner, which leaves two lines in the audit log: about 35,000 a day with no job open.
 - A scanner that does not answer is asked again after 10 seconds, then less often, up to once a
   minute. After 10 failed looks in a row, at least 7 minutes, or a failed first look, weapon ends with
   the error. A job that cannot be read three times in a row is left, and the others go on. masscan

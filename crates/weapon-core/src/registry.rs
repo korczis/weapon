@@ -1,5 +1,8 @@
 //! The in-memory capability registry and the invocation entry point.
 
+use std::collections::HashSet;
+
+use crate::audit::Programs;
 use crate::capability::{execute, Capability, CapabilityKind, Extra, Invocation, InvokeResult};
 use crate::config::{Config, Modes};
 use crate::discovery;
@@ -47,9 +50,11 @@ pub struct Program<'a> {
 
 impl Program<'_> {
     /// Start it and wait for its end. Blocking.
-    pub fn run(&self) -> anyhow::Result<InvokeResult> {
-        let ran = execute(self.invocation, &self.extra, self.hidden);
-        ran.map_err(|e| anyhow::anyhow!("capability `{}`: {e}", self.id))
+    pub fn run(&self, with: &Programs) -> anyhow::Result<InvokeResult> {
+        let ran = execute(self.invocation, &self.extra, self.hidden, with);
+        // The kind stays: the audit log tells it.
+        Ok(ran
+            .map_err(|e| std::io::Error::new(e.kind(), format!("capability `{}`: {e}", self.id)))?)
     }
 }
 
@@ -59,12 +64,18 @@ pub struct Registry {
     caps: Vec<Capability>,
     /// The variables no capability gets, `Config::secrets`.
     hidden: Vec<String>,
+    /// The files of joined programs, which run only for their server.
+    joined: HashSet<String>,
 }
 
 impl Registry {
     pub fn new(caps: Vec<Capability>) -> Self {
         let hidden = Config::default().secrets();
-        Self { caps, hidden }
+        Self {
+            caps,
+            hidden,
+            joined: HashSet::new(),
+        }
     }
 
     /// Build a registry by discovering against `cfg` and appending federated
@@ -73,7 +84,12 @@ impl Registry {
         let mut caps = discovery::discover(cfg);
         caps.extend(crate::federation::as_capabilities(&cfg.federation));
         let hidden = cfg.secrets();
-        Self { caps, hidden }
+        let joined = crate::federation::joined(&cfg.federation, &caps);
+        Self {
+            caps,
+            hidden,
+            joined,
+        }
     }
 
     pub fn all(&self) -> &[Capability] {
@@ -145,6 +161,11 @@ impl Registry {
                 "capability `{id}` belongs to a program with a federated server (`sources`) and cannot be invoked beside it"
             ));
         }
+        if self.joined.contains(id) {
+            return Err(format!(
+                "capability `{id}` is a file of a joined server and cannot be invoked beside it"
+            ));
+        }
         if cap.kind == CapabilityKind::RhaiPipeline {
             let bare = args.is_empty().then_some(Call::Script(cap));
             return bare.ok_or_else(|| format!("`{id}` is a script and takes no arguments"));
@@ -166,7 +187,7 @@ impl Registry {
 #[cfg(test)]
 pub(crate) fn invoke(reg: &Registry, modes: &Modes, id: &str) -> Result<InvokeResult, String> {
     match reg.judge(modes, id, &[], None)? {
-        Call::Program(program) => program.run().map_err(|e| e.to_string()),
+        Call::Program(program) => program.run(&Programs::default()).map_err(|e| e.to_string()),
         Call::Script(saved) => Err(format!("{} is a script", saved.id)),
     }
 }

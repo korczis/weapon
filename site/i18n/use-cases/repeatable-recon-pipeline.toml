@@ -11,10 +11,10 @@ keywords = { en = "reconnaissance, workflow, scripting, provenance, configuratio
 
 [abstract]
 en = '''
-Reconnaissance for an authorized test is often a sequence of commands in one operator's shell history. Committing it as a script makes it readable, but a script that calls other tools by name can be repeated exactly and still do something else. This paper asks what a handover has to contain. We model the outcome of a pipeline as a function of five inputs: the script, the catalog of names it may call, the bodies behind those names, the engagement and the environment. For each input we state how a change is noticed. In an experiment with weapon and a generated workspace, five kinds of drift were introduced. The pipeline's own completion message revealed one of the five. The log revealed the same one, a comparison of catalogs three, and hashes of the source files all five. A pipeline that checks exit codes stops on a failed step, and it does not notice a changed one.
+Reconnaissance for an authorized test is often a sequence of commands in one operator's shell history. Committing it as a script makes it readable, but a script that calls other tools by name can be repeated exactly and still do something else. This paper asks what a handover has to contain. We model the outcome of a pipeline as a function of five inputs: the script, the catalog of names it may call, the bodies behind those names, the engagement and the environment. For each input we state how a change is noticed. In an experiment with weapon and a generated workspace, five kinds of drift were introduced. The pipeline's own completion message revealed one of the five. The lines of the log that say what was asked revealed the same one, a comparison of catalogs three, and hashes of the source files all five. A pipeline that checks exit codes stops on a failed step, and it does not notice a changed one.
 '''
 cs = '''
-Průzkum při povoleném testu bývá sledem příkazů v historii shellu jednoho operátora. Uložený jako skript se dá číst, jenže skript, který volá jiné nástroje jménem, lze přesně zopakovat, a přesto udělá něco jiného. Text se ptá, co musí předání obsahovat. Výsledek pipeline popisujeme jako funkci pěti vstupů: skriptu, katalogu jmen, která smí volat, těl, která za jmény stojí, zakázky a prostředí. U každého vstupu uvádíme, jak se pozná jeho změna. V pokusu s weaponem a vygenerovaným pracovním prostorem jsme zavedli pět druhů odchylek. Závěrečné hlášení pipeline odhalilo jednu z pěti. Tutéž odhalil log, porovnání katalogů tři a otisky zdrojových souborů všech pět. Pipeline, která kontroluje návratové kódy, se na neúspěšném kroku zastaví, ale změněného kroku si nevšimne.
+Průzkum při povoleném testu bývá sledem příkazů v historii shellu jednoho operátora. Uložený jako skript se dá číst, jenže skript, který volá jiné nástroje jménem, lze přesně zopakovat, a přesto udělá něco jiného. Text se ptá, co musí předání obsahovat. Výsledek pipeline popisujeme jako funkci pěti vstupů: skriptu, katalogu jmen, která smí volat, těl, která za jmény stojí, zakázky a prostředí. U každého vstupu uvádíme, jak se pozná jeho změna. V pokusu s weaponem a vygenerovaným pracovním prostorem jsme zavedli pět druhů odchylek. Závěrečné hlášení pipeline odhalilo jednu z pěti. Tutéž odhalily řádky logu, které říkají, oč se žádalo, porovnání katalogů tři a otisky zdrojových souborů všech pět. Pipeline, která kontroluje návratové kódy, se na neúspěšném kroku zastaví, ale změněného kroku si nevšimne.
 '''
 
 [question]
@@ -186,16 +186,16 @@ role = "evaluation"
 title = { en = "Five kinds of drift", cs = "Pět druhů odchylek" }
 [sections.text]
 en = '''
-The [demo pipeline](src:demo/pipelines/pivot-map.rhai) invokes four capabilities of a [generated workspace](src:demo/gen-lab.sh) and ends with a completion message. We ran it on an unchanged workspace and on five changed ones, and compared four signals with the unchanged run: the message, the log without time stamps, the catalog with the folder renamed, and a hash of the recipe and script files. [tab:drift] shows which signal differed.
+The [demo pipeline](src:demo/pipelines/pivot-map.rhai) invokes four capabilities of a [generated workspace](src:demo/gen-lab.sh) and ends with a completion message. We ran it on an unchanged workspace and on five changed ones, and compared four signals with the unchanged run: the message, the lines of the log that say what was asked, without time stamps, salts and hashes, the catalog with the folder renamed, and a hash of the recipe and script files. [tab:drift] shows which signal differed.
 
-The message is the weakest signal. It [appeared after a step had failed](test:experiments/pipeline-drift) with exit code 3, because the script ignores the results of its calls. The log did not help, since it [records a call before it starts](src:crates/weapon-core/src/rhai_engine.rs) and does not record how it ended. Only the renamed recipe stopped the run, with an unknown capability as the reason.
+The message is the weakest signal. It [appeared after a step had failed](test:experiments/pipeline-drift) with exit code 3, because the script ignores the results of its calls. The log did not help, since we compared the lines that say what was asked, and weapon [writes those before a call starts](src:crates/weapon-core/src/rhai_engine.rs). Today a second line says [how the call ended](topic:audit-log), and that one shows the failed step. Only the renamed recipe stopped the run, with an unknown capability as the reason.
 
 An edited body passed three of the four signals. The recipe printed a different action, and the message, the log and the catalog were those of the original. The hash of the files [noticed all five changes](test:experiments/pipeline-drift), including the added script, which the pipeline never calls. That is a false alarm for this pipeline. Hashing only the files behind the names in the script avoids it, and then misses a second file that claims one of the names, unless the catalog is compared too.
 '''
 cs = '''
-[Pipeline z ukázky](src:demo/pipelines/pivot-map.rhai) volá čtyři schopnosti [vygenerovaného pracovního prostoru](src:demo/gen-lab.sh) a končí závěrečným hlášením. Spustili jsme ji nad nezměněným prostorem a nad pěti změněnými a s nezměněným během jsme porovnali čtyři signály: hlášení, log bez časových razítek, katalog s přejmenovanou složkou a otisk souborů s recepty a skripty. [tab:drift] ukazuje, který signál se lišil.
+[Pipeline z ukázky](src:demo/pipelines/pivot-map.rhai) volá čtyři schopnosti [vygenerovaného pracovního prostoru](src:demo/gen-lab.sh) a končí závěrečným hlášením. Spustili jsme ji nad nezměněným prostorem a nad pěti změněnými a s nezměněným během jsme porovnali čtyři signály: hlášení, řádky logu, které říkají, oč se žádalo, bez časových razítek, soli a otisků, katalog s přejmenovanou složkou a otisk souborů s recepty a skripty. [tab:drift] ukazuje, který signál se lišil.
 
-Nejslabším signálem je hlášení. [Objevilo se i poté, co jeden krok selhal](test:experiments/pipeline-drift) s návratovým kódem 3, protože skript výsledky svých volání nečte. Log nepomohl, neboť [zapisuje volání před jeho zahájením](src:crates/weapon-core/src/rhai_engine.rs) a nezaznamenává, jak skončilo. Běh zastavil jen přejmenovaný recept, a to s odůvodněním, že schopnost není známá.
+Nejslabším signálem je hlášení. [Objevilo se i poté, co jeden krok selhal](test:experiments/pipeline-drift) s návratovým kódem 3, protože skript výsledky svých volání nečte. Log nepomohl, protože jsme porovnávali řádky, které říkají, oč se žádalo, a ty weapon [zapisuje před zahájením volání](src:crates/weapon-core/src/rhai_engine.rs). Dnes druhý řádek říká, [jak volání skončilo](topic:audit-log), a na něm je selhání kroku vidět. Běh zastavil jen přejmenovaný recept, a to s odůvodněním, že schopnost není známá.
 
 Upravené tělo prošlo třemi signály ze čtyř. Recept vypsal jinou akci, ale hlášení, log i katalog byly stejné jako u původního. Otisk souborů [zachytil všech pět změn](test:experiments/pipeline-drift) včetně přidaného skriptu, který pipeline vůbec nevolá. Pro tuto pipeline je to planý poplach. Vyhne se mu ten, kdo počítá otisk jen ze souborů za jmény ve skriptu. Pak mu ale unikne druhý soubor, který se hlásí o některé z těchto jmen, pokud neporovná i katalog.
 '''
@@ -259,7 +259,7 @@ en = '''
 | Same steps | hashes of script, catalog and bodies | any hash differs |
 | Same permission | engagement file | the scope differs or has expired |
 | All steps worked | results of the calls | any exit code is not zero |
-| Same calls | log without time stamps | a line is missing, added or moved |
+| Same calls | log without time stamps, durations, salts and hashes | a line is missing, added or moved |
 '''
 cs = '''
 | Podmínka | Podle čeho se rozhodne | Kdy je porušená |
@@ -267,7 +267,7 @@ cs = '''
 | Stejné kroky | otisky skriptu, katalogu a těl | některý otisk se liší |
 | Stejné svolení | soubor se zakázkou | rozsah je jiný nebo už neplatí |
 | Všechny kroky fungovaly | výsledky volání | některý návratový kód není nula |
-| Stejná volání | log bez časových razítek | řádek chybí, přebývá nebo je jinde |
+| Stejná volání | log bez časových razítek, dob běhu, soli a otisků | řádek chybí, přebývá nebo je jinde |
 '''
 
 [[sections]]
@@ -310,10 +310,10 @@ Postup je určen pro povolenou práci. Průvodní list žádné svolení nenese.
 en = '''
 A committed script preserves the order of a reconnaissance and leaves its content open. In the experiment a pipeline announced completion in four of five changed workspaces, among them one in which a step had failed. A handover becomes repeatable when the bodies behind the names are fixed by hash, the results are read, and the permission comes from the receiver.
 
-Two additions to weapon would take over part of the work: a hash of the source file in each catalog entry, and the exit code of a call in the log. The first would make the catalog notice an edited recipe. The second would let a reviewer see from the log alone that a step had failed.
+One addition to weapon has taken over part of the work since: the exit code of a call stands in the log, so a reviewer sees from the log alone that a step has failed. Another would help as well: with a hash of the source file in each entry, the catalog would notice an edited recipe.
 '''
 cs = '''
 Uložený skript zachová pořadí průzkumu a jeho obsah nechává otevřený. V pokusu ohlásila pipeline dokončení ve čtyřech z pěti změněných pracovních prostorů, i v tom, kde jeden krok selhal. Předání je opakovatelné, když jsou těla za jmény upevněná otiskem, výsledky se čtou a svolení má příjemce vlastní.
 
-Část práce by převzala dvě rozšíření weaponu: otisk zdrojového souboru u každé položky katalogu a návratový kód volání v logu. S prvním by katalog zachytil i upravený recept. Díky druhému by posuzovatel viděl selhání kroku přímo v logu.
+Část práce mezitím převzalo jedno rozšíření weaponu: návratový kód volání je v logu, takže posuzovatel vidí selhání kroku přímo tam. Pomohlo by i druhé: s otiskem zdrojového souboru u každé položky by katalog zachytil i upravený recept.
 '''

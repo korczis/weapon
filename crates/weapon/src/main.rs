@@ -22,7 +22,7 @@ use std::time::Instant;
 use clap::{Parser, Subcommand};
 use serde_json::json;
 use weapon_arsenal::{catalog, Asked, Mode};
-use weapon_core::audit::Audit;
+use weapon_core::audit::{Audit, Start};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::config::RemoteMcp;
 use weapon_core::jobs;
@@ -36,6 +36,7 @@ use weapon_core::{Config, Registry};
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
 use weapon_flow::turn::Turn;
+use weapon_flow::Go;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -139,6 +140,20 @@ enum Command {
     },
     /// The engagement in force: what it grants and until when, or why there is none.
     Engagement,
+    /// Check the audit log: whether its chain is whole, what began and has no end, and whether it still
+    /// holds a line that you noted.
+    ///
+    /// Exit 0 when the chain is whole, 1 when it is broken, the noted line is not held or the log cannot
+    /// be read, and 3 when no line has a number or some lines cannot be read.
+    #[command(after_long_help = weapon_core::chain::LIMIT)]
+    Audit {
+        /// The hash of the noted line, such as `last.hash` of an earlier answer.
+        #[arg(long)]
+        hash: Option<String>,
+        /// Instead of the hash, the noted line itself, exactly as it stood in the log.
+        #[arg(long, conflicts_with = "hash")]
+        line: Option<String>,
+    },
     /// Ask a scanner to cancel a job, and tell the state it then says; the job is over only when
     /// it says so.
     Stop { remote: String, job: String },
@@ -239,6 +254,8 @@ fn arsenal(
     kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
+    let word = kept.filter(|_| !guarded).map(|_| Go::awaited(&audit));
+    let word = word.transpose().map_err(anyhow::Error::msg)?;
     let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
@@ -279,9 +296,13 @@ fn arsenal(
             engagement: std::fs::canonicalize(&cfg.engagement).ok(),
             label: keeping.label.clone(),
             plan: planned(cleared.plan(), asked.limits.as_ref()),
+            log: json!(null),
         };
         let store = server::jobs(cfg);
-        let kept = weapon_flow::keep(guard, &audit, &store, &request, turn(Turn::first)?);
+        let turn = turn(Turn::first)?;
+        let given = word.map_or(Ok(()), Go::given);
+        given.map_err(|why| anyhow::Error::msg(refuse(&why)))?;
+        let kept = weapon_flow::keep(guard, &audit, &store, &request, turn);
         return kept.map_err(anyhow::Error::msg);
     }
     if sends && !cfg.engagement.is_file() {
@@ -293,6 +314,15 @@ fn arsenal(
     std::process::exit(exit)
 }
 
+/// End a server. A call to a neighbour may go on in a thread of its own, and nobody waits for that: its
+/// end is in the log.
+fn leave(done: anyhow::Result<()>) -> ! {
+    if let Err(why) = &done {
+        eprintln!("Error: {why:?}");
+    }
+    std::process::exit(done.is_err().into())
+}
+
 /// Print JSON. What a scanned host answered can be a part of it, and a terminal obeys some
 /// characters that JSON leaves as they are.
 fn say(json: &str) {
@@ -300,7 +330,11 @@ fn say(json: &str) {
 }
 
 /// Run an operation of weapon and print its answer.
-fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result<()> {
+fn operate(
+    cfg: &Config,
+    name: &str,
+    input: serde_json::Value,
+) -> anyhow::Result<serde_json::Value> {
     let (audit, caller) = (Audit::new(&cfg.audit_log), "cli");
     // Whoever ends the command ends this process too.
     let gone = Default::default();
@@ -309,11 +343,12 @@ fn operate(cfg: &Config, name: &str, input: serde_json::Value) -> anyhow::Result
         audit,
         caller,
         gone,
+        until: None,
     };
     let run = || desk.run(name, input);
     let answer = tokio::task::block_in_place(run).map_err(anyhow::Error::msg)?;
     say(&serde_json::to_string_pretty(&answer)?);
-    Ok(())
+    Ok(answer)
 }
 
 /// Print each event as a line of JSON until the job is over; how it ended goes to stderr.
@@ -412,21 +447,23 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
     };
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
-        let open = move |_: &RemoteMcp, caller: &str| {
-            let server = Server::new(What::Program(tool), own.clone(), caller, again.clone());
+        let open = move |_: &RemoteMcp, caller: &str, audit: &Audit| {
+            let what = What::Program(tool);
+            let server = Server::new(what, own.clone(), caller, again.clone(), audit.clone());
             Ok(Box::new(server) as Box<dyn Transport>)
         };
         cfg.locals.add(tool.id, Arc::new(open));
     }
     // It starts the others, so it is made of a configuration that knows them.
     let own = cfg.clone();
-    let open = move |entry: &RemoteMcp, caller: &str| {
+    let open = move |entry: &RemoteMcp, caller: &str, audit: &Audit| {
         let (name, steps) = (entry.name.clone(), entry.steps.clone());
         let server = Server::new(
             What::Flow { name, steps },
             own.clone(),
             caller,
             again.clone(),
+            audit.clone(),
         );
         Ok(Box::new(server) as Box<dyn Transport>)
     };
@@ -457,6 +494,41 @@ async fn main() -> anyhow::Result<()> {
 
     let mut cfg = load_config(&cli)?;
     add_locals(&mut cfg, &cli)?;
+    let programs = cfg.programs.clone();
+    #[cfg(unix)]
+    {
+        // The arsenal and the process that keeps a flow hear signals themselves, and join no program. A
+        // server hears them too, and ends its programs with all else that it runs.
+        let hears = matches!(
+            cli.command,
+            Command::Arsenal { .. } | Command::Serve | Command::Mcp
+        );
+        if !hears && cli.kept.is_none() && cfg.federation.iter().any(|e| !e.command.is_empty()) {
+            end_when_told(&programs)?;
+        }
+    }
+    let done = work(cli, cfg).await;
+    tokio::task::block_in_place(|| programs.end());
+    done
+}
+
+/// A signal ends weapon as it always does, but its joined programs end first, each with its line in the
+/// log. SIGHUP is left alone, because `nohup` says by it that weapon stays.
+#[cfg(unix)]
+fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<()> {
+    use tokio::signal::unix::{signal, SignalKind};
+    for kind in [SignalKind::interrupt(), SignalKind::terminate()] {
+        let (mut told, programs) = (signal(kind)?, programs.clone());
+        tokio::spawn(async move {
+            told.recv().await;
+            tokio::task::block_in_place(|| programs.end());
+            std::process::exit(128 + kind.as_raw_value());
+        });
+    }
+    Ok(())
+}
+
+async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
         Command::Discover | Command::List { .. } | Command::Describe { .. } => {
@@ -547,12 +619,13 @@ async fn main() -> anyhow::Result<()> {
                 Ok(call) => call,
                 Err(why) => anyhow::bail!(audit.refuse("invoke", "cli", detail, why)),
             };
-            audit.write("invoke", "cli", detail)?;
+            let begun = audit.begin(Start::Invoke, "cli", detail)?;
             let result = match call {
-                Call::Program(program) => program.run()?,
+                Call::Program(program) => begun.around(|with| program.run(with))?,
                 Call::Script(saved) => {
                     let by = rhai_engine::By::new("cli");
-                    let told = rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by)?;
+                    let told =
+                        rhai_engine::run_saved(&cfg, reg.clone(), audit, saved, &args, by, begun)?;
                     say(&serde_json::to_string_pretty(&told)?);
                     return Ok(());
                 }
@@ -586,7 +659,9 @@ async fn main() -> anyhow::Result<()> {
                 end.map_err(|e| anyhow::anyhow!("rhai error: {}", e.message))?
             );
         }
-        Command::Tools { remote } => operate(&cfg, "tools", json!({ "remote": remote }))?,
+        Command::Tools { remote } => {
+            operate(&cfg, "tools", json!({ "remote": remote }))?;
+        }
         Command::Call { remote, tool, json } => {
             let input = json!({ "remote": remote, "tool": tool, "args": json });
             operate(&cfg, "call", input)?;
@@ -603,14 +678,27 @@ async fn main() -> anyhow::Result<()> {
                     true => {
                         weapon_flow::flow::guard(&cfg, keeping, std::io::stdin(), std::io::stdout())
                     }
-                    false => weapon_flow::flow::keep(&cfg, guard, keeping, &remote, action),
+                    false => {
+                        let audit = Audit::new(&cfg.audit_log);
+                        let word = Go::awaited(&audit)?;
+                        weapon_flow::flow::keep(
+                            &cfg,
+                            &audit,
+                            (guard, word),
+                            keeping,
+                            &remote,
+                            action,
+                        )
+                    }
                 };
                 return tokio::task::block_in_place(keep).map_err(anyhow::Error::msg);
             }
             let input = json!({ "remote": remote, "action": action, "plan": plan });
             operate(&cfg, "scan", input)?;
         }
-        Command::Jobs { remote } => operate(&cfg, "jobs", json!({ "remote": remote }))?,
+        Command::Jobs { remote } => {
+            operate(&cfg, "jobs", json!({ "remote": remote }))?;
+        }
         Command::Stop { remote, job } => {
             operate(&cfg, "stop", json!({ "remote": remote, "job": job }))?;
         }
@@ -622,7 +710,16 @@ async fn main() -> anyhow::Result<()> {
             let input = json!({ "remote": remote, "job": job, "offset": offset });
             operate(&cfg, "records", input)?;
         }
-        Command::Engagement => operate(&cfg, "engagement", json!({}))?,
+        Command::Engagement => drop(operate(&cfg, "engagement", json!({}))?),
+        Command::Audit { hash, line } => {
+            let told = operate(&cfg, "audit", json!({ "hash": hash, "line": line }))?;
+            if told["state"] == "broken" || told["noted"]["held"] == false {
+                std::process::exit(1);
+            }
+            if told["state"] == "none" || told["cut"]["count"] != 0 {
+                std::process::exit(3);
+            }
+        }
         Command::Events {
             remote,
             job,
@@ -701,7 +798,10 @@ async fn main() -> anyhow::Result<()> {
             let listener = listener.map_err(|e| {
                 anyhow::anyhow!("{}: {e}; WEAPON_BIND names another address", cfg.bind)
             })?;
-            http::serve_on(cfg, listener, std::future::pending::<()>()).await?;
+            let programs = cfg.programs.clone();
+            let done = http::serve_on(cfg, listener, app::told_to_stop()).await;
+            tokio::task::block_in_place(|| programs.end());
+            leave(done);
         }
         Command::Mcp => {
             let state = app::AppState::new(cfg);
@@ -709,7 +809,14 @@ async fn main() -> anyhow::Result<()> {
                 capabilities = state.registry().await.len(),
                 "MCP stdio ready"
             );
-            mcp::run(state, tokio::io::stdin(), tokio::io::stdout()).await?;
+            let work = async {
+                let done = mcp::run(state.clone(), tokio::io::stdin(), tokio::io::stdout()).await;
+                // What was cancelled, or lost its reader, may still run, and has its end before weapon goes.
+                state.idle().await;
+                done
+            };
+            let done = state.until_told(work, app::told_to_stop()).await;
+            leave(done.unwrap_or(Ok(())));
         }
     }
     Ok(())

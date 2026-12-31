@@ -254,3 +254,71 @@ fn a_job_is_followed_as_in_the_model() {
         json!({ "kept": kept, "cursor": heard.cursor })
     });
 }
+
+/// The logs are written by weapon and edited as files, so the lock, the reading back and the hash take
+/// part too.
+#[test]
+fn a_changed_log_is_found_as_its_model_says() {
+    use weapon_core::audit::Audit;
+    let path = std::env::temp_dir().join(format!("weapon-sealed-{}", std::process::id()));
+    let audit = Audit::new(&path);
+    // Another value in one line, where there is that line.
+    let set = |log: &mut [String], at: usize, name: &str, to: Value| {
+        for line in log.iter_mut().skip(at).take(1) {
+            let mut told: Value = line.parse().unwrap();
+            told[name] = to.clone();
+            *line = format!("{told}\n");
+        }
+    };
+    let write = |before: &[String], texts: &[u64]| -> Vec<String> {
+        std::fs::write(&path, before.concat()).unwrap();
+        texts
+            .iter()
+            .for_each(|text| audit.record("log", "test", json!(text)));
+        let log = std::fs::read_to_string(&path).unwrap();
+        log.split_inclusive('\n').map(String::from).collect()
+    };
+    asked("sealed", |case| {
+        let (old, count) = (number(case, "old"), number(case, "count"));
+        let before = |text| json!({ "action": "log", "detail": text }).to_string() + "\n";
+        let before: Vec<String> = (0..old).map(before).collect();
+        let texts: Vec<u64> = (old..old + count).collect();
+        let mut log = write(&before, &texts);
+        let noted = log[number(case, "noted") as usize].clone();
+        let at = number(case, "at") as usize;
+        match case["edit"].as_str().unwrap() {
+            "none" => {}
+            "change" => set(&mut log, at, "detail", 99.into()),
+            "number" => set(&mut log, at, "n", 99.into()),
+            "prev" => set(&mut log, at, "prev", "0".repeat(64).into()),
+            "twice" => {
+                set(&mut log, at, "detail", 99.into());
+                set(&mut log, at + 2, "n", 99.into());
+            }
+            "remove" => drop(log.remove(at)),
+            "repeat" => log.insert(at, log[at].clone()),
+            "insert" => log.insert(at, "{\"action\":\"log\"}\n".into()),
+            "begin" => log.insert(at, "{\"action\":\"log\",\"n\":1,\"prev\":null}\n".into()),
+            "swap" if at + 1 < log.len() => log.swap(at, at + 1),
+            "swap" => {}
+            "cut" => log.truncate(at),
+            "rewrite" => {
+                let rest: Vec<u64> = (at as u64 + 1..old + count).collect();
+                log = write(&log[..at], &rest);
+            }
+            other => panic!("no edit {other}"),
+        }
+        std::fs::write(&path, log.concat()).unwrap();
+        let hash = weapon_core::library::hash(noted.as_bytes());
+        let told = json!(audit.check(Some(&hash), &|| true).unwrap());
+        let first = told["breaks"]["first"].as_array().unwrap();
+        let breaks: Vec<&Value> = first.iter().map(|b| &b["line"]).collect();
+        let whole = breaks.is_empty();
+        let chained = told["lines"].as_u64().unwrap() - told["before"].as_u64().unwrap();
+        let noted = &told["noted"];
+        assert_eq!(noted["held"], !noted["line"].is_null());
+        json!({ "breaks": breaks, "whole": whole, "chained": if whole { chained } else { 0 },
+            "line": noted["line"], "from": noted["from"] })
+    });
+    std::fs::remove_file(&path).unwrap();
+}

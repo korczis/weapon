@@ -1751,7 +1751,7 @@ const LABS = {
     await says(page, '[data-cascade]', (168421).toLocaleString(await page.getAttribute('html', 'lang')).replace(/\s/g, ''));
   },
   async audit(page) {
-    for (const [name, lines] of [['invoke', 1], ['script', 2], ['exec_bad', 3], ['list', 3], ['exec_ok', 4]]) {
+    for (const [name, lines] of [['invoke', 2], ['script', 4], ['exec_bad', 5], ['list', 5], ['exec_ok', 7]]) {
       await page.locator(`[data-act=${name}]`).click();
       await page.waitForFunction((n) => document.querySelector('[data-lines]').textContent.split('\n').filter(Boolean).length === n, lines);
     }

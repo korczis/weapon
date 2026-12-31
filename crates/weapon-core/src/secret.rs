@@ -104,7 +104,7 @@ pub struct Known {
 /// Without it no command runs:
 ///
 /// ```compile_fail,E0061
-/// weapon_core::capability::execute_raw("id", std::path::Path::new("."), &[]);
+/// weapon_core::capability::execute_raw("id", std::path::Path::new("."), &[], &Default::default());
 /// ```
 pub struct Shell {
     _seen: (),

@@ -34,7 +34,7 @@ fn a_script_of_yours_runs_without_an_engagement() {
         let line: Value = serde_json::from_str(line).unwrap();
         line["action"].as_str().unwrap().to_string()
     });
-    assert_eq!(actions.collect::<Vec<_>>(), ["invoke"], "{log}");
+    assert_eq!(actions.collect::<Vec<_>>(), ["invoke", "end"], "{log}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -46,6 +46,7 @@ fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
     let config = dir.join("weapon.toml");
     std::fs::write(&config, "audit_log = \"audit.jsonl\"\n").unwrap();
     let log = || std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
+    let last = || -> Value { serde_json::from_str(log().lines().last().unwrap()).unwrap() };
 
     let out = invoke(&dir, &["local-say-sh", "x", "0"]);
     let said = String::from_utf8(out.stderr).unwrap();
@@ -56,7 +57,14 @@ fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
 
     let out = invoke(&dir, &["local-say-sh", "x", "3"]);
     assert_eq!(out.status.code(), Some(3));
-    let last = || -> Value { serde_json::from_str(log().lines().last().unwrap()).unwrap() };
+    let of = weapon_core::library::hash(format!("{}\n", log().lines().nth(2).unwrap()).as_bytes());
+    assert_eq!(
+        (&last()["of"], &last()["detail"]["exit"]),
+        (&of.into(), &3.into())
+    );
+    assert!(last()["detail"]["ms"].is_u64() && !log().contains("said x"));
+    // Nobody looks whether its output is whole.
+    assert!(last()["detail"].get("cut").is_none());
     let out = invoke(&dir, &["no-such-capability"]);
     assert!(!out.status.success() && out.stdout.is_empty());
     assert_eq!(last()["action"], "refused");
@@ -87,7 +95,7 @@ fn the_command_runs_a_capability_and_passes_its_exit_code_on() {
     let out = invoke(&dir, &[greet, "x; echo injected"]);
     let told: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(told["stdout"], "hello x\ninjected\n");
-    assert_eq!(last()["action"], "invoke");
+    assert_eq!(last()["action"], "end");
 
     let off = "audit_log = \"audit.jsonl\"\n[modes]\norchestrate = false\n";
     std::fs::write(&config, off).unwrap();

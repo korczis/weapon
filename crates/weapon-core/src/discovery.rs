@@ -320,7 +320,7 @@ fn rel_label(path: &Path) -> String {
 }
 
 fn discover_just(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
-    let text = match std::fs::read_to_string(path) {
+    let text = match crate::scripts::text(path) {
         Ok(t) => t,
         Err(_) => return,
     };
@@ -350,7 +350,7 @@ fn discover_just(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
 const RESERVED: &[&str] = &["set", "export", "alias", "import", "mod"];
 
 fn discover_cargo(path: &Path, module: Option<&str>, out: &mut Vec<Capability>) {
-    let text = match std::fs::read_to_string(path) {
+    let text = match crate::scripts::text(path) {
         Ok(t) => t,
         Err(_) => return,
     };
@@ -453,6 +453,26 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::PathBuf;
+
+    /// Whoever wrote the tree could hold weapon up with a pipe that nobody writes to.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_with_the_name_of_a_justfile_holds_nobody_up() {
+        let dir = scratch();
+        for name in ["justfile", "Cargo.toml"] {
+            let mut make = std::process::Command::new("mkfifo");
+            assert!(make.arg(dir.join(name)).status().unwrap().success());
+        }
+        let cfg = Config {
+            root: dir.clone(),
+            ..Config::default()
+        };
+        let (say, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || say.send(discover(&cfg).len()));
+        let long = std::time::Duration::from_secs(60);
+        assert_eq!(told.recv_timeout(long), Ok(0));
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     fn scratch() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

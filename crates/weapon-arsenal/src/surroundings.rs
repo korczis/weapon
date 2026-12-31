@@ -5,8 +5,9 @@
 //! pass, and the program is found by weapon and not by whatever `PATH` means later.
 
 use std::ffi::OsString;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+
+use weapon_core::program::{absolute, startable};
 
 /// The variables that pass. `PATH` passes without its relative entries.
 const PASS: [&str; 3] = ["PATH", "LANG", "TMPDIR"];
@@ -28,12 +29,6 @@ pub fn passed(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<(Stri
     .collect()
 }
 
-/// An empty or relative entry means the folder weapon was started in, which may be anybody's.
-fn absolute(path: &str) -> String {
-    let entries: Vec<_> = path.split(':').filter(|e| e.starts_with('/')).collect();
-    entries.join(":")
-}
-
 fn whole(path: String) -> String {
     let whole = std::path::absolute(&path);
     whole.map_or(path, |whole| whole.display().to_string())
@@ -45,20 +40,9 @@ pub fn find(program: &str, env: &[(String, String)]) -> Result<String, String> {
     let entries = path.map_or("", |(_, value)| value).split(':');
     let entries = entries.filter(|e| e.starts_with('/'));
     for file in entries.map(|e| Path::new(e).join(program)) {
-        let Ok(about) = std::fs::metadata(&file) else {
-            continue;
-        };
-        let mode = about.permissions().mode();
-        if !about.is_file() || mode & 0o111 == 0 {
-            continue;
+        if startable(&file)? {
+            return Ok(file.display().to_string());
         }
-        let file = file.display();
-        if mode & 0o6000 != 0 {
-            return Err(format!(
-                "{file} runs as another user, so weapon could not stop it"
-            ));
-        }
-        return Ok(file.to_string());
     }
     Err(format!("`{program}` is in no absolute folder of PATH"))
 }
@@ -67,6 +51,7 @@ pub fn find(program: &str, env: &[(String, String)]) -> Result<String, String> {
 mod tests {
     use super::*;
     use std::os::unix::ffi::OsStringExt;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn little_passes() {

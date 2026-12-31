@@ -75,7 +75,7 @@ The engagement is the file that `weapon.toml` names, the same one `weapon scan` 
   whichever comes first, so a laptop that slept does not go on scanning. Both are read five times a
   second. A run may not outlast the engagement, and this is asked again at the start.
 - **Log.** `arsenal.run` holds the command line with the full path of the program and the reference of
-  the engagement, `arsenal.end` how the run ended, `refused` what was turned down and why.
+  the engagement, `arsenal.end` how the run ended (its exit code or a word such as `stopped`, not the text of the event) and with `of` which line it belongs to, `refused` what was turned down and why.
 
 ## What the program gets
 
@@ -124,7 +124,7 @@ second and then leaves; what was not read by then is lost, and the log has the e
   the program goes on.
 - A guard that is stopped with SIGSTOP does not count the time. Ctrl-C still ends the run.
 - A program that weapon failed to kill is named in the end of the run.
-- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, and
+- When the guard is killed in the instant in which it ends a run, the log can hold two ends for it, which `weapon audit` tells, and
   the group can be killed twice. The second kill could meet a new group with the same number, but only
   one of the same user.
 
@@ -134,7 +134,7 @@ An exit code of 0 is not enough for nmap: weapon also needs the element `finishe
 nmap writes last. Without it, when an element could not be read, or when nmap reports fewer addresses than it was
 given, the exit code of `arsenal run` is 1 and a job has failed. What is missing would read as nothing found.
 The event `exited` and the entry `arsenal.end` in the audit log say only how the program ended; the log then
-gets a second entry, `arsenal.cut`, with what is missing.
+gets another entry, `arsenal.cut`.
 
 A port in the state `filtered` gave no answer of its own. That is not the same as closed: the machine may be gone, or
 something on the way drops the packets. weapon counts those ports and tells which they are, as a finding

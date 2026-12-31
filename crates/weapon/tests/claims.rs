@@ -132,6 +132,11 @@ fn facts() -> Value {
     let live = read("crates/weapon/src/live.rs");
     all["live"]["READS"] = constant(&live, "READS").into();
     all["findings"]["minutes"] = (constant(&findings, "MOST_TIME") / 60).into();
+    let program = read("crates/weapon-core/src/program.rs");
+    all["program"] = json!({ "lines": constant(&program, "MOST_LINES"),
+        "starts": constant(&program, "STARTS"), "minutes": constant(&program, "WINDOW_MINUTES"),
+        "waits": constant(&program, "MOST_UNREAD_BYTES"),
+        "line": constant(&read("crates/weapon-core/src/transport.rs"), "MAX_REPLY") });
     let door = read("crates/weapon/src/door.rs");
     all["door"] = json!({ "logged": constant(&door, "LOGGED") });
     let (keep, flow) = (
@@ -195,7 +200,7 @@ fn told(fact: &Value, words: bool, czech: bool) -> String {
     }
     let mut out = String::new();
     for (i, digit) in plain.chars().enumerate() {
-        if i > 0 && (plain.len() - i) % 3 == 0 {
+        if i > 0 && (plain.len() - i).is_multiple_of(3) {
             out.push(if czech { ' ' } else { ',' });
         }
         out.push(digit);
