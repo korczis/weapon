@@ -1,0 +1,434 @@
+# A use case is a paper (rule project.use-case-is-a-paper): the build asks for its question, its
+# contributions, its evidence, five section roles, numbered floats and cited work.
+
+modelled = true
+category = "white"
+audience = "assurance"
+capabilities = []
+services = ["due-diligence", "supplier-vetting"]
+
+title = { en = "Second opinion on a software project in trouble", cs = "Druhý názor na softwarový projekt v průšvihu" }
+about = { en = "Before you pay, take over or invest: how to turn what the supplier claims into checks on the code, and how to report what nobody could verify.", cs = "Než zaplatíte, převezmete nebo investujete: jak z tvrzení dodavatele udělat kontroly nad kódem a jak zapsat to, co se ověřit nedalo." }
+keywords = { en = "software due diligence, project takeover, completion estimate, partial identification, reproducible checks", cs = "due diligence softwaru, převzetí projektu, odhad dokončení, částečná identifikace, opakovatelné kontroly" }
+
+[abstract]
+en = '''
+A software project is late, over budget or about to change hands, and its supplier says it is 82 % done. This paper describes how a second person tests that sentence. Each claim becomes a check on a named commit that somebody else can repeat. Steps that nobody could verify are counted once as failed and once as passed, so completion is reported as an interval and never as a single figure. Ownership of the repository, accounts, domains and data is judged separately, because no percentage makes up for a missing key. On a constructed project of eight deliverables, reading the code is enough to refute the claim of 82 % under the agreed weights. Running the code refutes it for other weights as well. A third pass corrects an error of the reviewer that the total alone would have hidden. The example illustrates the method. It is not field data.
+'''
+cs = '''
+Softwarový projekt má zpoždění, přetáhl rozpočet nebo má změnit majitele a dodavatel tvrdí, že je hotový z 82 %. Text popisuje, jak takovou větu prověří někdo druhý. Z každého tvrzení se stane kontrola nad konkrétním commitem, kterou může zopakovat i někdo další. Kroky, které se ověřit nepodařilo, se jednou započtou jako nesplněné a jednou jako splněné, takže výsledkem je interval, nikdy jedno číslo. Zvlášť se posuzuje, kdo drží repozitář, účty, domény a data, protože chybějící klíč žádné procento nenahradí. Na sestaveném projektu s osmi dodávkami stačí k vyvrácení tvrzených 82 % při dohodnutých vahách přečíst kód. Po spuštění kódu tvrzení neobstojí ani při jiných vahách. Třetí průchod opraví chybu samotného posuzovatele, kterou by celkový součet skryl. Příklad ukazuje metodu, nejsou to data z praxe.
+'''
+
+[question]
+en = '''
+Given a supplier's claims, a repository and incomplete access, what can an owner or investor say about the state of a software project, which part of it stays unknown, and which single check would change the decision?
+'''
+cs = '''
+Co může majitel nebo investor říct o stavu softwarového projektu, má-li jen tvrzení dodavatele, repozitář a neúplný přístup? Co zůstává neznámé a která jediná kontrola by rozhodnutí změnila?
+'''
+
+[[contributions]]
+en = "A matrix that turns common claims about a project into repeatable checks and names what each check does not show ([tab:claims])."
+cs = "Matice, která z běžných tvrzení o projektu dělá opakovatelné kontroly a u každé uvádí, co neukazuje ([tab:claims])."
+[[contributions]]
+en = "A bound on completion that keeps unverified steps visible instead of guessing them ([eq:bound])."
+cs = "Meze dokončení, které neověřené kroky nechávají vidět a nehádají je ([eq:bound])."
+[[contributions]]
+en = "A rule for repeated passes that exposes the reviewer's own corrections ([tab:passes])."
+cs = "Pravidlo pro opakované průchody, které odhalí i opravy samotného posuzovatele ([tab:passes])."
+[[contributions]]
+en = "Four options for the decision, each with the finding that would overturn it ([tab:discussion])."
+cs = "Čtyři možnosti rozhodnutí a u každé zjištění, které by ji vyvrátilo ([tab:discussion])."
+
+[evidence]
+en = '''
+The procedure is generalised from our own work with code. The rest stands on published studies, the source code of weapon at the revision named above and one constructed numerical example. No client, supplier or product is described, and nothing here is a measurement from practice.
+'''
+cs = '''
+Postup je zobecněný z naší vlastní práce s kódem. Zbytek stojí na publikovaných studiích, na zdrojovém kódu weaponu v revizi uvedené výše a na jednom sestaveném číselném příkladu. Nepopisujeme žádného klienta, dodavatele ani produkt a nic z toho není měření z praxe.
+'''
+
+[situation]
+en = '''
+The next invoice is due. The demonstration looked good, the date has moved again, and the supplier asks for a little more money to finish. Or the project is for sale and the seller's slide says that the platform is tested, deployed and secure. The person who has to decide usually cannot read the code, and the people who can are the ones who wrote it.
+
+Being late does not by itself prove bad work. A review of surveys found that 60 to 80 % of software projects overrun their effort or schedule, and that average cost overruns in most surveys were roughly 30 to 40 % [@overruns]. What an owner needs to know is different: what exists today, who controls it, and what is still missing.
+
+A reported percentage answers none of that. It passes through two filters: what the project manager believes, and what the project manager is willing to say. A model of both, built on the estimates of five experts and on assumed levels of bias, showed that executives can receive reports very different from the true status, depending on the risk of the project and the bias of the manager [@status-distortion]. The pressure works on the paying side as well. In a survey of audit professionals, between 30 and 40 % of information system projects showed some escalation, that is, continued commitment to a failing course, and the respondents rated the outcomes of those projects as worse [@escalation]. The money already spent is an argument that the code cannot confirm.
+'''
+cs = '''
+Blíží se splatnost další faktury. Ukázka vypadala dobře, termín se znovu posunul a dodavatel chce na dokončení ještě trochu peněz. Nebo je projekt na prodej a v prezentaci stojí, že platforma je otestovaná, nasazená a bezpečná. Ten, kdo má rozhodnout, obvykle kód číst neumí. Ti, kdo to umějí, ho psali.
+
+Zpoždění samo o sobě špatnou práci nedokazuje. Podle přehledu průzkumů překročí plánovanou pracnost nebo termín 60 až 80 % softwarových projektů a náklady se ve většině průzkumů přetáhnou v průměru zhruba o 30 až 40 % [@overruns]. Majitel ale potřebuje vědět něco jiného: co dnes existuje, kdo to ovládá a co ještě chybí.
+
+Na to nahlášené procento neodpovídá. Prochází dvěma filtry: tím, co si vedoucí projektu myslí, a tím, co je ochoten říct. Model obou filtrů, postavený na odhadech pěti odborníků a na předpokládané míře přikrášlování, ukázal, že se k vedení mohou dostat zprávy velmi vzdálené skutečnému stavu, podle rizika projektu a podle toho, jak moc vedoucí přikrášluje [@status-distortion]. Tlak působí i na toho, kdo platí. V průzkumu mezi auditory vykazovalo 30 až 40 % projektů informačních systémů určitou eskalaci, tedy setrvávání v postupu, který selhává, a výsledky takových projektů hodnotili dotázaní hůř [@escalation]. Už utracené peníze jsou argument, který kód potvrdit nemůže.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Why bad news arrives late.** Smith, Keil and Depledge studied by experiment why people inside a failing project hesitate to report it. They varied the impact of a failure and the wrongdoing seen around the project, and explained a significant part of the reluctance [@keeping-mum]. We draw one practical conclusion: ask for artifacts, not for opinions about progress.
+
+**Estimates lean on the first number.** Aranda and Easterbrook showed that an initial figure pulls later software estimates towards itself, whatever estimation technique is used [@anchoring]. A reviewer who has read "82 %" is therefore no longer neutral. Our protocol fixes the weights and the steps before anybody looks at the supplier's percentage.
+
+**A repository is not a build.** Tufano et al. tried to compile the history of 100 Java projects of the Apache Software Foundation, and on average only 38 % of the snapshots compiled, mostly because of dependencies that could no longer be resolved [@snapshots]. Reproducible builds go further and ask whether a binary corresponds to its source at all [@builds].
+
+**Tests, secrets and people.** Coverage shows which code the tests never touch, but it is a poor indicator of how well a suite finds faults [@coverage]. Meli et al. found leaked keys in more than 100,000 public repositories [@git-secrets]. Avelino et al. estimated that 65 % of 133 popular projects depend on two people or fewer [@truck-factor].
+
+**Quality and debt.** The metaphor of technical debt was introduced to explain to people outside the field why finished code still needs work, and it has since stretched over many different things [@tech-debt]. We use it for one thing only: known work that a new owner inherits, listed item by item.
+
+**Bounds instead of guesses.** Manski's theory of partial identification asks what incomplete data can support without assumptions about the missing part. The answer is often a range [@manski]. We apply the simplest case of that idea to acceptance steps.
+'''
+cs = '''
+**Proč špatné zprávy chodí pozdě.** Smith, Keil a Depledge experimentem zkoumali, proč lidé uvnitř neúspěšného projektu váhají problém ohlásit. Měnili dopad neúspěchu a pochybení, která jsou kolem projektu vidět, a vysvětlili tím významnou část této neochoty [@keeping-mum]. Pro praxi z toho vyvozujeme jedno: chtějte výsledky práce, ne názory na postup.
+
+**Odhady se drží prvního čísla.** Aranda a Easterbrook ukázali, že první vyslovené číslo k sobě přitahuje pozdější odhady softwaru, ať se odhaduje jakkoli [@anchoring]. Kdo si přečetl „82 %“, už tedy není nestranný. Náš postup proto určuje váhy a kroky dřív, než se kdokoli podívá na procento od dodavatele.
+
+**Repozitář ještě není sestavený program.** Tufano a kol. zkoušeli přeložit historii 100 projektů v Javě od Apache Software Foundation a v průměru se přeložilo jen 38 % snímků, nejčastěji kvůli závislostem, které už nešlo dohledat [@snapshots]. Reprodukovatelné sestavení jde ještě dál a ptá se, zda binární soubor vůbec odpovídá zdrojovému kódu [@builds].
+
+**Testy, tajné klíče a lidé.** Pokrytí ukáže kód, kterého se testy ani nedotknou, ale o tom, jak dobře sada odhaluje chyby, vypovídá špatně [@coverage]. Meli a kol. našli uniklé klíče ve více než 100 000 veřejných repozitářů [@git-secrets]. Avelino a kol. odhadli, že 65 % ze 133 oblíbených projektů stojí nejvýš na dvou lidech [@truck-factor].
+
+**Kvalita a dluh.** Metafora technického dluhu vznikla proto, aby lidem mimo obor vysvětlila, proč hotový kód potřebuje další práci. Od té doby se rozšířila na mnoho různých věcí [@tech-debt]. My ji používáme jen pro jednu: známou práci, kterou nový majitel zdědí, vypsanou po položkách.
+
+**Meze místo dohadů.** Manského teorie částečné identifikace se ptá, co lze říct z neúplných dat bez předpokladů o tom, co chybí. Odpovědí bývá rozmezí [@manski]. Nejjednodušší případ této myšlenky používáme na akceptační kroky.
+'''
+
+[[sections]]
+id = "claims"
+role = "model"
+title = { en = "From a claim to a check", cs = "Od tvrzení ke kontrole" }
+[sections.text]
+en = '''
+A claim can be used in a decision once it says what would refute it. [tab:claims] rewrites eight common claims. Every check names a commit by its full hash, a command or a document, and the expected result. A second person must be able to repeat it without asking the first.
+
+Each result then carries one of four labels:
+
+- **Verified by running.** The check ran on the named commit and its output is kept.
+- **Verified by reading.** Somebody found the code, the setting or the contract clause. Reading can refute a step, because a missing function is missing. It does not show that existing code works.
+- **Stated by the supplier.** Nobody outside the project has checked it.
+- **Not verifiable without access.** The report names the missing account, key or document.
+
+The last two are results too. They must not be reworded as "probably fine", and a missing answer is not proof of bad faith.
+
+The size of the code belongs to none of these labels. Dijkstra argued that lines of code should be counted as spent, not as produced [@ewd1036]. A table that multiplies lines by a rate yields an amount, but not the value of the system, nor what it cost. What was ordered, invoiced and paid is a separate question. Contracts and invoices answer it. Without them the report says "unknown".
+'''
+cs = '''
+Tvrzení se dá při rozhodování použít, teprve když je jasné, co by ho vyvrátilo. [tab:claims] takto přepisuje osm běžných tvrzení. Každá kontrola uvádí commit celým hashem, příkaz nebo dokument a očekávaný výsledek. Druhý člověk ji musí umět zopakovat, aniž by se prvního ptal.
+
+Výsledek pak dostane jedno ze čtyř označení:
+
+- **Ověřeno spuštěním.** Kontrola proběhla na uvedeném commitu a její výstup je uložený.
+- **Ověřeno čtením.** Někdo našel příslušný kód, nastavení nebo ustanovení smlouvy. Čtením lze krok vyvrátit, protože chybějící funkce prostě chybí. Že existující kód funguje, se čtením neukáže.
+- **Tvrdí dodavatel.** Nikdo mimo projekt to neprověřil.
+- **Bez přístupu nelze ověřit.** Zpráva uvádí, který účet, klíč nebo dokument chybí.
+
+I poslední dvě označení jsou výsledek. Nesmí se z nich stát „nejspíš v pořádku“. A chybějící odpověď zase není důkazem zlého úmyslu.
+
+Velikost kódu do žádného označení nepatří. Dijkstra tvrdil, že řádky kódu se mají počítat jako utracené, ne jako vyrobené [@ewd1036]. Tabulka, která násobí řádky sazbou, dá nějakou částku, ale ne hodnotu systému ani to, kolik stál. Co se objednalo, vyfakturovalo a zaplatilo, je samostatná otázka. Odpovídají na ni smlouvy a faktury. Bez nich ve zprávě stojí „nevíme“.
+'''
+[sections.table]
+caption = { en = "Common claims, the check that can refute each, and what the check leaves open", cs = "Běžná tvrzení, kontrola, která je může vyvrátit, a co po ní zůstává otevřené" }
+[sections.table.body]
+en = '''
+| Claim | Check on the named commit | Not shown by a pass |
+|---|---|---|
+| It is 82 % done | agreed acceptance steps, each run or read | how long the rest will take |
+| It builds | build on a clean machine, from the written instructions | that the live version is this build |
+| It is tested | run the tests, then break a function and run them again | that the tests cover what the business needs |
+| The code is clean | type check and static analysis with no new exceptions | that the design suits the purpose |
+| It is deployed | compare the version the server reports with the commit | that it survives real load |
+| It is secure | search the whole history for secrets, check access rules and known flaws in dependencies | that no other flaw exists |
+| It is yours | contracts, authors, licences of all parts | how a court would read the contract |
+| Anyone can take over | a new person deploys and restores a backup from the documents alone | that the knowledge lasts |
+'''
+cs = '''
+| Tvrzení | Kontrola na uvedeném commitu | Co úspěch neukáže |
+|---|---|---|
+| Je to hotové z 82 % | dohodnuté akceptační kroky, každý spuštěný nebo přečtený | jak dlouho potrvá zbytek |
+| Jde to sestavit | sestavení na čistém stroji podle psaného návodu | že v provozu běží právě toto sestavení |
+| Je to otestované | spustit testy, pak rozbít jednu funkci a spustit je znovu | že testy hlídají to, co firma potřebuje |
+| Kód je čistý | typová kontrola a statická analýza bez nových výjimek | že návrh odpovídá účelu |
+| Je to nasazené | porovnat verzi, kterou hlásí server, s commitem | že to unese skutečný provoz |
+| Je to bezpečné | prohledat celou historii na tajné klíče, projít přístupová práva a známé chyby v závislostech | že neexistuje jiná chyba |
+| Je to vaše | smlouvy, autoři, licence všech částí | jak by smlouvu vyložil soud |
+| Převezme to kdokoli | nový člověk jen podle dokumentace nasadí systém a obnoví zálohu | že znalost vydrží |
+'''
+
+[[sections]]
+id = "bound"
+role = "model"
+title = { en = "Completion as an interval", cs = "Dokončení jako interval" }
+formula = "L = Σ wᵢ · pᵢ / mᵢ ,     U = Σ wᵢ · (mᵢ − fᵢ) / mᵢ ,     Σ wᵢ = 1"
+[sections.text]
+en = '''
+Split the ordered scope into deliverables. Deliverable *i* has a weight *w*, agreed with the owner by its importance to the business, and *m* acceptance steps. After a pass, *p* steps have been verified as passed and *f* as failed. The rest are unverified. [eq:bound] counts every unverified step as zero for the lower bound *L* and as one for the upper bound *U*.
+
+The width *U* − *L* is the weight of what nobody knows. More access or more work can narrow it. A confident tone cannot.
+
+A claimed completion *c* then has three possible verdicts. If *c* > *U*, the claim is **refuted**: it fails even when every unknown is decided in the supplier's favour. If *c* ≤ *L*, it is **supported**. Between the two it is **unverified**, and the report says so.
+
+Three limits belong next to the formula. The interval holds for the agreed weights and steps, and other weights give another interval. It measures scope and not remaining effort: the last tenth may cost more than the first half. And it is not a confidence interval, because no probability is attached to it.
+
+Some conditions are never averaged. If the domain is registered to somebody else, or a licence forbids the transfer, the state of the code does not make up for it. These conditions stand beside the interval as a list with the values yes, no and unknown.
+'''
+cs = '''
+Objednaný rozsah rozdělíme na dodávky. Dodávka *i* má váhu *w*, na které se s majitelem dohodneme podle významu pro firmu, a *m* akceptačních kroků. Po průchodu je *p* kroků ověřeně splněných a *f* ověřeně nesplněných. Ostatní jsou neověřené. [eq:bound] počítá každý neověřený krok v dolní mezi *L* jako nulu a v horní mezi *U* jako jedničku.
+
+Šířka *U* − *L* je váha toho, co nikdo neví. Zúžit ji může další přístup nebo další práce. Sebejistý tón ne.
+
+Tvrzené dokončení *c* pak může dopadnout trojím způsobem. Je-li *c* > *U*, je tvrzení **vyvrácené**: neobstojí, ani když se všechno neznámé rozhodne ve prospěch dodavatele. Je-li *c* ≤ *L*, je **podložené**. Mezi oběma mezemi je **neověřené** a zpráva to tak napíše.
+
+Ke vzorci patří tři omezení. Interval platí pro dohodnuté váhy a kroky, s jinými vahami vyjde jiný. Měří rozsah, ne zbývající pracnost: poslední desetina může stát víc než první polovina. A není to interval spolehlivosti, protože k němu nepatří žádná pravděpodobnost.
+
+Některé podmínky se nikdy neprůměrují. Je-li doména registrovaná na někoho jiného nebo licence převod zakazuje, stav kódu to nevynahradí. Tyto podmínky stojí vedle intervalu jako seznam s hodnotami ano, ne a nevíme.
+'''
+
+[[sections]]
+id = "protocol"
+role = "method"
+title = { en = "Protocol", cs = "Postup" }
+[sections.text]
+en = '''
+The review follows [fig:protocol].
+
+1. **Mandate.** The person who orders the review shows a right to the code, or the consent of whoever holds it. The mandate names repositories, environments and people who may be asked.
+2. **Freeze.** The reviewer writes down the full hash of the commit and works on a copy. Later commits belong to a later pass.
+3. **Scope.** Deliverables, steps and weights are agreed from the contract or the order. The supplier's percentage stays sealed until then, because of the anchoring described above [@anchoring].
+4. **Reading.** The reviewer searches for what is missing: absent functions, screens with fixed data, disabled tests, secrets in the history.
+5. **Running.** The code is built and tested on a disposable machine without real credentials or customer data. A stranger's build script is a stranger's program.
+6. **Comparison.** Only now are the claims set against the interval. The supplier sees the findings and may answer each with evidence.
+7. **Next pass.** New evidence starts another pass. Earlier results stay in the record.
+
+In steps 4 and 5 weapon does two things: it lists what can be run, and it runs what somebody invokes. [Discovery](topic:read-only-discovery) reads the tree and lists `just` recipes, binaries declared in Cargo manifests and shell and JavaScript files in folders such as `scripts` and `bin`, [without running any of them](src:crates/weapon-core/src/discovery.rs). It does not read other build systems, does not search the history for secrets and does not check licences. A listed check runs only when somebody invokes it, and the [audit log](topic:audit-log) records the invocation or the refusal. The log does not keep the result or the commit, so the reviewer stores both. weapon does not isolate the program it starts. The disposable machine does that.
+'''
+cs = '''
+Prověrka postupuje podle [fig:protocol].
+
+1. **Mandát.** Zadavatel doloží právo ke kódu nebo souhlas toho, kdo ho má. Mandát vyjmenuje repozitáře, prostředí a lidi, kterých se lze ptát.
+2. **Zmrazení.** Posuzovatel si zapíše celý hash commitu a pracuje na kopii. Pozdější commity patří do dalšího průchodu.
+3. **Rozsah.** Dodávky, kroky a váhy se dohodnou podle smlouvy nebo objednávky. Procento od dodavatele zůstane do té doby zakryté, právě kvůli popsanému lpění na prvním čísle [@anchoring].
+4. **Čtení.** Posuzovatel hledá, co chybí: nenapsané funkce, obrazovky s napevno vloženými daty, vypnuté testy, tajné klíče v historii.
+5. **Spuštění.** Kód se sestaví a otestuje na stroji na jedno použití, kde nejsou skutečné přístupové údaje ani data zákazníků. Cizí sestavovací skript je cizí program.
+6. **Porovnání.** Teprve teď se tvrzení přiloží k intervalu. Dodavatel zjištění uvidí a na každé může odpovědět důkazem.
+7. **Další průchod.** Nový důkaz otevírá další průchod. Dřívější výsledky zůstávají v záznamu.
+
+V krocích 4 a 5 dělá weapon dvě věci: vypíše, co se dá spustit, a spustí to, co někdo vyvolá. [Zjišťování](topic:read-only-discovery) přečte strom a vypíše recepty pro `just`, binárky uvedené v manifestech Cargo a soubory shellu a JavaScriptu ve složkách jako `scripts` a `bin`, [aniž cokoli z toho spustí](src:crates/weapon-core/src/discovery.rs). Jiné sestavovací systémy nečte, tajné klíče v historii nehledá a licence nekontroluje. Vypsaná kontrola se spustí, jen když ji někdo vyvolá, a [auditní log](topic:audit-log) zaznamená vyvolání nebo odmítnutí. Výsledek ani commit v něm nejsou, ty si ukládá posuzovatel. Spuštěný program weapon neizoluje. K tomu slouží stroj na jedno použití.
+'''
+[sections.figure]
+caption = { en = "The review, from the mandate to the decision, with the loop that new evidence opens", cs = "Prověrka od mandátu po rozhodnutí a smyčka, kterou otevírá nový důkaz" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate and consent", cs = "Mandát a souhlas" } },
+  { id = "assets", kind = "defense", label = { en = "Assets secured", cs = "Zajištěná aktiva" } },
+  { id = "freeze", kind = "core", label = { en = "Named commit", cs = "Určený commit" } },
+  { id = "scope", kind = "core", label = { en = "Steps and weights", cs = "Kroky a váhy" } },
+  { id = "read", kind = "core", label = { en = "Reading", cs = "Čtení" } },
+  { id = "run", kind = "core", label = { en = "Running", cs = "Spuštění" } },
+  { id = "interval", kind = "core", label = { en = "Interval and conditions", cs = "Interval a podmínky" } },
+  { id = "supplier", kind = "surface", label = { en = "Supplier's answer", cs = "Odpověď dodavatele" } },
+  { id = "decision", kind = "surface", label = { en = "Owner's decision", cs = "Rozhodnutí majitele" } },
+]
+edges = [
+  ["mandate", "assets", "defense"],
+  ["mandate", "freeze", "defense"],
+  ["freeze", "scope", "default"],
+  ["scope", "read", "default"],
+  ["read", "run", "default"],
+  ["read", "interval", "default"],
+  ["run", "interval", "default"],
+  ["interval", "supplier", "surface"],
+  ["supplier", "read", "surface"],
+  ["assets", "decision", "defense"],
+  ["interval", "decision", "default"],
+]
+
+[[sections]]
+id = "assets"
+role = "method"
+title = { en = "Secure the assets first, and lawfully", cs = "Nejdřív zajistit aktiva, a to v mezích zákona" }
+[sections.text]
+en = '''
+The dispute about quality can wait a week. A lost domain or a deleted repository cannot. So the owner first lists who holds each of these: the repository with its whole history, hosting and cloud accounts, domains, app store accounts, signing keys, production data with backups, and paid licences. For each the list names the holder, the person who can recover access and the date it was last tested.
+
+Whoever pays does not automatically own everything. In the European Union the holder of the rights to a program decides on its copying, alteration and distribution, apart from listed exceptions. A directive gives the economic rights to a program written by an employee to the employer, unless a contract says otherwise. It states no such default for a program ordered from an outside supplier [@software-directive]. National law can. Under § 58(7) of the Czech Copyright Act, a program that its author made to order is treated like an employee's work and the customer like the employer [@cz-copyright]. Whether that helps when the supplier is a company with its own developers is a question for a lawyer. The contract and national law therefore have to be read before the code is copied or handed to a new team.
+
+Access is taken over with the consent of whoever holds the rights, or through a court. A password that still works is not consent. The other side's accounts are not entered, and nobody is locked out before a lawyer agrees. Keys found in the history are not tried out. They are reported to their holder and replaced, because removing them from the current version leaves them in the older ones.
+'''
+cs = '''
+Spor o kvalitu týden počká. Ztracená doména nebo smazaný repozitář ne. Majitel proto nejdřív sepíše, kdo drží repozitář s celou historií, účty u hostingu a v cloudu, domény, účty v obchodech s aplikacemi, podpisové klíče, provozní data se zálohami a placené licence. U každé položky uvede držitele, člověka, který dokáže přístup obnovit, a datum, kdy se to naposledy vyzkoušelo.
+
+Kdo platí, nemusí automaticky vlastnit všechno. V Evropské unii rozhoduje o kopírování, úpravách a šíření programu až na vyjmenované výjimky nositel práv. U programu, který napsal zaměstnanec, přiznává směrnice majetková práva zaměstnavateli, pokud smlouva neříká něco jiného. Pro program objednaný u vnějšího dodavatele žádné takové výchozí pravidlo neobsahuje [@software-directive]. Vnitrostátní právo ho mít může. Podle § 58 odst. 7 českého autorského zákona se program, který autor vytvořil na objednávku, považuje za zaměstnanecké dílo a objednatel za zaměstnavatele [@cz-copyright]. Zda to pomůže i tehdy, když je dodavatelem firma s vlastními vývojáři, je otázka pro právníka. Smlouvu a vnitrostátní právo je tedy třeba přečíst dřív, než se kód zkopíruje nebo předá novému týmu.
+
+Přístupy se přebírají se souhlasem toho, kdo má práva, nebo soudní cestou. Heslo, které pořád funguje, souhlas není. Do účtů druhé strany se nevstupuje a nikomu se přístup nebere, dokud to neschválí právník. Klíče nalezené v historii se nezkoušejí. Ohlásí se držiteli a vymění, protože po smazání z aktuální verze zůstávají ve starších.
+'''
+
+[[sections]]
+id = "example"
+role = "evaluation"
+title = { en = "Worked example: eight deliverables", cs = "Vypočtený příklad: osm dodávek" }
+[sections.text]
+en = '''
+The project in [tab:example] is constructed. It has eight deliverables with 41 acceptance steps, and its supplier claims 82 %. [A script calculates it again and compares the numbers with this text](test:experiments/completion-interval). The table shows the state after the third pass. A triple such as 3 / 1 / 2 means three steps passed, one failed and two unverified.
+
+The interval is 47.25 to 61.25 %. The claim of 82 % is refuted. Six steps remain unverified, and together they carry 14 points.
+
+Suppose the owner agreed in advance to continue only if at least 60 % of the scope is verified. The interval still contains that threshold, so the decision is open, but it is now cheap to settle. If any one of the six steps fails, the upper bound drops to 59.25 % or less. To reach the threshold, all six must pass. The next check should therefore be the cheapest of the six, not another discussion of the total.
+
+A reduced scope looks different. Without reports and payments the remaining weight is 75, and the interval becomes 58.0 to 76.7 %. No line of code has changed, only the denominator. A percentage must therefore always state its scope. In this scope one passed step of the six is enough to lift the lower bound above 60 %. The same missing evidence can speak against finishing everything and for finishing less.
+'''
+cs = '''
+Projekt v [tab:example] je sestavený. Má osm dodávek a 41 akceptačních kroků a jeho dodavatel tvrdí 82 %. [Skript ho počítá znovu a čísla porovnává s tímto textem](test:experiments/completion-interval). Tabulka ukazuje stav po třetím průchodu. Trojice jako 3 / 1 / 2 znamená tři splněné kroky, jeden nesplněný a dva neověřené.
+
+Interval je 47,25 až 61,25 %. Tvrzení o 82 % je vyvrácené. Neověřených zůstává šest kroků a dohromady váží 14 bodů.
+
+Řekněme, že se majitel předem rozhodl pokračovat, jen když bude ověřeno aspoň 60 % rozsahu. Tato hranice leží uvnitř intervalu, takže rozhodnutí je pořád otevřené, ale rozhodnout už je levné. Neprojde-li kterýkoli z šesti kroků, klesne horní mez na 59,25 % nebo níž. K dosažení hranice by muselo projít všech šest. Další na řadě je tedy nejlevnější z těchto šesti kontrol, ne další debata o celkovém čísle.
+
+Zmenšený rozsah vypadá jinak. Bez přehledů a plateb zbývá váha 75 a interval se změní na 58,0 až 76,7 %. V kódu se nezměnil ani řádek, změnil se jen jmenovatel. U procenta proto musí vždy stát, k jakému rozsahu patří. Tady stačí jediný splněný krok ze šesti, aby se dolní mez dostala nad 60 %. Tentýž chybějící důkaz tak může mluvit proti dokončení celku a pro dokončení menší části.
+'''
+[sections.table]
+caption = { en = "A constructed project after the third pass; steps are passed / failed / unverified, points are weight times the bounds", cs = "Sestavený projekt po třetím průchodu; kroky jsou splněné / nesplněné / neověřené, body jsou váha krát meze" }
+[sections.table.body]
+en = '''
+| Deliverable | Weight | Steps | Lower points | Upper points |
+|---|---:|---:|---:|---:|
+| Sign-in and roles | 10 | 5 / 0 / 0 | 10.00 | 10.00 |
+| Order entry | 20 | 6 / 2 / 0 | 15.00 | 15.00 |
+| Invoices | 15 | 3 / 1 / 2 | 7.50 | 12.50 |
+| Data import | 10 | 2 / 2 / 0 | 5.00 | 5.00 |
+| Reports | 10 | 0 / 5 / 0 | 0.00 | 0.00 |
+| Payments | 15 | 1 / 3 / 0 | 3.75 | 3.75 |
+| Administration | 10 | 3 / 0 / 2 | 6.00 | 10.00 |
+| Deployment and recovery | 10 | 0 / 2 / 2 | 0.00 | 5.00 |
+| Total | 100 | 20 / 15 / 6 | 47.25 | 61.25 |
+'''
+cs = '''
+| Dodávka | Váha | Kroky | Dolní body | Horní body |
+|---|---:|---:|---:|---:|
+| Přihlášení a role | 10 | 5 / 0 / 0 | 10,00 | 10,00 |
+| Zadávání objednávek | 20 | 6 / 2 / 0 | 15,00 | 15,00 |
+| Faktury | 15 | 3 / 1 / 2 | 7,50 | 12,50 |
+| Import dat | 10 | 2 / 2 / 0 | 5,00 | 5,00 |
+| Přehledy | 10 | 0 / 5 / 0 | 0,00 | 0,00 |
+| Platby | 15 | 1 / 3 / 0 | 3,75 | 3,75 |
+| Administrace | 10 | 3 / 0 / 2 | 6,00 | 10,00 |
+| Nasazení a obnova | 10 | 0 / 2 / 2 | 0,00 | 5,00 |
+| Celkem | 100 | 20 / 15 / 6 | 47,25 | 61,25 |
+'''
+
+[[sections]]
+id = "passes"
+role = "evaluation"
+title = { en = "What repeated passes reveal", cs = "Co ukážou opakované průchody" }
+[sections.text]
+en = '''
+A reviewer's first estimate is a claim like any other. [tab:passes] shows how three passes over the constructed project moved it.
+
+The first pass only read the code. It confirmed nothing, so the lower bound is zero, but it found ten steps with no code behind them. That already refutes the supplier's 82 % under the agreed weights. The refutation is not yet stable. If each weight may be halved or doubled independently, the largest possible upper bound is 88.4 %. After the second pass, which ran the code, it is 79.9 %. Only then does the claim fail for every such choice of weights.
+
+The third pass gained access to a payment test account and settled three steps: one passed, two failed. It also exposes an error of the reviewer. In the data import a step had been marked as failed because the check ran with a missing setting. It passes.
+
+This correction is invisible in the totals. The third interval lies wholly inside the second, as if new evidence had only narrowed it. The row for data import tells the truth: it moved from 2.5 points to 5, outside its earlier bounds. New evidence can only narrow the interval of a deliverable. When an interval moves outside its previous one, an earlier result was wrong or the commit has changed. The nesting must therefore be checked row by row.
+
+The review itself has failed when a second person cannot repeat a check, when a correction is missing from the record, or when two chapters of the report give different figures for one thing. All figures should come from one table. A conflict between chapters is a defect of the report, not a range.
+'''
+cs = '''
+První odhad posuzovatele je tvrzení jako každé jiné. [tab:passes] ukazuje, jak se na sestaveném projektu během tří průchodů měnil.
+
+První průchod kód jen četl. Nic nepotvrdil, dolní mez je tedy nula, ale našel deset kroků, za kterými žádný kód není. To při dohodnutých vahách stačí k vyvrácení tvrzených 82 %. Vyvrácení ale ještě není stabilní. Smí-li se každá váha nezávisle zmenšit na polovinu nebo zdvojnásobit, dosáhne horní mez až 88,4 %. Po druhém průchodu, který kód spustil, je to 79,9 %. Teprve potom tvrzení neobstojí při žádné takové volbě vah.
+
+Třetí průchod získal přístup k testovacímu platebnímu účtu a rozhodl tři kroky: jeden prošel, dva ne. Odhalí také chybu posuzovatele. U importu dat byl jeden krok označený jako nesplněný, protože při kontrole chybělo nastavení. Ve skutečnosti prochází.
+
+V součtech tato oprava není vidět. Třetí interval leží celý uvnitř druhého, jako by ho nový důkaz jen zúžil. Pravdu prozradí řádek importu: posunul se z 2,5 bodu na 5, tedy mimo své dřívější meze. Nový důkaz může interval dodávky jedině zúžit. Když se interval dostane mimo předchozí, byl dřívější výsledek chybný nebo se změnil commit. Vnoření se proto musí kontrolovat řádek po řádku.
+
+Sama prověrka selhala, když druhý člověk nedokáže kontrolu zopakovat, když v záznamu chybí oprava nebo když dvě kapitoly zprávy uvádějí pro tutéž věc různá čísla. Všechna čísla mají vycházet z jedné tabulky. Rozpor mezi kapitolami je vada zprávy, ne rozmezí.
+'''
+[sections.table]
+caption = { en = "Three passes over the constructed project and the verdict on the claim of 82 %", cs = "Tři průchody sestaveným projektem a výrok o tvrzených 82 %" }
+[sections.table.body]
+en = '''
+| Pass | Passed / failed / unverified | Completion interval | Largest upper bound, weights halved or doubled | Claim of 82 % |
+|---|---:|---:|---:|---|
+| 1, reading | 0 / 10 / 31 | 0.00 to 76.25 % | 88.4 % | refuted for the agreed weights only |
+| 2, running | 18 / 14 / 9 | 41.00 to 66.25 % | 79.9 % | refuted for all these weights |
+| 3, access and one correction | 20 / 15 / 6 | 47.25 to 61.25 % | 77.4 % | refuted for all these weights |
+'''
+cs = '''
+| Průchod | Splněné / nesplněné / neověřené | Rozmezí dokončení | Nejvyšší horní mez při poloviční až dvojnásobné váze | Tvrzení o 82 % |
+|---|---:|---:|---:|---|
+| 1, čtení | 0 / 10 / 31 | 0,00 až 76,25 % | 88,4 % | vyvrácené jen pro dohodnuté váhy |
+| 2, spuštění | 18 / 14 / 9 | 41,00 až 66,25 % | 79,9 % | vyvrácené pro všechny tyto váhy |
+| 3, přístup a jedna oprava | 20 / 15 / 6 | 47,25 až 61,25 % | 77,4 % | vyvrácené pro všechny tyto váhy |
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion: the decision", cs = "Diskuse: rozhodnutí" }
+[sections.text]
+en = '''
+The review does not decide. It lays out the options of [tab:discussion] and says which finding would change the recommendation. A recommendation that nothing could change is an opinion about the supplier, not a finding about the code.
+
+**Money already paid is left out.** It is the same under every option, so it cannot tell them apart. The comparison uses the remaining cost, the remaining risk and the assets the owner keeps. A new estimate of remaining work is again a claim. It needs its own steps, a range and a person who signs it.
+
+**Replacing the supplier has a price too.** Knowledge that lives in one or two heads leaves with them. Before a change the owner should pay for a handover and test it: a new person deploys the system and restores a backup from the documents alone. A rewrite needs the same caution. Ugly code that passes its steps may be a better start than an empty repository.
+
+**Threats to validity.** Steps written by the reviewer can favour what is convenient to check. The supplier should therefore comment on them before the first pass. Weights are a judgement, which is why the example varies them. Steps inside one deliverable count equally although they are not equally hard. The checks may also share a cause, so one missing setting can fail five of them. And a named commit says nothing about work that sits on a developer's laptop. The supplier must be asked for it, in writing and with a deadline.
+'''
+cs = '''
+Prověrka nerozhoduje. Předloží možnosti z [tab:discussion] a řekne, které zjištění by doporučení změnilo. Doporučení, které by nezměnilo nic, je názor na dodavatele, ne zjištění o kódu.
+
+**Už zaplacené peníze se nepočítají.** U všech možností jsou stejné, takže je nerozliší. Porovnávají se zbývající náklady, zbývající rizika a to, co majiteli zůstane v ruce. Nový odhad zbývající práce je zase jen tvrzení. Potřebuje vlastní kroky, rozmezí a člověka, který se pod něj podepíše.
+
+**I výměna dodavatele něco stojí.** Znalost, kterou má v hlavě jeden nebo dva lidé, odejde s nimi. Před změnou má majitel zaplatit předání a vyzkoušet ho: nový člověk jen podle dokumentace nasadí systém a obnoví zálohu. Stejná opatrnost patří k přepsání. Ošklivý kód, který splní všechny akceptační kroky, může být lepší začátek než prázdný repozitář.
+
+**Co ohrožuje platnost.** Kroky, které sepisuje posuzovatel, mohou nadržovat tomu, co se pohodlně kontroluje. Dodavatel se k nim má proto vyjádřit ještě před prvním průchodem. Váhy jsou úsudek, a proto je příklad mění. Kroky v jedné dodávce se počítají stejně, i když stejně těžké nejsou. Kontroly také mohou mít společnou příčinu, takže jedno chybějící nastavení jich shodí pět. A určený commit neříká nic o práci, která leží v notebooku vývojáře. O tu je třeba dodavatele požádat, písemně a s termínem.
+'''
+[sections.table]
+caption = { en = "Four options, what speaks for each and what would overturn it", cs = "Čtyři možnosti, co pro ně mluví a co by je vyvrátilo" }
+[sections.table.body]
+en = '''
+| Option | Speaks for it | Would change the recommendation |
+|---|---|---|
+| Finish a reduced scope | the lower bound of the smaller scope meets the agreed threshold and the owner controls the assets | a failed deployment or recovery step |
+| Stop | the reduced scope has no use for the business, or the rights cannot be obtained | a written transfer of rights, or a use for a part that works |
+| Replace the supplier | the code builds and passes its steps, but promises and evidence keep parting | a handover test that a new person fails |
+| Rewrite a part | failures gather in one deliverable with a clear boundary | the rest turns out to depend on its internals |
+'''
+cs = '''
+| Možnost | Co pro ni mluví | Co by doporučení změnilo |
+|---|---|---|
+| Dokončit zmenšený rozsah | dolní mez menšího rozsahu dosahuje dohodnuté hranice a majitel má aktiva v rukou | neúspěšný krok nasazení nebo obnovy |
+| Skončit | zmenšený rozsah firmě k ničemu není nebo práva nelze získat | písemný převod práv nebo využití pro část, která funguje |
+| Vyměnit dodavatele | kód jde sestavit a akceptační kroky splní, ale sliby a důkazy se stále rozcházejí | zkouška předání, při které nový člověk neuspěje |
+| Přepsat část | selhání se hromadí v jedné dodávce s jasnou hranicí | ukáže se, že zbytek závisí na tom, jak je uvnitř napsaná |
+'''
+
+[boundary]
+en = '''
+The review covers code, environments and documents that the mandate names. It does not enter the supplier's accounts, does not try found keys and does not test a live system without written permission. It does not judge people. It is not legal advice, a valuation or an expert report for a court. Who owes what to whom is a matter for contracts, invoices and a lawyer.
+
+The status of this case is *research*. The method is described and its example can be recalculated. weapon lists the recipes, Cargo binaries and scripts it recognises in a repository, runs one when it is invoked, and logs invocations and refusals. It does not judge the quality of code, does not score completion and does not compute the interval. It also has no opinion on rights. A person does all of that, with tools chosen for the project.
+
+The result holds for one commit and one day. A check that passed says that this check passed. It does not promise that the project will be finished.
+'''
+cs = '''
+Prověrka se týká kódu, prostředí a dokumentů, které jmenuje mandát. Nevstupuje do účtů dodavatele, nezkouší nalezené klíče a bez písemného svolení netestuje systém v provozu. Nehodnotí lidi. Není to právní rada, ocenění ani znalecký posudek pro soud. Kdo komu co dluží, řeší smlouvy, faktury a právník.
+
+Stav tohoto případu je *výzkum*. Metoda je popsaná a její příklad se dá přepočítat. weapon vypíše recepty, binárky z Cargo a skripty, které v repozitáři rozpozná, na vyvolání některý z nich spustí a zaznamená vyvolání i odmítnutí. Kvalitu kódu neposuzuje, dokončení neboduje a interval nepočítá. K právům se také nevyjadřuje. To všechno dělá člověk s nástroji vybranými pro daný projekt.
+
+Výsledek platí pro jeden commit a jeden den. Kontrola, která prošla, říká jen to, že prošla. Neslibuje, že se projekt dokončí.
+'''
+
+[outcome]
+en = '''
+An owner who cannot read code can still ask for evidence that somebody else can repeat. The report then has three parts: an interval instead of a percentage, a list of assets with their holders, and the one check that would move the decision. In the constructed example the claim of 82 % did not survive a reading of the code, the interval narrowed to 47.25 to 61.25 %, and one more failed step would settle the question for the full scope.
+
+The next step is empirical. Two reviewers should apply the protocol independently to the same open project and publish both tables, including the rows on which they disagree.
+'''
+cs = '''
+I majitel, který kód číst neumí, může chtít důkazy, které zopakuje někdo další. Zpráva má pak tři části: interval místo procenta, seznam aktiv s jejich držiteli a jednu kontrolu, která by rozhodnutím pohnula. V sestaveném příkladu tvrzení o 82 % nepřežilo ani čtení kódu, interval se zúžil na 47,25 až 61,25 % a jediný další nesplněný krok by otázku celého rozsahu rozhodl.
+
+Další krok je empirický. Dva posuzovatelé by měli postup nezávisle použít na týž otevřený projekt a zveřejnit obě tabulky i s řádky, na kterých se neshodnou.
+'''

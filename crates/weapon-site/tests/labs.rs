@@ -165,10 +165,6 @@ fn flow(asked: &Value) -> Vec<String> {
     let (Ok(targets), Ok(excluded)) = (part("targets"), part("excluded")) else {
         return Vec::new();
     };
-    let host = |line: &str| {
-        let range = Ipv4Range::parse(line).ok()?;
-        (!line.contains(['/', '-'])).then_some(range.start.into())
-    };
     let fresh = || Line::new(targets.clone(), excluded.clone());
     let mut line = fresh();
     let told = |line: &mut Line, one: &str| {
@@ -185,7 +181,8 @@ fn flow(asked: &Value) -> Vec<String> {
                 job.join(", ")
             };
         }
-        match host(one) {
+        // As `asked_for` in flow.rs reads the address of a record.
+        match one.parse::<Ipv4Addr>().ok() {
             None => "invalid",
             Some(host) if line.found(host) => "waits",
             Some(host) if fresh().found(host) => "known",
@@ -198,8 +195,10 @@ fn flow(asked: &Value) -> Vec<String> {
         .filter(|l| !l.is_empty())
         .map(|l| told(&mut line, l))
         .collect();
-    // A host that nobody permitted ends the flow, so nothing after it counts.
-    if let Some(end) = all.iter().position(|one| one == "outside") {
+    // A host that nobody permitted ends the flow, and so does what is no IPv4 address. Nothing after
+    // it counts.
+    let ends = |one: &String| one == "outside" || one == "invalid";
+    if let Some(end) = all.iter().position(ends) {
         all[end + 1..].fill("ended".into());
     }
     all

@@ -22,7 +22,7 @@ use crate::transport::Locals;
 pub struct Modes {
     /// Read-only introspection: discover and describe capabilities.
     pub introspect: bool,
-    /// Orchestration: invoke discovered capabilities and run Rhai pipelines.
+    /// Orchestration: run capabilities, Rhai and the arsenal, work with a neighbour, ask a library.
     pub orchestrate: bool,
     /// Arbitrary command execution. Off by default; requires a token.
     pub exec: bool,

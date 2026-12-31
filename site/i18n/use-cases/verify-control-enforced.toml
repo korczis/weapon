@@ -3,9 +3,8 @@
 
 category = "assurance"
 audience = "assurance"
-status = "partial"
 capabilities = []
-applications = ["control-assurance-review", "security-research-teaching"]
+services = ["compliance-evidence"]
 
 title = { en = "Verify a control is enforced, not just claimed", cs = "Ověřit, že opatření je vynucené, ne jen tvrzené" }
 about = { en = "How a reviewer matches proofs, tests and code to every path that reaches a protected operation, and writes down the part that nothing covers.", cs = "Jak posuzovatel přiřadí důkazy, testy a kód ke každé cestě k chráněné operaci a zapíše, co nepokrývá nic." }
@@ -154,7 +153,7 @@ Step 5 separates this procedure from reading. It takes little work per path and 
 cs = '''
 Posouzení projde postup podle [fig:procedure] pro každé opatření jednou.
 
-1. **Přeformulovat tvrzení na odmítnutí.** Z věty „exec je chráněný tokenem“ se stane „volání bez nastaveného tokenu se k shellu nedostane“. Odmítnutí jde porušit, a proto ho lze testovat.
+1. **Přeformulovat tvrzení na odmítnutí.** Z věty „exec je chráněný tokenem“ se stane „volání, které nepředloží nastavený token, se k shellu nedostane“. Odmítnutí jde porušit, a proto ho lze testovat.
 2. **Vypsat cesty od operace zpět.** Začít u funkce, která operaci provádí, a sbírat její volající až ke vchodům. Kdo začne u dokumentace, najde jen vchody, které jsou v ní popsané.
 3. **Vypsat vstupy pravidla.** Patří k nim hodnota chybějící, špatná i správná. Špatná a chybějící hodnota jsou různé vstupy.
 4. **Přiřadit doklady.** U každé věty, testu a argumentu ze stavby kódu vyznačit dvojice, které pokrývají. U věty přečíst definici, o které mluví, a porovnat její proměnné s proměnnými tvrzení.
@@ -192,22 +191,22 @@ role = "evaluation"
 title = { en = "Case: a proof and a test that agreed with a defect", cs = "Případ: důkaz a test, které se shodly s chybou" }
 [sections.text]
 en = '''
-weapon's [exec gate](topic:exec-gate) opens the shell when a flag is on and a token is set. The [Lean file](src:lean/Weapon/Basic.lean) defines this rule and proves six theorems about it, for example that the default configuration refuses whatever the token. The Rust function [`exec_allowed`](src:crates/weapon-core/src/config.rs) states the same rule. Neither mentions the token that the caller sends. Comparing it is the task of the code around the gate [@lean4].
+weapon's [exec gate](topic:exec-gate) opens the shell when a flag is on and a token is set. The [Lean file](src:lean/Weapon/Basic.lean) defines this rule and proves six theorems about it, for example that [the default configuration refuses](test:proofs/default_exec_off) whatever the token. The Rust function [`exec_allowed`](src:crates/weapon-core/src/config.rs) [answers by the same rule](test:weapon-core/proof_cases::the_exec_gate_answers_as_its_model) in the cases taken from the model. Neither mentions the token that the caller sends. Comparing it is the task of the code around the gate [@lean4].
 
-There are two paths to the shell on the remote surfaces: the `exec` call, and the function `sh()` inside a [script](topic:rhai-pipelines). An earlier revision compared the caller's token on the first path only. A script sent over HTTP or MCP reached the shell whenever the flag was on and a token was set. This was finding F2 of the project's self-audit. It is [fixed](src:crates/weapon/src/app.rs): both paths now compare the value.
+There are two paths to the shell on the remote surfaces: the `exec` call, and the function `sh()` inside a [script](topic:rhai-pipelines). An earlier revision compared the caller's token on the first path only. A script sent over HTTP or MCP reached the shell whenever the flag was on and a token was set. This was finding F2 of the project's self-audit. It is [fixed](src:crates/weapon/src/app.rs): [both paths now compare the value](test:weapon/app::tests::the_audit_and_doors_labs_agree).
 
 [tab:states] enumerates the twelve states of flag, configured token and sent token. The rule by presence and the rule by value differ in two of them, a missing and a wrong token with the gate open. The six theorems hold in both revisions, because they speak only of flag and presence; the Lean file did not change with the fix. The shared [test vectors](src:tests/lab-vectors.json) held five cases, one of which covers the missing token. Before the fix that case expected the script to reach the shell. The test had recorded what the program did, and it agreed with the defect.
 
-Step 4 finds this without running anything: the claim contains a variable, the sent token, that the theorem does not. Step 1 finds it as well, since the refusal contradicts the expected value of the vector. Today the vector expects a refusal on both paths, and a [separate test](src:crates/weapon/src/live.rs) of the editor channel sends a wrong token.
+Step 4 finds this without running anything: the claim contains a variable, the sent token, that the theorem does not. Step 1 finds it as well, since the refusal contradicts the expected value of the vector. Today the vector expects a refusal on both paths, and a [separate test](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses) of the editor channel sends a wrong token.
 '''
 cs = '''
-[Brána exec](topic:exec-gate) weaponu otevírá shell, když je zapnutý přepínač a nastavený token. [Soubor v Leanu](src:lean/Weapon/Basic.lean) toto pravidlo definuje a dokazuje o něm šest vět, například že výchozí konfigurace odmítá při jakémkoli tokenu. Totéž pravidlo zapisuje funkce v Rustu [`exec_allowed`](src:crates/weapon-core/src/config.rs). Ani jedno z toho nemluví o tokenu, který posílá volající. Porovnat ho je úkolem kódu kolem brány [@lean4].
+[Brána exec](topic:exec-gate) weaponu otevírá shell, když je zapnutý přepínač a nastavený token. [Soubor v Leanu](src:lean/Weapon/Basic.lean) toto pravidlo definuje a dokazuje o něm šest vět, například že [výchozí konfigurace odmítá](test:proofs/default_exec_off) při jakémkoli tokenu. Funkce v Rustu [`exec_allowed`](src:crates/weapon-core/src/config.rs) na případy převzaté z modelu [odpovídá podle téhož pravidla](test:weapon-core/proof_cases::the_exec_gate_answers_as_its_model). Ani jedno z toho nemluví o tokenu, který posílá volající. Porovnat ho je úkolem kódu kolem brány [@lean4].
 
-Na vzdálených rozhraních vedou k shellu dvě cesty: volání `exec` a funkce `sh()` uvnitř [skriptu](topic:rhai-pipelines). Starší revize porovnávala token volajícího jen na první z nich. Skript poslaný přes HTTP nebo MCP se k shellu dostal vždy, když byl přepínač zapnutý a token nastavený. Šlo o nález F2 z vlastního auditu projektu. Je [opravený](src:crates/weapon/src/app.rs): hodnotu teď porovnávají obě cesty.
+Na vzdálených rozhraních vedou k shellu dvě cesty: volání `exec` a funkce `sh()` uvnitř [skriptu](topic:rhai-pipelines). Starší revize porovnávala token volajícího jen na první z nich. Skript poslaný přes HTTP nebo MCP se k shellu dostal vždy, když byl přepínač zapnutý a token nastavený. Šlo o nález F2 z vlastního auditu projektu. Je [opravený](src:crates/weapon/src/app.rs): [hodnotu teď porovnávají obě cesty](test:weapon/app::tests::the_audit_and_doors_labs_agree).
 
 [tab:states] vypisuje dvanáct stavů přepínače, nastaveného tokenu a poslaného tokenu. Pravidlo podle přítomnosti a pravidlo podle hodnoty se liší ve dvou z nich, při chybějícím a při špatném tokenu s otevřenou bránou. Šest vět platí v obou revizích, protože mluví jen o přepínači a přítomnosti. Soubor v Leanu se s opravou nezměnil. Společné [testovací vektory](src:tests/lab-vectors.json) měly pět případů a jeden z nich pokrývá chybějící token. Před opravou tento případ očekával, že se skript k shellu dostane. Test zapsal, co program dělal, a shodl se s chybou.
 
-Čtvrtý krok na to přijde, aniž by se cokoli spustilo: v tvrzení je proměnná, poslaný token, která ve větě chybí. Přijde na to i první krok, protože odmítnutí odporuje očekávané hodnotě vektoru. Dnes vektor očekává odmítnutí na obou cestách a [samostatný test](src:crates/weapon/src/live.rs) kanálu editoru posílá špatný token.
+Čtvrtý krok na to přijde, aniž by se cokoli spustilo: v tvrzení je proměnná, poslaný token, která ve větě chybí. Přijde na to i první krok, protože odmítnutí odporuje očekávané hodnotě vektoru. Dnes vektor očekává odmítnutí na obou cestách a [samostatný test](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses) kanálu editoru posílá špatný token.
 '''
 [sections.table]
 caption = { en = "Twelve input states: does a script reach the shell?", cs = "Dvanáct stavů vstupu: dostane se skript k shellu?" }
@@ -239,22 +238,22 @@ title = { en = "Eight controls of weapon", cs = "Osm opatření weaponu" }
 en = '''
 [tab:controls] applies steps 1 to 4 to eight controls that weapon's documentation or configuration names. Step 5 was carried out only for the exec gate, where the version history supplies the violation. The other rows are therefore a reading of the evidence, not a test of it.
 
-The scope check has the strongest evidence. The [permit](src:crates/weapon-core/src/egress.rs) has a private field and one constructor, which performs the check, and a [Lean model](src:lean/Weapon/Egress.lean) proves that each kind of excess is refused. The rule for foreign web pages has [a model](src:lean/Weapon/Live.lean) and a test that walks [every route of the OpenAPI document](src:crates/weapon/src/http.rs), so that a documented route added later is tested without a new test.
+The scope check has the strongest evidence. The [permit](src:crates/weapon-core/src/egress.rs) has a private field and one constructor, which performs the check, and a [Lean model](src:lean/Weapon/Egress.lean) proves that an excess of [addresses](test:proofs/out_of_scope_refused), [rate](test:proofs/rate_exceeded_refused), [duration](test:proofs/deadline_exceeded_refused) or [time](test:proofs/expired_refused) is refused; ports are [held by tests alone](test:weapon-core/engagement::tests::every_limit_is_asked). The rule for foreign web pages has [a proven model](test:proofs/foreign_page_refused) and a test that walks [every route of the OpenAPI document](test:weapon/http::tests::no_route_answers_a_foreign_page), so that a documented route added later is tested without a new test.
 
 Three rows carried no enforcement when the review was made, at revision a7d9c1f. Refused attempts were not logged, which the project listed as finding F5. The danger marking was shown to callers and no code on the invocation path read it (F4). The introspect flag was a discovery of this review. The configuration offered it as a mode, the summary reported it, and no branch depended on it. We set it to false and the capability list was still served in full.
 
-All three are enforced now. With the flag off, the [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over MCP, over HTTP and on the command line, a script can neither list nor count, and the editor receives no names. An invocation by a known name still works, because it belongs to another mode. A request that weapon turns down [leaves a line](src:crates/weapon-core/src/audit.rs) with the action `refused`, the caller, the request and the reason. If that line cannot be written, the request stays refused and weapon gives a warning. A capability marked `high` is [refused on every surface](src:crates/weapon-core/src/registry.rs) unless the operator turns elevated mode on.
+All three are enforced now. With the flag off, the [list, the description and a new discovery](src:crates/weapon/src/app.rs) are refused over [MCP](test:weapon/mcp::tests::introspect_off_closes_the_tools_that_show_what_there_is), over [HTTP](test:weapon/http::tests::introspect_off_forbids_what_shows_the_capabilities) and on the command line, a script [can neither list nor count](test:weapon-core/rhai_engine::tests::a_script_sees_no_capabilities_when_introspect_is_off), and the editor [receives no names](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off). An invocation by a known name still works, because it belongs to another mode. A request that weapon turns down [leaves a line](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) with the action `refused`, the caller, the request and the reason. At the door of the HTTP server refusals get a line [only up to 60 a minute](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out) for each reason; a later line counts the rest. If a line cannot be written, the request stays refused and weapon gives a warning. A capability marked `high` is [refused when it is invoked](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), [by a script as well](test:weapon-core/rhai_engine::tests::a_refused_call_of_a_script_is_logged_and_told_why), unless the operator turns elevated mode on.
 
 The third control is narrower than its name. Only the capabilities of native plugins, and nmap in the arsenal, are marked `high` today. Every recipe and script is marked `medium`, whatever it does, so the check does not tell a destructive recipe from a harmless one.
 '''
 cs = '''
 [tab:controls] používá kroky 1 až 4 na osm opatření, která uvádí dokumentace nebo konfigurace weaponu. Pátý krok proběhl jen u brány exec, kde porušení dodala historie verzí. Ostatní řádky jsou tedy čtením dokladů, ne jejich zkouškou.
 
-Nejsilnější doklady má kontrola rozsahu. [Povolení](src:crates/weapon-core/src/egress.rs) má soukromé pole a jediný konstruktor, který kontrolu provádí, a [model v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že se odmítne každý druh překročení. Pravidlo pro cizí webové stránky má [svůj model](src:lean/Weapon/Live.lean) a test, který prochází [všechny cesty z dokumentu OpenAPI](src:crates/weapon/src/http.rs), takže i dokumentovaná cesta přidaná později se otestuje bez nového testu.
+Nejsilnější doklady má kontrola rozsahu. [Povolení](src:crates/weapon-core/src/egress.rs) má soukromé pole a jediný konstruktor, který kontrolu provádí, a [model v Leanu](src:lean/Weapon/Egress.lean) dokazuje, že se odmítne překročení [adres](test:proofs/out_of_scope_refused), [rychlosti](test:proofs/rate_exceeded_refused), [délky běhu](test:proofs/deadline_exceeded_refused) i [platnosti](test:proofs/expired_refused). Porty [hlídají jen testy](test:weapon-core/engagement::tests::every_limit_is_asked). Pravidlo pro cizí webové stránky má [dokázaný model](test:proofs/foreign_page_refused) a test, který prochází [všechny cesty z dokumentu OpenAPI](test:weapon/http::tests::no_route_answers_a_foreign_page), takže i dokumentovaná cesta přidaná později se otestuje bez nového testu.
 
 U tří řádků vynucení v době posouzení, v revizi a7d9c1f, chybělo. Odmítnuté pokusy se nezapisovaly, což projekt vedl jako nález F5. Označení nebezpečnosti se volajícím ukazovalo a žádný kód na cestě volání ho nečetl (F4). Přepínač introspect odhalilo až toto posouzení. Konfigurace ho nabízela jako režim, souhrn ho uváděl a žádná větev programu na něm nezávisela. Nastavili jsme ho na false a seznam schopností se stále vydal celý.
 
-Dnes se vynucují všechna tři. Při vypnutém přepínači se [výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) odmítnou přes MCP, přes HTTP i na příkazové řádce, skript nemůže schopnosti vypsat ani spočítat a editor nedostane jejich jména. Volání podle známého jména funguje dál, protože patří k jinému režimu. Žádost, kterou weapon odmítne, [zanechá řádek](src:crates/weapon-core/src/audit.rs) s akcí `refused`, volajícím, žádostí a důvodem. Když řádek nejde zapsat, žádost zůstane odmítnutá a weapon vypíše varování. Schopnost označená `high` se [odmítne na každém rozhraní](src:crates/weapon-core/src/registry.rs), dokud provozovatel nezapne režim elevated.
+Dnes se vynucují všechna tři. Při vypnutém přepínači se [výpis, popis i nové zjišťování](src:crates/weapon/src/app.rs) odmítnou přes [MCP](test:weapon/mcp::tests::introspect_off_closes_the_tools_that_show_what_there_is), přes [HTTP](test:weapon/http::tests::introspect_off_forbids_what_shows_the_capabilities) i na příkazové řádce, skript [nemůže schopnosti vypsat ani spočítat](test:weapon-core/rhai_engine::tests::a_script_sees_no_capabilities_when_introspect_is_off) a editor [nedostane jejich jména](test:weapon/live::tests::the_editor_gets_no_names_when_introspect_is_off). Volání podle známého jména funguje dál, protože patří k jinému režimu. Žádost, kterou weapon odmítne, [zanechá řádek](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why) s akcí `refused`, volajícím, žádostí a důvodem. U dveří serveru HTTP dostanou odmítnutí řádek [jen do počtu 60 za minutu](test:weapon/door::tests::a_flood_at_the_door_is_counted_and_not_written_out) na každý důvod, ostatní započítá až některý další řádek. Když řádek nejde zapsat, žádost zůstane odmítnutá a weapon vypíše varování. Schopnost označená `high` se [při volání odmítne](test:weapon/app::tests::a_capability_marked_high_waits_for_elevated_mode), [i když ji volá skript](test:weapon-core/rhai_engine::tests::a_refused_call_of_a_script_is_logged_and_told_why), dokud provozovatel nezapne režim elevated.
 
 Třetí opatření je užší než jeho název. Označení `high` mají dnes jen schopnosti nativních pluginů a nmap v arzenálu. Všechny recepty a skripty nesou `medium`, ať dělají cokoli, takže kontrola neodliší ničivý recept od neškodného.
 '''
@@ -265,11 +264,11 @@ en = '''
 | Control | Evidence | Remaining gap |
 |---|---|---|
 | Exec is off by default | theorem, unit test | match of model and code |
-| The shell needs the right token | tests on both paths | not proven; comparison is not constant-time |
-| A scan stays in the engagement | theorems, single constructor, tests | IPv6 is not modelled |
-| Requests that name a foreign page are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven |
-| No call without a log line | tests with an unwritable log | listing the tools of a remote server is not logged |
-| Refusals are logged | tests and a vector, added after the review | malformed requests leave no line; a line that cannot be written gives only a warning |
+| The shell needs the right token over HTTP, MCP and `/live` | type `Shell`, tests on both paths | not proven; on the command line `sh()` needs only exec mode and a token that is set, which nobody has to show |
+| A scan stays in the engagement | theorems, single constructor, tests | ports, offline mode and the merging of ranges are not modelled; IPv6 is refused |
+| Requests that name a foreign page are refused | theorems, test over all documented routes | other local programs were outside it (F1); they now need a token except to read, which is tested and not proven; a plain GET that names no page passes and only reads |
+| No call without a log line | tests with an unwritable log | the search for a lost scan and the cancellation of a job go on even without the log |
+| Refusals are logged | tests and a vector, added after the review | most malformed requests leave no line, a mistyped `invoke` does; a flood at the door of the HTTP server is only counted; a line that cannot be written gives only a warning |
 | Danger limits invocation | tests, added after the review | recipes and scripts are all marked medium; not proven |
 | Introspection can be switched off | tests on every surface, added after the review | known names can still be invoked; not proven |
 '''
@@ -277,11 +276,11 @@ cs = '''
 | Opatření | Doklady | Zbývající mezera |
 |---|---|---|
 | Exec je ve výchozím stavu vypnutý | věta, jednotkový test | shoda modelu a kódu |
-| Shell vyžaduje správný token | testy na obou cestách | není dokázáno, porovnání netrvá konstantní dobu |
-| Sken zůstane v zakázce | věty, jediný konstruktor, testy | IPv6 v modelu není |
-| Požadavky, které uvádějí cizí stránku, se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno |
-| Bez řádku v logu není volání | testy s logem, do něhož nejde psát | výpis nástrojů vzdáleného serveru se nezapisuje |
-| Odmítnutí se zapisují | testy a vektor, přidané po posouzení | chybně zadané žádosti řádek nezanechají, řádek, který nejde zapsat, vyvolá jen varování |
+| Shell přes HTTP, MCP a `/live` vyžaduje správný token | typ `Shell`, testy na obou cestách | není dokázáno; na příkazové řádce stačí `sh()` režim exec a nastavený token, který nikdo nemusí předložit |
+| Sken zůstane v zakázce | věty, jediný konstruktor, testy | porty, režim bez vysílání a slučování rozsahů v modelu nejsou, IPv6 se odmítá |
+| Požadavky, které uvádějí cizí stránku, se odmítají | věty, test přes všechny dokumentované cesty | jiné místní programy pravidlo nezahrnovalo (F1); dnes potřebují token na všechno kromě čtení, což je otestováno, ne dokázáno; prostý GET, který stránku neuvádí, projde a jen čte |
+| Bez řádku v logu není volání | testy s logem, do něhož nejde psát | hledání ztraceného skenu a zrušení úlohy proběhnou i bez logu |
+| Odmítnutí se zapisují | testy a vektor, přidané po posouzení | většina chybně zadaných žádostí řádek nezanechá, chybně zadaný `invoke` ano; záplava žádostí u dveří serveru HTTP se jen počítá; řádek, který nejde zapsat, vyvolá jen varování |
 | Nebezpečnost omezuje volání | testy, přidané po posouzení | recepty a skripty mají všechny označení medium, není dokázáno |
 | Introspekci lze vypnout | testy na každém rozhraní, přidané po posouzení | známá jména lze dál volat, není dokázáno |
 '''
@@ -296,7 +295,7 @@ en = '''
 
 **Coverage.** The project's gate requires that [every line outside two documented exemptions](src:scripts/coverage.sh) is executed by a test. The line that lacked the comparison was executed too. The figure is worth keeping because it exposes code that nobody runs, and it says nothing about rules that nobody wrote.
 
-**A remark on timing.** The exec token is compared as an ordinary string, and the duration can depend on the position of the first difference [@cwe208]. We did not measure whether this can be observed over loopback. It is listed as a gap for that reason.
+**A remark on timing.** An ordinary comparison of strings can take a time that depends on the position of the first difference [@cwe208]. weapon compares the exec token to its end, wherever the two differ; the length is not hidden. We did not measure the timing.
 
 **Threats to validity.** The author of the review is also the author of the program, which is the weakest arrangement for assurance. The eight controls were chosen from the documentation, so a control that should exist and is nowhere mentioned is missing from the table. The paths were listed by reading; a tool that computes callers would be more reliable in a larger program.
 '''
@@ -305,21 +304,21 @@ cs = '''
 
 **Pokrytí.** Brána projektu vyžaduje, aby test provedl [každý řádek mimo dvě zdokumentované výjimky](src:scripts/coverage.sh). Proveden byl i řádek, v němž porovnání chybělo. Údaj má smysl sledovat, protože odhalí kód, který nikdo nespouští. O pravidlech, která nikdo nenapsal, neříká nic.
 
-**Poznámka k času.** Token exec se porovnává jako obyčejný řetězec a doba porovnání může záviset na místě prvního rozdílu [@cwe208]. Zda se to dá přes loopback pozorovat, jsme neměřili. Proto je to v tabulce uvedené jako mezera.
+**Poznámka k času.** Obyčejné porovnání řetězců může trvat podle toho, kde je první rozdíl [@cwe208]. weapon porovnává token exec až do konce, ať se liší kdekoli; délku neskrývá. Dobu jsme neměřili.
 
 **Co ohrožuje platnost.** Autor posouzení je zároveň autorem programu, a to je pro ujištění nejslabší uspořádání. Osm opatření jsme vybrali z dokumentace, takže v tabulce chybí opatření, které by existovat mělo a nikde se o něm nepíše. Cesty jsme vypsali čtením. U většího programu by byl spolehlivější nástroj, který volající funkce spočítá.
 '''
 
 [boundary]
 en = '''
-The status of this case is *partial*. weapon supplies the material of the review: source, tests, [proofs](topic:proofs-and-measurements) and a written list of open findings. The reviewer lists the paths, assigns the evidence and seeds the violations. No command of weapon produces [tab:controls].
+weapon supplies the material of the review: source, tests, [proofs](topic:proofs-and-measurements) and a written list of open findings. The reviewer lists the paths, assigns the evidence and seeds the violations. No command of weapon produces [tab:controls].
 
-The result concerns the source at one revision. It does not certify a binary somebody else built, a deployment or its configuration. The theorems are about models, and their match with the Rust code rests on reading and on tests of the same facts. The [audit log](topic:audit-log) is written before an action starts and the action does not start when the write fails, but the log is not protected against later changes. It holds the requests weapon turned down, without the malformed ones, and does not say how a started action ended. The procedure is meant for software the reviewer may inspect and modify in a copy.
+The result concerns the source at one revision. It does not certify a binary somebody else built, a deployment or its configuration. The theorems are about models, and their match with the Rust code rests on reading and on tests of the same facts. The [audit log](topic:audit-log) is written [before an action starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log) and the action [does not start when the write fails](test:weapon/log_first::what_cannot_be_logged_does_not_start); the exceptions are the search for a lost scan and the cancellation of a job, which go on without the log. The log is not protected against later changes. It holds the requests weapon turned down, apart from most malformed ones and from a flood at the door of the HTTP server. It does not say how a call ended, except for a run of the arsenal, a flow of scanners, a scan whose start went wrong or that is followed in the console, and a reaction. The procedure is meant for software the reviewer may inspect and modify in a copy.
 '''
 cs = '''
-Stav tohoto případu je *zčásti*. weapon dodává materiál k posouzení: zdrojový kód, testy, [důkazy](topic:proofs-and-measurements) a písemný seznam otevřených nálezů. Cesty vypisuje, doklady přiřazuje a porušení vkládá posuzovatel. Žádný příkaz weaponu tabulku [tab:controls] nevytvoří.
+weapon dodává materiál k posouzení: zdrojový kód, testy, [důkazy](topic:proofs-and-measurements) a písemný seznam otevřených nálezů. Cesty vypisuje, doklady přiřazuje a porušení vkládá posuzovatel. Žádný příkaz weaponu tabulku [tab:controls] nevytvoří.
 
-Výsledek se týká zdrojového kódu v jedné revizi. Neosvědčuje binárku, kterou sestavil někdo jiný, ani nasazení a jeho konfiguraci. Věty mluví o modelech a jejich shoda s kódem v Rustu se opírá o čtení a o testy týchž faktů. [Auditní log](topic:audit-log) se zapisuje před zahájením akce, a když zápis selže, akce nezačne. Proti pozdějším změnám ale log chráněný není. Obsahuje žádosti, které weapon odmítl, kromě chybně zadaných, a neříká, jak spuštěná akce skončila. Postup je určen pro software, který posuzovatel smí zkoumat a v kopii upravovat.
+Výsledek se týká zdrojového kódu v jedné revizi. Neosvědčuje binárku, kterou sestavil někdo jiný, ani nasazení a jeho konfiguraci. Věty mluví o modelech a jejich shoda s kódem v Rustu se opírá o čtení a o testy týchž faktů. [Auditní log](topic:audit-log) se zapisuje [před zahájením akce](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a [když zápis selže, akce nezačne](test:weapon/log_first::what_cannot_be_logged_does_not_start). Výjimkou je hledání ztraceného skenu a zrušení úlohy, které proběhnou i bez logu. Proti pozdějším změnám log chráněný není. Obsahuje žádosti, které weapon odmítl, kromě většiny chybně zadaných a kromě záplavy u dveří serveru HTTP. Jak volání skončilo, neříká. Výjimkou je běh arzenálu, flow, sken, jehož spuštění se nepovedlo nebo který sleduje konzole, a reakce. Postup je určen pro software, který posuzovatel smí zkoumat a v kopii upravovat.
 '''
 
 [outcome]

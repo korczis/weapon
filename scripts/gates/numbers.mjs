@@ -3,12 +3,14 @@
 //
 //   - a sentence of docs/claims.toml fills it in from its source (crates/weapon/tests/claims.rs),
 //   - it stands in a list that the program writes (scripts/gates/generated.json),
-//   - the same sentence cites the work it is from, `[@key]`, or
+//   - the same sentence cites the work it is from, `[@key]`,
+//   - a calculation of docs/experiments lists it for that text in its numbers.json, which CI
+//     calculates again (scripts/experiments.sh) and refuses when it differs, or
 //   - numbers-baseline.json lists it. That list only shrinks, and holds each number once per file.
 //
 // Read are README.md, docs without the decision records, and the texts of the site in both languages.
 // A Czech document has the numbers of its English: translations.mjs compares them.
-// Not found: a number in words, one without a word after it, one in code marks, a year, a date and a
+// Not found: the section or article of a law, which is an address; a number in words, one without a word after it, one in code marks, a year, a date and a
 // version. A number beside a citation is taken for the cited work's own.
 //
 //   node scripts/gates/numbers.mjs [--list]     prints what no source holds, by file
@@ -29,15 +31,26 @@ const NO_NOUN = new Set(`and or of to in on at is are was were be by for from wi
   january february march april may june july august september october november december
   ledna února března dubna května června července srpna září října listopadu prosince`.split(/\s+/));
 
-/** The claims: each file with the sentences that name facts. */
+/** The claims: each file with the sentences that name facts. A `[[list]]` holds names and no number. */
 export function claims(toml) {
   const all = new Map();
   let file;
-  for (const line of toml.split('\n').filter((l) => !l.startsWith('#'))) {
+  const entries = toml.split(/^(?=\[\[)/m).filter((e) => !e.startsWith('[[list]]'));
+  for (const line of entries.join('').split('\n').filter((l) => !l.startsWith('#'))) {
     const strings = [...line.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([s]) => JSON.parse(s));
     if (line.startsWith('file = ')) [file] = strings;
     else if (file) all.set(file, [...(all.get(file) ?? []), ...strings]);
   }
+  return all;
+}
+
+/** The address of a provision: `§§ 172, 173 and 189`, `Article 6`, `čl. 6 odst. 1`. */
+const PROVISION = /(?:§§?|(?<!\p{L})(?:Articles?|čl\.|člán(?:ek|ku|ky)))\s*\d+[a-z]?(?:\(\d+\))*(?:(?:,| and| a| až| to| odst\.| písm\.)\s*\d+[a-z]?\b(?:\(\d+\))*)*/gu;
+
+/** The numbers that the calculations of the papers hold, by the text they are for. */
+export function calculated(lists) {
+  const all = new Map();
+  for (const { text, numbers } of lists) all.set(text, new Set([...(all.get(text) ?? []), ...numbers.map(Number)]));
   return all;
 }
 
@@ -56,7 +69,7 @@ function unclaimed(text, sentences) {
 }
 
 /** The numbers of a text that nothing holds, each once, as `41 alerts`. */
-export function loose(text, file, sentences = []) {
+export function loose(text, file, sentences = [], results = new Set()) {
   const bare = text
     .replace(/<!-- ([a-z][\w-]*)(?::[\w-]+)? -->[\s\S]*?<!-- \/\1 -->/g, '\n\n')
     .replace(/^```[\s\S]*?^```$/gm, '')
@@ -64,6 +77,7 @@ export function loose(text, file, sentences = []) {
     // The mark of the English that a Czech text was made from is no number of the text.
     .replace(/, of = "[0-9a-f]{8}"/g, '')
     .replace(/\\n/g, '\n')
+    .replace(PROVISION, '§')
     .replace(/\\"/g, '"')
     .replace(/&(?:nbsp|thinsp|ensp|emsp|#160|#8239);/g, '\u00a0')
     .replace(/\[([^\]]*)\]\(test:[^)]*\)/g, '$1')
@@ -76,7 +90,8 @@ export function loose(text, file, sentences = []) {
   for (const sentence of read.split(/(?<=[.!?])\s+(?=\p{Lu})|\n/u).filter((s) => !s.includes('[@'))) {
     for (const [, whole, part = '', word] of sentence.matchAll(NUMBER)) {
       const year = !part && /^(?:\d+\/)?(?:19|20)\d\d$/.test(whole);
-      if (!year && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
+      const value = Number(whole.replace(/[,\u00a0\u202f ]/g, '') + part.replace(',', '.'));
+      if (!year && !results.has(value) && !NO_NOUN.has(word.toLowerCase())) found.add(`${whole}${part} ${word}`);
     }
   }
   return [...found];
@@ -89,7 +104,9 @@ export function main(options, root = resolve(import.meta.dirname, '../..')) {
   const { files: listed, text } = sources(root);
   const files = listed().filter((f) => READ.test(f) && !LEFT.test(f));
   const held = claims(text(CLAIMS));
-  const all = files.map((file) => [file, loose(text(file), file, held.get(file))]).filter(([, found]) => found.length);
+  const lists = listed().filter((f) => /^docs\/experiments\/[^/]+\/numbers\.json$/.test(f));
+  const results = calculated(lists.map((file) => JSON.parse(text(file))));
+  const all = files.map((file) => [file, loose(text(file), file, held.get(file), results.get(file))]).filter(([, found]) => found.length);
   if (options.includes('--list')) {
     for (const [file, found] of all) console.log(`${file}: ${found.join('; ')}`);
     return 0;

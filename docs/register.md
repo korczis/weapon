@@ -66,17 +66,19 @@ not a service.
 - A breach-response, containment, decryption, forensic-acquisition or SOC service. weapon does
   **discovery, gated invocation, scans inside an engagement, the comparison of two scans, reactions to
   their events, an audit log,
-  calls to joined servers and libraries, and Rhai composition**.
+  calls to joined servers and libraries, runs of a few installed programs such as nmap, and Rhai
+  composition**.
   It does **not** acquire evidence, contain, remediate or decrypt. A use-case that touches a live
   incident must say which step weapon does and which it does not.
 - A shipped detection/SIEM rule pack. The detections and the ATT&CK map are the paper's content
-  and the demo's step — a method and a demonstration, not a product feature.
+  and separate files in `demo/detect/`: a method and a demonstration, not a product feature.
 - Re-exposing a neighbour's tools as weapon's own first-class invocable capabilities. weapon calls
   a neighbour's tools live (`weapon call`, `weapon react`); it does not yet proxy them through its
   own `invoke` surface.
 - Authorization of reads, `danger` triage of recipes (they are all `medium`), a confirmation of each
   risky call, a tamper-evident audit, a kill switch — none of these exists. The self-audit findings
-  F1–F5 are closed by tests, not by proof; claim each only with its limit from `PAPER.md` §6.
+  F1–F5 are closed by tests; only the origin rule of F1 is also proven, on a model. Claim each only
+  with its limit from `PAPER.md` §6.
 - Invented clients, incidents, quotes, figures, certificates, or any response time or saving that
   nothing in the repository measures.
 
