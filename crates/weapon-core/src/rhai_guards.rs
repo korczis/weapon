@@ -514,40 +514,47 @@ fn text(engine: &mut Engine) {
 fn by_name(engine: &mut Engine) {
     const WHY: &str =
         "a function is given itself and not its name: write `|x| f(x)` in place of `\"f\"`";
-    for name in [
-        "map",
-        "filter",
-        "drain",
-        "retain",
-        "some",
-        "all",
-        "sort",
-        "dedup",
-        "reduce",
-        "reduce_rev",
-    ] {
-        engine.register_fn(name, |_: Array, _: &str| Fallible::<()>::Err(WHY.into()));
-        engine.register_fn(name, |_: Array, _: &str, _: Dynamic| {
-            Fallible::<()>::Err(WHY.into())
-        });
-    }
+    let one = |_: Array, _: &str| Fallible::<()>::Err(WHY.into());
+    let two = |_: Array, _: &str, _: Dynamic| Fallible::<()>::Err(WHY.into());
+    engine.register_fn("map", one);
+    engine.register_fn("filter", one);
+    engine.register_fn("drain", one);
+    engine.register_fn("retain", one);
+    engine.register_fn("some", one);
+    engine.register_fn("all", one);
+    engine.register_fn("sort", one);
+    engine.register_fn("dedup", one);
+    engine.register_fn("reduce", one);
+    engine.register_fn("reduce_rev", one);
+    engine.register_fn("reduce", two);
+    engine.register_fn("reduce_rev", two);
 }
 
 fn splits(engine: &mut Engine) {
-    for (name, back) in [("split", false), ("split_rev", true)] {
-        engine.register_fn(name, move |c: Context, t: &str, by: &str| {
-            split(&c, t, by, i64::MAX, back)
-        });
-        engine.register_fn(name, move |c: Context, t: &str, by: &str, n: i64| {
-            split(&c, t, by, n, back)
-        });
-        engine.register_fn(name, move |c: Context, t: &str, by: char| {
-            split(&c, t, by.encode_utf8(&mut [0; 4]), i64::MAX, back)
-        });
-        engine.register_fn(name, move |c: Context, t: &str, by: char, n: i64| {
-            split(&c, t, by.encode_utf8(&mut [0; 4]), n, back)
-        });
-    }
+    engine.register_fn("split", |c: Context, t: &str, by: &str| {
+        split(&c, t, by, i64::MAX, false)
+    });
+    engine.register_fn("split", |c: Context, t: &str, by: &str, n: i64| {
+        split(&c, t, by, n, false)
+    });
+    engine.register_fn("split", |c: Context, t: &str, by: char| {
+        split(&c, t, by.encode_utf8(&mut [0; 4]), i64::MAX, false)
+    });
+    engine.register_fn("split", |c: Context, t: &str, by: char, n: i64| {
+        split(&c, t, by.encode_utf8(&mut [0; 4]), n, false)
+    });
+    engine.register_fn("split_rev", |c: Context, t: &str, by: &str| {
+        split(&c, t, by, i64::MAX, true)
+    });
+    engine.register_fn("split_rev", |c: Context, t: &str, by: &str, n: i64| {
+        split(&c, t, by, n, true)
+    });
+    engine.register_fn("split_rev", |c: Context, t: &str, by: char| {
+        split(&c, t, by.encode_utf8(&mut [0; 4]), i64::MAX, true)
+    });
+    engine.register_fn("split_rev", |c: Context, t: &str, by: char, n: i64| {
+        split(&c, t, by.encode_utf8(&mut [0; 4]), n, true)
+    });
     engine.register_fn("split", |c: Context, t: &str| match t.is_empty() {
         true => Ok(vec![t.into()]),
         false => few(&c, t.split_whitespace()),
