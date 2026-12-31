@@ -255,7 +255,10 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
         // A caller that may not look is told that first, and it is logged.
         let looks = ["discover", "list", "describe"];
         let looks = looks.iter().find(|word| name == format!("weapon_{word}"));
-        let closed = looks.and_then(|word| state.may_look(word, "mcp").err());
+        let closed = match looks {
+            Some(word) => state.may_look(word, "mcp").await.err(),
+            None => None,
+        };
         return (closed.unwrap_or(why), true);
     }
     match name {

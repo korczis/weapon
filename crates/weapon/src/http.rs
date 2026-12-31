@@ -134,7 +134,7 @@ pub(crate) async fn discover(
         false => serde_json::from_slice(&body).map_err(|e| e.to_string()),
     };
     if let Err(why) = given.and_then(|given| named(&json!({}), &given)) {
-        let closed = state.may_look("discover", "http").err();
+        let closed = state.may_look("discover", "http").await.err();
         return refused(&state, closed.unwrap_or(why));
     }
     match state.discover("http").await {
