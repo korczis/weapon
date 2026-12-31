@@ -1033,7 +1033,11 @@ async function compares(r, l, { scan, server }) {
   await act('compare').click();
   await said('compare', 'error', 'same job');
   // Which job it is: when it ran and how it ended come first, and they fit beside the arrow of the list.
-  for (const viewport of [DESK, PHONE.viewport]) {
+  // A job of another year says which. The clock is set, or this would hold in the year of the record only.
+  for (const [now, year] of [['2026-12-31T12:00:00Z', {}], ['2027-01-02T12:00:00Z', { year: 'numeric' }]]) for (const viewport of [DESK, PHONE.viewport]) {
+    await page.clock.setSystemTime(now);
+    await r.go(server, `&view=compare&before=${before.view.id}`);
+    await choose('after', before);
     await page.setViewportSize(viewport);
     const list = await it('after').evaluate((el) => {
       const { paddingLeft, paddingRight, font } = getComputedStyle(el);
@@ -1041,7 +1045,7 @@ async function compares(r, l, { scan, server }) {
       const text = el.selectedOptions[0].textContent;
       return { text, arrow: parseFloat(paddingRight), room: el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), takes: pen.measureText(text.split(' · ').slice(0, 2).join(' · ')).width };
     });
-    const time = new Date(before.view.created).toLocaleString(l.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Prague' });
+    const time = new Date(before.view.created).toLocaleString(l.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Prague', ...year });
     assert.ok(list.text.startsWith(`${time} · ${w.states.succeeded} · 192.0.2.`) && list.text.endsWith(before.view.id), list.text);
     assert.ok(list.arrow >= 36 && list.takes <= list.room, `at ${viewport.width}: ${JSON.stringify(list)}`);
   }
