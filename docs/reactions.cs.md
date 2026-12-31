@@ -1,4 +1,4 @@
-<!-- of: b395cd8e -->
+<!-- of: 2c45ce75 -->
 # Připojené nástroje a reakce
 
 *[English](reactions.md)*
@@ -32,6 +32,11 @@ Každé spuštění obsluhy se vypíše jako řádek JSON a zapíše do auditní
 zavolá jen tehdy, když ho jeho server označuje za pouze čtecí a `effects` neříká, že dělá víc.
 Každé jiné volání se jen zaznamená, i když `effects` říká `read`. S `--live` se provede, pokud nástroj smí běžet.
 Nástroj, který může sáhnout na síť, se v obsluze odmítne v obou případech: sken začíná jedině přes `weapon scan`, uvnitř zakázky.
+
+HTTP, MCP, WebMCP a `operate` ve skriptu umějí jen zkoušku nanečisto: `POST /react` a `weapon_react`
+dostanou `remote`, `job` a text skriptu ve `script`, spustí obsluhy na tom, co úloha dosud ohlásila, a
+vrátí `firings`. Nic nesledují a `--live` nemají. Jeden požadavek po
+30 sekundách nepřijme další událost, vypíše nejvýš 500 spuštění a každému dá 10 sekund; `cut` říká, že skončil předčasně.
 
 | Funkce | Co dělá |
 |---|---|
