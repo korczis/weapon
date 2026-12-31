@@ -18,6 +18,9 @@ node docs/experiments/pipeline-drift/run.mjs target/debug/weapon
 | Unrelated script added | no | no | yes | yes | completed |
 | Noticed | 1 of 5 | 1 of 5 | 3 of 5 | 5 of 5 | 2 of 5 |
 
+The column of the log compares the lines that say what was asked, as the paper did. Since 30 December 2026 a second line
+says how each call ended. With those the log also notices the recipe that fails, so 2 of 5.
+
 The script takes a debug or release build (`cargo build -p weapon`) and needs Node 22, bash and
 [just](https://just.systems). It works in a temporary directory, deletes it at the end, and exits
 with 1 when a result differs from the paper. The recipes of the lab only print text.
