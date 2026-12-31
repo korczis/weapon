@@ -179,12 +179,11 @@ mod tests {
         let one = std::env::temp_dir().join(format!("weapon-twice-{}", std::process::id()));
         std::fs::create_dir_all(one.join("bin")).unwrap();
         let one = one.canonicalize().unwrap();
-        let all = match cfg!(target_os = "macos") {
-            true => "/System/Volumes/Data",
-            false => "/proc/self/root",
-        };
-        let two = Path::new(all).join(one.strip_prefix("/").unwrap());
-        assert!(!two.starts_with(&one) && two.is_dir());
+        let bare = one.strip_prefix("/").unwrap();
+        // The first is on macOS, the second on Linux.
+        let all = ["/System/Volumes/Data", "/proc/self/root"].map(|all| Path::new(all).join(bare));
+        let two = all.into_iter().find(|two| two.is_dir()).unwrap();
+        assert!(!two.starts_with(&one));
         assert!(lies_in(&two.join("bin"), std::slice::from_ref(&one)));
         assert!(lies_in(&one.join("bin/none"), std::slice::from_ref(&two)));
         assert!(!lies_in(one.parent().unwrap(), &[one.clone(), two]));
