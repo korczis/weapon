@@ -31,6 +31,10 @@ pub fn as_capabilities(remotes: &[RemoteMcp]) -> Vec<Capability> {
             module: None,
             tags: vec!["mcp".into(), "federation".into()],
             danger: Danger::Low,
+            why: vec![],
+            definition: None,
+            unread_code: vec![],
+            ruled: None,
             invocation: None,
         })
         .collect()
@@ -127,7 +131,6 @@ mod tests {
             ..crate::Config::default()
         };
         let found = crate::Registry::discover(&cfg);
-        std::fs::remove_dir_all(&root).unwrap();
         let of = |dir: &str| {
             let at = |c: &&Capability| c.source.parent().is_some_and(|p| p.ends_with(dir));
             found.all().iter().find(at).unwrap()
@@ -136,6 +139,7 @@ mod tests {
         let why = crate::registry::invoke(&found, &cfg.modes, &of("scanner").id).unwrap_err();
         assert!(why.contains("cannot be invoked"));
         assert!(of("scanner-notes").invocation.is_some());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// The script of a joined program could else be invoked with any words, past the checks of its
@@ -159,7 +163,13 @@ mod tests {
             ..crate::Config::default()
         };
         let found = crate::Registry::discover(&cfg);
-        let judged = |id: &str| found.judge(&cfg.modes, id, &[], None).map(drop);
+        let judged = |id: &str| {
+            let asked = crate::request::Invoke {
+                id: id.into(),
+                ..Default::default()
+            };
+            found.judge(&cfg.modes, &asked, None).map(drop)
+        };
         let why = judged("local-server-sh").unwrap_err();
         assert!(why.contains("is a file of a joined server"), "{why}");
         judged("local-other-sh").unwrap();
@@ -238,6 +248,10 @@ mod tests {
                 found.all().iter().find(named).unwrap().invocation.is_some()
             };
             assert!(!runs("go"), "{source}");
+            // The files are read again before a call, and the copy outside the source stays closed.
+            let go = found.all().iter().find(|c| c.id.contains("go")).unwrap();
+            let why = crate::registry::invoke(&found, &cfg.modes, &go.id).unwrap_err();
+            assert!(why.contains("cannot be invoked"), "{source}: {why}");
             assert_eq!(runs("out"), source == "a/tool");
             assert_eq!(runs("quick"), source == "a/tool");
         }

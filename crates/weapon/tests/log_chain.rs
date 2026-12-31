@@ -21,9 +21,12 @@ fn desk(name: &str) -> PathBuf {
     let long =
         "touch \"$1/on\"\nwhile [ ! -e \"$1/off\" ]; do sleep 0.05; done\ntouch \"$1/over\"\n";
     std::fs::write(dir.join("scripts/long.sh"), long).unwrap();
-    std::fs::write(dir.join("weapon.toml"), "audit_log = \"audit.jsonl\"\n").unwrap();
+    std::fs::write(dir.join("weapon.toml"), OPEN).unwrap();
     dir
 }
+
+/// `long.sh` writes where it is told to, which is a sign.
+const OPEN: &str = "audit_log = \"audit.jsonl\"\n[modes]\nelevated = true\n";
 
 fn weapon(dir: &Path, words: &[&str]) -> Command {
     let mut weapon = Command::new(env!("CARGO_BIN_EXE_weapon"));
@@ -211,8 +214,8 @@ fn gone(dir: &Path) {
 #[test]
 fn a_server_that_is_told_to_stop_leaves_no_beginning_open() {
     let dir = desk("term");
-    let token = "local_token = \"door\"\nbind = \"127.0.0.1:0\"\naudit_log = \"audit.jsonl\"\n";
-    std::fs::write(dir.join("weapon.toml"), token).unwrap();
+    let token = "local_token = \"door\"\nbind = \"127.0.0.1:0\"\n";
+    std::fs::write(dir.join("weapon.toml"), format!("{token}{OPEN}")).unwrap();
     // The child of the script holds its output open, so the script alone is not enough.
     let script = "echo $$ > \"$1/pid\"\nsleep 300 &\ntouch \"$1/on\"\nwait\n";
     std::fs::write(dir.join("scripts/long.sh"), script).unwrap();

@@ -72,16 +72,16 @@ title = { en = "Loading is running", cs = "Načíst znamená spustit" }
 en = '''
 When a library is opened, the system runs its initialisation code before the call returns [@dlopen]. The version check comes later. A hostile library has therefore done its work by the time it is refused.
 
-This happens during [discovery](topic:read-only-discovery), for every file ending in `.so`, `.dll` or `.dylib` in the plugin folder. weapon therefore [loads nothing unless `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in your configuration names that folder. The path must be absolute, and [a folder inside the workspace is refused](src:crates/weapon-core/src/plugin.rs), also when a link leads there. The links of the folder, of each library in it and of each module [are followed](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted), and one library that leads into the workspace stops the loading of all. A tree you examine therefore cannot bring its own plugins.
+[Discovery](topic:read-only-discovery) therefore opens no library. It reads the description beside it, a file named after the library with `.json` at the end (`libx.so.json`), which holds the same JSON that `weapon_plugin_manifest` returns. A library without that file is listed as one capability, whose call answers the text to save there. A library is opened only by a call in elevated mode, and nothing runs when it tells something else than the file. weapon [knows no library unless `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in your configuration names a folder. The path must be absolute, and [a folder inside the workspace is refused](src:crates/weapon-core/src/plugin.rs), also when a link leads there. The links of the folder, of each library in it and of each module [are followed](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted), and one library that leads into the workspace closes the whole folder. A tree you examine therefore cannot bring its own plugins.
 
-Until that change the default was `.weapon/plugins` under the root, which the paper calls finding F3. What remains is trust in your own folder: no signature is checked, and whoever can write into it can run code as you. Elevated mode does not change this: it guards the capabilities, and the library runs when it is loaded.
+Until December 2026 discovery opened the libraries itself, by default from `.weapon/plugins` under the root, which the paper calls finding F3. What remains is trust in your own folder: no signature is checked, and in elevated mode a call runs the code of the library as you.
 '''
 cs = '''
 Při otevření knihovny spustí systém její inicializační kód dřív, než se volání vrátí [@dlopen]. Kontrola verze přichází až potom. Nepřátelská knihovna má tedy v okamžiku odmítnutí hotovo.
 
-Děje se to při [zjišťování](topic:read-only-discovery), u každého souboru s příponou `.so`, `.dll` nebo `.dylib` ve složce pluginů. weapon proto [nenačte nic, dokud tuto složku neuvede `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) ve vaší konfiguraci. Cesta musí být absolutní a [složka uvnitř workspace se odmítne](src:crates/weapon-core/src/plugin.rs), i když do ní vede odkaz. [Sledují se odkazy](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted) složky, každé knihovny v ní i každého modulu, a jediná knihovna, která vede do workspace, zastaví načtení všech. Zkoumaný strom si proto vlastní pluginy přinést nemůže.
+[Zjišťování](topic:read-only-discovery) proto žádnou knihovnu neotevře. Čte popis vedle ní, soubor se jménem knihovny a příponou `.json` navíc (`libx.so.json`), v němž je stejný JSON, jaký vrací `weapon_plugin_manifest`. Knihovna bez tohoto souboru je v seznamu jako jediná schopnost, jejíž volání vrátí text, který se tam má uložit. Knihovnu otevře jen volání v režimu `elevated`, a když řekne něco jiného než soubor, nic se nespustí. weapon [nezná žádnou knihovnu, dokud složku neuvede `plugins_dir`](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) ve vaší konfiguraci. Cesta musí být absolutní a [složka uvnitř workspace se odmítne](src:crates/weapon-core/src/plugin.rs), i když do ní vede odkaz. [Sledují se odkazy](test:weapon-core/plugin::tests::only_a_folder_outside_the_examined_tree_is_trusted) složky, každé knihovny v ní i každého modulu, a jediná knihovna, která vede do workspace, zavře celou složku. Zkoumaný strom si proto vlastní pluginy přinést nemůže.
 
-Do této změny byla výchozí složka `.weapon/plugins` pod kořenem a článek to vede jako nález F3. Zbývá důvěra ve vlastní složku: podpis se neověřuje a kdo do ní může zapisovat, může spustit kód vaším jménem. Režim `elevated` na tom nic nemění: hlídá schopnosti, kdežto knihovna se spustí už při načtení.
+Do prosince 2026 otevíralo knihovny samo zjišťování, ve výchozím stavu ze složky `.weapon/plugins` pod kořenem, a článek to vede jako nález F3. Zbývá důvěra ve vlastní složku: podpis se neověřuje a volání v režimu `elevated` spustí kód knihovny vaším jménem.
 '''
 [[sections]]
 id = "alternatives"
@@ -92,12 +92,12 @@ en = '''
 - To add one program, put a script into `scripts/`. Discovery will find it.
 - To add a tool with its own state or language, run it as a server and [federate it](topic:mcp-federation). It then stays in its own process.
 
-A plugin is right when the list of capabilities has to be calculated and the calculation is native code you trust.
+A plugin is right when a native library you trust brings its own list of capabilities, and that list is fixed: when it changes, the file beside the library has to be saved again.
 '''
 cs = '''
 - Chcete-li spojit schopnosti, které už existují, napište [pipeline v Rhai](topic:rhai-pipelines).
 - Chcete-li přidat jeden program, dejte skript do `scripts/`. Zjišťování ho najde.
 - Chcete-li přidat nástroj s vlastním stavem nebo jazykem, spusťte ho jako server a [připojte ho do federace](topic:mcp-federation). Zůstane pak ve vlastním procesu.
 
-Plugin je na místě, když se seznam schopností musí vypočítat a ten výpočet je nativní kód, kterému věříte.
+Plugin je na místě, když nativní knihovna, které věříte, přináší vlastní seznam schopností a ten je stálý: když se změní, musí se soubor vedle knihovny uložit znovu.
 '''

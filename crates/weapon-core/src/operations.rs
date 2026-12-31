@@ -23,6 +23,7 @@ use crate::findings;
 use crate::jobs;
 use crate::library::{hash, Library};
 use crate::lookup::{Lookup, Question};
+use crate::manifest::{drift, Manifest};
 use crate::observation::{Observation, Provenance, TimeSpan};
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
@@ -81,7 +82,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 25] = [
+pub const OPERATIONS: [Operation; 27] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -364,6 +365,36 @@ pub const OPERATIONS: [Operation; 25] = [
         run: |desk, own, input| desk.open(own, input, Desk::audit),
     },
     Operation {
+        name: "manifest",
+        about: "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || object(&[], json!({}), json!({})),
+        run: |desk, own, input| {
+            desk.open(own, input, |desk, Nothing {}| {
+                Manifest::of(desk.cfg).map(|made| json!(made))
+            })
+        },
+    },
+    Operation {
+        name: "drift",
+        about: "What was added, removed, changed or not read whole since a manifest, against the tree as it is now or a second manifest",
+        effect: Effect::Read,
+        needs: Needs::Introspect,
+        input: || {
+            object(
+                &["before"],
+                json!({
+                    "before": { "type": "object", "description": "The answer of manifest, kept from before" },
+                    "after": { "type": "object", "description":
+                        "A later answer of manifest. Without it the tree is read now" },
+                }),
+                json!({ "before": Manifest::empty() }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::drift),
+    },
+    Operation {
         name: "cases",
         about: "The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits",
         effect: Effect::Read,
@@ -538,6 +569,25 @@ struct Ask {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+struct Drift {
+    before: Given,
+    #[serde(default)]
+    after: Option<Given>,
+}
+
+/// A manifest that a caller hands over. The log keeps its hash alone.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Given(Manifest);
+
+impl Serialize for Given {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        self.0.sha256.serialize(to)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Rehearsal {
     remote: String,
     job: String,
@@ -662,6 +712,12 @@ impl Desk<'_> {
     fn hub(&self) -> Hub {
         let hub = Hub::new(self.cfg, self.audit.clone(), self.caller);
         hub.awaited(self.gone.clone())
+    }
+
+    fn drift(&self, asked: Drift) -> Result<Value, String> {
+        let now = || Manifest::of(self.cfg);
+        let after = asked.after.map_or_else(now, |Given(after)| Ok(after))?;
+        drift(&asked.before.0, &after)
     }
 
     fn tools(&self, asked: Tools) -> Result<Value, String> {
@@ -1662,8 +1718,11 @@ mod tests {
 
     #[test]
     fn every_operation_describes_an_input_it_takes() {
+        // An empty folder, or the operations that read a tree would read that of whoever tests.
         let dir = dir("examples");
+        std::fs::create_dir_all(dir.join("root")).unwrap();
         let cfg = Config {
+            root: dir.join("root"),
             audit_log: dir.join("audit.jsonl"),
             ..Config::default()
         };

@@ -56,12 +56,15 @@ fn schema(required: &str, properties: Value) -> Value {
 }
 
 /// Which capability to run, and its arguments. Written to the audit log as it was read.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Invoke {
     pub id: String,
     #[serde(default)]
     pub args: Vec<String>,
+    /// The hash that `manifest` told of it. Another definition is not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expect: Option<String>,
 }
 
 impl Request for Invoke {
@@ -71,6 +74,8 @@ impl Request for Invoke {
             json!({
                 "id": { "type": "string" },
                 "args": { "type": "array", "items": { "type": "string" } },
+                "expect": { "type": "string", "description":
+                    "The sha256 that manifest told of it; another definition is not run" },
             }),
         )
     }

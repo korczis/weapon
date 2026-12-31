@@ -1,4 +1,4 @@
-<!-- of: 1def9c19 -->
+<!-- of: 273c1a32 -->
 # Tiché čtení: stopa zjišťování a podstrčená knihovna
 
 *[English](README.md)*
@@ -21,11 +21,12 @@ Potřebuje Node 22, `lsof` a **překladač C** dostupný jako `cc`, který sesta
 chvíli naslouchá na adrese loopback. Všechno je v dočasné složce, která se na konci smaže.
 
 **Zveřejněný výsledek.** `discover` a `serve` nezmění žádný obsah, velikost, čas úpravy ani čas
-změny a změní 7 časů přístupu u 38 položek. `serve` otevře jeden socket a `exec` odmítne. Skript
+změny a změní 12 časů přístupu u 38 položek. `serve` otevře jeden socket a `exec` odmítne. Skript
 předá serveru jeho lokální token; bez něj `serve` zapíše vedle auditního logu soubor `local-token`.
 Podstrčená
 knihovna se nespustí a konfigurace, která uvádí její složku, se odmítne. Zkopírovaná do složky
-mimo strom, kterou konfigurace uvádí, se spustí, přestože její verze je špatná. V revizi
+mimo strom, kterou konfigurace uvádí, se vypíše jako knihovna bez popisu a také se
+nespustí: knihovnu otevře jen volání v režimu elevated. V revizi
 a7d9c1f se podstrčená knihovna spouštěla ve výchozím nastavení.
 `discover` funguje v sandboxu bez sítě, zápisu do souborů a nových procesů; `serve` se bez sítě
 nespustí. Skript skončí s kódem 0, jen když vyjdou tato čísla.

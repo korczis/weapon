@@ -29,9 +29,10 @@ audit_log = ".weapon/audit.jsonl"
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
 rhai_dir = ".weapon/scripts"
 
-# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is loaded unless this names
-# a folder, because loading a plugin runs its code. The path is absolute (`~` is expanded) and
-# lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
+# Native plugins (.so/.dll/.dylib) exporting the weapon C ABI. None is known unless this names
+# a folder. A list reads the description beside a library (`libx.so.json`), and only a call in
+# elevated mode opens the library, because that runs its code. The path is absolute (`~` is expanded)
+# and lies outside `root` and `modules_dir`: a library of the tree that is read is never opened.
 # Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
@@ -66,7 +67,27 @@ introspect = true    # list, describe and discover again
 # no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
 orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
 exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
-elevated = false     # start what is marked high danger: native plugins and nmap; WEAPON_ELEVATED=1 turns it on
+elevated = false     # start what is marked high danger: native plugins, nmap, all with a sign; WEAPON_ELEVATED=1 turns it on
+
+# The danger of one capability by its identifier, where you know better than the signs weapon finds in
+# its text (`git push`, `sudo`, …). `level` is low, medium or high; only high waits for elevated mode.
+# `why` may not be empty; callers see it and the log keeps it with each call, so write no secret there.
+# A lower level needs `sha256`, as `weapon manifest` tells it, and ends when the definition changes. What
+# was not read whole and a native plugin cannot be lowered. Default: none.
+#
+# The danger is read from the text and helps you to choose. It is no boundary, and weapon can miss a sign.
+#
+# What starts code that weapon does not read (a program that it does not know, a `.mjs`, a Cargo binary,
+# `cargo test`, `make`) is medium and names that code. Whoever can write a program into the workspace is not stopped by
+# that. With "high" all of it waits for elevated mode, but for one that has its own rule below.
+# Default: "medium".
+# [danger]
+# unread_code = "high"
+#
+# [danger."local-root-just-deploy"]
+# level = "medium"
+# why = "our own staging, I start it myself every day"
+# sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 # When a script ends that does not end by itself, and how large a value of it may grow, over every
 # surface. These are the defaults. Reading the script counts as well. A program or a call that the

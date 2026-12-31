@@ -205,17 +205,35 @@ cs = [
 ]
 
 [[claim]]
+file = "docs/experiments/quiet-reading/README.md"
+says = ["{quiet-reading/discover/atime} access times of {quiet-reading/discover/entries} entries"]
+
+[[claim]]
+file = "docs/experiments/reproduce-finding/README.md"
+says = ["{reproduce-finding/lines_differ} of {reproduce-finding/lines} lines differ"]
+
+[[claim]]
 file = "site/i18n/use-cases/quiet-preassessment.toml"
 en = [
   "each of the {quiet-reading/discover/entries} entries",
   "`discover` printed {quiet-reading/discover/records} records",
-  "| Changed access times | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "| Changed access times | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} | 8, the library included | {quiet-reading/planted library/atime} |",
+  "It did update {quiet-reading/discover/atime:w} access times",
+  "{quiet-reading/discover/atime:w} access times moved",
+  "with the same {quiet-reading/serve/atime:w} access times",
+  "**{quiet-reading/discover/atime:w} access times.**",
+  "it consisted of {quiet-reading/discover/atime:w} access times",
   "Footprint of weapon on a tree of {quiet-reading/discover/entries} entries, {quiet-reading/planted library/entries} with the library",
 ]
 cs = [
   "u každé z {quiet-reading/discover/entries} položek",
   "`discover` vypsal {quiet-reading/discover/records} záznamů",
-  "| Změněné časy přístupu | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} |",
+  "| Změněné časy přístupu | {quiet-reading/discover/atime} | {quiet-reading/serve/atime} | 8 včetně knihovny | {quiet-reading/planted library/atime} |",
+  "Aktualizoval však {quiet-reading/discover/atime:w} časů přístupu",
+  "Posunulo se {quiet-reading/discover/atime:w} časů přístupu",
+  "posune týchž {quiet-reading/serve/atime:w} časů přístupu",
+  "**{quiet-reading/discover/atime:w} časů přístupu.**",
+  "ji tvořilo {quiet-reading/discover/atime:w} časů přístupu",
   "Stopa weaponu na stromu o {quiet-reading/discover/entries} položkách, s knihovnou a její složkou {quiet-reading/planted library/entries}",
 ]
 
@@ -320,6 +338,7 @@ Flow = { en = "hosts a flow hands on", cs = "předává flow" }
 Follow = { en = "following a scan", cs = "sledování skenu" }
 Guard = { en = "guard of reactions", cs = "pojistce reakcí" }
 Live = { en = "which web page may ask", cs = "která webová stránka se smí ptát" }
+Danger = { en = "is settled once its signs are given", cs = "určí [nebezpečnost schopnosti" }
 Log = { en = "the chain of the log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 
@@ -338,6 +357,7 @@ Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
 Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
 Guard = { en = "limits of reactions", cs = "limitů reakcí" }
 Live = { en = "origin of web pages", cs = "původ webových stránek" }
+Danger = { en = "how the danger of a capability is settled", cs = "určení nebezpečnosti schopnosti" }
 Log = { en = "chain of the audit log", cs = "řetěz auditního logu" }
 Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
 

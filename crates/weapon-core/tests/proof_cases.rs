@@ -2,12 +2,14 @@
 //! a scan, the scanner's plan, the difference of two scans and what it does not know, the reading of their records and the
 //! follow of a job. The unit tests of correlation.rs, guard.rs and door.rs hold the others.
 
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use weapon_core::capability::Danger;
-use weapon_core::config::ScanTools;
+use weapon_core::capability::{Capability, CapabilityKind, Danger};
+use weapon_core::config::{Modes, ScanTools};
+use weapon_core::definition::{hash, Definition};
 use weapon_core::egress::{authorize, Ipv4Range, Request, ScopeToken};
 use weapon_core::engagement::{Action, Engagement, Planned};
 use weapon_core::findings::{changes, read, unanswered, Port, Seen, MOST_TIME};
@@ -15,6 +17,7 @@ use weapon_core::jobs::{follow_from, Heard, Page};
 use weapon_core::operations::Needs;
 use weapon_core::reactor::Event;
 use weapon_core::remote::{effect_of, runs, Caller, Effect};
+use weapon_core::risk::{settle, Dangers, Rule};
 use weapon_core::Config;
 
 /// Put every case of one question to `answer`.
@@ -56,6 +59,70 @@ fn the_exec_gate_answers_as_its_model() {
         cfg.modes.exec = case["on"].as_bool().unwrap();
         cfg.exec_token = case["token"].as_str().unwrap().into();
         cfg.exec_allowed().into()
+    });
+}
+
+#[test]
+fn the_danger_of_a_capability_is_settled_as_its_model_says() {
+    asked("danger", |case| {
+        let is = |name: &str| case[name] == true;
+        let cap = |name: &str, signs: bool| Capability {
+            id: name.into(),
+            kind: match is("plugin") {
+                true => CapabilityKind::Plugin,
+                false => CapabilityKind::JustRecipe,
+            },
+            name: name.into(),
+            description: String::new(),
+            source: "justfile".into(),
+            module: None,
+            tags: vec![],
+            danger: if signs { Danger::High } else { Danger::Medium },
+            why: vec![],
+            definition: Some(Definition {
+                leads: vec!["other".into()],
+                unread: if is("read") {
+                    vec![]
+                } else {
+                    vec!["a part".into()]
+                },
+                ..Definition::file(b"1")
+            }),
+            unread_code: vec![],
+            ruled: None,
+            invocation: None,
+        };
+        let mut rules = BTreeMap::new();
+        let rule = |level, sha256| Rule {
+            level,
+            why: "why".into(),
+            sha256,
+        };
+        if is("raised") {
+            rules.insert("other".to_string(), rule(Danger::High, None));
+        }
+        if let Ok(level) = serde_json::from_value(case["rule"].clone()) {
+            let bound = case["bound"].as_u64().filter(|n| *n > 0);
+            rules.insert(
+                "own".into(),
+                rule(level, bound.map(|n| hash(n.to_string()))),
+            );
+        }
+        let mut caps = [cap("own", is("signs")), cap("other", false)];
+        if is("code") {
+            caps[0].unread_code = vec!["cargo test".into()];
+        }
+        let unread_code = is("strict").then_some(Danger::High);
+        settle(&mut caps, &Dangers { unread_code, rules });
+        let level = caps[0].danger;
+        let permits = |elevated| {
+            let modes = Modes {
+                elevated,
+                ..Modes::default()
+            };
+            modes.permit("own", level).is_ok()
+        };
+        json!({ "level": level, "closed": !permits(false), "elevated": permits(true) })
     });
 }
 

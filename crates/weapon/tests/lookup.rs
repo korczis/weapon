@@ -2,6 +2,7 @@
 //! is sent anywhere.
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -34,7 +35,7 @@ impl Desk {
             std::fs::write(&file, format!("#!/bin/sh\nD='{at}'\n{script}\n")).unwrap();
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let text = format!("audit_log = '{at}/audit.jsonl'\n{more}\n");
+        let text = format!("root = '{at}'\naudit_log = '{at}/audit.jsonl'\n{more}\n");
         std::fs::write(dir.join("weapon.toml"), text).unwrap();
         Self(dir)
     }
@@ -253,6 +254,12 @@ fn a_run_that_is_stopped_from_outside_says_why() {
 #[test]
 fn a_run_with_another_configuration_is_refused_and_says_so() {
     let desk = Desk::new("other", "touch \"$D/started\"", "");
+    // A root in the home of the caller, which is another one for the run.
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let own = format!("root = '{}'", desk.0.display());
+    assert!(text.contains(&own));
+    std::fs::write(&file, text.replace(&own, "root = '~/dev'")).unwrap();
     let other = desk.0.join("home").into_os_string();
     let why = desk.ask_at(other, "whois", LONGEST, false).unwrap_err();
     assert!(why.contains("its error output says why"), "{why}");
@@ -320,14 +327,18 @@ fn a_program_that_was_killed_has_told_all_it_said() {
 fn a_caller_who_leaves_ends_the_program() {
     let desk = Desk::new("leaves", "echo $$ > \"$D/pid\"\nexec sleep 600", "");
     let server = desk.serve();
-    let ask = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(3))
-        .build();
-    let ask = ask
-        .post(&format!("{}/lookup", server.url))
-        .set("authorization", "Bearer local");
-    let asked = json!({ "tool": "whois", "target": "example.com" });
-    assert!(ask.send_json(asked).is_err());
+    let at = server.url.trim_start_matches("http://");
+    let asked = json!({ "tool": "whois", "target": "example.com" }).to_string();
+    let mut caller = std::net::TcpStream::connect(at).unwrap();
+    let head = format!("POST /lookup HTTP/1.1\r\nhost: {at}\r\nauthorization: Bearer local");
+    let kind = format!(
+        "content-type: application/json\r\ncontent-length: {}",
+        asked.len()
+    );
+    write!(caller, "{head}\r\n{kind}\r\n\r\n{asked}").unwrap();
+    // It leaves when the program runs, however long the start took.
+    desk.program_runs();
+    drop(caller);
     desk.program_is_gone();
     let log = json!(desk.log()).to_string();
     assert!(log.contains("nobody waits for the answer"), "{log}");
