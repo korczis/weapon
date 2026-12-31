@@ -202,8 +202,7 @@ pub(crate) fn watch(
     let status = child.wait().map_err(failed)?;
     if end.is_none() && (group.is_some() || status.code().is_none()) {
         // The guard is gone, so this process does the last of its work, before anything waits.
-        let why = finish(group.filter(|_| !killed));
-        let told = json!({ "event": "failed", "why": why });
+        let told = finish(group.filter(|_| !killed));
         let how = Ending::failed("the guard of the program was killed");
         audit.ended(After::Arsenal, caller, &begun, how);
         end = Some(told);
@@ -233,11 +232,17 @@ pub(crate) fn watch(
 }
 
 /// Kill the program of a guard that did not, and say how that went. A program whose group was
-/// not told was not allowed to start.
-fn finish(program: Option<(Pid, String)>) -> String {
-    let left = program.and_then(|(group, born)| end(group, &born, patiently(|| started(group))));
+/// not told was not allowed to start. `left` is 1 when it may still run: its number may be told nowhere
+/// else.
+fn finish(program: Option<(Pid, String)>) -> Value {
+    ended(program.and_then(|(group, born)| end(group, &born, patiently(|| started(group)))))
+}
+
+fn ended(left: Option<String>) -> Value {
+    let some = u32::from(left.is_some());
     let program = left.unwrap_or("no program is left".into());
-    format!("the guard of the program was killed; {program}")
+    let why = format!("the guard of the program was killed; {program}");
+    json!({ "event": "failed", "why": why, "left": some })
 }
 
 /// Ask again for about a second: a busy system may have no room for a moment.
@@ -380,9 +385,14 @@ mod tests {
         assert!(told.unwrap_err().starts_with("the guard: "));
     }
 
+    fn none_is_left(end: Value) {
+        assert_eq!(end["left"], 0);
+        assert!(end["why"].as_str().unwrap().ends_with("no program is left"));
+    }
+
     #[test]
     fn a_program_that_was_not_allowed_to_start_is_not_left() {
-        assert!(finish(None).ends_with("no program is left"));
+        none_is_left(finish(None));
     }
 
     #[test]
@@ -391,10 +401,12 @@ mod tests {
         let mut other = other.arg("60").process_group(0).spawn().unwrap();
         let group = Pid::from_child(&other);
         let born = started(group).unwrap().unwrap();
-        assert!(finish(Some((group, "earlier".into()))).ends_with("no program is left"));
+        none_is_left(finish(Some((group, "earlier".into()))));
         // Nor is one killed whose start cannot be read, and that is told.
         let told = end(group, &born, Err(io::ErrorKind::NotFound.into())).unwrap();
         assert!(told.contains("was left alone"), "{told}");
+        let told = ended(Some(told));
+        assert!(told["left"] == 1 && told["why"].as_str().unwrap().contains("left alone"));
         assert!(other.try_wait().unwrap().is_none());
         finish(Some((group, born)));
         assert!(!other.wait().unwrap().success());

@@ -157,11 +157,20 @@ fn failed(why: &str) -> Value {
 }
 
 /// The end of a job. One whose events are not all there has failed, whatever the program said:
-/// for a scan, what is missing would read as nothing found.
+/// for a scan, what is missing would read as nothing found. The number of its program can be among
+/// them, so `left` is null when nobody told whether that one may still run.
 fn end(went: Result<Went, String>) -> Value {
     match went {
         Err(why) => failed(&why),
-        Ok(Went { cut: Some(why), .. }) => failed(&format!("events are missing: {why}")),
+        Ok(Went {
+            cut: Some(why),
+            end,
+            ..
+        }) => {
+            let mut told = failed(&format!("events are missing: {why}"));
+            told["left"] = end.map_or(Value::Null, |end| end["left"].clone());
+            told
+        }
         Ok(Went { end: Some(end), .. }) => end,
         Ok(Went { said, .. }) => failed(String::from_utf8_lossy(&said).trim()),
     }
@@ -344,8 +353,12 @@ mod tests {
             })
         };
         assert_eq!(end(went(Some(&good), None)), good);
-        let cut = end(went(Some(&good), Some("full")));
-        assert_eq!(cut, failed("events are missing: full"));
+        let mut cut = failed("events are missing: full");
+        cut["left"] = Value::Null;
+        assert_eq!(end(went(Some(&good), Some("full"))), cut);
+        cut["left"] = 1.into();
+        let left = json!({ "event": "failed", "why": "x", "left": 1 });
+        assert_eq!(end(went(Some(&left), Some("full"))), cut);
         assert_eq!(end(went(None, None)), failed("Error: no"));
         assert_eq!(end(Err("x".into())), failed("x"));
     }

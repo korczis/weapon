@@ -12,7 +12,8 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use chrono::{TimeDelta, Utc};
+use rustix::io::Errno;
 use rustix::process::{test_kill_process_group, Pid};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -425,8 +426,9 @@ impl Server {
     fn start(&self, scan: &Scan) -> Result<Value, String> {
         let plan = self.plan(scan)?;
         if let Some(key) = &scan.idempotency_key {
-            for job in self.jobs()? {
-                let request = job.request()?;
+            // One that is deleted meanwhile is left out as well.
+            let asked = |job: Job| job.request().ok().map(|request| (job, request));
+            for (job, request) in self.jobs()?.into_iter().filter_map(asked) {
                 if request.label.as_ref() == Some(key) {
                     return match request.plan == plan {
                         true => self.told(&job),
@@ -435,6 +437,7 @@ impl Server {
                 }
             }
         }
+        self.forget();
         let keeping = Keeping {
             caller: self.caller.clone(),
             label: scan.idempotency_key.clone(),
@@ -446,6 +449,32 @@ impl Server {
         keeper.args(["--kept", &json!(keeping).to_string()]);
         keeper.args(self.again(scan));
         self.told(&self.job(&ask(keeper, &self.audit)?)?)
+    }
+
+    /// Delete the jobs that are older than the setting allows, each after a line in the log. A scan is not
+    /// held up by one that cannot be deleted.
+    fn forget(&self) {
+        let Some(days) = self.cfg.keep_jobs_days else {
+            return;
+        };
+        let audit = &self.audit;
+        let before = Utc::now() - TimeDelta::days(days.get().into());
+        let forget = |job: &Job| {
+            let detail = json!({ "job": job.id, "days": days });
+            let logged = audit.write("jobs.forget", &self.caller, detail);
+            logged.map_err(|e| format!("the audit log: {e}"))?;
+            job.forget()
+        };
+        // Another start may be deleting them too.
+        let there = |job: &&Job| job.is_there();
+        let old = jobs(&self.cfg).old(before, settled);
+        let told = old.map_or_else(
+            |e| vec![Err(e)],
+            |old| old.iter().filter(there).map(forget).collect(),
+        );
+        for why in told.into_iter().filter_map(Result::err) {
+            audit.record("jobs.forget", &self.caller, json!({ "why": why }));
+        }
     }
 
     /// The jobs of this program, the newest first. One that cannot be read is left out here, and
@@ -667,6 +696,23 @@ fn first(job: &Job) -> Value {
         .unwrap_or_default()
 }
 
+/// Whether nothing that a job started can run any more. The next flow is refused by the folder of one
+/// that left something, and a stop finds by it what to end. What cannot be told counts as running.
+fn settled(job: &Job) -> bool {
+    let (Ok(request), Ok(end), Ok(began)) = (job.request(), job.end(), job.page(0, 1)) else {
+        return false;
+    };
+    if !request.asked["flow"].is_null() {
+        return job.is_settled() || end.is_some_and(|end| end["left"] == 0);
+    }
+    let group = began.events.first().and_then(|e| e["pid"].as_i64());
+    end.is_some_and(|end| match group {
+        Some(group) => pid(group).is_some_and(|g| test_kill_process_group(g) == Err(Errno::SRCH)),
+        // It was refused before it started, or its guard was killed before it told the number.
+        None => end.get("left").is_none_or(|left| left == 0),
+    })
+}
+
 /// The process group of the program of a job, as the job told it.
 fn group(job: &Job) -> Option<i64> {
     first(job)["pid"].as_i64()
@@ -684,8 +730,11 @@ fn began(job: &Job) -> Value {
 
 /// Whether a process group of this user is there.
 fn lives(group: i64) -> bool {
-    let group = i32::try_from(group).ok().and_then(Pid::from_raw);
-    group.is_some_and(|group| test_kill_process_group(group).is_ok())
+    pid(group).is_some_and(|group| test_kill_process_group(group).is_ok())
+}
+
+fn pid(group: i64) -> Option<Pid> {
+    i32::try_from(group).ok().and_then(Pid::from_raw)
 }
 
 impl Transport for Server {

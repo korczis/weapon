@@ -21,6 +21,11 @@ max_depth = 4
 # the hash of the one before it, and `weapon audit` checks them.
 audit_log = ".weapon/audit.jsonl"
 
+# After how many days a job of nmap or of a flow is deleted: its folder beside the log tells of
+# somebody's network. It happens when the next scan of nmap or the next flow starts, and never to a
+# job of which something may still run. Without this line every job is kept. Default: none.
+# keep_jobs_days = 30
+
 # Rhai pipeline scripts: any `.rhai` file here becomes a capability.
 rhai_dir = ".weapon/scripts"
 

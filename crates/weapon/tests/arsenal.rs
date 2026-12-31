@@ -920,6 +920,136 @@ fn a_group_whose_record_is_gone_is_named_and_not_killed() {
 }
 
 #[test]
+fn old_jobs_are_deleted_only_with_the_setting_and_only_when_nothing_of_them_runs() {
+    let desk = Desk::new("forget", FOUND);
+    desk.federate();
+    let request = {
+        let first = desk.job(30).unwrap();
+        over(&first);
+        first.request().unwrap()
+    };
+    let store = desk.store();
+    let jobs = desk.0.join("audit.jsonl.jobs");
+    // Jobs of two days ago, each with a number of its own: a flow or not, its program and its end.
+    let mut hours = 48;
+    let mut old = |flow: bool, pid: Option<u32>, end: Option<Value>| {
+        hours += 1;
+        let mut asked = request.asked.clone();
+        if flow {
+            asked = json!({ "flow": "recon" });
+        }
+        let created = chrono::Utc::now() - chrono::TimeDelta::hours(hours);
+        let request = Request {
+            created,
+            asked,
+            ..request.clone()
+        };
+        let mut kept = store.create(&request).unwrap();
+        writeln!(kept.events, "{}", json!({ "event": "started", "pid": pid })).unwrap();
+        if let Some(end) = end {
+            kept.job.finish(&end).unwrap();
+        }
+        let folder = std::fs::File::open(jobs.join(&kept.job.id)).unwrap();
+        folder.set_modified(created.into()).unwrap();
+        kept.job.clone()
+    };
+    let mut sleep = Command::new("/bin/sleep");
+    let mut other = sleep.arg("60").process_group(0).spawn().unwrap();
+    let failed = json!({ "event": "failed", "why": "x" });
+    let left = |n: u32| json!({ "event": "failed", "why": "x", "left": n });
+    let gone = [
+        old(false, Some(999_999), Some(failed.clone())),
+        old(true, Some(999_999), Some(left(0))),
+        old(false, None, Some(failed.clone())),
+    ];
+    let stay = [
+        // Its program lives, it left no end, a job of the flow may still run, and so may a program whose
+        // number nobody was told.
+        old(false, Some(other.id()), Some(failed.clone())),
+        old(false, Some(999_999), None),
+        old(true, Some(999_999), Some(left(1))),
+        old(false, None, Some(left(1))),
+        old(
+            false,
+            None,
+            Some(json!({ "event": "failed", "why": "x", "left": null })),
+        ),
+        // A number that cannot be asked for is no proof that nothing runs.
+        old(false, Some(u32::MAX), Some(failed.clone())),
+        // What was asked for cannot be read.
+        old(false, Some(999_999), Some(failed.clone())),
+    ];
+    std::fs::write(jobs.join(&stay[6].id).join("asked.json"), "{").unwrap();
+    let there = |job: &Job| store.job(&job.id).is_ok();
+    until("the loss", || stay[1].state() == Ok(State::Lost));
+    let scan = || {
+        let id = desk.scan(30).unwrap()["id"].as_str().unwrap().to_string();
+        over(&store.job(&id).unwrap());
+    };
+    scan();
+    assert!(gone.iter().chain(&stay).all(there), "without the setting");
+
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("keep_jobs_days = 1\n{text}")).unwrap();
+    // One that cannot be deleted is told, and the scan runs all the same.
+    let mode = |name: &str, mode| {
+        std::fs::set_permissions(jobs.join(name), PermissionsExt::from_mode(mode)).unwrap();
+    };
+    // Nor does anything go that the log does not tell of.
+    let log = |mode| {
+        let log = desk.0.join("audit.jsonl");
+        std::fs::set_permissions(log, PermissionsExt::from_mode(mode)).unwrap();
+    };
+    let action =
+        json!({ "range": ["192.0.2.0/28"], "ports": "80", "rate": 10, "deadline-seconds": 30 });
+    log(0o400);
+    let refused = call(&mut desk.server(), "scan_start", action.clone());
+    let refused = store.job(refused.unwrap()["id"].as_str().unwrap()).unwrap();
+    assert_eq!(over(&refused), State::Failed);
+    log(0o600);
+    let why = refused.end().unwrap().unwrap().to_string();
+    assert!(why.contains("the audit log cannot be written"), "{why}");
+    assert!(
+        gone.iter().chain(&stay).all(there),
+        "the log has no word of it"
+    );
+    // With a key it would look for the job of that key first, and be refused.
+    mode("", 0o300);
+    let begun = call(&mut desk.server(), "scan_start", action);
+    mode("", 0o700);
+    over(&store.job(begun.unwrap()["id"].as_str().unwrap()).unwrap());
+    assert!(
+        desk.log().contains(r#""why":"the jobs in "#),
+        "{}",
+        desk.log()
+    );
+    assert!(gone.iter().chain(&stay).all(there), "they cannot be listed");
+    mode(&gone[1].id, 0o500);
+    scan();
+    // What is left of it has no name of a job any more, and goes the next time.
+    let rest = format!(".{}", gone[1].id);
+    assert!(!there(&gone[1]) && jobs.join(&rest).exists());
+    mode(&rest, 0o700);
+    assert!(
+        desk.log().contains(r#""why":"the job n-"#),
+        "{}",
+        desk.log()
+    );
+    let before = store.jobs().unwrap().len();
+    scan();
+    // The others went with the scan before, and this one is new.
+    assert_eq!(store.jobs().unwrap().len(), before + 1);
+    assert!(!gone.iter().any(there) && stay.iter().all(there) && !jobs.join(rest).exists());
+    for job in &gone {
+        let line = json!({ "days": 1, "job": job.id }).to_string();
+        assert!(desk.log().contains(&line), "{}", desk.log());
+    }
+    other.kill().unwrap();
+    other.wait().unwrap();
+}
+
+#[test]
 fn a_stop_waits_for_no_log() {
     let desk = Desk::new("nolog", LONG);
     desk.federate();

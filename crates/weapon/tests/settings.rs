@@ -96,6 +96,7 @@ impl<'de> Deserializer<'de> for Asked<'_> {
     leaves! {
         deserialize_bool visit_bool false;
         deserialize_i64 visit_i64 1;
+        deserialize_u16 visit_u16 1;
         deserialize_u32 visit_u32 1;
         deserialize_u64 visit_u64 1;
         deserialize_f64 visit_f64 1.0;
@@ -149,7 +150,7 @@ impl<'de> Deserializer<'de> for Asked<'_> {
     }
 
     serde::forward_to_deserialize_any! {
-        i8 i16 i32 i128 u8 u16 u128 f32 char bytes byte_buf unit unit_struct tuple
+        i8 i16 i32 i128 u8 u128 f32 char bytes byte_buf unit unit_struct tuple
         tuple_struct enum identifier ignored_any
     }
 }
