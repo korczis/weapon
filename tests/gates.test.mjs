@@ -346,7 +346,7 @@ test('production: the suite and the audit run on the tree that is served', async
   const { code, did } = await verified([HEAD]);
   assert.equal(code, 0);
   assert.deepEqual(did, [`git checkout -q --detach ${HEAD}`, 'bash scripts/site-deps.sh --browser', 'node scripts/verify-production.mjs',
-    'node scripts/gates/site-audit.mjs https://korczis.github.io/weapon/']);
+    'node scripts/gates/site-audit.mjs https://weaponized.dev/']);
   const broken = await verified([HEAD], [HEAD]);
   assert.equal(broken.code, 1);
   assert.match(broken.said, /refused, a{40} is served and did not pass/);
@@ -394,10 +394,10 @@ test('site audit: the build is served as Pages serves it', async () => {
     return [answer.status, answer.headers.get('location') ?? answer.headers.get('content-type'), await answer.text()];
   };
   const html = 'text/html; charset=utf-8';
-  assert.deepEqual(await get('/weapon/'), [200, html, 'home']);
-  assert.deepEqual(await get('/weapon/a?q=1'), [301, '/weapon/a/?q=1', '']);
-  assert.deepEqual(await get('/weapon/x.bin'), [200, 'application/octet-stream', 'x']);
-  assert.deepEqual(await get('/weapon/none'), [404, html, 'none']);
+  assert.deepEqual(await get('/'), [200, html, 'home']);
+  assert.deepEqual(await get('/a?q=1'), [301, '/a/?q=1', '']);
+  assert.deepEqual(await get('/x.bin'), [200, 'application/octet-stream', 'x']);
+  assert.deepEqual(await get('/none'), [404, html, 'none']);
   assert.deepEqual(await get('/elsewhere/'), [404, html, 'none']);
   server.close();
 });
@@ -434,8 +434,8 @@ rules: [project.scoped]
 - Topic: scan
 `;
 const page = '<section data-lab="x"><code>scan</code>';
-const SITE = { 'index.html': 'href="/weapon/topics/scan/"', 'cs/index.html': 'href="/weapon/cs/topics/scan/"', 'topics/scan/index.html': page,
-  'cs/topics/scan/index.html': page, 'sitemap.xml': '/weapon/topics/scan/< /weapon/cs/topics/scan/<' };
+const SITE = { 'index.html': 'href="/topics/scan/"', 'cs/index.html': 'href="/cs/topics/scan/"', 'topics/scan/index.html': page,
+  'cs/topics/scan/index.html': page, 'sitemap.xml': '/topics/scan/< /cs/topics/scan/<' };
 const BINDS = '---\nid: project.scoped\nclass: blocking\nstatus: active\n[Scan](../../features/scan.md)';
 const FILES = { 'README.md': 'Run `weapon scan`.', '.ai/repo/rules/project/scoped.v1.md': BINDS, 'lib.rs': '#[cfg(test)]' };
 const RULE_FILE = '.ai/repo/rules/project/scoped.v1.md';
@@ -979,7 +979,7 @@ test('experiments: a file is left out by its name alone, and only one that anoth
 test('address: the site has one, and a configuration without it is refused', () => {
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
-  assert.ok(address.SITE.endsWith('/weapon/'));
+  assert.ok(address.SITE.endsWith('/'));
 });
 
 test('uses: a capability that nothing runs is refused unless it is listed with its reason', async () => {

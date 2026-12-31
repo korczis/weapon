@@ -5,247 +5,247 @@
       "check": "README.md",
       "finding": "1 MiB; 2.2 AA; 100 %",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/arsenal.md",
       "finding": "39 connections; 5 works",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/agent-reach/README.md",
       "finding": "1 script; 6 capabilities",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/host-inventory/README.md",
       "finding": "18 files; 24 entry",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/invocation-log/README.md",
       "finding": "2,000 HTTP; 16 clients; 18 cores",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/parent-process/README.md",
       "finding": "5 conditions; 10 others",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/quiet-reading/README.md",
       "finding": "7 access; 38 entries",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/reproduce-finding/README.md",
       "finding": "3 groups; 126 lines",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/experiments/scope-gate/README.md",
       "finding": "25 single; 54,000 requests; 24,208 denied; 29,792 granted; 6,703,200 plans; 187,904 accepted; 25 faults; 54 seconds",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/federation.md",
       "finding": "10 seconds; 4 jobs; 64 sockets; 10 minutes; 10,000 events; 200 characters",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "docs/reactions.md",
       "finding": "10,000 values; 5 seconds; 10 seconds; 10 failed; 7 minutes",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/capabilities.toml",
       "finding": "170 characters; 4 proof",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/site.toml",
       "finding": "0 shows; 0 ukáže; 80 included; 3 document; 13 seconds; 13 sekund; 10,000 starts; 10 000 spuštění",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/http-openapi.toml",
       "finding": "400 dřív; 403 každá; 403 dřív",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/mcp-federation.toml",
       "finding": "400 vertices; 4000 edges; 400 vrcholy; 4000 hranami; 16 MiB; 50 pages; 60 seconds; 50 stránek; 60 sekund",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/mcp-server.toml",
       "finding": "153 až; 161 má",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/proofs-and-measurements.toml",
       "finding": "200 lines; 200 řádcích",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/purple-team-detection.toml",
       "finding": "5 attacks; 10,000 starts; 90 %; 2 %; 41 alerts; 100 %; 0.1 %; 31 %; 5 útoky; 10 000 spuštění; 41 poplachů; 0,1 %",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/rhai-editor.toml",
       "finding": "10,000 events; 10 000 událostí",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/topics/scan-console.toml",
       "finding": "100,000 records; 12,000 records; 10,000 events; 12 000 záznamů; 10 000 událostí",
       "reason": "Typed by hand before this gate; a claim or a list of the program has to take it over.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/audit-mcp-agent-reach.toml",
       "finding": "4 corrects; 6 capabilities; 1 script; 6 schopností; 1 skript",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/derive-detections-from-recon.toml",
       "finding": "10,000 tool; 64 %; 4 %; 10 000 spuštěními; 8 capabilities; 4 simulated; 8 schopností; 4 simulované; 90 %; 2 %; 80 %; 1 %; 2.2 %; 2.4 %; 0.045 %; 0.02 %; 40 %; 0.8 %; 5 řídí; 2,2 %; 2,4 %; 0,9 ohlásit; 0,045 %; 0,02 %; 0,8 %; 10,000 starts; 10 000 spuštění; 3.8 %; 64.3 %; 4.3 %; 0.001 %; 93.8 %; 3,8 %; 64,3 %; 4,3 %; 0,001 %; 93,8 %",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/inventory-host-reachability.toml",
       "finding": "54 %; 17 entries; 17 položek; 18 files; 18 souborech; 24 entry; 13 entries; 11 misses; 63 %; 71 %; 8 give; 24 vstupními; 13 položek; 11 přehlédnutých; 6 vychází; 8 odhad; 24 constructed; 24 sestavených; 15 once; 17 either; 24 vstupních",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/invocation-timeline.toml",
       "finding": "9 %; 6,000 calls; 6 000 volání",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/map-activity-to-attack.toml",
       "finding": "4 recipes; 4 recepty",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-clean-room.toml",
       "finding": "36 %; 91 %; 20 weeks; 0.05 per; 7 %; 74 %; 38 points; 82 %; 20 týdnů; 38 bodů; 7 bodů; 52 weeks; 13 weeks; 4 weeks; 1 week; 52 týdnů; 13 týdnů; 4 týdny; 1 týden",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-dead-drop.toml",
       "finding": "1,000 employees; 20 innocent; 4 %; 40 people; 54 %; 1 000 zaměstnanci; 20 nevinných; 40 lidí; 1,000 people; 20 uninvolved; 4.3 %; 0.78 uninvolved; 53.6 %; 95.8 %; 960 people; 10 %; 50.9 %; 5 %; 2 %; 31.6 %; 1 000 lidmi; 20 lidí; 4,3 %; 53,6 %; 95,8 %; 960 lidí; 50,9 %; 31,6 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-faraday.toml",
       "finding": "99.8 %; 85.8 %; 99,8 %; 85,8 %; 1,359 samples; 15 families; 1 359 vzorků; 15 rodin; 26 útocích; 500 goes; 1 moves; 0.04 points; 0.7 gives; 91.8 %; 89.8 %; 94.1 %; 1 posune; 0,04 bodu; 0,7 dá; 91,8 %; 89,8 %; 94,1 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-gray-harbor.toml",
       "finding": "83 %; 45 %; 32 %; 294 people; 30 %; 294 lidmi; 100 accounts; 100 vlastním; 100 people; 1 %; 82.9 %; 44.7 %; 10 %; 32.2 %; 50.0 %; 83.9 %; 100 lidí; 82,9 %; 44,7 %; 32,2 %; 50,0 %; 83,9 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-lighthouse.toml",
       "finding": "88 %; 67 %; 8 hours; 7 hours; 6 hours; 4 %; 8 hodin; 7 hodin; 6 hodin",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/operation-split-horizon.toml",
       "finding": "1 385 lidmi; 3 days; 6 days; 5 days; 10 days; 3 dny; 2 dny; 6 dní; 5 dní; 10 dní; 1 day; 1 den; 90 days; 90 dní; 90 dnů; 2 asks",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/prove-scope-containment.toml",
       "finding": "16 chyb; 15 ranges; 225 plans; 6,757,200 decisions; 25 single; 15 rozsahů; 225 plánů; 6 757 200 rozhodnutích; 25 jednotlivých; 5 informative; 5 vypovídací; 6,757,200 small; 6 757 200 malých",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/purple-flip.toml",
       "finding": "95 %; 14 %; 0.1 %; 0,1 %; 2 %; 1 %",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/quiet-preassessment.toml",
       "finding": "18 files; 20 directories; 18 souborech; 20 adresářích; 3227 asks; 3227 žádá; 15 records; 15 záznamů; 8 včetně",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/repeatable-recon-pipeline.toml",
       "finding": "4 cannot",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/reproduce-a-finding.toml",
       "finding": "750 papers; 750 článků; 6 answers; 121 lines; 2 files; 3 až; 19 řádků; 2 souborech; 4 runs",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/scope-gated-recon.toml",
       "finding": "256 addresses; 1,000 packets; 256 milliseconds; 256 adres; 1 000 paketech; 256 milisekund; 16 addresses; 12 addresses; 24 probes; 16 adres; 12 adresami; 24 sond; 22 nebyl; 100 packets; 60 seconds; 12,000 packets; 100 paketech; 60 sekund; 12 000 paketů; 100 paketů",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/threat-networked-extortion.toml",
       "finding": "41 %; 10,000 people; 2 %; 25 %; 20 %; 80 %; 1,000 units; 200 people; 50 come; 10 pay; 2.4 times; 10 %; 10 000 lidí; 1 000 jednotek; 200 lidí; 50 získá; 10 zaplatí; 2,4 krát; 7,3 krát",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/threat-ransomware-affiliate-kill-chain.toml",
       "finding": "134 hours; 59 %; 91 %; 134 hodin; 453 investigations; 453 vyšetřování; 62 hours; 62 hodin; 48 hours; 35 %; 24 hours; 8 makes; 19 percentage; 8 hours; 48 hodin; 24 hodin; 8 udělá; 19 procentních; 8 hodinami; 1 h; 8 h; 24 h; 48 h; 55 %; 90 %; 86 %; 89 %; 85 %; 84 %; 88 %; 87 %; 100,000 logins; 5,000 administrative; 200 large; 0.1 %; 101 alarms; 100 000 přihlášení; 5 000 správcovských; 200 velkých; 0,1 %; 101 poplachů; 100 planých; 0.8 %; 0.2 %; 7.4 %; 1.0 %; 28.7 %; 0,8 %; 0,2 %; 7,4 %; 1,0 %; 28,7 %",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/threat-synthetic-identity-assembly.toml",
       "finding": "10 million; 5,000 people; 80 years; 0.17 people; 5 million; 10 milionů; 5 000 lidí; 80 let; 1 ku; 0,17 člověka; 5 milionů",
       "reason": "Numbers of the worked example or of a source that another sentence of the paper cites; no program compares them.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     },
     {
       "check": "site/i18n/use-cases/verify-control-enforced.toml",
       "finding": "5 separates; 4 finds; 1 finds; 1 až",
       "reason": "Numbers of the method, the example or the measurement of the paper; docs/experiments holds the measured ones, and no claim ties the sentence to them yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
+      "issue": "https://github.com/korczis/weaponized/issues/59"
     }
   ]
 }

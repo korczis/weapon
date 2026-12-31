@@ -13,7 +13,7 @@ import { SITE } from './address.mjs';
 
 const ROOT = join(import.meta.dirname, '../..');
 const BUILD = `${SITE}data/build.json`;
-const REPO = 'repos/korczis/weapon/actions';
+const REPO = 'repos/korczis/weaponized/actions';
 const JOB = 'Verify production';
 
 /** `run(argv)` answers { status, stdout }. Every fact goes through it, so a test can replay them. */
@@ -34,7 +34,7 @@ export function judge(run, commit) {
   if (merged === 1) {
     // A squash or a rebase leaves the branch's own commit off main. GitHub knows what it became, for
     // the head of the pull request only: an earlier or a later commit was not merged as it stands.
-    const became = run(['gh', 'api', `repos/korczis/weapon/commits/${sha}/pulls`, '--jq',
+    const became = run(['gh', 'api', `repos/korczis/weaponized/commits/${sha}/pulls`, '--jq',
       `.[] | select(.merged_at != null and .base.ref == "main" and .head.sha == "${sha}") | .merge_commit_sha`]);
     there = (became.status === 0 && lines(became)[0]) || sha;
     if (there !== sha) merged = contains(there, 'origin/main');

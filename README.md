@@ -2,7 +2,7 @@
 
 *[Česky](README.cs.md)*
 
-[![ci](https://github.com/korczis/weapon/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weapon/actions/workflows/ci.yml)
+[![ci](https://github.com/korczis/weaponized/actions/workflows/ci.yml/badge.svg)](https://github.com/korczis/weaponized/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d28d9.svg)](LICENSE)
 [![category: penetration testing](https://img.shields.io/badge/category-penetration%20testing-db2777.svg)](PAPER.md)
 
@@ -21,7 +21,7 @@ For your **own** systems, or ones you are contracted to test.
 | [algoglyph](https://korczis.github.io/algoglyph/) | computes the signal inside waveglass, and groups the hosts of a scan |
 | [Majordomus](https://majordomus.dev) | holds the work on all of them to its rules |
 
-- **Site:** <https://korczis.github.io/weapon/>, with a recorded scan, papers and labs
+- **Site:** <https://weaponized.dev/>, with a recorded scan, papers and labs
 - **Joining a tool:** [`docs/federation.md`](docs/federation.md)
 - **Paper:** [`PAPER.md`](PAPER.md): threat model, ATT&CK, detections and an audit of the tool against its own claims
 - **Talk:** [`TALK.md`](TALK.md)
@@ -171,7 +171,7 @@ The answer is 200 when the program ran; its own result stands in `exit`.
 ## Console
 
 `weapon serve` also carries a page at `/console` (`?lang=cs` for Czech): open the address printed after
-`console:`. [Try it on the site](https://korczis.github.io/weapon/topics/scan-console/), over a recorded scan
+`console:`. [Try it on the site](https://weaponized.dev/topics/scan-console/), over a recorded scan
 that sends nothing.
 
 - **Scan** shows the engagement, plans a scan and starts it only from a plan of exactly the values you
@@ -237,7 +237,7 @@ the files the server embeds (`crates/weapon/assets`), and CI refuses stale ones.
 
 ## Website
 
-<https://korczis.github.io/weapon/> in English and <https://korczis.github.io/weapon/cs/> in Czech.
+<https://weaponized.dev/> in English and <https://weaponized.dev/cs/> in Czech.
 Zola renders it from `site/`, with Flowbite Pro components and Alpine.js. Every text is a pair of
 languages in `site/i18n/`; the build refuses one without the other, and a new recipe, script or
 server needs its sentence in both. The tiles about your own tools, the ways to call them and the gate
@@ -286,7 +286,7 @@ landing carries the live register of this repository; `?cap=<id>` in the address
 
 A sentence that rests on a test, a theorem or an experiment links to it, in `site/i18n/`
 by the address `test:<suite>/<name>`, and the test links back. Every one has a row under
-[What was tested](https://korczis.github.io/weapon/tests/), with its source, how it ran and how it
+[What was tested](https://weaponized.dev/tests/), with its source, how it ran and how it
 ended; the same as data is `data/tests.json`. The rows are read from the sources and the results from
 the logs of the CI run that builds the site (`scripts/evidence.sh`), so a named test that is gone, a
 failed one or an incomplete log stops the build (rule `project.a-claim-shows-its-test`). The browser
@@ -321,8 +321,8 @@ A submodule is a pinned source, not a connection: configure the running server u
 Fetch only the submodules you need:
 
 ```sh
-git clone https://github.com/korczis/weapon
-cd weapon
+git clone https://github.com/korczis/weaponized
+cd weaponized
 git submodule update --init external/algoglyph external/masscan external/waveglass
 ```
 

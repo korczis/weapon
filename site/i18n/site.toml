@@ -218,7 +218,7 @@ name = { same = "Majordomus" }
 title = { en = "Holds the work to its rules", cs = "Hlídá pravidla vývoje" }
 text = { en = "The rules, tasks and checks under which all of these projects are built. A change is finished once its tests ran and it is in use. weapon can also ask its server, as it asks any other.", cs = "Pravidla, úkoly a kontroly, podle kterých všechny tyto projekty vznikají. Změna je hotová, až když proběhly její testy a je nasazená. Serveru Majordomu se weapon umí ptát jako kteréhokoli jiného." }
 [[tools.items]]
-href = "https://github.com/korczis/weapon"
+href = "https://github.com/korczis/weaponized"
 topic = "capability-contract"
 kind = "core"
 scans = ["masscan"]
@@ -393,7 +393,7 @@ eyebrow = { en = "Install", cs = "Instalace" }
 title = { en = "Run it on your own repository", cs = "Spusťte ho na vlastním repozitáři" }
 lead = { en = "The first two commands build it from source. The third lists your tools and runs none of them.", cs = "První dva příkazy ho přeloží ze zdrojového kódu. Třetí vypíše vaše nástroje a žádný nespustí." }
 lang = "sh"
-code = "git clone https://github.com/korczis/weapon\ncargo install --path weapon/crates/weapon\nweapon --root ~/project list"
+code = "git clone https://github.com/korczis/weaponized\ncargo install --path weaponized/crates/weapon\nweapon --root ~/project list"
 primary = { en = "Get the source", cs = "Získat zdrojový kód" }
 [[start.more]]
 topic = "command-line"
@@ -420,7 +420,7 @@ ok = { en = "200: the command runs and is logged", cs = "200: příkaz proběhne
 off = { en = "403: exec mode is off, and no token can turn it on; the refusal is logged", cs = "403: režim exec je vypnutý a žádný token ho nezapne, odmítnutí se zapíše do logu" }
 unset = { en = "403: exec mode is on, but no token protects it; the refusal is logged", cs = "403: režim exec je zapnutý, ale nechrání ho žádný token, odmítnutí se zapíše do logu" }
 wrong = { en = "403: the caller’s token does not match; the refusal is logged", cs = "403: token volajícího nesouhlasí, odmítnutí se zapíše do logu" }
-proof = { en = "Lean proves the first two conditions for every possible input: [the theorem](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Unit tests check the same facts and the token comparison on the Rust code.", cs = "První dvě podmínky dokazuje Lean pro každý možný vstup: [věta](https://github.com/korczis/weapon/blob/main/lean/Weapon/Basic.lean). Tytéž skutečnosti a porovnání tokenu ověřují testy na kódu v Rustu." }
+proof = { en = "Lean proves the first two conditions for every possible input: [the theorem](https://github.com/korczis/weaponized/blob/main/lean/Weapon/Basic.lean). Unit tests check the same facts and the token comparison on the Rust code.", cs = "První dvě podmínky dokazuje Lean pro každý možný vstup: [věta](https://github.com/korczis/weaponized/blob/main/lean/Weapon/Basic.lean). Tytéž skutečnosti a porovnání tokenu ověřují testy na kódu v Rustu." }
 [[gate.steps]]
 title = { en = "Exec mode is on", cs = "Režim exec je zapnutý" }
 basis = { en = "proven in Lean, tested in Rust", cs = "dokázáno v Leanu, otestováno v Rustu" }
@@ -578,22 +578,22 @@ q = { en = "Can discovery change my files?", cs = "Může zjišťování změnit
 a = { en = "No. It reads the justfile, `Cargo.toml` and scripts. They run only when you invoke them. A native plugin does run code when it loads, so weapon takes one only from a folder you name outside the workspace.", cs = "Ne. Čte justfile, `Cargo.toml` a skripty a spustí je, až když je zavoláte. Nativní plugin při načtení kód spustí, proto ho weapon vezme jen ze složky mimo workspace, kterou sami uvedete." }
 [[faq.items]]
 q = { en = "Where do I read about the risks?", cs = "Kde se dočtu o rizicích?" }
-a = { en = "The [paper](https://github.com/korczis/weapon/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weapon/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
+a = { en = "The [paper](https://github.com/korczis/weaponized/blob/main/PAPER.md) carries the threat model, detections and an audit of the tool against its own claims.", cs = "[Článek](https://github.com/korczis/weaponized/blob/main/PAPER.md) (anglicky) obsahuje model hrozeb, detekce a audit nástroje podle jeho vlastních tvrzení." }
 
 [[footer]]
 title = { en = "Project", cs = "Projekt" }
 links = [
-  { href = "https://github.com/korczis/weapon", label = { en = "Source on GitHub", cs = "Zdroj na GitHubu" } },
-  { href = "https://github.com/korczis/weapon/wiki", label = { same = "Wiki" } },
-  { href = "https://github.com/korczis/weapon/blob/main/LICENSE", label = { en = "Licence", cs = "Licence MIT" } },
+  { href = "https://github.com/korczis/weaponized", label = { en = "Source on GitHub", cs = "Zdroj na GitHubu" } },
+  { href = "https://github.com/korczis/weaponized/wiki", label = { same = "Wiki" } },
+  { href = "https://github.com/korczis/weaponized/blob/main/LICENSE", label = { en = "Licence", cs = "Licence MIT" } },
 ]
 [[footer]]
 title = { en = "Reading", cs = "Ke čtení" }
 links = [
   { href = "tests/", label = { en = "What was tested", cs = "Co je otestováno" } },
-  { href = "https://github.com/korczis/weapon/blob/main/PAPER.md", label = { en = "Paper", cs = "Článek (anglicky)" } },
-  { href = "https://github.com/korczis/weapon/blob/main/TALK.md", label = { en = "Talk", cs = "Přednáška (anglicky)" } },
-  { href = "https://github.com/korczis/weapon/tree/main/demo", label = { en = "Demo lab", cs = "Ukázková laboratoř" } },
+  { href = "https://github.com/korczis/weaponized/blob/main/PAPER.md", label = { en = "Paper", cs = "Článek (anglicky)" } },
+  { href = "https://github.com/korczis/weaponized/blob/main/TALK.md", label = { en = "Talk", cs = "Přednáška (anglicky)" } },
+  { href = "https://github.com/korczis/weaponized/tree/main/demo", label = { en = "Demo lab", cs = "Ukázková laboratoř" } },
 ]
 [[footer]]
 title = { en = "For programs", cs = "Pro programy" }
