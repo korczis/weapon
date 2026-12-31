@@ -1,5 +1,7 @@
 # Flows: scanners in a line
 
+*[Česky](flows.cs.md)*
+
 A flow hands the hosts one scanner finds to the next one, while the first still runs. masscan looks for
 open ports in a wide range, and nmap looks closer at each host that has one.
 

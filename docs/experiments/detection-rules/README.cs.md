@@ -3,7 +3,7 @@
 
 *[English](README.md)*
 
-Vyhodnocuje dvě detekce z [`demo/detect`](../../../demo/detect/README.md), které ukázka umí spustit,
+Vyhodnocuje dvě detekce z [`demo/detect`](../../../demo/detect/README.cs.md), které ukázka umí spustit,
 [`parent-name`](../../../demo/detect/parent-name.rhai) a
 [`refused-calls`](../../../demo/detect/refused-calls.rhai), nad dvěma zaznamenanými běhy
 [umělé laboratoře](../../../demo/gen-lab.sh). O výsledek se opírají články
