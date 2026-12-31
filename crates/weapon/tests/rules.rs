@@ -99,7 +99,7 @@ fn other_ports(texts: &[(String, String)], bind: &str, example: &str) -> Vec<Str
     let neighbours = example.lines().filter(|l| l.starts_with("url = "));
     let known: Vec<String> = neighbours.flat_map(loopback).collect();
     let read = |f: &str| {
-        f == "README.md"
+        ["README.md", "README.cs.md"].contains(&f)
             || (f.starts_with("docs/") && f.ends_with(".md"))
             || (f.starts_with("site/i18n/") && f.ends_with(".toml"))
     };

@@ -264,6 +264,16 @@ impl Programs {
     }
 }
 
+/// A process of weapon that writes its own lines.
+pub struct Own(Running<Run>, u32, #[allow(dead_code)] Writing<Run>);
+
+impl Own {
+    /// To be said before it is reaped: a stop of the server does not look for it any more.
+    pub fn ends(&self) {
+        self.0.forget(self.1);
+    }
+}
+
 impl Begun {
     /// The hash of the line it belongs to, for another process that may have to write the end. Null when
     /// the line could not be written.
@@ -446,6 +456,14 @@ impl Audit {
         let child = self.running.start(command)?;
         let id = child.id();
         Ok((child, Waiting(self.running.clone(), id)))
+    }
+
+    /// Start weapon again for a run that writes its own lines, and whose answer somebody waits for. A server
+    /// that is told to stop asks it to end and waits until [`Own`] is dropped.
+    pub fn own(&self, command: &mut Command) -> io::Result<(Child, Own)> {
+        let (child, writing) = self.running.own(command)?;
+        let id = child.id();
+        Ok((child, Own(self.running.clone(), id, writing)))
     }
 
     /// Write the end of a beginning.

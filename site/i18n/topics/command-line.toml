@@ -25,6 +25,7 @@ en = '''
 - `jobs` lists the jobs of a scanner, `records` what one of them found, and `stop` asks the scanner to cancel one.
 - `events` prints a page of what a scan found, or with `--follow` every event until the job is over, and `compare` says [what changed between two scans](topic:mcp-federation) and which hosts answered alike.
 - `arsenal` runs a [program of this machine](topic:local-arsenal), such as nmap or whois, and tells what it finds while it runs.
+- `lookup` asks one of those programs that only read public sources, such as whois, [as an agent or a script does](topic:local-arsenal).
 - `library` asks a library of another project, loaded as a WebAssembly module that can reach nothing.
 - `correlate` judges whether [a radio sighting and a network one](topic:weak-evidence) may be of one device.
 - `react` follows every masscan job until it is interrupted or the scanner stays out of reach, or with `--job` one job to its end, and runs [reactions](topic:event-reactions) on the events.
@@ -45,6 +46,7 @@ cs = '''
 - `jobs` vypíše úlohy skeneru, `records` to, co jedna z nich našla, a `stop` požádá skener, aby úlohu zrušil.
 - `events` vypíše stránku toho, co sken našel, nebo s `--follow` každou událost až do konce úlohy, a `compare` řekne, [co se mezi dvěma skeny změnilo](topic:mcp-federation) a kteří hostitelé odpověděli stejně.
 - `arsenal` spustí [program z tohoto stroje](topic:local-arsenal), třeba nmap nebo whois, a nálezy hlásí za běhu.
+- `lookup` se zeptá některého z těch programů, které jen čtou veřejné zdroje, třeba whois, [stejně jako agent nebo skript](topic:local-arsenal).
 - `library` se zeptá knihovny jiného projektu, načtené jako modul WebAssembly, který na nic nedosáhne.
 - `correlate` posoudí, zda může být [pozorování z rádia a pozorování ze sítě](topic:weak-evidence) od jednoho zařízení.
 - `react` sleduje všechny úlohy masscan, dokud ho nepřerušíte nebo dokud skener nezůstane delší dobu nedostupný, nebo s `--job` jednu úlohu do konce, a nad jejich událostmi spouští [reakce](topic:event-reactions).

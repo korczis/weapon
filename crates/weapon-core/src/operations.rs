@@ -21,6 +21,7 @@ use crate::engagement::{Action, Engagement};
 use crate::findings;
 use crate::jobs;
 use crate::library::{hash, Library};
+use crate::lookup::{Lookup, Question};
 use crate::observation::{Observation, Provenance, TimeSpan};
 use crate::reactor::{Limits, Reactor};
 use crate::remote::{Caller, Effect, Hub};
@@ -79,7 +80,7 @@ fn called<S: serde::Serializer>(input: &fn() -> Value, to: S) -> Result<S::Ok, S
     input().serialize(to)
 }
 
-pub const OPERATIONS: [Operation; 13] = [
+pub const OPERATIONS: [Operation; 14] = [
     Operation {
         name: "tools",
         about: "The tools a joined server publishes, what each does, and the hash of that contract",
@@ -264,6 +265,23 @@ pub const OPERATIONS: [Operation; 13] = [
             )
         },
         run: |desk, own, input| desk.open(own, input, Desk::library),
+    },
+    Operation {
+        name: "lookup",
+        about: "Ask a passive program on this machine, such as whois or dig, about a name; registries, archives or name servers learn the name, and the answer is untrusted text",
+        effect: Effect::Emit,
+        needs: Needs::Orchestrate,
+        input: || {
+            object(
+                &["tool", "target"],
+                json!({
+                    "tool": text("whois, dig, subfinder, gau or dnstwist; it has to be installed"),
+                    "target": text("A host name, or for whois also an address; no URL"),
+                }),
+                json!({ "tool": "whois", "target": "example.com" }),
+            )
+        },
+        run: |desk, own, input| desk.open(own, input, Desk::lookup),
     },
     Operation {
         name: "correlate",
@@ -517,7 +535,8 @@ pub struct Desk<'a> {
     pub cfg: &'a Config,
     pub audit: Audit,
     pub caller: &'a str,
-    /// Set when nobody waits for the answer any more. A scan is then not started.
+    /// Set when nobody waits for the answer any more. A scan is then not started, and a program that
+    /// `lookup` asks is stopped.
     pub gone: Arc<AtomicBool>,
     /// When the time of the one who asks is over, for a script. It ends a check of the log.
     pub until: Option<Instant>,
@@ -738,6 +757,16 @@ impl Desk<'_> {
                     "finished": page.finished, "cut": cut }));
             }
         }
+    }
+
+    fn lookup(&self, asked: Lookup) -> Result<Value, String> {
+        self.cfg.asks.ask(&Question {
+            cfg: self.cfg,
+            audit: &self.audit,
+            caller: self.caller,
+            asked: &asked,
+            gone: &self.gone,
+        })
     }
 
     /// A join that a rule refuses is an error and not a low score.

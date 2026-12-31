@@ -19,6 +19,7 @@ pub mod flow;
 mod front;
 mod guard;
 mod keep;
+pub mod lookup;
 mod pipe;
 pub mod server;
 pub mod steps;
@@ -36,7 +37,7 @@ use serde::Serialize;
 use tokio::signal::unix::{signal, SignalKind};
 use weapon_arsenal::{Finding, Plan};
 
-pub use front::follow;
+pub use front::{follow, follow_while_asked};
 pub use guard::guard;
 pub use keep::{ask, keep, Go};
 

@@ -252,6 +252,32 @@
     }
   }
 
+  // lookup.rs of weapon-core and of weapon-flow, then target.rs and catalog.rs: the first thing that is
+  // wrong ends the question. A command line has the place of a NAME, or of ANY target.
+  const PROGRAMS = {
+    whois: 'whois ANY', dig: 'dig +short -q NAME', subfinder: 'subfinder -silent -duc -d NAME', gau: 'gau NAME',
+    dnstwist: 'dnstwist --registered --format csv NAME',
+  };
+  function lookup({ tool, target, orchestrate, lookups }) {
+    if (!orchestrate) return { refused: 'mode' };
+    if (/[^A-Za-z0-9._/-]/.test(target) || target.length > 253) return { refused: 'url' };
+    if (!lookups) return { refused: 'closed' };
+    const line = PROGRAMS[tool];
+    if (!line) return { refused: 'active' };
+    const addresses = range(target);
+    const labels = target.split('.');
+    const name = !/^\d/.test(labels.at(-1))
+      && labels.every((label) => label.length <= 63 && /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(label));
+    if (!addresses && !name) return { refused: 'target' };
+    if (!addresses) return { runs: line.replace(/ANY|NAME/, target.toLowerCase()) };
+    if (line.endsWith('NAME')) return { refused: 'name' };
+    const [first, last] = addresses;
+    const bits = Math.log2(last - first + 1);
+    const block = Number.isInteger(bits) && first % 2 ** bits === 0;
+    const written = first === last ? dotted(first) : block ? `${dotted(first)}/${32 - bits}` : `${dotted(first)}-${dotted(last)}`;
+    return { runs: line.replace('ANY', written) };
+  }
+
   // library.rs, convention, load and the two envelopes: the first fault ends the loading.
   const WAYS = [['entry', 'alloc', 'free'], ['input', 'run', 'output']];
   function library(asked) {
@@ -272,7 +298,7 @@
     return { error: words.join(': ') || JSON.stringify(error) };
   }
 
-  window.weaponLabs = { recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
+  window.weaponLabs = { lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -377,6 +403,9 @@
     detectionLab: lab({ parent: 'weapon', events: 2000, share: 5, hit: 90, noise: 2 }, {
       get flagged() { return detect(this.parent); },
       get odds() { return odds(this); },
+    }),
+    lookupLab: lab({ tool: 'whois', target: 'example.com', orchestrate: true, lookups: 4 }, {
+      get said() { return lookup(this); },
     }),
     doorsLab: lab({ on: true, set: true, sent: false }, {
       get doors() { return doors(this); },

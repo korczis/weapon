@@ -1,5 +1,7 @@
 # Weaponizing the Developer Workspace: Agent-Driven Post-Exploitation as a Living-off-the-Land Pattern
 
+*[Česky](PAPER.cs.md)*
+
 **Author.** Tomas Korcak
 **Venue.** CEH coursework / DEFCON-style technical session (working paper)
 **Artifact.** `weapon` — pure-Rust capability broker, MIT, <https://github.com/korczis/weapon>
@@ -218,7 +220,7 @@ sources, drop in without touching the engine.
 
 ## 4. The security model, formalized
 
-At the time of the audit the entire trust model reduced to three booleans and one derived predicate:
+The trust model rests on three booleans and one derived predicate:
 
 | Mode | Default | Grants |
 | --- | --- | --- |
@@ -446,7 +448,7 @@ contributor adds a surface.
 | Tactic | Technique | Manifestation |
 | --- | --- | --- |
 | Discovery | T1083 File & Directory Discovery | `discover` tree walk |
-| Discovery | T1057 Process / T1518 Software Discovery | registry = installed-tooling inventory |
+| Discovery | T1057 Process / T1518 Software Discovery | registry = what the workspace can run (the mapping to T1518 is disputed: it lists recipes, not installed software) |
 | Execution | T1059 Command/Scripting Interpreter | `invoke`, `rhai`, `exec` |
 | Lateral Movement | T1021 Remote Services | recipes invoking `ssh`/`kubectl` |
 | Command & Control | T1071 Application-Layer Protocol | MCP/HTTP channel |
@@ -524,7 +526,7 @@ kill switch. They are listed as requirements the system must meet, not as featur
 A generator (`demo/gen-lab.sh`) materializes a disposable workspace under a
 scratch directory: several `justfile`s and scripts that *simulate* deploy/DB/SSH
 recipes by echoing to stdout, plus inert canary "secrets". No real credentials,
-hosts, or data exist in the lab. The generator is idempotent and self-cleaning.
+hosts, or data exist in the lab. The generator is idempotent: it deletes its folder first and writes it anew.
 
 ### 8.2 Recon
 
@@ -546,7 +548,7 @@ Against the pre-fix code, with `exec` enabled, `POST /rhai` running `sh(...)` wi
 synthetic lab — while the audit log *failed to record the rejected attempts* (F5).
 The exec-token check has since landed. The doors test calls the same function with the right token and
 with none, a test on `/live` sends a wrong one, and `docs/experiments/invocation-log` sends a wrong
-one over MCP. Each is refused, so this bypass no longer reproduces on the shipped tree. The
+one over MCP. Each attempt without the right token is refused, so this bypass no longer reproduces on the shipped tree. The
 refused attempt now leaves a `refused` line (F5), and a request without the server's
 local token does not reach the script at all (F1).
 
@@ -631,7 +633,8 @@ weapon is already a federated MCP client — `weapon tools` and `weapon call` li
 invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events` run a scan inside the
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
-the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
+the hosts, `weapon library` asks a WebAssembly module, `weapon lookup` asks a
+passive program such as whois, `weapon correlate` judges whether a radio sighting and a
 network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, and
 `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate

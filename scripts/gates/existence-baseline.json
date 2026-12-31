@@ -1,29 +1,4 @@
 {
   "description": "The gaps scripts/gates/existence.mjs tolerates: check (feature.surface), finding, reason and the issue that will close it. It only shrinks.",
-  "entries": [
-    {
-      "check": "arsenal.http",
-      "finding": "no entry point on this surface (Routes)",
-      "reason": "The arsenal is on the command line only (docs/arsenal.md).",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "arsenal.mcp",
-      "finding": "no entry point on this surface (Tools)",
-      "reason": "The arsenal is on the command line only (docs/arsenal.md).",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "arsenal.rhai",
-      "finding": "no entry point on this surface (Functions)",
-      "reason": "The arsenal is on the command line only (docs/arsenal.md).",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "arsenal.lab",
-      "finding": "topics/local-arsenal has nothing to try",
-      "reason": "The topic explains the arsenal in words and commands.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    }
-  ]
+  "entries": []
 }

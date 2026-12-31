@@ -6,7 +6,8 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/`, `program/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs, program.rs and door.rs, and the
-# defaults of `[script]`; `arsenal/` and `flows/` from those of their two crates; `rehearsal/` from those of
+# defaults of `[script]`; `arsenal/`, `lookup/` and `flows/` from those of their crates and
+# the default of `lookups`; `rehearsal/` from those of
 # operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
 #
@@ -44,6 +45,8 @@ says = [
   "Up to {arsenal/targets} addresses, networks and ranges can be given",
   "Since version {arsenal/version} nmap says which they are",
   "A job keeps {arsenal/mib} MiB of events",
+  "After {lookup/seconds} seconds or {lookup/mib} MiB the program is stopped",
+  "runs at once, {lookup/programs} programs unless set",
 ]
 
 [[claim]]

@@ -24,7 +24,8 @@ const BASELINE = 'scripts/gates/translations-baseline.json';
 const LEFT = /^(?:\.ai|external|docs\/adr)\/|^(?:AGENTS|CLAUDE|GEMINI)\.md$/;
 const MARK = /^<!-- of: ([0-9a-f]{8}) -->\n/;
 const WRITTEN = /(<!-- ([a-z][\w-]*)(?::[\w-]+)? -->)[\s\S]*?(<!-- \/\2 -->)/g;
-const BLOCK = /^```[\s\S]*?^```$/gm;
+// Indented too, as in a list.
+const BLOCK = /^ *```[\s\S]*?^ *```$/gm;
 
 export const englishOf = (czech) => czech.replace(/\.cs\.md$/, '.md');
 export const czechOf = (english) => english.replace(/\.md$/, '.cs.md');
@@ -43,7 +44,8 @@ export function parts(text) {
     heading: [...prose.matchAll(/^(#+) /gm)].map(([, level]) => level),
     name: [...new Set(names)].sort(),
     number: [...new Set(bare.match(/\d+(?:\.\d+)*/g))].sort(),
-    block: (whole.match(BLOCK) ?? []).map((b) => b.replace(/(^|\s)#(?!\{).*$/gm, '').replace(/\s+/g, ' ')),
+    // The words of a drawing are those of its language.
+    block: (whole.match(BLOCK) ?? []).map((b) => (/^ *```mermaid/.test(b) ? b.replace(/"[^"]*"/g, '""') : b).replace(/(^|\s)#(?!\{).*$/gm, '').replace(/\s+/g, ' ')),
   };
 }
 

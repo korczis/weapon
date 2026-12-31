@@ -1,3 +1,4 @@
+lab = "lookup"
 requires = ["command-line"]
 sources = ["crates/weapon-arsenal/src/catalog.rs", "crates/weapon-arsenal/src/gate.rs", "crates/weapon-arsenal/src/surroundings.rs", "crates/weapon-flow/src/guard.rs", "crates/weapon-flow/src/front.rs", "docs/arsenal.md", "docs/adr/0002-composable-streaming-box-engine.md"]
 title = { en = "The arsenal: programs on your own machine", cs = "Arzenál: programy na vašem stroji" }
@@ -79,7 +80,8 @@ en = '''
 - weapon trusts the program that `PATH` finds under that name.
 - A program that starts a session of its own escapes the guard. The program also goes on if both processes of weapon are killed by force at the same moment.
 - Scanners of web applications are not included. The engagement speaks of addresses, ports and packets, and it cannot bound what they do.
-- The passive programs are on the [command line](topic:command-line) only. nmap can also be asked as a scanner over HTTP, MCP and Rhai, alone or as a step of a [flow](topic:scan-flows).
+- The passive programs are also open to HTTP, MCP and Rhai, as the operation `lookup`. An active one [is refused there](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap is asked as a scanner, alone or as a step of a [flow](topic:scan-flows).
+- Whoever a passive program asks, a registry, a name server or an archive, learns the target and your address. weapon cannot take that back.
 '''
 cs = '''
 - Rychlost musí dodržet sám program. [weapon mu ji předá](test:weapon-arsenal/catalog::tests::a_scan_names_only_what_was_permitted), ale pakety nepočítá. nmap počítá spojení a jádro systému opakuje první paket toho, na které nikdo neodpoví, takže paketů odejde víc, než říká rychlost.
@@ -87,5 +89,6 @@ cs = '''
 - weapon věří programu, který pod daným jménem najde `PATH`.
 - Program, který si založí vlastní relaci, hlídači unikne. Poběží dál i tehdy, když někdo násilně ukončí oba procesy weaponu naráz.
 - Skenery webových aplikací tu nejsou. Zakázka mluví o adresách, portech a paketech a jejich činnost omezit neumí.
-- Pasivní programy jsou jen na [příkazové řádce](topic:command-line). nmap lze použít i jako skener přes HTTP, MCP a Rhai, samostatně nebo jako [krok flow](topic:scan-flows).
+- Pasivní programy jsou dostupné i přes HTTP, MCP a Rhai jako operace `lookup`. Aktivní program [tam weapon odmítne](test:weapon/lookup::a_program_that_sends_packets_is_refused_and_not_started); nmap lze použít jako skener, samostatně nebo jako [krok flow](topic:scan-flows).
+- Koho se pasivní program zeptá, ať je to registr, jmenný server nebo archiv, ten se dozví cíl i vaši adresu. weapon to nemůže vzít zpět.
 '''

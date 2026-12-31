@@ -6,7 +6,7 @@
 Každý klíč, který může `weapon.toml` obsahovat, a co weapon použije, když v něm chybí. Tabulka je odvozená
 z typů samotného programu: `just docs` ji obnovuje a test zastaralou odmítne. K čemu který klíč je, stojí
 v komentářích souboru [`weapon.example.toml`](../weapon.example.toml), jak se přidává soused,
-v dokumentu [federation.md](federation.md) (obojí anglicky).
+v dokumentu [federation.md](federation.cs.md) (obojí anglicky).
 
 Klíč, který musí být uvedený, patří do tabulky, kterou smíte vynechat celou, například `[[library]]`.
 
@@ -146,6 +146,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `library.sha256` | musí být uvedené |
 | `live_origins` | nic |
 | `local_token` | nic |
+| `lookups` | `4` |
 | `max_depth` | `4` |
 | `modes.elevated` | `false` |
 | `modes.exec` | `false` |
