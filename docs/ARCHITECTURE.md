@@ -85,7 +85,8 @@ call the second in a real browser, and the call shown on the page is the one for
 ## What each neighbour does
 
 Each is a project of its own, with its own licence and its own rules. [Joining
-one](federation.md) is configuration.
+one](federation.md) is configuration: the address of its server, or the command that weapon
+[starts it by](federation.md#a-server-that-is-a-program).
 
 - **masscan** finds open ports. Its scans run as jobs, and [reactions](reactions.md) can follow them.
 - **waveglass** receives radio. weapon calls it as a server, or loads its survey library into itself.

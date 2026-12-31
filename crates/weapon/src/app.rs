@@ -182,6 +182,17 @@ impl AppState {
         told["capabilities"] = json!(reg.len());
         told["kinds"] = json!(kinds);
         told["federation"] = json!(self.cfg.federation);
+        // The sources of a program would say which one it is.
+        for (entry, shown) in self
+            .cfg
+            .federation
+            .iter()
+            .zip(told["federation"].as_array_mut().into_iter().flatten())
+        {
+            if !entry.command.is_empty() {
+                shown["sources"] = json!([]);
+            }
+        }
         told
     }
 

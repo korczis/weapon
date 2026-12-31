@@ -4,16 +4,19 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use crate::audit::Audit;
 use crate::config::RemoteMcp;
+use crate::program::Programs;
 
 pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
 /// The longest reply that is read, so a server cannot exhaust memory.
-const MAX_REPLY: u64 = 16 * 1024 * 1024;
+pub(crate) const MAX_REPLY: u64 = 16 << 20;
 /// The questions a server is met with: `initialize`, the word that it was heard, and its tools, whose
 /// pages count as one. Each has the `timeout_seconds` of its entry.
 pub const MEETING: u64 = 3;
@@ -63,12 +66,17 @@ impl fmt::Debug for Locals {
     }
 }
 
-/// The way that the `url` of an entry names.
+/// The way that an entry names: its `command`, or its `url`. No program is started and nobody is asked.
 pub(crate) fn open(
     cfg: &RemoteMcp,
     locals: &Locals,
-    caller: &str,
+    programs: &Programs,
+    trees: &[PathBuf],
+    (audit, caller): (&Audit, &str),
 ) -> Result<Box<dyn Transport>, String> {
+    if !cfg.command.is_empty() {
+        return Ok(Box::new(programs.way(cfg, trees, audit, caller)));
+    }
     let Some(name) = cfg.url.strip_prefix(LOCAL) else {
         return Ok(Box::new(Http::new(cfg)?));
     };
@@ -84,13 +92,48 @@ pub(crate) fn open(
     open(cfg, caller)
 }
 
+/// How long an answer may take. The pages of a list of tools share the time of one question, because a
+/// server may cut them into any number.
+pub(crate) struct Clock {
+    patience: Duration,
+    /// When the first page of the tools was asked for.
+    listing: Option<Instant>,
+}
+
+impl Clock {
+    pub(crate) fn of(cfg: &RemoteMcp) -> Self {
+        Self {
+            patience: Duration::from_secs(cfg.hurry.unwrap_or(cfg.timeout_seconds)),
+            listing: None,
+        }
+    }
+
+    /// How long the next answer may take.
+    pub(crate) fn left(&mut self, method: &str) -> Result<Duration, String> {
+        if method != "tools/list" {
+            self.listing = None;
+            return Ok(self.patience);
+        }
+        let began = *self.listing.get_or_insert_with(Instant::now);
+        let left = self.patience.saturating_sub(began.elapsed());
+        let late = || format!("its list of tools took longer than {:?}", self.patience);
+        (!left.is_zero()).then_some(left).ok_or_else(late)
+    }
+}
+
+/// The result of a reply, or the error it tells.
+pub(crate) fn outcome(method: &str, reply: &Value) -> Result<Value, String> {
+    match reply.get("error") {
+        Some(error) => Err(format!("{method}: {error}")),
+        None => Ok(reply["result"].clone()),
+    }
+}
+
 /// A server of its own, over HTTP.
 struct Http {
     url: String,
     agent: ureq::Agent,
-    patience: Duration,
-    /// When the first page of the tools was asked for. A server may cut them into any number.
-    listing: Option<Instant>,
+    clock: Clock,
     token: Option<String>,
     session: Option<String>,
     version: String,
@@ -104,7 +147,7 @@ struct Http {
 impl Http {
     fn new(cfg: &RemoteMcp) -> Result<Self, String> {
         if !cfg.url.starts_with("http://") {
-            return Err("only http:// endpoints are supported".into());
+            return Err("only http:// endpoints are supported; for a server that is a program, write `command` in place of `url`".into());
         }
         let token = if cfg.token_env.is_empty() {
             None
@@ -116,8 +159,7 @@ impl Http {
             url: cfg.url.clone(),
             // A redirect would carry the token to another host.
             agent: ureq::AgentBuilder::new().redirects(0).build(),
-            patience: Duration::from_secs(cfg.timeout_seconds),
-            listing: None,
+            clock: Clock::of(cfg),
             token,
             session: None,
             version: PROTOCOL_VERSION.into(),
@@ -127,20 +169,10 @@ impl Http {
         })
     }
 
-    /// How long the next answer may take.
-    fn left(&mut self, method: &str) -> Result<Duration, String> {
-        if method != "tools/list" {
-            self.listing = None;
-            return Ok(self.patience);
-        }
-        let began = *self.listing.get_or_insert_with(Instant::now);
-        let left = self.patience.saturating_sub(began.elapsed());
-        let late = || format!("its list of tools took longer than {:?}", self.patience);
-        (!left.is_zero()).then_some(left).ok_or_else(late)
-    }
-
     fn post(&mut self, body: &Value) -> Result<ureq::Response, String> {
-        let left = self.left(body["method"].as_str().unwrap_or_default())?;
+        let left = self
+            .clock
+            .left(body["method"].as_str().unwrap_or_default())?;
         let mut request = self
             .agent
             .post(&self.url)
@@ -174,10 +206,7 @@ impl Transport for Http {
         let stream = response.content_type() == "text/event-stream";
         let reply = read_reply(&mut response.into_reader(), id, stream)
             .map_err(|e| format!("{method}: {e}"))?;
-        match reply.get("error") {
-            Some(error) => Err(format!("{method}: {error}")),
-            None => Ok(reply["result"].clone()),
-        }
+        outcome(method, &reply)
     }
 
     fn greeted(&mut self, hello: &Value) -> Result<(), String> {
@@ -225,15 +254,27 @@ fn read_reply(body: &mut dyn Read, id: u64, stream: bool) -> Result<Value, Strin
 mod tests {
     use super::*;
 
+    /// An entry with a command leads to its program, and nothing starts or is noted before a question.
+    #[test]
+    fn a_command_is_a_way_that_asks_nobody_yet() {
+        let cfg = RemoteMcp {
+            command: vec!["/bin/sh".into()],
+            ..RemoteMcp::default()
+        };
+        let log = std::env::temp_dir().join(format!("weapon-way-{}", std::process::id()));
+        let (locals, programs) = (Locals::default(), Programs::default());
+        let way = open(&cfg, &locals, &programs, &[], (&Audit::new(&log), "test"));
+        assert!(way.is_ok_and(|way| !way.lost()));
+        assert!(!log.exists());
+    }
+
     /// The pages of a list share one time, and the next question has the whole of it again.
     #[test]
     fn the_pages_of_a_list_have_the_time_of_one_question() {
-        let mut way = Http::new(&RemoteMcp {
-            url: "http://127.0.0.1:1/mcp".into(),
+        let mut way = Clock::of(&RemoteMcp {
             timeout_seconds: 5,
             ..RemoteMcp::default()
-        })
-        .unwrap();
+        });
         let first = way.left("tools/list").unwrap();
         std::thread::sleep(Duration::from_millis(20));
         assert!(way.left("tools/list").unwrap() + Duration::from_millis(20) <= first);

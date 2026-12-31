@@ -1,0 +1,21 @@
+# How weapon joins prismatic, which looks up who is who in public registers. Copy this entry into your
+# weapon.toml; docs/federation.md explains each line under "A server that is a program".
+#
+# No test of weapon has asked its real server.
+
+[[federation]]
+name = "prismatic"
+description = "Who is who in public registers"
+# The program that serves MCP over its standard input and output, by its own path. No shell reads this.
+# Build it before, so that the first start only starts it.
+command = ["/path/to/prismatic/its-mcp-server"]
+folder = "/path/to/prismatic"
+# The program gets these variables and no others. Add the names of those that your setup of it needs;
+# each has to be set where weapon runs. One that holds a secret goes into `secret_env` instead.
+pass_env = ["PATH", "HOME", "LANG"]
+# A start and an answer each have this long. Raise it when a start is slow.
+timeout_seconds = 60
+# weapon closes every tool until you name it. `weapon tools prismatic` lists them. Open one only after you
+# have read what it does: what the program asks over the network is neither seen nor limited by weapon.
+# effects = { the_tool_you_read = "read" }
+allow = []

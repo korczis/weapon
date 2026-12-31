@@ -20,9 +20,13 @@ What a tool does is read from its server's contract. Silence counts as danger, a
 tool that says it reaches outside its server is never called as one that reads. Asking a server for its
 tools passes the same gate as a call and is logged.
 
+A server is named by its address or by the command that starts it. One that is a program gets no variable but
+those its entry names, starts at the first question and ends with weapon.
+
 ## What it does not do
 
-It does not call a tool that may reach the network. Only a scan inside the engagement does that.
+It does not call a tool that may reach the network. Only a scan inside the engagement does that. It does
+not confine a program that it starts as a server: that one runs as the user.
 
 ## Made of
 

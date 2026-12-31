@@ -457,6 +457,37 @@ async fn main() -> anyhow::Result<()> {
 
     let mut cfg = load_config(&cli)?;
     add_locals(&mut cfg, &cli)?;
+    let programs = cfg.programs.clone();
+    #[cfg(unix)]
+    {
+        // The arsenal and the process that keeps a flow hear signals themselves, and join no program.
+        let keeps = cli.kept.is_some() || matches!(cli.command, Command::Arsenal { .. });
+        if !keeps && cfg.federation.iter().any(|e| !e.command.is_empty()) {
+            end_when_told(&programs)?;
+        }
+    }
+    let done = work(cli, cfg).await;
+    tokio::task::block_in_place(|| programs.end());
+    done
+}
+
+/// A signal ends weapon as it always does, but its joined programs end first, each with its line in the
+/// log. SIGHUP is left alone, because `nohup` says by it that weapon stays.
+#[cfg(unix)]
+fn end_when_told(programs: &weapon_core::program::Programs) -> std::io::Result<()> {
+    use tokio::signal::unix::{signal, SignalKind};
+    for kind in [SignalKind::interrupt(), SignalKind::terminate()] {
+        let (mut told, programs) = (signal(kind)?, programs.clone());
+        tokio::spawn(async move {
+            told.recv().await;
+            tokio::task::block_in_place(|| programs.end());
+            std::process::exit(128 + kind.as_raw_value());
+        });
+    }
+    Ok(())
+}
+
+async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
     // What writes nothing to the log needs no safe place for it. A refusal is written.
     let silent = match &cli.command {
         Command::Discover | Command::List { .. } | Command::Describe { .. } => {

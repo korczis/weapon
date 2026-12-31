@@ -27,10 +27,13 @@ change, so to fill a very long list entry by entry takes long.
 | `exec_token` | none |
 | `federation` | none |
 | `federation.allow` | none |
+| `federation.command` | none |
 | `federation.contract` | none |
 | `federation.description` | none |
 | `federation.effects` | none |
+| `federation.folder` | none |
 | `federation.name` | has to be there |
+| `federation.pass_env` | none |
 | `federation.scan.answer.fingerprint` | has to be there |
 | `federation.scan.answer.ports` | has to be there |
 | `federation.scan.answer.ranges` | has to be there |
@@ -111,13 +114,14 @@ change, so to fill a very long list entry by entry takes long.
 | `federation.scan.records.total` | has to be there |
 | `federation.scan.records.unanswered` | none |
 | `federation.scan.start` | has to be there |
+| `federation.secret_env` | none |
 | `federation.sources` | none |
 | `federation.steps` | none |
 | `federation.steps.ports` | none |
 | `federation.steps.scanner` | has to be there |
 | `federation.timeout_seconds` | `60` |
 | `federation.token_env` | none |
-| `federation.url` | has to be there |
+| `federation.url` | none |
 | `groups.capability` | has to be there |
 | `groups.library` | has to be there |
 | `groups.most_edges` | has to be there |

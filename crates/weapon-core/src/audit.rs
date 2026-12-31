@@ -28,6 +28,10 @@ macro_rules! after {
 after! {
     /// A program of the arsenal ended.
     Arsenal = "arsenal.end",
+    /// A joined server that is a program starts. This one stands before the start.
+    ServerStart = "remote.start",
+    /// It ended or could not be started, and whether something of its process group was left.
+    ServerEnd = "remote.end",
     /// A follow of a job over `/live` ended.
     Follow = "follow.end",
     /// A handler of `weapon react` ran, with its error.
