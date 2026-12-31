@@ -14,12 +14,6 @@
       "issue": "https://github.com/korczis/weapon/issues/72"
     },
     {
-      "check": "TALK.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
       "check": "docs/ARCHITECTURE.md",
       "finding": "has no Czech twin",
       "reason": "Written in English only, before this gate.",
@@ -45,12 +39,6 @@
     },
     {
       "check": "docs/federation.md",
-      "finding": "has no Czech twin",
-      "reason": "Written in English only, before this gate.",
-      "issue": "https://github.com/korczis/weapon/issues/72"
-    },
-    {
-      "check": "docs/register.md",
       "finding": "has no Czech twin",
       "reason": "Written in English only, before this gate.",
       "issue": "https://github.com/korczis/weapon/issues/72"
