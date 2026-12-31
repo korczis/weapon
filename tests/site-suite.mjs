@@ -1902,9 +1902,9 @@ async function evidence(browser, l, env) {
     await page.locator('#state').selectOption('stand_in');
     await page.waitForFunction(() => location.search === '?state=stand_in');
     const states = () => rows.evaluateAll((found) => found.map((r) => r.dataset.state));
-    await settled(page, async () => (await states()).every((state) => state === 'stand_in'));
-    for (const state of await states()) assert.equal(state, 'stand_in');
-    assert.ok(await rows.count() > 0);
+    // The list was empty before, and an empty list holds no other state: it is waited for until it has rows.
+    await settled(page, async () => new Set(await states()).size === 1 && (await states())[0] === 'stand_in');
+    assert.deepEqual([...new Set(await states())], ['stand_in']);
   }
 
   // A part of this very suite is a test like the others: a claim leads to its row, which says how it was won.

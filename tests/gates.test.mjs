@@ -21,6 +21,7 @@ import * as generated from '../scripts/gates/generated.mjs';
 import * as numbers from '../scripts/gates/numbers.mjs';
 import * as read from '../scripts/gates/read.mjs';
 import * as served from '../scripts/gates/served.mjs';
+import * as translations from '../scripts/gates/translations.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
 import * as sources from '../scripts/gates/sources.mjs';
 
@@ -902,6 +903,48 @@ test('the review of 2026-12-30: a check that does not run, a test that is gone a
   ]);
   await planted(numbers.main, ['5-10 minutes', '41/50 hosts', '41 `alerts`', '41 *hosts*', '41&nbsp;hosts', '41 "hosts"']
     .map((said) => ['docs/reactions.md', (text) => `${text}\nIt takes ${said}.\n`, /not listed: docs\/reactions\.md: (?:5-10 minutes|41\/50 hosts|41 alerts|41.hosts)/]));
+});
+
+test('translations: a Czech document says what its English says today', async () => {
+  const judged = await heard(() => translations.main([], ROOT));
+  assert.equal(judged.code, 0, judged.said);
+
+  const en = '# One\n\n[Česky](a.cs.md)\n\n## Two\n\nAt most 10,000 values of `x.y`, 2.5 MiB.\n\n<!-- settings -->\nold 7\n<!-- /settings -->\n\n```sh\nweapon list # all\n```\n';
+  const cs = '# Jedna\n\n[English](a.md)\n\n## Dvě\n\nNejvýš 10 000 hodnot `x.y`, 2,5 MiB.\n\n<!-- settings -->\nstaré 8\n<!-- /settings -->\n\n```sh\nweapon list # vše\n```\n';
+  const made = `<!-- of: ${translations.mark(en)} -->\n${cs}`;
+  const of = (english, czech) => translations.faults('docs/a.md', 'docs/a.cs.md', (f) => ({ 'docs/a.md': english, 'docs/a.cs.md': czech })[f]);
+  assert.deepEqual(of(en, made), []);
+  assert.equal(translations.mark(en.replace('old 7', 'new 9')), translations.mark(en), 'a list that a program writes changes no mark');
+  assert.deepEqual(of('', made), ['its English, docs/a.md, is not there']);
+  const stale = /not made from today's English/;
+  for (const [english, czech, why] of [
+    [en.replace('At most', 'At least'), made, stale],
+    [en, cs, stale],
+    [en, made.replace('10 000', '1 000'), /lacks the number 10000;the English has no number 1000$/],
+    [en, made.replace('`x.y`', '`x.z`'), /lacks the name x\.y;the English has no name x\.z$/],
+    [en, made.replace('## Dvě', '### Dvě'), /^the headings are not/],
+    [en, made.replace('weapon list', 'weapon jobs'), /^the blocks are not/],
+    [en, made.replace('(a.md)', '(b.md)'), /do not link to each other/],
+  ]) assert.match(of(english, czech).join(';'), why);
+
+  const LIST = 'scripts/gates/translations-baseline.json';
+  const root = folder({ [LIST]: list(), 'docs/a.md': en, 'docs/a.cs.md': cs, 'docs/adr/0001-x.md': 'x', 'AGENTS.md': 'x' });
+  git(root, 'init', '-q', '-b', 'main');
+  commit(root, 'one');
+  git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  commit(root, 'two');
+  const asked = (...options) => heard(() => translations.main(options, root));
+  assert.match((await asked()).said, stale);
+  assert.equal((await asked('--made', 'docs/a.cs.md')).code, 0);
+  assert.equal((await asked()).code, 0);
+  assert.equal(readFileSync(join(root, 'docs/a.cs.md'), 'utf8'), made);
+  await asked('--made', 'docs/a.cs.md');
+  assert.equal(readFileSync(join(root, 'docs/a.cs.md'), 'utf8'), made, 'the mark stands once');
+  for (const wrong of ['docs/a.md', 'docs/b.cs.md']) assert.throws(() => translations.main(['--made', wrong], root), /is no Czech document beside its English/);
+  write(root, { 'docs/b.md': '# B\n' });
+  assert.match((await asked()).said, /not listed: docs\/b\.md: has no Czech twin/);
+  write(root, { [LIST]: list(entry('docs/b.md', 'has no Czech twin')) });
+  assert.match((await asked()).said, /which only shrinks: docs\/b\.md/);
 });
 
 test('experiments: a file is left out by its name alone, and only one that another takes', () => {

@@ -30,7 +30,7 @@ gates:
     summary: weapon works with the real masscan, nmap, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
-    runs: cargo bench -p weapon-core --bench discovery -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+    runs: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
     summary: the benchmarks compile and run
   - id: lean
     job: lean
@@ -113,6 +113,11 @@ gates:
     stage: [pre-commit, pre-push]
     runs: bash scripts/docs.sh --check
     summary: the documents follow the code
+  - id: translations
+    job: site
+    stage: [pre-commit]
+    runs: node scripts/gates/translations.mjs
+    summary: a Czech document was made from the English of today and leaves out no name, number, heading or command; those without a twin are a list that only shrinks
   - id: doctor
     stage: [pre-commit]
     runs: MAJORDOMUS_DOCTOR_CONTEXT=commit majordomus doctor

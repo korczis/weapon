@@ -17,7 +17,7 @@ const GOOD = '# detection: a-rule\n# reads: audit-log, network\n# techniques: T1
 
 test('every detection has a header, in the comments of its language', () => {
   const all = detections();
-  assert.deepEqual(all.map((d) => d.file), readdirSync(DETECT).filter((f) => f !== 'README.md').sort());
+  assert.deepEqual(all.map((d) => d.file), readdirSync(DETECT).filter((f) => !['README.md', 'README.cs.md'].includes(f)).sort());
   assert.deepEqual(all.filter((d) => d.rule).map((d) => d.rule), ['parent_name', 'refused_calls']);
   assert.deepEqual(header('a-rule.rules', GOOD), { name: 'a-rule', file: 'a-rule.rules',
     reads: ['audit-log', 'network'], techniques: ['T1059', 'T1083'], blind: ['this', 'that'], rule: null });

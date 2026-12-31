@@ -1,5 +1,7 @@
 # Detection rules over a recorded run
 
+*[Česky](README.cs.md)*
+
 Evaluates the two detections of [`demo/detect`](../../../demo/detect/README.md) that the demo can run,
 [`parent-name`](../../../demo/detect/parent-name.rhai) and
 [`refused-calls`](../../../demo/detect/refused-calls.rhai), over two recorded runs of the
