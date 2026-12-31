@@ -1006,3 +1006,27 @@ fn the_tests_of_this_repository_are_all_found() {
         assert_eq!(named(&tests, id).kind, kind, "{id}");
     }
 }
+
+/// A file that the library declares for its tests alone has no line that says so itself.
+#[test]
+fn a_file_that_only_tests_see_is_read_whole() {
+    let root = repository("whole");
+    let library = root.join("crates/weapon-core/src/lib.rs");
+    let text = std::fs::read_to_string(&library).unwrap();
+    write(
+        &library,
+        &format!("{text}\n#[cfg(test)]\nmod table;\nmod open;\n"),
+    );
+    for file in ["table", "open"] {
+        let test = "#[test]\nfn every_row_holds() {}\n";
+        write(
+            &root.join(format!("crates/weapon-core/src/{file}.rs")),
+            test,
+        );
+    }
+    let tests = found(&root).unwrap();
+    let rows = tests.iter().filter(|t| t.name.ends_with("every_row_holds"));
+    let rows: Vec<String> = rows.map(Test::id).collect();
+    assert_eq!(rows, ["weapon-core/table::every_row_holds"]);
+    std::fs::remove_dir_all(root).unwrap();
+}
