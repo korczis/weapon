@@ -1,5 +1,5 @@
-# The works the topics cite with `[@key]`. Names of works stay in their own language. The build
-# refuses a key that no topic cites, and a citation without its work here.
+# The works the pages cite with `[@key]`. Names of works stay in their own language. The build
+# refuses a key that nothing cites, and a citation without its work here.
 
 [saltzer]
 by = "J. H. Saltzer, M. D. Schroeder, 1975"
@@ -227,11 +227,6 @@ by = "R. A. De Millo, R. J. Lipton, A. J. Perlis, 1979"
 work = "Social Processes and Proofs of Theorems and Programs"
 venue = "Communications of the ACM"
 href = "https://doi.org/10.1145/359104.359106"
-[tamper-evident]
-by = "S. A. Crosby, D. S. Wallach, 2009"
-work = "Efficient Data Structures for Tamper-Evident Logging"
-venue = "USENIX Security Symposium"
-href = "https://www.usenix.org/legacy/event/sec09/tech/full_papers/crosby.pdf"
 [mutation]
 by = "Y. Jia, M. Harman, 2011"
 work = "An Analysis and Survey of the Development of Mutation Testing"
@@ -277,11 +272,6 @@ by = "D. Brezinski, T. Killalea, 2002"
 work = "RFC 3227: Guidelines for Evidence Collection and Archiving"
 venue = "IETF, Best Current Practice 55"
 href = "https://www.rfc-editor.org/rfc/rfc3227"
-[nist-forensics]
-by = "NIST, 2006"
-work = "SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
-venue = "NIST Special Publication"
-href = "https://csrc.nist.gov/pubs/sp/800/86/final"
 [live-risks]
 by = "B. D. Carrier, 2006"
 work = "Risks of Live Digital Forensic Analysis"
@@ -769,7 +759,7 @@ work = "Crime and Punishment: An Economic Approach"
 venue = "Journal of Political Economy"
 href = "https://doi.org/10.1086/259394"
 [killchain]
-by = "E. M. Hutchins, M. J. Cloppert, R. M. Amin"
+by = "E. M. Hutchins, M. J. Cloppert, R. M. Amin, 2011"
 work = "Intelligence-Driven Computer Network Defense Informed by Analysis of Adversary Campaigns and Intrusion Kill Chains"
 venue = "Lockheed Martin"
 href = "https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/cyber/LM-White-Paper-Intel-Driven-Defense.pdf"
@@ -802,10 +792,6 @@ href = "https://doi.org/10.1109/eCrime57793.2022.10142138"
 by = "MITRE ATT&CK"
 work = "T1490: Inhibit System Recovery"
 href = "https://attack.mitre.org/techniques/T1490/"
-[response]
-by = "NIST, 2025"
-work = "SP 800-61 Rev. 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management"
-href = "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
 [kanon]
 by = "L. Sweeney, 2002"
 work = "k-Anonymity: A Model for Protecting Privacy"
@@ -864,3 +850,172 @@ by = "D. Lehmann, J. Kinder, M. Pradel, 2020"
 work = "Everything Old is New Again: Binary Security of WebAssembly"
 venue = "USENIX Security"
 href = "https://www.usenix.org/conference/usenixsecurity20/presentation/lehmann"
+
+[laporta]
+by = "R. La Porta, F. Lopez-de-Silanes, A. Shleifer, 1999"
+work = "Corporate Ownership Around the World"
+href = "https://doi.org/10.1111/0022-1082.00115"
+[brioschi]
+by = "F. Brioschi, L. Buzzacchi, M. G. Colombo, 1989"
+work = "Risk capital financing and the separation of ownership and control in business groups"
+href = "https://doi.org/10.1016/0378-4266%2889%2990040-X"
+[vitali]
+by = "S. Vitali, J. B. Glattfelder, S. Battiston, 2011"
+work = "The Network of Global Corporate Control"
+href = "https://doi.org/10.1371/journal.pone.0025995"
+[majority]
+by = "A. Chapelle, A. Szafarz, 2005"
+work = "Controlling firms through the majority voting rule"
+href = "https://doi.org/10.1016/j.physa.2005.03.026"
+[copying]
+by = "X. L. Dong, L. Berti-Equille, D. Srivastava, 2009"
+work = "Integrating conflicting data: the role of source dependence"
+href = "https://doi.org/10.14778/1687627.1687690"
+[confidence]
+by = "J. A. Friedman, R. Zeckhauser, 2018"
+work = "Analytic Confidence and Political Decision-Making: Theoretical Principles and Experimental Evidence From National Security Professionals"
+href = "https://doi.org/10.1111/pops.12465"
+[late-filing]
+by = "M. Luypaert, T. Van Caneghem, S. Van Uytbergen, 2016"
+work = "Financial statement filing lags: An empirical analysis among small firms"
+href = "https://doi.org/10.1177/0266242615569324"
+[sovim]
+by = "Court of Justice of the European Union, Grand Chamber, 2022"
+work = "WM and Sovim SA v Luxembourg Business Registers, joined cases C-37/20 and C-601/20"
+href = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62020CJ0037"
+[esm]
+by = "Ministerstvo spravedlnosti ČR"
+work = "Evidence skutečných majitelů, oznámení o znepřístupnění veřejnosti, čteno 30. 12. 2026"
+href = "https://esm.justice.cz/ias/issm/rejstrik"
+[ares]
+by = "Ministerstvo financí ČR"
+work = "Administrativní registr ekonomických subjektů (ARES)"
+href = "https://mf.gov.cz/cs/ministerstvo/informacni-systemy/ares"
+[esm-act]
+by = "Česká republika, 2021"
+work = "Zákon č. 37/2021 Sb., o evidenci skutečných majitelů, § 4"
+href = "https://e-sbirka.gov.cz/sb/2021/37"
+[registers-act]
+by = "Česká republika, 2013"
+work = "Zákon č. 304/2013 Sb., o veřejných rejstřících právnických a fyzických osob a o evidenci svěřenských fondů"
+href = "https://e-sbirka.gov.cz/sb/2013/304"
+[accounting-act]
+by = "Česká republika, 1991"
+work = "Zákon č. 563/1991 Sb., o účetnictví, § 21a"
+href = "https://e-sbirka.gov.cz/sb/1991/563"
+[insolvency-act]
+by = "Česká republika, 2006"
+work = "Zákon č. 182/2006 Sb., o úpadku a způsobech jeho řešení (insolvenční zákon)"
+href = "https://e-sbirka.gov.cz/sb/2006/182"
+[civil-code]
+by = "Česká republika, 2012"
+work = "Zákon č. 89/2012 Sb., občanský zákoník"
+href = "https://e-sbirka.gov.cz/sb/2012/89"
+[overruns]
+by = "K. Moløkken, M. Jørgensen, 2003"
+work = "A review of software surveys on software effort estimation"
+venue = "International Symposium on Empirical Software Engineering (ISESE)"
+href = "https://doi.org/10.1109/ISESE.2003.1237981"
+[anchoring]
+by = "J. Aranda, S. Easterbrook, 2005"
+work = "Anchoring and adjustment in software estimation"
+venue = "ESEC/FSE"
+href = "https://doi.org/10.1145/1081706.1081761"
+[status-distortion]
+by = "A. P. Snow, M. Keil, 2002"
+work = "The challenge of accurate software project status reporting: a two-stage model incorporating status errors and reporting bias"
+venue = "IEEE Transactions on Engineering Management"
+href = "https://doi.org/10.1109/TEM.2002.807290"
+[keeping-mum]
+by = "H. J. Smith, M. Keil, G. Depledge, 2001"
+work = "Keeping Mum as the Project Goes Under: Toward an Explanatory Model"
+venue = "Journal of Management Information Systems"
+href = "https://doi.org/10.1080/07421222.2001.11045677"
+[escalation]
+by = "M. Keil, J. Mann, A. Rai, 2000"
+work = "Why Software Projects Escalate: An Empirical Analysis and Test of Four Theoretical Models"
+venue = "MIS Quarterly"
+href = "https://doi.org/10.2307/3250950"
+[snapshots]
+by = "M. Tufano, F. Palomba, G. Bavota, M. Di Penta, R. Oliveto, A. De Lucia, D. Poshyvanyk, 2016"
+work = "There and back again: Can you compile that snapshot?"
+venue = "Journal of Software: Evolution and Process"
+href = "https://doi.org/10.1002/smr.1838"
+[truck-factor]
+by = "G. Avelino, L. Passos, A. Hora, M. T. Valente, 2016"
+work = "A novel approach for estimating Truck Factors"
+venue = "ICPC"
+href = "https://doi.org/10.1109/ICPC.2016.7503718"
+[tech-debt]
+by = "P. Kruchten, R. L. Nord, I. Ozkaya, 2012"
+work = "Technical Debt: From Metaphor to Theory and Practice"
+venue = "IEEE Software"
+href = "https://doi.org/10.1109/MS.2012.167"
+[manski]
+by = "C. F. Manski, 2003"
+work = "Partial Identification of Probability Distributions"
+venue = "Springer Series in Statistics"
+href = "https://doi.org/10.1007/b97478"
+[ewd1036]
+by = "E. W. Dijkstra, 1988"
+work = "On the cruelty of really teaching computing science (EWD1036)"
+href = "https://www.cs.utexas.edu/~EWD/transcriptions/EWD10xx/EWD1036.html"
+[software-directive]
+by = "European Union, 2009"
+work = "Directive 2009/24/EC on the legal protection of computer programs"
+href = "https://eur-lex.europa.eu/eli/dir/2009/24/oj"
+[cz-probate]
+by = "Česká republika, 2013"
+work = "Zákon č. 292/2013 Sb., o zvláštních řízeních soudních"
+href = "https://e-sbirka.gov.cz/sb/2013/292"
+[cz-land-register]
+by = "Česká republika, 2013"
+work = "Zákon č. 256/2013 Sb., o katastru nemovitostí (katastrální zákon)"
+href = "https://e-sbirka.gov.cz/sb/2013/256"
+[cz-land-data]
+by = "Česká republika, 2013"
+work = "Vyhláška č. 358/2013 Sb., o poskytování údajů z katastru nemovitostí"
+href = "https://e-sbirka.gov.cz/sb/2013/358"
+[cz-land-viewer]
+by = "Český úřad zeměměřický a katastrální"
+work = "Nahlížení do katastru nemovitostí, úvodní stránka"
+href = "https://nahlizenidokn.cuzk.gov.cz/"
+[cz-insolvency-app]
+by = "Ministerstvo spravedlnosti České republiky"
+work = "Insolvenční rejstřík, vyhledávání dlužníků"
+href = "https://isir.justice.cz/isir/common/index.do"
+[cz-enforcement]
+by = "Česká republika, 2001"
+work = "Zákon č. 120/2001 Sb., o soudních exekutorech a exekuční činnosti (exekuční řád)"
+href = "https://e-sbirka.gov.cz/sb/2001/120"
+[cz-banks]
+by = "Česká republika, 1992"
+work = "Zákon č. 21/1992 Sb., o bankách"
+href = "https://e-sbirka.gov.cz/sb/1992/21"
+[cz-notaries]
+by = "Česká republika, 1992"
+work = "Zákon č. 358/1992 Sb., o notářích a jejich činnosti (notářský řád)"
+href = "https://e-sbirka.gov.cz/sb/1992/358"
+[zalucki]
+by = "M. Załucki, 2016"
+work = "New Rules on Liability for Inheritance Debts in Poland: Road to a Single European Law?"
+venue = "SSRN"
+href = "https://doi.org/10.2139/ssrn.2766182"
+[pl-civil-code]
+by = "Rzeczpospolita Polska, 1964"
+work = "Kodeks cywilny, art. 1015"
+href = "https://lexlege.pl/kc/art-1015/"
+[postmortem]
+by = "L. Edwards, E. Harbinja, 2013"
+work = "Protecting Post-Mortem Privacy: Reconsidering the Privacy Interests of the Deceased in a Digital World"
+venue = "SSRN"
+href = "https://doi.org/10.2139/ssrn.2267388"
+[nickerson]
+by = "R. S. Nickerson, 1998"
+work = "Confirmation Bias: A Ubiquitous Phenomenon in Many Guises"
+venue = "Review of General Psychology"
+href = "https://doi.org/10.1037/1089-2680.2.2.175"
+[cz-copyright]
+by = "Česká republika, 2000"
+work = "Zákon č. 121/2000 Sb., autorský zákon"
+href = "https://e-sbirka.gov.cz/sb/2000/121"

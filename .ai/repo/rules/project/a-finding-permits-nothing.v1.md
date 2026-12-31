@@ -4,7 +4,7 @@ version: 1
 kind: rule
 title: A finding picks among what a person permitted and permits nothing
 description: What a scanner answers is untrusted; between two steps of a flow crosses only an address that was asked for and is not excluded, and every job spends a permit of the engagement as it is then.
-statement: Hand from one scanner to the next only an IPv4 address that lies in the targets a person asked for and in no exclusion; read the engagement anew and spend a permit before every job; divide the rate among the steps; count a record of anything that was not asked for as a failure and end the flow at an address nobody permitted; and never let a finding, an event or a script start a scan any other way.
+statement: Hand from one scanner to the next only an IPv4 address that lies in the targets a person asked for and in no exclusion; read the engagement anew and spend a permit before every job; divide the rate among the steps; count a record of anything that was not asked for as a failure and end the flow at an address nobody permitted; and never let a finding or an event start a scan by itself any other way; a script that a person runs may start one with `operate`, judged like any scan.
 status: active
 class: blocking
 depends_on: [project.arsenal-is-engagement-gated@1]

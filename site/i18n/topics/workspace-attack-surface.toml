@@ -15,6 +15,7 @@ ssh-bastion:
 rotate-keys:
     ./scripts/rotate.sh
 '''
+requires = ["read-only-discovery"]
 sources = ["crates/weapon-core/src/discovery.rs", "demo/gen-lab.sh", "demo/pipelines/pivot-map.rhai", "PAPER.md"]
 title = { en = "The developer workspace as an attack surface", cs = "Vývojářský workspace jako plocha útoku" }
 about = { en = "Why recipes and scripts are a map for an intruder, how an agent changes the pace of reading it, and how to review your own map before someone else does.", cs = "Proč jsou recepty a skripty mapou pro vetřelce, jak agent mění rychlost jejího čtení a jak svou mapu projít dřív než někdo jiný." }

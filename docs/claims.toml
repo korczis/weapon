@@ -6,8 +6,14 @@
 # Facts: `<experiment>/<place>` from docs/experiments/<experiment>/published.json, which the script of
 # the experiment measures again in CI; `limits/` from the reactor's defaults; `findings/`, `live/`,
 # `script/` and `door/` from the constants of findings.rs, live.rs, rhai_engine.rs and door.rs, and the
-# defaults of `[script]`; `arsenal/` and `flows/` from those of their two crates; `rehearsal/` from those of operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
+# defaults of `[script]`; `arsenal/` and `flows/` from those of their two crates; `rehearsal/` from those of
+# operations.rs; `lean/`, `bench/` and `mcp/` counted in the proofs, the benchmarks and the
 # tools.
+#
+# A `[[list]]` below is a list inside a text. `crates/weapon/tests/docs.rs` reads the names from their
+# source, `of`, and looks for each of them in one section, `in`: a heading, the `id` of a section, or
+# the keys down to a text. A name stands there in code marks, in both languages of the site. Where the
+# text uses words of its own, `names` holds them; what it leaves out stands in `but` with the reason.
 
 [[claim]]
 file = "docs/reactions.md"
@@ -21,13 +27,13 @@ says = [
 file = "site/i18n/topics/bounded-automation.toml"
 en = [
   "deeper than the bound, {limits/depth} by default, are refused",
-  "at the permitted {limits/calls} events per firing, depth {limits/depth} alone would allow {limits/burst} firings",
+  "at the permitted {limits/calls} events per firing and one handler for each event, depth {limits/depth} alone would allow {limits/burst} firings",
   "once the count reaches its limit, {limits/per_minute} by default",
   "It may make {limits/calls} tool calls, emit {limits/calls} events, take a million script steps and run for {limits/seconds} seconds",
 ]
 cs = [
   "hlubší než mez, ve výchozím stavu {limits/depth}, se odmítnou",
-  "při povolených {limits/calls} událostech na spuštění by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
+  "při povolených {limits/calls} událostech na spuštění a jediné obsluze pro každou událost by samotná hloubka {limits/depth} dovolila {limits/burst} spuštění",
   "dosáhne jejího limitu, ve výchozím stavu {limits/per_minute}, odmítá",
   "Smí provést {limits/calls} volání nástrojů, vyvolat {limits/calls} událostí, udělat milion kroků skriptu a běžet {limits/seconds} sekund",
 ]
@@ -43,9 +49,14 @@ says = [
 [[claim]]
 file = "docs/flows.md"
 says = [
-  "A step takes at most {flows/hosts} hosts at once",
+  "A step after the first takes at most {flows/hosts} hosts at once",
   "cannot be asked** for {flows/patience} seconds ends the flow",
 ]
+
+[[claim]]
+file = "site/i18n/topics/scan-flows.toml"
+en = ["at most {flows/hosts} at once and no more than the rate allows"]
+cs = ["najednou nejvýš {flows/hosts} a ne víc, než kolik jich"]
 
 [[claim]]
 file = "docs/federation.md"
@@ -210,3 +221,345 @@ says = ["The server advertises {mcp/tools} tools"]
 file = "site/i18n/topics/audit-log.toml"
 en = ["up to {door/logged} a minute"]
 cs = ["nejvýš {door/logged}krát za minutu"]
+
+[[list]]
+file = "site/i18n/topics/command-line.toml"
+in = "commands"
+of = "commands"
+
+[[list]]
+file = "site/i18n/topics/http-openapi.toml"
+in = "routes"
+of = "routes"
+
+[[list]]
+file = "site/i18n/topics/http-openapi.toml"
+in = "practice"
+of = "operations/orchestrate"
+
+[[list]]
+file = "site/i18n/topics/mcp-server.toml"
+in = "tools"
+of = "mcp/tools"
+
+[[list]]
+file = "site/i18n/topics/audit-log.toml"
+in = "record"
+of = "log/after"
+
+[[list]]
+file = "site/i18n/topics/rhai-editor.toml"
+in = "protocol"
+of = "live/requests"
+
+[[list]]
+file = "site/i18n/topics/local-arsenal.toml"
+in = "kinds"
+of = "arsenal"
+
+[[list]]
+file = "site/i18n/topics/rust-architecture.toml"
+in = "crates"
+of = "crates"
+
+[[list]]
+file = "site/i18n/topics/exec-gate.toml"
+in = "modes"
+of = "modes"
+[list.names]
+introspect = { en = "introspection", cs = "introspekce" }
+orchestrate = { en = "orchestration", cs = "řízení schopností" }
+exec = { en = "**exec**", cs = "**exec**" }
+
+[[list]]
+file = "site/i18n/topics/capability-contract.toml"
+in = "record"
+of = "invocation"
+[list.names]
+program = { en = "a program,", cs = "obsahuje program," }
+args = { en = "its arguments,", cs = "jeho argumenty," }
+cwd = { en = "a working directory", cs = "pracovní složku" }
+max_extra = { en = "how many arguments a call may add", cs = "kolik argumentů smí volání přidat" }
+
+[[list]]
+file = "site/i18n/use-cases/audit-mcp-agent-reach.toml"
+in = "gates"
+of = "mcp/tools without weapon_"
+
+[[list]]
+file = "site/i18n/topics/proofs-and-measurements.toml"
+in = "proof"
+of = "proofs"
+[list.names]
+Basic = { en = "exec gate", cs = "bráně exec" }
+Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
+Egress = { en = "scope gate", cs = "bráně rozsahu" }
+Exclusion = { en = "excluded ones are cut out", cs = "po odečtení vyloučených" }
+Findings = { en = "difference of two scans", cs = "rozdílu dvou skenů" }
+Flow = { en = "hosts a flow hands on", cs = "předává flow" }
+Follow = { en = "following a scan", cs = "sledování skenu" }
+Guard = { en = "guard of reactions", cs = "pojistce reakcí" }
+Live = { en = "which web page may ask", cs = "která webová stránka se smí ptát" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
+
+[[list]]
+file = "site/i18n/site.toml"
+in = "tests.suites.proofs.about"
+of = "proofs"
+[list.names]
+Basic = { en = "exec gate", cs = "brány exec" }
+Correlation = { en = "radio and network", cs = "z rádia a ze sítě" }
+Egress = { en = "scan scope", cs = "rozsahu skenu" }
+Exclusion = { en = "left after exclusions", cs = "zbudou po vyloučení" }
+Findings = { en = "difference of two scans", cs = "rozdíl dvou skenů" }
+Flow = { en = "hosts a flow hands on", cs = "které předává flow" }
+Follow = { en = "a lost connection", cs = "po ztraceném spojení" }
+Guard = { en = "limits of reactions", cs = "limitů reakcí" }
+Live = { en = "origin of web pages", cs = "původ webových stránek" }
+Tools = { en = "what a tool of a joined server may do", cs = "co smí nástroj připojeného serveru" }
+
+[[list]]
+file = "site/i18n/capabilities.toml"
+in = "about.local-root-just-bench"
+of = "benchmarks"
+[list.names]
+slug = { en = "identifiers", cs = "identifikátory" }
+discover_50_crates = { en = "discovery", cs = "zjišťování" }
+filter_query = { en = "filters", cs = "filtry" }
+rhai_check_200_lines = { en = "scripts", cs = "skripty" }
+rhai_run_1000_events = { en = "scripts", cs = "skripty" }
+engagement_permit_and_cover = { en = "scope checks", cs = "kontrolu rozsahu" }
+findings_changes_10000 = { en = "comparing scans", cs = "porovnání skenů" }
+findings_read_10000 = { en = "comparing scans", cs = "porovnání skenů" }
+findings_groups_300 = { en = "comparing scans", cs = "porovnání skenů" }
+library_survey_frame_1024 = { en = "a library", cs = "knihovnu" }
+cut_100_addresses_out_of_a_slash_15 = { en = "cutting out addresses", cs = "vyjmutí adres" }
+read_1000_open_ports = { en = "reading open ports", cs = "čtení otevřených portů" }
+
+[[list]]
+file = "README.md"
+in = "Quality bar (enforced from day one)"
+of = "benchmarks"
+[list.names]
+slug = "slug"
+discover_50_crates = "criterion: discovery"
+filter_query = "filtering"
+rhai_check_200_lines = "filtering, rhai"
+rhai_run_1000_events = "filtering, rhai"
+engagement_permit_and_cover = "the engagement"
+findings_changes_10000 = "reading, difference and grouping of scans"
+findings_read_10000 = "reading, difference and grouping of scans"
+findings_groups_300 = "reading, difference and grouping of scans"
+library_survey_frame_1024 = "the benchmark of the library"
+cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
+read_1000_open_ports = "and the arsenal"
+
+[[list]]
+file = "PAPER.md"
+in = "8.6 Reproducibility and quality bar"
+of = "benchmarks"
+[list.names]
+slug = "slugs"
+discover_50_crates = "cover discovery"
+filter_query = "filtering"
+rhai_check_200_lines = "the script engine"
+rhai_run_1000_events = "the script engine"
+engagement_permit_and_cover = "the engagement check"
+findings_changes_10000 = "the comparison of scans"
+findings_read_10000 = "the comparison of scans"
+findings_groups_300 = "the comparison of scans"
+library_survey_frame_1024 = "the library"
+cut_100_addresses_out_of_a_slash_15 = "and the arsenal"
+read_1000_open_ports = "and the arsenal"
+
+[[list]]
+file = "README.md"
+in = "Architecture"
+of = "crates"
+[list.but]
+weapon-site = "it makes the website and is no part of the program"
+
+[[list]]
+file = "README.md"
+in = "Quick start"
+of = "variables"
+
+[[list]]
+file = "README.md"
+in = "Federation and submodules (DRY)"
+of = "submodules"
+
+[[list]]
+file = "README.md"
+in = "Quality bar (enforced from day one)"
+of = "proofs"
+[list.names]
+Basic = "the exec safety gate is proven"
+
+[[list]]
+file = "README.md"
+in = "Layout"
+of = "folders"
+[list.but]
+crates = "each crate has a line of its own"
+
+[[list]]
+file = "README.md"
+in = "Layout"
+of = "crates"
+
+[[list]]
+file = "PAPER.md"
+in = "3.1 Overview"
+of = "crates"
+[list.but]
+weapon-site = "it makes the website and is no part of the program"
+
+[[list]]
+file = "PAPER.md"
+in = "3.1 Overview"
+of = "functions"
+
+[[list]]
+file = "PAPER.md"
+in = "3.3 Capability model"
+of = "invocation"
+
+[[list]]
+file = "PAPER.md"
+in = "3.5 Composition (Rhai) and extension (plugins)"
+of = "functions"
+
+[[list]]
+file = "PAPER.md"
+in = "4. The security model, formalized"
+of = "modes"
+
+[[list]]
+file = "PAPER.md"
+in = "4. The security model, formalized"
+of = "theorems of Basic"
+
+[[list]]
+file = "PAPER.md"
+in = "4. The security model, formalized"
+of = "theorems of Egress"
+
+[[list]]
+file = "PAPER.md"
+in = "7.4 Controls as architecture, not promises"
+of = "proofs"
+[list.names]
+Basic = "the exec gate"
+Egress = "the scan scope"
+Exclusion = "once the excluded ones are cut out"
+Flow = "the hosts a flow hands"
+Guard = "bounds on reactions"
+Tools = "the effect of a joined server's tool"
+[list.but]
+Correlation = "a score, no control"
+Findings = "it reads results and stops nothing"
+Follow = "it reads events and stops nothing"
+
+[[list]]
+file = "PAPER.md"
+in = "8.6 Reproducibility and quality bar"
+of = "gates of verify"
+[list.names]
+lint = "formatting + clippy"
+test = "the full test suite"
+coverage = "line-coverage gate"
+lean = "lean 4 proof build"
+lockfile-public = "a lockfile gate"
+site = "the site with"
+site-e2e = "its browser test"
+site-audit = "its audit"
+demo-test = "the demo test"
+experiments = "the experiments"
+
+[[list]]
+file = "PAPER.md"
+in = "11. Limitations and future work"
+of = "operations"
+
+[[list]]
+file = "PAPER.md"
+in = "Appendix A. Reproduce"
+of = "gates of verify"
+[list.names]
+lint = "lint,"
+test = "tests,"
+coverage = "coverage,"
+lean = "lean,"
+lockfile-public = "lockfile,"
+site = "site, gates"
+gates = "gates,"
+site-e2e = "browser test,"
+site-audit = "site audit,"
+demo-test = "demo test,"
+experiments = "experiments"
+
+[[list]]
+file = "PAPER.md"
+in = "Appendix B. Artifact map"
+of = "proofs"
+
+[[list]]
+file = "PAPER.md"
+in = "Appendix B. Artifact map"
+of = "crates"
+[list.names]
+weapon = "crates/weapon/src/"
+weapon-core = "crates/weapon-core/src/"
+
+[[list]]
+file = "TALK.md"
+in = "3. The tool, as architecture"
+of = "modes"
+
+[[list]]
+file = "docs/ARCHITECTURE.md"
+in = "Two registries and a list of programs"
+of = "operations"
+
+[[list]]
+file = "docs/ARCHITECTURE.md"
+in = "Two registries and a list of programs"
+of = "functions"
+
+[[list]]
+file = "docs/ARCHITECTURE.md"
+in = "What stands between a request and its effect"
+of = "modes"
+
+[[list]]
+file = "docs/ARCHITECTURE.md"
+in = "What stands between a request and its effect"
+of = "proofs"
+
+[[list]]
+file = ".ai/repo/README.md"
+in = "Tracked repository context"
+of = "sections"
+
+[[list]]
+file = ".ai/repo/README.md"
+in = "Tracked repository context"
+of = "workflows"
+[list.names]
+task-lifecycle = "the task lifecycle"
+plan = "taking work from the plan"
+continuity = "continuity"
+use-cases = "writing a majordomus use case"
+
+[[list]]
+file = ".ai/repo/workflows/README.md"
+in = "Workflows"
+of = "workflows"
+
+[[claim]]
+file = "docs/experiments/detection-rules/README.md"
+says = [
+  "when at least {detection-rules/refusals/at_least:w} of the last {detection-rules/refusals/among:w} requests",
+  "Four steps start the same {detection-rules/pair/0/starts:w} recipes",
+]

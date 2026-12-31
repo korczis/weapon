@@ -28,6 +28,12 @@ of them told engagements in the past tense without a single source.
 - **A measurement can be repeated.** Its script lives in `docs/experiments/<name>/`, compares its
   result with the published one and runs in CI (`scripts/experiments.sh`). Every script there runs but one
   named `*.shared.mjs`, a module that another experiment takes.
+- **A calculated example holds its numbers.** Its script lists them in `numbers.json`, and
+  `scripts/gates/numbers.mjs` accepts them in that paper alone. A number that is neither calculated,
+  measured nor cited is refused.
+- **A case from our own work is composed** (ADR 0012): a kind of trouble and a procedure, with no name,
+  place, date or exact amount from a real case. A person compares the page with its source.
+- **A case leads to its services.** `services` names them and the build derives the link back.
 - **A work is checked before it is cited**: its DOI at Crossref, or its official page.
 - **Threat papers serve the defender.** They model stages, dependencies and costs, and give no
   operational instructions.

@@ -6,7 +6,7 @@
 # The folder whose scripts and recipes become tools. `~` is expanded. Override: WEAPON_ROOT
 root = "~/dev"
 
-# Vendored submodules are scanned in addition to `root`.
+# Vendored submodules are read in addition to `root`. Override: WEAPON_MODULES_DIR
 modules_dir = "external"
 
 # HTTP bind address. Keep it on loopback. Override: WEAPON_BIND
@@ -29,8 +29,9 @@ rhai_dir = ".weapon/scripts"
 # Default: none.
 # plugins_dir = "~/.config/weapon/plugins"
 
-# What the client agreed to (engagement.example.toml). Empty: no scan and no active
-# program of the arsenal starts. Recipes, scripts and passive programs such as whois do not ask it.
+# What the client agreed to (engagement.example.toml). Empty: no scan and no active program of the arsenal
+# starts, neither through a joined scanner nor with nmap. Recipes, scripts and passive programs such as whois
+# do not ask it.
 engagement = ""
 
 # Exec also needs a non-empty token, supplied out of band.
@@ -51,9 +52,11 @@ engagement = ""
 # Off, callers see only the modes: no capability, no engagement, and nothing of a neighbour. Every
 # operation but `library` is then refused, a scan, its plan and a call included.
 introspect = true    # list, describe and discover again
-orchestrate = true   # invoke discovered capabilities and run Rhai pipelines
-exec = false         # arbitrary command execution — off by default
-elevated = false     # invoke capabilities marked high danger, such as native plugins and nmap
+# Off, no capability, script or program of the arsenal runs, and every operation is refused: no library and
+# no neighbour is asked, not even for the list of its tools, and the engagement is not shown.
+orchestrate = true   # run capabilities, Rhai and the arsenal, work with a neighbour, ask a library
+exec = false         # arbitrary command execution — off by default; WEAPON_EXEC=1 turns it on
+elevated = false     # start what is marked high danger: native plugins and nmap; WEAPON_ELEVATED=1 turns it on
 
 # When a script ends that does not end by itself, and how large a value of it may grow, over every
 # surface. These are the defaults. Reading the script counts as well. A program or a call that the
@@ -86,7 +89,8 @@ description = "Port scans as jobs with events; masscan judges scope and rate"
 # ["masscan_scan_start", "masscan_jobs_cancel"] lets it scan and stop a job, also one that
 # another client of the server started.
 allow = []
-# Its own programs are listed and not run, so a scan cannot go round the engagement.
+# Its own programs are listed and not run, so that none of them goes round the engagement. A recipe
+# elsewhere that starts a scanner is not covered.
 sources = ["external/masscan"]
 # contract = "..."             # `weapon tools masscan` tells it; other tools are then refused
 # token_env = "MASSCAN_TOKEN"   # the variable's name, never the token

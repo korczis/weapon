@@ -1,4 +1,5 @@
 lab = "editor"
+requires = ["rhai-pipelines", "http-openapi"]
 sources = ["crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon/src/pages.rs", "crates/weapon/src/door.rs", "crates/weapon/src/token.rs", "crates/weapon-core/src/rhai_engine.rs", "crates/weapon-core/src/scripts.rs", "site/static/assets/editor.js", "lean/Weapon/Live.lean"]
 title = { en = "The Rhai editor: a script you run as you write", cs = "Editor Rhai: skript, který spouštíte při psaní" }
 about = { en = "A browser editor for weapon's Rhai scripts: highlighting, completion, faults as you type and live runs over one WebSocket, with the rule on who may open it.", cs = "Editor skriptů Rhai v prohlížeči: zvýraznění, doplňování, chyby při psaní, živé spouštění přes jeden WebSocket a pravidlo, kdo ho smí otevřít." }
@@ -68,7 +69,7 @@ After a lost connection a new `follow` goes on from the last cursor, so [no even
 
 The parser stops at the first fault, so there is never more than one mark. A misspelt function is no fault of syntax and shows up only in a run. A saved script becomes a [capability](topic:capability-contract), so an agent can call it by name.
 
-Programs without a socket have the same parts: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
+Programs without a socket can check a script and list the functions too: `POST /rhai/check` and `GET /rhai/functions` over [HTTP](topic:http-openapi), `weapon_rhai_check` and `weapon_rhai_functions` over [MCP](topic:mcp-server).
 '''
 cs = '''
 WebSocket je jedno trvalé spojení, ve kterém může jako první promluvit kterákoli strana [@websocket]. Každý textový rámec nese jeden objekt JSON. Požadavek má číslo a [každá odpověď na něj nese stejné](test:weapon/live::tests::a_script_is_checked_run_saved_and_opened):
@@ -85,7 +86,7 @@ Po ztrátě spojení nový `follow` naváže od posledního kurzoru, takže [ž�
 
 Parser se zastaví u první chyby, takže značka není nikdy víc než jedna. Překlep v názvu funkce není syntaktická chyba a ukáže se až při běhu. Uložený skript se stane [schopností](topic:capability-contract), takže ho agent může zavolat jménem.
 
-Programy bez socketu mají k dispozici totéž: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
+Zkontrolovat skript a vypsat funkce mohou i programy bez socketu: `POST /rhai/check` a `GET /rhai/functions` přes [HTTP](topic:http-openapi), `weapon_rhai_check` a `weapon_rhai_functions` přes [MCP](topic:mcp-server).
 '''
 [[sections]]
 id = "origin"
@@ -132,7 +133,7 @@ Running a script here runs real programs with your rights. The editor adds no is
 - `sh()` works only when [exec mode](topic:exec-gate) is on **and** you type the token; [the caller’s token is compared](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses), as on `/rhai` and `/exec`;
 - a file name consists of letters, digits, hyphens and underscores, so a save cannot leave the scripts folder. It replaces a script of the same name without asking.
 
-Every call, every save and every refusal is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute.
+Every call, every save and every refusal by a mode or a token is written to the [audit log](topic:audit-log) with the caller `live`; refusals a stranger can cause are only counted past 60 a minute. A malformed request and a second script at the same time are only answered.
 '''
 cs = '''
 Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co popisuje [výklad o pipeline](topic:rhai-pipelines), editor žádnou izolaci nepřidává. Zužují to čtyři věci:
@@ -142,5 +143,5 @@ Spuštěný skript tu spouští skutečné programy s vašimi právy. K tomu, co
 - `sh()` funguje, jen když je zapnutý [režim exec](topic:exec-gate) **a** zadáte token. [Token volajícího se porovnává](test:weapon/live::tests::the_shell_needs_the_callers_token_and_a_closed_mode_refuses) stejně jako na `/rhai` a `/exec`;
 - název souboru tvoří písmena, číslice, pomlčky a podtržítka, takže uložení nemůže opustit složku skriptů. Skript stejného jména přepíše bez ptaní.
 
-Každé volání, uložení i odmítnutí se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají.
+Každé volání, uložení i odmítnutí kvůli režimu nebo tokenu se zapíše do [auditního logu](topic:audit-log) s volajícím `live`. Odmítnutí, která může vyvolat kdokoli cizí, se nad 60 za minutu jen počítají. Na chybný požadavek nebo druhý skript najednou server jen odpoví.
 '''

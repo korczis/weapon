@@ -12,6 +12,7 @@ preset = '''
   ]
 }
 '''
+requires = ["capability-contract", "read-only-discovery"]
 sources = ["crates/weapon-core/src/plugin.rs", "crates/weapon-core/src/plugin_ffi.rs", "crates/weapon-core/src/discovery.rs", "crates/weapon-core/src/registry.rs"]
 title = { en = "Native plugins: two functions and full trust", cs = "Nativní pluginy: dvě funkce a plná důvěra" }
 about = { en = "The C interface through which a shared library adds capabilities to weapon, why it is so narrow, and why loading a library already means running it.", cs = "Rozhraní v C, kterým sdílená knihovna přidává do weapon schopnosti, proč je tak úzké a proč načíst knihovnu už znamená spustit ji." }

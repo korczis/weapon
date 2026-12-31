@@ -192,6 +192,16 @@ pub fn faults(id: &str, lang: &str, paper: &Value) -> Vec<String> {
                 ));
             }
         }
+        let drawn = |kind: &str| list(&x["figure"]["edges"]).any(|e| e[2] == *kind);
+        for kind in x["figure"]["legend"].as_object().into_iter().flatten() {
+            if !drawn(kind.0) {
+                say(format!(
+                    "figure of `{}`: no edge is `{}`",
+                    s(x, "id"),
+                    kind.0
+                ));
+            }
+        }
     }
     out
 }
@@ -274,15 +284,18 @@ mod tests {
         paper["sections"].as_array_mut().unwrap().swap(0, 4);
         paper["sections"][1]["text"] = json!("[fig:ghost]");
         paper["sections"][1]["figure"]["edges"] = json!([["a", "z", "default"]]);
+        paper["sections"][1]["figure"]["legend"] = json!({ "default": "holds", "peer": "talks" });
         let said = faults("p", "en", &paper).join("\n");
         for why in [
             "the roles do not follow",
             "never refers to [fig:model]",
             "[fig:ghost] refers to nothing",
             "names no node `z`",
+            "no edge is `peer`",
         ] {
             assert!(said.contains(why), "{why}: {said}");
         }
+        assert!(!said.contains("no edge is `default`"), "{said}");
     }
 
     #[test]
