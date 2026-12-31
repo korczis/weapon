@@ -24,6 +24,7 @@ import * as read from '../scripts/gates/read.mjs';
 import * as served from '../scripts/gates/served.mjs';
 import * as translations from '../scripts/gates/translations.mjs';
 import * as audit from '../scripts/gates/site-audit.mjs';
+import * as uses from '../scripts/gates/uses.mjs';
 import * as sources from '../scripts/gates/sources.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -979,6 +980,23 @@ test('address: the site has one, and a configuration without it is refused', () 
   assert.equal(address.address('base_url = "https://a.example/b"\n'), 'https://a.example/b/');
   assert.throws(() => address.address('title = "x"'), /names no base_url/);
   assert.ok(address.SITE.endsWith('/weapon/'));
+});
+
+test('uses: a capability that nothing runs is refused unless it is listed with its reason', async () => {
+  const kept = 'scripts/gates/uses-baseline.json';
+  const root = folder({ [kept]: list(entry('uses', 'local-a')) });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'update-ref', 'refs/remotes/origin/main', commit(root, 'one'));
+  commit(root, 'two');
+  const found = [{ check: 'uses', finding: 'local-a', why: [] }];
+  assert.equal((await heard(() => uses.main(root, found))).code, 0);
+  const more = await heard(() => uses.main(root, [...found, { check: 'uses', finding: 'local-b', why: [] }]));
+  assert.equal(more.code, 1);
+  assert.match(more.said, /not listed: uses: local-b/);
+  assert.match((await heard(() => uses.main(root, []))).said, /no longer fails, take it out of .*: uses: local-a/);
+  // The programs are asked about this repository, and one that cannot answer says why.
+  assert.ok(uses.alone(ROOT).every((f) => f.check === 'uses' && f.finding.startsWith('local-')));
+  assert.throws(() => uses.alone(ROOT, join(TMP, 'no-site')), /weapon-site .* did not answer/);
 });
 
 test('papers: an article below the bar is refused unless it is listed, and one above it leaves the list', async () => {

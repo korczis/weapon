@@ -278,11 +278,8 @@ mod tests {
             (bare.id.as_str(), bare.danger),
             ("plugin-libx-so-describe", Danger::High)
         );
-        assert!(
-            bare.why[0].contains("libx.so.json beside it was not read"),
-            "{:?}",
-            bare.why
-        );
+        let why = &bare.why[0];
+        assert!(why.contains("libx.so.json beside it was not read"), "{why}");
         let text = r#"{"name":"x","capabilities":[{"id":"a","name":"a","program":"true"}]}"#;
         assert_eq!(bare.definition.unwrap().unread, [""; 0]);
         std::fs::write(beside(&library), [0xff]).unwrap();
@@ -291,11 +288,8 @@ mod tests {
         std::fs::write(beside(&library), r#"{"name":"z"}"#).unwrap();
         let empty = described(&library).remove(0);
         assert_eq!(empty.id, "plugin-libx-so-describe");
-        assert!(
-            empty.why[0].contains("names no capability"),
-            "{:?}",
-            empty.why
-        );
+        let why = &empty.why[0];
+        assert!(why.contains("names no capability"), "{why}");
         std::fs::write(beside(&library), text).unwrap();
         let told = described(&library).remove(0);
         assert_eq!(told.id, "plugin-x-a");

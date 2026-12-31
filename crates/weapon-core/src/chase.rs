@@ -328,6 +328,13 @@ impl<'a> Chase<'a> {
                 let folders = run.folder.iter().map(|folder| matching(root, folder, file));
                 if let Some(all) = folders.collect::<Option<Vec<_>>>() {
                     let all: BTreeSet<String> = all.into_iter().flatten().collect();
+                    // Without a file that fits, the program gets the pattern as its name.
+                    if all.is_empty() {
+                        let mut found = Found::unread(run.line, GONE);
+                        found.through.clone_from(&through);
+                        out.found.push(found);
+                        out.unread.insert(GONE.into());
+                    }
                     for one in all.into_iter().rev() {
                         let mut run = run.clone();
                         run.words
@@ -591,20 +598,22 @@ mod tests {
             assert_eq!(reached.unread.len(), unread, "{text}");
         }
         assert!(told(&root, "node --test push.mjs").0[0].contains("git push"));
-        // A pattern means each file that fits it.
+        // A pattern means each file that fits it. One that fits none names a file that is not there.
         for (text, sign) in [
+            ("for f in x*.m*s none*; do node $f; done", "is not read"),
             ("for f in scr*/*ploy.sh; do bash \"$f\"; done", push),
             ("bash ./pu?h.mjs", "is not read"),
             ("node pu*.mjs", "git push"),
             ("node [p]ush.mjs", "is not read"),
             ("node **/a.mjs", "is not read"),
+            ("node ../x*.mjs", "is not read"),
             ("node --test pu*.mjs", "git push"),
             ("node --test 'x*' \"$X\"", "is not read"),
         ] {
             let (found, _) = told(&root, text);
             assert!(found.iter().any(|f| f.contains(sign)), "{text}: {found:?}");
         }
-        let (found, reached) = told(&root, "for f in x*.m*s none*; do node $f; done");
+        let (found, reached) = told(&root, "for f in x*.m*s; do node $f; done");
         assert_eq!(found, [""; 0]);
         assert!(reached.files.contains_key("x.mjs") && reached.files.len() == 1);
         // A script is followed with the words that it is given.

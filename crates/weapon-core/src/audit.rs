@@ -99,6 +99,8 @@ kinds! {
     Flow = "flow.start",
     /// A program of the arsenal, with [`After::Arsenal`].
     Arsenal = "arsenal.run",
+    /// A change of a case.
+    Case = "case",
     /// A follow of a job, with [`After::Follow`].
     Follow = "follow",
 }

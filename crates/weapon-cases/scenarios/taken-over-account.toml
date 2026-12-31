@@ -1,0 +1,57 @@
+# Constructed. An audit export is read, a measure is verified by a second one.
+end = "answered"
+title = { en = "A mailbox that forwards", cs = "Schránka, která přeposílá" }
+question = { en = "Was the account used by somebody else, and is it the client's again?", cs = "Používal účet někdo jiný a má ho klient zase pod kontrolou?" }
+
+[[file]]
+name = "okta.json"
+source = { en = "administrator of the client", cs = "správce klienta" }
+media = "application/json"
+reader = "okta"
+events = 10
+text = """
+[
+{"uuid":"1","published":"2026-05-01T02:00:00Z","eventType":"user.session.start","actor":{"alternateId":"ann@example.com"}},
+{"uuid":"2","published":"2026-05-01T02:04:00Z","eventType":"user.mfa.factor.activate","actor":{"alternateId":"ann@example.com"}}
+]
+"""
+
+[[file]]
+name = "restored.txt"
+source = { en = "administrator of the client", cs = "správce klienta" }
+text = { en = """
+2026-05-02 10:00 UTC: all sessions of ann@example.com ended, second factor removed, password changed.
+2026-05-02 10:20 UTC: Ann signed in from the office with a new factor; the old one was refused.
+""", cs = """
+2026-05-02 10:00 UTC: relace účtu ann@example.com ukončeny, druhý faktor odebrán, heslo změněno.
+2026-05-02 10:20 UTC: Ann se přihlásila z kanceláře s novým faktorem; starý byl odmítnut.
+""" }
+
+[[file]]
+name = "statement.txt"
+source = "Ann"
+text = { en = """
+I was asleep at two in the morning and did not add a second factor.
+""", cs = """
+Ve dvě ráno jsem spala a žádný druhý faktor jsem nepřidala.
+""" }
+
+[[say]]
+kind = "finding"
+text = { en = "A factor was added at night that the owner of the account did not add", cs = "V noci přibyl druhý faktor, který majitelka účtu nepřidala" }
+facts = { impact = { en = "Whoever added it could keep passing the second factor", cs = "Kdo ho přidal, mohl dál procházet dotazem na druhý faktor" } }
+supports = ["a2#L2", "a4#L1"]
+
+[[say]]
+kind = "action"
+text = { en = "End the sessions, remove the factor and change the password", cs = "Ukončit relace, odebrat faktor a změnit heslo" }
+facts = { owner = { en = "administrator of the client", cs = "správce klienta" }, because = "f1" }
+to = ["reviewed", "authorized", "performed", "verified"]
+shows = ["a3#L1-2"]
+why = { en = "The old factor was refused afterwards.", cs = "Starý faktor byl potom odmítnut." }
+
+[[say]]
+kind = "decision"
+text = { en = "Somebody else had access to the account by 1 May; since 2 May the client controls it again", cs = "Nejpozději 1. května měl k účtu přístup někdo jiný; od 2. května ho má klient zase pod kontrolou" }
+facts = { result = "decided" }
+supports = ["a2", "a3"]

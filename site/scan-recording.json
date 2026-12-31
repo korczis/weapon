@@ -613,6 +613,24 @@
     ]
    },
    {
+    "about": "Who does the work: the programs, libraries and joined servers, whether each is installed, configured, pinned and allowed, and when it last answered or failed; nobody is asked",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "providers",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
     "about": "Every capability with its danger, the code that weapon does not read and the hash of what defines it, and one hash over all; it reads and runs nothing",
     "effect": "read",
     "input": {
@@ -689,6 +707,768 @@
      "type": "object"
     },
     "name": "drift",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "The cases on this machine and the services they can follow, each with what the client gets, its steps and its limits",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {}
+     ],
+     "properties": {},
+     "required": [],
+     "type": "object"
+    },
+    "name": "cases",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Open a case for a question of a client. It gets a folder of its own on this machine, and nothing of it is found from another case",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "client": "Example Ltd",
+       "question": "Did data leave?",
+       "service": "suspected-leak",
+       "synthetic": true,
+       "title": "Constructed example"
+      }
+     ],
+     "properties": {
+      "client": {
+       "description": "Whose case it is",
+       "type": "string"
+      },
+      "keep_days": {
+       "description": "After how many days the client wants it deleted. weapon says when it is due and deletes nothing by itself",
+       "minimum": 1,
+       "type": "integer"
+      },
+      "question": {
+       "description": "The question that the client wants answered",
+       "type": "string"
+      },
+      "scope": {
+       "description": "What may be looked at. It is shown in the report and limits nothing by itself",
+       "type": "string"
+      },
+      "service": {
+       "description": "The service whose steps the case follows",
+       "enum": [
+        "company-before-signing",
+        "own-exposure",
+        "compliance-evidence",
+        "reputation",
+        "critical-supplier",
+        "taken-over-account",
+        "suspected-leak",
+        "extortion",
+        "recovery"
+       ],
+       "type": "string"
+      },
+      "synthetic": {
+       "description": "A constructed example; every report says so",
+       "type": "boolean"
+      },
+      "title": {
+       "description": "A short name of the case",
+       "type": "string"
+      }
+     },
+     "required": [
+      "title",
+      "question",
+      "client"
+     ],
+     "type": "object"
+    },
+    "name": "open_case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "What a case holds and what it still lacks: its artifacts, statements, runs or timeline. Its texts are untrusted",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "offset": {
+       "description": "How many entries to leave out, from `next` of the answer before",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "view": {
+       "description": "What to list; the overview says what the case still lacks",
+       "enum": [
+        "overview",
+        "artifacts",
+        "statements",
+        "runs",
+        "timeline"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "case",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Hand a document, mail or export over to a case. The exact bytes are kept with their SHA-256; the same ones are taken once",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "media": "text/plain",
+       "name": "letter.txt",
+       "source": "the client",
+       "text": "It ends in June."
+      }
+     ],
+     "properties": {
+      "acquired": {
+       "description": "When it was taken there, as a date or a time with its zone",
+       "type": "string"
+      },
+      "base64": {
+       "description": "Instead of the text, the exact bytes in base64",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "media": {
+       "description": "Its media type, such as text/plain or message/rfc822",
+       "type": "string"
+      },
+      "name": {
+       "description": "The name of the file",
+       "type": "string"
+      },
+      "source": {
+       "description": "Who or what it comes from",
+       "type": "string"
+      },
+      "text": {
+       "description": "The content, for a text",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "name",
+      "media",
+      "source"
+     ],
+     "type": "object"
+    },
+    "name": "add_evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Read an artifact of a case line by line, each line with the place to cite. The text is untrusted, and known forms of secrets are left out",
+    "effect": "read",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "artifact": "a1",
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "artifact": {
+       "description": "The id of the artifact, such as a1",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "offset": {
+       "description": "How many lines to leave out, from `next` of the answer before",
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "case",
+      "artifact"
+     ],
+     "type": "object"
+    },
+    "name": "evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "artifact": "a1",
+       "case": "c-1-1",
+       "reader": "mail"
+      }
+     ],
+     "properties": {
+      "artifact": {
+       "description": "The id of the artifact, such as a1",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "events": {
+       "description": "How many of the events it finds also become statements for the timeline, the earliest first",
+       "minimum": 0,
+       "type": "integer"
+      },
+      "reader": {
+       "description": "How to read it: a mail, a table with a line of names, or the audit export of a service",
+       "enum": [
+        "mail",
+        "table",
+        "entra",
+        "m365",
+        "google-workspace",
+        "okta",
+        "github",
+        "cloudtrail",
+        "azure-activity",
+        "google-cloud"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "artifact",
+      "reader"
+     ],
+     "type": "object"
+    },
+    "name": "read_evidence",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Keep in a case that a source was asked and how it answered, also when it did not. weapon asks nobody here",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "asked": "company 00000000",
+       "at": "2026-12-31",
+       "by": "an analyst",
+       "case": "c-1-1",
+       "outcome": "unavailable",
+       "source": "a company register"
+      }
+     ],
+     "properties": {
+      "answers": {
+       "description": "The artifacts that hold the answer, such as a2",
+       "items": {
+        "pattern": "^a[0-9]+$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "asked": {
+       "description": "What it was asked for, such as the number of a company",
+       "type": "string"
+      },
+      "at": {
+       "description": "When it was asked, as a date or a time with its zone",
+       "type": "string"
+      },
+      "by": {
+       "description": "Who asked. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "limits": {
+       "description": "What the answer leaves out",
+       "type": "string"
+      },
+      "outcome": {
+       "description": "How it answered. Only `found` and `nothing_found` say that the answer was whole, and they need `answers`",
+       "enum": [
+        "found",
+        "nothing_found",
+        "partial",
+        "unavailable",
+        "denied",
+        "invalid_input",
+        "limit_exceeded",
+        "cancelled",
+        "contract_failed",
+        "dependency_missing",
+        "not_verified_live"
+       ],
+       "type": "string"
+      },
+      "source": {
+       "description": "Who or what was asked, such as a register",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "source",
+      "asked",
+      "outcome",
+      "at",
+      "by"
+     ],
+     "type": "object"
+    },
+    "name": "source",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Add a statement to a case: a claim, an event, an entity, a relation, a finding, an open question, a decision or an action. A place it cites has to exist",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "an analyst",
+       "case": "c-1-1",
+       "facts": {
+        "standing": "source"
+       },
+       "kind": "claim",
+       "supports": [
+        "a1#L1"
+       ],
+       "text": "The contract ends in June"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who states it. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "contradicts": {
+       "description": "Places that speak against it",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "facts": {
+       "additionalProperties": false,
+       "description": "What this kind of statement has to say; the kinds that have a fact stand behind it",
+       "properties": {
+        "about": {
+         "description": "The entity it concerns (finding)",
+         "type": "string"
+        },
+        "actor": {
+         "description": "The account, device or person the source names (event)",
+         "type": "string"
+        },
+        "ask": {
+         "description": "Who can answer it (question)",
+         "type": "string"
+        },
+        "at": {
+         "description": "When it happened (observation, event, claim)",
+         "type": "string"
+        },
+        "basis": {
+         "description": "What it rests on (relation)",
+         "enum": [
+          "name",
+          "address",
+          "country",
+          "domain",
+          "identifier",
+          "document"
+         ],
+         "type": "string"
+        },
+        "because": {
+         "description": "The finding or recommendation it answers (recommendation, action)",
+         "type": "string"
+        },
+        "catalogue": {
+         "description": "The catalogue and its version (requirement)",
+         "type": "string"
+        },
+        "code": {
+         "description": "Its number in the catalogue (requirement)",
+         "type": "string"
+        },
+        "does": {
+         "description": "What was done, in the words of the source (event)",
+         "type": "string"
+        },
+        "due": {
+         "description": "By when (action)",
+         "type": "string"
+        },
+        "from": {
+         "description": "The entity it starts at (relation)",
+         "type": "string"
+        },
+        "identifier": {
+         "description": "Its identifier, such as a company number (entity)",
+         "type": "string"
+        },
+        "impact": {
+         "description": "What it means for the client (relation, finding)",
+         "type": "string"
+        },
+        "instead_of": {
+         "description": "The explanation it competes with (hypothesis)",
+         "type": "string"
+        },
+        "jurisdiction": {
+         "description": "The country of the identifier (entity)",
+         "type": "string"
+        },
+        "object": {
+         "description": "What it was done to (event)",
+         "type": "string"
+        },
+        "of": {
+         "description": "The requirement (assessment)",
+         "type": "string"
+        },
+        "owner": {
+         "description": "Who answers for it (entity, action)",
+         "type": "string"
+        },
+        "reach": {
+         "description": "Whether data could be reached, were opened, or left (event)",
+         "enum": [
+          "available",
+          "accessed",
+          "transferred"
+         ],
+         "type": "string"
+        },
+        "relation": {
+         "description": "What it says (relation)",
+         "enum": [
+          "same_as",
+          "owns",
+          "controls",
+          "acts_for",
+          "supplies",
+          "depends_on",
+          "replaces",
+          "covers"
+         ],
+         "type": "string"
+        },
+        "result": {
+         "description": "Whether the material allows an answer (assessment, decision)",
+         "enum": [
+          "documented",
+          "contradicted",
+          "undocumented",
+          "not_assessed",
+          "decided",
+          "cannot_decide"
+         ],
+         "type": "string"
+        },
+        "scheme": {
+         "description": "Who gives the identifier, such as a register (entity)",
+         "type": "string"
+        },
+        "source_id": {
+         "description": "The id that the source gives the event (event)",
+         "type": "string"
+        },
+        "standing": {
+         "description": "Whether a source says it, somebody estimates it, or a person decided it (relation, claim)",
+         "enum": [
+          "asserted",
+          "derived",
+          "candidate",
+          "source",
+          "estimate",
+          "human"
+         ],
+         "type": "string"
+        },
+        "to": {
+         "description": "The entity it leads to (relation)",
+         "type": "string"
+        },
+        "type": {
+         "description": "What it is (entity)",
+         "enum": [
+          "company",
+          "person",
+          "account",
+          "device",
+          "domain",
+          "service",
+          "contract",
+          "backup",
+          "other"
+         ],
+         "type": "string"
+        },
+        "valid_from": {
+         "description": "From when it holds (observation, entity, relation, claim)",
+         "type": "string"
+        },
+        "valid_to": {
+         "description": "Until when it holds (observation, entity, relation, claim)",
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "kind": {
+       "description": "What is stated",
+       "enum": [
+        "observation",
+        "event",
+        "entity",
+        "relation",
+        "claim",
+        "hypothesis",
+        "requirement",
+        "assessment",
+        "finding",
+        "question",
+        "recommendation",
+        "decision",
+        "action"
+       ],
+       "type": "string"
+      },
+      "replaces": {
+       "description": "The id of a statement of the same kind that this one corrects",
+       "type": "string"
+      },
+      "supports": {
+       "description": "Places that support it, such as a1, a1#L4-7 or a1#P2; each has to exist",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "text": {
+       "description": "The statement in one sentence",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "kind",
+      "text",
+      "by"
+     ],
+     "type": "object"
+    },
+    "name": "state",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Judge a statement or move an action on. What was judged stays; carried out and verified need a place that shows it",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "by": "a reviewer",
+       "case": "c-1-1",
+       "item": "c1",
+       "to": "confirmed",
+       "why": "The letter says so"
+      }
+     ],
+     "properties": {
+      "by": {
+       "description": "Who reviews. weapon does not verify the name",
+       "type": "string"
+      },
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "item": {
+       "description": "The id of the statement or action, such as c1 or m1",
+       "type": "string"
+      },
+      "supports": {
+       "description": "Places that show it; `performed` and `verified` need one",
+       "items": {
+        "pattern": "^a[0-9]+(#(L[0-9]+(-[0-9]+)?|P[0-9]+))?$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "to": {
+       "description": "The new state. An action goes from reviewed over authorized and performed to verified",
+       "enum": [
+        "confirmed",
+        "undecided",
+        "rejected",
+        "reviewed",
+        "authorized",
+        "performed",
+        "verified",
+        "unverified",
+        "failed",
+        "cancelled"
+       ],
+       "type": "string"
+      },
+      "why": {
+       "description": "The reason",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "item",
+      "to",
+      "by",
+      "why"
+     ],
+     "type": "object"
+    },
+    "name": "review",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Write the report of a case with the source of every statement, what contradicts it, what nobody reviewed and what is missing",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "keep": {
+       "description": "Keep the report and its manifest in the case, so that it can be found later as it was",
+       "type": "boolean"
+      },
+      "language": {
+       "description": "The language of the text around the statements",
+       "enum": [
+        "en",
+        "cs"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "case"
+     ],
+     "type": "object"
+    },
+    "name": "report",
+    "needs": [
+     "introspect",
+     "orchestrate"
+    ]
+   },
+   {
+    "about": "Delete a case with all it holds, for good. The title has to be repeated",
+    "effect": "change",
+    "input": {
+     "additionalProperties": false,
+     "examples": [
+      {
+       "case": "c-1-1",
+       "title": "Constructed example"
+      }
+     ],
+     "properties": {
+      "case": {
+       "description": "The id of the case, from `open_case` or `cases`",
+       "type": "string"
+      },
+      "title": {
+       "description": "The title of the case, so that no wrong one is deleted",
+       "type": "string"
+      }
+     },
+     "required": [
+      "case",
+      "title"
+     ],
+     "type": "object"
+    },
+    "name": "forget_case",
     "needs": [
      "introspect",
      "orchestrate"
@@ -835,8 +1615,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798728428242,
-      "id": "20261231144708-06ae6e78acde",
+      "created": 1798742238820,
+      "id": "20261231183718-edb0ab3aef8e",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -854,7 +1634,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231144708-06ae6e78acde",
+    "job": "20261231183718-edb0ab3aef8e",
     "offset": 0
    },
    "status": 200,
@@ -870,8 +1650,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144708-06ae6e78acde",
-    "after": "20261231144708-06ae6e78acde"
+    "before": "20261231183718-edb0ab3aef8e",
+    "after": "20261231183718-edb0ab3aef8e"
    },
    "status": 400,
    "told": {
@@ -898,11 +1678,11 @@
    "told": {
     "artifacts": [],
     "caller": "mcp",
-    "created": 1798728440696,
+    "created": 1798742251725,
     "events": 1,
     "finished": null,
-    "id": "20261231144720-71aa9a10fc2b",
-    "label": "weapon-f8bd95bd1d6193f629a4e755ebc20c47",
+    "id": "20261231183731-4278f4766280",
+    "label": "weapon-c29614178b9a659b46a71005c5a1d3c7",
     "operation": "scan.start",
     "partial": false,
     "plan": {
@@ -940,7 +1720,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231144720-71aa9a10fc2b",
+    "job": "20261231183731-4278f4766280",
     "offset": 0
    },
    "status": 200,
@@ -957,8 +1737,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144708-06ae6e78acde",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183718-edb0ab3aef8e",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 200,
    "told": {
@@ -1002,8 +1782,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144708-06ae6e78acde"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183718-edb0ab3aef8e"
    },
    "status": 200,
    "told": {
@@ -1052,8 +1832,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 400,
    "told": {
@@ -1070,8 +1850,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798728440696,
-      "id": "20261231144720-71aa9a10fc2b",
+      "created": 1798742251725,
+      "id": "20261231183731-4278f4766280",
       "open": true,
       "ports": "80,443",
       "ranges": [
@@ -1082,8 +1862,8 @@
       "transmits": false
      },
      {
-      "created": 1798728428242,
-      "id": "20261231144708-06ae6e78acde",
+      "created": 1798742238820,
+      "id": "20261231183718-edb0ab3aef8e",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1102,7 +1882,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231144720-71aa9a10fc2b",
+    "job": "20261231183731-4278f4766280",
     "offset": 0
    },
    "status": 200,
@@ -1119,8 +1899,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144708-06ae6e78acde",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183718-edb0ab3aef8e",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 200,
    "told": {
@@ -1157,8 +1937,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144708-06ae6e78acde"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183718-edb0ab3aef8e"
    },
    "status": 200,
    "told": {
@@ -1200,8 +1980,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 400,
    "told": {
@@ -1218,8 +1998,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798728440696,
-      "id": "20261231144720-71aa9a10fc2b",
+      "created": 1798742251725,
+      "id": "20261231183731-4278f4766280",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -1230,8 +2010,8 @@
       "transmits": false
      },
      {
-      "created": 1798728428242,
-      "id": "20261231144708-06ae6e78acde",
+      "created": 1798742238820,
+      "id": "20261231183718-edb0ab3aef8e",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1250,11 +2030,11 @@
    "name": "stop",
    "input": {
     "remote": "masscan",
-    "job": "20261231144720-71aa9a10fc2b"
+    "job": "20261231183731-4278f4766280"
    },
    "status": 200,
    "told": {
-    "job": "20261231144720-71aa9a10fc2b",
+    "job": "20261231183731-4278f4766280",
     "state": "cancelled"
    }
   },
@@ -1263,7 +2043,7 @@
    "name": "records",
    "input": {
     "remote": "masscan",
-    "job": "20261231144720-71aa9a10fc2b",
+    "job": "20261231183731-4278f4766280",
     "offset": 0
    },
    "status": 200,
@@ -1280,8 +2060,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144708-06ae6e78acde",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183718-edb0ab3aef8e",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 200,
    "told": {
@@ -1325,8 +2105,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144708-06ae6e78acde"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183718-edb0ab3aef8e"
    },
    "status": 200,
    "told": {
@@ -1375,8 +2155,8 @@
    "name": "compare",
    "input": {
     "remote": "masscan",
-    "before": "20261231144720-71aa9a10fc2b",
-    "after": "20261231144720-71aa9a10fc2b"
+    "before": "20261231183731-4278f4766280",
+    "after": "20261231183731-4278f4766280"
    },
    "status": 400,
    "told": {
@@ -1393,8 +2173,8 @@
    "told": {
     "jobs": [
      {
-      "created": 1798728440696,
-      "id": "20261231144720-71aa9a10fc2b",
+      "created": 1798742251725,
+      "id": "20261231183731-4278f4766280",
       "open": false,
       "ports": "80,443",
       "ranges": [
@@ -1405,8 +2185,8 @@
       "transmits": false
      },
      {
-      "created": 1798728428242,
-      "id": "20261231144708-06ae6e78acde",
+      "created": 1798742238820,
+      "id": "20261231183718-edb0ab3aef8e",
       "open": false,
       "ports": "22,80,443",
       "ranges": [
@@ -1423,12 +2203,12 @@
  ],
  "run": [
   {
-   "ms": 53,
-   "cursor": 5,
+   "ms": 29,
+   "cursor": 2,
    "frames": [
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "partial": false,
       "reason": null,
       "state": "queued"
@@ -1438,7 +2218,7 @@
     },
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "partial": false,
       "reason": null,
       "state": "running"
@@ -1447,16 +2227,26 @@
      "type": "event"
     },
     {
+     "cursor": 2,
+     "type": "at"
+    }
+   ]
+  },
+  {
+   "ms": 286,
+   "cursor": 6,
+   "frames": [
+    {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
-      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 14:47:20 GMT"
+      "job": "20261231183731-4278f4766280",
+      "line": "Starting masscan 1.3.9-integration (http://bit.ly/14GZzcT) at 2026-12-31 18:37:31 GMT"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "line": "Initiating SYN Stealth Scan"
      },
      "name": "masscan.log",
@@ -1464,26 +2254,16 @@
     },
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "line": "Scanning 16 hosts [2 ports/host]"
      },
      "name": "masscan.log",
      "type": "event"
     },
     {
-     "cursor": 5,
-     "type": "at"
-    }
-   ]
-  },
-  {
-   "ms": 314,
-   "cursor": 6,
-   "frames": [
-    {
      "data": {
       "found": 0,
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "percent": 0,
       "phase": "running",
       "pps": 0,
@@ -1500,13 +2280,13 @@
    ]
   },
   {
-   "ms": 1841,
+   "ms": 1796,
    "cursor": 7,
    "frames": [
     {
      "data": {
       "found": 0,
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "percent": 100,
       "phase": "listening",
       "pps": 0,
@@ -1523,12 +2303,12 @@
    ]
   },
   {
-   "ms": 12839,
+   "ms": 12791,
    "cursor": 8,
    "frames": [
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "partial": false,
       "reason": null,
       "state": "succeeded"
@@ -1543,12 +2323,12 @@
    ]
   },
   {
-   "ms": 12839,
+   "ms": 12793,
    "cursor": 8,
    "frames": [
     {
      "cursor": 8,
-     "job": "20261231144720-71aa9a10fc2b",
+     "job": "20261231183731-4278f4766280",
      "lost": false,
      "missed": 0,
      "partial": false,
@@ -1562,7 +2342,7 @@
  ],
  "unfollowed": {
   "cursor": 7,
-  "job": "20261231144720-71aa9a10fc2b",
+  "job": "20261231183731-4278f4766280",
   "lost": false,
   "missed": 0,
   "partial": false,
@@ -1578,7 +2358,7 @@
    "frames": [
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "line": "waiting several seconds to exit..."
      },
      "name": "masscan.log",
@@ -1591,12 +2371,12 @@
    ]
   },
   {
-   "ms": 1652,
+   "ms": 1636,
    "cursor": 9,
    "frames": [
     {
      "data": {
-      "job": "20261231144720-71aa9a10fc2b",
+      "job": "20261231183731-4278f4766280",
       "partial": true,
       "reason": "cancelled",
       "state": "cancelled"
@@ -1611,12 +2391,12 @@
    ]
   },
   {
-   "ms": 1654,
+   "ms": 1637,
    "cursor": 9,
    "frames": [
     {
      "cursor": 9,
-     "job": "20261231144720-71aa9a10fc2b",
+     "job": "20261231183731-4278f4766280",
      "lost": false,
      "missed": 0,
      "partial": true,

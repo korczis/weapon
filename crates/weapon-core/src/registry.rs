@@ -526,14 +526,12 @@ mod tests {
             // The list is as old as before, and the file is not.
             tree.write(file, other);
             let why = reg.judge(&modes, &asked, None).unwrap_err();
-            assert!(
-                why.contains("is not the one you expect: its definition is "),
-                "{why}"
+            let (one, other) = (
+                "is not the one you expect: its definition is ",
+                sha(&reg, id),
             );
-            assert!(
-                why.ends_with(&format!("and not {}", sha(&reg, id))),
-                "{why}"
-            );
+            assert!(why.contains(one), "{why}");
+            assert!(why.ends_with(&format!("and not {other}")), "{why}");
             let now = sha(&Registry::discover(&tree.0), id);
             assert!(reg.judge(&modes, &expecting(id, now), None).is_ok(), "{id}");
         }
@@ -563,10 +561,7 @@ mod tests {
         let asked = expecting("rhai-p", sha(&reg, "rhai-p"));
         let call = reg.judge(&Modes::default(), &asked, None).unwrap();
         tree.write(".weapon/scripts/p.rhai", "2\n");
-        let Call::Script(saved) = call else {
-            panic!("a script")
-        };
-        assert_eq!(saved.text, "1\n");
+        assert!(matches!(call, Call::Script(saved) if saved.text == "1\n"));
     }
 
     #[test]
@@ -604,10 +599,8 @@ mod tests {
         let (reg, modes) = (Registry::discover(&tree.0), Modes::default());
         assert!(invoke(&reg, &modes, "local-a-sh").unwrap().success());
         let why = invoke(&reg, &modes, "local-root-just-a").unwrap_err();
-        assert!(
-            why.contains("the configuration says high: I know it"),
-            "{why}"
-        );
+        let wanted = "the configuration says high: I know it";
+        assert!(why.contains(wanted), "{why}");
         let logged = |id: &str| {
             let asked = Invoke {
                 id: id.into(),
@@ -636,10 +629,8 @@ mod tests {
         tree.0.plugins_dir = own.clone();
         let r = Registry::discover(&tree.0);
         let why = invoke(&r, &Modes::default(), "plugin-x-a").unwrap_err();
-        assert!(
-            why.contains("WEAPON_ELEVATED=1") && !why.contains("[danger"),
-            "{why}"
-        );
+        assert!(why.contains("WEAPON_ELEVATED=1"), "{why}");
+        assert!(!why.contains("[danger"), "{why}");
         let elevated = Modes {
             elevated: true,
             ..Modes::default()

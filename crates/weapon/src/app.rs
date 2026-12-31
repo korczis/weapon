@@ -71,6 +71,13 @@ pub struct AppState {
 /// longer than a client waits for a server.
 const PATIENCE: Duration = Duration::from_secs(3);
 
+/// Put the judged list in place of the first one. Who asked for a new list meanwhile has a later one.
+fn late_one(now: &mut Arc<Registry>, first: &Arc<Registry>, judged: Registry) {
+    if Arc::ptr_eq(now, first) {
+        *now = Arc::new(judged);
+    }
+}
+
 impl AppState {
     pub fn new(cfg: Config) -> Self {
         Self::within(cfg, PATIENCE)
@@ -90,12 +97,8 @@ impl AppState {
             tracing::info!("the danger of what was found is still being judged");
             let reg = reg.clone();
             std::thread::spawn(move || {
-                // Who asked for a new list meanwhile has a later one.
                 if let Ok(all) = judged.recv() {
-                    let mut now = reg.blocking_write();
-                    if Arc::ptr_eq(&now, &first) {
-                        *now = Arc::new(all);
-                    }
+                    late_one(&mut reg.blocking_write(), &first, all);
                 }
             });
         }
@@ -710,10 +713,23 @@ pub(crate) mod tests {
         // Without any patience the first list is mostly that of the names, and the judged one follows.
         let s = AppState::within(cfg, Duration::ZERO);
         let until = Instant::now() + Duration::from_secs(20);
+        let mut tick = tokio::time::interval(Duration::from_millis(5));
         while danger(s.registry().await) == Danger::High && Instant::now() < until {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            tick.tick().await;
         }
         assert_eq!(danger(s.registry().await), Danger::Medium);
+    }
+
+    #[test]
+    fn a_list_that_is_judged_late_replaces_no_later_one() {
+        let empty = || Arc::new(Registry::new(Vec::new()));
+        let (first, later) = (empty(), empty());
+        let mut now = first.clone();
+        late_one(&mut now, &first, Registry::new(Vec::new()));
+        assert!(!Arc::ptr_eq(&now, &first));
+        now = later.clone();
+        late_one(&mut now, &first, Registry::new(Vec::new()));
+        assert!(Arc::ptr_eq(&now, &later));
     }
 
     #[tokio::test]

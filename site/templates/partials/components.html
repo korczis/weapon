@@ -48,6 +48,18 @@
 {# The abstract of an article. #}
 {% component Abstract(t, d) %}<section id="abstract" class="panel mt-6 scroll-mt-24 p-6" aria-labelledby="abstract-t"><h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>{{<Body parts={t.abstract} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}{% if t?.keywords %}<p class="mt-4 text-sm"><strong class="text-heading">{{ d.paper.keywords }}:</strong> {{ t.keywords }}</p>{% endif %}</section>{% endcomponent Abstract %}
 
+{# What a paper asks, what it adds and what it rests on. #}
+{% component PaperQuestion(t, d) %}<section id="question" class="mt-8 max-w-3xl scroll-mt-24 border-s-4 border-brand ps-5" aria-labelledby="question-t">
+      <h2 id="question-t" class="text-lg font-bold text-heading">{{ d.paper.question }}</h2>
+      {{<Body parts={t.question} look="prose prose-lg mt-1 max-w-none" d={d} />}}
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.contributions }}</h3>
+      <div class="prose max-w-none"><ol>{% for c in t.contributions %}<li>{{ c | markdown(inline=true) | safe }}</li>{% endfor %}</ol></div>
+      <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
+      {{<Body parts={t.evidence} look="prose mt-1 max-w-none" d={d} />}}
+    </section>{% endcomponent PaperQuestion %}
+
+{% component Cite(t, d) %}<section id="cite" class="no-print mt-12 max-w-3xl scroll-mt-24"><h2 class="display mb-3 text-2xl md:text-3xl">{{ d.paper.cite }}</h2>{{<Code b={t.bibtex} d={d} />}}</section>{% endcomponent Cite %}
+
 {# One part of a paper, with the number the contents give it (parts.rs). #}
 {% component PaperPart(id, title, text, t, d) %}<section id="{{ id }}" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ t.numbers[id] }}{{ title }}</h2>{{<Body parts={text} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>{% endcomponent PaperPart %}
 

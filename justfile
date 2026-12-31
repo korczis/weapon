@@ -24,7 +24,7 @@ coverage:
 
 # Criterion benchmarks for the core.
 bench:
-    cargo bench -p weapon-core -p weapon-arsenal
+    cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases
 
 # Build the Lean4 proofs and refuse a gap, an axiom of our own or a model that answers otherwise.
 lean:
@@ -74,6 +74,7 @@ gates:
     node scripts/gates/numbers.mjs
     node scripts/gates/translations.mjs
     node scripts/gates/papers.mjs
+    node scripts/gates/uses.mjs
     node scripts/gates/read.mjs
     node scripts/gates/existence.mjs
 

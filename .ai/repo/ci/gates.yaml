@@ -30,7 +30,7 @@ gates:
     summary: weapon works with the real masscan, nmap, waveglass, majordomus and algoglyph; no packet of a scan leaves the machine
   - id: bench
     job: bench
-    runs: cargo bench -p weapon-core -p weapon-arsenal --bench discovery --bench arsenal -- --warm-up-time 1 --measurement-time 2 --sample-size 10
+    runs: cargo bench -p weapon-core -p weapon-arsenal -p weapon-cases --bench discovery --bench arsenal --bench cases -- --warm-up-time 1 --measurement-time 2 --sample-size 10
     summary: the benchmarks compile and run
   - id: lean
     job: lean
@@ -72,6 +72,10 @@ gates:
     job: site
     runs: node scripts/gates/papers.mjs
     summary: every article is a paper in both languages and leads to what it can be checked by, but for a list that only shrinks
+  - id: uses
+    job: site
+    runs: node scripts/gates/uses.mjs
+    summary: a test, a gate, a hook or a workflow runs every capability, but for a list that only shrinks and gives the reasons
   - id: read
     job: site
     runs: node scripts/gates/read.mjs

@@ -1,26 +1,30 @@
 {% extends "base.html" %}
-{# One tile's paper: abstract, lab, numbered sections, sources, references and the ways onward. #}
+{# One tile's paper: abstract, lab, numbered sections, sources, references and how to cite it. One that
+   states its question has the parts of a use case too, from the same components. #}
 {% block main %}{% set t = x.topic %}<div class="no-print">{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}</div>
 <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="paper min-w-0" x-data="paper">
     <h1 class="display text-4xl md:text-5xl">{{ t.title }}</h1>
-    <p class="mt-3 text-sm">{{ t.minutes }} {{ d.topics.minutes }}</p>
+    <p class="mt-3 text-sm"><span translate="no">Tomas Korcak</span>, {{ d.paper.revision }} <code translate="no">{{ t.revision }}</code>, {{ t.date }}, {{ t.minutes }} {{ d.topics.minutes }}</p>
     <p class="no-print mt-4">{{<PrintButton d={d} />}}</p>
     {{<ContentsAhead parts={t.parts} d={d} />}}
     {{<Abstract t={t} d={d} />}}
+    {% if t?.question %}{{<PaperQuestion t={t} d={d} />}}{% endif %}
     {% if t.lab %}<section id="lab" class="mt-10 scroll-mt-24" aria-labelledby="lab-title" data-lab="{{ t.lab }}">
       <h2 id="lab-title" class="display text-2xl md:text-3xl">{{ d.topics.lab }}: {% if t.lab == "gate" %}{{ d.gate.title }}{% else %}{{ d.labs[t.lab].title }}{% endif %}</h2>
       <p class="mb-5 mt-2">{% if t.lab == "gate" %}{{ d.gate.lead | markdown(inline=true) | safe }}{% elif t.lab == "editor" or t.lab == "recorded" %}{{ d.labs[t.lab].note }}{% else %}{{ d.topics.lab_note }}{% endif %}</p>
       <div class="noscript:hidden">{% include "partials/lab.html" %}</div>
       {{<NoScript text={d.no_script[t.lab]} />}}
     </section>{% endif %}
-    {% for s in t.sections %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="mb-3 display text-2xl md:text-3xl">{{ loop.index }}. {{ s.title }}</h2>
-      {% if s?.formula %}<p class="formula wide wide-soft mb-4 max-w-3xl rounded-base border-s-4 border-brand bg-brand-softer p-4 text-lg text-heading" role="group" tabindex="0" aria-label="{{ s.title }}" translate="no">{{ s.formula }}</p>{% endif %}
-      {{<Body parts={s.text} look="prose prose-lg max-w-3xl" d={d} />}}{{<Rests s={s} d={d} />}}</section>
-    {% endfor %}
+    <div class="max-w-3xl">{% if t?.situation %}{{<PaperPart id="situation" title={d.paper.introduction} text={t.situation} t={t} d={d} />}}{% endif %}
+    {% for s in t.sections %}{{<PaperSection s={s} t={t} d={d} />}}{% endfor %}
+    {% if t?.boundary %}{{<PaperPart id="boundary" title={d.paper.limits} text={t.boundary} t={t} d={d} />}}{% endif %}
+    {% if t?.outcome %}{{<PaperPart id="outcome" title={d.paper.conclusion} text={t.outcome} t={t} d={d} />}}{% endif %}</div>
     {% if t?.examples %}<section id="examples" class="mt-12 scroll-mt-24"><h2 class="mb-5 display text-2xl md:text-3xl">{{ d.labs.editor.examples }}</h2><div class="max-w-3xl space-y-8">{% for e in t.examples %}{{<Code b={e} d={d} />}}{% endfor %}</div></section>{% endif %}
+    <div class="max-w-3xl">{{<Connections t={t} d={d} />}}</div>
     <section id="sources" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ d.topics.sources }}</h2><ul class="mt-2">{% for f in t.sources %}<li><a class="inline-flex min-h-11 items-center break-all font-mono text-sm text-fg-brand hover:underline" href="{{ f.url }}" translate="no">{{ f.path }}</a></li>{% endfor %}</ul></section>
     {{<References refs={t.refs} d={d} />}}
+    {{<Cite t={t} d={d} />}}
   </article>
   {{<Beside t={t} d={d} />}}
 </div>

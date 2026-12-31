@@ -283,12 +283,10 @@ pub(crate) fn seen(from: impl Read, waited: &dyn Fn() -> bool) -> io::Result<All
         let Ok(line) = serde_json::from_slice::<Line>(&text) else {
             continue;
         };
+        let ends = After::end(&line.action).and(line.of.as_ref());
         if let Some(whom) = line.asks().filter(|_| open.len() < MOST_OPEN) {
             open.insert(hash(&text), whom);
-        } else if After::end(&line.action).is_some() {
-            let Some(whom) = line.of.as_ref().and_then(|of| open.remove(of)) else {
-                continue;
-            };
+        } else if let Some(whom) = ends.and_then(|of| open.remove(of)) {
             let why = line.failed();
             let seen = all.entry(whom).or_default();
             let last = match why {
@@ -323,7 +321,6 @@ mod tests {
     }
 
     fn arsenal(cfg: &mut Config) {
-        let ask = Lookups::new(Arc::new(|_| Err("not asked here".into())));
         let find = || {
             let one = |name, active, missing: Option<&str>| Program {
                 name,
@@ -338,7 +335,7 @@ mod tests {
                 one("nmap", true, None),
             ]
         };
-        cfg.asks = ask.finding(Arc::new(find));
+        cfg.asks = Lookups::default().finding(Arc::new(find));
     }
 
     fn told(cfg: &Config) -> BTreeMap<String, Provider> {
@@ -380,6 +377,7 @@ mod tests {
         }))
         .unwrap();
         let here = |_: &RemoteMcp, _: &str, _: &Audit| Err("not opened here".into());
+        assert!(here(&cfg.federation[2], "test", &Audit::new(&cfg.audit_log)).is_err());
         cfg.locals.add("here", Arc::new(here));
         cfg.modes.orchestrate = false;
         arsenal(&mut cfg);
@@ -503,6 +501,10 @@ mod tests {
     fn a_line_that_cannot_be_read_tells_nothing() {
         let end = json!({ "action": "arsenal.end", "of": "00", "detail": {} });
         let text = format!("half a li\n{end}\n{{\"action\":\"note\"}}\ncut");
-        assert_eq!(seen(text.as_bytes(), &|| true).unwrap(), AllSeen::new());
+        let dir = dir("broken");
+        std::fs::write(dir.join("audit.jsonl"), text).unwrap();
+        let seen = Audit::new(&dir.join("audit.jsonl")).seen(&|| true);
+        assert_eq!(seen.unwrap(), AllSeen::new());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

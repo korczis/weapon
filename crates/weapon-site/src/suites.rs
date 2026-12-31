@@ -13,11 +13,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// The suites in the order a reader meets them. Each has its words under `[tests.suites]`.
-pub const SUITES: [&str; 11] = [
+pub const SUITES: [&str; 12] = [
     "weapon-core",
     "weapon",
     "weapon-arsenal",
     "weapon-flow",
+    "weapon-cases",
     "neighbours",
     "proofs",
     "experiments",
@@ -660,7 +661,7 @@ impl Evidence {
     }
 
     /// The address of a file of the repository; that of its Czech twin for a Czech reader.
-    fn file(&self, path: &str, lang: usize, commit: &str) -> String {
+    pub(crate) fn file(&self, path: &str, lang: usize, commit: &str) -> String {
         let (bare, at) = path.split_once('#').map_or((path, ""), |(p, at)| (p, at));
         let twin = bare.replace(".md", ".cs.md");
         match lang == 1 && at.is_empty() && self.twins.contains(&twin) {

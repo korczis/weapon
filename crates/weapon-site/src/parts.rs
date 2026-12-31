@@ -44,13 +44,19 @@ macro_rules! part {
     };
 }
 
-const TOPIC: [Part; 6] = [
+const TOPIC: [Part; 12] = [
     part!("abstract", "/topics/abstract", "abstract"),
+    part!("question", "/paper/question", "question"),
     part!("lab", "/topics/lab", "lab"),
+    part!("situation", "/paper/introduction", "situation", true),
     Part::Sections(true),
+    part!("boundary", "/paper/limits", "boundary", true),
+    part!("outcome", "/paper/conclusion", "outcome", true),
     part!("examples", "/labs/editor/examples", "examples"),
+    part!("connections", "/paper/connections", "connections"),
     part!("sources", "/topics/sources", "sources"),
     part!("references", "/topics/references", "refs"),
+    part!("cite", "/paper/cite", "id"),
 ];
 const USE_CASE: [Part; 9] = [
     part!("abstract", "/topics/abstract", "abstract"),
@@ -212,7 +218,7 @@ mod tests {
                 "contact: Write to us"
             ]
         );
-        assert_eq!(told(Family::Topic).len(), 3);
+        assert_eq!(told(Family::Topic).len(), 6);
         let said = contents(Family::Topic, &json!({ "examples": [1] }), &words).unwrap_err();
         assert_eq!(said, "i18n/site.toml: no /labs/editor/examples");
         assert_eq!(told(Family::Application).len(), 3);

@@ -2134,10 +2134,9 @@ const RUNNERS: [&str; 10] = [
 
 /// Whether what a command starts lies elsewhere: by its folder, or by a path that it is given.
 fn astray(run: &Run, all: &Known) -> bool {
-    let (options, operands) = match grammar::own(&run.name, &run.words) {
-        Some((_, said)) => (said.options, said.operands),
-        None => (Vec::new(), run.words.clone()),
-    };
+    // A call that the table does not understand is judged by all its words.
+    let said = grammar::own(&run.name, &run.words).map(|(_, said)| (said.options, said.operands));
+    let (options, operands) = said.unwrap_or((Vec::new(), run.words.clone()));
     let own = RUNNERS.contains(&run.name.as_str());
     let named = operands.iter().filter(|_| own);
     let values = options.iter().filter_map(|(_, value)| value.as_ref());
@@ -2376,23 +2375,18 @@ mod tests {
             zero: Some("./x.sh"),
             ..Ground::default()
         };
-        let mut wrong = Vec::new();
         for sign in &SIGNS {
             assert!(sign.has.len() > 3 && sign.has_not.len() > 3);
             for text in sign.has {
                 let found = look(text, 1, &ground);
-                if !does(&found).contains(&sign.does) {
-                    wrong.push(format!("{text}: {found:?}"));
-                }
+                let seen = does(&found).contains(&sign.does);
+                assert!(seen, "{text}: {found:?}");
             }
             for text in sign.has_not {
                 let found = look(text, 1, &ground);
-                if !found.is_empty() {
-                    wrong.push(format!("{text}: {found:?}"));
-                }
+                assert!(found.is_empty(), "{text}: {found:?}");
             }
         }
-        assert_eq!(wrong, [""; 0]);
     }
 
     /// Every program of the list makes its sign, alone or with each of its verbs, and with a verb
@@ -2460,11 +2454,8 @@ mod tests {
                 if verb.contains(" -f") {
                     dresses.push(whole.replace(" -f", " -qf"));
                 }
-                for text in dresses {
-                    if of_shell(&text, 1).is_empty() {
-                        missed.push(text);
-                    }
-                }
+                dresses.retain(|text| of_shell(text, 1).is_empty());
+                missed.extend(dresses);
             }
         }
         assert_eq!(missed, [""; 0]);
@@ -2601,7 +2592,7 @@ mod tests {
             "hash -p /x y",
             "./scripts/release.sh",
             "bash x.sh",
-            "just build",
+            "just compile",
             "node a.js",
             "osascript a.scpt",
             "python a.py",
@@ -2748,10 +2739,8 @@ mod tests {
         ] {
             let (found, code) = whole(text);
             assert_eq!(found, [""; 0], "{text}");
-            assert!(
-                !code.is_empty() && code.iter().all(|c| c.starts_with(wanted)),
-                "{text}: {code:?}"
-            );
+            let all = code.iter().all(|c| c.starts_with(wanted));
+            assert!(all && !code.is_empty(), "{text}: {code:?}");
         }
     }
 
@@ -2912,12 +2901,8 @@ mod tests {
         ] {
             let traced = trace(&text, 1, &ground);
             // A text is read whole before it is followed, which its length bounds.
-            assert!(
-                traced.work <= WORK + MOST_TEXT / 8,
-                "{:.60} {}",
-                text,
-                traced.work
-            );
+            let work = traced.work;
+            assert!(work <= WORK + MOST_TEXT / 8, "{text:.60} {work}");
             assert!(traced.runs.len() <= WORK);
             let found = look(&text, 1, &ground);
             assert_eq!(!found.is_empty(), cut, "{:.40} {}", text, traced.work);

@@ -1,0 +1,69 @@
+# Constructed. The export shows that a file was opened. Whether it left, nothing here can show.
+end = "cannot_decide"
+title = { en = "A price list at a competitor", cs = "Ceník u konkurence" }
+question = { en = "Did the price list leave through the client's own account?", cs = "Odešel ceník přes klientův vlastní účet?" }
+
+[[file]]
+name = "access.csv"
+source = { en = "file store of the client", cs = "úložiště klienta" }
+media = "text/csv"
+reader = "table"
+text = """
+time,account,action,file
+2026-04-02T08:10:00Z,ann@example.com,opened,prices.xlsx
+2026-04-02T17:45:00Z,bob@example.com,opened,prices.xlsx
+"""
+
+[[file]]
+name = "note.txt"
+source = { en = "the client", cs = "klient" }
+text = { en = """
+The store keeps opened files for 90 days and does not record downloads.
+The price list was also sent to two resellers on 2026-04-03.
+""", cs = """
+Úložiště drží záznam o otevření 90 dní a stažení nezapisuje.
+Ceník také 2026-04-03 dostali dva prodejci.
+""" }
+
+[[say]]
+kind = "event"
+text = { en = "ann@example.com opened the price list", cs = "ann@example.com otevřela ceník" }
+facts = { at = "2026-04-02T08:10:00Z", actor = "ann@example.com", object = "prices.xlsx", reach = "accessed" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "event"
+text = { en = "bob@example.com opened the price list", cs = "bob@example.com otevřel ceník" }
+facts = { at = "2026-04-02T17:45:00Z", actor = "bob@example.com", object = "prices.xlsx", reach = "accessed" }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "hypothesis"
+text = { en = "Somebody with an account passed the file on", cs = "Soubor předal někdo s účtem" }
+to = ["undecided"]
+why = { en = "Opening is recorded, a download is not.", cs = "Otevření se zapisuje, stažení ne." }
+
+[[say]]
+kind = "hypothesis"
+text = { en = "A reseller passed the file on", cs = "Soubor předal prodejce" }
+facts = { instead_of = "h1" }
+supports = ["a3#L2"]
+to = ["undecided"]
+why = { en = "They had it, and nobody has asked them.", cs = "Měli ho a nikdo se jich nezeptal." }
+
+[[say]]
+kind = "finding"
+text = { en = "Two accounts opened the file, and no record can show whether it was copied", cs = "Soubor otevřely dva účty a žádný záznam neukáže, zda se kopíroval" }
+facts = { impact = { en = "Nobody can be accused on this basis", cs = "Na tomto základě nelze nikoho obvinit" } }
+supports = ["a1#L2-3", "a3#L1"]
+
+[[say]]
+kind = "question"
+text = { en = "What did the two resellers do with the file?", cs = "Co s ceníkem udělali dva prodejci?" }
+facts = { ask = { en = "the resellers", cs = "prodejci" } }
+
+[[say]]
+kind = "decision"
+text = { en = "The material shows access and no transfer; the way out is not known", cs = "Podklady ukazují přístup, ne přenos; cesta ven není známá" }
+facts = { result = "cannot_decide" }
+supports = ["a1", "a3"]

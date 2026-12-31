@@ -336,7 +336,7 @@ impl Desk {
         let deep = masscan.replace("closed = [\"closed\"]", silent);
         let flow = include_str!("../../../federation/flow.toml");
         let mut text = String::from(
-            "engagement = 'engagement.toml'\naudit_log = 'audit.jsonl'\n[modes]\nelevated = true\n",
+            "root = '.'\nengagement = 'engagement.toml'\naudit_log = 'audit.jsonl'\n[modes]\nelevated = true\n",
         );
         for (name, url, more, table) in [
             (

@@ -1,0 +1,79 @@
+# Constructed. One system is restored and verified, one restored only on paper, one failed.
+end = "answered"
+title = { en = "After the ransomware", cs = "Po ransomwaru" }
+question = { en = "Which systems are restored and verified?", cs = "Které systémy jsou obnovené a ověřené?" }
+
+[[file]]
+name = "log.txt"
+source = { en = "administrator of the client", cs = "správce klienta" }
+text = { en = """
+2026-05-03 09:00 UTC: accounting restored from the backup of 2026-05-01.
+2026-05-03 11:00 UTC: accounting opened by two people, the totals of April agree.
+2026-05-03 12:00 UTC: archive restored, nobody has opened it yet.
+2026-05-03 15:00 UTC: warehouse: the backup cannot be read.
+""", cs = """
+2026-05-03 09:00 UTC: účetnictví obnoveno ze zálohy z 2026-05-01.
+2026-05-03 11:00 UTC: účetnictví otevřeli dva lidé, součty za duben sedí.
+2026-05-03 12:00 UTC: archiv obnoven, nikdo ho zatím neotevřel.
+2026-05-03 15:00 UTC: sklad: zálohu nelze přečíst.
+""" }
+
+[[say]]
+kind = "event"
+text = { en = "Accounting was restored", cs = "Účetnictví bylo obnoveno" }
+facts = { at = "2026-05-03T09:00:00Z" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "event"
+text = { en = "The backup of the warehouse could not be read", cs = "Zálohu skladu nešlo přečíst" }
+facts = { at = "2026-05-03T15:00:00Z" }
+supports = ["a1#L4"]
+
+[[say]]
+kind = "entity"
+text = { en = "Accounting", cs = "Účetnictví" }
+facts = { type = "service" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "entity"
+text = { en = "Archive", cs = "Archiv" }
+facts = { type = "service" }
+supports = ["a1#L3"]
+
+[[say]]
+kind = "entity"
+text = { en = "Warehouse", cs = "Sklad" }
+facts = { type = "service" }
+supports = ["a1#L4"]
+
+[[say]]
+kind = "action"
+text = { en = "Restore accounting", cs = "Obnovit účetnictví" }
+facts = { owner = { en = "administrator", cs = "správce" } }
+to = ["reviewed", "authorized", "performed", "verified"]
+shows = ["a1#L1-2"]
+why = { en = "Two people opened it and the totals agree.", cs = "Otevřeli ho dva lidé a součty sedí." }
+
+[[say]]
+kind = "action"
+text = { en = "Restore the archive", cs = "Obnovit archiv" }
+facts = { owner = { en = "administrator", cs = "správce" } }
+to = ["reviewed", "authorized", "performed", "unverified"]
+shows = ["a1#L3"]
+why = { en = "Nobody has opened it.", cs = "Nikdo ho neotevřel." }
+
+[[say]]
+kind = "action"
+text = { en = "Restore the warehouse", cs = "Obnovit sklad" }
+facts = { owner = { en = "administrator", cs = "správce" } }
+to = ["reviewed", "authorized", "failed"]
+shows = ["a1#L4"]
+why = { en = "The backup cannot be read.", cs = "Zálohu nelze přečíst." }
+
+[[say]]
+kind = "decision"
+text = { en = "Accounting is restored and verified, the archive is not verified, the warehouse is not restored", cs = "Účetnictví je obnovené a ověřené, archiv není ověřený, sklad obnovený není" }
+facts = { result = "decided" }
+supports = ["a1#L1-4"]

@@ -214,15 +214,18 @@ fn discover_rhai(dir: &Path, out: &mut Vec<Capability>) -> Vec<PathBuf> {
     missed
 }
 
+/// Say of a file that it is not listed, and why.
+fn unlisted(path: &Path, why: &str) {
+    tracing::warn!(path = %path.display(), %why, "not listed");
+}
+
 /// One script and its text, which define each other: they come from one reading.
 fn pipeline(path: &Path) -> Option<(Capability, String)> {
     let read = || match crate::scripts::own_file(path) {
         true => text_of(path),
         false => Err("is no plain file".into()),
     };
-    let text = read()
-        .inspect_err(|why| tracing::warn!("{} {why}", path.display()))
-        .ok()?;
+    let text = read().map_err(|why| unlisted(path, &why)).ok()?;
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -377,12 +380,11 @@ fn discover_just(
     judge: bool,
     out: &mut Vec<Capability>,
 ) -> bool {
-    let warn = |why: &String| tracing::warn!("{} {why}", path.display());
     let read = match judge {
         true => crate::justfile::read(path, root),
         false => crate::justfile::names(path),
     };
-    let read = read.inspect_err(warn);
+    let read = read.map_err(|why| unlisted(path, &why));
     let done = read.is_ok();
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let label = rel_label(path, module, root);
@@ -970,10 +972,8 @@ mod tests {
             (Danger::High, 9, "and 1 more")
         );
         let (danger, why) = told("folder.sh");
-        assert!(
-            danger == Danger::High && why[0].starts_with("it was not read: "),
-            "{why:?}"
-        );
+        assert_eq!(danger, Danger::High);
+        assert!(why[0].starts_with("it was not read: "), "{why:?}");
     }
 
     #[test]
@@ -1158,6 +1158,44 @@ mod tests {
         assert_eq!(caps.len(), 1);
         assert_eq!(caps[0].name, "mytool");
         assert_eq!(caps[0].kind, CapabilityKind::CargoBin);
+        let unread = |cap: &Capability| cap.definition.as_ref().unwrap().unread.len();
+        let whole = unread(&caps[0]);
+        // A folder that cannot be opened is told, or two different trees would have one hash.
+        let shut = crate_dir.join("src/shut");
+        fs::create_dir(&shut).unwrap();
+        let mode = |bits| std::os::unix::fs::PermissionsExt::from_mode(bits);
+        fs::set_permissions(&shut, mode(0)).unwrap();
+        discover_cargo(&crate_dir.join("Cargo.toml"), None, &dir, true, &mut caps);
+        fs::set_permissions(&shut, mode(0o755)).unwrap();
+        assert_eq!(unread(&caps[1]), whole + 1);
+    }
+
+    #[test]
+    fn a_file_that_is_gone_gives_nothing_and_the_shell_of_weapon_has_no_file() {
+        let (dir, mut caps) = (scratch(), Vec::new());
+        assert!(pipeline(&dir.join("none.rhai")).is_none());
+        assert!(!discover_just(
+            &dir.join("justfile"),
+            None,
+            &dir,
+            true,
+            &mut caps
+        ));
+        assert!(caps.is_empty());
+        fs::write(dir.join("justfile"), "a:\n    echo x\n").unwrap();
+        assert!(discover_just(
+            &dir.join("justfile"),
+            None,
+            &dir,
+            true,
+            &mut caps
+        ));
+        let own = Capability {
+            kind: CapabilityKind::Exec,
+            ..caps.remove(0)
+        };
+        let (same, text) = again(&Config::default(), &own).unwrap();
+        assert_eq!((same.id, text), (own.id, None));
     }
 
     #[test]
@@ -1293,7 +1331,10 @@ mod tests {
         assert_eq!(program("one").as_deref(), Some("cargo"));
         assert_eq!(program("notes.txt"), None);
         assert_eq!(program("run.js"), None);
-        assert!(caps.iter().any(|c| c.module.as_deref() == Some("tool")));
+        let own = caps.iter().find(|c| c.module.as_deref() == Some("tool"));
+        let own = own.unwrap();
+        // One of a module is read again in the folder of that module.
+        assert_eq!(again(&cfg, own).unwrap().0.definition, own.definition);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! weapon: a penetration testing tool that drives standard and custom tools as one.
 
 mod app;
+mod case;
 mod door;
 mod follow;
 mod http;
@@ -228,6 +229,11 @@ enum Command {
         /// Make calls that can change something. Without it they are only recorded.
         #[arg(long)]
         live: bool,
+    },
+    /// Cases of clients: what was handed over, what is said about it, who reviewed that, and the report.
+    Case {
+        #[command(subcommand)]
+        what: case::Case,
     },
     /// The programs weapon runs on this machine by itself, such as nmap.
     Arsenal {
@@ -826,6 +832,16 @@ async fn work(cli: Cli, cfg: Config) -> anyhow::Result<()> {
             let react = || react(&cfg, &script, remote, job.as_deref(), live);
             let done = tokio::task::block_in_place(|| rhai_engine::on_its_stack(react));
             done.map_err(anyhow::Error::msg)??;
+        }
+        Command::Case { what } => {
+            let to = match &what {
+                case::Case::Report { to, .. } => to.clone(),
+                _ => None,
+            };
+            let (name, input) = what.asked().map_err(anyhow::Error::msg)?;
+            let told = operate(&cfg, name, input)?;
+            let export = to.map_or(Ok(()), |to| case::export(&told, &to));
+            export.map_err(anyhow::Error::msg)?;
         }
         Command::Arsenal { what } => match what {
             Arsenal::Tools => print!("{}", catalog::table()),

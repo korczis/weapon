@@ -455,7 +455,10 @@ mod tests {
                 "weapon_audit",
                 "weapon_providers",
                 "weapon_manifest",
-                "weapon_drift"
+                "weapon_drift",
+                "weapon_cases",
+                "weapon_case",
+                "weapon_evidence"
             ]
         );
         assert_eq!(names, READS);
@@ -721,10 +724,8 @@ mod tests {
         let (said, failed) = call_tool(&state, "weapon_rhai_check", &bad).await;
         assert!(!failed && said.contains("\"ok\":false"), "{said}");
         let (said, _) = call_tool(&state, "weapon_rhai_functions", &json!({})).await;
-        assert!(
-            said.contains("invoke(id, args = [], expect = none) -> string"),
-            "{said}"
-        );
+        let invoke = "invoke(id, args = [], expect = none) -> string";
+        assert!(said.contains(invoke), "{said}");
     }
 
     /// The same state, with a log of its own.

@@ -12,6 +12,7 @@ use crate::parts;
 use crate::relations::{self, Family};
 use crate::suites::{Evidence, Operation, State, Test, SUITES};
 use crate::topics::Topics;
+use crate::uses;
 use crate::{LANGS, ORIGIN, ROOT};
 use serde_json::{json, Map, Value};
 use weapon_core::capability::CapabilityKind;
@@ -131,7 +132,7 @@ pub fn files(
             format!("data/{lang}.json"),
             site.shared(&entries, &kinds, &told, &cases, &operations)?,
         ));
-        out.extend(site.pages(&entries, &kinds));
+        out.extend(site.pages(&entries, &kinds, &uses::way(evidence)));
         out.extend(site.topic_pages(&told));
         out.extend(site.case_pages(
             "use-cases",
@@ -170,6 +171,8 @@ pub fn files(
     let same: Vec<&str> = terms.chain(servers.map(|c| s(c, "name"))).collect();
     out.push(("data/same.json".into(), json!(same).to_string()));
     out.push(("static/data/capabilities.json".into(), pretty(&json!(caps))));
+    let uses = &words.by_lang[0]["uses"]["all"];
+    out.push(("static/data/uses.json".into(), pretty(uses)));
     out.push(("static/openapi.json".into(), pretty(openapi)));
     out.push((
         "static/data/build.json".into(),
@@ -226,6 +229,10 @@ impl Lang<'_> {
         format!("{ROOT}{}{path}", self.prefix)
     }
 
+    fn source(&self, file: &str) -> String {
+        format!("{REPO}/blob/{}/{file}", self.commit)
+    }
+
     fn word(&self, group: &str, key: &str) -> &str {
         s(&self.words[group], key)
     }
@@ -256,7 +263,8 @@ impl Lang<'_> {
             "unread_code": cap["unread_code"].as_array().cloned().unwrap_or_default(),
             "danger_label": self.word("danger", s(cap, "danger")),
             "file": file,
-            "file_url": format!("{REPO}/blob/{}/{file}", self.commit),
+            "file_url": self.source(file),
+            "held": s(&self.words["uses"]["all"][id], "state"),
             "runs": runs.join(" "),
             "call": self.code("sh", "", &format!("weapon invoke {id}")),
             "command": self.code("sh", "", &runs.join(" ")),
@@ -299,6 +307,7 @@ impl Lang<'_> {
         all["gate"]["block"] = self.code("json", "", s(&all["gate"], "line"));
         all["examples"] = Value::Null; // the page of the editor carries them
         all["rules"]["all"] = Value::Null; // their own page carries them
+        all["uses"]["all"] = Value::Null; // the page of each capability carries its own
         all["lang"] = json!(self.lang);
         all["root"] = json!(ROOT);
         all["home"] = json!(self.url(""));
@@ -565,7 +574,37 @@ impl Lang<'_> {
         json!({ "data": { "nodes": nodes, "edges": edges }, "legend": legend, "text": text })
     }
 
-    fn pages(&self, entries: &[Value], kinds: &[Value]) -> Vec<(String, String)> {
+    /// What uses a capability, each with its address, and the way that all of them share.
+    fn uses(&self, id: &str, way: &[&Test]) -> Value {
+        let mut uses = self.words["uses"]["all"][id].clone();
+        type Address<'a> = &'a dyn Fn(&Value) -> String;
+        let gate = |_: &Value| self.source(".ai/repo/ci/gates.yaml");
+        let file = |u: &Value| self.source(s(u, "file"));
+        let by = |u: &Value| self.url(&format!("c/{}/", s(u, "id")));
+        let rule = |u: &Value| self.url(&format!("rules/#{}", s(u, "id")));
+        let test = |u: &Value| match u["path"].as_str() {
+            Some(path) => self.url(path),
+            None => file(u),
+        };
+        let address: [(&str, Address); 5] = [
+            ("gates", &gate),
+            ("files", &file),
+            ("by", &by),
+            ("rules", &rule),
+            ("tests", &test),
+        ];
+        for (kind, url) in address {
+            let rows = uses.get_mut(kind).and_then(Value::as_array_mut);
+            for one in rows.into_iter().flatten() {
+                one["url"] = json!(url(one));
+            }
+        }
+        let row = |t: &&Test| json!({ "name": t.name, "about": t.about, "state": t.state.key(), "url": self.url(&t.path()) });
+        uses["way"] = way.iter().map(row).collect();
+        uses
+    }
+
+    fn pages(&self, entries: &[Value], kinds: &[Value], way: &[&Test]) -> Vec<(String, String)> {
         let list = (self.word("list", "title"), "c/".to_string());
         let mut out = vec![
             self.page(
@@ -611,6 +650,8 @@ impl Lang<'_> {
             let others: Vec<&Value> = others.collect();
             let trail = [list.clone(), (s(e, "kind_label"), kind_path(s(e, "kind")))];
             let path = format!("c/{}/", s(e, "id"));
+            let rhai = format!("invoke(\"{}\", [])", s(e, "id"));
+            let uses = self.uses(s(e, "id"), way);
             let title = format!("{} ({})", s(e, "name"), s(e, "kind_label"));
             out.push(self.page(
                 &format!("c/{}", s(e, "id")),
@@ -619,7 +660,7 @@ impl Lang<'_> {
                 &title,
                 s(e, "about"),
                 &trail,
-                json!({ "item": e, "others": others }),
+                json!({ "item": e, "others": others, "uses": uses, "rhai": self.code("rhai", "", &rhai) }),
                 json!([]),
             ));
         }
@@ -640,9 +681,7 @@ impl Lang<'_> {
             json!([]),
         )];
         for (i, topic) in topics.iter().enumerate() {
-            let mut told = topic.clone();
-            self.parted(&mut told, &["abstract"]);
-            let mut model = json!({ "topic": told });
+            let mut model = json!({ "topic": self.whole("topics", topic) });
             for (key, at) in [("prev", i.checked_sub(1)), ("next", Some(i + 1))] {
                 if let Some(near) = at.and_then(|at| topics.get(at)) {
                     model[key] = json!({ "title": near["title"], "url": near["url"] });
@@ -692,10 +731,7 @@ impl Lang<'_> {
     fn rules_page(&self) -> Option<(String, String)> {
         let all = self.words["rules"]["all"].as_array();
         let mut all = all.filter(|all| !all.is_empty())?.clone();
-        let source = |file: &Value| {
-            let file = file.as_str().unwrap_or_default();
-            format!("{REPO}/blob/{}/{file}", self.commit)
-        };
+        let source = |file: &Value| self.source(file.as_str().unwrap_or_default());
         for rule in &mut all {
             rule["url"] = json!(source(&rule["file"]));
             for test in rule["tests"].as_array_mut().into_iter().flatten() {

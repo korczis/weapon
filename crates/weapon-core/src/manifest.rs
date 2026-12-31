@@ -408,10 +408,8 @@ mod tests {
         let told = drift(&before, &Manifest::of(&cfg).unwrap()).unwrap();
         let all = told["changed"].as_array().unwrap();
         assert_eq!(all.len(), 3);
-        assert!(
-            all.iter().all(|c| c["changed"] == json!(["settings"])),
-            "{all:?}"
-        );
+        let settings = json!(["settings"]);
+        assert!(all.iter().all(|c| c["changed"] == settings), "{all:?}");
         gone(&cfg);
     }
 

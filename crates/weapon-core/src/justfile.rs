@@ -674,9 +674,12 @@ fn outer(tree: &Path, folder: &str, files: &[&Parsed]) -> Result<Option<Taken>, 
         if std::fs::symlink_metadata(&file).is_err() {
             continue;
         }
-        let real = file.canonicalize().map_err(|_| VARIABLES.to_string())?;
-        let real = real.strip_prefix(tree).map_err(|_| VARIABLES.to_string())?;
-        let text = text_of(&file).map_err(|_| VARIABLES.to_string())?;
+        let inside = || {
+            let real = file.canonicalize().ok()?;
+            let place = real.strip_prefix(tree).ok()?.to_path_buf();
+            Some((place, text_of(&file).ok()?))
+        };
+        let (real, text) = inside().ok_or(VARIABLES)?;
         let mut parsed = Parsed::default();
         for line in text.lines().map(str::trim) {
             if line.is_empty() || line.starts_with('#') {
@@ -728,8 +731,8 @@ fn bare(own: Parsed, why: &str) -> Vec<Read> {
 pub fn read(path: &Path, tree: &Path) -> Result<Vec<Read>, String> {
     let text = text_of(path)?;
     let own = parse(&text);
-    let tree = tree.canonicalize().map_err(|e| e.kind().to_string())?;
-    let real = path.canonicalize().map_err(|e| e.kind().to_string())?;
+    let full = |place: &Path| place.canonicalize().map_err(|e| e.kind().to_string());
+    let (tree, real) = (full(tree)?, full(path)?);
     let folder = path.parent().and_then(|f| f.canonicalize().ok());
     let folder =
         folder.and_then(|f| Some(f.strip_prefix(&tree).ok()?.to_string_lossy().into_owned()));
@@ -1520,6 +1523,21 @@ fn recipe(line: &str) -> Option<(String, Option<usize>)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_path_is_told_from_the_tree_on() {
+        let own = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+        let why = read(own, Path::new("/no/such/tree")).err().unwrap();
+        assert!(why.contains("not found"), "{why}");
+        for (path, told) in [
+            ("./a/../b", Some("b")),
+            ("a/./b", Some("a/b")),
+            ("../a", None),
+            ("/a", None),
+        ] {
+            assert_eq!(inside(path).as_deref(), told, "{path}");
+        }
+    }
+
     fn all(text: &str) -> Vec<Read> {
         whole(&parse(text), &[], &[], &Ground::default()).0
     }
@@ -1832,11 +1850,8 @@ mod tests {
             "[arg('p', long)]\nb p:",
             "b +$p=(\"a\" + 'b'): a (a)",
         ] {
-            assert_eq!(
-                one(&format!("{line}\na:\n  ls\n"), "a").signs,
-                [""; 0],
-                "{line}"
-            );
+            let signs = one(&format!("{line}\na:\n  ls\n"), "a").signs;
+            assert_eq!(signs, [""; 0], "{line}");
         }
         for line in [
             "import",
@@ -1859,12 +1874,12 @@ mod tests {
             "[private] x\nb:",
             "unexport",
         ] {
-            assert!(
-                !one(&format!("a:\n  ls\n\n{line}\n"), "a").signs.is_empty(),
-                "{line}"
-            );
+            let signs = one(&format!("a:\n  ls\n\n{line}\n"), "a").signs;
+            assert!(!signs.is_empty(), "{line}");
         }
         assert!(!one("a:\n[what]\n", "a").signs.is_empty());
+        // A line that goes on without a recipe above it.
+        assert!(!one("x := 'b:c'\n  y\na:\n", "a").signs.is_empty());
         assert!(!one("x := '1'\n  y:\na:\n", "a").signs.is_empty());
         let head = one("a p=x::y:\n  ls\n", "a").signs;
         assert_eq!(head, ["line 1: the head of a recipe is not read"]);
@@ -2087,6 +2102,14 @@ mod tests {
             ),
             (vec![("justfile", "set dotenv-path := 'none'\na:\n")], 0, 0),
             (
+                vec![
+                    ("app/justfile", "set dotenv-path := 'x'\na:\n"),
+                    ("app/x", "PATH=./x\n"),
+                ],
+                1,
+                0,
+            ),
+            (
                 vec![("justfile", "set dotenv-path := '../weapon-none'\na:\n")],
                 0,
                 0,
@@ -2111,12 +2134,8 @@ mod tests {
             ),
         ] {
             let (dir, read) = tree("env", &files);
-            assert_eq!(
-                read.signs.is_empty(),
-                sign == 0,
-                "{files:?}: {:?}",
-                read.signs
-            );
+            let (signs, none) = (&read.signs, sign == 0);
+            assert_eq!(signs.is_empty(), none, "{files:?}: {signs:?}");
             assert_eq!(read.definition.unwrap().unread.len(), unread, "{files:?}");
             std::fs::remove_dir_all(dir).unwrap();
         }

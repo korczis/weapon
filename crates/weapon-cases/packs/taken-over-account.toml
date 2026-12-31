@@ -1,0 +1,40 @@
+id = "taken-over-account"
+version = 1
+title = { en = "Taken over account", cs = "Převzatý účet" }
+question = { en = "Was the account used by somebody else, since when, and is it the client's again?", cs = "Používal účet někdo jiný, od kdy, a má ho klient zase pod kontrolou?" }
+output = { en = "A timeline, measures and the evidence that the account is restored", cs = "Časová osa, opatření a doklad o obnovení účtu" }
+limits = { en = "An account is not a person and not a device. What the export does not cover may have happened.", cs = "Účet není člověk ani zařízení. Co export nepokrývá, se stát mohlo." }
+needs = ["cases", "open_case", "case", "evidence", "add_evidence", "read_evidence", "state", "review", "report"]
+
+[[step]]
+id = "original"
+holds = "original"
+about = { en = "The material that was handed over, as it was", cs = "Předané podklady v původní podobě" }
+
+[[step]]
+id = "derived"
+holds = "derived"
+about = { en = "The audit exports in one form", cs = "Auditní exporty v jednotné podobě" }
+
+[[step]]
+id = "event"
+holds = "event"
+about = { en = "The events with their times, for the timeline", cs = "Události s časy pro časovou osu" }
+
+[[step]]
+id = "action"
+holds = "action"
+judged = true
+about = { en = "Measures, performed and verified by evidence", cs = "Opatření, provedená a ověřená podkladem" }
+
+[[step]]
+id = "finding"
+holds = "finding"
+judged = true
+about = { en = "What the client has to know, each with its place in the material", cs = "Co klient potřebuje vědět, vždy s místem v podkladech" }
+
+[[step]]
+id = "decision"
+holds = "decision"
+judged = true
+about = { en = "The answer, or that the material does not allow one", cs = "Odpověď, nebo sdělení, že ji podklady nedovolují" }
