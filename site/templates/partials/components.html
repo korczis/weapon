@@ -48,6 +48,21 @@
 {# The abstract of an article. #}
 {% component Abstract(t, d) %}<section id="abstract" class="panel mt-6 scroll-mt-24 p-6" aria-labelledby="abstract-t"><h2 id="abstract-t" class="text-lg font-bold text-heading">{{ d.topics.abstract }}</h2>{{<Body parts={t.abstract} look="prose prose-lg mt-2 max-w-3xl" d={d} />}}{% if t?.keywords %}<p class="mt-4 text-sm"><strong class="text-heading">{{ d.paper.keywords }}:</strong> {{ t.keywords }}</p>{% endif %}</section>{% endcomponent Abstract %}
 
+{# One part of a paper, with the number the contents give it (parts.rs). #}
+{% component PaperPart(id, title, text, t, d) %}<section id="{{ id }}" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ t.numbers[id] }}{{ title }}</h2>{{<Body parts={text} look="prose prose-lg mt-3 max-w-none" d={d} />}}</section>{% endcomponent PaperPart %}
+
+{# One section of a paper with its equation, figure and table, and the tests it rests on. #}
+{% component PaperSection(s, t, d) %}<section id="{{ s.id }}" class="mt-12 scroll-mt-24"><h2 class="display text-2xl md:text-3xl">{{ t.numbers[s.id] }}{{ s.title }}</h2>
+      {{<Body parts={s.text} look="prose prose-lg mt-3 max-w-none" d={d} />}}
+      {% if s?.formula %}<div id="{{ s.eq.id }}" class="formula mt-6 flex scroll-mt-24 items-center justify-between gap-4 border-y border-default py-4 text-lg text-heading" translate="no"><span class="wide min-w-0" role="group" tabindex="0" aria-label="{{ s.eq.name }}">{{ s.formula }}</span><span class="shrink-0 text-base">{{ s.eq.name }}</span></div>{% endif %}
+      {% if s?.figure %}<div id="{{ s.fig.id }}" class="figure mt-6 scroll-mt-24">{{<Graph id={"graph-" ~ s.id} title={s.fig.name ~ ". " ~ s.figure.caption} graph={s.figure.graph} ui={d.ui} />}}</div>{% endif %}
+      {% if s?.table %}<figure id="{{ s.tab.id }}" class="mt-6 scroll-mt-24"><figcaption id="{{ s.tab.id }}-t" class="font-semibold text-heading">{{ s.tab.name }}. {{ s.table.caption | markdown(inline=true) | safe }}</figcaption><div class="paper-table wide prose mt-2 max-w-none" role="region" tabindex="0" aria-labelledby="{{ s.tab.id }}-t">{{ s.table.body | markdown | replace(from='style="text-align: right"', to='class="num"') | safe }}</div></figure>{% endif %}
+      {{<Rests s={s} d={d} />}}
+    </section>{% endcomponent PaperSection %}
+
+{# Where a reader can check the paper: everything its text leads to, by kind (suites.rs, CONNECTIONS). #}
+{% component Connections(t, d) %}{% if t?.connections %}<section id="connections" class="mt-12 scroll-mt-24" data-connections><h2 class="display text-2xl md:text-3xl">{{ d.paper.connections }}</h2><p class="mt-3">{{ d.paper.connections_about }}</p><div class="mt-4 grid gap-4 md:grid-cols-2">{% for kind in ["documents", "tests", "theorems", "benchmarks", "experiments", "operations"] %}{% set rows = t.connections[kind] %}{% set reason = t.connections.without[kind] | default(value="") %}{% if rows | length > 0 or reason %}<div class="panel min-w-0 p-5" data-kind="{{ kind }}"><h3 class="font-semibold text-heading">{{ d.paper.kinds[kind] }}</h3>{% if reason and rows | length == 0 %}<p class="mt-2 text-sm">{{ reason }}</p>{% endif %}<ul>{% for r in rows %}<li><a class="flex min-h-11 flex-col justify-center py-1 hover:underline" href="{{ r.url }}">{% if r?.about %}<span lang="en" class="text-fg-brand">{{ r.about }}</span><span class="text-sm">{{ d.tests.states[r.state].label }}{% if r?.took %}, <span translate="no">{{ r.took }}</span>{% endif %}</span>{% else %}<span class="break-all font-mono text-sm text-fg-brand" translate="no">{{ r.name }}</span>{% endif %}{% if r?.tool %}<span class="text-sm" translate="no">HTTP, Swagger, MCP <code>{{ r.tool }}</code></span>{% endif %}</a></li>{% endfor %}</ul></div>{% endif %}{% endfor %}</div></section>{% endif %}{% endcomponent Connections %}
+
 {% component PrintButton(d) %}<button type="button" class="btn noscript:hidden" @click="print()" data-print>{{ d.paper.print }}</button>{% endcomponent PrintButton %}
 
 {# The article before and after this one, in the order of their index. #}

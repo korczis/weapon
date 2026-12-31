@@ -13,10 +13,10 @@ use serde_json::{json, Map, Value};
 use crate::model::{self, Words};
 use crate::paper;
 use crate::parts;
-use crate::project::{s, REPO};
+use crate::project::s;
 use crate::relations::{self, Family};
-use crate::suites::Evidence;
-use crate::topics::{cites, files_of, marks, tests_of, Mark};
+use crate::suites::{Evidence, CONNECTIONS};
+use crate::topics::{cites, files_of, marks, operations_of, tests_of, Mark};
 
 /// The states an entity may declare, strongest first. The label is localised in the template.
 /// Words a reader takes in per minute.
@@ -46,7 +46,7 @@ const APPLICATION_KEYS: [&str; 8] = [
     "use_cases",
 ];
 /// Required keys of a service: what the client brings, what they get, and on what lawful basis.
-const SERVICE_KEYS: [&str; 10] = [
+const SERVICE_KEYS: [&str; 11] = [
     "title",
     "about",
     "abstract",
@@ -55,6 +55,7 @@ const SERVICE_KEYS: [&str; 10] = [
     "deliverable",
     "basis",
     "does_not_fit",
+    "outcome",
     "sections",
     "applications",
 ];
@@ -155,7 +156,7 @@ fn read(list: &[(String, String)], faults: &mut Vec<String>) -> BTreeMap<String,
 }
 
 /// The abstract and every prose block of one entity, as one text, for counting words and marks.
-fn prose(entity: &Value) -> String {
+pub(crate) fn prose(entity: &Value) -> String {
     let all = relations::blocks(entity).into_iter().map(|(_, text)| text);
     all.collect::<Vec<_>>().join("\n")
 }
@@ -273,6 +274,11 @@ impl Cases {
         self.named(tests_of)
     }
 
+    /// Every operation an entity names, with the entity.
+    pub fn operations(&self) -> Vec<(String, String)> {
+        self.named(operations_of)
+    }
+
     /// Every file an entity leads to, with the entity.
     pub fn files(&self) -> Vec<(String, String)> {
         self.named(files_of)
@@ -288,10 +294,10 @@ impl Cases {
         families.into_iter().flatten().flat_map(named).collect()
     }
 
-    /// Everything that keeps a use case from being a paper, in either language.
+    /// Everything that keeps a use case or a service from being a paper, in either language.
     pub fn papers(&self) -> Vec<String> {
         let mut out = Vec::new();
-        for (id, words) in &self.use_cases {
+        for (id, words) in self.use_cases.iter().chain(&self.services) {
             for (i, (lang, _)) in crate::LANGS.iter().enumerate() {
                 out.extend(paper::faults(id, lang, &words.by_lang[i]));
             }
@@ -339,8 +345,7 @@ impl Cases {
                 }
                 let floats = paper::floats(&entity, lang);
                 let finish = |text: &str| -> Value {
-                    let mut text = paper::referred(text, &floats)
-                        .replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                    let mut text = evidence.sources(&paper::referred(text, &floats), lang, commit);
                     text = relations::linked(&evidence.linked(&text, url), url);
                     for (i, mark) in cited.iter().enumerate() {
                         let n = i + 1;
@@ -353,6 +358,13 @@ impl Cases {
                 let loose = loose.filter(|(section, _)| section.is_none());
                 let loose: Vec<String> = loose.map(|(_, text)| text).collect();
                 entity["rests"] = evidence.rests(&loose.join("\n"), url);
+                let mut connections = evidence.connections(&text, lang, commit, url);
+                let some = CONNECTIONS.iter().any(|k| connections[*k] != json!([]));
+                let without = entity["without"].as_object().cloned();
+                connections["without"] = json!(without.unwrap_or_default());
+                if some && paper::FAMILIES.contains(&family) {
+                    entity["connections"] = connections;
+                }
                 for block in OPENING.into_iter().chain(CLOSING) {
                     if !entity[block].is_null() {
                         entity[block] = finish(s(&entity, block));
@@ -443,6 +455,7 @@ mod tests {
              [deliverable]\nen = \"A file [@saltzer].\"\ncs = \"Spis [@saltzer].\"\n\
              [basis]\nen = \"A mandate.\"\ncs = \"Mandát.\"\n\
              [does_not_fit]\nen = \"Not a person.\"\ncs = \"Ne osobu.\"\n\
+             [outcome]\nen = \"It holds.\"\ncs = \"Platí to.\"\n\
              [abstract]\nen = \"Short.\"\ncs = \"Krátce.\"\n\
              [[sections]]\nid = \"s\"\ntitle = {{ en = \"First\", cs = \"První\" }}\n\
              [sections.text]\nen = \"See [recon](topic:scoped-recon).\"\n\

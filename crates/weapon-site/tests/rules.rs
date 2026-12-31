@@ -9,7 +9,7 @@ fn every_rule_of_this_repository_is_shown_with_what_holds_it() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let evidence = Evidence {
         tests: found(&root).unwrap(),
-        known: None,
+        ..Evidence::default()
     };
     let all = rules::held(&root, &evidence).unwrap();
     let files = std::fs::read_dir(root.join(".ai/repo/rules/project")).unwrap();
@@ -61,7 +61,10 @@ fn a_test_is_found_by_its_file_and_name_and_only_when_it_is_the_one() {
         test("a.rs", "b::two"),
         test("a.rs", "c::two"),
     ];
-    let evidence = Evidence { tests, known: None };
+    let evidence = Evidence {
+        tests,
+        ..Evidence::default()
+    };
     let one = evidence.at("a.rs", "one").unwrap().unwrap();
     assert_eq!(one.path(), "tests/weapon/#a::one");
     assert_eq!(evidence.at("a.rs", "ne"), Ok(None));

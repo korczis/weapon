@@ -34,6 +34,7 @@ pub const ROOT: &str = "/weapon/";
 
 const USAGE: &str =
     "usage: weapon-site data <capabilities.json> <site dir> <commit> <built at> <openapi.json> <evidence dir> [demanded]
+       weapon-site papers <site dir>
        weapon-site check <site dir>
        weapon-site look <site dir>
        weapon-site set <site dir>
@@ -48,6 +49,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
             let evidence = (Path::new(evidence), !rest.is_empty());
             data(caps, Path::new(site), commit, built_at, openapi, evidence)
         }
+        ["papers", site] => papers(Path::new(site)),
         ["check", site] => check::site(Path::new(site)),
         ["look", site] => look::site(Path::new(site)),
         ["set", site] => typeset::site(&Path::new(site).join("public")),
@@ -71,10 +73,14 @@ fn data(
     let mut words = model::load(&model::with_routes(&words, &openapi)?)?;
     let about = model::load(&read(&site.join("i18n/capabilities.toml"))?)?;
     let root = site.join("..");
-    let shown = |path: &str| read(&root.join(path));
     let mut tests = suites::found(&root)?;
     let known = results::join(&mut tests, evidence, commit, demanded)?;
-    let evidence = suites::Evidence { tests, known };
+    let evidence = suites::Evidence {
+        tests,
+        known,
+        operations: project::operations(&openapi)?,
+        twins: suites::twins(&root)?,
+    };
     let langs = words.by_lang[0]["code"]["langs"].as_object().cloned();
     let langs = langs.unwrap_or_default();
     showing(&mut words, &root, &langs)?;
@@ -82,27 +88,13 @@ fn data(
     for lang in &mut words.by_lang {
         lang["rules"]["all"] = held.clone();
     }
-    type Held = Result<Vec<(String, String)>, String>;
-    let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
-        let one = |(id, text): (String, String)| {
-            let text = code::expand(&format!("i18n/{dir}/{id}.toml"), &text, &langs, shown)?;
-            Ok((id, text))
-        };
-        let list = held(&site.join("i18n").join(dir))?;
-        list.into_iter().map(one).collect()
-    };
-    let references = read(&site.join("i18n/references.toml"))?;
-    let topic_texts = filled("topics", texts)?;
-    let topics = topics::load(&references, &topic_texts)?;
-    let papers = filled("use-cases", maybe_texts)?;
-    let applications = filled("applications", maybe_texts)?;
-    let services = filled("services", maybe_texts)?;
-    let cases = cases::load(&references, &papers, &applications, &services)?;
+    let (topics, cases) = articles(site, &root, &langs)?;
     // A relation that leads nowhere is the cause of works nothing cites: it is told first.
     project::relations(&topics, &cases)?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
     faults.extend(evidence.missing(topics.tests().into_iter().chain(cases.tests())));
+    faults.extend(evidence.strange(topics.operations().into_iter().chain(cases.operations())));
     let files = topics.files().into_iter().chain(cases.files());
     faults.extend(evidence.whole_files(files));
     if !faults.is_empty() {
@@ -110,7 +102,8 @@ fn data(
     }
     let files = project::files(
         &caps, &words, &about, &topics, &cases, &openapi, &evidence, commit, built_at,
-    )?;
+    );
+    let files = files?;
     for made in ["content", "data", "static/data"] {
         let dir = site.join(made);
         if dir.exists() {
@@ -124,6 +117,51 @@ fn data(
         told(&path, fs::write(&path, text))?;
     }
     Ok(format!("site data: {} files", files.len()))
+}
+
+/// Every article of the site: the topics, the use cases, the applications and the services.
+fn articles(
+    site: &Path,
+    root: &Path,
+    langs: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(topics::Topics, cases::Cases), String> {
+    let shown = |path: &str| read(&root.join(path));
+    type Held = Result<Vec<(String, String)>, String>;
+    let filled = |dir: &str, held: fn(&Path) -> Held| -> Held {
+        let one = |(id, text): (String, String)| {
+            let text = code::expand(&format!("i18n/{dir}/{id}.toml"), &text, langs, shown)?;
+            Ok((id, text))
+        };
+        let list = held(&site.join("i18n").join(dir))?;
+        list.into_iter().map(one).collect()
+    };
+    let references = read(&site.join("i18n/references.toml"))?;
+    let topic_texts = filled("topics", texts)?;
+    let topics = topics::load(&references, &topic_texts)?;
+    let papers = filled("use-cases", maybe_texts)?;
+    let applications = filled("applications", maybe_texts)?;
+    let services = filled("services", maybe_texts)?;
+    let cases = cases::load(&references, &papers, &applications, &services)?;
+    Ok((topics, cases))
+}
+
+/// What every article still lacks to be a paper, as JSON. scripts/gates/papers.mjs compares it with
+/// its baseline, which only shrinks.
+fn papers(site: &Path) -> Result<String, String> {
+    // The words of the site are whole only with the OpenAPI document; its languages of code are.
+    let words = read(&site.join("i18n/site.toml"))?;
+    let words: toml::Table = words.parse().map_err(|e| format!("i18n/site.toml: {e}"))?;
+    let words = serde_json::json!(words);
+    let langs = words["code"]["langs"].as_object().cloned();
+    let (topics, cases) = articles(site, &site.join(".."), &langs.unwrap_or_default())?;
+    let all = cases.records().into_iter().chain([topics.records()]);
+    let mut out = Vec::new();
+    for (family, articles) in all {
+        for (id, words) in articles {
+            out.extend(paper::findings(&format!("{}/{id}", family.path()), words));
+        }
+    }
+    Ok(serde_json::json!(out).to_string())
 }
 
 /// The last look before the site is published. Its pages say of the tests that run on them that they

@@ -324,7 +324,7 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
     };
     let guard = place("deploy", "run: node scripts/gates/served.mjs may-publish");
     let publish = place("deploy", "uses: actions/deploy-pages@");
-    let tests = ["rust", "neighbours", "lean", "experiments"];
+    let tests = ["rust", "bench", "neighbours", "lean", "experiments"];
     let always = |name: &&str| {
         let skipped = |l: &&str| l.starts_with("    if:") || l.contains("continue-on-error");
         job(name).is_some_and(|lines| !lines.iter().any(skipped))
@@ -371,7 +371,10 @@ fn ways_around(workflow: &str) -> Vec<&'static str> {
             "a merge can cancel a run of main",
         ),
         (
-            has("site", "    needs: [rust, neighbours, lean, experiments]"),
+            has(
+                "site",
+                "    needs: [rust, bench, neighbours, lean, experiments]",
+            ),
             "the site does not wait for the tests",
         ),
         (
@@ -427,6 +430,7 @@ const JUDGE: &str = "
         node scripts/gates/generated.mjs
         node scripts/gates/numbers.mjs
         node scripts/gates/translations.mjs
+        node scripts/gates/papers.mjs
         node scripts/gates/read.mjs
         node scripts/gates/existence.mjs
     - name: ";
@@ -552,7 +556,7 @@ fn only_what_passed_the_tests_is_published() {
     let build = std::fs::read_to_string(root().join("scripts/site-build.sh")).unwrap();
     assert!(build.contains("    evidence ${CI:+demanded}\n"));
 
-    let needs = "    needs: [rust, neighbours, lean, experiments]\n";
+    let needs = "    needs: [rust, bench, neighbours, lean, experiments]\n";
     let only_main =
         "    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n";
     let guard = "        run: node scripts/gates/served.mjs may-publish\n";
@@ -593,7 +597,7 @@ fn only_what_passed_the_tests_is_published() {
         (needs, "", "wait for the tests"),
         (
             needs,
-            "    needs: [rust, neighbours, lean]\n",
+            "    needs: [rust, bench, neighbours, lean]\n",
             "wait for the tests",
         ),
         (

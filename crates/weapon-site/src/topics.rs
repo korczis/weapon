@@ -1,7 +1,7 @@
 //! The papers behind the tiles: one topic per file of `i18n/topics/`, in both languages.
 //!
 //! A text cites a work with `[@key]`, names another page with `](topic:id)`, `](use-case:id)`,
-//! `](application:id)` or `](service:id)`, a file of the repository with `](src:path)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
+//! `](application:id)` or `](service:id)`, a file of the repository with `](src:path)`, an operation with `](op:name)` and the test a sentence rests on with `](test:suite/name)`. Numbers, references, links back and the order are derived.
 
 use crate::model::{self, Words};
 use crate::parts;
@@ -131,7 +131,7 @@ impl Topics {
                 }
             }
             let finish = |text: &str| {
-                let mut text = text.replace("](src:", &format!("]({REPO}/blob/{commit}/"));
+                let mut text = evidence.sources(text, lang, commit);
                 text = relations::linked(&evidence.linked(&text, &url), &url);
                 for (i, key) in cited.iter().enumerate() {
                     let n = i + 1;
@@ -166,6 +166,11 @@ impl Topics {
     /// Every test a topic says it rests on, with the topic.
     pub fn tests(&self) -> Vec<(String, String)> {
         self.named(tests_of)
+    }
+
+    /// Every operation a topic names, with the topic.
+    pub fn operations(&self) -> Vec<(String, String)> {
+        self.named(operations_of)
     }
 
     /// Every file a topic leads to, with the topic.
@@ -208,6 +213,7 @@ pub(crate) enum Mark {
     Page(Family),
     Source,
     Test,
+    Operation,
 }
 
 /// The abstract and the sections, as one text.
@@ -238,6 +244,11 @@ pub(crate) fn tests_of(text: &str) -> Vec<String> {
     after(text, "](test:", ')')
 }
 
+/// The operations of weapon that a text names, in its order.
+pub(crate) fn operations_of(text: &str) -> Vec<String> {
+    after(text, "](op:", ')')
+}
+
 /// The files a text leads to.
 pub(crate) fn files_of(text: &str) -> Vec<String> {
     after(text, "](src:", ')')
@@ -248,7 +259,11 @@ pub(crate) fn marks(text: &str) -> Vec<(Mark, String)> {
     let mut out = Vec::new();
     out.extend(cites(text).into_iter().map(|v| (Mark::Cite, v)));
     let pages = Family::ALL.map(|f| (f.mark(), Mark::Page(f)));
-    let others = [("](src:", Mark::Source), ("](test:", Mark::Test)];
+    let others = [
+        ("](src:", Mark::Source),
+        ("](test:", Mark::Test),
+        ("](op:", Mark::Operation),
+    ];
     for (start, mark) in pages.into_iter().chain(others) {
         out.extend(after(text, start, ')').into_iter().map(|v| (mark, v)));
     }
