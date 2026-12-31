@@ -1,73 +1,537 @@
-# Application content. Grammar matches topics and use-cases.
-# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
-# use_cases lists the use-cases this application composes (bidirectional).
+# An application, written as a paper: when may a team say that two public records mean one person, and
+# what weapon does for it. `use_cases` lists the use cases it composes; services link here by themselves.
+# The numbers of the example are calculated in docs/experiments/application-osint-due-diligence.
 
+# People match the records. weapon asks passive programs, runs the permitted scan and keeps the log.
+modelled = true
 use_cases = ["operation-lighthouse", "operation-gray-harbor", "operation-split-horizon", "operation-dead-drop", "threat-synthetic-identity-assembly", "operation-paper-trail", "operation-last-ledger"]
 
 title = { en = "OSINT investigation and due diligence", cs = "OSINT vyšetřování a due diligence" }
-about = { en = "Most of an investigation is passive: who is this counterparty, what is this footprint, who is behind a stolen account. weapon drives the scoped active recon and keeps the record the mandate is read against; the systematic open-source collection and entity resolution is prismatic's, our sibling due-diligence engine, and the operator joins both under one contract.", cs = "Vyšetřování je z větší části pasivní: kdo je protistrana, co o sobě zanechala a kdo stojí za ukradeným účtem. weapon řídí aktivní průzkum v dohodnutém rozsahu a vede záznam, který se čte vedle mandátu. Soustavný sběr z otevřených zdrojů a spojování záznamů o téže osobě nebo firmě má na starosti prismatic, náš sesterský program pro due diligence, a obě části spojí člověk, který případ vede, v jedné zakázce." }
+about = { en = "For a team that investigates by itself: when two public records may be joined into one person, why a copied page adds nothing, what an unanswered source means, and which steps weapon carries out and records.", cs = "Pro tým, který vyšetřuje sám: kdy se dva veřejné záznamy smějí spojit v jednu osobu, proč opsaná stránka nic nepřidává, co znamená zdroj, který neodpověděl, a které kroky provede a zaznamená weapon." }
+keywords = { en = "entity resolution, record linkage, namesakes, dependent sources, missing answers, public registers, OSINT", cs = "určení totožnosti, párování záznamů, jmenovci, závislé zdroje, chybějící odpovědi, veřejné rejstříky, OSINT" }
+
+[abstract]
+en = '''
+An investigation from open sources starts with a fragment, often a name, and its first decision is whether two records mean one person. This paper gives a team a rule for that decision. Each feature the records share is weighed once, by how many other people share it. A value copied from one record into the other weighs nothing. A source that did not answer weighs nothing either and is listed as a question. In a constructed example, a common name repeated on three pages looks like a match with 99.9 % certainty; counted once, it leaves 0.02 %. For another record, a town that a portal had copied lifts 82.3 % to 99.7 %, over the line for acceptance. The rule also fails, on a father and a son at one address, and we show how. weapon does not match people. It asks passive programs, runs scans inside a signed scope, and logs both.
+'''
+cs = '''
+Vyšetřování z otevřených zdrojů začíná útržkem, často jménem, a první rozhodnutí zní, jestli dva záznamy mluví o téže osobě. Tento text dává týmu pravidlo, podle kterého se rozhodne. Každý údaj, ve kterém se záznamy shodují, se váží jednou, podle toho, kolik dalších lidí ho má stejný. Hodnota opsaná z jednoho záznamu do druhého neváží nic. Zdroj, který neodpověděl, také neváží nic a zapíše se jako otázka. V sestaveném příkladu vypadá časté jméno zopakované na třech stránkách jako shoda s jistotou 99,9 %. Započítané jednou dává 0,02 %. U jiného záznamu zvedne obec, kterou portál jen opsal, 82,3 % na 99,7 %, tedy přes hranici pro přijetí. Pravidlo také selže, a to u otce a syna na jedné adrese, a ukazujeme jak. weapon osoby nepáruje. Ptá se pasivních programů, spouští skeny v podepsaném rozsahu a obojí loguje.
+'''
+
+[question]
+en = '''
+When may a team that works from public registers enter two records as one person, if names are shared, pages copy each other and some sources give no answer?
+'''
+cs = '''
+Kdy smí tým, který pracuje s veřejnými rejstříky, zapsat dva záznamy jako jednu osobu, když jména mívá víc lidí, stránky opisují jedna od druhé a některé zdroje neodpoví?
+'''
+
+[[contributions]]
+en = "A weight for each shared feature that sets it against the number of people who could be meant, so that a common name cannot pass for a person ([eq:same-person], [tab:same-person])."
+cs = "Váha každého shodného údaje poměřená s počtem lidí, o které by mohlo jít, takže se časté jméno nemůže vydávat za osobu ([eq:same-person], [tab:same-person])."
+[[contributions]]
+en = "A table that separates five replies of a source and says what each adds to the decision and to the file ([tab:replies])."
+cs = "Tabulka, která rozlišuje pět odpovědí zdroje a u každé říká, co přidá k rozhodnutí a co do spisu ([tab:replies])."
+[[contributions]]
+en = "A constructed example in which copies change two verdicts out of three, and an unanswered source could still change every one ([tab:records], [tab:silence])."
+cs = "Sestavený příklad, ve kterém opisy změní dva závěry ze tří a zdroj, který mlčí, by ještě mohl změnit každý z nich ([tab:records], [tab:silence])."
+[[contributions]]
+en = "A case in which the rule accepts the wrong person, with the condition that stops it."
+cs = "Případ, ve kterém pravidlo přijme nesprávnou osobu, a podmínka, která tomu zabrání."
+
+[evidence]
+en = '''
+The records are constructed. No person, firm or client stands behind them, and the size of the population and the shares of people with one name, town or address were chosen, not measured. [A script calculates every result again and compares it with both languages of this text](test:experiments/application-osint-due-diligence). The legal statements rest on Czech and Union law read in December 2026. The statements about weapon rest on its documents, tests and proofs at the revision named on this page. We report no engagement and no result from one.
+'''
+cs = '''
+Záznamy jsou sestavené. Nestojí za nimi žádný člověk, firma ani klient a velikost populace i podíly lidí se stejným jménem, obcí nebo adresou jsme zvolili, ne změřili. [Skript každý výsledek počítá znovu a porovnává ho s oběma jazykovými verzemi tohoto textu](test:experiments/application-osint-due-diligence). Právní tvrzení stojí na českém a unijním právu, jak jsme ho četli v prosinci 2026. Tvrzení o weaponu stojí na jeho dokumentech, testech a důkazech v revizi uvedené na této stránce. Neuvádíme žádnou zakázku ani výsledek žádné zakázky.
+'''
 
 [context]
 en = '''
-An investigator rarely begins with a target to scan. They begin with a fragment — a company name, a domain, a hijacked account, a counterparty in a transaction — and the first job is resolution: who or what is this, across the public record, before anyone sends a single active packet. Corporate-registry due diligence and victim-side attribution both live here, and both are carried out under a mandate whose exposure the investigator owns. So the early steps must stay passive by default, keep personal data to what the mandate needs, and record what was collected and when.
+An investigator rarely begins with a target to scan. The start is a company name, a domain, a hijacked account or a counterparty in a transaction. Before anyone sends a packet, somebody has to say who or what that is. The question returns at every step: is this officer the debtor in that insolvency file, is the holder of this domain the shareholder of that firm? One wrong yes carries another person's history into the file, and everything found later is built on it.
+
+A firm entered in a Czech register has a registration number. The people around it often have no number that the public can search by. What remains is a name, a date, an address and whatever some page wrote about them.
+
+This page is for a team that does the work itself. [Due diligence before you sign](service:due-diligence) is our service for a client. It asks who owns a company and how old and independent the entries are, once it is known whom they mean. [Who really stands behind a company](use-case:operation-paper-trail) counts origins behind a claim and solves a ring of owners. Here we stay one step earlier, at the sentence both take for granted: these two records are about the same person.
 '''
 cs = '''
-Vyšetřovatel málokdy začíná cílem, který by šlo skenovat. Začíná útržkem: názvem firmy, doménou, uneseným účtem nebo protistranou v transakci. Nejdřív musí z veřejných záznamů určit, o koho nebo o co jde, a teprve potom smí někdo odeslat první aktivní paket. Patří sem prověření firmy v rejstřících i zjišťování, kdo stojí za útokem na oběť. Obojí se dělá na základě mandátu a odpovídá za to vyšetřovatel. První kroky proto mají být pasivní, osobních údajů se bere jen tolik, kolik mandát potřebuje, a zapisuje se, co se sebralo a kdy.
+Vyšetřovatel málokdy začíná cílem, který by šlo skenovat. Na začátku je název firmy, doména, unesený účet nebo protistrana v transakci. Než kdokoli odešle paket, musí někdo říct, o koho nebo o co jde. Otázka se vrací v každém kroku: je tento jednatel dlužníkem z onoho insolvenčního spisu? Je držitel této domény společníkem oné firmy? Jediné chybné ano přenese do spisu cizí minulost a všechno další se staví na ní.
+
+Firma zapsaná v českém rejstříku má IČO. Lidé kolem ní často nemají žádné číslo, podle kterého by je veřejnost mohla hledat. Zbývá jméno, datum, adresa a to, co o nich napsala nějaká stránka.
+
+Stránka je pro tým, který tu práci dělá sám. [Due diligence před podpisem](service:due-diligence) je naše služba pro klienta. Ptá se, kdo firmu vlastní a jak staré a nezávislé jsou zápisy, když už se ví, koho se týkají. Text [Kdo za firmou opravdu stojí](use-case:operation-paper-trail) počítá původce tvrzení a řeší kruh vlastníků. My zůstáváme o krok dřív, u věty, kterou oba berou jako danou: tyto dva záznamy mluví o téže osobě.
 '''
 
 [fits]
 en = '''
-It fits when the work is open-source intelligence with a clear boundary: passive collection on any target, with a lawful basis for the personal data in it, and active probing only inside a written scope. The two halves are kept apart. The systematic half — corporate registries (ARES and the commercial register, the insolvency register ISIR), company officers and their networks, cross-border corpora, joined in prismatic's own entity graph — is the province of prismatic, our sibling due-diligence engine, reachable the way weapon reaches any federated MCP engine (no connection to prismatic is configured yet). People open the collection of deeds, Sbírka listin, by hand. The active half — a [scoped scan](topic:scoped-recon) over a range the mandate names [@cidr] — runs against the [masscan](topic:mcp-federation) server weapon drives. Discovery [only reads](topic:read-only-discovery) the files of a host. A program weapon starts for a caller [stands in the log before it runs](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), and the engagement owner reads that [audit log](topic:audit-log) beside the authorization.
+It fits open-source work with a clear boundary: passive collection about a person or firm where there is a lawful basis for the personal data, and active probing only inside a written scope.
+
+The two halves have different tools. prismatic, our due-diligence engine, reads the Czech registers (ARES, the commercial register, the insolvency register) and cross-border data, and keeps the people and companies in one graph. It is a separate program. weapon holds [a prepared entry for joining it](src:federation/prismatic.toml), with every tool closed until you name it. No test of weapon has asked the real server yet. Once it is joined, the operation [`tools`](op:tools) lists what it offers. People open the collection of deeds, Sbírka listin, by hand.
+
+weapon asks passive programs about a domain, drives a [permitted scan](topic:scoped-recon) through a [joined scanner](topic:mcp-federation), and [only reads](topic:read-only-discovery) the files of a workspace it lists. [A program that a caller starts through weapon stands in the log before it runs](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), so whoever answers for the mandate can read that [audit log](topic:audit-log) beside the authorization.
 '''
 cs = '''
-Hodí se pro práci s otevřenými zdroji, která má jasnou mez: pasivní sběr o jakémkoli cíli, pokud pro osobní údaje existuje právní základ, a aktivní ověřování jen v písemně dohodnutém rozsahu. Obě části se drží odděleně. Systematickou polovinu — obchodní rejstříky (ARES a obchodní rejstřík, insolvenční rejstřík ISIR), statutáry firem a jejich sítě, přeshraniční korpusy, to vše spojené v entitním grafu prismaticu — má na starosti prismatic, náš sesterský due-diligence engine, dosažitelný tak, jak weapon dosáhne na jakýkoli federovaný MCP engine (spojení s prismatic zatím nastavené není). Sbírku listin otevírají lidé ručně. Aktivní část, tedy [sken v dohodnutém rozsahu](topic:scoped-recon) adres, které mandát jmenuje [@cidr], provádí server [masscan](topic:mcp-federation), který weapon řídí. Zjišťování soubory na stroji [jen čte](topic:read-only-discovery). Program, který weapon pro volajícího spustí, [stojí v logu dřív, než se rozběhne](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a tento [auditní log](topic:audit-log) čte vlastník zakázky vedle pověření.
+Hodí se pro práci s otevřenými zdroji, která má jasnou mez: pasivní sběr o osobě nebo firmě, pokud pro osobní údaje existuje právní základ, a aktivní ověřování jen v písemně dohodnutém rozsahu.
+
+Obě poloviny mají jiné nástroje. prismatic, náš engine pro due diligence, čte české rejstříky (ARES, obchodní rejstřík, insolvenční rejstřík) a přeshraniční data a drží osoby a firmy v jednom grafu. Je to samostatný program. weapon má [připravený záznam pro jeho připojení](src:federation/prismatic.toml), ve kterém je každý nástroj zavřený, dokud ho nejmenujete. Skutečného serveru se zatím žádný test weaponu nezeptal. Po připojení vypíše operace [`tools`](op:tools), co nabízí. Sbírku listin otevírají lidé ručně.
+
+weapon se ptá pasivních programů na doménu, řídí [povolený sken](topic:scoped-recon) přes [připojený skener](topic:mcp-federation) a soubory pracovního adresáře, který vypisuje, [jen čte](topic:read-only-discovery). [Program, který volající přes weapon spustí, stojí v logu dřív, než se rozběhne](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a tak si ten, kdo odpovídá za mandát, může tento [auditní log](topic:audit-log) přečíst vedle pověření.
 '''
 
 [does_not_fit]
 en = '''
-It does not fit as a data-broker service: weapon does not buy breach dumps, scrape behind logins, or dox a private person, and passive reach against a third party stops at the public record. It does not fit as active testing of someone else's infrastructure without a signed scope — weapon [refuses a scan](test:weapon-core/engagement::tests::every_limit_is_asked) outside the addresses, ports and rate the mandate names, or past its end ([how](topic:scoped-recon)). And it is not a lawful basis of its own: statutory-register data carries dates of birth and home addresses, public by law but still personal data, so it is collected to what the mandate needs, kept in the case folder, and not redistributed. weapon records only the calls it makes itself; lookups made in prismatic or by hand are written into the case by the investigator. Neither record decides that the collection is lawful — that is the investigator's and counsel's call, stated beside the file.
-'''
-cs = '''
-Nehodí se jako služba, která obchoduje s daty: weapon nekupuje uniklé databáze, nestahuje obsah za přihlášením a nezveřejňuje údaje o soukromých osobách. Pasivní sběr o třetí straně končí u veřejných záznamů. Nehodí se k aktivnímu testování cizí infrastruktury bez podepsaného rozsahu: weapon [odmítne sken](test:weapon-core/engagement::tests::every_limit_is_asked) mimo adresy, porty a rychlost, které mandát uvádí, i sken po jeho konci ([jak](topic:scoped-recon)). A sám o sobě nedává právní základ. Zákonné rejstříky obsahují data narození a adresy bydliště. Jsou ze zákona veřejné, pořád to ale jsou osobní údaje, takže se jich bere jen tolik, kolik mandát potřebuje, zůstávají ve spisu a dál se nešíří. weapon zaznamenává jen volání, která sám provede. Co se dohledá v prismaticu nebo ručně, zapisuje do spisu vyšetřovatel. Ani jeden z těch záznamů nerozhoduje, zda je sběr zákonný: to posoudí vyšetřovatel s právníkem a jejich závěr se přiloží ke spisu.
-'''
+It is no data-broker service. The work described here buys no leaked data, reads nothing behind a login under a false name, and does not expose private people. It is no background check on somebody's private life.
 
-[abstract]
-en = '''
-An open-source investigation begins with entity resolution, not with a conclusion. This application keeps two kinds of work under one contract: systematic registry and entity collection, which is prismatic's domain, and active scoped recon, which weapon drives through the masscan server. It keeps the two exposure classes apart on purpose — passive on any target with a lawful basis, active only inside a signed scope — states the personal-data handling beside each step, and writes every call weapon runs to one audit log. The investigator adds the source and date of every other finding, so that the map carries no claim without a record.
+weapon does not do the matching. It reads no company register, compares no names, calculates none of the weights below and does not know that a feature was copied. People do that, or prismatic helps them. The numbers here come from a separate script.
+
+It does not permit testing somebody else's systems without a signed scope. [weapon refuses a scan outside the addresses, ports and rate of the mandate, or past its end](test:weapon-core/engagement::tests::every_limit_is_asked). [A script of yours that starts a scanner by itself goes past this check](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). An engagement file has no start date and no hours of the day, so the operator watches those.
+
+It is not a lawful basis. Neither the file nor the log decides whether the collection was lawful. The investigator and counsel do, and their conclusion lies beside the file.
+
+And a verdict of *same* is no proof of identity. It says that nobody else is likely to fit, given numbers that somebody assumed. Before it is used against a person, a document or the person has to confirm it.
 '''
 cs = '''
-Vyšetřování z otevřených zdrojů začíná určením, o koho jde, ne závěrem. V jedné zakázce se tu drží dva druhy práce: soustavný sběr z rejstříků, který patří prismaticu, a aktivní průzkum v dohodnutém rozsahu, který weapon řídí přes server masscan. Jsou záměrně oddělené, protože nesou různou míru rizika: pasivní práce se smí týkat jakéhokoli cíle, má-li právní základ, aktivní jen podepsaného rozsahu. U každého kroku stránka říká, jak se zachází s osobními údaji, a každé volání, které weapon provede, se zapisuje do jednoho auditního logu. Ke každému dalšímu zjištění doplní vyšetřovatel zdroj a datum, aby v soupisu nebylo žádné tvrzení bez záznamu.
+Není to obchod s daty. Při práci, kterou tu popisujeme, se nekupují uniklá data, nečte se nic za přihlášením pod falešným jménem a nezveřejňují se údaje o soukromých osobách. Není to ani prověrka něčího soukromí.
+
+Párování weapon nedělá. Žádný rejstřík firem nečte, jména neporovnává, váhy uvedené níže nepočítá a neví, že je nějaký údaj opsaný. To dělají lidé, případně jim pomáhá prismatic. Čísla na této stránce spočítal samostatný skript.
+
+Nedovoluje testovat cizí systémy bez podepsaného rozsahu. [Sken mimo adresy, porty a rychlost z mandátu nebo po jeho konci weapon odmítne](test:weapon-core/engagement::tests::every_limit_is_asked). [Váš vlastní skript, který skener spustí sám, tuto kontrolu obejde](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement). Soubor zakázky nemá datum začátku ani denní hodiny, takže ty hlídá ten, kdo sken spouští.
+
+Není to právní základ. Zda byl sběr zákonný, nerozhoduje spis ani log. Posoudí to vyšetřovatel s právníkem a jejich závěr leží vedle spisu.
+
+A závěr *tatáž osoba* není důkaz totožnosti. Říká, že záznam nejspíš na nikoho dalšího nesedí, a to za předpokladů, které někdo zvolil. Než se proti člověku použije, musí ho potvrdit listina nebo ten člověk sám.
 '''
 
 [[sections]]
-id = "passive-first-active-under-scope"
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**Weighing agreement.** Fellegi and Sunter gave record linkage its theory: a pair of records is a link, a non-link or left to a person, and the choice follows from how likely the observed agreement is in each case [@fellegi]. Binette and Steorts review what came after [@er]. Our rule is theirs, with the size of the population written out, because in an investigation it is the part people forget.
+
+**Name and date of birth.** Two people can share both. McDonald and Levitt extended the birthday problem to whole dates of birth and showed that allegations of widespread double voting were inflated because such coincidences had been left out [@birthdate]. Goel et al. examined one proposed rule: of two registrations with the same name and birth date, remove the earlier. In the states whose data allowed the check, it could impede about 300 legitimate votes for each double vote it prevented [@double-vote].
+
+**Features that move together.** The usual calculation multiplies weights as if features agreed independently. Daggy et al. studied what happens when they do not. The estimates become biased, and models that allow for the dependence did better [@linkage-dependence].
+
+**Missing values.** Ong et al. treat an empty field as a problem of its own; one of their methods takes it out of the comparison and spreads its weight over the others [@linkage-missing]. We take it out and spread nothing, because the investigator should see that something is missing.
+
+**Copies and expectations.** Dong, Berti-Equille and Srivastava look for dependence between sources before they decide which value is true [@copying]. Nickerson reviews how people seek and read evidence in favour of what they already believe [@nickerson]. An investigator with a promising name is in exactly that position.
+'''
+cs = '''
+**Vážení shody.** Teorii párování záznamů dali Fellegi a Sunter. Dvojice záznamů je shoda, neshoda, nebo se nechá na člověku, a rozhoduje, jak pravděpodobná je pozorovaná podobnost v jednom a ve druhém případě [@fellegi]. Další vývoj shrnují Binette a Steortsová [@er]. Naše pravidlo je jejich. Jen v něm výslovně stojí velikost populace, protože na tu se při vyšetřování zapomíná.
+
+**Jméno a datum narození.** Obojí mohou mít stejné dva různí lidé. McDonald a Levitt rozšířili narozeninový problém na celá data narození a ukázali, že tvrzení o rozsáhlém dvojím hlasování byla nadsazená, protože s takovými náhodami nepočítala [@birthdate]. Goel a kol. zkoumali jedno navržené pravidlo: ze dvou registrací se stejným jménem a datem narození vyřadit tu starší. Ve státech, kde to data dovolila ověřit, by na jeden odvrácený dvojí hlas mohlo zmařit asi 300 oprávněných [@double-vote].
+
+**Údaje, které jdou spolu.** Obvyklý výpočet váhy násobí, jako by se údaje shodovaly nezávisle na sobě. Daggy a kol. zkoumali, co se stane, když to neplatí. Odhady se vychýlí a lépe si vedly modely, které se závislostí počítají [@linkage-dependence].
+
+**Chybějící hodnoty.** Ong a kol. berou prázdné pole jako samostatný problém. Jedna z jejich metod ho z porovnání vyřadí a jeho váhu rozdělí mezi ostatní [@linkage-missing]. My ho vyřadíme a nic nerozdělujeme, protože vyšetřovatel má vidět, že něco chybí.
+
+**Opisy a očekávání.** Dong, Berti-Equille a Srivastava hledají závislost mezi zdroji dřív, než rozhodnou, která hodnota je pravdivá [@copying]. Nickerson shrnuje, jak lidé hledají a čtou důkazy ve prospěch toho, čemu už věří [@nickerson]. Přesně v tom postavení je vyšetřovatel, který našel slibné jméno.
+'''
+
+[[sections]]
+id = "same-person"
+role = "model"
+title = { en = "What a shared feature weighs", cs = "Kolik váží shodný údaj" }
+formula = "W = Σₐ wₐ − log₂(N − 1) ,     P = 1 / (1 + 2^(−W))"
+[sections.text]
+en = '''
+One record is settled: the officer of firm A, as the register shows that person. The other could belong to any of *N* people, all equally likely until something is compared. For each feature *a* two shares matter. The first, *m*, says how often the feature agrees when both records do mean one person; it is below one because people move and clerks mistype. The second, *u*, says in what share of all people it agrees by chance.
+
+Agreement adds the binary logarithm of *m*/*u*, disagreement that of (1 − *m*)/(1 − *u*). [eq:same-person] adds these weights and subtracts what the size of the population costs. With 8,000,000 people that is 22.9 bits, and [tab:same-person] shows that a common name brings less than half of it. *P* is then the probability that the records mean one person.
+
+The team writes two lines into the mandate before it looks. Here a pair is *same* at 99 % or more and *no link* at 1 % or less. Everything between is *open*. *No link* does not say that these are two people. It says that nothing yet connects them.
+
+**A feature counts once.** Suppose the other record belongs to a namesake born on the same day. A second, independent document on that namesake then shows the same name and the same day again. It makes a clerk's error less likely, but it does not separate the two people. Only a new feature does.
+
+**A feature counts only when its two values have separate origins.** If a portal joined two people by their name and copied the town of one to the other, the agreement compares the first record with itself.
+'''
+cs = '''
+Jeden záznam je jasný: jednatel firmy A, jak ho uvádí rejstřík. Druhý může patřit komukoli z *N* lidí a všichni jsou stejně pravděpodobní, dokud se něco neporovná. U každého údaje *a* záleží na dvou podílech. První, *m*, říká, jak často se údaj shoduje, když oba záznamy opravdu mluví o jedné osobě. Je menší než jedna, protože se lidé stěhují a úředníci dělají překlepy. Druhý, *u*, říká, u jakého podílu všech lidí se shodne náhodou.
+
+Shoda přičte dvojkový logaritmus podílu *m*/*u*, neshoda logaritmus podílu (1 − *m*)/(1 − *u*). [eq:same-person] tyto váhy sečte a odečte, co stojí velikost populace. Pro 8 000 000 lidí je to 22,9 bitu a [tab:same-person] ukazuje, že časté jméno přinese necelou polovinu. *P* je pak pravděpodobnost, že záznamy mluví o jedné osobě.
+
+Dvě hranice zapíše tým do mandátu dřív, než začne hledat. Tady je dvojice *tatáž osoba*, když vyjde aspoň 99 %, a *bez spojitosti*, když vyjde nejvýš 1 %. Všechno mezi tím je *otevřené*. *Bez spojitosti* neznamená, že jde o dva lidi. Znamená, že je zatím nic nespojuje.
+
+**Údaj se počítá jednou.** Dejme tomu, že druhý záznam patří jmenovci narozenému ve stejný den. Druhá, nezávislá listina o tomto jmenovci pak ukáže totéž jméno a tentýž den znovu. Zmenší možnost, že se úředník přepsal, ale ty dva lidi nerozliší. To dokáže jen další údaj.
+
+**Údaj se počítá, jen když mají jeho dvě hodnoty různý původ.** Pokud portál spojil dva lidi podle jména a obec jednoho připsal druhému, porovnává se při shodě první záznam sám se sebou.
+'''
+[sections.table]
+caption = { en = "Four features and their weights in bits (constructed shares)", cs = "Čtyři údaje a jejich váhy v bitech (zvolené podíly)" }
+[sections.table.body]
+en = '''
+| Feature | Agrees by chance, u | Agrees for one person, m | Agreement | Disagreement |
+|---|---:|---:|---:|---:|
+| Name, a common one | 1 in 2,000 | 95 % | +10.9 | −4.3 |
+| Date of birth | 1 in 20,000 | 98 % | +14.3 | −5.6 |
+| Town | 1 in 100 | 80 % | +6.3 | −2.3 |
+| Earlier address | 1 in 100,000 | 80 % | +16.3 | −2.3 |
+'''
+cs = '''
+| Údaj | Shoda náhodou, u | Shoda u jedné osoby, m | Shoda | Neshoda |
+|---|---:|---:|---:|---:|
+| Jméno, časté | 1 z 2 000 | 95 % | +10,9 | −4,3 |
+| Datum narození | 1 z 20 000 | 98 % | +14,3 | −5,6 |
+| Obec | 1 ze 100 | 80 % | +6,3 | −2,3 |
+| Dřívější adresa | 1 ze 100 000 | 80 % | +16,3 | −2,3 |
+'''
+
+[[sections]]
+id = "replies"
+role = "model"
+title = { en = "Five replies of a source", cs = "Pět odpovědí zdroje" }
+[sections.text]
+en = '''
+A search ends in one of five ways, and [tab:replies] keeps them apart. The last two are easily written down as the third, and that is a mistake with consequences.
+
+**Nothing found** is an observation, but only as strong as the source is complete. The Czech insolvency register shows why. Five years after the final decision that ended the proceedings, and in some cases sooner, the court strikes the debtor off the list and closes the data to the public [@insolvency-act]. If a source would show a true entry in only three cases of ten, finding nothing changes the weight by −0.5 bits. That is almost nothing.
+
+**No answer** is no observation at all. It adds nothing to [eq:same-person], in either direction. What it adds is a line in the file: which source, which question, when, and when to ask again.
+'''
+cs = '''
+Hledání končí jedním z pěti způsobů a [tab:replies] je drží odděleně. Poslední dva se snadno zapíšou jako třetí, a to je chyba s následky.
+
+**Nic nenalezeno** je pozorování, má ale jen takovou sílu, jak úplný je zdroj. Je to vidět na českém insolvenčním rejstříku. Po pěti letech od pravomocného rozhodnutí, kterým řízení skončilo, a v některých případech i dřív soud dlužníka ze seznamu vyškrtne a údaje veřejnosti znepřístupní [@insolvency-act]. Pokud by zdroj skutečný zápis ukázal jen ve třech případech z deseti, změní prázdný výsledek váhu o −0,5 bitu. To je skoro nic.
+
+**Bez odpovědi** není pozorování vůbec. K [eq:same-person] nepřidá nic, ani jedním směrem. Přidá řádek do spisu: který zdroj, jaká otázka, kdy a kdy se zeptat znovu.
+'''
+[sections.table]
+caption = { en = "What came back, what it weighs and what is written down", cs = "Co se vrátilo, kolik to váží a co se zapíše" }
+[sections.table.body]
+en = '''
+| Reply | Weight | In the file |
+|---|---|---|
+| The feature agrees | `log₂(m/u)`, once | both values, their origins, the day |
+| The feature disagrees | `log₂((1 − m)/(1 − u))` | both values, and whether an error would explain it |
+| Searched, nothing found | as disagreement, with *m* lowered to what the source covers | the exact question and the period the source covers |
+| Answered, the feature is not shown | none | "not shown", and who might show it |
+| No answer, an error or an answer that was cut | none | "not answered", the time, and when to ask again |
+'''
+cs = '''
+| Odpověď | Váha | Ve spisu |
+|---|---|---|
+| Údaj se shoduje | `log₂(m/u)`, jednou | obě hodnoty, jejich původ a den |
+| Údaj se neshoduje | `log₂((1 − m)/(1 − u))` | obě hodnoty a zda by to vysvětlila chyba |
+| Hledalo se, nic nenalezeno | jako neshoda, s *m* sníženým na to, co zdroj pokrývá | přesná otázka a období, které zdroj pokrývá |
+| Zdroj odpověděl, údaj neuvádí | žádná | „neuvedeno“ a kdo by ho uvést mohl |
+| Bez odpovědi, chyba nebo useknutá odpověď | žádná | „neodpověděl“, čas a kdy se zeptat znovu |
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
 title = { en = "Passive first, active under scope", cs = "Nejdřív pasivně, aktivně jen v dohodnutém rozsahu" }
 [sections.text]
 en = '''
-The toolchain spans two kinds of reach that carry very different exposure, and the discipline is to keep them apart. Passive collection — registries, DNS, certificate transparency, archives, documents and profiles published elsewhere than on the target's own site — opens no connection to the target's services, though a DNS or whois query can reach a server the target runs. It does not wait for the target's permission, but personal data in it still needs a lawful basis [@gdpr], and whether there is one is for the investigator and counsel to decide. This is where due-diligence and pre-transaction work sits, and weapon's [arsenal](topic:local-arsenal) runs a few passive programs too, such as whois, from the command line. Active probing — a port [scan](topic:scoped-recon), service and content checks — touches someone else's systems and needs written authorization for the specific scope before the first packet. weapon treats the active half as the exception, not the default: it drives the scan only inside the addresses, ports and rate a mandate names and before its end, and [refuses a scan that goes beyond them](test:weapon-core/engagement::tests::every_limit_is_asked). [A recipe or script that runs a scanner by itself](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement) goes past this check. It does not know a start date or hours of the day: the operator keeps those.
+[fig:procedure] shows the order and who does what.
+
+1. **Mandate.** Write down the question, the lawful basis, the two lines and the pool *N*. Lines chosen after the first match tend to fit it.
+2. **Fragment.** Fix the firm by its registration number. For a person, take the register entry as the settled record. For a natural person, section 25(1)(e) of the Czech Act on public registers has the date of birth and the address of residence entered [@registers-act]. The list of debtors holds the name, the residence and the birth number, or the date of birth where there is no birth number, under section 420(1) of the Insolvency Act [@insolvency-act]. So there is often more to compare than a name, although the public view may hold some of it back.
+3. **Passive collection.** Registers, DNS, certificate logs, archives and pages published elsewhere than on the target's own site. None of this opens a connection to the target's services, though a DNS or whois query can reach a server the target runs. ARES passes on data from other registers and calls them informative [@ares], so it is a way in and no separate origin.
+4. **Origins.** For every value, ask who stated it first, and strike out agreement of a value with its own copy.
+5. **Decision.** Weigh, compare with the lines, and let a second person check every *same* before it enters the file.
+6. **Active probing**, only if the mandate names addresses for it.
+
+Permission of the target is not needed for passive work. A lawful basis for the personal data is.
 '''
 cs = '''
-Nástroje tu sahají na cíl dvojím způsobem a každý nese jiné riziko, proto je důležité je nemíchat. Pasivní sběr, tedy rejstříky, DNS, certificate transparency, archivy a dokumenty a profily zveřejněné jinde než na webu cíle, neotevírá spojení na služby cíle. Dotaz do DNS nebo whois ale může dojít až na server, který cíl provozuje. Na svolení cíle se nečeká, osobní údaje ale i tady potřebují právní základ [@gdpr], a zda existuje, posoudí vyšetřovatel s právníkem. Sem patří due diligence a práce před transakcí a několik pasivních programů, třeba whois, spouští z příkazové řádky i [arzenál](topic:local-arsenal) weaponu. Aktivní ověřování, tedy [sken](topic:scoped-recon) portů a kontrola služeb a obsahu, se dotýká cizích systémů a ještě před prvním paketem potřebuje písemné pověření pro konkrétní rozsah. weapon bere aktivní část jako výjimku: sken řídí jen v mezích adres, portů a rychlosti, které mandát uvádí, a před jeho koncem, a [sken, který je překračuje, odmítne](test:weapon-core/engagement::tests::every_limit_is_asked). [Recept nebo skript, který skener spustí sám](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement), tuto kontrolu obejde. Datum začátku ani denní hodiny weapon nezná: ty hlídá ten, kdo sken spouští.
+Pořadí a to, kdo co dělá, ukazuje [fig:procedure].
+
+1. **Mandát.** Zapište otázku, právní základ, obě hranice a okruh lidí *N*. Hranice zvolené až po první shodě jí obvykle sedí.
+2. **Útržek.** Firmu určete podle IČO. U člověka vezměte jako jistý záznam zápis v rejstříku. O fyzické osobě se podle § 25 odst. 1 písm. e) zákona o veřejných rejstřících zapisuje i datum narození a adresa místa pobytu [@registers-act]. Seznam dlužníků obsahuje podle § 420 odst. 1 insolvenčního zákona jméno, bydliště a rodné číslo, a kde rodné číslo není, datum narození [@insolvency-act]. Často se tedy dá porovnat víc než jméno, i když veřejnost některé z těch údajů vidět nemusí.
+3. **Pasivní sběr.** Rejstříky, DNS, logy certifikátů, archivy a stránky zveřejněné jinde než na webu cíle. Nic z toho neotevírá spojení na služby cíle, dotaz do DNS nebo whois ale může dojít až na server, který cíl provozuje. ARES předává údaje z jiných registrů a označuje je za informativní [@ares], takže je to cesta k údajům, ne samostatný původ.
+4. **Původ.** U každé hodnoty se zeptejte, kdo ji uvedl první, a škrtněte shodu hodnoty s jejím vlastním opisem.
+5. **Rozhodnutí.** Zvažte, porovnejte s hranicemi a každý závěr *tatáž osoba* nechte před zařazením do spisu zkontrolovat druhým člověkem.
+6. **Aktivní ověřování**, jen když pro ně mandát jmenuje adresy.
+
+Svolení cíle pasivní práce nepotřebuje. Právní základ pro osobní údaje ano.
+'''
+[sections.figure]
+caption = { en = "From a fragment to a decision. weapon asks about domains, runs the permitted scan and keeps the log; people, helped by prismatic, read registers and decide", cs = "Od útržku k rozhodnutí. weapon se ptá na domény, spouští povolený sken a vede log; rejstříky čtou a rozhodují lidé, kterým pomáhá prismatic" }
+nodes = [
+  { id = "mandate", kind = "defense", label = { en = "Mandate: lines, pool, scope", cs = "Mandát: hranice, okruh, rozsah" } },
+  { id = "registers", kind = "surface", label = { en = "Registers: people, prismatic", cs = "Rejstříky: lidé, prismatic" } },
+  { id = "domains", kind = "core", label = { en = "Domain records: weapon", cs = "Záznamy o doménách: weapon" } },
+  { id = "log", kind = "core", label = { en = "Audit log: weapon", cs = "Auditní log: weapon" } },
+  { id = "origins", kind = "surface", label = { en = "Origins and copies: a person", cs = "Původ a opisy: člověk" } },
+  { id = "decision", kind = "defense", label = { en = "Same, open or no link", cs = "Tatáž osoba, otevřené, bez spojitosti" } },
+  { id = "scan", kind = "core", label = { en = "Scan inside the scope: weapon", cs = "Sken v rozsahu: weapon" } },
+]
+edges = [
+  ["mandate", "registers", "defense"],
+  ["mandate", "domains", "defense"],
+  ["mandate", "scan", "defense"],
+  ["registers", "origins", "default"],
+  ["domains", "origins", "default"],
+  ["origins", "decision", "default"],
+  ["domains", "log", "default"],
+  ["scan", "log", "default"],
+  ["decision", "registers", "surface"],
+]
+legend.defense = { en = "sets the limits", cs = "určuje meze" }
+legend.default = { en = "hands over a record", cs = "předává záznam" }
+legend.surface = { en = "an unanswered source is asked again", cs = "zdroj bez odpovědi se zkusí znovu" }
+
+[[sections]]
+id = "asking"
+role = "method"
+title = { en = "Asking so that silence can be seen", cs = "Ptát se tak, aby bylo mlčení vidět" }
+[sections.text]
+en = '''
+For names of hosts and domains weapon has the operation [`lookup`](op:lookup). It asks one passive program, such as whois or dig, one question. [The answer holds the lines the program wrote, its error output and its exit code](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). [When the time runs out, the answer says that it was cut, and keeps what had arrived](test:weapon/lookup::an_answer_that_takes_too_long_is_cut_and_its_program_ends). That is what [tab:replies] needs to tell its third row from its last.
+
+It is not always enough. [The document on the arsenal](src:docs/arsenal.md) shows that dig runs in its short form, which prints addresses and nothing else. An empty reply can then mean that the name has no address, that it does not exist, or that the name server failed. Write it down as "not answered" until a second question settles it.
+
+weapon applies the same rule where it does compare. When two scans differ, [a port that gave no answer is reported neither as opened nor as closed](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). [A theorem about a model of that comparison](test:proofs/Findings.told_all) shows that setting silent ports apart loses no difference and invents none. It speaks of ports, not of people. We borrow only the way it treats silence.
+
+A team asks in parallel. [A server and separate commands that write to one log at the same time keep one whole chain](test:weapon/log_chain::a_server_and_commands_that_write_at_once_keep_one_chain). Every start waits for its line, so [a benchmark times eight writers in one process that share one log](test:benchmarks/audit_800_lines_by_8): if the shared log were slow, colleagues would be tempted to ask without it.
+'''
+cs = '''
+Pro názvy hostitelů a domén má weapon operaci [`lookup`](op:lookup). Položí jednu otázku jednomu pasivnímu programu, třeba whois nebo dig. [Odpověď obsahuje řádky, které program vypsal, jeho chybový výstup a návratový kód](test:weapon/lookup::the_answer_holds_what_the_program_said_and_the_log_who_asked). [Když vyprší čas, odpověď řekne, že je useknutá, a ponechá, co stihlo přijít](test:weapon/lookup::an_answer_that_takes_too_long_is_cut_and_its_program_ends). Právě to potřebuje [tab:replies], aby se její třetí řádek dal odlišit od posledního.
+
+Někdy to nestačí. [Dokument o arzenálu](src:docs/arsenal.md) ukazuje, že se dig spouští ve zkrácené podobě, která vypíše adresy a nic jiného. Prázdná odpověď pak může znamenat, že jméno nemá adresu, že neexistuje, nebo že selhal jmenný server. Dokud to nerozhodne další otázka, zapište „neodpověděl“.
+
+Tam, kde weapon sám porovnává, platí stejné pravidlo. Když se liší dva skeny, [port, který neodpověděl, se neuvede jako otevřený ani jako zavřený](test:weapon-core/findings::tests::a_port_without_an_answer_did_neither_open_nor_close). [Věta o modelu tohoto porovnání](test:proofs/Findings.told_all) ukazuje, že oddělením mlčících portů se žádný rozdíl neztratí ani nevymyslí. Mluví o portech, ne o lidech. Přebíráme z ní jen způsob, jak zacházet s mlčením.
+
+Tým se ptá souběžně. [Server a samostatné příkazy, které píšou do jednoho logu naráz, udrží jeden celý řetěz](test:weapon/log_chain::a_server_and_commands_that_write_at_once_keep_one_chain). Každé spuštění čeká na svůj řádek, a proto [benchmark měří osm zapisovatelů v jednom procesu nad společným logem](test:benchmarks/audit_800_lines_by_8): kdyby byl společný log pomalý, začali by se kolegové ptát mimo něj.
 '''
 
 [[sections]]
-id = "entity-resolution-is-the-hinge"
-title = { en = "Entity resolution is the hinge", cs = "Základem je určit, o koho jde" }
+id = "active"
+role = "method"
+title = { en = "The active half", cs = "Aktivní část" }
 [sections.text]
 en = '''
-The question that turns a fragment into an investigation is always the same: is this the same entity as that one? A name fragment resolves to a registration number, the number to a seat, a VAT number and the officers, the officers to their other companies and to the struck-off history, and a cross-border corpus to the leaks and sanctions that touch any of them. Done by hand this is slow and inconsistent; done systematically it is a graph of people and companies. prismatic is that systematic engine — it reads the Czech registries and keeps the entity graph, while court cases are looked up by hand where the court and file number are known — our sibling project, reachable the way weapon reaches any federated MCP engine; the operator joins the active-recon findings weapon produces to the same entities and keeps the whole thing in one case rather than a pile of tabs.
+A port scan or a check of a service touches somebody else's system. It needs written authorization for the exact scope before the first packet, and a match between records never replaces that. An address that seems to belong to the person under review is a guess about ownership, not a permission.
+
+The operation [`engagement`](op:engagement) tells what is granted and until when. The operation [`scan`](op:scan) can be asked for the plan alone first. [A permitted scan is planned, written to the log and then started once](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) by a joined scanner such as masscan, over address ranges the mandate names in the usual notation [@cidr]. The investigator then attaches the finding to a person or firm, with the same question as before: what connects this address to them, and who said so first?
 '''
 cs = '''
-Útržek se ve vyšetřování mění vždy stejnou otázkou: je tohle tatáž osoba nebo firma jako tamto? Od části jména se dojde k IČO, od IČO k sídlu, DIČ a statutárům, od statutárů k jejich dalším firmám a k vymazaným zápisům v historii a přeshraniční databáze ukážou úniky a sankce, které se kohokoli z nich týkají. Ručně je to pomalé a pokaždé to vyjde trochu jinak. Dělané soustavně z toho vznikne graf osob a firem. prismatic je ten systematický engine — čte české rejstříky a vede entitní graf, soudní spory se dohledávají ručně tam, kde známe soud a spisovou značku — náš sesterský projekt, dosažitelný tak, jak weapon dosáhne na jakýkoli federovaný MCP engine; operátor připojuje nálezy aktivního průzkumu, které weapon vytvoří, ke stejným entitám a drží celek v jednom spisu, ne v hromadě panelů.
+Sken portů nebo kontrola služby se dotýká cizího systému. Ještě před prvním paketem potřebuje písemné pověření pro přesný rozsah a shoda mezi záznamy ho nikdy nenahradí. Adresa, která zřejmě patří prověřované osobě, je domněnka o vlastnictví, ne svolení.
+
+Operace [`engagement`](op:engagement) řekne, co je povoleno a do kdy. Operaci [`scan`](op:scan) lze nejdřív požádat jen o plán. [Povolený sken se naplánuje, zapíše do logu a pak jednou spustí](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once). Provede ho připojený skener, třeba masscan, na rozsazích adres, které mandát uvádí v obvyklém zápisu [@cidr]. Vyšetřovatel pak nález přiřadí k osobě nebo firmě a ptá se stejně jako předtím: co tu adresu s nimi spojuje a kdo to řekl první?
+'''
+
+[[sections]]
+id = "names"
+role = "evaluation"
+title = { en = "Constructed example: how many others fit", cs = "Sestavený příklad: na kolik dalších lidí to sedí" }
+[sections.text]
+en = '''
+[tab:names] counts the other people whom a name fits, and then those who also share the date of birth. The second count assumes that birthdays are spread evenly over 20,000 days, about 55 years. Real ones bunch together, which makes coincidence more common.
+
+Even the rare name leaves 40 other people in the full pool. A name is where the search starts. A common name with a full date of birth still leaves an expected 0.2 others, so one agreement in about six would be a stranger's. That pair stays open.
+
+**The pool is an assumption, and a strong one.** Whoever believes that the debtor must be one of 500,000 company officers moves the common name with a date of birth from 82.3 to 98.7 %, without a single new document. The verdict turns to *same* only when the pool holds at most 376,162 people. The mandate should therefore say why the pool is as small as it is. "Because the result looks right" is no reason.
+'''
+cs = '''
+[tab:names] počítá další lidi, na které sedí jméno, a potom ty, kteří mají stejné i datum narození. Druhý počet předpokládá, že jsou data narození rozložená rovnoměrně na 20 000 dní, tedy asi na 55 let. Skutečná se kupí, takže náhodných shod je víc.
+
+I vzácné jméno sedí v celém okruhu na 40 dalších lidí. Jménem hledání začíná. Časté jméno s celým datem narození nechává v průměru pořád 0,2 dalšího člověka, takže zhruba jedna shoda ze šesti by patřila někomu cizímu. Taková dvojice zůstává otevřená.
+
+**Okruh je předpoklad, a silný.** Kdo věří, že dlužník musí být jedním z 500 000 členů vedení firem, posune časté jméno s datem narození z 82,3 na 98,7 %, aniž přibyla jediná listina. Závěr se změní na *tatáž osoba*, až když okruh nemá víc než 376 162 lidí. V mandátu proto má stát, proč je okruh tak malý. „Protože výsledek vypadá správně“ není důvod.
+'''
+[sections.table]
+caption = { en = "Other people whom the features fit, and the probability that the records mean one person; 100.0 is rounded (constructed)", cs = "Další lidé, na které údaje sedí, a pravděpodobnost, že záznamy mluví o jedné osobě; 100,0 je zaokrouhleno (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Name | Pool | Others with the name | Others with the birth date too | Probability |
+|---|---:|---:|---:|---:|
+| Common, 1 in 2,000 | 8,000,000 | 4,000 | 0.2 | 82.3 % |
+| Common, 1 in 2,000 | 500,000 | 250 | 0.0125 | 98.7 % |
+| Rare, 1 in 200,000 | 8,000,000 | 40 | 0.002 | 99.8 % |
+| Rare, 1 in 200,000 | 500,000 | 2.5 | 0.000125 | 100.0 % |
+'''
+cs = '''
+| Jméno | Okruh | Další se jménem | Další i s datem narození | Pravděpodobnost |
+|---|---:|---:|---:|---:|
+| Časté, 1 z 2 000 | 8 000 000 | 4 000 | 0,2 | 82,3 % |
+| Časté, 1 z 2 000 | 500 000 | 250 | 0,0125 | 98,7 % |
+| Vzácné, 1 z 200 000 | 8 000 000 | 40 | 0,002 | 99,8 % |
+| Vzácné, 1 z 200 000 | 500 000 | 2,5 | 0,000125 | 100,0 % |
+'''
+
+[[sections]]
+id = "records"
+role = "evaluation"
+title = { en = "Constructed example: three records, three ways to count", cs = "Sestavený příklad: tři záznamy, tři způsoby počítání" }
+[sections.text]
+en = '''
+The officer of firm A has a common name. Three other records carry it, and the pool is the full one.
+
+**Record 1** is a debtor. The insolvency file, a portal and an article all show the name and the date of birth. The portal adds a town, and the town is the officer's. [fig:records] shows where it came from: the portal had joined the two by name and filled in the town from the entry of firm A. **Record 2** is an officer of firm B. That entry states name, date of birth and town by itself. **Record 3** is the holder of a domain, whose name stands in the domain registry, on the website and in an archived copy.
+
+[tab:records] reads them in three ways. Whoever lets every page count has found one person three times. Counting each feature once is enough to expose record 3: a common name stays a common name, however many pages repeat it. Record 1 needs the second rule as well. With the copied town it passes the line, without it the pair is open.
+
+Only record 2 is accepted. It is also the one with the fewest pages.
+'''
+cs = '''
+Jednatel firmy A má časté jméno. Nesou ho ještě tři další záznamy a okruh je ten největší.
+
+**Záznam 1** je dlužník. Jméno a datum narození uvádí insolvenční spis, portál i článek. Portál přidává obec a je to obec jednatele. Odkud se vzala, ukazuje [fig:records]: portál oba spojil podle jména a obec doplnil ze zápisu firmy A. **Záznam 2** je jednatel firmy B. Tento zápis uvádí jméno, datum narození i obec sám. **Záznam 3** je držitel domény, jehož jméno stojí v registru domén, na webu a v jeho archivované kopii.
+
+[tab:records] je čte třemi způsoby. Kdo započítá každou stránku, našel třikrát tutéž osobu. Počítat každý údaj jednou stačí k odhalení záznamu 3: časté jméno zůstane častým jménem, ať ho opakuje stránek kolik chce. Záznam 1 potřebuje i druhé pravidlo. S opsanou obcí hranici překročí, bez ní je dvojice otevřená.
+
+Přijatý je jen záznam 2. Je to zároveň ten, který má stránek nejmíň.
+'''
+[sections.figure]
+caption = { en = "How a copy pretends to agree. The town in record 1 comes from the entry it is compared with", cs = "Jak se opis tváří jako shoda. Obec v záznamu 1 pochází ze zápisu, se kterým se porovnává" }
+nodes = [
+  { id = "entry", kind = "defense", label = { en = "Register entry: officer of firm A", cs = "Zápis v rejstříku: jednatel firmy A" } },
+  { id = "court", kind = "surface", label = { en = "Insolvency file: debtor", cs = "Insolvenční spis: dlužník" } },
+  { id = "portal", kind = "offense", label = { en = "Portal: joined by name", cs = "Portál: spojeno podle jména" } },
+  { id = "article", kind = "surface", label = { en = "Article", cs = "Článek" } },
+  { id = "pair", kind = "core", label = { en = "Officer = debtor?", cs = "Jednatel = dlužník?" } },
+]
+edges = [
+  ["entry", "pair", "default"],
+  ["court", "pair", "default"],
+  ["court", "portal", "peer"],
+  ["court", "article", "peer"],
+  ["entry", "portal", "offense"],
+  ["portal", "pair", "offense"],
+]
+legend.default = { en = "states name and date of birth", cs = "uvádí jméno a datum narození" }
+legend.peer = { en = "repeats name and date of birth", cs = "opakuje jméno a datum narození" }
+legend.offense = { en = "the copied town", cs = "opsaná obec" }
+[sections.table]
+caption = { en = "Probability that the record means the officer of firm A; 100.0 is rounded (constructed)", cs = "Pravděpodobnost, že záznam mluví o jednateli firmy A; 100,0 je zaokrouhleno (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Record | Every page counts | Each feature once | And no copies | Verdict |
+|---|---:|---:|---:|---|
+| 1. Debtor in an insolvency file | 100.0 % | 99.7 % | 82.3 % | open |
+| 2. Officer of firm B | 99.7 % | 99.7 % | 99.7 % | same |
+| 3. Holder of a domain | 99.9 % | 0.02 % | 0.02 % | no link |
+'''
+cs = '''
+| Záznam | Každá stránka | Každý údaj jednou | A bez opisů | Závěr |
+|---|---:|---:|---:|---|
+| 1. Dlužník v insolvenčním spisu | 100,0 % | 99,7 % | 82,3 % | otevřené |
+| 2. Jednatel firmy B | 99,7 % | 99,7 % | 99,7 % | tatáž osoba |
+| 3. Držitel domény | 99,9 % | 0,02 % | 0,02 % | bez spojitosti |
+'''
+
+[[sections]]
+id = "silence"
+role = "evaluation"
+title = { en = "Constructed example: the source that did not answer", cs = "Sestavený příklad: zdroj, který neodpověděl" }
+[sections.text]
+en = '''
+A fourth feature could decide more. An older extract would show the officer's earlier address, but the source that keeps it did not answer. [tab:silence] gives each pair as it stands and as either answer would leave it.
+
+Whoever writes "no match" for a timeout has filled in the last column without asking. Record 2 would lose its acceptance. The probability for record 1 would fall from 82.3 to 48.2 %, and a possible insolvency would look less likely than not, because a server was busy.
+
+The table also gives the order of work. Every one of the three verdicts can still move, so silence belongs in the file beside each. Record 1 comes first: an agreeing address would settle it, while a disagreeing one would leave it open and send the investigator to another feature. For record 3 even an agreeing address is not enough. It would need a date of birth.
+'''
+cs = '''
+Čtvrtý údaj by mohl rozhodnout víc. Dřívější adresu jednatele by ukázal starší výpis, jenže zdroj, který ho má, neodpověděl. [tab:silence] uvádí každou dvojici tak, jak je, a jak by ji zanechala jedna nebo druhá odpověď.
+
+Kdo k vypršenému času napíše „neshoduje se“, vyplnil poslední sloupec bez ptaní. Záznam 2 by přišel o přijetí. Pravděpodobnost u záznamu 1 by klesla z 82,3 na 48,2 % a možná insolvence by vypadala spíš nepravděpodobně jen proto, že byl server přetížený.
+
+Z tabulky je vidět i pořadí práce. Každý ze tří závěrů se ještě může pohnout, a tak mlčení patří do spisu ke každému z nich. První je na řadě záznam 1: shodná adresa by ho rozhodla, odlišná by ho nechala otevřený a poslala vyšetřovatele k dalšímu údaji. U záznamu 3 nestačí ani shodná adresa. Potřeboval by datum narození.
+'''
+[sections.table]
+caption = { en = "The earlier address: not answered, and what each answer would do; 100.0 is rounded (constructed)", cs = "Dřívější adresa: bez odpovědi, a co by udělala která odpověď; 100,0 je zaokrouhleno (sestavený příklad)" }
+[sections.table.body]
+en = '''
+| Record | Not answered | If it agrees | If it disagrees |
+|---|---|---|---|
+| 1. Debtor in an insolvency file | 82.3 %, open | 100.0 %, same | 48.2 %, open |
+| 2. Officer of firm B | 99.7 %, same | 100.0 %, same | 98.7 %, open |
+| 3. Holder of a domain | 0.02 %, no link | 95.0 %, open | 0.00 %, no link |
+'''
+cs = '''
+| Záznam | Bez odpovědi | Když se shoduje | Když se neshoduje |
+|---|---|---|---|
+| 1. Dlužník v insolvenčním spisu | 82,3 %, otevřené | 100,0 %, tatáž osoba | 48,2 %, otevřené |
+| 2. Jednatel firmy B | 99,7 %, tatáž osoba | 100,0 %, tatáž osoba | 98,7 %, otevřené |
+| 3. Držitel domény | 0,02 %, bez spojitosti | 95,0 %, otevřené | 0,00 %, bez spojitosti |
+'''
+
+[[sections]]
+id = "relatives"
+role = "evaluation"
+title = { en = "Where the rule accepts the wrong person", cs = "Kde pravidlo přijme nesprávnou osobu" }
+[sections.text]
+en = '''
+A father and a son share a rare name and live at one address. The register shows the son, an old contract shows the father, and the contract gives no date of birth. Name and address agree, from separate origins, each counted once. [eq:same-person] answers 99.9 %, so the verdict is *same*. It is wrong.
+
+The error sits in the multiplication. The address was weighed as if a namesake lived there as rarely as any stranger. In a family that is false: name and address are handed down together. Once one namesake is known to live there, the same two agreements give 43.2 %, less than an even chance.
+
+A date of birth repairs it. If the contract showed the father's, the disagreement would bring the result to 97.4 %, below the line. That is still high, because the calculation allows for a clerk's error, but the pair is open and a person looks.
+
+So one condition stands above the number: nothing is *same* on features that relatives share. Name, address and town together do not suffice. The other two errors of this kind, a wrong pool and an unnoticed copy, have no such simple stop.
+'''
+cs = '''
+Otec a syn mají stejné vzácné jméno a bydlí na jedné adrese. V rejstříku je syn, na staré smlouvě otec a smlouva neuvádí datum narození. Jméno a adresa se shodují, mají různý původ a každý údaj se počítá jednou. [eq:same-person] odpoví 99,9 %, závěr tedy zní *tatáž osoba*. Je chybný.
+
+Chyba je v násobení. Adresa se vážila, jako by na ní jmenovec bydlel stejně zřídka jako kdokoli cizí. V rodině to neplatí, tam se jméno a adresa předávají spolu. Jakmile víme, že tam jeden jmenovec bydlí, vyjde z týchž dvou shod 43,2 %, tedy méně než půl na půl.
+
+Pomůže datum narození. Kdyby na smlouvě stálo otcovo, neshoda by výsledek snížila na 97,4 %, pod hranici. To je pořád hodně, protože výpočet připouští chybu úředníka, dvojice je ale otevřená a podívá se na ni člověk.
+
+Nad číslem proto stojí jedna podmínka: na údajích, které mívají společné příbuzní, se závěr *tatáž osoba* nezakládá. Jméno, adresa a obec dohromady nestačí. Další dvě chyby tohoto druhu, špatně zvolený okruh a nepoznaný opis, tak jednoduchou zarážku nemají.
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**The number is an aid.** Nobody hands an investigator the true *m* and *u*. A count of a name in public statistics helps, and a cautious estimate is better than none. What survives a bad estimate is the order of things: a name is weak, a repeated name is no stronger, an unanswered source is a question. If a verdict changes when a share is doubled, the file should say so.
+
+**Origin is a judgement.** A portal seldom tells where a town came from. When two values may share an origin and nobody can tell, we treat them as one. That loses some true matches, which stay open and can be reopened. A false match is harder to undo, because later findings lean on it.
+
+**weapon is cautious in the same way.** It joins a radio sighting with a network one only as [weak evidence](topic:weak-evidence). That code knows devices, not people, and is not used here.
+
+**What would test this.** The example proves the arithmetic. How often teams join the wrong people would have to be measured on pairs whose truth is known by other means. We have no such set.
+'''
+cs = '''
+**Číslo je pomůcka.** Skutečné *m* a *u* vyšetřovateli nikdo nedá. Pomůže četnost jména ve veřejné statistice a opatrný odhad je lepší než žádný. Špatný odhad přežije pořadí: jméno je slabé, zopakované jméno není silnější, zdroj bez odpovědi je otázka. Pokud se závěr změní, když se některý podíl zdvojnásobí, má to ve spisu stát.
+
+**Původ je úsudek.** Portál málokdy řekne, odkud vzal obec. Když mohou mít dvě hodnoty společný původ a nikdo to nepozná, bereme je jako jednu. Přijdeme tím o některé skutečné shody. Ty ale zůstanou otevřené a dá se k nim vrátit. Chybná shoda se napravuje hůř, protože se o ni opřou další nálezy.
+
+**Stejně opatrný je weapon.** Rádiové pozorování spojuje se síťovým jen jako [slabý důkaz](topic:weak-evidence). Ten kód zná zařízení, ne lidi, a tady se nepoužívá.
+
+**Co by to ověřilo.** Příklad dokazuje výpočet. Jak často týmy spojí nesprávné lidi, by se muselo změřit na dvojicích, u kterých je pravda známá odjinud. Takový soubor nemáme.
 '''
 
 [[sections]]
 id = "the-record-and-personal-data"
+role = "discussion"
 title = { en = "The record, and personal data", cs = "Záznam a osobní údaje" }
 [sections.text]
 en = '''
-Two things leave the investigation: the finding, and the record of how it was reached. weapon keeps its part of the second. Every scan weapon starts [is written to the log](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) with its time and the engagement it belongs to ([what the log holds](topic:audit-log)), and the investigator records the passive lookups in the same case, so the engagement owner and counsel can read the method beside the mandate. State its limit plainly: the log records what was started, how each call ended and what was refused, never what a call returned, and a rewritten file shows only against a hash that was kept elsewhere, so it is an activity record, not a chain of custody. Personal data is handled the same way on purpose: statutory registers carry dates of birth and addresses, public by law but still personal, collected to what the mandate needs, kept in the case folder, and not redistributed. The boundary is written into the file, not left to memory.
+**Two records.** The file holds each finding with its source and day; the investigator writes it. weapon's log holds what weapon started, how it ended and what was refused, and never what a call returned. Searches in prismatic or by hand are not in it, so they are written into the file. The log names the way a question came in, not the colleague who asked.
+
+If you note the hash of the last line in the file, the operation [`audit`](op:audit) [says later whether the log still holds that line](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). [A theorem about a model of the log](test:proofs/Log.a_removed_line_is_found) covers the temptation to drop an awkward question: if the log was whole, its lines are numbered and no two share a hash, then a line removed before the noted one breaks the chain. Without a hash kept elsewhere, a rewritten log can look whole. It is a record of activity and no chain of custody.
+
+**Public is still personal.** The Court of Justice held that particulars of persons in a company register are personal data, also when they were given in the course of a professional activity [@manni]. So the team needs a basis under Article 6 of the GDPR, collects what the mandate needs under Article 5(1)(c), and has to tell the people concerned under Article 14 unless an exception applies [@gdpr]. Dates of birth and home addresses stay in the case file and go no further.
+
+**A false match is inaccurate data.** Article 5(1)(d) of the GDPR asks for every reasonable step to erase or correct it without delay [@gdpr]. This is a practical reason to keep the features beside each *same*: a match whose grounds were written down can be taken apart again. The log needs a period of keeping too, because [its line for a started program holds the whole command](src:docs/arsenal.md), and with it the name that was asked about.
 '''
 cs = '''
-Z vyšetřování zůstanou dvě věci: nález a záznam, jak se k němu došlo. weapon vede svou část toho druhého. Každý sken, který weapon spustí, [se zapíše do logu](test:weapon-core/remote::tests::a_permitted_scan_is_planned_logged_and_started_once) s časem a se zakázkou, ke které patří ([co log obsahuje](topic:audit-log)), a pasivní dohledávání zapisuje vyšetřovatel do téhož spisu, aby vlastník zakázky a právník mohli postup číst vedle mandátu. Jeho mez uveďte na rovinu: log zaznamenává, co se spustilo, jak každé volání skončilo a co bylo odmítnuto, nikdy to, co volání vrátilo, a přepsaný soubor se pozná, jen když je otisk uložený jinde, takže je to záznam aktivity, ne řetězec správy důkazů. Stejně pečlivě se zachází s osobními údaji. Zákonné rejstříky obsahují data narození a adresy, které jsou ze zákona veřejné, ale pořád osobní. Bere se jich jen tolik, kolik mandát potřebuje, zůstávají ve spisu a dál se nešíří. Tato mez je ve spisu zapsaná, nespoléhá se na paměť.
+**Dva záznamy.** Ve spisu je každý nález se zdrojem a dnem a píše ho vyšetřovatel. Log weaponu obsahuje, co weapon spustil, jak to skončilo a co odmítl, nikdy to, co volání vrátilo. Hledání v prismaticu nebo ručně v něm není, zapisuje se tedy do spisu. Log uvádí cestu, kterou otázka přišla, ne kolegu, který ji položil.
+
+Když si do spisu poznamenáte otisk posledního řádku, operace [`audit`](op:audit) [později řekne, zda log ten řádek ještě obsahuje](test:weapon-core/operations::tests::the_log_is_checked_and_a_noted_line_is_looked_for). Pokušení vypustit nepohodlnou otázku se týká [věta o modelu logu](test:proofs/Log.a_removed_line_is_found): když byl log celý, jeho řádky jsou očíslované a žádné dva nemají stejný otisk, pak odstranění řádku, který stojí před poznamenaným řádkem, řetěz přeruší. Bez otisku uloženého jinde může i přepsaný log vypadat jako celý. Je to záznam činnosti, ne řetězec správy důkazů.
+
+**Veřejné je pořád osobní.** Soudní dvůr rozhodl, že údaje o osobách v rejstříku společností jsou osobní údaje, i když byly poskytnuty v rámci profesní činnosti [@manni]. Tým proto potřebuje právní základ podle článku 6 GDPR, podle čl. 5 odst. 1 písm. c) sbírá jen to, co mandát vyžaduje, a podle článku 14 musí dotčené osoby informovat, pokud neplatí výjimka [@gdpr]. Data narození a adresy bydliště zůstávají ve spisu a dál nejdou.
+
+**Chybná shoda je nepřesný údaj.** Článek 5 odst. 1 písm. d) GDPR žádá, aby se přijala veškerá rozumná opatření k jeho bezodkladnému výmazu nebo opravě [@gdpr]. I proto má u každého závěru *tatáž osoba* stát, na kterých údajích stojí: shoda, u které jsou zapsané důvody, se dá znovu rozebrat. Dobu uchování potřebuje i log, protože [jeho řádek o spuštěném programu obsahuje celý příkaz](src:docs/arsenal.md) a s ním i jméno, na které se někdo ptal.
+'''
+
+[outcome]
+en = '''
+Two public records mean one person when nobody else is likely to fit both. That takes features, not pages. In the constructed example three pages turned a common name into a near certainty, one copied town carried a debtor over the line, and a source that was merely busy could have been written down as a denial. Each feature counted once, each origin asked for and each silence kept as a question put all three right. A family at one address then showed that the calculation needs a condition above it.
+
+A team can begin tomorrow with three things in its mandate: the two lines, the pool with its reason, and a column for sources that did not answer. weapon supplies answers that say when they were cut, scans that stay inside the signature, and a log of both. The decision about a person stays with people.
+'''
+cs = '''
+Dva veřejné záznamy mluví o jedné osobě tehdy, když oba nejspíš na nikoho dalšího nesedí. K tomu jsou potřeba údaje, ne stránky. V sestaveném příkladu udělaly tři stránky z častého jména skoro jistotu, jedna opsaná obec přenesla dlužníka přes hranici a zdroj, který byl jen přetížený, se mohl zapsat jako popření. Všechny tři případy napravilo, že se každý údaj počítal jednou, u každého se zjišťoval původ a každé mlčení zůstalo otázkou. Rodina na jedné adrese pak ukázala, že nad výpočtem musí stát ještě podmínka.
+
+Tým může začít zítra se třemi věcmi v mandátu: s oběma hranicemi, s okruhem lidí a jeho zdůvodněním a se sloupcem pro zdroje, které neodpověděly. weapon k tomu dodá odpovědi, které řeknou, že jsou useknuté, skeny, které zůstanou v podepsaném rozsahu, a log obojího. Rozhodnutí o člověku zůstává na lidech.
 '''

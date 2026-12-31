@@ -1,62 +1,428 @@
-# Application content. Grammar matches topics and use-cases.
+# An application is a paper too: the bar of project.use-case-is-a-paper holds, and its example is
+# calculated by docs/experiments/application-purple-team-exercise.
 # does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
 # use_cases lists the use-cases this application composes (bidirectional).
 
+modelled = true
 use_cases = ["purple-flip", "derive-detections-from-recon", "map-activity-to-attack", "operation-clean-room"]
 
-title = { en = "Purple-team exercise on an authorized lab", cs = "Cvičení purple týmu v autorizované laboratoři" }
-about = { en = "A team runs adversary emulation on a lab it owns and keeps offense and the detection it should produce side by side. weapon composes the post-foothold recon on a dev endpoint, the team maps it to ATT&CK — and the page says what 'detection' means here and does not.", cs = "Tým na vlastní laboratoři napodobuje protivníka a útok i detekci, kterou má vyvolat, drží vedle sebe. weapon provede průzkum, jaký by na vývojářském stroji dělal někdo, kdo už na něm je, a tým k jeho krokům přiřadí techniky ATT&CK. Stránka říká, co tu slovo detekce znamená a co ne." }
+title = { en = "Purple-team exercise: what the defender saw, and when", cs = "Cvičení purple týmu: co obránce viděl a kdy" }
+about = { en = "An agreed exercise on your own systems, measured from the defender's side: which steps left a record, which raised an alert, how soon somebody read it, and how much of the credit is coincidence.", cs = "Domluvené cvičení na vlastních systémech, změřené ze strany obránce: které kroky zanechaly záznam, které vyvolaly poplach, za jak dlouho ho někdo přečetl a kolik z toho byla náhoda." }
+keywords = { en = "purple team, detection measurement, time to detection, unfinished observations, chance matches, exercise design", cs = "purple tým, měření detekce, doba do odhalení, neukončená pozorování, náhodné shody, návrh cvičení" }
+
+[abstract]
+en = '''
+A purple team plays agreed steps on systems it may use and asks what the defender saw. The result is often one number, such as the share of steps detected or the mean time to detection. This paper shows what both hide. We follow each step through three gates: was it recorded, did it raise an alert, and did a person read the alert in time. In a constructed exercise of twelve steps, the second round is better at every gate but the last, and no step is read later than before. The mean time nevertheless rises from 10.0 to 26.3 minutes, because it counts only what was found. A second calculation gives a detector that sees nothing 9.3 of the twelve steps, if alerts are matched by time alone. weapon keeps the recorded steps, checks that they are the same in both rounds and holds the scans it starts inside the engagement. The team reads the sensors, matches the alerts and judges the result.
+'''
+cs = '''
+Purple tým zahraje domluvené kroky na systémech, které smí použít, a ptá se, co viděl obránce. Výsledkem bývá jedno číslo, třeba podíl odhalených kroků nebo průměrná doba do odhalení. Tento text ukazuje, co obě skrývají. Každý krok sledujeme přes tři brány: zda se zapsal, zda vyvolal poplach a zda poplach včas přečetl člověk. V sestaveném cvičení s dvanácti kroky je druhé kolo lepší na všech branách kromě poslední a žádný krok nebyl přečtený později než předtím. Průměrná doba přesto vzroste z 10,0 na 26,3 minuty, protože počítá jen to, co se našlo. Druhý výpočet připíše detektoru, který nevidí nic, 9,3 z dvanácti kroků, pokud se poplachy párují jen podle času. weapon uchovává zapsané kroky, ověří, že jsou v obou kolech stejné, a skeny, které sám spouští, drží v mezích zakázky. Senzory čte, poplachy páruje a výsledek hodnotí tým.
+'''
+
+[question]
+en = '''
+After an agreed exercise on one's own systems, what can be said about how many of the steps the defender noticed and how fast, where the others were lost, and whether a second round shows an improvement or only a different way of counting?
+'''
+cs = '''
+Co lze po domluveném cvičení na vlastních systémech říct o tom, kolika kroků si obránce všiml a jak rychle, kde se ztratily ostatní a zda druhé kolo ukazuje zlepšení, nebo jen jiný způsob počítání?
+'''
+
+[[contributions]]
+en = "A product of three shares that names the gate at which steps are lost, and with it who has to act ([eq:stages])."
+cs = "Součin tří podílů, který pojmenuje bránu, na níž se kroky ztrácejí, a tím i toho, kdo má něco udělat ([eq:stages])."
+[[contributions]]
+en = "A constructed pair of rounds in which the mean time to detection gets worse although no step is noticed later ([tab:rounds])."
+cs = "Sestavená dvojice kol, ve které se průměrná doba do odhalení zhorší, přestože si žádného kroku nikdo nevšiml později ([tab:rounds])."
+[[contributions]]
+en = "A calculation of how many steps a blind detector is credited with, by the rule that matches alerts to steps ([tab:credit])."
+cs = "Výpočet, kolik kroků se připíše slepému detektoru podle toho, jak se poplachy ke krokům přiřazují ([tab:credit])."
+[[contributions]]
+en = "An order of work in which the list of steps is fixed before anybody looks at an alert ([fig:one-artifact-both-sides])."
+cs = "Pořadí práce, ve kterém je seznam kroků pevný dřív, než se kdokoli podívá na první poplach ([fig:one-artifact-both-sides])."
+
+[evidence]
+en = '''
+The argument rests on published studies and European Union law, on the source, tests and proofs of weapon at the revision named above, and on one constructed exercise calculated by a script. The steps, times and alerts in it are invented. No client, network or team was measured.
+'''
+cs = '''
+Text se opírá o publikované studie a právo Evropské unie, o zdrojový kód, testy a důkazy weaponu v revizi uvedené výše a o jedno sestavené cvičení, které počítá skript. Kroky, časy i poplachy v něm jsou vymyšlené. Žádného klienta, síť ani tým jsme neměřili.
+'''
 
 [context]
 en = '''
-A purple team runs authorized adversary emulation on a lab or endpoint it owns. The value it is after is not a win for offense or defense; it is one reproducible record in which the emulated activity and the detection that activity should raise stand side by side, not two teams' disconnected notes. The exercise models the post-foothold phase on a developer endpoint: an actor who can already read the workspace enumerates what is there and what it can reach, before any further move.
+A purple team plays the adversary, with permission, on a laboratory or on systems its own organisation runs. The value it is after is not a win for offence or defence. It is one record that can be repeated, in which each played step stands beside what the defender should have seen and did see.
+
+The exercise considered here begins after a foothold. An actor can already read a developer's workspace and finds out what is in it and what can be reached from there, before any further move. Such steps look like work, which makes them a fair question to put to the monitoring.
+
+Two failures recur. The first is drift: different people write the steps and the detections, from different notes, and the two stop matching. The second comes at the end, when the result is condensed into one number for the management. A share of detected steps does not say whether a sensor, a rule or a night shift was missing. A mean time to detection is silent about everything that was never detected.
+
+Some exercises are a legal duty. Under Article 26 of the DORA regulation, certain financial entities, identified by the competent authorities, carry out threat-led penetration testing, as a rule at least every three years [@dora]. The regulatory standards for these tests define purple teaming as a collaborative activity of the testers and the blue team, and require a purple-teaming exercise in the closure phase (Article 12(5)) [@tlpt-standards]. This paper is about how to count in any such exercise. It is not a guide to that procedure.
 '''
 cs = '''
-Purple tým smí na vlastní laboratoři nebo stroji napodobovat protivníka. Nejde mu o výhru útoku ani obrany. Chce jeden opakovatelný záznam, ve kterém stojí napodobený krok vedle detekce, kterou má vyvolat, ne oddělené poznámky dvou týmů. Cvičení začíná ve chvíli, kdy se protivník na vývojářský stroj už dostal: umí číst pracovní adresář a zjišťuje, co v něm je a kam se odtud dostane, než udělá další krok.
+Purple tým hraje s povolením protivníka, v laboratoři nebo na systémech vlastní organizace. Nejde mu o výhru útoku ani obrany. Chce jeden opakovatelný záznam, ve kterém u každého zahraného kroku stojí, co měl obránce vidět a co opravdu viděl.
+
+Cvičení, o kterém tu mluvíme, začíná po průniku. Protivník už umí číst pracovní adresář vývojáře a zjišťuje, co v něm je a kam se odtud dostane, než udělá další krok. Takové kroky vypadají jako práce, a právě proto je na místě ptát se, zda si jich dohled všimne.
+
+Opakují se dvě selhání. První je rozchod obou stran: kroky a detekce píšou různí lidé z různých poznámek a přestanou k sobě pasovat. Druhé přijde na konci, když se výsledek zhustí do jednoho čísla pro vedení. Podíl odhalených kroků neříká, zda chyběl senzor, pravidlo, nebo člověk na noční směně. Průměrná doba do odhalení mlčí o všem, co odhaleno nebylo.
+
+Některá cvičení ukládá právo. Podle článku 26 nařízení DORA provádějí určité finanční subjekty, které určí příslušné orgány, penetrační testování na základě hrozeb, zpravidla aspoň jednou za tři roky [@dora]. Regulační technické normy pro tyto testy definují purple teaming (v českém znění „testování metodou fialového týmu“) jako společné testování, do kterého jsou zapojeni testeři i modrý tým, a v závěrečné fázi ho vyžadují (čl. 12 odst. 5) [@tlpt-standards]. Tento text je o tom, jak při takovém cvičení počítat. Návodem k tomuto postupu není.
 '''
 
 [fits]
 en = '''
-It fits when the lab is yours or authorized and you want the emulated activity and its detection written and rerun together, not handed off between teams. weapon runs the post-foothold recon as a [Rhai pipeline](topic:rhai-pipelines) over the endpoint's own [attack surface](topic:workspace-attack-surface), as [the demo](test:scripts/demo) does on a synthetic lab, and records each call to a program in an [audit log](topic:audit-log) [before the program starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log); the team writes down the signals a defender would look for beside the same steps, as in [purple-team detection](topic:purple-team-detection). It fits a team that maps every emulated step to a technique id and wants the offense and the detection to stay in step because they are written and rerun side by side.
+It fits when the systems are yours, or their owner has authorised the exercise, and you want the played step and its detection written and rerun together instead of handed from one team to the other. It fits a team that will play the same steps again after a change and needs to know what the change did.
+
+weapon can run the part after the foothold as a [Rhai pipeline](topic:rhai-pipelines) over the endpoint's own [attack surface](topic:workspace-attack-surface), as [the demo](test:scripts/demo) does on a synthetic laboratory. The team writes the expected signals beside the same steps, as in [purple-team detection](topic:purple-team-detection), and maps each step to a technique. What such a map may claim is the subject of [a paper of its own](use-case:map-activity-to-attack).
 '''
 cs = '''
-Hodí se, když je laboratoř vaše nebo k ní máte pověření a chcete, aby napodobený krok i jeho detekce vznikaly a spouštěly se společně, ne aby si je týmy předávaly. weapon provede průzkum jako [skript v Rhai](topic:rhai-pipelines) nad [útočnou plochou](topic:workspace-attack-surface) daného stroje, jak to na umělé laboratoři dělá [ukázka](test:scripts/demo), a každé volání programu zapíše do [auditního logu](topic:audit-log) [dřív, než se program spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log). Ke krokům pak tým píše příznaky, které by obránce hledal, jak ukazuje [detekce v purple týmu](topic:purple-team-detection). Hodí se týmu, který ke každému kroku přiřazuje id techniky a chce, aby se útok a detekce nerozešly, protože vznikají a spouštějí se vedle sebe.
+Hodí se, když jsou systémy vaše nebo když cvičení povolil jejich vlastník a chcete, aby zahraný krok i jeho detekce vznikaly a spouštěly se společně a týmy si je nepředávaly. Hodí se týmu, který tytéž kroky po nějaké změně zahraje znovu a potřebuje vědět, co změna přinesla.
+
+weapon umí část po průniku provést jako [skript v Rhai](topic:rhai-pipelines) nad [útočnou plochou](topic:workspace-attack-surface) daného stroje, jak to na umělé laboratoři dělá [ukázka](test:scripts/demo). Tým k týmž krokům píše očekávané příznaky, jak ukazuje [detekce v purple týmu](topic:purple-team-detection), a ke každému přiřadí techniku. Co smí taková mapa tvrdit, rozebírá [samostatný text](use-case:map-activity-to-attack).
 '''
 
-[does_not_fit]
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
 en = '''
-It does not fit when you need a turnkey offensive platform — a remote shell, a C2, an exploitation suite: [`exec`](topic:exec-gate) ships off, and a server runs a command only for [a caller who sends the right token](test:weapon/app::tests::exec_disabled_and_bad_token_and_success). That comparison is tested, not proven in Lean (finding F2, now closed). It does not fit as a defender's product either: weapon ships no SIEM and no detection rule pack, only a few sample rules as starting points — the detections here are a method and a demonstration you adapt to your own pipeline, not content you install. It is for authorized labs only, and a networked emulation step's packets are emitted by the masscan server [@masscan], whose scan `weapon scan` starts inside the engagement and `weapon react` follows, or by nmap, which weapon starts from its [arsenal](topic:local-arsenal) under the same engagement. The masscan server stands in weapon's list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities), and its tools do not become capabilities of weapon. That is a decision: through [federation](topic:mcp-federation) an agent gets one tool that lists the server's tools and one that calls them, because it could not work with hundreds of tools at once.
+**Evaluations of detectors.** McHugh examined the large evaluations of intrusion detection that MIT's Lincoln Laboratory ran for DARPA. He criticised that little was published about critical parts of the work, such as the validation of the test data [@mchugh]. An exercise inside one company has the same duty on a small scale: what counted as a detection has to be written down.
+
+**Emulation in rounds.** Shen et al. analysed several years of MITRE's evaluations of endpoint products. They note that the published results come without interpretation, and they compare the products by coverage, confidence and data source as well as by detection alone [@attack-evaluation]. Our three gates serve the same purpose for one organisation.
+
+**Observations that did not end.** Kaplan and Meier showed how to estimate the distribution of a waiting time when some of the waits were cut off before the event came [@kaplan-meier]. An alert that nobody had read when the exercise ended is such a wait.
+
+**Pairs and repeats.** McNemar compared two proportions measured on the same subjects through the subjects that changed [@mcnemar]. Hurlbert described pseudoreplication, the use of repeats that are not independent as if they were [@hurlbert]. Both apply when the same steps are played twice.
+
+**Alarms and people.** Axelsson showed that the rate of false alarms limits what a detector is worth when attacks are rare [@axelsson]. Alahmadi et al. asked practitioners, who attribute most of their false alarms to legitimate behaviour that matches the rule [@soc-alarms]. An exercise makes the attack frequent for a day and therefore says nothing about that rate.
 '''
 cs = '''
-Nehodí se, když potřebujete hotovou útočnou platformu, tedy vzdálený shell, řídicí server nebo sadu exploitů. [`exec`](topic:exec-gate) se dodává vypnutý a server spustí příkaz jen [volajícímu, který pošle správný token](test:weapon/app::tests::exec_disabled_and_bad_token_and_success). Toto porovnání je otestované, ne dokázané v Leanu (nález F2, dnes uzavřený). Nehodí se ani jako produkt pro obránce: weapon nedodává SIEM ani balík detekčních pravidel, jen několik ukázkových pravidel jako výchozí bod. Detekce jsou tu metoda a ukázka, kterou si přizpůsobíte, ne obsah k instalaci. Je jen pro autorizované laboratoře. Pakety síťového kroku posílá server masscan [@masscan], jehož sken v mezích zakázky spouští `weapon scan` a sleduje `weapon react`, nebo nmap, který weapon spouští ze svého [arzenálu](topic:local-arsenal) podle téže zakázky. Server masscan je v seznamu weaponu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities) a jeho nástroje se nestávají schopnostmi weaponu. Je to rozhodnutí: přes [federaci](topic:mcp-federation) dostane agent jeden nástroj, který nástroje serveru vypíše, a jeden, který je volá, protože se stovkami nástrojů najednou by pracovat neuměl.
+**Hodnocení detektorů.** McHugh prozkoumal velká hodnocení detekce průniků, která pro agenturu DARPA dělala Lincolnova laboratoř MIT. Vytkl jim, že o podstatných částech práce, třeba o ověření testovacích dat, bylo zveřejněno málo [@mchugh]. Cvičení v jedné firmě má v malém stejnou povinnost: musí být napsané, co se počítalo jako odhalení.
+
+**Napodobování v kolech.** Shen a kol. rozebrali několik let hodnocení, ve kterých MITRE zkouší produkty pro koncové stanice. Upozorňují, že výsledky vycházejí bez výkladu, a produkty porovnávají kromě samotné detekce i podle pokrytí, jistoty a zdroje dat [@attack-evaluation]. Naše tři brány dělají totéž pro jednu organizaci.
+
+**Pozorování, která neskončila.** Kaplan a Meier ukázali, jak odhadnout rozložení čekací doby, když některá čekání přerušilo něco dřív, než událost nastala [@kaplan-meier]. Poplach, který do konce cvičení nikdo nepřečetl, je právě takové čekání.
+
+**Dvojice a opakování.** McNemar porovnával dva podíly změřené na týchž osobách podle těch, u kterých se něco změnilo [@mcnemar]. Hurlbert popsal pseudoreplikaci, tedy zacházení se závislými opakováními, jako by byla nezávislá [@hurlbert]. Obojí platí, když se tytéž kroky hrají dvakrát.
+
+**Poplachy a lidé.** Axelsson ukázal, že při vzácných útocích omezuje cenu detektoru podíl planých poplachů [@axelsson]. Alahmadi a kol. se ptali lidí z praxe a ti připisují většinu planých poplachů oprávněnému chování, které pravidlu vyhovuje [@soc-alarms]. Cvičení na jeden den udělá z útoku častou věc, a o tomto podílu proto neříká nic.
 '''
 
-[abstract]
+[[sections]]
+id = "stages"
+role = "model"
+title = { en = "Three gates between a step and a reader", cs = "Tři brány mezi krokem a čtenářem" }
+formula = "d(t) = (R / P) · (A / R) · (Q(t) / A) = Q(t) / P"
+[sections.text]
 en = '''
-A purple team's recurring failure is drift: the red side's steps and the blue side's detections are written by different people from different notes, and they diverge. This application narrows that gap for the post-foothold recon phase by keeping both sides together. weapon runs the emulated enumeration as a pipeline and logs its calls, and the team writes the signal a defender should see beside each step. It names the honest limit: what weapon offers is a detection method and a demonstration, not a shipped rule pack, and the offensive side has no free shell while exec is off.
+Let *P* steps be performed. A sensor records *R* of them, a rule raises an alert on *A* of those, and a person reads the alert within the time *t* for *Q*(*t*). [eq:stages] is their product. The left side is the figure everybody asks for. The three factors on the right say where it was lost, and [tab:stages] says whose loss it is.
+
+A step enters *P* only if it had its effect. One that failed on the day is taken out and named, since otherwise the defender is blamed for missing something that never happened.
+
+The time *t* is agreed beforehand. It should come from what the defender could still prevent: if the next step of the scenario takes half an hour, an alert read after an hour is a record, not a defence.
+
+A step that nobody read before the exercise ended has no time to detection. We know only that it is longer than the watch. Leaving it out of an average amounts to claiming that it did not happen. The median over all steps keeps it in, because it only needs to know that the wait was long [@kaplan-meier]. When fewer than half of the steps were read, the median is "not reached", and that is the result to report.
 '''
 cs = '''
-Purple tým se opakovaně potýká s tím, že se obě strany rozejdou: kroky útoku a detekce píšou různí lidé z různých poznámek. Tato stránka ukazuje, jak ten rozdíl zmenšit u průzkumu, který následuje po průniku na stroj: obě strany zůstanou pohromadě. weapon provede napodobený průzkum jako skript a zapíše jeho volání, tým ke každému kroku napíše, co by měl obránce vidět. Stránka přiznává i mez: weapon nabízí metodu detekce a ukázku, ne hotový balík pravidel, a při vypnutém exec nemá útočící strana volný shell.
+Ať je provedeno *P* kroků. Senzor jich zapíše *R*, u *A* z nich vyvolá pravidlo poplach a u *Q*(*t*) přečte poplach do doby *t* člověk. [eq:stages] je jejich součin. Vlevo stojí číslo, na které se ptá každý. Tři činitele vpravo říkají, kde se ztratilo, a [tab:stages], komu ta ztráta patří.
+
+Do *P* patří jen krok, který měl svůj účinek. Ten, který se v daný den nepovedl, se vyřadí a uvede jménem, jinak by se obránci vyčítalo, že nezachytil něco, co se nestalo.
+
+Doba *t* se domluví předem. Má vycházet z toho, čemu by obránce ještě mohl zabránit: trvá-li další krok scénáře půl hodiny, je poplach přečtený po hodině záznam, ne obrana.
+
+Krok, který do konce cvičení nikdo nepřečetl, dobu do odhalení nemá. Víme jen, že je delší než sledování. Vynechat ho z průměru znamená tvrdit, že se nestal. V mediánu přes všechny kroky zůstane, protože tomu stačí vědět, že čekání bylo dlouhé [@kaplan-meier]. Byla-li přečtena méně než polovina kroků, je medián „nedosažen“, a tak se má i uvést.
+'''
+[sections.table]
+caption = { en = "What each gate asks, who can answer and what a loss there calls for", cs = "Na co se která brána ptá, kdo odpoví a co ztráta na ní vyžaduje" }
+[sections.table.body]
+en = '''
+| Stage | Question | Answered by | A loss here calls for |
+|---|---|---|---|
+| Performed | did the step have its effect? | the one who played it | a corrected step, and no verdict |
+| Recorded | is there an event tied to the step? | the store of events | a sensor, or its delivery |
+| Alerted | did a rule report that event? | the output of the rules | a rule, or a decision to accept the gap |
+| Read in time | did a person open the alert within the limit? | the time stamp of the alert queue | fewer alerts, other shifts, another priority |
+'''
+cs = '''
+| Stupeň | Otázka | Kdo odpoví | Co ztráta vyžaduje |
+|---|---|---|---|
+| Provedeno | měl krok svůj účinek? | ten, kdo ho zahrál | opravený krok a žádný verdikt |
+| Zapsáno | je v datech událost, která ke kroku patří? | úložiště událostí | senzor nebo cestu, kterou data putují |
+| Poplach | ohlásilo tu událost pravidlo? | výstup pravidel | pravidlo, nebo rozhodnutí mezeru přijmout |
+| Včas přečteno | otevřel člověk poplach v dohodnuté době? | časový údaj fronty poplachů | méně poplachů, jiné směny, jinou prioritu |
+'''
+
+[[sections]]
+id = "matching"
+role = "model"
+title = { en = "An alert at the right time may be the wrong alert", cs = "Poplach v pravou chvíli může být jiný poplach" }
+formula = "c = 1 − exp(−λ · w)"
+[sections.text]
+en = '''
+Somebody has to decide that this alert belongs to that step. The tempting rule is time: an alert within half an hour of the step is its detection. But alerts arrive without an exercise too. If λ unrelated alerts an hour fit the rule, and the window has the length *w*, then [eq:matching] gives the chance *c* that at least one falls into the window by coincidence. It assumes that they arrive evenly and independently of each other.
+
+The chance grows with the noise, so the noisiest monitoring earns the most credit. The remedy is to ask for more than time: the same machine, the same program or account, and the content of the event. Each further condition makes λ smaller. An alert that fits only by time is listed as unmatched. It is neither a detection nor a miss.
+'''
+cs = '''
+Někdo musí rozhodnout, že tento poplach patří k tamtomu kroku. Nabízí se pravidlo času: poplach do půl hodiny po kroku je jeho odhalení. Jenže poplachy chodí i bez cvičení. Vyhovuje-li pravidlu λ nesouvisejících poplachů za hodinu a okno je dlouhé *w*, dává [eq:matching] pravděpodobnost *c*, že do okna aspoň jeden padne náhodou. Předpokládá, že přicházejí rovnoměrně a nezávisle na sobě.
+
+Tato pravděpodobnost roste s hlukem, takže nejvíc zásluh si připíše nejhlučnější dohled. Pomůže chtít víc než čas: stejný stroj, stejný program nebo účet a obsah události. Každá další podmínka λ zmenší. Poplach, který sedí jen časem, se uvede jako nepřiřazený. Není to odhalení ani přehlédnutí.
 '''
 
 [[sections]]
 id = "one-artifact-both-sides"
+role = "method"
 title = { en = "Both sides, kept together", cs = "Obě strany pohromadě" }
 [sections.text]
 en = '''
-The team writes the emulated step and its detection side by side and reruns both. weapon runs the step and logs each call. [Listing the workspace leaves no line](test:experiments/invocation-log-requests), so a step that only reads has to announce itself with `log(...)`. The detection is a separate file. weapon lists the recipes, scripts and Cargo binaries in the endpoint's files, and [purple-team detection](topic:purple-team-detection) reads that list from the other side: what can be run is what a defender has to watch. The list does not show what was run, and weapon does not observe the processes of the host, so the detector is a program of its own. Whether a step touches files, software, services or interpreters [@t1083] [@t1518] [@t1046] [@t1059], the team reads from the recipe, and it writes the ATT&CK technique ids by hand. The exercise's output is a table that reads the same whether you are attacking or defending. A finding is [rerun from the saved script on the same files](test:experiments/reproduce-finding), not retold; the audit log alone is not enough for that.
+[fig:one-artifact-both-sides] shows one round. The order matters more than the tools.
+
+1. **Agree.** The owner names the systems, the hours, the limits and the person who can stop the exercise. Whoever runs a rented system or a shared service may have to agree as well.
+2. **Write the pairs.** Each step gets a line with its effect, its technique and the signal the defender should have. Whether a step touches files, software, services or interpreters [@t1083] [@t1518] [@t1046] [@t1059], the team reads from the recipe, and it writes the technique ids by hand.
+3. **Fix the rules of counting:** the time limit, the length of the watch and the rule for matching. NIST likewise asks for evaluation criteria before an exercise is conducted [@sp84].
+4. **Play and note the true time** of each step. A plan holds the times that were intended.
+5. **Close the list.** The red side hands over the list of steps before it sees an alert, and the blue side its alerts before it sees the list.
+6. **Match, count and correct.** Then change one thing and play the same steps again.
+
+The output is a table that reads the same whether you attack or defend. Somebody other than the two sides should do the matching, because each of them has a favourite answer.
+
+**People are being measured.** The time at which a named analyst opened an alert is personal data. The GDPR limits personal data to what the purpose needs (Article 5(1)(c)) [@gdpr], and an exercise needs the shift, not the name. National labour law may ask for more.
 '''
 cs = '''
-Napodobený krok a jeho detekci píše tým vedle sebe a obojí spouští znovu. weapon krok provede a každé volání zapíše. [Výpis pracovního adresáře řádek nezanechá](test:experiments/invocation-log-requests), takže krok, který jen čte, se musí ohlásit sám voláním `log(...)`. Detekce je samostatný soubor. weapon vypíše recepty, skripty a binárky Cargo v souborech stroje a [detekce v purple týmu](topic:purple-team-detection) čte tento výpis z druhé strany: co se dá spustit, to má obránce hlídat. Výpis neukazuje, co se spustilo, a weapon procesy na stroji nesleduje, takže detektor je samostatný program. Zda krok sahá na soubory, software, služby nebo interprety [@t1083] [@t1518] [@t1046] [@t1059], vyčte tým z receptu a id technik ATT&CK doplňuje ručně. Výstupem cvičení je tabulka, která se čte stejně, ať útočíte, nebo bráníte. Nález se [zopakuje z uloženého skriptu nad stejnými soubory](test:experiments/reproduce-finding), nepřevypráví se; samotný auditní log na to nestačí.
+Jedno kolo ukazuje [fig:one-artifact-both-sides]. Na pořadí záleží víc než na nástrojích.
+
+1. **Domluvte se.** Vlastník určí systémy, hodiny, meze a člověka, který může cvičení zastavit. Souhlasit někdy musí i provozovatel pronajatého systému nebo sdílené služby.
+2. **Napište dvojice.** Každý krok má řádek se svým účinkem, technikou a příznakem, který by měl obránce mít. Zda krok sahá na soubory, software, služby nebo interprety [@t1083] [@t1518] [@t1046] [@t1059], vyčte tým z receptu a id technik doplňuje ručně.
+3. **Určete, jak se bude počítat:** časový limit, délku sledování a pravidlo přiřazování. Měřítka hodnocení stanovená ještě před cvičením chce i NIST [@sp84].
+4. **Zahrajte kroky a zapište skutečný čas** každého z nich. V plánu jsou časy zamýšlené.
+5. **Uzavřete seznam.** Červená strana odevzdá seznam kroků, než uvidí první poplach, a modrá své poplachy, než uvidí seznam.
+6. **Přiřaďte, spočítejte a opravte.** Pak změňte jednu věc a zahrajte tytéž kroky znovu.
+
+Výstupem je tabulka, která se čte stejně, ať útočíte, nebo bráníte. Přiřazovat by měl někdo jiný než obě strany, protože každá má svou oblíbenou odpověď.
+
+**Měří se lidé.** Čas, kdy konkrétní analytik otevřel poplach, je osobní údaj. GDPR omezuje osobní údaje na to, co je pro daný účel nezbytné (čl. 5 odst. 1 písm. c)) [@gdpr], a cvičení potřebuje znát směnu, ne jméno. Vnitrostátní pracovní právo může chtít víc.
+'''
+[sections.figure]
+caption = { en = "One round: both lists are closed before they are compared, and the next round plays the same steps", cs = "Jedno kolo: oba seznamy se uzavřou, než se porovnají, a další kolo hraje tytéž kroky" }
+nodes = [
+  { id = "agree", kind = "defense", label = { en = "Agreement and limits", cs = "Dohoda a meze" } },
+  { id = "pairs", kind = "core", label = { en = "Step and signal, in pairs", cs = "Krok a příznak ve dvojici" } },
+  { id = "play", kind = "surface", label = { en = "Steps played", cs = "Zahrané kroky" } },
+  { id = "list", kind = "surface", label = { en = "Closed list of steps", cs = "Uzavřený seznam kroků" } },
+  { id = "sensors", kind = "defense", label = { en = "Sensors and rules", cs = "Senzory a pravidla" } },
+  { id = "alerts", kind = "defense", label = { en = "Closed list of alerts", cs = "Uzavřený seznam poplachů" } },
+  { id = "match", kind = "core", label = { en = "Matched by a third person", cs = "Přiřazení třetí osobou" } },
+  { id = "gates", kind = "core", label = { en = "Loss at each gate", cs = "Ztráta na každé bráně" } },
+  { id = "change", kind = "defense", label = { en = "One change", cs = "Jedna změna" } },
+]
+edges = [
+  ["agree", "pairs", "defense"],
+  ["pairs", "play", "default"],
+  ["play", "list", "surface"],
+  ["play", "sensors", "surface"],
+  ["sensors", "alerts", "defense"],
+  ["list", "match", "default"],
+  ["alerts", "match", "default"],
+  ["match", "gates", "default"],
+  ["gates", "change", "default"],
+  ["change", "play", "defense"],
+]
+
+[[sections]]
+id = "same-steps"
+role = "method"
+title = { en = "What weapon holds still between two rounds", cs = "Co weapon mezi dvěma koly drží beze změny" }
+[sections.text]
+en = '''
+Two rounds can be compared only if the steps are the same. [`manifest`](op:manifest) writes down the recipes and scripts of the workspace with a hash of each definition, and [`drift`](op:drift) says before the second round what became another one. On a model it is proven that [a capability is called the same only if both lists hold one hash for it and all of it was read](test:proofs/Danger.same_is_equal), and a test shows that [one which could not be read whole never counts as unchanged](test:weapon-core/manifest::tests::what_was_not_read_is_never_the_same). A step can also be started with the expected hash, and then [another definition is not run](test:weapon/manifest::another_definition_than_the_expected_one_is_not_run). A list is worth taking before every round only if it is quick. One benchmark therefore times [the discovery of fifty crates](test:benchmarks/discover_50_crates), the kind of reading a manifest starts with.
+
+**The time of a step.** weapon writes each call to a program into the [audit log](topic:audit-log) [before the program starts](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), and the line carries the time. [Listing the workspace leaves no line](test:experiments/invocation-log-requests), so a step that only reads has to announce itself with `log(...)`. The clock is that of the machine. In a study of more than 8,000 web servers only about 74 % were within ten seconds of the reference time [@host-clocks], so compare both clocks before the round. [`audit`](op:audit) checks the chain of the log and [counts lines that are older than the one before](test:weapon-core/chain::tests::a_clock_that_was_set_back_is_counted), as after a clock that was set back. Its hash of the last line, given to the person who matches, closes the list of the fifth step above.
+
+**Steps that touch the network.** The scans that weapon starts run only inside the engagement: the [plan of a scan](op:scan) is [compared with the permission](test:weapon-core/engagement::tests::a_plan_is_judged_by_what_the_scanner_says) before anything is sent. The packets come from the masscan server [@masscan], whose scan `weapon scan` starts and `weapon react` follows, or from nmap out of the [arsenal](topic:local-arsenal). [The document on joined servers](src:docs/federation.md) describes both. A script of your own that opens connections [is not checked against the engagement](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement).
+
+The sensors, the rules and the alert queue are not weapon's. It does not observe the processes of a machine, so all three gates are answered by your own monitoring.
+'''
+cs = '''
+Porovnat jde jen kola, ve kterých byly kroky stejné. [`manifest`](op:manifest) zapíše recepty a skripty pracovního adresáře s otiskem každé definice a [`drift`](op:drift) před druhým kolem řekne, co je teď jiné. Na modelu je dokázáno, že se [schopnost označí za stejnou, jen když pro ni mají oba seznamy jeden otisk a byla přečtená celá](test:proofs/Danger.same_is_equal), a test ukazuje, že [ta, kterou nešlo přečíst celou, se za nezměněnou nepočítá nikdy](test:weapon-core/manifest::tests::what_was_not_read_is_never_the_same). Krok lze spustit i s očekávaným otiskem a [jiná definice se pak neprovede](test:weapon/manifest::another_definition_than_the_expected_one_is_not_run). Pořizovat seznam před každým kolem má smysl, jen když je to rychlé. Jeden benchmark proto měří [zjištění padesáti balíčků Cargo](test:benchmarks/discover_50_crates), tedy druh čtení, kterým manifest začíná.
+
+**Čas kroku.** weapon zapíše každé volání programu do [auditního logu](topic:audit-log) [dřív, než se program spustí](test:weapon/log_first::a_program_that_starts_finds_its_own_line_in_the_log), a řádek nese čas. [Výpis pracovního adresáře řádek nezanechá](test:experiments/invocation-log-requests), takže krok, který jen čte, se musí ohlásit sám voláním `log(...)`. Hodiny jsou hodiny daného stroje. Ve studii více než 8 000 webových serverů se jich do deseti sekund od referenčního času vešlo jen asi 74 % [@host-clocks], proto před kolem porovnejte oboje hodiny. [`audit`](op:audit) zkontroluje řetěz logu a [spočítá řádky starší než ten předchozí](test:weapon-core/chain::tests::a_clock_that_was_set_back_is_counted), jaké vzniknou po posunutí hodin zpět. Otisk posledního řádku, předaný tomu, kdo přiřazuje, uzavře seznam z pátého bodu.
+
+**Kroky, které jdou do sítě.** Skeny, které spouští weapon, běží jen v mezích zakázky: [plán skenu](op:scan) se [porovná s povolením](test:weapon-core/engagement::tests::a_plan_is_judged_by_what_the_scanner_says) dřív, než se cokoli odešle. Pakety posílá server masscan [@masscan], jehož sken spouští `weapon scan` a sleduje `weapon react`, nebo nmap z [arzenálu](topic:local-arsenal). Obojí popisuje [dokument o připojených serverech](src:docs/federation.md). Váš vlastní skript, který navazuje spojení, [se se zakázkou neporovnává](test:weapon/invoke::a_script_of_yours_runs_without_an_engagement).
+
+Senzory, pravidla ani fronta poplachů weaponu nepatří. Procesy na stroji nesleduje, takže na všechny tři brány odpovídá váš vlastní dohled.
+'''
+
+[[sections]]
+id = "rounds"
+role = "evaluation"
+title = { en = "Constructed example: the better round has the worse mean", cs = "Sestavený příklad: lepší kolo má horší průměr" }
+[sections.text]
+en = '''
+The constructed exercise has twelve steps, a limit of 30 minutes and a watch of 120 minutes after each step. Between the rounds the team added two rules and a missing data source, which is more than the one change that the method asks for. The table therefore cannot say which of them gained which step. [A script calculates every number of this section and the next](test:experiments/application-purple-team-exercise).
+
+Step by step, the second round is never worse. The five steps read in the first round are read one minute sooner in the second, and four more are read at all. Yet the mean time in [tab:rounds] rises from 10.0 to 26.3 minutes. The four new ones are slow, and the first mean did not know them. A report with that single line would call the improvement a decline.
+
+The gates tell more. In the first round two steps were lost for want of a record, four for want of a rule and one because its alert was never opened. In the second the losses are one, two and three. The rules did their work, and the largest loss has moved to the people who read. Another rule would now lengthen their queue.
+
+**What the comparison supports.** The rounds form pairs, so only the steps that changed carry information [@mcnemar]. Counted to the end of the watch, four were gained and none lost. Within the limit of 30 minutes only one was gained, and one change shows nothing. If gains and losses were equally likely, a result this one-sided would have a probability of 0.125. With six changes in one direction it is 0.031, so an exercise of twelve steps can show a large effect and no small one. The calculation treats the steps as a sample of steps that might have been played. The team chose them, and wrote the rules for them, so even a small probability would not carry over to other steps.
+
+**More runs are not more steps.** Playing each step five times looks like a remedy. The first round read 5 of 12 within the limit; by Wilson's method [@wilson] 5 of 12 gives an interval from 19 to 68 %. If every repeat ends as the first did, the count is 25 of 60 and an interval from 30 to 54 %. The narrower one is wrong. A rule that misses a step misses its repeats too, so there are still twelve observations [@hurlbert]. Repeats are useful for what does vary, above all the reading times of different shifts.
+'''
+cs = '''
+Sestavené cvičení má dvanáct kroků, limit 30 minut a sledování 120 minut po každém kroku. Mezi koly tým přidal dvě pravidla a chybějící zdroj dat, tedy víc než jednu změnu, o které mluví šestý bod. Tabulka proto neřekne, které z nich se má který krok přičíst. [Každé číslo této a další části počítá skript](test:experiments/application-purple-team-exercise).
+
+Krok za krokem není druhé kolo nikde horší. Pět kroků přečtených v prvním kole je ve druhém přečtených o minutu dřív a čtyři další vůbec poprvé. Průměrná doba v [tab:rounds] přesto roste z 10,0 na 26,3 minuty. Čtyři nové kroky jsou pomalé a první průměr o nich nevěděl. Zpráva s tímto jediným řádkem by zlepšení označila za zhoršení.
+
+Brány řeknou víc. V prvním kole se dva kroky ztratily, protože se nezapsaly, čtyři, protože chybělo pravidlo, a jeden, protože jeho poplach nikdo neotevřel. Ve druhém jsou ztráty jedna, dvě a tři. Pravidla splnila svůj úkol a největší ztráta se přesunula k lidem, kteří čtou. Další pravidlo by jim teď prodloužilo frontu.
+
+**Co z porovnání plyne.** Kola tvoří dvojice, takže něco vypovídají jen kroky, u kterých došlo ke změně [@mcnemar]. Počítáno do konce sledování čtyři přibyly a žádný neubyl. V limitu 30 minut přibyl jediný a jedna změna nedokládá nic. Kdyby byly zisky a ztráty stejně pravděpodobné, měl by takto jednostranný výsledek pravděpodobnost 0,125. Při šesti změnách jedním směrem je to 0,031. Cvičení s dvanácti kroky tedy umí ukázat velký účinek, malý ne. Výpočet bere kroky jako vzorek těch, které se zahrát mohly. Tým si je ale vybral a psal pro ně pravidla, takže ani malá pravděpodobnost by se na jiné kroky nepřenesla.
+
+**Víc běhů není víc kroků.** Zahrát každý krok pětkrát vypadá jako řešení. V prvním kole bylo v limitu přečteno 5 z 12; Wilsonovou metodou [@wilson] 5 z 12 dává interval od 19 do 68 %. Skončí-li každé opakování stejně jako poprvé, je to 25 z 60 a interval od 30 do 54 %. Ten užší je nesprávný. Pravidlo, které krok mine, mine i jeho opakování, a pozorování je pořád dvanáct [@hurlbert]. Opakovat má smysl to, co se opravdu mění, hlavně doby čtení na různých směnách.
+'''
+[sections.table]
+caption = { en = "Two constructed rounds of the same twelve steps", cs = "Dvě sestavená kola týchž dvanácti kroků" }
+[sections.table.body]
+en = '''
+| Measure | First round | Second round |
+|---|---:|---:|
+| Steps performed | 12 | 12 |
+| Recorded by a sensor | 10 | 11 |
+| Alert raised | 6 | 9 |
+| Alert read within 120 minutes | 5 | 9 |
+| Alert read within 30 minutes | 5 | 6 |
+| Share of steps read within 30 minutes | 41.7 % | 50.0 % |
+| Mean time to reading, over the alerts that were read | 10.0 min | 26.3 min |
+| Time by which half of all steps were read | not reached | 26 min |
+'''
+cs = '''
+| Údaj | První kolo | Druhé kolo |
+|---|---:|---:|
+| Provedené kroky | 12 | 12 |
+| Zapsané senzorem | 10 | 11 |
+| Vyvolaly poplach | 6 | 9 |
+| Poplach přečtený do 120 minut | 5 | 9 |
+| Poplach přečtený do 30 minut | 5 | 6 |
+| Podíl kroků přečtených do 30 minut | 41,7 % | 50,0 % |
+| Průměrná doba do přečtení, jen u přečtených poplachů | 10,0 min | 26,3 min |
+| Doba, do které byla přečtená polovina všech kroků | nedosažena | 26 min |
+'''
+
+[[sections]]
+id = "credit"
+role = "evaluation"
+title = { en = "What a blind detector is credited with", cs = "Co se připíše slepému detektoru" }
+[sections.text]
+en = '''
+Now let the monitoring see none of the twelve steps. Its ordinary work goes on, and raises 3 unrelated alerts an hour on 20 machines, evenly spread over them and over ten programs. [tab:credit] applies [eq:matching] with a window of 30 minutes.
+
+Matched by time alone, the blind detector is credited with 9.3 steps of twelve on average. That is about as many alerts as the steps of the second round really raised. Asking for the same machine leaves about one false credit, and asking for the program as well leaves almost none. Shortening the window helps less: a window of 5 minutes still credits 2.7 steps, and it throws away the alerts that were right and slow.
+
+The assumption errs in a known direction. Real alerts gather on busy machines, and an exercise is often played on just those, so the chance there is higher than in the table. A team can measure it without a model. Take twelve times from a day without an exercise, apply the same rule and count the matches.
+'''
+cs = '''
+Teď ať dohled nevidí z dvanácti kroků ani jeden. Jeho běžná práce jde dál a vyvolává 3 nesouvisející poplachy za hodinu na 20 strojích, rovnoměrně mezi nimi i mezi deseti programy. [tab:credit] používá [eq:matching] s oknem 30 minut.
+
+Při párování jen podle času se slepému detektoru připíše v průměru 9,3 kroku z dvanácti. To je přibližně tolik, kolik poplachů kroky druhého kola opravdu vyvolaly. Požadavek na stejný stroj nechá asi jednu falešnou zásluhu a s požadavkem na stejný program nezbude skoro žádná. Kratší okno pomůže méně: okno 5 minut připíše pořád 2,7 kroku, a navíc zahodí poplachy, které byly správné, ale pomalé.
+
+Předpoklad se mýlí známým směrem. Skutečné poplachy se hromadí na vytížených strojích a cvičení se často hraje právě na nich, takže tam je pravděpodobnost vyšší než v tabulce. Tým ji může změřit i bez modelu. Vezměte dvanáct časů ze dne bez cvičení, použijte totéž pravidlo a spočítejte shody.
+'''
+[sections.table]
+caption = { en = "Chance matches of a detector that sees nothing, for three rules of matching", cs = "Náhodné shody detektoru, který nevidí nic, při třech pravidlech přiřazování" }
+[sections.table.body]
+en = '''
+| An alert is matched by | Unrelated alerts an hour that fit | Chance for one step | Steps credited, of twelve |
+|---|---:|---:|---:|
+| Time alone | 3 | 77.7 % | 9.3 |
+| Time and machine | 0.15 | 7.2 % | 0.9 |
+| Time, machine and program | 0.015 | 0.7 % | 0.1 |
+'''
+cs = '''
+| Podle čeho se poplach přiřadí | Kolik nesouvisejících poplachů za hodinu vyhoví | Pravděpodobnost u jednoho kroku | Připsané kroky z dvanácti |
+|---|---:|---:|---:|
+| Jen čas | 3 | 77,7 % | 9,3 |
+| Čas a stroj | 0,15 | 7,2 % | 0,9 |
+| Čas, stroj a program | 0,015 | 0,7 % | 0,1 |
 '''
 
 [[sections]]
 id = "what-detection-means-here"
-title = { en = "What 'detection' means here", cs = "Co tu znamená slovo detekce" }
+role = "discussion"
+title = { en = "What “detection” means here", cs = "Co tu znamená slovo detekce" }
 [sections.text]
 en = '''
-Be exact about the deliverable, because this is where a reader is misled. weapon does not emit a rule in your SIEM's language, does not tune a threshold, and does not ship a rule pack; it gives you the behavior to detect and a worked demonstration against it. The translation into your detection stack — the query, the data source, the false-positive budget [@axelsson] — is yours, and weapon makes no claim over its accuracy on your telemetry. State the exercise's output as "a mapped, reproducible method plus a demo", and keep the shipped-product language off it. Turning exec off does not bound everything the offensive half can do. With exec off [a script gets no shell](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), but `invoke` still runs the recipes and scripts of the workspace, and a recipe can do anything. For reading only, turn `orchestrate` off: then [neither a capability nor a script runs](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai).
+Be exact about the deliverable, because this is where a reader is misled. The exercise delivers a method with mapped techniques that can be repeated, the loss at each gate and a demonstration. It does not deliver a product.
+
+weapon does not write a rule in your SIEM's language, tunes no threshold and ships no rule pack. It has a few sample rules as starting points. The query, the data source and the tolerable number of false alarms are yours, and weapon makes no claim about their accuracy on your telemetry. [Deriving detections from a recorded run](use-case:derive-detections-from-recon) works out how low that number has to be.
+
+weapon lists the recipes, scripts and Cargo binaries it finds in the files of the endpoint. Read from the other side, the list shows what can be run and therefore what is worth watching. It does not show what was run.
+
+**The played side has limits too.** The [`exec` gate](topic:exec-gate) ships off. A server then opens a shell only for [a caller who sends the right token](test:weapon/app::tests::exec_disabled_and_bad_token_and_success), once the operator has turned it on, and [a script gets none without it](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec). The comparison of the token is tested, not proven in Lean (finding F2, now closed). This does not bound everything: `invoke` still runs the recipes and scripts of the workspace, and a recipe can do anything. For reading only, turn `orchestrate` off, and [neither a capability nor a script runs](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai).
 '''
 cs = '''
-Řekněte přesně, co je výstupem, protože právě tady se čtenář snadno splete. weapon nevydává pravidlo v jazyce vašeho SIEMu, neladí práh a nedodává balík pravidel; dává vám chování k detekci a propracovanou ukázku proti němu. Převod do vašich nástrojů, tedy dotaz, zdroj dat a únosný počet falešných poplachů [@axelsson], je na vás a weapon neslibuje, jak přesný bude na vaší telemetrii. Výstup cvičení označujte jako „opakovatelnou metodu s přiřazenými technikami a ukázkou“ a nemluvte o něm jako o hotovém produktu. Vypnutý režim exec neomezuje všechno, co útočná polovina může. S vypnutým exec [nedostane skript shell](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec), `invoke` ale recepty a skripty z pracovního adresáře spouští dál a recept může udělat cokoli. Pokud chcete jen číst, vypněte `orchestrate`: pak [se nespustí schopnost ani skript](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai).
+Řekněte přesně, co je výstupem, protože právě tady se čtenář snadno splete. Cvičení dodá opakovatelnou metodu s přiřazenými technikami, ztrátu na každé bráně a ukázku. Nedodá produkt.
+
+weapon nepíše pravidlo v jazyce vašeho SIEMu, neladí práh a nedodává balík pravidel. Má jen několik ukázkových jako výchozí bod. Dotaz, zdroj dat a únosný počet planých poplachů jsou na vás a weapon neslibuje, jak přesné budou na vaší telemetrii. Jak nízký ten počet musí být, počítá [odvození detekcí ze zaznamenaného běhu](use-case:derive-detections-from-recon).
+
+weapon vypíše recepty, skripty a binárky Cargo, které najde v souborech stroje. Čte-li se výpis z druhé strany, ukazuje, co se dá spustit, a co tedy stojí za hlídání. Neukazuje, co se spustilo.
+
+**Meze má i strana, která hraje.** [Brána `exec`](topic:exec-gate) se dodává vypnutá. Když ji provozovatel zapne, otevře server shell jen [volajícímu, který pošle správný token](test:weapon/app::tests::exec_disabled_and_bad_token_and_success), a [skript ho bez ní nedostane](test:weapon-core/rhai_engine::tests::sh_blocked_without_exec). Porovnání tokenu je otestované, ne dokázané v Leanu (nález F2, dnes uzavřený). Tím není omezeno všechno: `invoke` recepty a skripty z pracovního adresáře spouští dál a recept může udělat cokoli. Pokud chcete jen číst, vypněte `orchestrate`: pak [se nespustí schopnost ani skript](test:weapon/app::tests::orchestrate_disabled_blocks_invoke_and_rhai).
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**An announced exercise is noticed sooner than an attack.** Analysts who know the day look at the queue more often. The reading times are then the best the team can do, not what it usually does. If the date has to be known, say so beside the result, and take the reading times of ordinary alerts from the same week for comparison.
+
+**A new rule has a price outside the exercise.** The second round shows what the new rules found. It does not show what they report on an ordinary Tuesday. [The paired experiment on the parent process](use-case:purple-flip) shows how one obvious rule also fires on honest work, and why weeks of ordinary starts have to be counted before a rule is trusted.
+
+**Twelve steps are not the adversary.** The share describes the steps that were played. Someone who chooses others gets another share, so a rising number across the years may mean that the scenario grew easier. Keep a fixed core of steps for comparison, and report new ones separately.
+
+**Repeating a finding.** A result is [rerun from the saved script on the same files](test:experiments/reproduce-finding), not retold. The audit log alone is not enough for that: it says what was called and when, not what the files held.
+'''
+cs = '''
+**Ohlášeného cvičení si tým všimne dřív než útoku.** Analytici, kteří znají den, se do fronty dívají častěji. Doby čtení pak ukazují, co tým dokáže v nejlepším případě, ne co dělá obvykle. Musí-li být datum známé, napište to vedle výsledku a pro srovnání vezměte doby čtení běžných poplachů z téhož týdne.
+
+**Nové pravidlo něco stojí i mimo cvičení.** Druhé kolo ukazuje, co nová pravidla našla. Neukazuje, co ohlásí v obyčejné úterý. [Párový pokus s rodičovským procesem](use-case:purple-flip) dokládá, že jedno samozřejmé pravidlo reaguje i na poctivou práci a proč je třeba napočítat týdny běžných spuštění, než se pravidlu uvěří.
+
+**Dvanáct kroků není protivník.** Podíl popisuje kroky, které se zahrály. Kdo zvolí jiné, dostane jiný podíl, a číslo, které rok od roku roste, může znamenat jen snazší scénář. Pro srovnání si nechte pevné jádro kroků a nové uvádějte zvlášť.
+
+**Zopakování nálezu.** Výsledek se [zopakuje z uloženého skriptu nad stejnými soubory](test:experiments/reproduce-finding), nepřevypráví se. Samotný auditní log na to nestačí: říká, co se volalo a kdy, ne co v souborech stálo.
+'''
+
+[does_not_fit]
+en = '''
+It does not fit when you need a turnkey offensive platform, that is, a remote shell, a command server or a set of exploits. This page describes how to count what a defender saw. It gives no instructions for the steps.
+
+It does not fit as a defender's product either. weapon ships no SIEM, collects no telemetry, matches no alerts and computes none of the shares above.
+
+It is for authorised systems only. An exercise on a supplier's service, a customer's data or a machine rented from somebody else needs their agreement as well. Steps that could stop production belong in a laboratory, and their results hold for the laboratory.
+
+It does not fit a team without a stored record of events. If the first gate loses nearly every step, there is nothing to measure behind it; install the sensors first.
+
+The tools of a joined server do not become capabilities of weapon: the masscan server stands in its list as [one entry](test:weapon-core/federation::tests::remotes_become_mcp_capabilities). That is a decision. Through [federation](topic:mcp-federation) an agent gets one tool that lists the server's tools and one that calls them, because it could not work with hundreds of tools at once.
+'''
+cs = '''
+Nehodí se, když potřebujete hotovou útočnou platformu, tedy vzdálený shell, řídicí server nebo sadu exploitů. Tato stránka popisuje, jak spočítat, co viděl obránce. Návod k jednotlivým krokům nedává.
+
+Nehodí se ani jako produkt pro obránce. weapon nedodává SIEM, nesbírá telemetrii, nepřiřazuje poplachy a žádný z uvedených podílů nepočítá.
+
+Je jen pro autorizované systémy. Cvičení, které se dotkne služby dodavatele, dat zákazníka nebo stroje pronajatého od někoho jiného, potřebuje i jejich souhlas. Kroky, které by mohly zastavit výrobu, patří do laboratoře a jejich výsledky platí pro laboratoř.
+
+Nehodí se týmu, který události neukládá. Ztratí-li se skoro každý krok už na první bráně, není za ní co měřit; nejdřív nasaďte senzory.
+
+Nástroje připojeného serveru se nestávají schopnostmi weaponu: server masscan je v jeho seznamu [jednou položkou](test:weapon-core/federation::tests::remotes_become_mcp_capabilities). Je to rozhodnutí. Přes [federaci](topic:mcp-federation) dostane agent jeden nástroj, který nástroje serveru vypíše, a jeden, který je volá, protože se stovkami nástrojů najednou by pracovat neuměl.
+'''
+
+[outcome]
+en = '''
+An exercise answers more than whether the defender noticed. It can say at which gate each step was lost, how long the slow ones took and how much of the credit is chance. In the constructed rounds the share read in time rose from 41.7 to 50.0 % while the mean time to reading more than doubled, and a detector that saw nothing would have been credited with 9.3 steps under a careless rule of matching.
+
+Report the losses by gate, the time by which half of all steps were read, or that it was not reached, and the rule that joined alerts to steps. The next step is small: take the last exercise report you received, and look for the steps that are missing from its average.
+'''
+cs = '''
+Cvičení odpovídá na víc než na otázku, zda si obránce všiml. Umí říct, na které bráně se který krok ztratil, jak dlouho trvaly ty pomalé a kolik zásluh patří náhodě. V sestavených kolech vzrostl podíl včas přečtených kroků ze 41,7 na 50,0 %, zatímco průměrná doba do přečtení se víc než zdvojnásobila, a detektoru, který neviděl nic, by nedbalé pravidlo přiřazování připsalo 9,3 kroku.
+
+Uvádějte ztráty podle bran, dobu, do které byla přečtená polovina všech kroků, nebo že dosažena nebyla, a pravidlo, které poplachy ke krokům přiřadilo. Další krok je malý: vezměte poslední zprávu z cvičení, kterou jste dostali, a hledejte v ní kroky, které v průměru chybějí.
 '''

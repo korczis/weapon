@@ -1,62 +1,452 @@
-# Application content. Grammar matches topics and use-cases.
-# does_not_fit is REQUIRED: a catalogue of only-fits is marketing.
-# use_cases lists the use-cases this application composes (bidirectional).
+# An application is a paper too: the bar of project.use-case-is-a-paper holds, and its example is calculated
+# by docs/experiments/application-detection-engineering-lab.
+# use_cases lists the use cases this application composes (bidirectional).
 
+modelled = true
 use_cases = ["derive-detections-from-recon", "map-activity-to-attack", "reproduce-a-finding", "operation-faraday"]
 
-title = { en = "Detection-engineering lab for living-off-the-land", cs = "Detekční laboratoř pro útoky vašimi vlastními nástroji" }
-about = { en = "A detection team builds signature-independent coverage for an adversary who abuses the team's own just, cargo and scripts, where there is no foreign binary to hash. weapon indexes exactly those capabilities and models their use — and it ships a few sample rules as starting points, not a rule pack; it shows the method.", cs = "Detekční tým chce odhalit protivníka, který zneužívá just, cargo a skripty samotného týmu. Není tu cizí binárka, ze které by šel spočítat hash, takže signatury nepomohou. weapon vypíše, co se dá těmito nástroji spustit, a předvede, jak by se to dalo použít. Dodává několik ukázkových pravidel jako výchozí bod, ne balík pravidel; ukazuje metodu." }
+title = { en = "A detection lab for tools you already trust", cs = "Detekční laboratoř pro nástroje, kterým už věříte" }
+about = { en = "What a test of detection rules on labelled synthetic data can show about your own network, and how many quiet honest steps it takes before silence means anything.", cs = "Co může zkouška detekčních pravidel na označených syntetických datech říct o vaší vlastní síti a kolik tichých poctivých kroků je potřeba, než ticho něco znamená." }
+keywords = { en = "detection engineering, labelled data, base rate, false alarms, sampling bias, living off the land", cs = "návrh detekcí, označená data, základní četnost, plané poplachy, výběrové zkreslení, zneužití místních nástrojů" }
+
+[abstract]
+en = '''
+A team that hunts for misuse of its own recipes and build scripts has no malicious file to look for, so it writes rules about behaviour and tries them in a lab. The lab knows which steps were hostile, and the result looks precise. This paper asks what of that precision survives outside. Two things change on the way: hostile steps become rare, and ordinary work arrives in another mixture. We give a calculation that carries a lab result over and says when it cannot. In a constructed lab, 91.8 % of the alerts of one rule are real; on a constructed network, at most 0.27 % are. A second rule raised no false alarm in 800 honest steps, and the lab still guarantees only that at least 1.3 % of its alerts are real. weapon lists what can be started, keeps the record and runs rules over a recorded run. People label the steps, weigh the classes and decide.
+'''
+cs = '''
+Tým, který hledá zneužití vlastních receptů a sestavovacích skriptů, nemá žádný škodlivý soubor, po kterém by pátral. Píše proto pravidla o chování a zkouší je v laboratoři. Ta ví, které kroky byly nepřátelské, a výsledek vypadá přesně. Ptáme se, co z té přesnosti zbude venku. Cestou se změní dvě věci: nepřátelské kroky zvzácní a běžná práce má jiné složení. Popisujeme výpočet, který výsledek z laboratoře přenese a řekne, kdy to nejde. V sestavené laboratoři je skutečných 91,8 % poplachů jednoho pravidla, v sestavené síti nejvýš 0,27 %. Druhé pravidlo nevyvolalo na 800 poctivých krocích jediný planý poplach, a laboratoř přesto zaručuje jen to, že skutečných je aspoň 1,3 % jeho poplachů. weapon vypíše, co se dá spustit, vede záznam a pustí pravidla nad zaznamenaným během. Kroky označují, třídy váží a rozhodují lidé.
+'''
+
+[question]
+en = '''
+A detection rule was tried on recorded steps whose purpose is known. What does the result say about the alerts the same rule will raise in ordinary operation, and which part of that answer has to come from somewhere else?
+'''
+cs = '''
+Detekční pravidlo jsme vyzkoušeli na zaznamenaných krocích, u nichž známe účel. Co výsledek říká o poplaších, které totéž pravidlo vyvolá v běžném provozu, a kterou část odpovědi je nutné vzít odjinud?
+'''
+
+[[contributions]]
+en = "Five verdicts for a labelled step, which keep an event that nobody recorded apart from one that a rule missed ([tab:labels])."
+cs = "Pět verdiktů pro označený krok, které odlišují událost, kterou nikdo nezaznamenal, od té, kterou pravidlo přehlédlo ([tab:labels])."
+[[contributions]]
+en = "A way to carry a lab result over to another mixture of work, with an interval wherever the lab holds no example ([eq:mixture], [tab:classes])."
+cs = "Postup, jak výsledek z laboratoře přenést na jinou skladbu práce, s rozmezím všude tam, kde laboratoř nemá žádný příklad ([eq:mixture], [tab:classes])."
+[[contributions]]
+en = "The number of quiet honest steps a rule has to pass before its silence supports a promise ([eq:silence], [tab:silent])."
+cs = "Počet tichých poctivých kroků, které má pravidlo mít za sebou, než jeho mlčení unese nějaký slib ([eq:silence], [tab:silent])."
+[[contributions]]
+en = "Three constructed cases in which the lab misleads or stays without an answer."
+cs = "Tři sestavené případy, ve kterých laboratoř klame nebo odpověď nedá."
+
+[evidence]
+en = '''
+The argument rests on published studies, on the source code of weapon at the revision named above with its tests, one theorem and the measurements of this repository, and on one constructed example. No telemetry of any company was used. The shares, rates and counts of the example are invented and are no estimate for a real network.
+'''
+cs = '''
+Text se opírá o publikované studie, o zdrojový kód weaponu v revizi uvedené výše s jeho testy, jednou větou a měřeními z tohoto repozitáře a o jeden sestavený příklad. Telemetrii žádné firmy jsme nepoužili. Podíly, četnosti a počty v příkladu jsou vymyšlené a pro skutečnou síť nic neodhadují.
+'''
 
 [context]
 en = '''
-A detection team has to cover living-off-the-land: the adversary uses what is already on the host — the team's own `just` recipes, `cargo`, the build scripts — so there is no foreign binary to fingerprint and no payload to hash. Signature-based detection is blind here by construction, because the malicious run and the legitimate build are the same binary invoked with different intent. The coverage has to be built against behavior, which means the team first needs an exact inventory of the behavior its own tooling makes possible.
+An intruder who works with what is already on the machine brings no foreign binary. The recipes of `just`, `cargo` and the team's own scripts do the work. The malicious run and the honest build start the same file, from the same path and often under the same user. A hash or a list of permitted programs cannot tell them apart, because they differ in purpose only. What can be observed is behaviour: which interpreter ran, who started it, with what arguments and how often [@t1059].
+
+So the team writes rules about behaviour and needs somewhere to try them. Production is a poor place for it, since nobody knows which of its events were hostile. A lab solves that. Its steps are played on purpose, each carries a label, and the rule can be scored.
+
+The score is where the trouble starts. A lab holds many hostile steps because a rule cannot be tested on none. It holds the honest work that somebody thought of. Both choices flatter the rule, and neither is visible in the number at the end. This paper makes them visible. How to find candidate rules in a recorded run is the subject of [another paper](use-case:derive-detections-from-recon); here we ask what their test is worth.
 '''
 cs = '''
-Detekční tým musí počítat s útokem, kterému se říká living off the land: protivník používá, co už na stroji je, tedy recepty `just`, `cargo` a sestavovací skripty týmu. Není tu cizí binárka, kterou by šlo poznat, ani škodlivý soubor, ze kterého by šel spočítat hash. Detekce podle signatur je tu z principu slepá, protože škodlivé spuštění i poctivé sestavení používají tutéž binárku a liší se jen úmyslem. Detekce se tedy musí opřít o chování a tým k tomu nejdřív potřebuje soupis toho, co jeho vlastní nástroje umožňují.
+Útočník, který pracuje s tím, co už na stroji je, nepřináší cizí binárku. Práci za něj udělají recepty `just`, `cargo` a skripty samotného týmu. Škodlivé spuštění i poctivé sestavení spouštějí týž soubor ze stejné cesty a často i pod stejným uživatelem. Hash ani seznam povolených programů je nerozliší, protože se liší jen účelem. Pozorovat lze chování: který interpret běžel, kdo ho spustil, s jakými argumenty a jak často [@t1059].
+
+Tým tedy píše pravidla o chování a potřebuje je někde vyzkoušet. Ostrý provoz se k tomu nehodí, protože o jeho událostech nikdo neví, které byly nepřátelské. Laboratoř to řeší. Kroky v ní někdo zahraje záměrně, každý má označení a pravidlo se dá ohodnotit.
+
+Potíž začíná u hodnocení. V laboratoři je nepřátelských kroků hodně, protože na nule případů se pravidlo vyzkoušet nedá. A z poctivé práce je v ní to, na co si někdo vzpomněl. Obojí pravidlu lichotí a na výsledném čísle není vidět ani jedno. Tento text to ukazuje. Jak v zaznamenaném běhu najít kandidáty na pravidla, popisuje [jiný článek](use-case:derive-detections-from-recon); tady se ptáme, jakou cenu má jejich zkouška.
+'''
+
+[[sections]]
+id = "related"
+role = "related"
+title = { en = "Related work", cs = "Související práce" }
+[sections.text]
+en = '''
+**The base rate.** Axelsson showed that the false alarm rate limits what an intrusion detector is worth, because hostile events are a tiny share of what it examines [@axelsson]. Ulvila and Gaffney joined the error rates of a detector with costs and with the prior chance of an intrusion into one expected cost [@ids-decision].
+
+**Testing on made-up data.** McHugh examined the evaluations that Lincoln Laboratory ran in 1998 and 1999. He found that little had been published about how the test data were validated and that some of the methods may have biased the results [@mchugh]. Sommer and Paxson asked why detectors based on learning are so rarely used in operation and argued that finding attacks is a different task from those at which learning succeeds [@closed-world].
+
+**The mixture.** Pendlebury et al. called one source of inflated results spatial bias: the shares of classes in the test do not match those of the deployment [@tesseract]. Arp et al. examined 30 papers from leading security conferences and found common pitfalls to be widespread, among them sampling bias, thresholds chosen on the test data, a neglected base rate and evaluation in the lab alone [@ml-pitfalls]. These studies speak of learned detectors. The arithmetic does not care whether a rule was learned or written by hand.
+
+**What an alarm is made of.** Practitioners told Alahmadi et al. that most alarms counted as false have a benign cause: the rule matched what it describes, and the behaviour was legitimate [@soc-alarms]. Julisch traced most alarms of a detection system to a few dozen persistent causes [@julisch]. A baseline should therefore be sorted by cause before it is counted.
+
+**Catalogues.** LOLBAS and GTFOBins list what programs shipped with a system can be misused for [@lolbas] [@gtfobins]. No public catalogue lists the recipes of your own workspace.
+'''
+cs = '''
+**Základní četnost.** Axelsson ukázal, že cenu detektoru průniků omezuje četnost planých poplachů, protože nepřátelské události tvoří nepatrný zlomek toho, co detektor zkoumá [@axelsson]. Ulvila a Gaffney spojili chybovost detektoru s náklady a s předpokládanou pravděpodobností průniku do jednoho očekávaného nákladu [@ids-decision].
+
+**Zkoušky na umělých datech.** McHugh rozebral hodnocení, která v letech 1998 a 1999 provedla Lincoln Laboratory. Zjistil, že se o ověření zkušebních dat zveřejnilo málo a že některé postupy mohly výsledky zkreslit [@mchugh]. Sommer a Paxson se ptali, proč se detektory založené na učení tak zřídka používají v provozu, a dovozují, že hledání útoků je jiná úloha než ty, ve kterých učení uspělo [@closed-world].
+
+**Skladba dat.** Pendlebury a kol. nazvali jeden ze zdrojů nadhodnocených výsledků prostorovým zkreslením: podíly tříd při zkoušce neodpovídají podílům v nasazení [@tesseract]. Arp a kol. prošli 30 článků z předních bezpečnostních konferencí a zjistili, že jsou v nich obvyklé chyby rozšířené, mimo jiné výběrové zkreslení, prahy volené na zkušebních datech, opomenutá základní četnost a hodnocení jen v laboratoři [@ml-pitfalls]. Tyto práce mluví o naučených detektorech. Výpočtu je jedno, zda se pravidlo naučil stroj, nebo ho napsal člověk.
+
+**Z čeho se poplach skládá.** Lidé z praxe řekli Alahmadimu a kol., že většina poplachů počítaných za plané má neškodnou příčinu: pravidlo našlo, co popisuje, a chování bylo oprávněné [@soc-alarms]. Julisch dohledal, že většinu poplachů detekčního systému vyvolává několik desítek trvalých příčin [@julisch]. Běžný provoz se má proto nejdřív roztřídit podle příčin a teprve potom počítat.
+
+**Katalogy.** LOLBAS a GTFOBins uvádějí, k čemu se dají zneužít programy dodávané se systémem [@lolbas] [@gtfobins]. Recepty z vašeho pracovního adresáře žádný veřejný katalog neuvádí.
+'''
+
+[[sections]]
+id = "labels"
+role = "model"
+title = { en = "What one labelled step can say", cs = "Co může říct jeden označený krok" }
+[sections.text]
+en = '''
+A step is one thing done on purpose: a recipe started, a name mistyped, a list read. Whoever plays it writes down the label beforehand, hostile or ordinary, and the technique it stands for. The label is never shown to the rule.
+
+A rule reads events, not steps, and one step may leave several events or none. That is why two outcomes are not enough. [tab:labels] uses five, the ones that [the demonstration in this repository prints for its two rules](test:experiments/detection-rules). The demonstration also says "not covered" where a rule was never meant for the technique. The third row matters most. A step that left no event was not missed by the rule: no change of the rule would find it. It asks for another sensor. Counting it as a miss blames the wrong part, and leaving it out makes coverage look better than it is.
+
+From the first two rows comes *h*, the share of recorded hostile steps that the rule reports. From the last two comes *f*, the share of ordinary steps that it reports. The third row is told beside both and enters neither.
+
+A technique identifier beside a step is a note made by a person. Virkud et al. found that covering one technique in two products does not consistently mean covering the same threats [@virkud]. The identifier tells what a rule was meant for. [Mapping activity to techniques](use-case:map-activity-to-attack) treats that step in full.
+'''
+cs = '''
+Krok je jedna věc vykonaná s nějakým účelem: spuštěný recept, překlep ve jméně, přečtený výpis. Kdo ho hraje, zapíše předem označení, tedy nepřátelský, nebo běžný, a techniku, kterou krok představuje. Pravidlo označení nikdy nevidí.
+
+Pravidlo čte události, ne kroky, a jeden krok může zanechat několik událostí, nebo žádnou. Proto dva výsledky nestačí. [tab:labels] jich používá pět, stejně jako [ukázka v tomto repozitáři u svých dvou pravidel](test:experiments/detection-rules). Ukázka píše „nepokrývá“ i tam, kde pravidlo pro danou techniku nikdy určené nebylo. Nejdůležitější je třetí řádek. Krok, po kterém nezbyla žádná událost, pravidlo nepřehlédlo: žádná jeho úprava by ho nenašla. Chce to jiný senzor. Počítat ho mezi přehlédnuté znamená vinit nesprávnou část a vynechat ho znamená pokrytí přikrášlit.
+
+Z prvních dvou řádků se počítá *h*, podíl zaznamenaných nepřátelských kroků, které pravidlo ohlásí. Z posledních dvou *f*, podíl běžných kroků, které ohlásí. Třetí řádek stojí vedle nich a nevstupuje do žádného.
+
+Identifikátor techniky u kroku je poznámka, kterou napsal člověk. Virkud a kol. zjistili, že pokrytí téže techniky ve dvou produktech neznamená vždy pokrytí týchž hrozeb [@virkud]. Identifikátor říká, k čemu bylo pravidlo určené. Přiřazování celé rozebírá článek o [mapování činnosti na techniky](use-case:map-activity-to-attack).
+'''
+[sections.table]
+caption = { en = "Five verdicts for a rule and a labelled step, and what each asks for", cs = "Pět verdiktů pro pravidlo a označený krok a co z nich plyne" }
+[sections.table.body]
+en = '''
+| Label of the step | Event recorded | Rule | Verdict | What to work on |
+|---|---|---|---|---|
+| hostile | yes | reports it | seen | nothing yet |
+| hostile | yes | silent | missed | the rule |
+| hostile | no | nothing to read | not covered | the sensor |
+| ordinary | yes | reports it | false alarm | the rule, by cause |
+| ordinary | yes | silent | quiet | more ordinary work |
+'''
+cs = '''
+| Označení kroku | Zaznamenaná událost | Pravidlo | Verdikt | Na čem pracovat |
+|---|---|---|---|---|
+| nepřátelský | ano | hlásí ho | vidělo | zatím na ničem |
+| nepřátelský | ano | mlčí | přehlédlo | na pravidle |
+| nepřátelský | ne | nemá co číst | nepokrývá | na senzoru |
+| běžný | ano | hlásí ho | planý poplach | na pravidle, podle příčiny |
+| běžný | ano | mlčí | mlčí | na další běžné práci |
+'''
+
+[[sections]]
+id = "mixture"
+role = "model"
+title = { en = "The lab has a mixture of its own", cs = "Laboratoř má vlastní skladbu" }
+formula = "f = Σ wᵢ·fᵢ + w₀·f₀ ,     π = p·h / (p·h + (1 − p)·f)"
+[sections.text]
+en = '''
+Ordinary work is not one thing. A developer types a recipe, a build system starts forty, a hook runs on each commit. A rule that is quiet on one of these classes may be loud on another. Let *f*ᵢ be the false alarm rate that the lab found in class *i*, and let *w*ᵢ be the share of that class in the work of your network. [eq:mixture] adds them up. The last term stands for work that has no example in the lab. Its share *w*₀ can be estimated from telemetry, while its rate *f*₀ is unknown and lies anywhere from nought to one.
+
+The second half of the formula is Bayes' theorem as Axelsson used it [@axelsson]. With *p* as the share of hostile events, it gives π, the share of alerts that are real.
+
+The lab alone does not fill the formula. It supplies *h* and the rates *f*ᵢ. The weights come from counting your own telemetry by cause. The value of *p* is a planning assumption, because nobody knows it. Since *f*₀ is unknown, the honest result is an interval, a form that Manski argues for wherever data cannot settle a value [@manski].
+
+The lab's own share of real alerts uses the lab's own *p*. If one step in five was hostile, a rule that reports everything is already right one time in five.
+'''
+cs = '''
+Běžná práce není jedna věc. Vývojář napíše recept, sestavovací systém jich spustí čtyřicet, háček běží při každém commitu. Pravidlo, které je v jedné z těchto tříd zticha, může být v jiné hlučné. Označme *f*ᵢ četnost planých poplachů, kterou laboratoř zjistila ve třídě *i*, a *w*ᵢ podíl této třídy na práci ve vaší síti. [eq:mixture] je sečte. Poslední člen patří práci, která v laboratoři žádný příklad nemá. Její podíl *w*₀ lze odhadnout z telemetrie, její četnost *f*₀ neznáme a může být kdekoli od nuly do jedné.
+
+Druhá polovina vzorce je Bayesova věta, jak ji použil Axelsson [@axelsson]. Je-li *p* podíl nepřátelských událostí, dává π, tedy podíl poplachů, které jsou skutečné.
+
+Samotná laboratoř na vzorec nestačí. Dodá *h* a četnosti *f*ᵢ. Váhy vzejdou ze spočítání vaší vlastní telemetrie podle příčin. Hodnota *p* je předpoklad pro plánování, protože ji nikdo nezná. A protože je neznámé *f*₀, je poctivým výsledkem rozmezí; pro tuto podobu výsledku se přimlouvá Manski všude, kde data hodnotu určit nemohou [@manski].
+
+Podíl skutečných poplachů spočítaný v laboratoři používá její vlastní *p*. Byl-li nepřátelský každý pátý krok, má pravidlo, které hlásí všechno, pravdu v jednom případě z pěti.
+'''
+
+[[sections]]
+id = "procedure"
+role = "method"
+title = { en = "From a played step to a promise", cs = "Od zahraného kroku ke slibu" }
+[sections.text]
+en = '''
+The work follows [fig:procedure].
+
+1. **List what can be started.** weapon reads the files of the workspace, runs none of them and lists [recipes, scripts and declared binaries](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found), the [attack surface of the workspace](topic:workspace-attack-surface). The list has gaps: [on a constructed host](test:experiments/host-inventory) it missed scripts in other languages and the targets of a Makefile. A person adds those.
+2. **Sort ordinary work.** Count your telemetry by cause and write down the share of each class. This happens before any rule is tried.
+3. **Play and label.** Hostile steps are composed from the list, for instance as [Rhai pipelines](topic:rhai-pipelines). Each hostile step gets an ordinary twin that starts the same recipe by the same way for an honest reason.
+4. **Record.** Keep the events apart from the labels.
+5. **Choose, then test.** A threshold is chosen on one set of steps and judged on another.
+6. **Carry over.** Apply [eq:mixture] with the shares from step 2 and state the interval.
+7. **Try quietly.** The rule first runs in production without waking anybody. The rate counted there replaces the calculated one.
+
+Step 7 is the only one that measures your network. The six before it decide whether a rule deserves that trial and what to watch while it runs.
+'''
+cs = '''
+Práce postupuje podle [fig:procedure].
+
+1. **Vypsat, co se dá spustit.** weapon přečte soubory pracovního adresáře, žádný nespustí a vypíše [recepty, skripty a deklarované binárky](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found), tedy [útočnou plochu pracovního adresáře](topic:workspace-attack-surface). Výpis má mezery: [na sestaveném stroji](test:experiments/host-inventory) v něm chyběly skripty v jiných jazycích a cíle z Makefile. Ty doplní člověk.
+2. **Roztřídit běžnou práci.** Spočítejte svou telemetrii podle příčin a zapište podíl každé třídy. To se dělá dřív, než se zkusí jakékoli pravidlo.
+3. **Zahrát a označit.** Nepřátelské kroky se skládají z výpisu, například jako [skripty v Rhai](topic:rhai-pipelines). Každý nepřátelský krok dostane běžné dvojče, které týž recept spustí stejnou cestou z poctivého důvodu.
+4. **Zaznamenat.** Události uložte odděleně od označení.
+5. **Vybrat a potom zkoušet.** Práh se volí na jedné sadě kroků a posuzuje na jiné.
+6. **Přenést.** Do [eq:mixture] dosaďte podíly z kroku 2 a uveďte rozmezí.
+7. **Zkoušet potichu.** Pravidlo nejdřív běží v ostrém provozu, aniž by někoho budilo. Četnost, která se tam napočítá, nahradí tu vypočtenou.
+
+Vaši síť měří jen krok 7. Šest kroků před ním rozhoduje, zda si pravidlo takovou zkoušku zaslouží a co při ní sledovat.
+'''
+[sections.figure]
+caption = { en = "Labels go around the rule and meet its reports only at the verdict; the shares of ordinary work come from outside the lab", cs = "Označení pravidlo obejdou a s jeho hlášením se setkají až u verdiktu; podíly běžné práce přicházejí zvenku" }
+nodes = [
+  { id = "surface", kind = "surface", label = { en = "What can be started", cs = "Co se dá spustit" } },
+  { id = "hostile", kind = "offense", label = { en = "Hostile steps", cs = "Nepřátelské kroky" } },
+  { id = "twin", kind = "peer", label = { en = "Ordinary twins", cs = "Běžná dvojčata" } },
+  { id = "labels", kind = "core", label = { en = "Labels", cs = "Označení" } },
+  { id = "events", kind = "core", label = { en = "Recorded events", cs = "Zaznamenané události" } },
+  { id = "rule", kind = "defense", label = { en = "Rule", cs = "Pravidlo" } },
+  { id = "verdict", kind = "core", label = { en = "Verdict for each step", cs = "Verdikt pro každý krok" } },
+  { id = "shares", kind = "surface", label = { en = "Shares from telemetry", cs = "Podíly z telemetrie" } },
+  { id = "interval", kind = "core", label = { en = "Interval carried over", cs = "Přenesené rozmezí" } },
+  { id = "trial", kind = "defense", label = { en = "Quiet trial", cs = "Tichá zkouška" } },
+]
+edges = [
+  ["surface", "hostile", "offense"],
+  ["surface", "twin", "peer"],
+  ["hostile", "events", "offense"],
+  ["twin", "events", "peer"],
+  ["hostile", "labels", "default"],
+  ["twin", "labels", "default"],
+  ["events", "rule", "default"],
+  ["rule", "verdict", "default"],
+  ["labels", "verdict", "default"],
+  ["verdict", "interval", "default"],
+  ["shares", "interval", "surface"],
+  ["interval", "trial", "defense"],
+]
+
+[[sections]]
+id = "record"
+role = "method"
+title = { en = "A record that can be tested twice", cs = "Záznam, který se dá zkoušet dvakrát" }
+[sections.text]
+en = '''
+A rule that is changed after a failed test has to meet the same data again. Three parts of weapon serve that.
+
+**The target.** [`manifest`](op:manifest) lists every capability with a hash of what defines it, and [`drift`](op:drift) compares two such lists. [A list kept from before names the recipe that was added, the script that went and the definition that changed](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). Without it a rule can pass because the lab changed. The log alone would not show it: [an edited recipe body leaves the same lines](test:experiments/reproduce-finding), so [a disputed result is repeated](use-case:reproduce-a-finding) from the script and the files.
+
+**The events.** weapon's [audit log](topic:audit-log) is one possible source. [A refused request leaves a line with what was asked and why it was refused](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [A successful listing leaves none](test:weapon/app::tests::the_audit_and_doors_labs_agree), so a rule on listings needs host telemetry. [`audit`](op:audit) checks the chain of the log before it is used as test data. On a model with a hash that never collides it is proven that [a changed line before a noted one breaks the chain](test:proofs/Log.a_changed_line_is_found). Whoever can write the file can still replace it whole, and [the documentation says how](src:docs/ARCHITECTURE.md).
+
+**The rule.** The repository holds [a few example rules](src:demo/detect/README.md). [The evaluation](src:docs/experiments/detection-rules/README.md) hands two of them the events without the labels and compares the reports afterwards. For a rule on the events of a scan there is [`react`](op:react): [a rehearsal calls the tools that only read and leaves out those that would change something](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing).
+
+A test with tens of thousands of honest steps must also be cheap to record. A call through weapon writes a line before its start and one at its end, and a benchmark times [the writing of one line](test:benchmarks/audit_line). It measures weapon alone; the cost of your sensor and of the rule is yours to measure.
+'''
+cs = '''
+Pravidlo, které se po neúspěšné zkoušce upraví, musí dostat znovu stejná data. K tomu slouží tři části weaponu.
+
+**Cíl.** [`manifest`](op:manifest) vypíše každou schopnost s otiskem toho, co ji určuje, a [`drift`](op:drift) porovná dva takové výpisy. [Dřívější uložený výpis pojmenuje recept, který přibyl, skript, který zmizel, i definici, která se změnila](test:weapon/manifest::a_kept_manifest_tells_what_came_went_and_changed). Bez něj může pravidlo projít jen proto, že se změnila laboratoř. Samotný log by to neukázal: [po úpravě těla receptu zůstanou řádky stejné](test:experiments/reproduce-finding), a [sporný výsledek se proto opakuje](use-case:reproduce-a-finding) ze skriptu a ze souborů.
+
+**Události.** Jedním z možných zdrojů je [auditní log](topic:audit-log) weaponu. [Po odmítnuté žádosti v něm zůstane řádek s tím, co kdo chtěl a proč to weapon odmítl](test:weapon-core/audit::tests::a_refusal_says_what_was_asked_and_why). [Po úspěšném výpisu žádný řádek nezůstane](test:weapon/app::tests::the_audit_and_doors_labs_agree), takže pravidlo o výpisech potřebuje telemetrii stroje. [`audit`](op:audit) zkontroluje řetěz logu dřív, než poslouží jako zkušební data. Na modelu s otiskem, u kterého nenastává kolize, je dokázáno, že [změna řádku, který stojí před poznamenaným řádkem, řetěz přeruší](test:proofs/Log.a_changed_line_is_found). Kdo smí do souboru psát, může ho ovšem nahradit celý a [dokumentace říká jak](src:docs/ARCHITECTURE.md).
+
+**Pravidlo.** V repozitáři je [několik ukázkových pravidel](src:demo/detect/README.md). [Vyhodnocení](src:docs/experiments/detection-rules/README.md) dá dvěma z nich události bez označení a hlášení porovná až potom. Pro pravidlo o událostech skenu je tu [`react`](op:react): [zkouška nanečisto zavolá jen nástroje, které čtou, a vynechá ty, které by něco změnily](test:weapon-core/reactor::tests::a_rehearsal_reads_but_changes_nothing).
+
+Zkouška s desítkami tisíc poctivých kroků musí být také levná na záznam. Volání přes weapon zapíše řádek před začátkem a další na konci a benchmark měří [zápis jednoho řádku](test:benchmarks/audit_line). Měří jen weapon; kolik stojí váš senzor a vaše pravidlo, si změříte sami.
+'''
+
+[[sections]]
+id = "silence"
+role = "method"
+title = { en = "How long silence has to last", cs = "Jak dlouho musí trvat ticho" }
+formula = "n ≥ ln α / ln(1 − f*) ,     f* = p·h·(1 − π*) / ((1 − p)·π*)"
+[sections.text]
+en = '''
+The best result a rule can bring from the lab is no false alarm at all. It is also the one most often misread. Hanley and Lippman-Hand answered the same question for medicine: when nothing went wrong in *n* cases, the true rate may still be about three in *n* [@zero-numerator].
+
+[eq:silence] turns this around. The team first says which share of real alerts π* it wants. The right side gives *f**, the largest false alarm rate that allows it. The left side gives the number of ordinary steps the rule must pass in silence before a rate above *f** can be excluded at the level α. We use an α of 0.05.
+
+Two conditions stand behind it. The steps must come from the mixture that the rule will meet, and they must be independent. Repeating one script a thousand times satisfies neither. Work on trials that randomise whole groups warns that ignoring the dependence inside a group makes a study look stronger than it is [@cluster]. We therefore count different causes first and repetitions second. The [paired experiment on the parent process](use-case:purple-flip) applies the same limit to a claimed false alarm rate; here it starts from the share of real alerts a team wants.
+'''
+cs = '''
+Nejlepší výsledek, jaký může pravidlo z laboratoře přinést, je žádný planý poplach. Je to také výsledek, který se nejčastěji špatně čte. Hanley a Lippman-Hand na stejnou otázku odpověděli pro medicínu: když se v *n* případech nic nestalo, může být skutečná četnost pořád asi tři ku *n* [@zero-numerator].
+
+[eq:silence] to obrací. Tým nejdřív řekne, jaký podíl skutečných poplachů π* chce. Pravá strana dá *f**, největší četnost planých poplachů, která to ještě dovolí. Levá strana dá počet běžných kroků, při kterých musí pravidlo zůstat zticha, než lze četnost nad *f** na hladině α vyloučit. Používáme α rovnou 0,05.
+
+Stojí za tím dvě podmínky. Kroky musí pocházet ze skladby, se kterou se pravidlo setká, a musí být nezávislé. Tisíc opakování jednoho skriptu nesplní ani jednu. Práce o pokusech, které losují celé skupiny, varují, že studie vypadá silnější, než je, když se závislost uvnitř skupiny přehlédne [@cluster]. Nejdřív proto počítáme různé příčiny a teprve potom opakování. [Párový pokus s rodičovským procesem](use-case:purple-flip) používá tutéž mez pro tvrzenou četnost planých poplachů; tady vychází z podílu skutečných poplachů, který tým chce.
+'''
+
+[[sections]]
+id = "classes"
+role = "evaluation"
+title = { en = "Constructed example: a rule that leaves the lab", cs = "Sestavený příklad: pravidlo opouští laboratoř" }
+[sections.text]
+en = '''
+The lab and the network in this example are constructed. [A script calculates every number of the evaluation again](test:experiments/application-detection-engineering-lab). The lab recorded 1,000 steps, 200 hostile and 800 ordinary. The broad rule reports 180 of the hostile ones and 16 of the ordinary ones, so *h* is 0.9, and 91.8 % of its alerts are real.
+
+[tab:classes] splits the ordinary steps by cause. The lab consists mostly of typed commands, because they are the easiest to play. On the network half the starts come from the build system, where the rule is loud. Weighted by the network's shares, its false alarm rate is 3.29 % and not the 2 % that the lab counted. One start in a hundred belongs to a release procedure that nobody played. If the rule reports all of those, the rate is 4.29 %.
+
+Now let one start in 10,000 be hostile. Then between 0.21 % and 0.27 % of the alerts are real. This interval covers only the class nobody played. It takes the rates of the other classes as counted, and with so few steps in each they carry an error of their own, which would widen it. A day with 10,000 starts brings at least 329 false alerts for one hostile start. The rule did not get worse on the way. The lab had answered another question.
+
+The comparison with a rule that reports everything keeps a team honest. In the lab such a rule finds every hostile step and is right in 20 % of its alerts. A lab score means something only as a distance from that.
+'''
+cs = '''
+Laboratoř i síť v tomto příkladu jsou sestavené. [Každé číslo vyhodnocení znovu počítá skript](test:experiments/application-detection-engineering-lab). Laboratoř zaznamenala 1 000 kroků, 200 nepřátelských a 800 běžných. Široké pravidlo ohlásí 180 nepřátelských a 16 běžných, takže *h* je 0,9 a skutečných je 91,8 % jeho poplachů.
+
+[tab:classes] dělí běžné kroky podle příčin. V laboratoři převládají příkazy psané rukou, protože se nejsnáz zahrají. V síti polovinu spuštění obstará sestavovací systém a tam je pravidlo hlučné. Vážená podle podílů v síti je jeho četnost planých poplachů 3,29 %, ne 2 %, které napočítala laboratoř. Jedno spuštění ze sta patří postupu vydání nové verze, který nikdo nezahrál. Ohlásí-li pravidlo všechna, je četnost 4,29 %.
+
+Dejme tomu, že nepřátelské je jedno spuštění z 10 000. Pak je skutečných mezi 0,21 % a 0,27 % poplachů. Toto rozmezí zahrnuje jen třídu, kterou nikdo nezahrál. Četnosti ostatních tříd bere tak, jak se napočítaly. Při tak malém počtu kroků má ale každá vlastní chybu a ta by rozmezí rozšířila. Den s 10 000 spuštěními přinese nejméně 329 planých poplachů na jedno nepřátelské spuštění. Pravidlo se cestou nezhoršilo. Laboratoř odpověděla na jinou otázku.
+
+Poctivost hlídá srovnání s pravidlem, které hlásí všechno. V laboratoři najde každý nepřátelský krok a pravdu má u 20 % poplachů. Výsledek z laboratoře má smysl jen jako odstup od tohoto čísla.
+'''
+[sections.table]
+caption = { en = "Ordinary work by cause, in the constructed lab and on the constructed network, and the false alarms of the broad rule", cs = "Běžná práce podle příčin v sestavené laboratoři a v sestavené síti a plané poplachy širokého pravidla" }
+[sections.table.body]
+en = '''
+| Class of ordinary work | Steps in the lab | False alarms | Rate in the class | Share on the network |
+|---|---:|---:|---:|---:|
+| Typed by a developer | 400 | 0 | 0 % | 30 % |
+| Started by the build system | 200 | 10 | 5 % | 50 % |
+| Started by a hook | 100 | 5 | 5 % | 15 % |
+| Scheduled job | 100 | 1 | 1 % | 4 % |
+| Release procedure | 0 | not tried | unknown | 1 % |
+'''
+cs = '''
+| Třída běžné práce | Kroků v laboratoři | Planých poplachů | Četnost ve třídě | Podíl v síti |
+|---|---:|---:|---:|---:|
+| Napsal vývojář | 400 | 0 | 0 % | 30 % |
+| Spustil sestavovací systém | 200 | 10 | 5 % | 50 % |
+| Spustil háček | 100 | 5 | 5 % | 15 % |
+| Naplánovaná úloha | 100 | 1 | 1 % | 4 % |
+| Vydání nové verze | 0 | nezkoušeno | neznámá | 1 % |
+'''
+
+[[sections]]
+id = "silent"
+role = "evaluation"
+title = { en = "A rule without a single false alarm", cs = "Pravidlo bez jediného planého poplachu" }
+[sections.text]
+en = '''
+A narrow rule reports 100 of the 200 hostile steps and none of the 800 ordinary ones. In the lab all its alerts are real. The upper limit for its false alarm rate is 0.37 %, and with one hostile start in 10,000 this supports, at the level of 0.05, that at least 1.3 % of the alerts are real. Even that takes the mixture of the lab for the one of the network. If the rule reported every step of the release procedure, the guarantee would fall to 0.4 %. The rule may be excellent. The lab has not shown it.
+
+[tab:silent] varies the assumption that nobody can check. For half of its alerts to be real, the narrow rule needs 5,984 quiet steps when one start in 1,000 is hostile and 59,908 when one in 10,000 is. The need grows in step with the rarity. No team plays that many steps by hand, which is the reason for the quiet trial in production.
+
+**Repetitions.** Let the 800 ordinary steps be 40 scripts that ran 20 times each. If a script behaves the same way every time, there are 40 independent observations and the limit rises to 7.2 %. The report of the lab reads the same in both cases, so it has to state the number of causes.
+'''
+cs = '''
+Úzké pravidlo ohlásí 100 z 200 nepřátelských kroků a žádný z 800 běžných. V laboratoři jsou všechny jeho poplachy skutečné. Horní mez jeho četnosti planých poplachů je 0,37 % a při jednom nepřátelském spuštění z 10 000 to na hladině 0,05 dokládá, že skutečných je aspoň 1,3 % poplachů. I to bere skladbu laboratoře za skladbu sítě. Kdyby pravidlo hlásilo každý krok vydání nové verze, klesla by záruka na 0,4 %. Pravidlo může být výborné. Laboratoř to neukázala.
+
+[tab:silent] mění předpoklad, který nikdo neověří. Aby byla skutečná polovina jeho poplachů, potřebuje úzké pravidlo 5 984 tichých kroků, je-li nepřátelské jedno spuštění z 1 000, a 59 908, je-li to jedno z 10 000. Potřeba roste stejně rychle jako vzácnost. Tolik kroků žádný tým ručně nezahraje, a proto následuje tichá zkouška v ostrém provozu.
+
+**Opakování.** Dejme tomu, že 800 běžných kroků je ve skutečnosti 40 skriptů, z nichž každý běžel 20krát. Chová-li se skript pokaždé stejně, máme 40 nezávislých pozorování a mez stoupne na 7,2 %. Zpráva z laboratoře zní v obou případech stejně, a proto v ní musí být počet příčin.
+'''
+[sections.table]
+caption = { en = "What 800 quiet steps guarantee for the narrow rule, and how many it would need for half of its alerts to be real", cs = "Co úzkému pravidlu zaručí 800 tichých kroků a kolik by jich potřebovalo, aby byla skutečná polovina jeho poplachů" }
+[sections.table.body]
+en = '''
+| Hostile share of starts | Largest tolerable false alarm rate | Quiet steps needed | Real alerts guaranteed by 800 |
+|---|---:|---:|---:|
+| 1 in 1,000 | 0.05 % | 5,984 | 11.8 % |
+| 1 in 10,000 | 0.005 % | 59,908 | 1.3 % |
+| 1 in 100,000 | 0.0005 % | 599,139 | 0.1 % |
+'''
+cs = '''
+| Podíl nepřátelských spuštění | Největší únosná četnost planých poplachů | Potřebných tichých kroků | Skutečné poplachy zaručené po 800 |
+|---|---:|---:|---:|
+| 1 z 1 000 | 0,05 % | 5 984 | 11,8 % |
+| 1 z 10 000 | 0,005 % | 59 908 | 1,3 % |
+| 1 z 100 000 | 0,0005 % | 599 139 | 0,1 % |
+'''
+
+[[sections]]
+id = "misled"
+role = "evaluation"
+title = { en = "Where the lab misleads or stays silent", cs = "Kde laboratoř klame nebo mlčí" }
+[sections.text]
+en = '''
+**The stage gives the answer away.** In the constructed lab every hostile step went through a server process and hardly any ordinary one did. The broad rule looks at the parent process, so it recognises the stage and not the intent. Add 40 pairs: the same recipe, started the same way, once for each purpose. The rule reports 36 of 40 hostile steps and 36 of 40 ordinary ones. In the lab a hostile step was 45 times as likely to be reported as an ordinary one. In the pairs it is exactly as likely, and an alert carries no information. The calculation above would never show this, because it trusts the classes it was given. Our own example rule behaves this way: [it separates callers and not purposes](test:experiments/detection-rules). In a separate measurement on macOS, [the names on its list matched ordinary work too](test:experiments/parent-process-callers).
+
+**The best of twenty.** Twenty different rules, which err independently of each other, each report 1 % of ordinary steps, and each is tried on 100 independent ones. A single one stays silent with a chance of 36.6 %. That at least one of the twenty does is almost certain: 99.99 %. Whoever picks the silent one and reports its lab result has measured the picking. Fresh steps repair this. A rule in [the repository's example](test:experiments/detection-rules) shows the same trap: a threshold of six refusals divides its two recorded runs, because the authors chose how often each side is refused. The example is published with that remark.
+
+**No answer.** Another 50 hostile steps read files and left no event. Among recorded steps the broad rule finds 90 %, among all 250 played ones 72 %. Neither figure is wrong, but only the pair is honest. For the 50 there is no rate to calculate, and the finding is a missing sensor.
+'''
+cs = '''
+**Odpověď prozradí prostředí.** V sestavené laboratoři šel každý nepřátelský krok přes proces serveru a z běžných skoro žádný. Široké pravidlo se dívá na rodičovský proces, takže rozpoznává prostředí, ne úmysl. Přidejme 40 dvojic: týž recept spuštěný stejnou cestou, pokaždé jednou pro každý účel. Pravidlo ohlásí 36 ze 40 nepřátelských a 36 ze 40 běžných. V laboratoři ohlásilo nepřátelský krok s 45krát větší pravděpodobností než běžný. Ve dvojicích je pravděpodobnost stejná a poplach nenese žádnou informaci. Předchozí výpočet to nikdy neukáže, protože věří třídám, které dostal. Stejně se chová i naše ukázkové pravidlo: [rozlišuje volající, ne účely](test:experiments/detection-rules). Při samostatném měření na macOS [odpovídala jména z jeho seznamu i běžné práci](test:experiments/parent-process-callers).
+
+**Nejlepší z dvaceti.** Dvacet různých pravidel, která chybují nezávisle na sobě, hlásí každé 1 % běžných kroků a každé se zkouší na 100 nezávislých. Jedno předem vybrané zůstane zticha s pravděpodobností 36,6 %. Že zůstane zticha aspoň jedno z dvaceti, je téměř jisté: 99,99 %. Kdo vybere to tiché a uvede jeho výsledek z laboratoře, změřil vlastní vybírání. Napraví to nové kroky. Stejnou past ukazuje jedno pravidlo v [ukázce v repozitáři](test:experiments/detection-rules): práh šesti odmítnutí odděluje oba zaznamenané běhy, protože autoři zvolili, kolikrát bude která strana odmítnuta. Ukázka je zveřejněná i s touto poznámkou.
+
+**Žádná odpověď.** Dalších 50 nepřátelských kroků četlo soubory a nezanechalo událost. Mezi zaznamenanými kroky najde široké pravidlo 90 %, mezi všemi 250 zahranými 72 %. Chybné není ani jedno číslo, poctivá je ale jen dvojice. Pro těch 50 není co počítat a nálezem je chybějící senzor.
+'''
+
+[[sections]]
+id = "discussion"
+role = "discussion"
+title = { en = "Discussion", cs = "Diskuse" }
+[sections.text]
+en = '''
+**What the lab is good for.** It refutes. A rule that misses its own technique, reports a hostile step and its ordinary twin alike, or waits for an event that no sensor writes can be dropped the same day. Confirmation needs your telemetry. A lab report that says so loses nothing, because the refusals are the cheap and certain part of the result.
+
+**What the weights are worth.** They age. A new build system changes the shares within a week, while the rates in the classes may stay as they are. That is a reason to keep the two apart: the table can be weighted again without playing a single step.
+
+**What threatens the calculation.** The unit of counting decides *p*: a rule judged once for each session faces another base rate than one judged for each start. *h* was found on hostile steps that the team itself invented, and an adversary who knows the rule will choose others. Uetz et al. found that almost half of the widespread rules they analysed could be evaded easily [@siem-evasion]. The limit for a silent rule has no such weakness on the ordinary side, but it holds only for the mixture that was sampled.
+
+**Cost.** A share of real alerts is not yet a decision. A rule with few real alerts may be worth reading when a missed intrusion is dear and an alert takes a minute. Ulvila and Gaffney show how to put both on one scale [@ids-decision]. An alert that is never worth reading can still help beside another one. [Detection without signatures](topic:purple-team-detection) describes signals that complete each other. Whether a true alert comes in time is a further question, which the [rehearsal on a synthetic twin](use-case:operation-faraday) takes up.
+'''
+cs = '''
+**K čemu je laboratoř dobrá.** Vyvrací. Pravidlo, které přehlédne vlastní techniku, hlásí nepřátelský krok i jeho běžné dvojče stejně nebo čeká na událost, kterou žádný senzor nezapisuje, lze škrtnout týž den. Potvrzení potřebuje vaši telemetrii. Zpráva z laboratoře, která to přizná, nic neztrácí, protože škrtnutá pravidla jsou ta levná a jistá část výsledku.
+
+**Jakou cenu mají váhy.** Stárnou. Nový sestavovací systém změní podíly během týdne, četnosti ve třídách přitom mohou zůstat. Proto stojí za to držet obojí odděleně: tabulku lze přepočítat s novými váhami, aniž by se zahrál jediný krok.
+
+**Co výpočet ohrožuje.** O *p* rozhoduje jednotka, ve které se počítá: pravidlo posuzované jednou za relaci má jinou základní četnost než pravidlo posuzované při každém spuštění. *h* se zjistilo na nepřátelských krocích, které vymyslel sám tým, a protivník, který pravidlo zná, zvolí jiné. Uetz a kol. zjistili, že téměř polovinu rozšířených pravidel, která rozebrali, lze snadno obejít [@siem-evasion]. Mez pro tiché pravidlo tuto slabinu na straně běžné práce nemá, platí ale jen pro skladbu, ze které se vybíralo.
+
+**Náklady.** Podíl skutečných poplachů ještě není rozhodnutí. I pravidlo s malým podílem může stát za čtení, když je přehlédnutý průnik drahý a poplach zabere minutu. Jak obojí převést na jedno měřítko, ukazují Ulvila a Gaffney [@ids-decision]. Poplach, který sám za čtení nestojí, může pomoci vedle jiného. Signály, které se doplňují, popisuje [detekce bez signatur](topic:purple-team-detection). Zda skutečný poplach přijde včas, je další otázka a té se věnuje [nácvik na syntetickém dvojčeti](use-case:operation-faraday).
 '''
 
 [fits]
 en = '''
-It fits when you want signature-independent coverage of the team's own tooling and a way to derive detections from the recon method, not from a hash list. weapon [only reads](topic:read-only-discovery) the files of the host and lists [the recipes, scripts and declared binaries](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) in them, each with its kind and source. From that [workspace attack surface](topic:workspace-attack-surface) you derive the behavior set a detection must cover. You compose the candidate adversary activity as a [Rhai pipeline](topic:rhai-pipelines), as [the demo](test:scripts/demo) does on a synthetic lab, and map each step to a technique id by hand. To rerun a finding on your own hardware, keep the script and the files: the audit log alone [does not show that the body of a recipe changed](test:experiments/reproduce-finding). It fits a team that wants to treat its `just`, `cargo` and script layer the way public catalogs treat the programs of a system [@lolbas] [@gtfobins].
+It fits a team that wants to watch its own `just`, `cargo` and script layer the way public catalogues watch the programs of a system, and that can count its telemetry by cause.
+
+- You bring a workspace you are allowed to examine, a machine for the lab, host telemetry, and somebody who knows what ordinary work looks like, release days included.
+- weapon [reads the files](topic:read-only-discovery) and lists what can be started, runs the played steps, keeps the log of what went through it and runs rules written in Rhai over a recording. [Its demonstration](test:scripts/demo) does this on a synthetic lab.
+- You map each step to a technique, label it, weigh the classes and translate an accepted rule into your own system.
+
+The result is a list of rules with their verdicts, the causes behind each false alarm, the interval carried over with its assumptions, and the gaps where no sensor wrote anything.
 '''
 cs = '''
-Hodí se, když chcete hlídat vlastní nástroje týmu bez signatur a detekce odvozovat z postupu při průzkumu, ne ze seznamu hashů. weapon soubory na stroji [jen čte](topic:read-only-discovery) a vypíše [recepty, skripty a deklarované binárky](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found), které v nich jsou, každou položku s druhem a zdrojem. Z této [útočné plochy pracovního adresáře](topic:workspace-attack-surface) odvodíte chování, které má detekce pokrýt. Předpokládaný postup protivníka složíte jako [skript v Rhai](topic:rhai-pipelines), jak to na umělé laboratoři dělá [ukázka](test:scripts/demo), a každému kroku ručně přiřadíte id techniky. Abyste mohli nález zopakovat na vlastním počítači, uschovejte skript i soubory: samotný auditní log [neukáže, že se změnilo tělo receptu](test:experiments/reproduce-finding). Hodí se týmu, který chce ke svým receptům `just`, ke `cargo` a ke skriptům přistupovat tak, jak veřejné katalogy přistupují k programům systému [@lolbas] [@gtfobins].
+Hodí se týmu, který chce svou vrstvu receptů `just`, `cargo` a skriptů sledovat tak, jak veřejné katalogy sledují programy systému, a který umí svou telemetrii spočítat podle příčin.
+
+- Přinesete pracovní adresář, který smíte zkoumat, stroj pro laboratoř, telemetrii stroje a člověka, který ví, jak vypadá běžná práce, i v den vydání nové verze.
+- weapon [přečte soubory](topic:read-only-discovery) a vypíše, co se dá spustit, spustí zahrané kroky, vede log o tom, co přes něj šlo, a pustí nad záznamem pravidla napsaná v Rhai. Na umělé laboratoři to předvádí [ukázka](test:scripts/demo).
+- Vy ke každému kroku přiřadíte techniku, označíte ho, zvážíte třídy a přijaté pravidlo převedete do svého systému.
+
+Výsledkem je seznam pravidel s verdikty, příčiny každého planého poplachu, přenesené rozmezí s předpoklady a mezery, kde žádný senzor nic nezapsal.
 '''
 
 [does_not_fit]
 en = '''
-It does not fit when you need a shipped detection product: weapon has no SIEM, no rule pack and no threshold tuner — the detections are a method and a demonstration you translate into your own stack. It does not fit as a payload-hashing or antivirus layer, which is useless against this threat anyway, and weapon does not attempt it. It is for authorized systems only. And its record proves less than forensic evidence has to: the [audit log](topic:audit-log) is append-only and holds refused requests, says how each call ended and is a chain of hashes, but it keeps no output, and a rewritten file shows only against a hash that was kept elsewhere — so treat it as a reproducibility aid, not as forensic evidence.
+It is no detection product. weapon has no SIEM, ships no maintained rule pack and tunes no threshold. The few rules in the repository are starting points, and most of them were never evaluated: they need a Linux kernel or Windows, or read no recording. weapon does not collect process telemetry, does not label steps, and does not calculate the interval of this paper. People do that, with the formulas above and sensors of their own.
+
+It does not hash payloads or replace an antivirus, and it would not help against this threat if it did.
+
+It gives no detection rate for your network. The lab cannot supply one, and the constructed figures here must not be quoted as one. Where nobody can count ordinary work by cause, the weights are guesses and the method ends at its first step.
+
+The log is a help for repeating a run and no forensic evidence. It is append-only by convention, holds refused requests and says how each call ended, but [it keeps none of the text that a program printed](test:weapon-core/audit::tests::an_end_keeps_no_text_of_others), and the account that is being watched can write to it. A rewritten file shows only against a hash that was noted elsewhere.
+
+It is for systems whose owner has agreed. The hostile steps stay in the lab. They use invented targets and harmless recipes, and a step that would touch somebody else's machine has no place in them.
 '''
 cs = '''
-Nehodí se, když potřebujete hotový detekční produkt: weapon nemá SIEM, balík pravidel ani nástroj na ladění prahů. Detekce jsou tu metoda a ukázka, kterou si převedete do vlastních nástrojů. Nehodí se ani jako antivirus nebo kontrola hashů; ta proti této hrozbě stejně nepomůže a weapon se o ni nepokouší. Je jen pro autorizované systémy. A jeho záznam dokládá méně, než musí forenzní důkaz: [auditní log](topic:audit-log) se jen připisuje a obsahuje i odmítnuté žádosti, říká, jak každé volání skončilo, a tvoří řetěz otisků, ale výstup neukládá a přepsaný soubor se pozná, jen když je otisk uložený jinde — berte jej tedy jako pomůcku k reprodukovatelnosti, ne jako forenzní důkaz.
+Není to detekční produkt. weapon nemá SIEM, nedodává udržovaný balík pravidel a neladí prahy. Těch několik pravidel v repozitáři je výchozí bod a většina se nikdy nevyhodnotila: potřebují jádro Linuxu nebo Windows, nebo žádný záznam nečtou. weapon nesbírá telemetrii procesů, neoznačuje kroky a rozmezí z tohoto textu nepočítá. To dělají lidé podle uvedených vzorců a s vlastními senzory.
+
+Nepočítá hashe škodlivých souborů a nenahrazuje antivirus, a kdyby to dělal, proti této hrozbě by to nepomohlo.
+
+Neudává míru detekce pro vaši síť. Laboratoř ji dodat nemůže a sestavená čísla z tohoto textu se tak nesmějí citovat. Kde nikdo neumí běžnou práci spočítat podle příčin, jsou váhy dohad a metoda končí hned u prvního kroku.
+
+Log pomáhá běh zopakovat, forenzní důkaz to není. Podle úmluvy se do něj jen připisuje, obsahuje odmítnuté žádosti a říká, jak každé volání skončilo, ale [z textu, který program vypsal, neuchová nic](test:weapon-core/audit::tests::an_end_keeps_no_text_of_others) a účet, který se sleduje, do něj může psát. Přepsaný soubor se pozná jen podle otisku, který si někdo poznamenal jinde.
+
+Je to pro systémy, jejichž vlastník souhlasil. Nepřátelské kroky zůstávají v laboratoři. Mají vymyšlené cíle a neškodné recepty a krok, který by sáhl na cizí stroj, mezi ně nepatří.
 '''
 
-[abstract]
+[outcome]
 en = '''
-Detection for living-off-the-land cannot start from a signature, because the attacker's tool is the defender's build system. This application starts from an inventory instead: weapon lists the team's own capability, and the team turns the list into the behavior set a detection must cover and maps it to ATT&CK so each candidate detection names the technique it answers. It states the deliverable honestly — a method and a worked demonstration, reproducible on the team's hardware, not an installed rule pack — and names the base-rate reality that any behavioral detection on a build host must survive.
-'''
-cs = '''
-Detekce tu nemůže vyjít ze signatury, protože útočník používá sestavovací systém obránce. Vychází se proto ze soupisu: weapon vypíše, co se dá nástroji týmu spustit, a tým z výpisu sestaví chování, které má detekce pokrýt, a přiřadí mu techniky ATT&CK, aby bylo u každého návrhu detekce jasné, na kterou techniku odpovídá. Uvádí výstup poctivě — metodu a propracovanou ukázku, reprodukovatelnou na železe týmu, ne instalovaný balík pravidel — a pojmenovává realitu základní četnosti (base rate), kterou musí každá behaviorální detekce na buildovacím hostiteli přežít.
-'''
+A lab with labels answers which rules cannot work, and it answers that well. How often an alert will be real is a question about your network, and the lab brings only two of the four quantities it needs. In the constructed example the same rule is right in 91.8 % of its alerts inside and in at most 0.27 % outside, and a rule without one false alarm still owes the proof for some 59,000 further steps.
 
-[[sections]]
-id = "why-hashes-fail-here"
-title = { en = "Why hashes fail here", cs = "Proč zde hashe selhávají" }
-[sections.text]
-en = '''
-On a developer host the malicious invocation and the legitimate one share a binary, a path and often a user, so a hash, a signature or an allow-list of executables cannot separate them. What separates them is behavior: which interpreter was driven, with what arguments, to reach what [@t1059]. weapon lists what this layer offers, [the recipes, the scripts and the declared binaries](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just], each with its kind and source. The list is not complete: [on a constructed host](test:experiments/host-inventory) weapon missed scripts in other languages and the targets of a Makefile. The analyst assigns the techniques [@t1083] [@t1518], and the detection target is a sequence of behaviors, not an artifact.
+The report of a detection test should therefore carry four lines beside its score: the shares of ordinary work it was weighted with, the work nobody played, the number of different causes, and the hostile steps that left no event. The next step for a team is small. Take the last rule that passed its test, play the ordinary twin of its hostile step, and see whether the rule can tell them apart.
 '''
 cs = '''
-Na vývojářském stroji má škodlivé i poctivé spuštění stejnou binárku, stejnou cestu a často i stejného uživatele, takže je hash, signatura ani seznam povolených programů neodliší. Liší se chováním: který interpret se spustil, s jakými argumenty a k čemu se dostal [@t1059]. weapon vypíše, co je v této vrstvě k dispozici, tedy [recepty, skripty a deklarované binárky](test:weapon-core/discovery::tests::scripts_binaries_and_modules_are_found) [@just], každou položku s druhem a zdrojem. Výpis není úplný: [na sestaveném stroji](test:experiments/host-inventory) weapon přehlédl skripty v jiných jazycích a cíle v Makefile. Techniky přiřazuje analytik [@t1083] [@t1518] a detekce míří na posloupnost kroků, ne na jeden soubor.
-'''
+Laboratoř s označenými kroky odpoví, která pravidla fungovat nemohou, a odpoví na to dobře. Jak často bude poplach skutečný, je otázka na vaši síť a laboratoř k ní přinese jen dvě ze čtyř potřebných veličin. V sestaveném příkladu má totéž pravidlo uvnitř pravdu u 91,8 % poplachů a venku nejvýš u 0,27 % a pravidlo bez jediného planého poplachu dluží důkaz na dalších zhruba 59 000 krocích.
 
-[[sections]]
-id = "what-weapon-gives"
-title = { en = "What weapon gives a detection team", cs = "Co weapon dává detekčnímu týmu" }
-[sections.text]
-en = '''
-weapon gives the inventory behind the behavior set and a reproducible demonstration; it does not give you coverage in your SIEM. The technique mapping and the translation into a query, a data source and a false-positive budget are the team's, and the base-rate fallacy sets the bar: on a busy build host, a detection with a high true-positive rate can still be dominated by false alarms, so the number that matters is the one measured on your telemetry, not the demo's [@axelsson]. The repository's sample rule for Linux goes by the name of the calling process, and in our measurement, made on macOS, [the names on its list matched ordinary work too](test:experiments/parent-process-callers). Write the ATT&CK id beside every candidate and save its script, so a disputed finding is rerun on the same files rather than argued; the audit log alone is not enough for that. State the output as a derived, mapped method with a demo; do not let it borrow the authority of a shipped rule pack.
-'''
-cs = '''
-weapon dává inventuru, z níž množina chování vychází, a reprodukovatelnou ukázku; nedává vám pokrytí ve vašem SIEMu. Přiřadit techniky a převést je na dotaz, zdroj dat a únosný počet falešných poplachů musí tým. Laťku tu určuje klam základní četnosti: na vytíženém sestavovacím stroji mohou i u detekce, která útoky spolehlivě zachytí, převládnout falešné poplachy. Rozhoduje proto číslo naměřené na vaší telemetrii, ne to z ukázky [@axelsson]. Ukázkové pravidlo pro Linux v repozitáři se řídí jménem volajícího procesu a při našem měření, které proběhlo na macOS, [jména z jeho seznamu odpovídala i běžné práci](test:experiments/parent-process-callers). Ke každému návrhu detekce si zapište id ATT&CK a uložte jeho skript, aby se sporný nález dal zopakovat nad stejnými soubory a nemuselo se o něm hádat; samotný auditní log na to nestačí. Výstup označujte za odvozenou metodu s přiřazenými technikami a s ukázkou. Nevydávejte ho za hotový balík pravidel.
+Zpráva o zkoušce detekce má proto mít vedle výsledku ještě čtyři řádky: podíly běžné práce, kterými se vážilo, práci, kterou nikdo nezahrál, počet různých příčin a nepřátelské kroky, po kterých nezbyla událost. Další krok týmu je malý. Vezměte poslední pravidlo, které zkouškou prošlo, zahrajte běžné dvojče jeho nepřátelského kroku a podívejte se, zda je pravidlo rozezná.
 '''

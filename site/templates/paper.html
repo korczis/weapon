@@ -1,20 +1,20 @@
 {% extends "base.html" %}
-{# A paper: a use case or a service. Title block, abstract, question and contributions, numbered
+{# A paper: a use case, an application or a service. Title block, abstract, question and contributions, numbered
    sections with numbered figures, tables and equations, limits, conclusion, what a reader can check it
    by, references and how to cite it. A service adds what the client brings and receives, the lawful basis
    and how to write to us. Every text is rendered from i18n/ in both languages; the numbers are derived. #}
-{% block main %}{% set t = x.item %}{% set service = t.kind == "services" %}{% if service %}{% set words = d.services %}{% else %}{% set words = d.usecases %}{% endif %}<div class="no-print">{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}</div>
+{% block main %}{% set t = x.item %}{% set service = t.kind == "services" %}{% set application = t.kind == "applications" %}{% if service %}{% set words = d.services %}{% elif application %}{% set words = d.applications %}{% else %}{% set words = d.usecases %}{% endif %}<div class="no-print">{{<Crumbs crumbs={x.crumbs} label={d.ui.breadcrumb} />}}</div>
 <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="paper min-w-0 max-w-3xl" x-data="paper">
     <header>
-      <p class="mark">{{ words.one }}{% if not service %} · {{ d.category[t.category] }}{% endif %}</p>
+      <p class="mark">{{ words.one }}{% if t?.category %} · {{ d.category[t.category] }}{% endif %}</p>
       <h1 class="display mt-2 text-4xl md:text-5xl">{{ t.title }}</h1>
       <p class="mt-4 text-lg">{{ t.about }}</p>
       <p class="mt-4 font-semibold text-heading" translate="no">Tomas Korcak</p>
       <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-default py-4 text-sm sm:grid-cols-4">
         <div><dt>{{ d.paper.revision }}</dt><dd class="font-medium text-heading"><code translate="no">{{ t.revision }}</code>, {{ t.date }}</dd></div>
         <div><dt>{{ words.status_label }}</dt><dd class="font-medium text-heading">{{ d.status[t.status] }}</dd></div>
-        {% if not service %}<div><dt>{{ d.usecases.audience_label }}</dt><dd class="font-medium text-heading">{{ d.audience[t.audience] }}</dd></div>{% endif %}
+        {% if t?.audience %}<div><dt>{{ d.usecases.audience_label }}</dt><dd class="font-medium text-heading">{{ d.audience[t.audience] }}</dd></div>{% endif %}
         <div><dt>{{ d.paper.length }}</dt><dd class="font-medium text-heading">{{ t.minutes }} {{ d.topics.minutes }}</dd></div>
       </dl>
       <p class="no-print mt-4 flex flex-wrap gap-3">{% if service %}<a class="btn" href="#contact">{{ d.services.contact.title }}</a>{% endif %}{{<PrintButton d={d} />}}<a class="btn" href="#cite">{{ d.paper.cite }}</a></p>
@@ -30,10 +30,11 @@
       <h3 class="mt-4 font-bold text-heading">{{ d.paper.evidence }}</h3>
       {{<Body parts={t.evidence} look="prose mt-1 max-w-none" d={d} />}}
     </section>
-    {% if service %}{{<PaperPart id="context" title={d.services.context} text={t.context} t={t} d={d} />}}{% else %}{{<PaperPart id="situation" title={d.paper.introduction} text={t.situation} t={t} d={d} />}}{% endif %}
+    {% if service or application %}{{<PaperPart id="context" title={words.context} text={t.context} t={t} d={d} />}}{% else %}{{<PaperPart id="situation" title={d.paper.introduction} text={t.situation} t={t} d={d} />}}{% endif %}
+    {% if application %}{{<PaperPart id="fits" title={words.fits} text={t.fits} t={t} d={d} />}}{% endif %}
     {% for s in t.sections %}{{<PaperSection s={s} t={t} d={d} />}}{% endfor %}
-    {% if service %}{{<PaperPart id="basis" title={d.services.basis} text={t.basis} t={t} d={d} />}}
-    {{<PaperPart id="does-not-fit" title={d.services.does_not_fit} text={t.does_not_fit} t={t} d={d} />}}{% else %}{{<PaperPart id="boundary" title={d.paper.limits} text={t.boundary} t={t} d={d} />}}{% endif %}
+    {% if service %}{{<PaperPart id="basis" title={d.services.basis} text={t.basis} t={t} d={d} />}}{% endif %}
+    {% if service or application %}{{<PaperPart id="does-not-fit" title={words.does_not_fit} text={t.does_not_fit} t={t} d={d} />}}{% else %}{{<PaperPart id="boundary" title={d.paper.limits} text={t.boundary} t={t} d={d} />}}{% endif %}
     {{<PaperPart id="outcome" title={d.paper.conclusion} text={t.outcome} t={t} d={d} />}}
     {{<Connections t={t} d={d} />}}
     {{<References refs={t.refs} d={d} />}}

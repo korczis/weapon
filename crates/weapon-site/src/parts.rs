@@ -63,13 +63,22 @@ const USE_CASE: [Part; 9] = [
     part!("references", "/topics/references", "refs"),
     part!("cite", "/paper/cite", "id"),
 ];
-const APPLICATION: [Part; 6] = [
+const APPLICATION: [Part; 10] = [
     part!("abstract", "/topics/abstract", "abstract"),
-    part!("context", "/applications/context", "context"),
-    part!("fits", "/applications/fits", "fits"),
+    part!("question", "/paper/question", "question"),
+    part!("context", "/applications/context", "context", true),
+    part!("fits", "/applications/fits", "fits", true),
     Part::Sections(true),
-    part!("does-not-fit", "/applications/does_not_fit", "does_not_fit"),
+    part!(
+        "does-not-fit",
+        "/applications/does_not_fit",
+        "does_not_fit",
+        true
+    ),
+    part!("outcome", "/paper/conclusion", "outcome", true),
+    part!("connections", "/paper/connections", "connections"),
     part!("references", "/topics/references", "refs"),
+    part!("cite", "/paper/cite", "id"),
 ];
 const SERVICE: [Part; 13] = [
     part!("abstract", "/topics/abstract", "abstract"),

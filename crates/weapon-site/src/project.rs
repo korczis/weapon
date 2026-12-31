@@ -144,7 +144,7 @@ pub fn files(
             "applications",
             "applications",
             "applications.html",
-            "application.html",
+            "paper.html",
             &cases.applications,
         ));
         out.extend(site.case_pages(
@@ -904,13 +904,8 @@ impl Lang<'_> {
             let desc = summary(s(e, "about"));
             let at = format!("{ORIGIN}{}", self.url(&path));
             let author = json!({ "@type": "Person", "name": "Tomas Korcak" });
-            let article = if kind == "applications" {
-                "TechArticle"
-            } else {
-                "ScholarlyArticle"
-            };
             let mut what = vec![
-                json!({ "@type": article, "headline": e["title"], "keywords": e["keywords"],
+                json!({ "@type": "ScholarlyArticle", "headline": e["title"], "keywords": e["keywords"],
                         "abstract": e["about"], "inLanguage": self.lang, "mainEntityOfPage": at,
                         "image": format!("{ORIGIN}{ROOT}{}", self.word("meta", "og_image")),
                         "author": author, "wordCount": e["words"], "citation": cited }),

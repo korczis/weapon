@@ -277,8 +277,8 @@ label and items are derived. Each entity is one file, rendered by
 A use case is a **paper**: a question, contributions, related work, a model, a method, an
 evaluation, limits and verified references, with figures, tables and equations the build numbers,
 and a button that prints it as a PDF. `crates/weapon-site/src/paper.rs` refuses one that lacks a
-part (rule `project.use-case-is-a-paper`). The same bar holds for every service, and in time for every application
-and topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
+part (rule `project.use-case-is-a-paper`). The same bar holds for every service and every application, and in time for
+every topic (rule `project.every-article-is-a-paper`): one template, `site/templates/paper.html`, draws them all, and
 an article leads to the documents, tests, theorems, benchmarks, experiments and operations of the API that carry it, or
 says why one of these cannot exist. `node scripts/gates/papers.mjs` refuses the rest; the older articles below the bar
 stand in a list that only shrinks. The measurements the papers report are scripts in
