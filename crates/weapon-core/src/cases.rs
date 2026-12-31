@@ -421,9 +421,8 @@ impl Desk<'_> {
         let shelf = self.shelf()?;
         let detail = json!({ "asked": name, "request": asked });
         let begun = self.audit.begin(Start::Case, self.caller, detail);
-        let begun = begun.map_err(|e| {
-            format!("nothing was changed, because the audit log cannot be written: {e}")
-        })?;
+        let unlogged = "nothing was changed, because the audit log cannot be written";
+        let begun = begun.map_err(|e| format!("{unlogged}: {e}"))?;
         let done = work(&shelf);
         begun.end(match &done {
             Ok(told) => ["case", "id", "sha256"]
@@ -729,8 +728,8 @@ impl Desk<'_> {
                     ids.push(shelf.add(&case.id, new, bytes.as_bytes(), self.caller)?.id);
                 }
                 Ok(json!({ "case": case.id, "run": run, "artifacts": ids }))
-            })?;
-            told["kept"] = kept;
+            });
+            told["kept"] = kept?;
         }
         Ok(told)
     }

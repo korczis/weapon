@@ -580,6 +580,12 @@ mod tests {
             ("%PDF", "application/pdf")
         );
         assert!(read.limits.contains("can be forged"));
+        // One that only carries a file has no text, and no empty one is made up for it.
+        let only = "From: x@sender.example\r\nMIME-Version: 1.0\r\nContent-Type: application/pdf\r\n\
+            Content-Disposition: attachment; filename=\"proof.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERg==\r\n";
+        let only = super::read("mail", only.as_bytes()).unwrap();
+        let names: Vec<_> = only.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["headers.txt", "proof.pdf"]);
         assert_eq!(
             super::read("mail", b"").unwrap().outcome,
             Outcome::Unreadable

@@ -1,0 +1,75 @@
+# Constructed. One requirement is shown, one contradicted, one not documented. The catalogue is invented.
+end = "answered"
+title = { en = "Backups and access for an auditor", cs = "Zálohy a přístupy pro auditora" }
+question = { en = "Which of three requirements do the documents show to be met?", cs = "Které ze tří požadavků podklady dokládají?" }
+
+[[file]]
+name = "policy.txt"
+source = { en = "the client", cs = "klient" }
+text = { en = """
+Backups are restored as a test every quarter.
+Access of people who leave ends on their last day.
+""", cs = """
+Obnova ze zálohy se zkouší každé čtvrtletí.
+Přístup odcházejícím lidem končí posledním dnem.
+""" }
+
+[[file]]
+name = "records.txt"
+source = { en = "the client", cs = "klient" }
+text = { en = """
+Restore test 2026-01-14: passed. Restore test 2026-04-15: passed.
+Left on 2026-03-31: account closed on 2026-04-20.
+""", cs = """
+Zkouška obnovy 2026-01-14: v pořádku. Zkouška obnovy 2026-04-15: v pořádku.
+Odchod 2026-03-31: účet zrušen 2026-04-20.
+""" }
+
+[[say]]
+kind = "requirement"
+text = { en = "Restoring from backups is tested", cs = "Obnova ze záloh se zkouší" }
+facts = { code = "B-1", catalogue = { en = "constructed catalogue, version 1", cs = "vymyšlený katalog, verze 1" } }
+
+[[say]]
+kind = "requirement"
+text = { en = "Access ends when a person leaves", cs = "Přístup končí odchodem člověka" }
+facts = { code = "A-1", catalogue = { en = "constructed catalogue, version 1", cs = "vymyšlený katalog, verze 1" } }
+
+[[say]]
+kind = "requirement"
+text = { en = "Suppliers are reviewed once a year", cs = "Dodavatelé se prověřují jednou za rok" }
+facts = { code = "S-1", catalogue = { en = "constructed catalogue, version 1", cs = "vymyšlený katalog, verze 1" } }
+
+[[say]]
+kind = "assessment"
+text = { en = "Two tests in two quarters are recorded", cs = "Ve dvou čtvrtletích jsou zapsané dvě zkoušky" }
+facts = { of = "q1", result = "documented" }
+supports = ["a1#L1", "a2#L1"]
+
+[[say]]
+kind = "assessment"
+text = { en = "An account stayed open for twenty days after its owner left", cs = "Účet zůstal otevřený dvacet dní po odchodu majitele" }
+facts = { of = "q2", result = "contradicted" }
+supports = ["a2#L2"]
+contradicts = ["a1#L2"]
+
+[[say]]
+kind = "assessment"
+text = { en = "No document about suppliers was handed over", cs = "K dodavatelům nebyl předán žádný dokument" }
+facts = { of = "q3", result = "undocumented" }
+
+[[say]]
+kind = "finding"
+text = { en = "The rule about people who leave is written and was not followed", cs = "Pravidlo o odchodech je napsané a nedodrželo se" }
+supports = ["a1#L2", "a2#L2"]
+
+[[say]]
+kind = "question"
+text = { en = "Is there a record of a supplier review?", cs = "Existuje záznam o prověření dodavatele?" }
+facts = { ask = { en = "purchasing", cs = "nákup" } }
+
+[[say]]
+kind = "decision"
+text = { en = "One requirement is documented, one is contradicted, one has no document", cs = "Jeden požadavek je doložený, jeden vyvrácený a k jednomu chybí dokument" }
+facts = { result = "decided" }
+supports = ["a1", "a2"]

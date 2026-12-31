@@ -98,6 +98,10 @@ decided and the case names what is not known.
 | `recovery` | What was restored, what was verified, and what was not? | A state of recovery with the parts that are not restored or not verified | A backup that nobody restored is not verified. An entry here restores nothing. |
 <!-- /derived -->
 
+Each service has one constructed case in [`scenarios`](../crates/weapon-cases/scenarios): the material, what is said about it, who
+reviews it and how it has to end. A [test](../crates/weapon-core/tests/scenarios.rs) takes every one of them from the first document to
+the report, in English and in Czech. Two of the nine end with the answer that the material does not allow a decision.
+
 ## What weapon reads
 
 `mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The others are audit exports: the

@@ -1,0 +1,78 @@
+# Constructed. Three texts that look like three sources come from one.
+end = "answered"
+title = { en = "Three articles, one source", cs = "Tři články, jeden zdroj" }
+question = { en = "Where does the claim about late wages come from, and is it true?", cs = "Odkud pochází tvrzení o opožděných mzdách a je pravdivé?" }
+
+[[file]]
+name = "blog.txt"
+source = "blog.example"
+acquired = "2026-05-05"
+text = { en = """
+2026-05-01: Example Ltd pays its people late, a former employee writes.
+""", cs = """
+2026-05-01: Example Ltd platí lidem pozdě, píše bývalý zaměstnanec.
+""" }
+
+[[file]]
+name = "news.txt"
+source = "news.example"
+acquired = "2026-05-05"
+text = { en = """
+2026-05-02: According to blog.example, Example Ltd pays late.
+""", cs = """
+2026-05-02: Podle blog.example platí Example Ltd pozdě.
+""" }
+
+[[file]]
+name = "wages.txt"
+source = { en = "payroll of the client", cs = "mzdová účtárna klienta" }
+text = { en = """
+Wages for March were paid on 2026-04-20 instead of 2026-04-10.
+All other months of the last two years were paid on the agreed day.
+""", cs = """
+Mzdy za březen byly vyplacené 2026-04-20 místo 2026-04-10.
+Všechny ostatní měsíce posledních dvou let v dohodnutý den.
+""" }
+
+[[say]]
+kind = "event"
+text = { en = "The blog publishes the claim", cs = "Blog zveřejnil tvrzení" }
+facts = { at = "2026-05-01", actor = "blog.example" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "event"
+text = { en = "A news site repeats it and names the blog", cs = "Zpravodajský web ho převzal a uvedl blog" }
+facts = { at = "2026-05-02", actor = "news.example" }
+supports = ["a2#L1"]
+
+[[say]]
+kind = "claim"
+text = { en = "Example Ltd paid wages late once, in April 2026", cs = "Example Ltd vyplatila mzdy pozdě jednou, v dubnu 2026" }
+facts = { standing = "source" }
+supports = ["a3#L1"]
+
+[[say]]
+kind = "claim"
+text = { en = "Example Ltd regularly pays late", cs = "Example Ltd platí pozdě pravidelně" }
+facts = { standing = "source" }
+supports = ["a1#L1"]
+contradicts = ["a3#L2"]
+to = ["rejected"]
+why = { en = "The payroll shows one late month in two years.", cs = "Mzdová evidence ukazuje za dva roky jeden opožděný měsíc." }
+
+[[say]]
+kind = "finding"
+text = { en = "Both texts have one source, and it is right about one month", cs = "Oba texty mají jeden zdroj a ten má pravdu o jednom měsíci" }
+supports = ["a1#L1", "a2#L1", "a3#L1"]
+
+[[say]]
+kind = "recommendation"
+text = { en = "Admit the late month with its reason and give the record of the others", cs = "Přiznat opožděný měsíc i s důvodem a doložit ostatní" }
+facts = { because = "f1" }
+
+[[say]]
+kind = "decision"
+text = { en = "The claim comes from one blog and holds for one month", cs = "Tvrzení pochází z jednoho blogu a platí pro jeden měsíc" }
+facts = { result = "decided" }
+supports = ["a1", "a3"]

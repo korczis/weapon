@@ -1,0 +1,56 @@
+# Constructed. What was received is fixed; who wrote it is not claimed.
+end = "answered"
+title = { en = "A threat by mail", cs = "Výhrůžka e-mailem" }
+question = { en = "What exactly was sent, and what goes to the police?", cs = "Co přesně přišlo a co se předá policii?" }
+
+[[file]]
+name = "threat.eml"
+source = { en = "mailbox of the client", cs = "schránka klienta" }
+media = "message/rfc822"
+reader = "mail"
+text = """
+Received: from sender.example by mail.example.com; Fri, 1 May 2026 08:00:00 +0000
+From: Somebody <x@sender.example>
+To: office@example.com
+Subject: Pay
+Message-ID: <1@sender.example>
+Date: Fri, 1 May 2026 07:59:58 +0000
+
+Pay by Friday or we publish your files.
+"""
+
+[[say]]
+kind = "event"
+text = { en = "The server of the client received the message", cs = "Klientův server přijal zprávu" }
+facts = { at = "2026-05-01T08:00:00Z", source_id = "<1@sender.example>", object = "office@example.com" }
+supports = ["a1#L1"]
+
+[[say]]
+kind = "entity"
+text = { en = "Address x@sender.example, as the message states it", cs = "Adresa x@sender.example, jak ji uvádí zpráva" }
+facts = { type = "account", identifier = "x@sender.example", scheme = "e-mail" }
+supports = ["a1#L2"]
+
+[[say]]
+kind = "claim"
+text = { en = "The sender claims to hold files of the client", cs = "Odesílatel tvrdí, že má soubory klienta" }
+facts = { standing = "source" }
+supports = ["a1#L8"]
+to = ["undecided"]
+why = { en = "The message shows no file.", cs = "Zpráva žádný soubor nedokládá." }
+
+[[say]]
+kind = "finding"
+text = { en = "The message sets a deadline and shows no proof that files were taken", cs = "Zpráva stanoví lhůtu a nedokládá, že soubory někdo získal" }
+supports = ["a1#L8"]
+
+[[say]]
+kind = "recommendation"
+text = { en = "Keep the message in the mailbox, do not answer, and hand the original to the police", cs = "Zprávu ve schránce ponechat, neodpovídat a originál předat policii" }
+facts = { because = "f1" }
+
+[[say]]
+kind = "decision"
+text = { en = "The original, its hash, the time of receipt and the stated address go to the police; who sent it stays open", cs = "Policii se předá originál, jeho otisk, čas přijetí a uvedená adresa; kdo zprávu poslal, zůstává otevřené" }
+facts = { result = "decided" }
+supports = ["a1"]

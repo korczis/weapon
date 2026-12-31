@@ -208,11 +208,11 @@ impl Case {
                 });
             }
             Entry::Review(review) => {
-                if let Some(judged) = self.items.iter_mut().find(|i| i.item.id == review.item) {
+                for judged in self.items.iter_mut().filter(|i| i.item.id == review.item) {
                     judged.state = review.to;
                     judged.reviews.push(Dated {
                         at: at.into(),
-                        review,
+                        review: review.clone(),
                     });
                 }
             }
@@ -336,9 +336,8 @@ impl Case {
     pub(crate) fn item_to_add(&self, mut new: Item) -> Result<Item, String> {
         let kind = item::kind(&new.kind)?;
         filled(&[("text", &new.text), ("by", &new.by)])?;
-        kind.check(&new.facts, |id| {
-            self.item(id).ok().map(|i| i.item.kind.as_str())
-        })?;
+        let known = |id: &str| self.item(id).ok().map(|i| i.item.kind.as_str());
+        kind.check(&new.facts, known)?;
         if kind.needs_support(&new.facts) && new.supports.is_empty() {
             return Err(format!(
                 "a {} needs `supports`, a place in an artifact such as a1#L4; without one it is a hypothesis or a question",

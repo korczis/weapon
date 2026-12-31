@@ -1,4 +1,4 @@
-<!-- of: 7845676b -->
+<!-- of: 301c9e71 -->
 # Případy: od podkladů ke zprávě
 
 *[English](cases.md)*
@@ -96,6 +96,10 @@ rozhodnutí je potvrzené, nebo když potvrzené rozhodnutí říká, že otázk
 | `extortion` | Co přesně přišlo, kdy a odkud, a co se předá policii? | Balíček s originály, časovou osou a přesnými identifikátory k revizi | Odesílatele lze zfalšovat. Balíček říká, co přišlo, ne kdo to napsal. |
 | `recovery` | Co bylo obnoveno, co ověřeno a co ne? | Stav obnovy s částmi, které obnovené nebo ověřené nejsou | Záloha, kterou nikdo neobnovil, není ověřená. Zápis v tomto spisu nic neobnovuje. |
 <!-- /derived -->
+
+Každá služba má v [`scenarios`](../crates/weapon-cases/scenarios) jeden vymyšlený případ: podklady, co se o nich tvrdí, kdo to
+posuzuje a jak to má skončit. [Test](../crates/weapon-core/tests/scenarios.rs) projde každý z nich od prvního dokumentu po report,
+anglicky i česky. Dva z devíti končí odpovědí, že podklady rozhodnout nedovolují.
 
 ## Co weapon přečte
 
