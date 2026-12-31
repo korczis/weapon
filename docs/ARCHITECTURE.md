@@ -235,8 +235,7 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 
 - A way for a neighbour to pass a radio observation in. `weapon correlate` judges a pair that a person or a
   script wrote ([`correlation.rs`](../crates/weapon-core/src/correlation.rs)).
-- Typed boxes joined by wires in a visual editor, and the passive programs of the arsenal on HTTP, MCP
-  and Rhai.
+- Typed boxes joined by wires in a visual editor.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
 - Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).

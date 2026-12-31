@@ -1,4 +1,4 @@
-<!-- of: 8f1150c5 -->
+<!-- of: 582fda68 -->
 # Jak weapon drží pohromadě
 
 *[English](ARCHITECTURE.md)*

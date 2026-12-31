@@ -134,10 +134,8 @@ mod tests {
             "é.example",
         ] {
             let why = read(bad).unwrap_err();
-            assert!(
-                why.contains("not a URL") && !why.contains("secret"),
-                "{why}"
-            );
+            let kept = why.contains("not a URL") && !why.contains("secret");
+            assert!(kept, "{why}");
         }
     }
 
@@ -179,10 +177,7 @@ mod tests {
         };
         assert_eq!(ask(&cfg).unwrap_err(), "this weapon runs no programs");
         // The one that runs asks for another, also through a copy of the configuration.
-        let again: Ask = Arc::new(|q| match q.cfg.asks.clone().ask(q) {
-            Err(why) => Ok(json!(why)),
-            Ok(_) => Err("two at once".into()),
-        });
+        let again: Ask = Arc::new(|q| Ok(json!(q.cfg.asks.clone().ask(q).unwrap_err())));
         cfg.asks = Lookups::new(again);
         for _ in 0..2 {
             let told = ask(&cfg).unwrap();

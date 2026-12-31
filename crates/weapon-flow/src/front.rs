@@ -95,17 +95,23 @@ pub fn follow_while_asked(
         let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
         left.store(true, Ordering::SeqCst);
     })
-    .map_err(|e| format!("the guard: {e}"))?;
+    .map_err(failed)?;
     let stop = move || gone.load(Ordering::SeqCst) || Instant::now() >= until;
     let went = watch(guard, audit, caller, turn, Terminal, stop)?;
     // The code cannot say it when the program ended with another one than 0.
-    went.cut.iter().for_each(|why| tell_cut(why));
+    tell_cut(&went);
     Ok(code(went))
 }
 
 /// Tell after the end that output is missing. Whoever does not read any more misses this as well.
-fn tell_cut(why: &str) {
-    let _ = pass_on(line(&json!({ "event": "cut", "why": why }).to_string()).as_bytes());
+fn tell_cut(went: &Went) {
+    if let Some(why) = &went.cut {
+        let _ = pass_on(line(&json!({ "event": "cut", "why": why }).to_string()).as_bytes());
+    }
+}
+
+fn failed(e: io::Error) -> String {
+    format!("the guard: {e}")
 }
 
 fn code(went: Went) -> i32 {
@@ -130,7 +136,6 @@ pub(crate) fn watch(
     stop: impl Fn() -> bool + Send + 'static,
 ) -> Result<Went, String> {
     let (to, inbox) = channel();
-    let failed = |e| format!("the guard: {e}");
     hear_signals(&to).map_err(failed)?;
     let (wire, theirs) = UnixStream::pair().map_err(failed)?;
     guard.stdin(OwnedFd::from(theirs));
@@ -414,7 +419,12 @@ mod tests {
 
     #[test]
     fn a_cut_is_an_event_of_its_own() {
-        tell_cut("it was not read");
+        tell_cut(&Went {
+            end: None,
+            said: Vec::new(),
+            code: 0,
+            cut: Some("it was not read".into()),
+        });
     }
 
     #[tokio::test]
