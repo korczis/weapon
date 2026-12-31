@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 use std::io::IsTerminal;
 
+use axum::body::Bytes;
 use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::Json;
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
-use weapon_core::request::{Exec, Request as _, Script};
+use weapon_core::request::{named, Exec, Request as _, Script};
 use weapon_core::secret::Shown;
 use weapon_core::Config;
 
@@ -59,7 +60,7 @@ impl<S: Send + Sync> FromRequest<S> for Body {
     }
 }
 
-fn failed(status: StatusCode, why: String) -> Answer {
+pub(crate) fn failed(status: StatusCode, why: String) -> Answer {
     (status, Json(json!({ "error": why })))
 }
 
@@ -110,7 +111,15 @@ fn refused(state: &AppState, why: String) -> Answer {
     failed(status, why)
 }
 
-pub(crate) async fn discover(State(state): State<AppState>) -> impl IntoResponse {
+/// It takes no input. A body may be left out or be `{}`.
+pub(crate) async fn discover(State(state): State<AppState>, body: Bytes) -> Answer {
+    let given = match body.is_empty() {
+        true => Ok(json!({})),
+        false => serde_json::from_slice(&body).map_err(|e| e.to_string()),
+    };
+    if let Err(why) = given.and_then(|given| named(&json!({}), &given)) {
+        return failed(StatusCode::BAD_REQUEST, why);
+    }
     match state.discover("http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
@@ -320,6 +329,22 @@ mod tests {
         ];
         assert_eq!(json!(asked), json!(all));
         assert!(!log.contains("wrong"), "a shown token is not logged: {log}");
+    }
+
+    #[tokio::test]
+    async fn a_discovery_takes_no_input() {
+        for (body, wanted) in [
+            (json!({}), StatusCode::OK),
+            (json!({ "root": "/" }), StatusCode::BAD_REQUEST),
+            (json!([]), StatusCode::BAD_REQUEST),
+        ] {
+            let (status, told) = post(test_state(), "/discover", body, None).await;
+            assert_eq!(status, wanted, "{told}");
+        }
+        let asked = Request::post("/discover").header("authorization", "Bearer local");
+        let asked = asked.body(Body::from("{")).unwrap();
+        let answer = router(test_state()).oneshot(asked).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

@@ -25,6 +25,31 @@ pub trait Request: DeserializeOwned {
     }
 }
 
+/// Refuse a name that is not among the `known` ones: a misspelt filter that is ignored gives the
+/// whole list for a filtered one. For what has no type that refuses it by itself.
+pub fn only<'a>(known: &[&str], given: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+    let Some(strange) = given.into_iter().find(|name| !known.contains(name)) else {
+        return Ok(());
+    };
+    let known: Vec<_> = known.iter().map(|name| format!("`{name}`")).collect();
+    Err(match known.is_empty() {
+        true => format!("unknown field `{strange}`, there are no fields"),
+        false => format!("unknown field `{strange}`, expected {}", known.join(" or ")),
+    })
+}
+
+/// The same for an input and the properties its schema names.
+pub fn named(schema: &Value, input: &Value) -> Result<(), String> {
+    let given = input.as_object().ok_or("the input is not an object")?;
+    let known = schema["properties"].as_object();
+    let known: Vec<_> = known
+        .into_iter()
+        .flatten()
+        .map(|(k, _)| k.as_str())
+        .collect();
+    only(&known, given.keys().map(String::as_str))
+}
+
 fn schema(required: &str, properties: Value) -> Value {
     json!({ "type": "object", "additionalProperties": false, "required": [required],
         "properties": properties })
@@ -137,6 +162,19 @@ mod tests {
         agrees::<Invoke>();
         agrees::<Script>();
         agrees::<Exec>();
+    }
+
+    #[test]
+    fn a_name_the_schema_does_not_know_is_refused_with_the_known_ones() {
+        let list = json!({ "properties": { "kind": {}, "tag": {} } });
+        assert_eq!(named(&list, &json!({ "tag": "a" })), Ok(()));
+        let why = named(&list, &json!({ "knd": "script" })).unwrap_err();
+        assert_eq!(why, "unknown field `knd`, expected `kind` or `tag`");
+        let none = json!({ "properties": {} });
+        assert_eq!(named(&none, &json!({})), Ok(()));
+        let why = named(&none, &json!({ "a": 1 })).unwrap_err();
+        assert_eq!(why, "unknown field `a`, there are no fields");
+        assert!(named(&none, &json!([1])).unwrap_err().contains("object"));
     }
 
     #[test]

@@ -5,16 +5,19 @@
 //! `get` and `post` make a row, and each takes one handler for its one method: a second method is a
 //! second row, with its own words.
 
-use axum::extract::State;
+use std::collections::HashMap;
+
+use axum::extract::{Query, Request as Asked, State};
 use axum::handler::Handler;
-use axum::http::HeaderMap;
-use axum::middleware;
+use axum::http::{HeaderMap, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{on, MethodFilter, MethodRouter};
 use axum::Router;
 use serde_json::{json, Value};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::request::{Exec, Invoke, Request, Script};
+use weapon_core::request::{only, Exec, Invoke, Request, Script};
 
 use crate::app::AppState;
 use crate::door;
@@ -66,6 +69,40 @@ impl Route {
         self.words = Some(words);
         self
     }
+
+    /// The names its document gives to the address after the question mark. None for a page, which
+    /// keeps its own state there, and for what is no answer of the API.
+    fn query(&self) -> Option<Vec<String>> {
+        let words = self.words.as_ref().filter(|w| w["x-page"].is_null())?;
+        let all = words["parameters"].as_array().into_iter().flatten();
+        let query = all.filter(|p| p["in"] == "query");
+        Some(
+            query
+                .filter_map(|p| p["name"].as_str().map(String::from))
+                .collect(),
+        )
+    }
+
+    /// What answers, behind the check of those names.
+    fn strict(self) -> MethodRouter<AppState> {
+        let Some(known) = self.query() else {
+            return self.answers;
+        };
+        self.answers.layer(middleware::from_fn(
+            move |Query(given): Query<HashMap<String, String>>, asked: Asked, next: Next| {
+                let known: Vec<_> = known.iter().map(String::as_str).collect();
+                let judged = only(&known, given.keys().map(String::as_str));
+                async move { behind(judged, asked, next).await }
+            },
+        ))
+    }
+}
+
+async fn behind(judged: Result<(), String>, asked: Asked, next: Next) -> Response {
+    match judged {
+        Ok(()) => next.run(asked).await,
+        Err(why) => http::failed(StatusCode::BAD_REQUEST, why).into_response(),
+    }
 }
 
 fn page(page: &Page) -> Value {
@@ -95,7 +132,7 @@ pub(crate) fn all() -> Vec<Route> {
         })),
         post("/discover", http::discover).told(json!({
             "summary": "Re-run discovery and return the new capability count (introspect mode)",
-            "responses": { "200": { "description": "discovered" }, "403": { "description": "introspect mode is off" } }
+            "responses": { "200": { "description": "discovered" }, "400": { "description": "it takes no input" }, "403": { "description": "introspect mode is off" } }
         })),
         get("/capabilities", http::list_caps).told(json!({
             "summary": "List capabilities (introspect mode)",
@@ -104,7 +141,7 @@ pub(crate) fn all() -> Vec<Route> {
                 { "name": "kind", "in": "query", "schema": { "type": "string", "enum": kinds } },
                 { "name": "tag", "in": "query", "schema": { "type": "string" } }
             ],
-            "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind" }, "403": { "description": "introspect mode is off" } }
+            "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind or parameter" }, "403": { "description": "introspect mode is off" } }
         })),
         get("/capabilities/{id}", http::describe_cap).told(json!({
             "summary": "Describe one capability (introspect mode)",
@@ -173,7 +210,7 @@ pub(crate) fn all() -> Vec<Route> {
 
 pub(crate) fn router(state: AppState) -> Router {
     let put = |routes: Router<AppState>, one: Route| {
-        routes.route(&one.path.replace('{', ":").replace('}', ""), one.answers)
+        routes.route(&one.path.replace('{', ":").replace('}', ""), one.strict())
     };
     all()
         .into_iter()
@@ -276,6 +313,31 @@ mod tests {
         let plant = "fn x() { app.route(\"/more\", get(x)) }\n#[cfg(test)] y.merge(z)";
         sources.push(("http.rs".into(), plant.into()));
         assert_eq!(beside(&sources).len(), 3);
+    }
+
+    /// Asked of every row, so that a new one is asked too.
+    #[tokio::test]
+    async fn every_answer_of_the_api_refuses_a_parameter_it_does_not_know() {
+        let app = router(state());
+        let ask = |method: &str, uri: String| {
+            let asked = Request::builder().method(method.to_uppercase().as_str());
+            let asked = asked.uri(uri).header("authorization", "Bearer local");
+            app.clone().oneshot(asked.body(Body::empty()).unwrap())
+        };
+        for one in all() {
+            let path = one.path.replace(['{', '}'], "");
+            let answer = ask(one.method, format!("{path}?knd=script")).await.unwrap();
+            let strict = one.query().is_some();
+            let (status, head) = (answer.status(), answer.into_body());
+            let told = axum::body::to_bytes(head, usize::MAX).await.unwrap();
+            let named = String::from_utf8_lossy(&told).contains("unknown field `knd`");
+            assert_eq!(named, strict, "{path}");
+            assert!(!strict || status == StatusCode::BAD_REQUEST, "{path}");
+        }
+        let known = ask("get", "/capabilities?kind=script&tag=a".into()).await;
+        assert_eq!(known.unwrap().status(), StatusCode::OK);
+        let bare = ask("get", "/healthz?".into()).await;
+        assert_eq!(bare.unwrap().status(), StatusCode::OK);
     }
 
     #[test]
