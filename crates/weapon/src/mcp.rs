@@ -15,7 +15,7 @@ use tokio::task::{AbortHandle, JoinError, JoinSet};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
 use weapon_core::remote::Effect;
-use weapon_core::request::{named, take_token, with_token, Exec, Invoke, Request, Script};
+use weapon_core::request::{named, only, take_token, with_token, Exec, Invoke, Request, Script};
 
 use crate::app::AppState;
 
@@ -142,6 +142,12 @@ pub(crate) async fn handle(state: &AppState, req: &Value) -> Option<Value> {
                 .get("name")
                 .and_then(|n| n.as_str())
                 .unwrap_or_default();
+            // A misspelt `arguments` would be a call without any.
+            let names = params.as_object().into_iter().flatten();
+            let names = names.map(|(name, _)| name.as_str());
+            if let Err(why) = only(&["name", "arguments", "_meta"], names) {
+                return Some(err(id, -32602, &why));
+            }
             let given = params.get("arguments").filter(|a| !a.is_null());
             let args = given.cloned().unwrap_or_else(|| json!({}));
             let (text, is_error) = call_tool(state, name, &args).await;
@@ -242,7 +248,11 @@ fn operation(tool: &str) -> Option<&'static str> {
 /// Returns (text payload, is_error).
 pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (String, bool) {
     if let Err(why) = untyped(name).map_or(Ok(()), |schema| named(&schema, args)) {
-        return (why, true);
+        // A caller that may not look is told that first, and it is logged.
+        let looks = ["discover", "list", "describe"];
+        let looks = looks.iter().find(|word| name == format!("weapon_{word}"));
+        let closed = looks.and_then(|word| state.may_look(word, "mcp").err());
+        return (closed.unwrap_or(why), true);
     }
     match name {
         "weapon_summary" => (pretty(&state.summary().await), false),
@@ -319,7 +329,7 @@ pub(crate) async fn call_tool(state: &AppState, name: &str, args: &Value) -> (St
 }
 
 /// The schema of a tool that reads its arguments one by one. The others have a type for all of them,
-/// which refuses what it does not know and logs it.
+/// which refuses what it does not know.
 fn untyped(name: &str) -> Option<Value> {
     const UNTYPED: [&str; 5] = [
         "weapon_summary",
@@ -486,6 +496,15 @@ mod tests {
         }
         let (why, _) = call_tool(&s, "weapon_list", &json!({ "knd": "script" })).await;
         assert!(why.contains("`kind`"), "{why}");
+        let asked = |params: Value| json!({ "id": 1, "method": "tools/call", "params": params });
+        let wrong = asked(json!({ "name": "weapon_list", "argument": { "kind": "script" } }));
+        let told = handle(&s, &wrong).await.unwrap();
+        assert_eq!(told["error"]["code"], -32602, "{told}");
+        let right = asked(json!({ "name": "weapon_list", "_meta": { "progressToken": 1 } }));
+        assert_eq!(
+            handle(&s, &right).await.unwrap()["result"]["isError"],
+            false
+        );
     }
 
     #[tokio::test]
@@ -493,13 +512,11 @@ mod tests {
         let mut cfg = (*state().cfg).clone();
         cfg.modes.introspect = false;
         let s = AppState::new(cfg);
-        for (tool, asked) in [
-            ("weapon_discover", json!({})),
-            ("weapon_list", json!({})),
-            ("weapon_describe", json!({ "id": "local-say-sh" })),
-        ] {
-            let (text, failed) = call_tool(&s, tool, &asked).await;
-            assert!(failed && text.contains("introspect"), "{tool}: {text}");
+        for tool in ["weapon_discover", "weapon_list", "weapon_describe"] {
+            for asked in [json!({ "id": "local-say-sh" }), json!({ "knd": "script" })] {
+                let (text, failed) = call_tool(&s, tool, &asked).await;
+                assert!(failed && text.contains("introspect"), "{tool}: {text}");
+            }
         }
     }
 
