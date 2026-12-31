@@ -263,7 +263,7 @@ fn bench_library(c: &mut Criterion) {
         );
         return;
     };
-    let entry = serde_json::json!({ "name": "survey", "entry": "wg_call",
+    let entry = serde_json::json!({ "name": "survey", "entry": "wg_call", "alloc": "wg_alloc", "free": "wg_free",
         "sha256": hash(&fs::read(&path).unwrap()), "path": path,
         "begin": { "op": "begin", "bands": [] } });
     let mut survey = Library::open(&serde_json::from_value(entry).unwrap()).unwrap();

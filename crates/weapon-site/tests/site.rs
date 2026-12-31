@@ -1260,6 +1260,10 @@ fn the_commands_write_the_data_and_judge_the_build() {
     );
     assert!(lacks("connections").contains(&"services/vet: benchmarks"));
     assert!(!lacks("connections").contains(&"use-cases/job: theorems"));
+    std::fs::write(dir.join("i18n/site.toml"), "=").unwrap();
+    let why = run(&["papers", site]).unwrap_err();
+    assert!(why.starts_with("i18n/site.toml: "), "{why}");
+    std::fs::write(dir.join("i18n/site.toml"), WORDS).unwrap();
     let spec = dir.join("openapi.json");
     let evidence = dir.join("evidence");
     let data = [
