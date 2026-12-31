@@ -237,14 +237,14 @@ Agreement of twenty equal inputs says that the normalization is not too strict. 
 
 An added script alters the catalog and also the log, because the first pipeline logs how many capabilities it counted. A script of the same name in an earlier folder leaves that number alone and alters only the catalog. A renamed recipe alters the catalog and stops the pipeline, which shortens the log. An edited recipe is the instructive case. Its name, its kind and its command stay the same, so the catalog is equal; the call is made with the same arguments, so the log is equal. Only the result shows a different output.
 
-The consequence for the protocol is that catalog and log are not enough. The log records which calls were made, and it [does not contain their results](src:crates/weapon-core/src/audit.rs). A reviewer has to keep the results of the calls as well, or compare hashes of the lab files, which reveal all four changes at once.
+The consequence for the protocol is that catalog and log are not enough. The log records which calls were made and how they ended, and it [does not contain what they returned](src:crates/weapon-core/src/audit.rs). A reviewer has to keep the results of the calls as well, or compare hashes of the lab files, which reveal all four changes at once.
 '''
 cs = '''
 Shoda dvaceti stejných vstupů říká, že normalizace není příliš přísná. Abychom viděli, zda není příliš mírná, změnili jsme laboratoř čtyřmi způsoby a [každý artefakt porovnali](test:experiments/reproduce-finding) s artefaktem z nezměněné laboratoře. Výsledek uvádí [tab:seeded].
 
 Přidaný skript změní katalog a také log, protože první pipeline zapisuje, kolik schopností napočítala. Stejnojmenný skript v dřívější složce tento počet nezmění a projeví se jen v katalogu. Přejmenovaný recept změní katalog a zastaví pipeline, takže se zkrátí i log. Nejpoučnější je upravený recept. Jeho jméno, druh i příkaz zůstávají, katalog se tedy rovná. Volá se se stejnými argumenty, rovná se tedy i log. Odlišný výstup ukáže teprve výsledek.
 
-Pro postup z toho plyne, že katalog a log nestačí. Log zaznamenává, která volání proběhla, a [jejich výsledky neobsahuje](src:crates/weapon-core/src/audit.rs). Posuzovatel si musí uložit i výsledky volání, nebo porovnat otisky souborů laboratoře, které odhalí všechny čtyři změny naráz.
+Pro postup z toho plyne, že katalog a log nestačí. Log zaznamenává, která volání proběhla a jak skončila, ale [co vrátila, neobsahuje](src:crates/weapon-core/src/audit.rs). Posuzovatel si musí uložit i výsledky volání, nebo porovnat otisky souborů laboratoře, které odhalí všechny čtyři změny naráz.
 '''
 [sections.table]
 caption = { en = "Four seeded changes and the artifacts that reveal them", cs = "Čtyři vložené změny a artefakty, které je odhalí" }

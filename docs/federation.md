@@ -131,8 +131,9 @@ others and their jobs. A program that closes its input while a question lies the
 - sends a line longer than 16 MiB, or, within a minute, more than 10,000 lines or 16 MiB that answer nobody;
 - has lost the small process that watches over it.
 
-The program also ends when weapon does: after one command, five seconds after the input of `weapon mcp` closes, and when a
-signal (`SIGTERM`, `SIGINT`) ends weapon, which waits for it, a few seconds at most. When weapon is killed
+The program also ends when weapon does: after one command, when the input of `weapon mcp` closes (at once, or
+after five seconds while a call is still open), and when a signal
+(`SIGTERM`, `SIGINT`) ends weapon, which waits for it, a few seconds at most. When weapon is killed
 (`SIGKILL`) or its terminal is closed (`SIGHUP`), that second process ends the group. A program that has left the
 group is then missed, and the log lacks its `remote.end`. A program
 that hangs, and one that is no longer needed, is first asked to end and has two seconds; the others are killed

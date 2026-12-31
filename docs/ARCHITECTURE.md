@@ -139,7 +139,7 @@ One line of JSON for each record, in [`audit.rs`](../crates/weapon-core/src/audi
 ```
 
 - **An end for each beginning.** What starts something writes its line first and a second one when it is over:
-  `of` is the hash of the first, `exit` the exit code or `error` the kind of the error, `ms` the duration, and `cut`
+  `of` is the hash of the first, `exit` the exit code or `error` the kind of the error, `ms` the duration, missing where another process had to write the end, and `cut`
   whether a part of the output is missing, where somebody looked. The rest are counts and the id of a job. Neither the
   output nor the text of an error is written, because either can hold the words of a scanner; the text is in the
   answer. The action is `end`, or `arsenal.end`, `flow.end` and `follow.end`. A panic of weapon leaves an end as

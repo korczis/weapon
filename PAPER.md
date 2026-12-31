@@ -434,8 +434,8 @@ contributor adds a surface.
   counted, not listed; successful reads of weapon's own lists, the text of a script,
   and most malformed requests are not recorded. What was started leaves a second line with how it ended, never with
   its output. A file that somebody rewrote, or whose last line somebody changed, shows it only against a hash kept elsewhere. A call of a tool at a
-  joined server leaves a line even when it only reads, and so does reading the list of its tools. Of 15 MCP requests, 9 leave a
-  line and 6 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
+  joined server leaves a line even when it only reads, and so does reading the list of its tools. Of 15 MCP requests, 10 leave a
+  line and 5 leave none; before the fix it was 7 and 8 (`docs/experiments/invocation-log`).
 
 ---
 

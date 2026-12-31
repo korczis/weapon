@@ -26,7 +26,7 @@ route or one early return that goes around the check.
 - Every place that turns a request down goes through `Audit::refuse`; the HTTP door counts what comes
   past 60 a minute for one reason instead of listing it. The line says what was asked,
   by whom and why, and never holds a token that was shown. The request is refused also when the
-  line cannot be written. A malformed request and an unknown name are errors, not refusals.
+  line cannot be written. A malformed request and an unknown operation are errors, not refusals; a call to a server that nobody configured is one.
 - What starts something writes its line with `Audit::begin`, as a kind of `Start`, and its end with the
   `Begun` it got, on every path out of it. The end is an `Ending`: exit codes, counts and words of weapon's own, never
   the output, the text of an error or what a scanner said. A line about how something went on is a kind of `After`.

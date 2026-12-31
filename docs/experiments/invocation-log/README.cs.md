@@ -1,4 +1,4 @@
-<!-- of: 93e1f13d -->
+<!-- of: 29ee63e6 -->
 # Co zaznamenává auditní log
 
 *[English](README.md)*
@@ -14,7 +14,7 @@ node docs/experiments/invocation-log/parallel.mjs target/debug/weapon
 
 | Skript | Co měří | Zveřejněný výsledek |
 |---|---|---|
-| `requests.mjs` | řádky, které zanechá 15 požadavků MCP, totéž s logem, do kterého nejde zapsat, co odhalí řetěz hashů nad záznamy a co řekne `weapon audit` o stejných změnách svého vlastního logu | 9 požadavků zanechá řádek, 6 žádný (7 a 8, než se začala zaznamenávat odmítnutí); bez logu se nic nespustí: každé `invoke`, každý příkaz i každý skript, který něco volá, se odmítne, zatímco čtení a skript, který jen zapisuje do logu, projdou; řetěz nepozná uříznutý konec ani přepočítaný řetěz. Pět z těch devíti něco spustilo a zanechá druhý řádek, s koncem. `weapon audit` samotným řetězem nepozná tytéž dvě změny. S hashem posledního řádku, který byl uložený mimo log, najde i ty |
+| `requests.mjs` | řádky, které zanechá 15 požadavků MCP, totéž s logem, do kterého nejde zapsat, co odhalí řetěz hashů nad záznamy a co řekne `weapon audit` o stejných změnách svého vlastního logu | 10 požadavků zanechá řádek, 5 žádný (7 a 8, než se začala zaznamenávat odmítnutí); bez logu se nic nespustí: každé `invoke`, každý příkaz i každý skript, který něco volá, se odmítne, zatímco čtení a skript, který jen zapisuje do logu, projdou; řetěz nepozná uříznutý konec ani přepočítaný řetěz. Pět z těch deseti něco spustilo a zanechá druhý řádek, s koncem. `weapon audit` samotným řetězem nepozná tytéž dvě změny. S hashem posledního řádku, který byl uložený mimo log, najde i ty |
 | `parallel.mjs` | záznamy, které sdílejí řádek, po 2 000 voláních HTTP s 1, 4, 8 a 16 klienty | žádné, při dvou záznamech na volání; sestavení z doby před jediným zápisem jich mělo 0, 67, 266 a 564 z 6 000 (tři opakování) |
 
 Skript skončí s kódem 1, když se jeho výsledek liší. Kolik časů stojí mimo pořadí v souboru, závisí na

@@ -37,7 +37,7 @@ For your **own** systems, or ones you are contracted to test.
   arbitrary `exec` off unless explicitly enabled *and* protected by a token.
   Every invocation, every exec and every refusal of a gate is written to an append-only audit log, and
   so is every call to a joined server or library. A successful read of weapon's own registry is not, nor is a
-  request that weapon cannot read or that names an operation or a server it does not know. An invocation
+  request that weapon cannot read or that names an operation it does not know. An invocation
   that is turned down is logged as `refused`, an unknown capability too, and an input that cannot be read
   leaves nothing of itself in the log. What was started leaves a second line with its exit code or error and
   its duration. The lines form a chain of hashes, and `weapon audit` says where it breaks. Without a hash that was

@@ -26,7 +26,7 @@ it breaks, what has no end, which end has no beginning, and whether the log stil
 
 ## What it does not do
 
-It does not record a successful read of weapon's own registry, a malformed request or an unknown name (a call to a joined server or library is recorded, also one that only reads), and never the output of a call. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show. The last lines can be lost with the power, and the chain is whole without them.
+It does not record a successful read of weapon's own registry, a malformed request or the name of an operation that weapon does not know (a call to a joined server or library is recorded, also one that only reads or that names a server nobody configured), and never the output of a call. Without a hash that was noted elsewhere, a cut end, a deleted file, a rewritten file and a changed last line do not show. The last lines can be lost with the power, and the chain is whole without them.
 
 ## Made of
 

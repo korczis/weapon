@@ -1,5 +1,5 @@
-//! A stand-in for an MCP server that is started by a command. It answers like one, and each of its tools
-//! breaks one rule on purpose. The real ones are asked by `crates/weapon/tests/by_command.rs` and
+//! A stand-in for an MCP server that is started by a command. It answers like one, and many of its tools
+//! break a rule on purpose. The real ones are asked by `crates/weapon/tests/by_command.rs` and
 //! `crates/weapon/tests/majordomus.rs`.
 
 use std::io::{BufRead, Read, Write};
