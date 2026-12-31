@@ -157,7 +157,7 @@ main { counter-reset: part; }
   @page { size: A4; margin: 20mm 18mm; }
   html { font-size: 11px; }
   body { background: none; }
-  body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details, p, [x-ref="box"]) { display: none !important; }
+  body > :not(main), body > main ~ *, .no-print, .paper .figure :is(button, details:not([data-printed]), p, [x-ref="box"]) { display: none !important; }
   .code :is(button, p) { display: none !important; }
   .code pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; background: none; }
   .paper { max-width: none; }

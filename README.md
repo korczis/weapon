@@ -73,7 +73,8 @@ For your **own** systems, or ones you are contracted to test.
   --rate 100 --seconds 60` runs nmap inside the same engagement and only in elevated mode, and hands it the
   permitted addresses, ports and rate. nmap has to hold the rate, and the kernel's repeated SYNs come on
   top of it. A second process of weapon kills nmap when its time is over or when weapon ends. As
-  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface. Programs
+  `weapon scan nmap` it runs as a job, with the same operations as masscan on every surface, and goes on
+  when the weapon that asked for it ends, until its time is over or it is stopped. Programs
   start without your environment, configuration and API keys. Passive ones, such as whois and dig, need no
   engagement and are on the command line only. Limits included: [`docs/arsenal.md`](docs/arsenal.md).
 - **Scanners in a line.** A flow hands the hosts masscan finds to nmap while masscan still runs. A finding
@@ -83,7 +84,7 @@ For your **own** systems, or ones you are contracted to test.
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).
 - **Tested on the real programs.** `just neighbours` runs weapon against the real masscan,
-  waveglass, majordomus, algoglyph and nmap. Nothing leaves the machine.
+  waveglass, majordomus, algoglyph and nmap. No packet of a scan leaves the machine.
 - **Cross-layer correlation, with a capped score (ADR 0001 §3).** `weapon correlate` joins a physical (RF)
   [`Observation`](crates/weapon-core/src/observation.rs) to a network one on device identity through a time window, but a lone vendor +
   time-window coincidence is *capped* at a low confidence
@@ -100,8 +101,8 @@ For your **own** systems, or ones you are contracted to test.
 
 ## Architecture
 
-One core (`weapon-core`) and one binary (`weapon`) with a command line, HTTP, MCP and Rhai. How the
-parts join, and what stands between a request and its effect:
+One binary (`weapon`), with a command line, HTTP, MCP and Rhai, over three libraries: `weapon-core`,
+`weapon-arsenal` and `weapon-flow`. How the parts join, and what stands between a request and its effect:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
@@ -119,7 +120,7 @@ The first scan, step by step: [`docs/federation.md`](docs/federation.md#the-firs
 
 weapon needs a Unix system, such as Linux or macOS: the arsenal guards its programs by process groups and signals.
 
-Copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
+In the clone, copy `weapon.example.toml` to `weapon.toml` to configure the root, modes, the bounds of a script,
 federation and the audit log ([every setting with its default](docs/settings.md)), and name it with
 `--config weapon.toml` or `WEAPON_CONFIG`. weapon does not look for the file by
 itself, and stops when the file you name cannot be read or holds a key it does not know. A relative
@@ -331,7 +332,9 @@ Node 22 or newer with `npm ci`, and Google Chrome or Playwright's Chromium for t
   (`execAllowed` is off unless the flag is on *and* the token is non-empty), and
   the egress scope gate (`lean/Weapon/Egress.lean`) proves a request is granted
   only when contained in scope, in budget, unexpired and nonce-matching, and
-  refused every other way. The difference of two scans
+  refused every other way. `Exclusion.lean` proves that a program is handed exactly the addresses of the
+  target that no exclusion holds, and `Flow.lean` that a flow hands on only permitted hosts, and none
+  twice. The difference of two scans
   (`lean/Weapon/Findings.lean`) loses nothing of the records that were read, before a long list is cut, and from a
   server that gives them in order the reading returns all of them or an error. The cross-layer correlation scoring
   (`lean/Weapon/Correlation.lean`) proves a vendor + time-window join is capped
@@ -376,7 +379,7 @@ with the logs of every CI job (`weapon-site passed`), and a gate compares it wit
 ```
 crates/weapon-core/   discovery, capability registry, audit, Rhai engine
 crates/weapon-arsenal/ the programs of this machine as data, and the gate before them
-crates/weapon-flow/   runs one of them, stops it and streams what it does
+crates/weapon-flow/   runs one of them, keeps its job, stops it, and joins scanners into a flow
 crates/weapon/        CLI + MCP (stdio) + HTTP (OpenAPI/Swagger)
 lean/                 Lean4 specification and proofs
 crates/weapon-site/   derives the website's data and checks the built site
@@ -389,6 +392,8 @@ federation/           ready configuration for a neighbour
 external/             pinned submodules: algoglyph, masscan, waveglass, majordomus
 demo/                 end-to-end demo: a synthetic lab, Rhai pipelines, detections
 .githooks/            what runs before a commit and a push
+.github/              the one CI workflow and an action it uses
+.ai/                  the rules, gates, features and workflows of this repository (Majordomus)
 scripts/              gates, the site build, the neighbours, experiments and the production check
 PAPER.md              academic working paper
 TALK.md               CEH / DEFCON-style talk outline

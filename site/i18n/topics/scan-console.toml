@@ -1,4 +1,5 @@
 lab = "recorded"
+requires = ["scoped-recon", "http-openapi"]
 sources = ["crates/weapon/assets/console.js", "crates/weapon/src/pages.rs", "crates/weapon/src/live.rs", "crates/weapon/src/follow.rs", "crates/weapon-core/src/operations.rs", "lean/Weapon/Follow.lean", "tests/console-suite.mjs", "tests/console-record.mjs", "site/static/assets/console-lab.js"]
 title = { en = "The console: a scan you plan, watch and stop", cs = "Konzole: sken, který naplánujete, sledujete a zastavíte" }
 about = { en = "The page /console of weapon serve: plan a scan inside the engagement, start it, follow it live, stop it, read its records and compare two scans.", cs = "Stránka /console, kterou nabízí weapon serve: sken v mezích zakázky naplánujete, spustíte, živě sledujete, zastavíte, přečtete záznamy a dva skeny porovnáte." }
@@ -102,7 +103,7 @@ en = '''
 
 At the end the page says in words what a reader might mistake: that the scan ran offline and sent nothing, that it found nothing, or that it covered only a part. An older job is read from its records, which the scanner keeps longer than the events.
 
-**Compare** takes two jobs and lists the ports that opened and closed. Above them stand the caveats: a scan that was stopped, one that sent nothing, two that asked for different addresses. If a [library for groups](topic:mcp-federation) is configured, hosts that answered alike stand together in a table and in a drawing beside it.
+**Compare** takes two jobs and lists the ports that opened and closed, and those that gave no answer in one of the two when the scanner tells them. Above them stand the caveats: a scan that was stopped, one that sent nothing, two that asked for different addresses. If a [library for groups](topic:mcp-federation) is configured, hosts that answered alike stand together in a table and in a drawing beside it.
 
 ```sh
 weapon stop masscan <job>
@@ -115,7 +116,7 @@ cs = '''
 
 Na konci stránka slovy řekne, co by si čtenář mohl vyložit špatně: že sken běžel offline a nic neodeslal, že nic nenašel, nebo že pokryl jen část. Starší úloha se čte ze záznamů, které skener drží déle než události.
 
-**Porovnat** vezme dvě úlohy a vypíše porty, které se otevřely a zavřely. Nad nimi stojí výhrady: sken, který byl zastaven, sken, který nic neodeslal, dva skeny, které se ptaly na jiné adresy. Když je v konfiguraci [knihovna pro skupiny](topic:mcp-federation), stojí stroje, které odpověděly stejně, pohromadě v tabulce a vedle ní v kresbě.
+**Porovnat** vezme dvě úlohy a vypíše porty, které se otevřely a zavřely, a pokud to skener hlásí, i ty, které v jedné z nich zůstaly bez odpovědi. Nad nimi stojí výhrady: sken, který byl zastaven, sken, který nic neodeslal, dva skeny, které se ptaly na jiné adresy. Když je v konfiguraci [knihovna pro skupiny](topic:mcp-federation), stojí stroje, které odpověděly stejně, pohromadě v tabulce a vedle ní v kresbě.
 
 ```sh
 weapon stop masscan <job>
@@ -152,7 +153,7 @@ en = '''
 - It does not delete a job or its records.
 - It follows one job at a time. A socket may follow 4 and a server 16.
 - It does not stop a second scan beside a running one. It warns, because two at once can lose answers.
-- It cannot tell a closed port from a lost packet; nobody who only listens can.
+- With a scanner that does not tell ports without an answer, such as masscan, it cannot tell a closed port from a lost packet.
 
 The lab above has limits of its own. It runs the console's own script over [answers recorded](test:neighbours/console-record) from the real masscan and the real `weapon serve`, with the scan set to `offline`. Such a scan sends nothing and therefore finds nothing, so the table of records stays empty there. CI asks the real programs again and refuses the recording when an answer has another form.
 '''
@@ -163,7 +164,7 @@ cs = '''
 - Nesmaže úlohu ani její záznamy.
 - Sleduje jednu úlohu najednou. Jeden socket jich smí sledovat 4 a server 16.
 - Nezabrání druhému skenu vedle běžícího. Upozorní na něj, protože dva současně mohou ztrácet odpovědi.
-- Nerozezná zavřený port od ztraceného paketu; to nedokáže nikdo, kdo jen poslouchá.
+- U skeneru, který porty bez odpovědi nehlásí, třeba u masscanu, nerozezná zavřený port od ztraceného paketu.
 
 Laboratoř nahoře má vlastní meze. Pouští skript samotné konzole nad [odpověďmi zaznamenanými](test:neighbours/console-record) ze skutečného masscanu a skutečného `weapon serve`, se skenem nastaveným na `offline`. Takový sken nic neodešle, a proto nic nenajde, takže tabulka záznamů tam zůstává prázdná. CI se skutečných programů ptá znovu a záznam odmítne, když má některá odpověď jiný tvar.
 '''

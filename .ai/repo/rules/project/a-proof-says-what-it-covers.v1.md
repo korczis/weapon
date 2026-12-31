@@ -56,8 +56,9 @@ That a theorem now says less is no fault to a gate, only a changed line in `lean
 
 `scripts/gates/numbers.mjs` reads `README.md`, `docs/` without the decision records, and the texts of the
 site in both languages. It refuses a number with a unit or a counted word that no sentence of
-`docs/claims.toml` fills in, no program writes and no citation in its sentence carries. Two numbers with one
-noun, such as a range, count as one, and marks around the noun hide nothing.
+`docs/claims.toml` fills in, no program writes, no calculation of `docs/experiments/` holds for that text and
+no citation in its sentence carries. The section or article of a law is an address and is not read.
+Two numbers with one noun, such as a range, count as one, and marks around the noun hide nothing.
 `scripts/gates/numbers-baseline.json` lists those from before the gate and only shrinks. It does not find a
 number in words, one in code marks, one whose noun stands elsewhere, a year, a date, a version, and a wrong number beside a citation or one
 that repeats a listed number of the same file.

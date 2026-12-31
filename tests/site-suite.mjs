@@ -1070,6 +1070,44 @@ async function papers(browser, l, env) {
   return list.length;
 }
 
+/** What every kind of article shares: on a phone its contents stand before its first section and
+    lead there, the pages related to it lead back, and both ways to print it give a light page. */
+async function articles(browser, l, env) {
+  const view = await open(browser, { ...PHONE, locale: l.lang, colorScheme: 'dark', reducedMotion: 'reduce' }, env);
+  const { page } = view;
+  for (const at of ['topics/exec-gate/', 'use-cases/scope-gated-recon/', 'applications/detection-engineering-lab/', 'services/external-attack-surface/']) {
+    await view.visit(l.prefix + at);
+    const ahead = page.locator('[data-ahead]');
+    const top = async (what) => (await what.first().boundingBox()).y;
+    assert.ok(await top(ahead) < await top(page.locator('article section')), `${at}: the contents come late`);
+    assert.ok((await ahead.boundingBox()).height < 60, `${at}: the closed contents push the text away`);
+    assert.ok(!(await page.locator('aside #toc').isVisible()), `${at}: the contents stand there twice`);
+    await ahead.locator('summary').click();
+    if (env.shots) await page.screenshot({ path: join(env.shots, `article-${at.split('/')[0]}-${l.lang}-phone.png`) });
+    const last = ahead.locator('a').last();
+    assert.ok((await last.boundingBox()).height >= 44, `${at}: a small target`);
+    const hash = await last.getAttribute('href');
+    await last.click();
+    await shown(page.locator(`${hash}:target`));
+    assert.ok(await page.locator('aside nav[aria-labelledby] a[href*="/weapon/"]').count() > 2, `${at}: no related page`);
+    await accessible(page, at);
+    // The browser's own menu gives a page no time to draw: light ink at once, and each figure that
+    // has no picture as its text. After it the screen is as it was.
+    const inked = await page.evaluate(() => {
+      const dark = () => document.documentElement.classList.contains('dark');
+      dispatchEvent(new Event('beforeprint'));
+      const during = { dark: dark(), told: [...document.querySelectorAll('article .figure')].every((f) => f.querySelector('.drawn') || f.querySelector('details[data-printed][open]')) };
+      dispatchEvent(new Event('afterprint'));
+      return { ...during, after: dark() };
+    });
+    assert.deepEqual(inked, { dark: false, told: true, after: true }, at);
+    await page.evaluate(() => { window.print = () => { window.printed = !document.documentElement.classList.contains('dark'); }; });
+    await page.locator('[data-print]').click();
+    await page.waitForFunction(() => window.printed === true);
+  }
+  await view.close(`${l.lang} articles`);
+}
+
 /** A paper prints although the library of its figures does not come: the reader's theme returns, and
     the next print asks for the library again. */
 async function printing(browser, l, env) {
@@ -1212,8 +1250,8 @@ async function menus(browser, l, env) {
     await accessible(page, url);
     if (env.shots) await page.screenshot({ path: join(env.shots, `service-${url.split('/').at(-2)}-${l.lang}-desktop.png`), fullPage: true });
     // The method's page names the service back.
-    await view.visit((await page.locator('aside nav[aria-labelledby=applied] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
-    assert.ok((await page.$$eval('aside nav[aria-labelledby=offered] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
+    await view.visit((await page.locator('aside nav[aria-labelledby=draws-on-out-applications] a').first().getAttribute('href')).slice(new URL(env.base).pathname.length));
+    assert.ok((await page.$$eval('aside nav[aria-labelledby=draws-on-in-services] a', (all) => all.map((a) => a.href))).includes(url), `${url}: no way back`);
   }
   await view.close(`${l.lang} menus`);
 
@@ -1696,6 +1734,11 @@ const LABS = {
     // An excluded machine ends the flow earlier, before the second job.
     await page.locator('#lab-excluded').fill('192.0.2.12');
     await count(page.locator('[data-verdict=job]'), 1);
+    // So does what is no IPv4 address.
+    await page.locator('#lab-found').fill('192.0.2.10\nnas\nidle');
+    await count(page.locator('[data-verdict=invalid]'), 1);
+    await count(page.locator('[data-verdict=ended]'), 1);
+    await count(page.locator('[data-verdict=job]'), 0);
     await page.locator('#lab-targets').fill('nonsense');
     await count(page.locator('[data-verdict]'), 0);
   },
@@ -2045,9 +2088,13 @@ async function narrow(browser, l, env) {
     const boxes = page.locator('.figure [x-ref=box]');
     for (let i = 0; i < await boxes.count(); i += 1) {
       await boxes.nth(i).scrollIntoViewIfNeeded();
-      await boxes.nth(i).evaluate((el) => new Promise((done) => { const look = () => (el._cy ? done() : requestAnimationFrame(look)); look(); }));
+      const id = await boxes.nth(i).getAttribute('id');
+      await page.waitForFunction((at) => document.getElementById(at)._cy, id).catch((e) => { throw new Error(`${url}: ${id} is never drawn`, { cause: e }); });
     }
     if (await boxes.count()) await readable(page, url);
+    // Alpine writes a field that a part did not declare into the part around it, and parts then share it.
+    const kept = await page.evaluate(() => { const paper = document.querySelector('[x-data=paper]'); return paper ? Object.keys(paper._x_dataStack[0]) : ['print']; });
+    assert.deepEqual(kept, ['print'], `${url}: a part keeps its fields in the article around it`);
   }
   assert.ok(found.addresses > 5 && found.equations > 5 && found.tables > 20, JSON.stringify(found));
   await view.close(`${l.lang} narrow`);
@@ -2255,7 +2302,7 @@ async function old(browser, env) {
  * comment above it, and the log of this run has to name the same (crates/weapon-site/src/scripts.rs).
  */
 const ONCE = [old, firstScan];
-const EACH = [shownCalls, live, ...consoles, topics, cases, papers, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
+const EACH = [shownCalls, live, ...consoles, topics, cases, papers, articles, printing, offer, apiPage, rules, menus, labs, rehearsal, crawl, unstored, landing, graphs, undrawn, unloaded, fingers, phone, narrow, table, evidence, highlight, code, plain, ...readers];
 /** These need the program, which only the run on the own build has. */
 const PROGRAM = [firstScan, shownCalls];
 

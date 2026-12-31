@@ -143,7 +143,8 @@
   }
 
   // steps.rs, Line: what becomes of each host the first scanner names, and the jobs of the second.
-  // flow.rs, asked_for: a host that nobody permitted ends the flow, and nothing after it counts.
+  // flow.rs, asked_for: a host that nobody permitted ends the flow, and so does what is no IPv4
+  // address as Ipv4Addr reads one: four plain numbers, no leading zero. Nothing after it counts.
   const dotted = (at) => [24, 16, 8, 0].map((bits) => (at / 2 ** bits) & 255).join('.');
   function flow({ targets, excluded, most, found }) {
     const [asked, hole] = [range(targets), range(excluded)];
@@ -166,7 +167,8 @@
         return job.length ? { text, verdict: 'job' } : { text: line, verdict: 'nothing' };
       }
       const at = address(line);
-      if (at === null) return { text: line, verdict: 'invalid' };
+      over = at === null || dotted(at) !== line;
+      if (over) return { text: line, verdict: 'invalid' };
       over = !inside(asked, at) || inside(hole, at);
       if (over) return { text: line, verdict: 'outside' };
       if (known.has(at)) return { text: line, verdict: 'known' };

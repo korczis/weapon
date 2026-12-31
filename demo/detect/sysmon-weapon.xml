@@ -1,4 +1,11 @@
 <!--
+  detection: sysmon-weapon
+  reads: process-starts, network
+  techniques: T1059, T1071
+  blind: a port that weapon.exe opens, since the event is a connection it makes
+  blind: the purpose of a call, so ordinary work through weapon is reported too
+  blind: a weapon.exe with another name
+
   sysmon-weapon.xml — Sysmon config fragment (Windows) for the weapon pattern.
   Merge into your Sysmon schema; adapt image paths. See PAPER.md §7.2.
 

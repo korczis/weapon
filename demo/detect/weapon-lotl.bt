@@ -1,5 +1,12 @@
 #!/usr/bin/env bpftrace
 /*
+ * detection: weapon-lotl
+ * reads: process-starts
+ * techniques: T1059
+ * blind: what is started, since it reports every program that a listed name starts
+ * blind: a start typed at a terminal, whoever types it
+ * blind: on Linux a thread may have another name than its program, and weapon's servers start recipes on such threads
+ *
  * weapon-lotl.bt — flag dev-tool execution driven by something other than a
  * human shell/terminal/IDE. The agent-driven LOTL pattern (PAPER.md §7.2)
  * shows up as `just`/`cargo`/node spawned under a network broker, not a tty.

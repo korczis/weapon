@@ -40,7 +40,7 @@ had invented the records, so they agreed with the mistakes. ADR 0006 lists them.
 another limit.
 
 These tests see the pinned versions. A neighbour that changes on its own trunk fails nothing here until
-the pin moves. No test sees a real banner: nothing is transmitted, so records are written by hand and a
+the pin moves. No test sees a real banner: these scans run `offline` or ask for no texts, so such records are written by hand and a
 reviewer compares them with the neighbour's source.
 
 # Verification

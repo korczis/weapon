@@ -11,7 +11,9 @@ pub mod html;
 pub mod look;
 pub mod model;
 pub mod paper;
+pub mod parts;
 pub mod project;
+pub mod relations;
 pub mod results;
 pub mod rules;
 pub mod scripts;
@@ -19,7 +21,6 @@ pub mod suites;
 pub mod topics;
 pub mod typeset;
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -92,15 +93,13 @@ fn data(
     };
     let references = read(&site.join("i18n/references.toml"))?;
     let topic_texts = filled("topics", texts)?;
-    let topic_ids: BTreeSet<String> = topic_texts.iter().map(|(id, _)| id.clone()).collect();
     let topics = topics::load(&references, &topic_texts)?;
-    let cases = cases::load(
-        &references,
-        &topic_ids,
-        &filled("use-cases", maybe_texts)?,
-        &filled("applications", maybe_texts)?,
-        &filled("services", maybe_texts)?,
-    )?;
+    let papers = filled("use-cases", maybe_texts)?;
+    let applications = filled("applications", maybe_texts)?;
+    let services = filled("services", maybe_texts)?;
+    let cases = cases::load(&references, &papers, &applications, &services)?;
+    // A relation that leads nowhere is the cause of works nothing cites: it is told first.
+    project::relations(&topics, &cases)?;
     let mut faults = topics.unused(&cases.cited());
     faults.extend(cases.papers());
     faults.extend(evidence.missing(topics.tests().into_iter().chain(cases.tests())));

@@ -23,11 +23,12 @@ shared by every checkout. The sections, and what each one is for:
 | section | holds |
 |---|---|
 | `policy.yaml` | the one provider-neutral policy: budgets, verification, retention, enforcement, projections |
+| `scope.yaml` | which files of the repository a worker reads, and which it never reads |
 | `profiles/` | execution profiles, one file each: capability, effort, verbosity, context toggles, verification |
 | `rules/` | portable rule objects: the vendored Majordomus baseline and this repository's own rules |
 | `prompts/` | reusable prompt assets rendered from durable state |
 | `skills/` | reusable provider-neutral operational procedures |
-| `workflows/` | multi-step processes a worker follows: the task lifecycle, taking work from the plan, continuity |
+| `workflows/` | multi-step processes a worker follows: the task lifecycle, taking work from the plan, continuity, writing a Majordomus use case |
 | `knowledge/` | declarations of where repository knowledge lives; curated notes, never copies of the repository |
 | `adrs/` | accepted, durable architecture decisions |
 | `sessions/` | one record per closed episode of work |
