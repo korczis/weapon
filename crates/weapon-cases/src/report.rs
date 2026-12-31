@@ -4,14 +4,16 @@
 //! Whatever is uncertain stands in the text: what nobody reviewed, what contradicts, which source did not
 //! answer, and what the method cannot show.
 
+use std::collections::BTreeMap;
 use std::fmt::Write;
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::case::{Case, Judged};
 use crate::cite::Cite;
-use crate::item::KINDS;
+use crate::item::{Holds, KINDS};
 use crate::journal::hash;
 use crate::outcome::Outcome;
 use crate::pack::{self, End};
@@ -55,6 +57,16 @@ fn plain(text: &str) -> String {
     out
 }
 
+/// What a client reads for the names of the program: the facts, and the values that a fact may only have.
+#[derive(Deserialize)]
+struct Named {
+    fact: BTreeMap<String, pack::Text>,
+    value: BTreeMap<String, pack::Text>,
+}
+
+static NAMED: LazyLock<Named> =
+    LazyLock::new(|| toml::from_str(include_str!("../words.toml")).expect("read by a test"));
+
 struct Words(Language);
 
 impl Words {
@@ -64,6 +76,18 @@ impl Words {
 
     fn text<'a>(&self, both: &'a pack::Text) -> &'a str {
         self.of([&both.en, &both.cs])
+    }
+
+    /// One fact as a client reads it. A name without a word, from a newer form, stands as it is.
+    fn fact(&self, kind: &str, name: &str, value: &str) -> String {
+        let fixed = |f: &&crate::item::Fact| f.name == name && matches!(f.holds, Holds::OneOf(_));
+        let kind = KINDS.iter().find(|k| k.name == kind);
+        let word = kind
+            .and_then(|k| k.facts.iter().find(fixed))
+            .and_then(|_| NAMED.value.get(value));
+        let told = word.map_or_else(|| plain(value), |w| self.text(w).into());
+        let name = NAMED.fact.get(name).map_or(name, |w| self.text(w));
+        format!("{name}: {told}")
     }
 }
 
@@ -108,7 +132,10 @@ impl Writer<'_> {
         for cite in places {
             let word = self.say.of(both);
             let line = match self.cases.excerpt(self.case, cite)? {
-                Some(found) => format!("  - {word} [{cite}]: “{}”", plain(&found)),
+                Some(found) => {
+                    let [open, close] = [self.say.of(["“", "„"]), self.say.of(["”", "“"])];
+                    format!("  - {word} [{cite}]: {open}{}{close}", plain(&found))
+                }
                 None => format!("  - {word} [{cite}]"),
             };
             self.line(&line);
@@ -128,12 +155,20 @@ impl Writer<'_> {
             item.id,
             plain(&item.text)
         ));
-        let shown = item
+        // In the order of the table, which reads from what it is to what it rests on.
+        let order = |name: &str| {
+            let kind = KINDS.iter().find(|k| k.name == item.kind);
+            kind.and_then(|k| k.facts.iter().position(|f| f.name == name))
+        };
+        let mut shown: Vec<_> = item
             .facts
             .iter()
-            .filter(|(name, _)| item.kind != "event" || *name != "at");
+            .filter(|(name, _)| item.kind != "event" || *name != "at")
+            .collect();
+        shown.sort_by_key(|(name, _)| order(name));
         let facts: Vec<_> = shown
-            .map(|(name, value)| format!("`{name}` {}", plain(value)))
+            .into_iter()
+            .map(|(name, value)| self.say.fact(&item.kind, name, value))
             .collect();
         if !facts.is_empty() {
             self.line(&format!("  - {}", facts.join("; ")));
@@ -294,7 +329,7 @@ impl Writer<'_> {
                 }
                 None => format!(
                     "{} {}",
-                    self.say.of(["original from", "originál od"]),
+                    self.say.of(["original, from:", "originál, zdroj:"]),
                     plain(&one.source)
                 ),
             };
@@ -379,5 +414,46 @@ pub fn clear(value: &mut Value) {
         Value::Array(all) => all.iter_mut().for_each(clear),
         Value::Object(all) => all.values_mut().for_each(clear),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn every_name_that_a_report_shows_has_its_words() {
+        let facts = || KINDS.iter().flat_map(|k| k.facts);
+        let values = facts().flat_map(|f| match f.holds {
+            Holds::OneOf(all) => all,
+            _ => &[],
+        });
+        let names: BTreeSet<_> = facts().map(|f| f.name).collect();
+        let values: BTreeSet<_> = values.copied().collect();
+        let told = |all: &'static BTreeMap<String, pack::Text>| -> BTreeSet<&str> {
+            all.keys().map(String::as_str).collect()
+        };
+        assert_eq!((names, values), (told(&NAMED.fact), told(&NAMED.value)));
+        let words = NAMED.fact.values().chain(NAMED.value.values());
+        assert!(words
+            .into_iter()
+            .all(|w| !w.en.is_empty() && !w.cs.is_empty()));
+    }
+
+    #[test]
+    fn a_fact_is_told_in_the_language_of_the_report() {
+        let (en, cs) = (Words(Language::En), Words(Language::Cs));
+        assert_eq!(
+            cs.fact("decision", "result", "cannot_decide"),
+            "výsledek: nelze rozhodnout"
+        );
+        assert_eq!(
+            en.fact("relation", "standing", "candidate"),
+            "stands as: only a candidate"
+        );
+        // A free text is the client's own, also when it is a word that weapon has.
+        assert_eq!(cs.fact("action", "owner", "company"), "odpovídá: company");
+        assert_eq!(cs.fact("later", "colour", "a_b"), "colour: a\\_b");
     }
 }

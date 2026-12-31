@@ -814,7 +814,7 @@
     "review_by": "Kdo posuzuje. weapon jméno neověřuje",
     "review_supports": "Místa, která to ukazují; provedení a ověření potřebují aspoň jedno",
     "review_to": "Nový stav. Opatření jde od revize přes autorizaci a provedení k ověření",
-    "review_why": "Důvod",
+    "review_why": "Proč tak rozhodl",
     "scheme": "Kdo identifikátor přiděluje, třeba rejstřík (entity)",
     "scope": "Do čeho se smí nahlížet. Stojí ve zprávě a samo nic neomezuje",
     "script": "Skript v Rhai z volání `on(name, handler)`",

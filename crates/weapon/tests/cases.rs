@@ -173,7 +173,7 @@ fn a_mail_becomes_a_reviewed_report_from_the_command_line() {
     let text = std::fs::read_to_string(place.0.join("out/report.md")).unwrap();
     assert_eq!(told["text"], text);
     assert!(
-        text.contains("“Pay by Friday.”") && text.contains("Otázka je zodpovězena"),
+        text.contains("„Pay by Friday.“") && text.contains("Otázka je zodpovězena"),
         "{text}"
     );
     let manifest: Value =
