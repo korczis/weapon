@@ -1,4 +1,4 @@
-<!-- of: 10343e76 -->
+<!-- of: 3d119d7e -->
 # weapon
 
 *[English](README.md)*
@@ -35,7 +35,7 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   a s otiskem SHA-256 toho, co ji určuje, a řekne, co nepokrývá. `weapon drift before.json` řekne, co od té doby
   přibylo, zmizelo nebo se změnilo a která část se změnila. `weapon invoke --expect <sha256> <id>` nespustí nic,
   když je definice jiná ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
-- **Co za weaponem stojí, se dozvíte, aniž by se toho ptal.** `weapon providers` vypíše programy, knihovny
+- **Co stojí za weaponem, vám řekne, aniž by se kohokoli ptal.** `weapon providers` vypíše programy, knihovny
   a připojené servery. Zvlášť řekne, zda je každý nainstalovaný, nastavený, připnutý na jeden obsah a povolený
   a kdy podle auditního logu naposledy odpověděl nebo selhal
   ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
@@ -109,7 +109,8 @@ Pro vaše **vlastní** systémy, nebo pro ty, na jejichž testování máte smlo
   vlastní povolení: [`docs/flows.md`](docs/flows.cs.md).
 - **Případ od podkladů ke zprávě.** `weapon case` ukládá, co klient předal, pod SHA-256 a každý výrok o tom cituje
   místo, které existuje. Říká, kdo co posoudil, odlišuje zdroj, který neodpověděl, od zdroje bez záznamu a napíše zprávu
-  i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. weapon nezná uživatele, takže jméno toho, kdo posuzoval, je jen
+  i s tím, co zůstává otevřené. Předlohou je devět služeb buňky. PDF, dokument Wordu, webovou stránku nebo obrázek pro něj přečte ExifTool, pdftotext,
+  Tesseract nebo Pandoc. Program dostane jen obsah, ne cestu k souboru ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). weapon nezná uživatele, takže jméno toho, kdo posuzoval, je jen
   to, co volající napsal: [`docs/cases.md`](docs/cases.cs.md).
 - **waveglass a jeho knihovna.** weapon se ptá rádiového serveru waveglass, co je v éteru, a průzkumnou knihovnu
   waveglassu načítá jako modul WebAssembly: připnutý otiskem, bez jediného importu, s omezeným počtem instrukcí

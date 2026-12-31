@@ -10,6 +10,7 @@ description = "Runs one program of the arsenal and tells what it does while it d
 
 [dependencies]
 weapon-arsenal = { path = "../weapon-arsenal" }
+weapon-cases = { path = "../weapon-cases" }
 weapon-core = { path = "../weapon-core" }
 serde.workspace = true
 serde_json.workspace = true

@@ -2002,6 +2002,7 @@ dependencies = [
  "sha2",
  "tokio",
  "weapon-arsenal",
+ "weapon-cases",
  "weapon-core",
 ]
 

@@ -208,7 +208,8 @@ en = '''
 | `correlate` | a judgement of two sightings the caller gives, and a line in the audit log when they are joined | orchestrate mode |
 | `react` | the reading tools of the configured servers, called by handlers the caller writes | introspect and orchestrate mode, configured scanner; nothing that changes is called |
 | `cases`, `case`, `evidence` | every case that the operator keeps on this machine | introspect and orchestrate mode; known forms of secrets are taken out of the answer |
-| `open_case`, `add_evidence`, `read_evidence`, `source`, `state`, `review` | a new line in the journal of a case, whose earlier lines stay | introspect and orchestrate mode, a place that exists for each citation, the permitted next state, a log that can be written |
+| `read_evidence` | new artifacts and a line in the journal of a case; for a document or a picture a program on the machine is started | introspect and orchestrate mode, the fixed list of readers and their arguments, the setting `lookups` for those that are programs, a log that can be written |
+| `open_case`, `add_evidence`, `source`, `state`, `review` | a new line in the journal of a case, whose earlier lines stay | introspect and orchestrate mode, a place that exists for each citation, the permitted next state, a log that can be written |
 | `report` | the text of a case, and a copy kept in it on request | introspect and orchestrate mode; known forms of secrets are taken out |
 | `forget_case` | the deletion of a case for good | introspect and orchestrate mode, the title of the case repeated, a log that can be written |
 | `audit` | whether the audit log is whole, and which actions have no end | introspect and orchestrate mode |
@@ -237,7 +238,8 @@ cs = '''
 | `correlate` | posouzení dvou pozorování, která zadá volající, a při spojení řádek v auditním logu | režim orchestrate |
 | `react` | čtoucí nástroje nastavených serverů, které volají obsluhy od volajícího | režimy introspect a orchestrate, nastavený skener; nic, co mění, se nezavolá |
 | `cases`, `case`, `evidence` | každý případ, který provozovatel na tomto stroji vede | režimy introspect a orchestrate; známé podoby tajných údajů se z odpovědi vynechají |
-| `open_case`, `add_evidence`, `read_evidence`, `source`, `state`, `review` | nový řádek v journalu případu, jehož dřívější řádky zůstanou | režimy introspect a orchestrate, existující místo u každé citace, povolený další stav, log, do kterého lze zapsat |
+| `read_evidence` | nové podklady a řádek v journalu případu; u dokumentu nebo obrázku se spustí program na stroji | režimy introspect a orchestrate, pevný seznam čteček a jejich argumentů, u čteček, které jsou programy, nastavení `lookups`, log, do kterého lze zapsat |
+| `open_case`, `add_evidence`, `source`, `state`, `review` | nový řádek v journalu případu, jehož dřívější řádky zůstanou | režimy introspect a orchestrate, existující místo u každé citace, povolený další stav, log, do kterého lze zapsat |
 | `report` | text případu a na požádání jeho kopie uložená v něm | režimy introspect a orchestrate; známé podoby tajných údajů se vynechají |
 | `forget_case` | smazání případu nadobro | režimy introspect a orchestrate, zopakovaný název případu, log, do kterého lze zapsat |
 | `audit` | zda je auditní log celý a které akce nemají konec | režimy introspect a orchestrate |

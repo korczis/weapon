@@ -36,7 +36,7 @@ For your **own** systems, or ones you are contracted to test.
   runs nothing when the definition is another one ([ADR 0013](docs/adr/0013-danger-follows-the-text.md)).
 - **What stands behind weapon is told without asking it.** `weapon providers` lists the programs, libraries and
   joined servers with a separate answer for installed, configured, pinned and allowed, and with the last time
-  each answered or failed by the audit log ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
+  each answered or failed, according to the audit log ([ADR 0019](docs/adr/0019-the-state-of-a-provider-is-not-one-word.md)).
 - **A recipe gets no more arguments than it takes.** `just` would run a word too many as a second
   recipe; weapon refuses it.
 - **A recipe's arguments are plain words.** `just` writes them into the text of a shell. weapon
@@ -110,7 +110,8 @@ For your **own** systems, or ones you are contracted to test.
 - **A case from the material to the report.** `weapon case` keeps what a client handed over under its SHA-256, and
   every statement about it cites a place that exists. It says who reviewed what, tells a source that did not answer from
   one that has no record, and writes a report with what is still open. Nine services of the cell are
-  its templates; weapon knows no users, so a reviewer's name is only what the caller wrote: [`docs/cases.md`](docs/cases.md).
+  its templates. ExifTool, pdftotext, Tesseract and Pandoc read a PDF, a Word document, a web page or a picture for it. They get
+  the content and no path to a file ([ADR 0021](docs/adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md)). weapon knows no users, so a reviewer's name is only what the caller wrote: [`docs/cases.md`](docs/cases.md).
 - **waveglass and its library.** weapon asks the waveglass radio server what is on the air, and
   loads waveglass's survey library as a WebAssembly module: pinned by hash, importing nothing,
   limited in instructions and memory (`[[library]]`, `weapon library`).

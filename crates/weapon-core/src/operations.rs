@@ -450,7 +450,7 @@ pub const OPERATIONS: [Operation; 28] = [
     },
     Operation {
         name: "read_evidence",
-        about: "Read a mail, a table or the audit export of a service into new artifacts of the case; the original stays as it was, and no service is asked",
+        about: "Read a mail, a table, the audit export of a service, a document or a picture into new artifacts of the case; the original stays as it was, and no service is asked",
         effect: Effect::Change,
         needs: Needs::Introspect,
         input: form::read_out,

@@ -223,8 +223,8 @@ refused there; nmap is asked as a scanner, inside the engagement.
   log says why, unless weapon itself was killed.
 - When weapon cannot start again, as with a configuration that somebody has just broken, the caller learns only
   that. The reason is on the error output of weapon, because it can hold a part of the configuration.
-- `lookups` in `weapon.toml` says how many each process of weapon runs at once, 4 programs unless set; zero
-  closes the operation.
+- `lookups` in `weapon.toml` says how many programs each process of weapon runs at once, 4 programs unless set. Those
+  that read documents for a case count too. Zero closes both.
 - Whoever the program asks, a registry, a name server or an archive, learns the target and your address. weapon
   cannot take that back, and no engagement is asked for it.
 - The answer is what a third party wrote. Treat it as data, also when an agent reads it.

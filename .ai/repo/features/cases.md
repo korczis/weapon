@@ -17,7 +17,8 @@ rules: [project.a-case-says-what-it-rests-on, project.refusals-are-logged-and-do
 ## What it does
 
 A case follows the steps of one of the cell's services and says at any time what it still lacks. A mail, a table and
-the audit exports of common services are read into events for its timeline.
+the audit exports of common services are read into events for its timeline. A PDF, a Word document, a saved web page and
+the text in a picture are read by programs of this machine that get no path, and the run keeps their version.
 
 ## What it does not do
 

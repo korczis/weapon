@@ -20,14 +20,15 @@ no provider is judged by one flag such as `ready`.
 
 ## Decision
 
-- One operation, `providers`, lists all three. Its list is made of the arsenal's catalogue and the
-  configuration, so there is no second register to keep.
+- One operation, `providers`, lists all three. Its list is made of the arsenal's catalogue, the table of the
+  programs that read documents and the configuration, so there is no separate register to keep.
 - Each question has its own answer: yes, no or not known, with the reason for the last two.
   - `installed`: the program is found on `PATH`, the library's file is there with its hash, the program of
-    a server can be started. For a server at a `url` it is not known.
+    a server can be started. For a server at an `http` address it is not known.
   - `configured`: the entry can be used. For nmap it is an engagement that can be read and is not over.
-  - `pinned`: weapon refuses another content than the one that the operator looked at.
-  - `allowed`: the modes let it be asked now. Each call is judged again.
+  - `pinned`: weapon refuses a library whose file has another hash, and a server that describes its tools otherwise
+    than its `contract` says. The code of a server is not held, and a program is never pinned.
+  - `allowed`: the modes and `lookups` let it be asked now. Each call is judged again.
 - `answered` and `failed` are the last ends of its runs in the audit log, with the time and the line. A
   run whose answer is cut counts as failed, and so does `dig` when the name server failed. A
   provider that failed after it answered shows both, and the later line says how it stands.

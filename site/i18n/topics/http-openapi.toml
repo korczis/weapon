@@ -22,7 +22,7 @@ en = '''
 - `POST /correlate` judges whether [a radio and a network sighting](topic:weak-evidence) may be of one device.
 - `POST /cases` lists the [cases of clients](topic:cases) and `POST /open_case` opens one. `POST /case` shows what it holds and lacks, `POST /add_evidence`, `POST /evidence` and `POST /read_evidence` take, show and read a document, `POST /source` keeps how a source answered, `POST /state` and `POST /review` add a statement and judge it, `POST /report` writes the report and `POST /forget_case` deletes the case.
 - `POST /react` rehearses [handlers](topic:event-reactions) on one job and changes nothing.
-- `POST /providers` says how ready each program, library and joined server is, from the configuration and the audit log, and asks none of them.
+- `POST /providers` tells the state of each program, library and joined server, from the configuration and the audit log, and asks none of them.
 - `POST /manifest` lists every capability with the hash of what defines it, and `POST /drift` says what changed since.
 - `GET /healthz` answers while the server runs, and `GET /summary` tells its modes and how many capabilities of each kind it found.
 - `POST /scan` plans or starts a scan inside the [engagement](topic:scoped-recon), which `POST /engagement` shows. `POST /jobs`, `POST /events`, `POST /records` and `POST /stop` list, follow, read and cancel jobs, and `POST /compare` says what changed between two.

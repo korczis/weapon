@@ -17,6 +17,7 @@ pub mod correlation;
 mod danger_cases;
 pub mod definition;
 pub mod discovery;
+pub mod document;
 pub mod egress;
 pub mod engagement;
 pub mod federation;

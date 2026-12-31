@@ -144,6 +144,12 @@ pub fn programs(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<Pro
         name: tool.id,
         about: tool.about,
         active: tool.mode == Mode::Active,
+        leaves: match tool.mode {
+            Mode::Active => "packets, to the addresses the engagement permits",
+            Mode::Passive => {
+                "the name or address asked about, to registries, archives or name servers"
+            }
+        },
         danger: tool.danger(),
         missing: find(tool.program, &env).err(),
     };

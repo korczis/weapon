@@ -41,8 +41,8 @@ rhai_dir = ".weapon/scripts"
 # do not ask it.
 engagement = ""
 
-# How many passive programs (whois, dig, subfinder, gau, dnstwist) each process of weapon runs at
-# once for the callers of `lookup`. 0: none.
+# How many programs each process of weapon runs at once for its callers: the passive ones of `lookup`
+# (whois, dig, subfinder, gau, dnstwist) and those that read a document for a case. 0: none.
 # lookups = 4
 
 # Exec also needs a non-empty token, supplied out of band.

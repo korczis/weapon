@@ -8,6 +8,7 @@
 //! - [`store`]: the folders of the cases;
 //! - [`pack`]: the services as data, and what a case still lacks for one;
 //! - [`read`]: what is read out of a handed over mail, export or table, without another program;
+//! - [`document`]: the readers that are programs, such as ExifTool, and what is made of their answers;
 //! - [`report`]: the text for a client and its manifest;
 //! - [`redact`]: what is taken out of every text that leaves a case.
 //!
@@ -16,6 +17,7 @@
 
 pub mod case;
 pub mod cite;
+pub mod document;
 pub mod item;
 pub mod journal;
 pub mod outcome;

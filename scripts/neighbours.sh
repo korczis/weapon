@@ -6,7 +6,8 @@
 # WEAPON_ALGOGLYPH_LAB, else built from the pinned submodule under external/ (masscan, waveglass, algoglyph) or installed as a pinned release
 # (majordomus). A missing one is an error, never a skip. nmap has to be
 # installed; it is asked for this machine only (crates/weapon/tests/arsenal.rs), or for a network inside it
-# (scripts/lab.sh), and nothing leaves it.
+# (scripts/lab.sh), and nothing leaves it. ExifTool, pdftotext, Tesseract and Pandoc read constructed documents
+# (crates/weapon/tests/documents.rs).
 #
 # Last, the console of `weapon serve` runs in a browser against the real masscan and algoglyph, and the
 # record that its other tests answer with (tests/scanner.json) is compared with the real scanner, and so
@@ -15,6 +16,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 
+for reader in exiftool pdftotext tesseract pandoc; do
+    command -v "$reader" || { echo "$reader is missing: docs/cases.md says how to install it" >&2; exit 1; }
+done
 nmap --version | head -1 || { echo "nmap is missing: install it with brew or apt" >&2; exit 1; }
 
 source_of() {
@@ -80,6 +84,7 @@ cargo test --locked -p weapon --test majordomus -- --ignored "$@"
 cargo test --locked -p weapon --test algoglyph -- --ignored "$@"
 cargo test --locked -p weapon --test arsenal -- --ignored "$@"
 cargo test --locked -p weapon --test flow -- --ignored the_real_nmap_is
+cargo test --locked -p weapon --test documents -- --ignored "$@"
 # The real masscan and nmap as one flow. Both send, inside a network that this machine makes for them and
 # that has no way out; only Linux can make one.
 if [ "$(uname)" = Linux ]; then

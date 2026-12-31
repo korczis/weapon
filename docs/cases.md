@@ -104,11 +104,49 @@ the report, in English and in Czech. Two of the nine end with the answer that th
 
 ## What weapon reads
 
-`mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The others are audit exports: the
-name of each, its form and the address of its description stand in
-[`exports.toml`](../crates/weapon-cases/exports.toml). weapon reads the file you hand it and asks no service. A line that it
+`mail` splits a message into headers, text and attachments. `table` reads CSV with a line of names. The readers of audit exports stand in
+[`exports.toml`](../crates/weapon-cases/exports.toml), with the name of each, its form and the address of its
+description. weapon reads these files itself and asks no service. A line that it
 could not read makes the run partial, and the answer says how many there were. With `events` the earliest events found also
 become statements on the timeline.
+
+### A PDF, a Word document, a web page or a picture
+
+These are read by a program on your machine. weapon hands it the bytes and takes the text; the program gets no path to a file
+and no argument of yours, can write nothing into a file, and is stopped after 60 seconds or 16 MiB. Why, and what this does not bound, stands in
+[ADR 0021](adr/0021-a-document-is-read-by-a-program-that-gets-no-path.md).
+
+<!-- derived:documents -->
+| Reader | Program | How it is called |
+| --- | --- | --- |
+| `metadata` | [exiftool](https://exiftool.org/exiftool_pod.html) | `exiftool -config '' -json -G1 --System:all -` |
+| `pdf` | [pdftotext](https://poppler.freedesktop.org/) | `pdftotext -layout -enc UTF-8 - -` |
+| `ocr` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l eng` |
+| `ocr_czech` | [tesseract](https://tesseract-ocr.github.io/tessdoc/) | `tesseract stdin stdout -l ces+eng` |
+| `docx` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f docx -t plain --wrap=none` |
+| `odt` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f odt -t plain --wrap=none` |
+| `html` | [pandoc](https://pandoc.org/MANUAL.html) | `pandoc +RTS -M512M -RTS --sandbox -f html -t plain --wrap=none` |
+<!-- /derived -->
+
+```sh
+weapon case read CASE a4 pdf                       # the text, page by page: cite it as a5#P2
+weapon case read CASE a4 metadata                  # what the file says of itself
+weapon providers                                   # which of the programs are installed here
+```
+
+- When a program or the language data of Tesseract are not installed, the run ends with `dependency_missing`.
+  `weapon providers` looks for the programs only, not for the language data. Install all with
+  `brew install exiftool poppler tesseract tesseract-lang pandoc`, or with
+  `apt-get install libimage-exiftool-perl poppler-utils tesseract-ocr tesseract-ocr-ces pandoc`.
+- A page of a PDF without text may be a scan, so the answer is partial and says which pages these
+  are, up to twenty, or that no text was found at all. Export the page as a PNG,
+  JPEG or TIFF, hand that over and read it with `ocr` or `ocr_czech`.
+- A recognised text can be wrong. Compare it with the picture before you cite it.
+- Metadata say what somebody or some program wrote into the file. They are no proof of origin or time.
+- The run keeps the version of the program and its whole command line, so somebody else can repeat the call. It does
+  not keep which language data Tesseract used, and other data can give another text.
+- `lookups` in the configuration bounds how many programs each process of weapon runs at once, those of `weapon lookup`
+  included. With `0` none runs, and these readers are refused.
 
 ## Where it lies and who can read it
 
@@ -120,7 +158,8 @@ one before.
 - Whoever has the local token, or your account, reads every case. Clients that must be kept apart get a configuration each,
   with an audit log of its own.
 - The files are not encrypted by weapon.
-- The audit log holds the id of a case and the hashes of what was added, and no text of a client.
+- The audit log holds the id of a case, the hashes of what was added and which program read which artifact, and no
+  text of a client.
 - Known forms of secrets, such as keys, tokens and a password behind its name, are replaced in every answer and report. The original
   keeps them, and so does `weapon case export`. A form that weapon does not know stays, so read a report before you hand it over.
 - `keep_days` says when a client wants the case deleted. weapon shows that it is due and deletes nothing by itself.

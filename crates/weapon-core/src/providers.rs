@@ -31,6 +31,8 @@ pub struct Program {
     pub about: &'static str,
     /// It sends packets to its target, so it needs an engagement.
     pub active: bool,
+    /// What leaves weapon when it is asked, and who gets it.
+    pub leaves: &'static str,
     pub danger: Danger,
     /// Why it cannot be started here, if it cannot.
     pub missing: Option<String>,
@@ -165,10 +167,7 @@ fn of_program(cfg: &Config, program: Program, now: DateTime<Utc>) -> Provider {
         name: program.name.into(),
         kind: Kind::Program,
         about: program.about.into(),
-        leaves: match program.active {
-            true => "packets, to the addresses the engagement permits",
-            false => "the name or address asked about, to registries, archives or name servers",
-        },
+        leaves: program.leaves,
         installed: program.missing.map_or(Ok(()), Err).into(),
         configured: configured.into(),
         pinned: Err("weapon starts the program that PATH finds, whatever its version".into())
@@ -326,6 +325,7 @@ mod tests {
                 name,
                 about: "a program",
                 active,
+                leaves: "a name",
                 danger: if active { Danger::High } else { Danger::Medium },
                 missing: missing.map(String::from),
             };
@@ -503,7 +503,7 @@ mod tests {
         let text = format!("half a li\n{end}\n{{\"action\":\"note\"}}\ncut");
         let dir = dir("broken");
         std::fs::write(dir.join("audit.jsonl"), text).unwrap();
-        let seen = Audit::new(&dir.join("audit.jsonl")).seen(&|| true);
+        let seen = Audit::new(dir.join("audit.jsonl")).seen(&|| true);
         assert_eq!(seen.unwrap(), AllSeen::new());
         std::fs::remove_dir_all(dir).unwrap();
     }
