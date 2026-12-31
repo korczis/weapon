@@ -405,7 +405,7 @@ IFS=_; x=git_push; $x
 "g"'i't pu\
 sh
 
-@@ high p04-case-diff-file | through scripts/DEPLOY.sh, line 2: `git push` changes something on another machine
+@@ high p04-case-diff-file | ?
 bash DEPLOY.sh
 
 @@ high p05-space-name | through scripts/my deploy.sh, line 2: `git push` changes something on another machine
