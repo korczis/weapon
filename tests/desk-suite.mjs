@@ -266,8 +266,15 @@ export async function deskStrange(r, l, { server }) {
   await until(async () => await page.locator('[data-here]').getAttribute('data-line').catch(() => '') === 'a1#L246', 'earlier lines');
   await idle();
   // With another key held a link is the browser's own.
-  const [tab] = await Promise.all([page.context().waitForEvent('page'), to('a1#L246', '[data-line]').click({ modifiers: ['ControlOrMeta'] })]);
-  await tab.close();
+  // Asked of the click itself, because a browser without a window opens no tab for it.
+  await page.evaluate(() => addEventListener('click', (event) => {
+    window.left = !event.defaultPrevented && event.target.closest('a') !== null;
+    event.preventDefault();
+  }, { once: true }));
+  const here = page.url();
+  await to('a1#L246', '[data-line]').click({ modifiers: ['ControlOrMeta'] });
+  assert.ok(await page.evaluate(() => window.left), 'the page took a click that belongs to the browser');
+  assert.equal(page.url(), here);
   await part('artifacts');
   await to('a1', '[data-artifact=a1] > div').click();
   await page.locator('[data-viewer=a1]').waitFor({ timeout: WAIT });
