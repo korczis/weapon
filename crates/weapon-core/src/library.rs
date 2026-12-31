@@ -643,6 +643,54 @@ pub(crate) mod tests {
         assert_eq!(lib.call(&json!({})).unwrap_err(), "l: c: r");
     }
 
+    /// The lab of the site answers these cases by its model, `library` in site/static/assets/labs.js.
+    #[test]
+    fn the_lab_of_the_site_answers_as_a_library_does() {
+        let all: Value =
+            serde_json::from_str(include_str!("../../../tests/lab-vectors.json")).unwrap();
+        let refusals = [
+            ("names no exports", "nothing"),
+            ("names both", "both"),
+            ("names only part", "part"),
+            ("names another", "changed"),
+            ("may ask for nothing", "imports"),
+        ];
+        for case in all["library"].as_array().unwrap() {
+            let asked = &case["in"];
+            let named = |key: &str, export: &str| (asked[key] == true).then(|| export.to_string());
+            let answer = asked["answer"].as_str().unwrap();
+            let bytes = if asked["input"] == true {
+                run_module(answer.as_bytes())
+            } else {
+                module(&FROM_ZERO, &answers(answer), asked["imports"] != "")
+            };
+            let mut entry = entry(&bytes);
+            entry.entry = named("entry", "ask");
+            entry.alloc = named("alloc", "wg_alloc");
+            entry.free = named("free", "wg_free");
+            entry.input = named("input", "input");
+            entry.run = named("run", "run");
+            entry.output = named("output", "output");
+            if asked["changed"] == true {
+                entry.sha256 = hash(b"another file");
+            }
+            let said = match Library::load(&entry, &bytes) {
+                Err(why) => {
+                    let known = refusals.iter().find(|(text, _)| why.contains(text));
+                    json!({ "refused": known.expect(&why).1 })
+                }
+                Ok(mut library) => match library.call(&json!({})) {
+                    Ok(value) => json!({ "value": value }),
+                    Err(_) if serde_json::from_str::<Value>(answer).is_err() => {
+                        json!({ "refused": "no_json" })
+                    }
+                    Err(why) => json!({ "error": why.strip_prefix("l: ").unwrap() }),
+                },
+            };
+            assert_eq!(said, case["out"], "{asked}");
+        }
+    }
+
     #[test]
     #[should_panic(expected = "one-byte constant")]
     fn run_module_guards_its_one_byte_length() {

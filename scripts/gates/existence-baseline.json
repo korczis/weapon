@@ -1,29 +1,4 @@
 {
   "description": "The gaps scripts/gates/existence.mjs tolerates: check (feature.surface), finding, reason and the issue that will close it. It only shrinks.",
-  "entries": [
-    {
-      "check": "libraries.explained",
-      "finding": "topics/ does not say how it is reached",
-      "reason": "No topic of the site explains libraries yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "libraries.landing",
-      "finding": "en landing does not link to it",
-      "reason": "No topic of the site explains libraries yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "libraries.lab",
-      "finding": "topics/ has nothing to try",
-      "reason": "No topic of the site explains libraries yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
-      "check": "libraries.production",
-      "finding": "topics/ is not in the sitemap production is checked by",
-      "reason": "No topic of the site explains libraries yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    }
-  ]
+  "entries": []
 }

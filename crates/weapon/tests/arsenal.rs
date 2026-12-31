@@ -1443,6 +1443,25 @@ fn a_keeper_with_another_configuration_refuses() {
     assert!(!desk.0.join("audit.jsonl.jobs").exists());
 }
 
+/// The operator breaks the configuration under a running server, in the line of a token. The keeper of
+/// a job cannot read it, and what it says reaches the caller.
+#[test]
+fn a_broken_configuration_is_not_quoted_to_who_asks_for_a_job() {
+    let desk = Desk::new("broken", "touch \"$D/started\"");
+    desk.federate();
+    let mut server = desk.server();
+    let file = desk.0.join("weapon.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("exec_token = 'topsecret\n{text}")).unwrap();
+    let action = json!({ "range": ["192.0.2.0/30"], "ports": "80", "rate": 10, "deadline-seconds": 60, "idempotency-key": "k" });
+    let why = call(&mut server, "scan_start", action).unwrap_err();
+    assert!(
+        why.contains("line 1") && !why.contains("topsecret"),
+        "{why}"
+    );
+    assert!(!desk.0.join("started").exists());
+}
+
 #[test]
 fn the_server_answers_as_a_scanner_does() {
     let desk = Desk::new("server", FOUND);

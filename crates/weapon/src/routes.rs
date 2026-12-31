@@ -5,16 +5,17 @@
 //! `get` and `post` make a row, and each takes one handler for its one method: a second method is a
 //! second row, with its own words.
 
-use axum::extract::State;
+use axum::extract::{Query, Request as Asked, State};
 use axum::handler::Handler;
 use axum::http::HeaderMap;
-use axum::middleware;
+use axum::middleware::{self, Next};
+use axum::response::IntoResponse;
 use axum::routing::{on, MethodFilter, MethodRouter};
 use axum::Router;
 use serde_json::{json, Value};
 use weapon_core::capability::CapabilityKind;
 use weapon_core::operations::OPERATIONS;
-use weapon_core::request::{Exec, Invoke, Request, Script};
+use weapon_core::request::{only, Exec, Invoke, Request, Script};
 
 use crate::app::AppState;
 use crate::door;
@@ -63,10 +64,76 @@ impl Route {
             words["responses"]["401"] =
                 json!({ "description": "the local token is missing or wrong" });
         }
+        if words["x-page"].is_null() && words["responses"]["400"].is_null() {
+            words["responses"]["400"] = json!({ "description": "an unknown parameter" });
+        }
         self.words = Some(words);
         self
     }
+
+    /// How the log names a look at what there is, for a row that shows it.
+    fn looks(&self) -> Option<&str> {
+        let words = self.words.as_ref()?;
+        (words["responses"]["403"]["description"] == BLIND).then_some(match self.path.as_str() {
+            "/capabilities" => "list",
+            "/capabilities/{id}" => "describe",
+            path => path.trim_start_matches('/'),
+        })
+    }
+
+    /// The names its document gives to the address after the question mark. None for a page, which
+    /// keeps its own state there, and for what is no answer of the API.
+    fn query(&self) -> Option<Vec<String>> {
+        let words = self.words.as_ref().filter(|w| w["x-page"].is_null())?;
+        let all = words["parameters"].as_array().into_iter().flatten();
+        let query = all.filter(|p| p["in"] == "query");
+        Some(
+            query
+                .filter_map(|p| p["name"].as_str().map(String::from))
+                .collect(),
+        )
+    }
+
+    /// What answers, behind the check of those names. A caller that may not look is told that first.
+    fn strict(self, state: &AppState) -> MethodRouter<AppState> {
+        let Some(known) = self.query() else {
+            return self.answers;
+        };
+        let (state, looks) = (state.clone(), self.looks().map(String::from));
+        // Not a layer: a method that the path does not have keeps its own answer.
+        self.answers.route_layer(middleware::from_fn(
+            move |Query(given): Query<Vec<(String, String)>>, asked: Asked, next: Next| {
+                let judged = judge(&known, &given).map_err(|why| {
+                    let closed = looks.as_ref().map_or(Ok(()), |name| {
+                        state.may_look(name, door::caller(asked.headers()))
+                    });
+                    http::refused(&state, closed.err().unwrap_or(why)).into_response()
+                });
+                async move {
+                    match judged {
+                        Ok(()) => next.run(asked).await,
+                        Err(answer) => answer,
+                    }
+                }
+            },
+        ))
+    }
 }
+
+/// Each name is known and given once: of two values one would be dropped without a word.
+fn judge(known: &[String], given: &[(String, String)]) -> Result<(), String> {
+    let known: Vec<_> = known.iter().map(String::as_str).collect();
+    let names: Vec<_> = given.iter().map(|(name, _)| name.as_str()).collect();
+    only(&known, names.iter().copied())?;
+    let twice = names
+        .iter()
+        .enumerate()
+        .find(|(n, name)| names[..*n].contains(name));
+    twice.map_or(Ok(()), |(_, name)| Err(format!("`{name}` is given twice")))
+}
+
+/// What the document says of the status 403 of a row that shows what there is.
+const BLIND: &str = "introspect mode is off";
 
 fn page(page: &Page) -> Value {
     json!({
@@ -95,7 +162,7 @@ pub(crate) fn all() -> Vec<Route> {
         })),
         post("/discover", http::discover).told(json!({
             "summary": "Re-run discovery and return the new capability count (introspect mode)",
-            "responses": { "200": { "description": "discovered" }, "403": { "description": "introspect mode is off" } }
+            "responses": { "200": { "description": "discovered" }, "400": { "description": "it takes no input" }, "403": { "description": BLIND } }
         })),
         get("/capabilities", http::list_caps).told(json!({
             "summary": "List capabilities (introspect mode)",
@@ -104,12 +171,12 @@ pub(crate) fn all() -> Vec<Route> {
                 { "name": "kind", "in": "query", "schema": { "type": "string", "enum": kinds } },
                 { "name": "tag", "in": "query", "schema": { "type": "string" } }
             ],
-            "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind" }, "403": { "description": "introspect mode is off" } }
+            "responses": { "200": { "description": "array of capabilities" }, "400": { "description": "unknown kind or parameter" }, "403": { "description": BLIND } }
         })),
         get("/capabilities/{id}", http::describe_cap).told(json!({
             "summary": "Describe one capability (introspect mode)",
             "parameters": [ { "name": "id", "in": "path", "required": true, "example": "local-root-just-test", "schema": { "type": "string" } } ],
-            "responses": { "200": { "description": "capability" }, "403": { "description": "introspect mode is off" }, "404": { "description": "unknown id" } }
+            "responses": { "200": { "description": "capability" }, "403": { "description": BLIND }, "404": { "description": "unknown id" } }
         })),
         post("/invoke", http::invoke).told(json!({
             "summary": "Invoke a capability (orchestrate mode); a recipe takes plain words only, any other needs exec mode and the header x-weapon-token",
@@ -164,7 +231,7 @@ pub(crate) fn all() -> Vec<Route> {
             "responses": { "200": { "description": "the answer" }, "400": { "description": "refused or failed; `error` says why" } }
         });
         if modes.contains(&"introspect") {
-            words["responses"]["403"] = json!({ "description": "introspect mode is off" });
+            words["responses"]["403"] = json!({ "description": BLIND });
         }
         post(&format!("/{}", o.name), answer).told(words)
     }));
@@ -173,7 +240,10 @@ pub(crate) fn all() -> Vec<Route> {
 
 pub(crate) fn router(state: AppState) -> Router {
     let put = |routes: Router<AppState>, one: Route| {
-        routes.route(&one.path.replace('{', ":").replace('}', ""), one.answers)
+        routes.route(
+            &one.path.replace('{', ":").replace('}', ""),
+            one.strict(&state),
+        )
     };
     all()
         .into_iter()
@@ -276,6 +346,57 @@ mod tests {
         let plant = "fn x() { app.route(\"/more\", get(x)) }\n#[cfg(test)] y.merge(z)";
         sources.push(("http.rs".into(), plant.into()));
         assert_eq!(beside(&sources).len(), 3);
+    }
+
+    /// Asked of every row, so that a new one is asked too.
+    #[tokio::test]
+    async fn every_answer_of_the_api_refuses_a_parameter_it_does_not_know() {
+        let app = router(state());
+        let ask = |method: &str, uri: String| {
+            let asked = Request::builder().method(method.to_uppercase().as_str());
+            let asked = asked.uri(uri).header("authorization", "Bearer local");
+            app.clone().oneshot(asked.body(Body::empty()).unwrap())
+        };
+        for one in all() {
+            let path = one.path.replace(['{', '}'], "");
+            let answer = ask(one.method, format!("{path}?knd=script")).await.unwrap();
+            let strict = one.query().is_some();
+            let (status, head) = (answer.status(), answer.into_body());
+            let told = axum::body::to_bytes(head, usize::MAX).await.unwrap();
+            let named = String::from_utf8_lossy(&told).contains("unknown field `knd`");
+            assert_eq!(named, strict, "{path}");
+            assert!(!strict || status == StatusCode::BAD_REQUEST, "{path}");
+        }
+        let twice = ask("get", "/capabilities?tag=a&tag=b".into()).await;
+        assert_eq!(twice.unwrap().status(), StatusCode::BAD_REQUEST);
+        let method = ask("put", "/capabilities?knd=a".into()).await;
+        assert_eq!(method.unwrap().status(), StatusCode::METHOD_NOT_ALLOWED);
+        let known = ask("get", "/capabilities?kind=script&tag=a".into()).await;
+        assert_eq!(known.unwrap().status(), StatusCode::OK);
+        let bare = ask("get", "/healthz?".into()).await;
+        assert_eq!(bare.unwrap().status(), StatusCode::OK);
+    }
+
+    /// A name that is not known hides neither the closed mode nor its line in the log.
+    #[tokio::test]
+    async fn a_caller_that_may_not_look_is_told_so_before_its_names_are_judged() {
+        let mut cfg = (*state().cfg).clone();
+        cfg.modes.introspect = false;
+        cfg.audit_log = cfg.root.join("blind.jsonl");
+        let _ = std::fs::remove_file(&cfg.audit_log);
+        let (log, app) = (cfg.audit_log.clone(), router(AppState::new(cfg)));
+        let mut looks = 0;
+        for one in all() {
+            let uri = one.path.replace(['{', '}'], "") + "?knd=script";
+            let asked = Request::builder().method(one.method.to_uppercase().as_str());
+            let asked = asked.uri(uri).header("authorization", "Bearer local");
+            let answer = app.clone().oneshot(asked.body(Body::empty()).unwrap());
+            let closed = answer.await.unwrap().status() == StatusCode::FORBIDDEN;
+            assert_eq!(closed, one.looks().is_some(), "{}", one.path);
+            looks += usize::from(closed);
+        }
+        let log = std::fs::read_to_string(log).unwrap();
+        assert_eq!((looks > 3, log.lines().count()), (true, looks), "{log}");
     }
 
     #[test]

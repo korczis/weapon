@@ -242,7 +242,7 @@ mod tests {
     fn an_answer_that_is_not_whole_says_so_whatever_the_program_ended_with() {
         for code in [json!(0), json!(3), Value::Null] {
             let exited = json!({ "event": "exited", "code": code });
-            let all = gathered(&[exited.clone()]).unwrap();
+            let all = gathered(std::slice::from_ref(&exited)).unwrap();
             assert_eq!((&all["code"], &all["cut"]), (&code, &Value::Null));
             let cut = json!({ "event": "cut", "why": "some is lost" });
             let some = gathered(&[exited, cut]).unwrap();

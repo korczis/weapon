@@ -386,7 +386,7 @@ title = { en = "Ways in", cs = "Přístup" }
 tiles = [{ topic = "command-line" }, { topic = "mcp-server" }, { topic = "http-openapi" }, { topic = "capability-contract" }]
 [[papers.groups]]
 title = { en = "Building on it", cs = "Vlastní rozšíření" }
-tiles = [{ topic = "read-only-discovery" }, { topic = "rhai-pipelines" }, { topic = "rhai-editor" }, { topic = "native-plugins" }, { topic = "rust-architecture" }]
+tiles = [{ topic = "read-only-discovery" }, { topic = "rhai-pipelines" }, { topic = "rhai-editor" }, { topic = "native-plugins" }, { topic = "libraries" }, { topic = "rust-architecture" }]
 
 [start]
 eyebrow = { en = "Install", cs = "Instalace" }
@@ -813,6 +813,8 @@ lookup = { en = "The answer is worked out by a script, so nothing can be tried h
 doors = { en = "The two doors are opened and closed by a script, so the switches are missing here. Both ask for the same things: `exec` on, a token set and the same one sent.", cs = "Oboje dveře otevírá a zavírá skript, takže tu přepínače chybí. Obě žádají totéž: zapnutý `exec`, nastavený token a tentýž od volajícího." }
 plugin = { en = "The manifest is checked by a script, so it cannot be edited here. What a plugin must hand over is listed in the sections below.", cs = "Manifest kontroluje skript, takže ho tu neupravíte. Co musí plugin předat, vypisují oddíly níže." }
 correlate = { en = "The score is worked out by a script, so the two sightings cannot be changed here. How it is made and what is refused stands in the sections below; `weapon correlate` answers the same in a terminal.", cs = "Skóre počítá skript, takže tu pozorování nezměníte. Jak vzniká a co se odmítne, popisují oddíly níže; v terminálu totéž odpoví `weapon correlate`." }
+
+library = { en = "The answer is worked out by a script, so nothing can be tried here. The order in which weapon checks a library stands in the sections below.", cs = "Odpověď počítá skript, takže tu nic nevyzkoušíte. Pořadí, v jakém weapon knihovnu kontroluje, je v oddílech níže." }
 
 [status]
 shipped = { en = "backed by tests", cs = "doloženo testy" }
@@ -1326,6 +1328,21 @@ sh = { en = "`sh()` in a script", cs = "`sh()` ve skriptu" }
 runs = { en = "runs the command", cs = "příkaz spustí" }
 refuses = { en = "refuses", cs = "odmítne" }
 gap = { en = "Both doors decide alike. Rust tests run the same cases.", cs = "Oboje dveře rozhodují stejně. Tytéž případy spouštějí testy v Rustu." }
+
+[labs.library]
+title = { en = "Load a library and ask it", cs = "Načtěte knihovnu a zeptejte se" }
+names = { en = "Functions the entry names", cs = "Funkce, které záznam uvádí" }
+file = { en = "The file has changed since you pinned it", cs = "Soubor se od připnutí změnil" }
+asks = { en = "What the module imports, such as `env.socket`", cs = "Co modul importuje, třeba `env.socket`" }
+answer = { en = "What the module answers", cs = "Co modul odpoví" }
+nothing = { en = "Not loaded: the entry names no function to ask.", cs = "Nenačteno: záznam neuvádí funkci, které se ptát." }
+both = { en = "Not loaded: the entry names functions of both ways of asking.", cs = "Nenačteno: záznam uvádí funkce obou způsobů dotazování." }
+part = { en = "Not loaded: a way of asking needs all three of its functions.", cs = "Nenačteno: způsob dotazování potřebuje všechny své tři funkce." }
+changed = { en = "Not loaded: the file has another hash than the entry.", cs = "Nenačteno: soubor má jiný hash než záznam." }
+imports = { en = "Not loaded: a library may ask for nothing.", cs = "Nenačteno: knihovna si nesmí říkat o nic." }
+no_json = { en = "Asked, and the answer is no JSON.", cs = "Dotázáno, ale odpověď není JSON." }
+error = { en = "Asked, and the library answers with an error:", cs = "Dotázáno a knihovna odpovídá chybou:" }
+value = { en = "Asked. This reaches the caller:", cs = "Dotázáno. K volajícímu se dostane:" }
 
 [labs.plugin]
 title = { en = "Read a plugin manifest", cs = "Přečtěte manifest pluginu" }

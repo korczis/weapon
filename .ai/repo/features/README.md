@@ -84,7 +84,7 @@ surfaces: the reviewer reads the line in the list and the new file. After a chan
 | [Flows](flows.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [HTTP API](http-api.md) | yes | yes | n/a | n/a | n/a | yes | yes | yes | yes | yes | n/a | yes |
 | [Invocation](invocation.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
-| [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | yes | gap | gap | gap | gap |
+| [Libraries](libraries.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | [MCP server](mcp-server.md) | yes | n/a | yes | n/a | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Native plugins](native-plugins.md) | yes | yes | yes | yes | n/a | yes | yes | yes | yes | yes | yes | yes |
 | [Reactions](reactions.md) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |

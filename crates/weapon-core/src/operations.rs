@@ -531,7 +531,11 @@ impl Desk<'_> {
         input: Value,
         go: impl FnOnce(&Self, T) -> Result<Value, String>,
     ) -> Result<Value, String> {
-        let asked = serde_json::from_value::<T>(input).map_err(|e| e.to_string());
+        // serde would also take a list, by the order of the fields.
+        let asked = match input.is_object() {
+            true => serde_json::from_value::<T>(input).map_err(|e| e.to_string()),
+            false => Err("the input is not an object".into()),
+        };
         operation.needs.met(self.cfg).map_err(|why| {
             let detail = asked.as_ref().map_or_else(|_| json!({}), |a| json!(a));
             self.audit.refuse(operation.name, self.caller, detail, why)

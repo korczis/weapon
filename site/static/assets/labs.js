@@ -278,7 +278,27 @@
     return { runs: line.replace('ANY', written) };
   }
 
-  window.weaponLabs = { lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin };
+  // library.rs, convention, load and the two envelopes: the first fault ends the loading.
+  const WAYS = [['entry', 'alloc', 'free'], ['input', 'run', 'output']];
+  function library(asked) {
+    const { changed, imports, answer } = asked;
+    const [first, second] = WAYS.map((way) => way.filter((name) => asked[name]).length);
+    if (!first && !second) return { refused: 'nothing' };
+    if (first && second) return { refused: 'both' };
+    if (first + second < 3) return { refused: 'part' };
+    if (changed) return { refused: 'changed' };
+    if (imports.trim()) return { refused: 'imports' };
+    let told;
+    try { told = JSON.parse(answer); } catch { return { refused: 'no_json' }; }
+    const has = (key) => told !== null && typeof told === 'object' && Object.hasOwn(told, key);
+    if (second && told?.ok === true) return { value: has('result') ? told.result : told };
+    if (first && !has('error')) return { value: has('ok') ? told.ok : told };
+    const error = has('error') ? told.error : told;
+    const words = (first ? [error?.message] : [error?.code, error?.reason]).filter((word) => typeof word === 'string');
+    return { error: words.join(': ') || JSON.stringify(error) };
+  }
+
+  window.weaponLabs = { lookup, recipes, permission, rpc, scope, correlate, flow, guard, reactions, audit, detect, odds, doors, plugin, library };
 
   /** What an address says of a number: null when it is none, as an emptied field gives. */
   const read = (said) => (said.trim() && Number.isFinite(Number(said)) ? Number(said) : null);
@@ -385,6 +405,11 @@
     }),
     doorsLab: lab({ on: true, set: true, sent: false }, {
       get doors() { return doors(this); },
+    }),
+    libraryLab: lab({ entry: true, alloc: true, free: true, input: false, run: false, output: false, changed: false, imports: '', answer: '' }, {
+      preset: (answer) => ({ answer }),
+      get said() { return library(this); },
+      get told() { return this.said.error ?? JSON.stringify(this.said.value, null, 2); },
     }),
     pluginLab: lab({ abi: 1, json: '' }, {
       preset: (json) => ({ json }),

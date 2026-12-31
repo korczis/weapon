@@ -3,13 +3,15 @@
 use std::collections::HashMap;
 use std::io::IsTerminal;
 
+use axum::body::Bytes;
+use axum::extract::rejection::BytesRejection;
 use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::Json;
 use serde_json::{json, Value};
 use weapon_core::operations::OPERATIONS;
-use weapon_core::request::{Exec, Request as _, Script};
+use weapon_core::request::{named, Exec, Request as _, Script};
 use weapon_core::secret::Shown;
 use weapon_core::Config;
 
@@ -59,7 +61,7 @@ impl<S: Send + Sync> FromRequest<S> for Body {
     }
 }
 
-fn failed(status: StatusCode, why: String) -> Answer {
+pub(crate) fn failed(status: StatusCode, why: String) -> Answer {
     (status, Json(json!({ "error": why })))
 }
 
@@ -100,7 +102,7 @@ pub(crate) async fn swagger() -> Html<&'static str> {
 }
 
 /// A caller that may not look is forbidden, on every route; what it asked wrongly is its own fault.
-fn refused(state: &AppState, why: String) -> Answer {
+pub(crate) fn refused(state: &AppState, why: String) -> Answer {
     let blind = state.cfg.may_look().is_err_and(|closed| closed == why);
     let status = if blind {
         StatusCode::FORBIDDEN
@@ -110,7 +112,23 @@ fn refused(state: &AppState, why: String) -> Answer {
     failed(status, why)
 }
 
-pub(crate) async fn discover(State(state): State<AppState>) -> impl IntoResponse {
+/// It takes no input. A body may be left out or be `{}`.
+pub(crate) async fn discover(
+    State(state): State<AppState>,
+    body: Result<Bytes, BytesRejection>,
+) -> Answer {
+    let body = match body {
+        Ok(body) => body,
+        Err(e) => return failed(e.status(), e.body_text()),
+    };
+    let given = match body.is_empty() {
+        true => Ok(json!({})),
+        false => serde_json::from_slice(&body).map_err(|e| e.to_string()),
+    };
+    if let Err(why) = given.and_then(|given| named(&json!({}), &given)) {
+        let closed = state.may_look("discover", "http").err();
+        return refused(&state, closed.unwrap_or(why));
+    }
     match state.discover("http").await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => refused(&state, e),
@@ -320,6 +338,26 @@ mod tests {
         ];
         assert_eq!(json!(asked), json!(all));
         assert!(!log.contains("wrong"), "a shown token is not logged: {log}");
+    }
+
+    #[tokio::test]
+    async fn a_discovery_takes_no_input() {
+        for (body, wanted) in [
+            (json!({}), StatusCode::OK),
+            (json!({ "root": "/" }), StatusCode::BAD_REQUEST),
+            (json!([]), StatusCode::BAD_REQUEST),
+        ] {
+            let (status, told) = post(test_state(), "/discover", body, None).await;
+            assert_eq!(status, wanted, "{told}");
+        }
+        let asked = Request::post("/discover").header("authorization", "Bearer local");
+        let asked = asked.body(Body::from("{")).unwrap();
+        let answer = router(test_state()).oneshot(asked).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::BAD_REQUEST);
+        let long = json!("x".repeat(3 << 20));
+        let (status, told) = post(test_state(), "/discover", long, None).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(told["error"].is_string(), "{told}");
     }
 
     #[tokio::test]
@@ -752,6 +790,7 @@ mod tests {
         let state = AppState::new(cfg);
         for (path, input) in [
             ("/discover", json!({})),
+            ("/discover", json!({ "root": "/" })),
             ("/tools", json!({})),
             ("/engagement", json!({})),
             ("/tools", json!({ "remote": "m" })),
