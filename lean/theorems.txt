@@ -8,6 +8,32 @@ Weapon.Correlation.score_capped: none
     Weapon.Correlation.score_capped (gap window : Nat) (modelMatch : Bool) : Correlation.score gap (Correlation.base modelMatch) window ≤ Correlation.cap
 Weapon.Correlation.score_le_cap: none
     Weapon.Correlation.score_le_cap (gap b window : Nat) (hb : b ≤ Correlation.cap) : Correlation.score gap b window ≤ Correlation.cap
+Weapon.Danger.a_plugin_stays_high: Quot.sound, propext
+    Weapon.Danger.a_plugin_stays_high (hash : Option Nat) (r : Option Danger.Rule) : Danger.settled Danger.Level.high { plugin := true, hash := hash } r = Danger.Level.high
+Weapon.Danger.a_rule_without_a_hash_only_raises: Quot.sound, propext
+    Weapon.Danger.a_rule_without_a_hash_only_raises (now level : Danger.Level) (k : Danger.Known) : now.rank ≤ (Danger.settled now k (some { level := level, hash := none })).rank
+Weapon.Danger.a_sign_closes: none
+    Weapon.Danger.a_sign_closes (raised : Bool) (k : Danger.Known) : Danger.permitted (Danger.settled (Danger.through (Danger.found true) raised) k none) false = false
+Weapon.Danger.another_definition_is_not_lowered: Quot.sound, propext
+    Weapon.Danger.another_definition_is_not_lowered (now : Danger.Level) (k : Danger.Known) (r : Danger.Rule) (h : r.fits k = false) : now.rank ≤ (Danger.settled now k (some r)).rank
+Weapon.Danger.high_is_closed: none
+    Weapon.Danger.high_is_closed : Danger.permitted Danger.Level.high false = false
+Weapon.Danger.nothing_is_left_out: propext
+    Weapon.Danger.nothing_is_left_out (read : Bool) (before after : Option Nat) : Danger.state read before after = none ↔ before = none ∧ after = none
+Weapon.Danger.nothing_is_low_by_itself: propext
+    Weapon.Danger.nothing_is_low_by_itself (signs raised : Bool) (k : Danger.Known) : Danger.settled (Danger.through (Danger.found signs) raised) k none ≠ Danger.Level.low
+Weapon.Danger.raised_goes_on: none
+    Weapon.Danger.raised_goes_on (own : Danger.Level) (k : Danger.Known) : Danger.settled (Danger.through own true) k none = Danger.Level.high
+Weapon.Danger.same_is_equal: propext
+    Weapon.Danger.same_is_equal (read : Bool) (before after : Option Nat) (h : Danger.state read before after = some Danger.State.same) : before = after ∧ before ≠ none ∧ read = true
+Weapon.Danger.the_rule_for_unread_code_only_raises: Quot.sound, propext
+    Weapon.Danger.the_rule_for_unread_code_only_raises (own : Danger.Level) (code strict : Bool) : own.rank ≤ (Danger.coded own code strict).rank
+Weapon.Danger.unread_code_is_closed_by_one_rule: none
+    Weapon.Danger.unread_code_is_closed_by_one_rule (own : Danger.Level) : Danger.permitted (Danger.coded own true true) false = false
+Weapon.Danger.unread_code_is_no_sign: none
+    Weapon.Danger.unread_code_is_no_sign (code : Bool) : Danger.coded (Danger.found false) code false = Danger.Level.medium
+Weapon.Danger.what_is_not_read_is_not_lowered: Quot.sound, propext
+    Weapon.Danger.what_is_not_read_is_not_lowered (now : Danger.Level) (plugin : Bool) (r : Danger.Rule) : now.rank ≤ (Danger.settled now { plugin := plugin, hash := none } (some r)).rank
 Weapon.Findings.disjoint: none
     Weapon.Findings.disjoint {Port : Type} (before after : Port → Prop) (p : Port) : ¬(Findings.opened before after p ∧ Findings.closed before after p)
 Weapon.Findings.read_counts: propext

@@ -103,7 +103,7 @@ its tools are called through `call` and `scan`, and two of its scans joined by `
 | `exec` | **off** | arbitrary shell; also requires a non-empty token |
 
 A fourth switch came out of the audit in §6: `elevated` (off) permits capabilities marked `High`,
-today those of native plugins and the active program of the arsenal, nmap.
+those of native plugins, the active program of the arsenal, nmap, and every recipe or script whose text shows a sign such as `git push` or `sudo`.
 
 The exec gate (`execAllowed = modes.exec && token != ""`) is proven on a model in Lean 4 and
 unit-tested in `config.rs`. So are the scan scope, the addresses left after the exclusions, the hosts a
@@ -167,8 +167,10 @@ All five are fixed since; the table shows the tree at the time of the audit.
 | "`danger` level warns callers" | Field existed; nothing enforced it; every recipe was `Medium` | A destructive recipe looked like any other |
 | "Everything is audited" | Rejected exec attempts weren't logged; write failures were non-fatal | Probing left no trace |
 
-Say the limits aloud: recipes are still all `Medium`, whatever they do; a successful read of weapon's own lists
-leaves no line; a process of the same user can read the local token; the fixes are tested; only the
+Say the limits aloud: the mark is help for the operator and no boundary; a recipe is `High` for the signs in its text and in the files it runs, or for what weapon does
+not understand there; a program that it starts from the workspace is named as code that nobody read and stays
+`Medium`; a text without a sign is no proof that it does no harm; a successful read of weapon's own lists leaves no
+line; a process of the same user can read the local token; the fixes are tested; only the
 refusal of foreign pages is also proven on a model.
 
 Lesson for the audience: a security model expressed as *defaults and prose*
@@ -193,11 +195,11 @@ door. (We show the attack fail on the fixed tree — see §8.)
   `sh()`** (done).
 - Drop permissive CORS; same-origin only; bind loopback and require a local
   auth token even there for anything but a read (done).
-- Discovery runs nothing of the scanned tree: a plugin is loaded only from a folder the
-  operator names outside it (done).
+- Discovery runs nothing: a plugin is known from the file beside its library, which only a call in
+  elevated mode opens, from a folder the operator names outside the tree (done).
 - Log *rejections*, make audit-write failure fail-closed for `invoke` and `exec` (done).
-- Enforce `danger`: high-danger capabilities require elevated mode (done). A confirmation of each
-  call and a level that reflects what a recipe does are not built.
+- Enforce `danger`: high-danger capabilities require elevated mode, and signs in a recipe's text make it
+  high (done). A confirmation of each call is not built.
 
 ---
 

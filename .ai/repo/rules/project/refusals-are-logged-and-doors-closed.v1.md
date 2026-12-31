@@ -34,10 +34,11 @@ route or one early return that goes around the check.
 - A program is started through the `Programs` that `Begun::around` hands out, so that a server which is told to stop can end it. One that is to outlive weapon is started with `Audit::start` and does nothing before it has its word.
 - Another process may hold the log for seconds, so the server writes no line on a thread that answers requests, and strangers
   take only a few of the others.
-- Every invocation path goes through `Registry::invoke`, which refuses a capability marked `high`
-  outside elevated mode. A path that writes its line first asks `Registry::permitted` before it, so
-  that the refusal is logged as one. A saved script runs in the engine and not in
-  `Registry::invoke`; it asks `Registry::permitted` as well.
+- Every invocation path goes through `Registry::judge`, which reads the files again and refuses a
+  capability marked `high` outside elevated mode, and one whose hash is not the expected one. It is asked
+  before the line of the call is written, so that a refusal is logged as one. A saved script is judged there
+  too, and the text that was judged runs.
+- The operator's reason for the danger of a capability goes into the line of its call (`Call::logged`).
 - A text that claims one of these controls states its limit beside it (`docs/register.md`, rule 4).
 
 The features this rule binds: [Audit log](../../features/audit-log.md),

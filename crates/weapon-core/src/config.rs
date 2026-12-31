@@ -14,6 +14,7 @@ use crate::capability::Danger;
 use crate::library::LibraryEntry;
 use crate::program::Programs;
 use crate::remote::Effect;
+use crate::risk::Dangers;
 use crate::secret::Secret;
 use crate::transport::Locals;
 
@@ -539,6 +540,9 @@ pub struct Config {
     pub bind: String,
     /// Enabled exposure modes.
     pub modes: Modes,
+    /// The danger of single capabilities by their identifier, where the operator knows better than
+    /// the signs that weapon finds. Each entry gives its reason, which callers see and the log keeps.
+    pub danger: Dangers,
     /// The bounds of a script, whoever starts it.
     pub script: ScriptLimits,
     /// JSONL audit log path. A relative one starts at the folder of the configuration file, and
@@ -582,6 +586,7 @@ impl Default for Config {
             modules_dir: PathBuf::from("external"),
             bind: "127.0.0.1:8787".into(),
             modes: Modes::default(),
+            danger: Dangers::default(),
             script: ScriptLimits::default(),
             audit_log: PathBuf::from(".weapon/audit.jsonl"),
             keep_jobs_days: None,
@@ -651,6 +656,7 @@ impl Config {
                 entry.command[0] = program.display().to_string();
             }
         }
+        self.danger.whole()?;
         let sources = self.federation.iter_mut().flat_map(|f| &mut f.sources);
         let libraries = self.libraries.iter_mut().map(|l| &mut l.path);
         let own = [&mut self.root, &mut self.audit_log, &mut self.engagement];

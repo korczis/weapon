@@ -38,14 +38,8 @@
       "issue": "https://github.com/korczis/weapon/issues/59"
     },
     {
-      "check": "docs/experiments/quiet-reading/README.md",
-      "finding": "7 access; 38 entries",
-      "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
-      "issue": "https://github.com/korczis/weapon/issues/59"
-    },
-    {
       "check": "docs/experiments/reproduce-finding/README.md",
-      "finding": "3 groups; 126 lines",
+      "finding": "3 groups",
       "reason": "What the experiment measured, as its README tells it; published.json holds the result, and no claim ties the sentence to it yet.",
       "issue": "https://github.com/korczis/weapon/issues/59"
     },

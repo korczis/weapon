@@ -174,19 +174,25 @@ and build directories. It recognizes three capability sources by file:
 
 Two further sources: **Rhai** pipelines in the scripts directory (`rhai_pipeline`, by default
 `.weapon/scripts`) and, only when the operator names a folder, **native plugins**
-(`.so`/`.dll`/`.dylib`) loaded through a stable C ABI (`plugin`). Federated MCP endpoints are advertised
+(`.so`/`.dll`/`.dylib`) with a stable C ABI (`plugin`). Federated MCP endpoints are advertised
 as informational `mcp_server` capabilities.
 
-A design claim — "discovery parses files, it never executes anything" — holds for
-the file sources but **not** for native plugins, which are `dlopen`ed during the
-scan. None is loaded unless the operator names a folder outside the scanned tree. We return to
-this in §6.
+A design claim — "discovery parses files, it never executes anything" — did not hold for native
+plugins at the audit, which were `dlopen`ed during the scan. It does now: a plugin is known from the
+JSON file beside its library, and only a call in elevated mode opens the library, from a folder that
+the operator names outside the scanned tree. We return to this in §6.
+
+What was found can be kept and compared. `weapon manifest` gives each capability the SHA-256 of what
+defines it: a script's file; a recipe's text, parameters, dependencies and the settings of its file. The
+same tree gives the same bytes wherever it lies. `weapon drift` names what was added, removed or changed
+since a manifest. A caller of `invoke` may `expect` a hash, and another definition is refused. The
+manifest states what it does not cover, among it every program that a capability calls.
 
 ### 3.3 Capability model
 
 Every capability carries a stable slug `id`, a `kind`, human-readable `name` and
 `description`, its `source` path, an optional owning `module`, free-form `tags`, a
-`danger` level (`Low`/`Medium`/`High`), and an optional `Invocation`
+`danger` level (`Low`/`Medium`/`High`) with the reasons for it (`why`), and an optional `Invocation`
 (`program`, `args`, `cwd`, and `max_extra`, the most arguments a call may add). A capability
 with no invocation is descriptive only and cannot be run. A Rhai pipeline has
 none either; the command line and the two servers run it through the engine. Every discovered
@@ -205,12 +211,12 @@ public CDN, held to its hash, so it needs the network when it is opened.
 
 ### 3.5 Composition (Rhai) and extension (plugins)
 
-The Rhai engine exposes `list()`, `count()`, `invoke(id[, args])`, `sh(cmd)`
+The Rhai engine exposes `list()`, `count()`, `invoke(id[, args[, expect]])`, `sh(cmd)`
 (execution-gated), `operate(name, input)`, `log(msg)` and `print(value)`. A `.rhai` file in the
 scripts directory is discovered as a capability. The command line, HTTP and MCP invoke
 it by id, and `weapon rhai <file>` runs any file. Native plugins extend the registry without recompiling `weapon`: a
 shared library exports `weapon_plugin_abi_version()` and
-`weapon_plugin_manifest()` (a JSON manifest of capabilities). This is the
+`weapon_plugin_manifest()` (a JSON manifest of capabilities, also kept in a file beside it). This is the
 extensibility axis the audience cares about — new capabilities, and new discovery
 sources, drop in without touching the engine.
 
@@ -227,7 +233,8 @@ At the time of the audit the entire trust model reduced to three booleans and on
 | `exec` | **off** | run an arbitrary shell command |
 
 A fourth switch, `elevated` (off), was added after the audit in §6: it permits the invocation of
-capabilities marked `High`. It is outside the Lean model and held by tests.
+capabilities marked `High`. How danger is settled and what the switch then opens is modelled in
+`lean/Weapon/Danger.lean`; that a sign is found in a text is held by tests.
 
 The execution gate is:
 
@@ -390,8 +397,8 @@ findings, each an instance of "safety as prose, not as enforced-and-tested code.
 | --- | --- | --- | --- |
 | F1 | "Loopback bind is safe"; surfaces are local | At audit, HTTP mounted `CorsLayer::permissive()`, and `/invoke` and `/rhai` required no auth; **fixed**: a foreign origin is refused, and every request other than GET or HEAD needs a local token | Any origin in the developer's browser, and any local process, could drive a running `weapon serve`; loopback is not a trust boundary |
 | F2 | "exec is behind a token" | At audit, Rhai `sh()` checked only that a token *was set* (`exec_allowed()`), not its value; **fixed on main** — `Config::shell` compares the token value on the `/rhai` and live-editor path | A `POST /rhai` with `sh("…")` would have run arbitrary commands without the token's value; **closed on the shipped tree**, verified by tests (`doors` in `tests/lab-vectors.json`, `crates/weapon/src/live.rs`), not Lean-proven |
-| F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, and only a folder the operator names outside the tree | An attacker-planted plugin would have run native code during a "read-only" scan |
-| F4 | "`danger` warns callers" | At audit, the field existed and nothing consulted it; **fixed**: `Registry::permitted` refuses a `High` capability on every surface unless `modes.elevated` is on. Recipes and scripts are still all `Medium` | A capability declared dangerous ran like any other. What remains: a destructive recipe is indistinguishable from a safe one |
+| F3 | "Discovery is read-only; it never executes anything" | At audit, discovery `dlopen`ed every library in a plugins dir inside the scanned tree; **fixed on main**: no plugin by default, only a folder the operator names outside the tree, and a library is opened by a call and never by a list | An attacker-planted plugin would have run native code during a "read-only" scan |
+| F4 | "`danger` warns callers" | At audit, the field existed and nothing consulted it; **fixed**: `Registry::judge` refuses a `High` capability on every surface unless `modes.elevated` is on, and a recipe or script whose text, or a file that it runs, shows a sign of a consequence or holds what is not understood is `High` | A capability declared dangerous ran like any other, and a destructive recipe looked like a safe one. What remains: a program in no list is named and not judged, and a text without a sign is no proof that it does no harm |
 | F5 | "Everything is audited" | At audit, rejected exec attempts were not logged and a failed write was non-fatal; **fixed**: a request turned down leaves a `refused` line, and `invoke` and `exec` stop when their line cannot be written | Failed probes left no trace. What remains: a successful `list` or `discover` still leaves none |
 
 **Root cause.** The model in §4 is sound and even proven, but the proof binds a
@@ -414,17 +421,22 @@ contributor adds a surface.
 - F2: thread the exec token into the Rhai `sh()` path and compare values; add a
   test that a wrong/absent token fails *through the Rhai surface* (done: `Config::shell` in
   `crates/weapon-core/src/secret.rs`; `tests/lab-vectors.json`, `doors`).
-- F3: make discovery parse-only by default; load native plugins only from a folder the operator
-  names outside the scanned tree (done: `trusted` in `crates/weapon-core/src/plugin.rs`, which
+- F3: make discovery parse-only; open native plugins only at a call, in elevated mode, from a folder
+  the operator names outside the scanned tree (done: `described`, `opened` and `trusted` in `crates/weapon-core/src/plugin.rs`, which
   follows the links of the folder, of each library and of each module; measured by
-  `docs/experiments/quiet-reading`). *Limit:* no signature is checked.
+  `docs/experiments/quiet-reading`). *Limits:* no signature is checked; an opened library runs inside
+  weapon with the operator's rights.
 - F4: enforce `danger` — `High` capabilities require elevated mode (done:
-  `Modes::permit` in `crates/weapon-core/src/config.rs`, asked for every capability and every run of the
-  arsenal).
-  *Limits:* today only the capabilities of native plugins and the active program of the arsenal, nmap, are
-  `High`; recipes and scripts are
-  `Medium` whatever they do; elevated mode is one switch of the operator, not a confirmation of
-  each call. A federated tool is governed by its declared effect and the allow list instead.
+  `Registry::judge` in `crates/weapon-core/src/registry.rs` for every capability, `Modes::permit` in
+  `crates/weapon-core/src/config.rs` for every run of the arsenal), and let it follow
+  what a text does (done: the table in `crates/weapon-core/src/signs.rs`; the operator sets the danger of
+  one capability with a reason, `crates/weapon-core/src/risk.rs`).
+  A file of the workspace that a text runs is followed. *Limits:* the mark is help for the operator, read
+  from the text, and no boundary; the boundaries are the exec token, elevated mode and the engagement. A
+  shell text that is not understood is itself a sign. A program in no list, a Cargo binary, a script in
+  another language and what `cargo test` starts are `Medium` and named as code that weapon does not read:
+  whoever can write a program into the workspace is not stopped by this, unless the operator sets
+  `unread_code` to high; elevated mode is one switch of the operator, not a confirmation of each call. A federated tool is governed by its declared effect and the allow list instead.
 - F5: log rejections (done: `Audit::refuse` in `crates/weapon-core/src/audit.rs` records what
   was asked, by which surface and why it was refused, never the token shown); make audit-write
   failure fail-closed for what is started or called, `invoke` and `exec` among it (done: `Audit::write`;
@@ -490,9 +502,9 @@ artifact, the sixth is not built, and each is a direct answer to a phase of §5.
 | Control | Mechanism | Prevents (§5.2) |
 | --- | --- | --- |
 | **Enforced authorization** | a local token on every HTTP request that is more than a read, and the exec token checked by value on every HTTP, MCP and `/live` path including Rhai `sh()`, while the operator's own command line only needs one to be set (F1, F2); no ambient "it's loopback so it's fine" | Phase I |
-| **Isolation** | explicit scope/root; the server binds loopback unless the operator names another address, and reads need no token there either; plugins loaded only from a folder the operator names outside the scanned tree (F3) | Phases I–III |
+| **Isolation** | explicit scope/root; the server binds loopback unless the operator names another address, and reads need no token there either; plugins opened only by a call in elevated mode, from a folder the operator names outside the scanned tree (F3) | Phases I–III |
 | **Audit trail** | append-only JSONL of every invoke, exec, call of a joined server or library, run of the arsenal, flow and well-formed request that is refused (a flood at the HTTP door is counted), fail-closed on write error for what runs (F5); the end of what ran, and a chain of hashes that `weapon audit` checks and that shows a cut end, a deleted or rewritten file and a changed last line only against a hash kept elsewhere; shipping and monitoring it is the operator's part | Phase IV |
-| **Human approval of risky operations** | `danger` enforced on the invoke path; `High` capabilities require elevated mode, default-deny (F4); a confirmation of each call is not built | Phases III–IV |
+| **Human approval of risky operations** | `danger` follows signs in the text and is enforced on the invoke path; `High` capabilities require elevated mode, default-deny (F4); a confirmation of each call is not built | Phases III–IV |
 | **Scope-bound egress** | a scan through a joined server and a run of nmap need a `Permit`, which only the engagement check can build; its decision is proven on a model in Lean, and the plan of a joined scanner is compared with it. The generic call path refuses tools that may reach the network. A local recipe or script, and a passive program of the arsenal such as `whois`, is outside this control (ADR 0001 §4) | Phases I, III |
 | **Immediate stop** | **not built**: one flag or signal that would disable orchestrate and exec at once, and a revocable token | Phase V / the "genuinely dark point" |
 
@@ -505,14 +517,15 @@ difference between a promise and an architecture.
 Lean are the exec gate, the scan scope with the comparison of the scanner's plan, the addresses that
 are left once the excluded ones are cut out, the hosts a flow hands from one scanner to the next, the
 bounds on reactions, the effect of a joined server's tool with the modes an operation needs
-(`lean/Weapon/Tools.lean`), what the chain of the log shows (`lean/Weapon/Log.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
+(`lean/Weapon/Tools.lean`), how danger is settled once the signs are given (`lean/Weapon/Danger.lean`),
+what the chain of the log shows (`lean/Weapon/Log.lean`), and the rule that refuses a request naming a foreign web page (`lean/Weapon/Live.lean`). The scan scope
 (ADR 0001 §4) is also a type-level control, with tests that no tool of a joined
-server emits around it. Apart from the origin rule and the rule of the chain, the remediations of F1–F5 are implemented and
+server emits around it. Apart from the origin rule, the settling of danger and the rule of the chain, the remediations of F1–F5 are implemented and
 tested, not proven: the local token on every HTTP request that is more than a
 read (F1), the exec-token comparison on the remote Rhai `sh()` path (F2), discovery that loads
 no plugin of the scanned tree (F3), refusal of `High` capabilities outside elevated mode (F4)
-and a record of refusals, counted instead of listed past 60 a minute at the HTTP door (F5). Three parts of the table do not exist yet: a confirmation
-of each risky call, a `danger` level that reflects what a recipe does, and a single runtime
+and a record of refusals, counted instead of listed past 60 a minute at the HTTP door (F5). Two parts of the table do not exist yet: a confirmation
+of each risky call and a single runtime
 kill switch. They are listed as requirements the system must meet, not as features it has.
 
 ---
@@ -632,7 +645,8 @@ invoke a neighbour's tools live over JSON-RPC, `weapon scan` and `weapon events`
 engagement and read it, `weapon engagement` tells what is granted, `weapon jobs` and `weapon records` list the
 jobs and what one found, `weapon stop` asks the scanner to cancel one, `weapon compare` says what changed between two scans and has algoglyph group
 the hosts, `weapon library` asks a WebAssembly module, `weapon correlate` judges whether a radio sighting and a
-network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, and
+network one may be of one device, `weapon audit` checks the chain of the log and lists what has no end, `weapon manifest` lists
+every capability with its danger and the hash of what defines it, `weapon drift` says what changed since such a list, and
 `weapon react` follows masscan's jobs
 and runs bounded, audited Rhai handlers that call them (the recursion-depth and rate
 bounds are proven in `lean/Weapon/Guard.lean`). All of these are served over HTTP and MCP too;
@@ -641,9 +655,9 @@ there `react` only rehearses the handlers on what a job has told so far. `weapon
 jobs reach it on every surface. A flow, `local:flow`, joins scanners in a line and hands the hosts one
 finds to the next while the first still runs. What v0.1
 does not do is list a neighbour's tools as capabilities of its own, so `invoke` does not reach them. The plugin
-loader is the one unavoidable native-code path, and it opens only a folder the operator
-names outside the scanned tree (F3). Future work: a proxying federation
-layer, a capability-provenance/`danger` classifier,
+loader is the one unavoidable native-code path; a call in elevated mode opens a library, and only from a
+folder the operator names outside the scanned tree (F3). Future work: a proxying federation
+layer, reading more of the languages that a script starts,
 and a formal treatment that binds *reachability of `execute_raw`* rather than only
 the `execAllowed` predicate.
 
@@ -681,7 +695,7 @@ just demo-test       # assertions on the demo's behavior
 | --- | --- |
 | Core: discovery, registry, capability, audit, Rhai, plugins, config, engagement, egress, operations, joined servers, libraries, findings, reactions | `crates/weapon-core/src/` |
 | Binary: CLI + MCP (stdio) + HTTP (OpenAPI/Swagger) | `crates/weapon/src/` |
-| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
+| Formal model and proofs | `lean/Weapon/Basic.lean` (exec gate), `lean/Weapon/Egress.lean` (egress scope), `lean/Weapon/Exclusion.lean` (excluded addresses), `lean/Weapon/Correlation.lean` (cross-layer scoring), `lean/Weapon/Danger.lean` (how danger is settled), `lean/Weapon/Findings.lean` (difference of two scans, reading of their records), `lean/Weapon/Flow.lean` (hosts handed from one scanner to the next), `lean/Weapon/Follow.lean` (following a job over a lost connection), `lean/Weapon/Guard.lean` (bounds on reactions), `lean/Weapon/Live.lean` (page origins), `lean/Weapon/Log.lean` (chain of the audit log), `lean/Weapon/Tools.lean` (effect of a joined server's tool, modes of an operation) |
 | Installed programs: their catalogue and gate, the process that runs and stops them, their jobs, and flows | `crates/weapon-arsenal/`, `crates/weapon-flow/` |
 | Website: data, checks | `crates/weapon-site/`, `site/` |
 | Quality gates | `scripts/`, `justfile` |

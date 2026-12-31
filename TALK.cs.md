@@ -1,4 +1,4 @@
-<!-- of: d47d0390 -->
+<!-- of: 5f586425 -->
 # Vývojářské prostředí jako zbraň
 
 *[English](TALK.md)*
@@ -104,7 +104,8 @@ volání `exec`.
 | `exec` | **vypnuto** | libovolný shell; navíc vyžaduje neprázdný token |
 
 Čtvrtý přepínač vzešel z auditu v §6: `elevated` (vypnuto) povoluje schopnosti označené `High`,
-dnes ty z nativních pluginů a aktivní program arzenálu, nmap.
+ty z nativních pluginů, aktivní program arzenálu nmap a každý recept nebo skript, v jehož textu je
+podezřelý příkaz, třeba `git push` nebo `sudo`.
 
 Kontrola exec (`execAllowed = modes.exec && token != ""`) je dokázaná na modelu v Leanu 4 a
 má jednotkové testy v `config.rs`. Totéž platí pro rozsah skenu, adresy, které zbudou po výjimkách, stroje, které
@@ -168,7 +169,9 @@ Všech pět nálezů je od té doby opravených; tabulka ukazuje stav v době au
 | „Úroveň `danger` volajícího varuje“ | Pole existovalo, nic ho nevynucovalo a každý recept byl `Medium` | Ničivý recept vypadal jako každý jiný |
 | „Všechno se zapisuje do auditu“ | Odmítnuté pokusy o exec se nezapisovaly; neúspěšný zápis nic nezastavil | Zkoušení nezanechalo stopu |
 
-Meze říct nahlas: recepty jsou stále všechny `Medium`, ať dělají cokoli; úspěšné čtení vlastních seznamů weaponu
+Meze říct nahlas: označení pomáhá obsluze a není to hranice; recept je `High` kvůli podezřelým příkazům ve svém textu a v souborech,
+které spouští, nebo kvůli tomu, čemu v nich weapon nerozumí; program, který recept spustí z pracovního stromu, se uvede jako
+kód, který nikdo nečetl, a recept zůstane `Medium`; text bez podezřelého příkazu nedokazuje, že neuškodí; úspěšné čtení vlastních seznamů weaponu
 nezanechá řádek; proces téhož uživatele může přečíst místní token; opravy mají testy; jen
 odmítnutí cizích stránek je navíc dokázané na modelu.
 
@@ -194,11 +197,11 @@ znovu otevře. (Ukážeme, že útok na opraveném stromu selže, viz §8.)
   `sh()`** (hotovo).
 - Zrušit benevolentní CORS; jen stejný původ; naslouchat na loopbacku a i tam žádat místní
   token pro cokoli víc než čtení (hotovo).
-- Zjišťování nespustí nic ze zkoumaného stromu: plugin se načte jen ze složky mimo něj, kterou
-  jmenuje operátor (hotovo).
+- Zjišťování nespustí nic: plugin zná ze souboru vedle jeho knihovny. Tu otevře jen volání v režimu
+  elevated, a to ze složky mimo strom, kterou jmenuje operátor (hotovo).
 - Zapisovat *odmítnutí* a při neúspěšném zápisu auditu nespustit `invoke` ani `exec` (hotovo).
-- Vynucovat `danger`: vysoce nebezpečné schopnosti vyžadují režim elevated (hotovo). Potvrzení každého
-  volání a úroveň, která odpovídá tomu, co recept dělá, postavené nejsou.
+- Vynucovat `danger`: vysoce nebezpečné schopnosti vyžadují režim elevated a podezřelý příkaz v textu
+  receptu z něj takovou schopnost dělá (hotovo). Potvrzení každého volání postavené není.
 
 ---
 

@@ -1,4 +1,4 @@
-<!-- of: 9bdc3d29 -->
+<!-- of: 4557e6ec -->
 # Redakční pravidla
 
 *[English](register.md)*
@@ -80,8 +80,12 @@ ne služba.
 - Že weapon nabízí nástroje souseda jako vlastní plnohodnotné spustitelné schopnosti. weapon volá
   nástroje souseda naživo (`weapon call`, `weapon react`); zatím je neposkytuje přes
   vlastní `invoke`.
-- Oprávnění pro čtení, třídění receptů podle `danger` (všechny jsou `medium`), potvrzení každého
-  rizikového volání, auditní log, který sám prozradí každou pozdější změnu, kill switch: nic z toho neexistuje.
+- Že schopnost označená `medium` je bezpečná nebo že weapon najde každý nebezpečný skript. Označení
+  pomáhá obsluze a vychází z textu. `medium` znamená: v textu, který weapon dokázal sledovat, není žádný
+  příkaz ze seznamu. Nedokazuje to, že neuškodí. Kód, který weapon nečte, se uvede a neposuzuje,
+  takže toho, kdo může do pracovního stromu zapsat program, to nezastaví. Hranicemi jsou token pro
+  exec, režim elevated a zakázka.
+- Oprávnění pro čtení, potvrzení každého rizikového volání, auditní log, který sám prozradí každou pozdější změnu, kill switch: nic z toho neexistuje.
   Log je řetěz otisků a přepsaný soubor prozradí, jen když je otisk uložený jinde. Nálezy vlastního auditu
   F1–F5 uzavírají testy; jen pravidlo o původu z F1 je navíc dokázané, na modelu. Každé tvrdit jen
   s jeho mezí z `PAPER.md` §6.

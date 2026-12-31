@@ -163,6 +163,26 @@ def hint : String → Option Bool
   | "false" => some false
   | _ => none
 
+def levelName : Danger.Level → String
+  | .low => "low"
+  | .medium => "medium"
+  | .high => "high"
+
+/-- The level of a name. An empty one says that there is no rule. -/
+def levelNamed : String → Except String (Option Danger.Level)
+  | "" => .ok none
+  | "low" => .ok (some .low)
+  | "medium" => .ok (some .medium)
+  | "high" => .ok (some .high)
+  | other => .error s!"no level: {other}"
+
+def stateName : Danger.State → String
+  | .added => "added"
+  | .removed => "removed"
+  | .changed => "changed"
+  | .same => "same"
+  | .unread => "unread"
+
 def host (x : Nat) : Json := toJson x
 def idle (most : Nat) : Json := toJson [most]
 
@@ -208,6 +228,35 @@ def questions : List Question := [
       let modes := { defaultModes with
         introspect := ← field Bool case "introspect", orchestrate := ← field Bool case "orchestrate" }
       return toJson (Tools.met needs modes) },
+  { name := "danger"
+    cases := [true, false].flatMap fun signs => [true, false].flatMap fun raised =>
+      [true, false].flatMap fun plugin => [true, false].flatMap fun read =>
+        [(false, true), (true, false), (true, true)].flatMap fun (code, strict) =>
+        [0, 1, 2].flatMap fun bound => ["low", "medium", "high", ""].map fun rule =>
+          json% { "code": $(code), "strict": $(strict), "signs": $(signs), "raised": $(raised), "plugin": $(plugin), "read": $(read),
+            "bound": $(bound), "rule": $(rule) }
+    -- The capability has the hash 1. A rule with nought has none.
+    answer := fun case => do
+      let own := Danger.coded (Danger.found (← field Bool case "signs")) (← field Bool case "code")
+        (← field Bool case "strict")
+      let own := Danger.through own (← field Bool case "raised")
+      let bound ← field Nat case "bound"
+      let hash := if bound = 0 then none else some bound
+      let rule := (← levelNamed (← field String case "rule")).map (Danger.Rule.mk · hash)
+      let now := if ← field Bool case "read" then some 1 else none
+      let level := Danger.settled own ⟨← field Bool case "plugin", now⟩ rule
+      return json% { "level": $(levelName level), "closed": $(!Danger.permitted level false),
+        "elevated": $(Danger.permitted level true) } },
+  { name := "drift"
+    cases := [true, false].flatMap fun read => [0, 1, 2].flatMap fun before =>
+      [0, 1, 2].map fun after =>
+        json% { "read": $(read), "before": $(before), "after": $(after) }
+    -- Nought says that the manifest does not name it.
+    answer := fun case => do
+      let hash := fun (n : Nat) => if n = 0 then none else some n
+      let state := Danger.state (← field Bool case "read") (hash (← field Nat case "before"))
+        (hash (← field Nat case "after"))
+      return toJson (state.map stateName) },
   { name := "guard"
     cases := [0, 1, 2].flatMap fun limit => [0, 5, 10].flatMap fun window =>
       [0, 4, 5, 6].map fun every =>

@@ -26,6 +26,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | --- | --- |
 | `audit_log` | `".weapon/audit.jsonl"` |
 | `bind` | `"127.0.0.1:8787"` |
+| `danger` | nic |
 | `engagement` | nic |
 | `exec_token` | nic |
 | `federation` | nic |

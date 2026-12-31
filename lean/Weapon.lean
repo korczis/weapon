@@ -1,6 +1,7 @@
 -- weapon: formal specification entry point.
 import Weapon.Basic
 import Weapon.Correlation
+import Weapon.Danger
 import Weapon.Egress
 import Weapon.Exclusion
 import Weapon.Findings

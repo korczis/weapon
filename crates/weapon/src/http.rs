@@ -529,7 +529,7 @@ mod tests {
                 .contains(&json!(path)));
             let input = (o.input)()["examples"][0].clone();
             // What asks for nothing or brings all it needs is answered; the others miss what the example names.
-            let answers = input == json!({}) || o.name == "correlate";
+            let answers = input == json!({}) || ["correlate", "drift"].contains(&o.name);
             let state = test_state();
             // A log that is not there yet cannot be checked.
             state.audit.record("log", "test", json!({}));
@@ -764,6 +764,31 @@ mod tests {
         let (st, b) = post(test_state(), "/rhai", json!({"script":"@@"}), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(b["error"].as_str().unwrap().contains("rhai error"));
+    }
+
+    /// The hash that a manifest told holds for the next call, and no longer once the file is another.
+    #[tokio::test]
+    async fn a_changed_definition_is_refused_and_logged() {
+        let s = test_state();
+        let (st, kept) = post(s.clone(), "/manifest", json!({}), None).await;
+        assert_eq!(st, StatusCode::OK, "{kept}");
+        let all = kept["capabilities"].as_array().unwrap();
+        let say = all.iter().find(|c| c["id"] == "local-say-sh").unwrap();
+        let body = json!({ "id": "local-say-sh", "args": ["x"], "expect": say["sha256"] });
+        let (st, b) = post(s.clone(), "/invoke", body.clone(), None).await;
+        assert_eq!((st, &b["stdout"]), (StatusCode::OK, &json!("said x\n")));
+        let file = s.cfg.root.join("scripts/say.sh");
+        std::fs::write(file, "echo \"other $1\"\n").unwrap();
+        let (st, b) = post(s.clone(), "/invoke", body, None).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+        let why = b["error"].as_str().unwrap();
+        assert!(why.contains("not the one you expect"), "{why}");
+        let log = std::fs::read_to_string(&s.cfg.audit_log).unwrap();
+        let last: Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+        assert_eq!(last["action"], "refused", "{last}");
+        let (st, b) = post(s, "/drift", json!({ "before": kept }), None).await;
+        assert_eq!((st, &b["drifted"]), (StatusCode::OK, &json!(true)));
+        assert_eq!(b["changed"][0]["id"], "local-say-sh");
     }
 
     #[tokio::test]

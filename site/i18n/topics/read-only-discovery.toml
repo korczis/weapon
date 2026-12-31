@@ -79,19 +79,23 @@ en = '''
 Any static reading can err in two ways. It can **miss** what exists, such as a recipe from an imported file, and it can **report** what does not, for instance a recipe meant for another operating system. For an inventory of an attack surface the first error is the worse one: a capability that is absent from the list is also absent from the review.
 
 There is a third, quieter loss. An identifier is built from the module, the name of the containing folder and the recipe; for a script, from the module and the file name. Two folders with the same name in different places therefore collide, and only the first capability found is kept.
+
+The danger beside each capability is a reading of the same kind. It is help for you, taken from the text, and no boundary. **Medium** means that weapon found no listed sign in a text it could follow, which is no proof that the text does no harm. A program weapon does not know, or code in a language it does not read, is named in `unread_code`. What does hold a call back is the [exec token](topic:exec-gate), elevated mode and the engagement.
 '''
 cs = '''
 Každé statické čtení se může mýlit dvěma způsoby. Může **přehlédnout**, co existuje, třeba recept z importovaného souboru, a může **ohlásit**, co neexistuje, třeba recept určený pro jiný operační systém. U soupisu plochy útoku je horší první chyba: schopnost, která chybí v seznamu, chybí i při jeho kontrole.
 
 Je tu i třetí, tišší ztráta. Identifikátor se skládá z modulu, názvu nadřazené složky a receptu, u skriptu z modulu a názvu souboru. Dvě stejně pojmenované složky na různých místech se proto střetnou a zůstane jen schopnost, která se našla jako první.
+
+Stejným čtením vzniká i stupeň nebezpečnosti u každé schopnosti. Je to pomůcka pro vás odvozená z textu, ne hranice. **Střední** znamená, že weapon v textu, který dokázal sledovat, nenašel žádný znak ze svého seznamu. Není to důkaz, že text nic nepokazí. Program, který weapon nezná, a kód v jazyce, který nečte, jmenuje pole `unread_code`. Volání doopravdy zadrží [token pro exec](topic:exec-gate), režim elevated a dohodnutý rozsah zakázky.
 '''
 [[sections]]
 id = "exception"
-title = { en = "The source that is not only read", cs = "Zdroj, který se nejen čte" }
+title = { en = "A library is known from its description", cs = "Knihovnu zná weapon z popisu" }
 [sections.text]
 en = '''
-The claim “discovery runs nothing” holds for recipes, binaries and scripts. It does not hold for [native plugins](topic:native-plugins). Loading a library runs its code. weapon therefore [loads one only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
+Discovery runs nothing: no recipe, no binary, no script and no [native plugin](topic:native-plugins). Loading a library would run its code, so discovery reads the description that lies beside it. A library is opened only when one of its capabilities is called in elevated mode, and [only from a folder that you name](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) in the configuration and that lies outside the workspace, with links followed. The files under examination are never run.
 '''
 cs = '''
-Tvrzení „zjišťování nic nespouští“ platí pro recepty, binárky a skripty. Neplatí pro [nativní pluginy](topic:native-plugins). Načtení knihovny spustí její kód. weapon ji proto [načte jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
+Zjišťování nic nespouští: žádný recept, binárku, skript ani [nativní plugin](topic:native-plugins). Načtení knihovny by spustilo její kód, proto zjišťování čte popis, který leží vedle ní. Knihovna se otevře, až když se v režimu elevated zavolá některá její schopnost, a to [jen ze složky, kterou uvedete](test:weapon-core/discovery::tests::a_plugin_loads_only_from_the_operators_folder) v konfiguraci a která leží mimo workspace, i po sledování odkazů. Zkoumané soubory se nikdy nespustí.
 '''
