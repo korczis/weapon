@@ -622,17 +622,62 @@ fn a_witness_that_does_not_fit_stops_weapon() {
 }
 
 #[test]
-fn half_a_statement_is_refused_over_http() {
+fn half_a_statement_is_refused() {
     let place = place("half");
     let c = place.open();
-    let mut serve = place.command("");
-    serve.arg("serve");
-    let server = common::serving(serve);
-    let ask = ureq::post(&format!("{}/witness", server.url))
-        .set("authorization", &format!("Bearer {ANN}"));
-    let Err(ureq::Error::Status(_, told)) = ask.send_json(json!({ "case": c, "statement": "x" }))
-    else {
-        panic!("it was taken")
-    };
-    assert!(told.into_string().unwrap().contains("belong together"));
+    let file = place.0.join("half.rhai");
+    let ask = json!({ "case": c, "statement": "x" });
+    std::fs::write(&file, format!("operate(\"witness\", parse_json(`{ask}`))")).unwrap();
+    let out = place.command(ANN).arg("rhai").arg(file).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8(out.stderr)
+        .unwrap()
+        .contains("belong together"));
+}
+
+/// The answer of a server is kept with the contract that was in force. When the case goes away meanwhile,
+/// both are told: that nobody knows what the server did, and that the case did not keep even that.
+#[test]
+fn what_a_server_did_is_kept_or_the_loss_is_told() {
+    let place = place("server");
+    let c = place.open();
+    let inner = place.0.join("inner.toml");
+    std::fs::write(&inner, "root = 'tree'\naudit_log = 'inner.jsonl'\n").unwrap();
+    let real = format!(
+        "exec {:?} --config {inner:?} mcp",
+        env!("CARGO_BIN_EXE_weapon")
+    );
+    let server = place.0.join("bin/server");
+    let config = place.0.join("weapon.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text += &format!("[[federation]]\nname = 'inner'\ncommand = [{server:?}]\n");
+    // Nobody to ask is no failure of the export.
+    text = text.replace("command = ['elsewhere/witness']\n", "");
+    std::fs::write(&config, text).unwrap();
+    program(&server, &real);
+    let call = |tool: &str| json!({ "remote": "inner", "tool": tool, "args": {} }).to_string();
+    let kept = place.case(ANN, &["gather", &c, "call", &call("weapon_summary")]);
+    let run = &place.case(ANN, &["show", &c, "runs"])["shown"][0];
+    let contract = run["version"].as_str().unwrap();
+    assert!(
+        contract.starts_with("contract ") && contract.len() > 20,
+        "{run}"
+    );
+    assert_eq!(
+        (&run["outcome"], &run["id"]),
+        (&json!("partial"), &kept["kept"]["run"])
+    );
+    let told = place.case(ANN, &["export", &c, "--by", "Ann", "--why", "w"]);
+    assert_eq!(told["witnesses"], json!([]));
+
+    // The case was there when it was asked about, and is gone when the server starts.
+    let journal = place
+        .0
+        .join("audit.jsonl.cases")
+        .join(&c)
+        .join("journal.jsonl");
+    let gone = format!("rm -f {journal:?}\n{real}");
+    program(&server, &gone);
+    let why = place.refused(&["gather", &c, "call", &call("weapon_no_such_tool")]);
+    assert!(why.contains("and the case did not keep that"), "{why}");
 }

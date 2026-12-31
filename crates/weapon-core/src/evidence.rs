@@ -570,13 +570,9 @@ mod tests {
             ("exec sleep 9", true),
         ] {
             let began = Instant::now();
-            assert!(
-                ask(script, gone)
-                    .unwrap_err()
-                    .contains("whether it signed is not known"),
-                "{script}"
-            );
-            assert!(began.elapsed() < Duration::from_secs(5), "{script}");
+            let why = ask(script, gone).unwrap_err();
+            assert!(why.contains("whether it signed is not known"), "{why}");
+            assert!(began.elapsed() < Duration::from_secs(5));
         }
         // One that leaves a child behind with its words still says that it refused.
         assert_eq!(ask("sleep 9 & exit 1", false).unwrap_err(), "it refused: ");

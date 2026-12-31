@@ -682,3 +682,16 @@ fn the_export_lab_agrees() {
         assert_eq!(case["out"], told, "{case}");
     }
 }
+
+/// A file as large as a disk is refused before the memory is full.
+#[test]
+fn a_file_without_an_end_is_not_read_whole() {
+    let dir = folder();
+    export(&dir.0, &entries());
+    let manifest = std::fs::File::options()
+        .write(true)
+        .open(dir.0.join("manifest.json"));
+    manifest.unwrap().set_len((256 << 20) + 1).unwrap();
+    let told = verify(&dir.0, &Reference::default());
+    said(&told, Verdict::Broken, "it is too long");
+}

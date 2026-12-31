@@ -95,12 +95,9 @@ impl Cases {
             put(&unnamed, "README.txt", README.as_bytes())?;
             for (at, one) in statements.iter().enumerate() {
                 let folder = unnamed.join("statements");
-                put(&folder, &format!("{}.txt", at + 1), one.words.as_bytes())?;
-                put(
-                    &folder,
-                    &format!("{}.txt.sig", at + 1),
-                    one.signature.as_bytes(),
-                )?;
+                for (end, text) in [("txt", &one.words), ("txt.sig", &one.signature)] {
+                    put(&folder, &format!("{}.{end}", at + 1), text.as_bytes())?;
+                }
             }
             Ok(())
         };
