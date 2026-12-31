@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use crate::audit::Audit;
 use crate::config::RemoteMcp;
 
 pub(crate) const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -44,8 +45,10 @@ pub trait Transport: Send {
 }
 
 /// Opens the way to a server inside weapon. It is called each time the server is met, with its
-/// entry of the configuration and who asks, for a server that keeps a log of its own.
-pub type Open = Arc<dyn Fn(&RemoteMcp, &str) -> Result<Box<dyn Transport>, String> + Send + Sync>;
+/// entry of the configuration, who asks and the log of the one that asks. A server that writes to the log or
+/// starts something takes this one, so that both end when weapon is told to stop.
+pub type Open =
+    Arc<dyn Fn(&RemoteMcp, &str, &Audit) -> Result<Box<dyn Transport>, String> + Send + Sync>;
 
 /// The servers inside weapon, by name. The program puts them in; a configuration file cannot.
 #[derive(Clone, Default)]
@@ -68,6 +71,7 @@ pub(crate) fn open(
     cfg: &RemoteMcp,
     locals: &Locals,
     caller: &str,
+    audit: &Audit,
 ) -> Result<Box<dyn Transport>, String> {
     let Some(name) = cfg.url.strip_prefix(LOCAL) else {
         return Ok(Box::new(Http::new(cfg)?));
@@ -81,7 +85,7 @@ pub(crate) fn open(
         };
         format!("weapon has no local server `{name}`; it has {names}")
     })?;
-    open(cfg, caller)
+    open(cfg, caller, audit)
 }
 
 /// A server of its own, over HTTP.

@@ -424,7 +424,7 @@ fn saved_said(
         "`{}` is a script and takes no arguments",
         saved.id
     );
-    let script = std::fs::read_to_string(&saved.source)?;
+    let script = crate::scripts::text(&saved.source)?;
     let by = By { shell: None, ..by };
     run_script(cfg, reg, audit, &script, by)
 }

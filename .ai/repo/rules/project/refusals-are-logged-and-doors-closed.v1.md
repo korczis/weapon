@@ -31,7 +31,7 @@ route or one early return that goes around the check.
   `Begun` it got, on every path out of it. The end is an `Ending`: exit codes, counts and words of weapon's own, never
   the output, the text of an error or what a scanner said. A line about how something went on is a kind of `After`.
 - Nothing is sent to a neighbour, a connection included, before there is a line for it. Only a stop goes on without one.
-- A program is started through the `Programs` that `Begun::around` hands out, so that a server which is told to stop can end it.
+- A program is started through the `Programs` that `Begun::around` hands out, so that a server which is told to stop can end it. One that is to outlive weapon is started with `Audit::start` and does nothing before it has its word.
 - Another process may hold the log for seconds, so the server writes no line on a thread that answers requests, and strangers
   take only a few of the others.
 - Every invocation path goes through `Registry::invoke`, which refuses a capability marked `high`
@@ -73,6 +73,8 @@ just experiments
     "crates/weapon-core/src/audit.rs::every_beginning_gets_an_end_that_names_it",
     "crates/weapon-core/src/remote.rs::a_neighbour_is_not_contacted_before_there_is_a_line",
     "crates/weapon/tests/log_chain.rs::a_server_that_is_told_to_stop_leaves_no_beginning_open",
+    "crates/weapon/tests/flow.rs::a_server_that_is_told_to_stop_begins_no_flow",
+    "crates/weapon-core/src/audit.rs::an_end_that_the_log_did_not_take_is_written_before_the_next_line",
     "crates/weapon/tests/log_chain.rs::a_log_that_nobody_reads_is_given_up_on_every_surface",
     "crates/weapon-core/src/audit.rs::an_end_keeps_no_text_of_others",
     "crates/weapon/src/app.rs::a_log_that_another_process_holds_stops_no_thread_that_answers",

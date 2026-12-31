@@ -7,11 +7,12 @@
 //!
 //! A line is handed to the system and not forced to the disk, so the last ones can be lost with the power.
 
+use std::collections::VecDeque;
 use std::fs::{File, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::process::{Child, Command, Output};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -19,6 +20,7 @@ use serde_json::{json, Map, Value};
 
 use crate::capability::InvokeResult;
 use crate::chain::{self, Last, Line, MOST_LINE};
+pub use crate::running::GO;
 use crate::running::{Running, Writing};
 
 /// Names each kind of line once: a new one has its name and stands in `ALL`, or it does not compile.
@@ -297,16 +299,24 @@ const LEAVE: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(1)];
 /// How long between two tries.
 const BETWEEN: Duration = Duration::from_micros(200);
 
-/// The most bytes that a pipe takes whole or not at all, on every system.
-const AT_ONCE: usize = 512;
+/// The most bytes that a pipe takes whole, so that the lines of several writers do not mix.
+#[cfg(unix)]
+const AT_ONCE: usize = rustix::pipe::PIPE_BUF;
+#[cfg(not(unix))]
+const AT_ONCE: usize = 4096;
+
+/// The most ends that are kept while the log cannot be written.
+const MOST_LATE: usize = 64;
 
 /// How far from its end a log is read for its last line, at first and at most. Past that a new chain
 /// begins, and the check says so.
 const NEAR: u64 = 4 << 10;
 const FAR: u64 = 4 * MOST_LINE as u64;
 
-/// The most characters of a reason that stand in the line of a request that was too long.
+/// The most bytes of a reason that stand in the line of a request that was too long.
 const MOST_WHY: usize = 1000;
+/// The same for the reason and the name of the caller where a line is as short as in a pipe.
+const SHORT: [usize; 2] = [150, 60];
 
 /// A thin writer around the audit log path.
 #[derive(Debug, Clone)]
@@ -318,12 +328,40 @@ pub struct Audit {
     /// It was a device or a pipe when it was named, such as /dev/null or /dev/stderr. On Linux the
     /// second leads to `pipe:[7]`, which only the system can open, so it is opened by its name.
     device: bool,
-    /// Held by the thread that writes to a device or a pipe, which may take a line in pieces. True after
-    /// a line of which only a part went in.
-    torn: Arc<Mutex<bool>>,
+    /// Held by the thread that writes to a device, which may take a line in pieces.
+    pours: Arc<Mutex<()>>,
+    late: Arc<Mutex<Late>>,
     /// Held by the one check that may run at a time.
     checks: Arc<Mutex<()>>,
     running: Running<Run>,
+}
+
+/// Ends that the log did not take when they came. They are written before the next line.
+#[derive(Debug, Default)]
+struct Late {
+    ends: VecDeque<End>,
+    /// How many more there were than are kept.
+    lost: u64,
+}
+
+/// The action, the caller, the detail and the line it belongs to.
+type End = (String, String, Value, Value);
+
+/// A process that was started to go on without weapon and waits for its word, [`GO`]. It is told to end
+/// when weapon stops before that, and also when this is dropped.
+#[derive(Debug)]
+pub struct Waiting(Running<Run>, u32);
+
+impl Waiting {
+    pub fn go(&self) {
+        self.0.word(self.1, true);
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.0.word(self.1, false);
+    }
 }
 
 impl Audit {
@@ -336,7 +374,8 @@ impl Audit {
             path,
             place,
             device,
-            torn: Arc::default(),
+            pours: Arc::default(),
+            late: Arc::default(),
             checks: Arc::default(),
             running: Running::default(),
         }
@@ -357,6 +396,11 @@ impl Audit {
     /// Programs are asked to end and then killed; what still has no end then gets it here. Blocking, for
     /// about four seconds at most.
     pub fn leave(&self) {
+        self.end_all();
+        self.catch_up(Instant::now() + HURRY);
+    }
+
+    fn end_all(&self) {
         self.running.leave();
         for (hard, long) in LEAVE.into_iter().enumerate() {
             self.running.stop(hard == 1);
@@ -376,6 +420,14 @@ impl Audit {
                 return;
             }
         }
+    }
+
+    /// Start a process that goes on without weapon. It waits for its word on its input, and it is not started
+    /// once weapon stops.
+    pub fn start(&self, command: &mut Command) -> io::Result<(Child, Waiting)> {
+        let child = self.running.start(command)?;
+        let id = child.id();
+        Ok((child, Waiting(self.running.clone(), id)))
     }
 
     /// Write the end of a beginning.
@@ -447,8 +499,8 @@ impl Audit {
         let why = why.into();
         let detail = json!({ "asked": asked, "why": why, "request": detail });
         let told = self.put("refused", caller, detail, None, PATIENCE);
-        if let Err(No::Long(bytes)) = told {
-            self.too_long(asked, caller, &why, bytes);
+        if let Err(No::Long(bytes, most)) = told {
+            self.too_long(asked, caller, &why, bytes, most);
         }
         why
     }
@@ -460,13 +512,19 @@ impl Audit {
     }
 
     /// The line of a request whose own line would be too long. It holds the length and not the request.
-    fn too_long(&self, asked: &str, caller: &str, why: &str, bytes: usize) {
-        let why: String = why.chars().take(MOST_WHY).collect();
+    fn too_long(&self, asked: &str, caller: &str, why: &str, bytes: usize, most: usize) {
+        let room = if most < MOST_LINE {
+            SHORT
+        } else {
+            [MOST_WHY; 2]
+        };
+        let (why, caller) = (within(why, room[0]), within(caller, room[1]));
         let detail = json!({ "asked": asked, "why": why, "request": { "bytes": bytes } });
-        let _ = self.put("refused", caller, detail, None, PATIENCE);
+        let _ = self.put("refused", &caller, detail, None, PATIENCE);
     }
 
-    /// Write one line and give back its hash. What is too long for a line leaves a refusal in its place.
+    /// Write one line and give back its hash. What is too long for a line leaves a refusal in its place, and an
+    /// end that is too long is cut to its reason. An end that the log does not take is kept for later.
     fn append(
         &self,
         action: &str,
@@ -475,11 +533,75 @@ impl Audit {
         of: Option<&Value>,
         patience: Duration,
     ) -> std::io::Result<Value> {
+        let end = of.map(|of| (of, detail.clone()));
         let told = self.put(action, caller, detail, of, patience);
-        if let Err(No::Long(bytes)) = told {
-            self.too_long(action, caller, &No::Long(bytes).to_string(), bytes);
+        match (&told, end) {
+            (Err(No::Long(..)), Some((of, detail))) if detail["shortened"].is_null() => {
+                let mut short = json!({ "shortened": true });
+                for name in ["exit", "error"] {
+                    if let Some(kept) = detail.get(name) {
+                        short[name] = kept.clone();
+                    }
+                }
+                return self.append(action, &within(caller, SHORT[1]), short, Some(of), patience);
+            }
+            (Err(No::Long(bytes, most)), _) => {
+                let why = No::Long(*bytes, *most).to_string();
+                self.too_long(action, caller, &why, *bytes, *most);
+            }
+            (Err(No::Io(_)), Some((of, detail))) => {
+                self.keep((action.into(), caller.into(), detail, of.clone()));
+            }
+            _ => {}
         }
         Ok(told?)
+    }
+
+    fn late(&self) -> MutexGuard<'_, Late> {
+        // Whoever held it left whole ends behind.
+        self.late.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn keep(&self, end: End) {
+        let mut late = self.late();
+        match late.ends.len() < MOST_LATE {
+            true => late.ends.push_back(end),
+            false => late.lost += 1,
+        }
+    }
+
+    /// Write the ends that are kept, each with the word that it is late, and the first with the number of
+    /// those that were not kept.
+    fn catch_up(&self, until: Instant) {
+        loop {
+            let (end, lost) = {
+                let mut late = self.late();
+                let Some(end) = late.ends.pop_front() else {
+                    return;
+                };
+                (end, std::mem::take(&mut late.lost))
+            };
+            let (action, caller, mut detail, of) = end;
+            let kept = detail.clone();
+            detail["late"] = true.into();
+            if lost > 0 {
+                detail["ends_lost"] = lost.into();
+            }
+            match self.try_put(&action, &caller, detail, Some(&of), until) {
+                Ok(_) => {}
+                // It does not fit with the word, so it goes without.
+                Err(No::Long(..)) => {
+                    self.late().lost += lost;
+                    let _ = self.try_put(&action, &caller, kept, Some(&of), until);
+                }
+                Err(No::Io(_)) => {
+                    let mut late = self.late();
+                    late.ends.push_front((action, caller, kept, of));
+                    late.lost += lost;
+                    return;
+                }
+            }
+        }
     }
 
     /// A line that cannot be written is told to the operator, with the place of the log. Whoever asked for
@@ -492,7 +614,9 @@ impl Audit {
         of: Option<&Value>,
         patience: Duration,
     ) -> Result<Value, No> {
-        let told = self.try_put(action, caller, detail, of, Instant::now() + patience);
+        let until = Instant::now() + patience;
+        self.catch_up(until);
+        let told = self.try_put(action, caller, detail, of, until);
         told.inspect_err(|e| {
             tracing::warn!(error = %e, path = %self.path.display(), "audit write failed");
         })
@@ -542,10 +666,11 @@ impl Audit {
         Ok(chain::hash_of(&line).into())
     }
 
-    /// Write to a device or a pipe, as long as somebody takes it.
-    fn pour(&self, line: &[u8], until: Instant) -> io::Result<()> {
+    /// Write to a device or a pipe, as long as somebody takes it. A pipe takes a line whole or not at all,
+    /// so a longer one is refused.
+    fn pour(&self, line: &[u8], until: Instant) -> Result<(), No> {
         const DEAF: &str = "nobody reads the pipe that is the audit log";
-        let mut torn = turn(&self.torn, until, DEAF)?;
+        let _turn = turn(&self.pours, until, DEAF)?;
         let file = loop {
             match open_device(&self.path) {
                 // A pipe that nobody has opened for reading.
@@ -553,14 +678,10 @@ impl Audit {
                 file => break file?,
             }
         };
-        // The next line stands alone also after one that was cut. What went in cannot be taken back.
-        if *torn {
-            push(&file, &mut &b"\n"[..], until, DEAF)?;
+        if line.len() > AT_ONCE && is_pipe(&file)? {
+            return Err(No::Long(line.len(), AT_ONCE));
         }
-        let mut rest = line;
-        let told = push(&file, &mut rest, until, DEAF);
-        *torn = told.is_err() && rest.len() < line.len();
-        told
+        Ok(push(&file, line, until, DEAF)?)
     }
 
     /// Read the log to its end and say whether its chain is whole. `noted` is the hash of a line that
@@ -620,7 +741,7 @@ fn text(mut entry: Value) -> Result<String, No> {
     entry["ts"] = chrono::Utc::now().to_rfc3339().into();
     let line = line(&entry.to_string());
     let fits = line.len() <= MOST_LINE;
-    fits.then_some(()).ok_or(No::Long(line.len()))?;
+    fits.then_some(()).ok_or(No::Long(line.len(), MOST_LINE))?;
     Ok(line)
 }
 
@@ -642,6 +763,19 @@ pub fn line(json: &str) -> String {
     line
 }
 
+/// The beginning of a text that takes at most so many bytes in JSON.
+fn within(text: &str, most: usize) -> String {
+    let mut left = most;
+    let fits = |c: &char| {
+        // Its two quotes are not counted.
+        let long = json!(c.to_string()).to_string().len() - 2;
+        let rest = left.checked_sub(long);
+        left = rest.unwrap_or_default();
+        rest.is_some()
+    };
+    text.chars().take_while(fits).collect()
+}
+
 /// 128 bits that nobody can guess, from the system.
 fn salt() -> std::io::Result<String> {
     let mut bytes = [0; 16];
@@ -652,17 +786,17 @@ fn salt() -> std::io::Result<String> {
 /// Why a line was not written.
 #[derive(Debug)]
 enum No {
-    /// It would have so many bytes.
-    Long(usize),
+    /// It would have so many bytes, and at most so many fit.
+    Long(usize, usize),
     Io(std::io::Error),
 }
 
 impl std::fmt::Display for No {
     fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Long(bytes) => write!(
+            Self::Long(bytes, most) => write!(
                 to,
-                "a line of the audit log holds at most {MOST_LINE} bytes, and this one would have {bytes}"
+                "a line of the audit log holds at most {most} bytes, and this one would have {bytes}"
             ),
             Self::Io(e) => e.fmt(to),
         }
@@ -728,8 +862,8 @@ fn again(until: Instant, why: &'static str) -> io::Result<()> {
     Ok(())
 }
 
-/// Write all of `rest` that a pipe takes in time.
-fn push(mut file: &File, rest: &mut &[u8], until: Instant, why: &'static str) -> io::Result<()> {
+/// Write all of `rest`, if it is taken in time.
+fn push(mut file: &File, mut rest: &[u8], until: Instant, why: &'static str) -> io::Result<()> {
     while !rest.is_empty() {
         let some = takes(file, rest.len());
         let went = match some {
@@ -737,7 +871,7 @@ fn push(mut file: &File, rest: &mut &[u8], until: Instant, why: &'static str) ->
             some => file.write(&rest[..some]),
         };
         match went {
-            Ok(n) => *rest = &rest[n..],
+            Ok(n) => rest = &rest[n..],
             Err(e) if e.kind() == ErrorKind::WouldBlock => again(until, why)?,
             Err(e) => return Err(e),
         }
@@ -861,6 +995,12 @@ fn open_device(path: &Path) -> std::io::Result<File> {
 }
 
 #[cfg(unix)]
+fn is_pipe(file: &File) -> io::Result<bool> {
+    use std::os::unix::fs::FileTypeExt;
+    Ok(file.metadata()?.file_type().is_fifo())
+}
+
+#[cfg(unix)]
 fn nobody_reads(e: &io::Error) -> bool {
     e.raw_os_error() == Some(rustix::io::Errno::NXIO.raw_os_error())
 }
@@ -888,6 +1028,11 @@ fn takes(file: &File, most: usize) -> usize {
 #[cfg(not(unix))]
 fn stands(_: &File, _: &Path) -> io::Result<bool> {
     Ok(true)
+}
+
+#[cfg(not(unix))]
+fn is_pipe(_: &File) -> io::Result<bool> {
+    Ok(false)
 }
 
 #[cfg(not(unix))]
@@ -1227,41 +1372,170 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
     }
 
-    /// A pipe that nobody reads, or that is full, holds a call up for a moment and not for ever.
+    /// What a server started may not hear that weapon stops: the program that was asked to end is gone, and
+    /// its child goes on with an output of its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_does_not_hear_the_stop_is_ended_with_its_parent() {
+        let (path, audit) = fresh("orphan");
+        let audit = audit.serving();
+        let (pid, on) = (path.with_extension("pid"), path.with_extension("on"));
+        let line = format!(
+            "(trap '' TERM; echo > {on:?}; while :; do sleep 0.1; done) >/dev/null 2>&1 & echo $! > {pid:?}; wait"
+        );
+        let begun = audit.begin(Start::Exec, "test", json!({})).unwrap();
+        let ran = std::thread::spawn(move || {
+            begun.around(|with| {
+                with.output(&mut shell(&line))?;
+                anyhow::bail!("over")
+            })
+        });
+        while !on.exists() || !pid.exists() {
+            std::thread::yield_now();
+        }
+        audit.leave();
+        assert!(ran.join().unwrap().is_err());
+        let child = std::fs::read_to_string(&pid).unwrap();
+        // It is dead, or it waits for its new parent to notice.
+        let gone = shell(&format!("ps -o stat= -p {} | grep -v Z", child.trim())).output();
+        assert_eq!(String::from_utf8(gone.unwrap().stdout).unwrap(), "");
+        for file in [path, pid, on] {
+            std::fs::remove_file(file).unwrap();
+        }
+    }
+
+    /// Another process holds the log for longer than an end waits.
+    #[test]
+    fn an_end_that_the_log_did_not_take_is_written_before_the_next_line() {
+        let (path, audit) = fresh("late");
+        let begin = |n: usize| audit.begin(Start::Exec, "test", json!(n)).unwrap();
+        let begun: Vec<_> = (0..MOST_LATE + 3).map(begin).collect();
+        let last = begin(MOST_LATE + 3);
+        let held = File::open(&path).unwrap();
+        held.lock().unwrap();
+        for one in &begun {
+            one.tell(Ending::done(), Duration::ZERO);
+        }
+        assert!(audit.write("note", "test", json!({})).is_err());
+        held.unlock().unwrap();
+        audit.record("note", "test", json!("next"));
+        let all = lines(&path);
+        let ends = &all[begun.len() + 1..];
+        assert_eq!(ends.len(), MOST_LATE + 1);
+        assert!(ends[..MOST_LATE]
+            .iter()
+            .all(|e| e["detail"]["late"] == true));
+        assert_eq!(ends[0]["detail"]["ends_lost"], 3);
+        assert_eq!(ends[1]["detail"]["ends_lost"], Value::Null);
+        assert_eq!(ends[MOST_LATE]["detail"], "next");
+        let told = audit.check(None, &|| true).unwrap();
+        assert_eq!((told.state, told.open.count), (chain::State::Whole, 4));
+        // A server that stops writes them as well.
+        held.lock().unwrap();
+        last.tell(Ending::done(), Duration::ZERO);
+        held.unlock().unwrap();
+        audit.leave();
+        assert_eq!(audit.check(None, &|| true).unwrap().open.count, 3);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// A pipe that nobody reads, or that is full, holds a call up for a moment and not for ever, and what
+    /// it takes are whole lines.
     #[cfg(unix)]
     #[test]
     fn a_pipe_without_a_reader_is_given_up() {
-        use std::io::{BufRead, BufReader};
         let (path, _) = fresh("fifo");
         let made = Command::new("mkfifo").arg(&path).status().unwrap();
         assert!(made.success());
         let audit = Audit::new(&path);
-        let begun = audit.begin_anyway(Start::Call, "test", json!({}));
-        assert_eq!(begun.line(), &Value::Null, "nobody reads it");
-        std::mem::forget(begun);
+        let why = audit
+            .try_put("exec", "test", json!({}), None, Instant::now())
+            .unwrap_err();
+        assert!(why.to_string().contains("nobody reads"), "{why}");
         let mut options = std::fs::OpenOptions::new();
         let options = std::os::unix::fs::OpenOptionsExt::custom_flags(
             options.read(true),
             rustix::fs::OFlags::NONBLOCK.bits() as i32,
         );
-        let reads = options.open(&path).unwrap();
-        // More than a pipe holds, so that a part of it goes in and the rest does not.
-        let long = json!("x".repeat(4 << 20));
-        let begun = audit.begin_anyway(Start::Call, "test", long);
-        assert_eq!(begun.line(), &Value::Null, "it is full");
-        std::mem::forget(begun);
-        rustix::fs::fcntl_setfl(&reads, rustix::fs::OFlags::empty()).unwrap();
-        // Reading does not end while this is open.
-        let _open = open_device(&path).unwrap();
-        let writer = audit.clone();
-        let next = std::thread::spawn(move || writer.write("invoke", "test", json!("next")));
-        // After the part of the line that was cut the next one stands alone.
-        let mut lines = BufReader::new(reads).lines().map(Result::unwrap);
-        assert!(lines.next().unwrap().parse::<Value>().is_err());
-        let found: Value = lines.next().unwrap().parse().unwrap();
-        assert_eq!(found["detail"], "next");
-        next.join().unwrap().unwrap();
+        let mut reads = options.open(&path).unwrap();
+        let mut wrote = 0;
+        let full = loop {
+            match audit.try_put("exec", "test", json!(wrote), None, Instant::now()) {
+                Ok(_) => wrote += 1,
+                Err(why) => break why.to_string(),
+            }
+        };
+        assert!(wrote > 0 && full.contains("nobody reads"), "{full}");
+        let mut text = Vec::new();
+        // It says that there is no more for now, or that nobody writes any more.
+        let _ = reads.read_to_end(&mut text);
+        let text = String::from_utf8(text).unwrap();
+        let read: Vec<Value> = text.lines().map(|l| l.parse().unwrap()).collect();
+        assert_eq!(read.len(), wrote);
         std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Several processes may write to one pipe, and it keeps only short lines apart.
+    #[cfg(unix)]
+    #[test]
+    fn a_line_that_a_pipe_would_mix_is_refused_before_the_call_and_an_end_is_shortened() {
+        use std::os::fd::AsRawFd;
+        let (mut reads, writes) = std::io::pipe().unwrap();
+        let audit = Audit::new(format!("/dev/fd/{}", writes.as_raw_fd()));
+        let odd = "\u{1b}".repeat(AT_ONCE);
+        let why = audit.begin(Start::Exec, &odd, json!({})).unwrap_err();
+        let most = format!("holds at most {AT_ONCE} bytes");
+        assert!(why.to_string().contains(&most), "{why}");
+        audit.refuse(
+            "exec",
+            "test",
+            json!({ "command": odd }),
+            "no".repeat(AT_ONCE),
+        );
+        let begun = audit.begin(Start::Flow, "test", json!({})).unwrap();
+        let of = begun.line().clone();
+        begun.end(Ending::failed("stopped").job(&"j".repeat(AT_ONCE)));
+        drop(writes);
+        let mut text = String::new();
+        reads.read_to_string(&mut text).unwrap();
+        assert!(text.lines().all(|line| line.len() < AT_ONCE), "{text}");
+        let all: Vec<Value> = text.lines().map(|l| l.parse().unwrap()).collect();
+        let actions: Vec<_> = all.iter().map(|l| l["action"].as_str().unwrap()).collect();
+        assert_eq!(actions, ["refused", "refused", "flow.start", "flow.end"]);
+        assert!(all[0]["detail"]["request"]["bytes"].as_u64() > Some(AT_ONCE as u64));
+        assert_eq!(all[1]["detail"]["why"], "no".repeat(SHORT[0] / 2));
+        assert_eq!(
+            all[3]["detail"],
+            json!({ "shortened": true, "error": "stopped" })
+        );
+        assert_eq!(all[3]["of"], of);
+    }
+
+    /// The end of a line that just fits has no room for the word that it is late.
+    #[cfg(unix)]
+    #[test]
+    fn a_late_end_that_has_no_room_for_that_word_goes_without() {
+        use std::os::fd::AsRawFd;
+        let (mut reads, writes) = std::io::pipe().unwrap();
+        let audit = Audit::new(format!("/dev/fd/{}", writes.as_raw_fd()));
+        let end = |job: usize| json!({ "job": "j".repeat(job) });
+        let of = json!("f".repeat(64));
+        let room = AT_ONCE
+            - text(json!({ "action": "end", "caller": "test", "detail": end(0),
+            "salt": "s".repeat(32), "of": of }))
+            .unwrap()
+            .len();
+        // The time has as many digits as the clock gives it.
+        audit.keep(("end".into(), "test".into(), end(room - 9), of));
+        audit.late().lost = 2;
+        audit.catch_up(Instant::now() + PATIENCE);
+        let left = audit.late().ends.len();
+        assert_eq!((left, audit.late().lost), (0, 2));
+        drop(writes);
+        let mut text = String::new();
+        reads.read_to_string(&mut text).unwrap();
+        let told: Value = text.parse().unwrap();
+        assert_eq!(told["detail"], end(room - 9));
     }
 
     /// One that weapon was given, such as /dev/stderr on macOS, would wait in the write itself.
@@ -1270,15 +1544,14 @@ mod tests {
     fn a_pipe_that_waits_gets_what_fits_and_says_when_it_is_full() {
         let (reads, writes) = std::io::pipe().unwrap();
         let writes = File::from(std::os::fd::OwnedFd::from(writes));
-        assert_eq!((takes(&writes, 2000), takes(&writes, 7)), (AT_ONCE, 7));
+        let asked = (takes(&writes, 2 * AT_ONCE), takes(&writes, 7));
+        assert_eq!(asked, (AT_ONCE, 7));
         let long = vec![b'x'; 4 << 20];
-        let mut rest = &long[..];
-        let why = push(&writes, &mut rest, Instant::now(), "full").unwrap_err();
+        let why = push(&writes, &long, Instant::now(), "full").unwrap_err();
         assert_eq!((why.to_string(), takes(&writes, 7)), ("full".into(), 0));
-        assert!(rest.len() < long.len() && !rest.is_empty());
         drop(reads);
         // Another test may start a program, which holds a copy of the other end for a moment.
-        let why = push(&writes, &mut rest, Instant::now() + PATIENCE, "full").unwrap_err();
+        let why = push(&writes, &long, Instant::now() + PATIENCE, "full").unwrap_err();
         assert_eq!(why.kind(), ErrorKind::BrokenPipe);
     }
 

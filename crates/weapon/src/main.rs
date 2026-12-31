@@ -36,6 +36,7 @@ use weapon_core::{Config, Registry};
 use weapon_flow::server::{self, fingerprint, planned, Again, Keeping, Server, What};
 use weapon_flow::store::Request;
 use weapon_flow::turn::Turn;
+use weapon_flow::Go;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -239,6 +240,8 @@ fn arsenal(
     kept: Option<&Keeping>,
 ) -> anyhow::Result<()> {
     let audit = Audit::new(&cfg.audit_log);
+    let word = kept.filter(|_| !guarded).map(|_| Go::awaited(&audit));
+    let word = word.transpose().map_err(anyhow::Error::msg)?;
     let caller = kept.map_or("cli", |k| &k.caller);
     let judge = || {
         let (now, vars) = (chrono::Utc::now(), std::env::vars_os());
@@ -282,7 +285,10 @@ fn arsenal(
             log: json!(null),
         };
         let store = server::jobs(cfg);
-        let kept = weapon_flow::keep(guard, &audit, &store, &request, turn(Turn::first)?);
+        let turn = turn(Turn::first)?;
+        let given = word.map_or(Ok(()), Go::given);
+        given.map_err(|why| anyhow::Error::msg(refuse(&why)))?;
+        let kept = weapon_flow::keep(guard, &audit, &store, &request, turn);
         return kept.map_err(anyhow::Error::msg);
     }
     if sends && !cfg.engagement.is_file() {
@@ -292,6 +298,15 @@ fn arsenal(
     let turn = turn(Turn::first)?;
     let exit = weapon_flow::follow(guard, &audit, caller, turn).map_err(anyhow::Error::msg)?;
     std::process::exit(exit)
+}
+
+/// End a server. A call to a neighbour may go on in a thread of its own, and nobody waits for that: its
+/// end is in the log.
+fn leave(done: anyhow::Result<()>) -> ! {
+    if let Err(why) = &done {
+        eprintln!("Error: {why:?}");
+    }
+    std::process::exit(done.is_err().into())
 }
 
 /// Print JSON. What a scanned host answered can be a part of it, and a terminal obeys some
@@ -418,21 +433,23 @@ fn add_locals(cfg: &mut Config, cli: &Cli) -> anyhow::Result<()> {
     };
     for tool in catalog::TOOLS.iter().filter(|t| t.mode == Mode::Active) {
         let (own, again) = (cfg.clone(), again.clone());
-        let open = move |_: &RemoteMcp, caller: &str| {
-            let server = Server::new(What::Program(tool), own.clone(), caller, again.clone());
+        let open = move |_: &RemoteMcp, caller: &str, audit: &Audit| {
+            let what = What::Program(tool);
+            let server = Server::new(what, own.clone(), caller, again.clone(), audit.clone());
             Ok(Box::new(server) as Box<dyn Transport>)
         };
         cfg.locals.add(tool.id, Arc::new(open));
     }
     // It starts the others, so it is made of a configuration that knows them.
     let own = cfg.clone();
-    let open = move |entry: &RemoteMcp, caller: &str| {
+    let open = move |entry: &RemoteMcp, caller: &str, audit: &Audit| {
         let (name, steps) = (entry.name.clone(), entry.steps.clone());
         let server = Server::new(
             What::Flow { name, steps },
             own.clone(),
             caller,
             again.clone(),
+            audit.clone(),
         );
         Ok(Box::new(server) as Box<dyn Transport>)
     };
@@ -612,7 +629,18 @@ async fn main() -> anyhow::Result<()> {
                     true => {
                         weapon_flow::flow::guard(&cfg, keeping, std::io::stdin(), std::io::stdout())
                     }
-                    false => weapon_flow::flow::keep(&cfg, guard, keeping, &remote, action),
+                    false => {
+                        let audit = Audit::new(&cfg.audit_log);
+                        let word = Go::awaited(&audit)?;
+                        weapon_flow::flow::keep(
+                            &cfg,
+                            &audit,
+                            (guard, word),
+                            keeping,
+                            &remote,
+                            action,
+                        )
+                    }
                 };
                 return tokio::task::block_in_place(keep).map_err(anyhow::Error::msg);
             }
@@ -711,9 +739,7 @@ async fn main() -> anyhow::Result<()> {
             let listener = listener.map_err(|e| {
                 anyhow::anyhow!("{}: {e}; WEAPON_BIND names another address", cfg.bind)
             })?;
-            http::serve_on(cfg, listener, app::told_to_stop()?).await?;
-            // A call to a neighbour may go on in a thread of its own. Its end is in the log.
-            std::process::exit(0);
+            leave(http::serve_on(cfg, listener, app::told_to_stop()).await);
         }
         Command::Mcp => {
             let state = app::AppState::new(cfg);
@@ -721,15 +747,14 @@ async fn main() -> anyhow::Result<()> {
                 capabilities = state.registry().await.len(),
                 "MCP stdio ready"
             );
-            let told = app::told_to_stop()?;
             let work = async {
-                mcp::run(state.clone(), tokio::io::stdin(), tokio::io::stdout()).await?;
-                // What was cancelled may still run, and has its end before weapon goes.
+                let done = mcp::run(state.clone(), tokio::io::stdin(), tokio::io::stdout()).await;
+                // What was cancelled, or lost its reader, may still run, and has its end before weapon goes.
                 state.idle().await;
-                Ok::<_, anyhow::Error>(())
+                done
             };
-            state.until_told(work, told).await.transpose()?;
-            std::process::exit(0);
+            let done = state.until_told(work, app::told_to_stop()).await;
+            leave(done.unwrap_or(Ok(())));
         }
     }
     Ok(())

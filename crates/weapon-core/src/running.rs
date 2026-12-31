@@ -2,13 +2,17 @@
 //! programs that were started. A server that is told to stop ends them by this and writes what became of each.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io;
-use std::process::{Command, Output, Stdio};
+use std::io::{self, Write};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 /// Why nothing starts any more.
 const LEAVES: &str = "weapon is stopping and starts nothing more";
+
+/// The word that a process waits for which weapon started to go on without it, and the one that ends it.
+pub const GO: &str = "go";
+const STOP: &str = "stop";
 
 /// Shared by all copies of one [`crate::audit::Audit`]. `T` is what the end of a beginning needs.
 #[derive(Debug)]
@@ -21,6 +25,8 @@ struct All<T> {
     writing: usize,
     next: u64,
     groups: BTreeSet<u32>,
+    /// The inputs of those that wait for their word, by their numbers.
+    waits: BTreeMap<u32, ChildStdin>,
     /// Each program is in a process group of its own, so that it can be ended with all it started.
     serves: bool,
     leaves: bool,
@@ -39,6 +45,7 @@ impl<T> Default for Running<T> {
             writing: 0,
             next: 0,
             groups: BTreeSet::new(),
+            waits: BTreeMap::new(),
             serves: false,
             leaves: false,
         };
@@ -106,9 +113,36 @@ impl<T> Running<T> {
         self.all().serves = true;
     }
 
-    /// From now on nothing starts.
+    /// From now on nothing starts, and what waits for its word ends.
     pub(crate) fn leave(&self) {
-        self.all().leaves = true;
+        let mut all = self.all();
+        all.leaves = true;
+        for mut input in std::mem::take(&mut all.waits).into_values() {
+            // Another program may hold a copy of the pipe, so that closing it says nothing.
+            let _ = writeln!(input, "{STOP}");
+        }
+    }
+
+    /// Start a program that goes on without weapon, but does nothing before it has its word.
+    pub(crate) fn start(&self, command: &mut Command) -> io::Result<Child> {
+        command.stdin(Stdio::piped());
+        let mut all = self.all();
+        if all.leaves {
+            return Err(io::Error::other(LEAVES));
+        }
+        let mut child = command.spawn()?;
+        let input = child.stdin.take();
+        all.waits.extend(input.map(|input| (child.id(), input)));
+        Ok(child)
+    }
+
+    /// Give it the word, or take the word back. Without effect once weapon stops: it was told so.
+    pub(crate) fn word(&self, id: u32, go: bool) {
+        let input = self.all().waits.remove(&id);
+        if let Some(mut input) = input.filter(|_| go) {
+            // One that has ended says so itself.
+            let _ = writeln!(input, "{GO}");
+        }
     }
 
     pub(crate) fn idle(&self) -> bool {
@@ -167,7 +201,13 @@ impl<T> Running<T> {
             (read(out), err.join().unwrap_or_else(lost))
         });
         group::ended(child.id());
-        self.all().groups.remove(&child.id());
+        {
+            let mut all = self.all();
+            // What it started may not have heard that weapon stops, and nobody would find it later.
+            if all.groups.remove(&child.id()) && all.leaves {
+                group::stop(child.id(), true);
+            }
+        }
         let status = child.wait()?;
         Ok(Output {
             status,

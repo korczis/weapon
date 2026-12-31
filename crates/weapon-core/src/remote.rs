@@ -118,9 +118,14 @@ struct Remote {
 }
 
 impl Remote {
-    fn connect(cfg: &RemoteMcp, locals: &Locals, caller: &str) -> Result<Self, String> {
+    fn connect(
+        cfg: &RemoteMcp,
+        locals: &Locals,
+        caller: &str,
+        audit: &Audit,
+    ) -> Result<Self, String> {
         let mut remote = Self {
-            way: open(cfg, locals, caller).map_err(|e| format!("{}: {e}", cfg.name))?,
+            way: open(cfg, locals, caller, audit).map_err(|e| format!("{}: {e}", cfg.name))?,
             cfg: cfg.clone(),
             tools: BTreeMap::new(),
             contract: String::new(),
@@ -267,6 +272,9 @@ impl Remote {
 
 /// How a call ended for which there was no connection, in the audit log.
 const NOT_ASKED: &str = "not asked, no connection";
+
+/// How a call ended that the tool turned down, in the audit log.
+const REFUSED: &str = "the tool answered with an error";
 
 /// What a tool answered, or why it refused.
 fn said(result: &Value) -> Result<Value, String> {
@@ -463,7 +471,7 @@ impl Hub {
             let starts = scanners.map(|s| (s.start.clone(), Effect::Emit));
             endpoint.effects.extend(starts);
             let begun = self.log(Start::Tools, json!({ "remote": name }))?;
-            let remote = Remote::connect(&endpoint, &self.locals, &self.caller);
+            let remote = Remote::connect(&endpoint, &self.locals, &self.caller, &self.audit);
             begun.end(match &remote {
                 Ok(_) => Ending::done(),
                 Err(_) => Ending::failed(NOT_ASKED),
@@ -490,18 +498,29 @@ impl Hub {
         tool: &str,
         args: &Value,
     ) -> Result<Value, String> {
+        self.sent(begun, remote, tool, args).map_err(|(_, why)| why)
+    }
+
+    /// [`Hub::send`], with the kind of the error, as the log has it.
+    fn sent(
+        &mut self,
+        begun: Begun,
+        remote: &str,
+        tool: &str,
+        args: &Value,
+    ) -> Result<Value, (&'static str, String)> {
         let told = match self.remote(remote) {
             Err(why) => Err((NOT_ASKED, why)),
             Ok(server) => match server.ask(tool, args) {
                 Err(why) => Err(("no answer that can be used", why)),
-                Ok(told) => said(&told).map_err(|why| ("the tool answered with an error", why)),
+                Ok(told) => said(&told).map_err(|why| (REFUSED, why)),
             },
         };
         begun.end(match &told {
             Ok(_) => Ending::done(),
             Err((kind, _)) => Ending::failed(kind),
         });
-        told.map_err(|(_, why)| why)
+        told
     }
 
     /// The hash of everything the server says about its tools. [`Hub::tools`] leaves the line.
@@ -730,12 +749,17 @@ impl Hub {
         if job.is_null() {
             return Err("the scanner did not name it".into());
         }
-        self.with(true, |hub| hub.remote(remote).map(drop))?;
-        let server = self.remote(remote)?;
-        server.cancels(tools)?;
-        let answer = server.ask(&tools.cancel, &json!({ &tools.cancel_job: job }));
-        let answer = answer.map_err(|e| format!("whether it was cancelled is not known: {e}"))?;
-        let answer = said(&answer).map_err(|e| format!("it could not be cancelled: {e}"))?;
+        let args = json!({ &tools.cancel_job: job });
+        let answer = self.with(true, |hub| {
+            hub.remote(remote)?.cancels(tools)?;
+            let detail = json!({ "remote": remote, "tool": tools.cancel, "args": args });
+            let begun = hub.log(Start::Call, detail)?;
+            let told = hub.sent(begun, remote, &tools.cancel, &args);
+            told.map_err(|(kind, e)| match kind {
+                REFUSED => format!("it could not be cancelled: {e}"),
+                _ => format!("whether it was cancelled is not known: {e}"),
+            })
+        })?;
         let state = job_list(tools).and_then(|l| answer.pointer(&l.state)?.as_str());
         let state = state.map_or("does not say whether the job ended".into(), |s| {
             format!("says that the job is `{s}`")
@@ -1459,15 +1483,16 @@ pub(crate) mod tests {
             Arc::<Mutex<Vec<_>>>::default(),
         );
         let (mut locals, asked) = (Locals::default(), Arc::clone(&seen));
-        let open = move |_: &RemoteMcp, caller: &str| -> Result<Box<dyn Transport>, String> {
-            assert_eq!(caller, "test", "the server learns who asks");
-            Ok(Box::new(Inside(
-                answers.clone(),
-                asked.clone(),
-                tools.clone(),
-                true,
-            )))
-        };
+        let open =
+            move |_: &RemoteMcp, caller: &str, _: &Audit| -> Result<Box<dyn Transport>, String> {
+                assert_eq!(caller, "test", "the server learns who asks");
+                Ok(Box::new(Inside(
+                    answers.clone(),
+                    asked.clone(),
+                    tools.clone(),
+                    true,
+                )))
+            };
         locals.add("here", Arc::new(open));
         (locals, seen)
     }
@@ -1715,6 +1740,8 @@ pub(crate) mod tests {
             let line = audit.lines().find(|l| l.contains("remote.emit.differs"));
             let line = line.unwrap();
             assert!(line.contains("\"engagement\":\"letter\""), "{line}");
+            let stop = |l: &str| l.contains("\"remote.call\"") && l.contains("masscan_jobs_cancel");
+            assert_eq!(audit.lines().filter(|l| stop(l)).count(), 1, "{audit}");
         }
         // The server is gone when it should cancel.
         let job = json!({ "id": "j", "plan": plan("192.0.2.0/25", "other") });

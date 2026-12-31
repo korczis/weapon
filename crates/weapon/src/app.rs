@@ -475,25 +475,29 @@ impl AppState {
     }
 }
 
-/// Ends when somebody tells weapon to stop: the system, or Ctrl-C at the terminal.
+/// Ends when somebody tells weapon to stop: the system, or Ctrl-C at the terminal. It listens from the moment
+/// it is first waited for; before that a signal ends weapon at once, which has begun nothing yet.
+pub async fn told_to_stop() {
+    // One that could not be told would lose the ends of what it runs, so it stops at once.
+    let told = signalled().await;
+    let _ = told.inspect_err(|e| tracing::warn!("weapon cannot be told to stop: {e}"));
+}
+
 #[cfg(unix)]
-pub fn told_to_stop() -> std::io::Result<impl Future<Output = ()>> {
+async fn signalled() -> std::io::Result<()> {
     use tokio::signal::unix::{signal, SignalKind};
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
-    Ok(async move {
-        tokio::select! {
-            _ = term.recv() => {}
-            _ = int.recv() => {}
-        }
-    })
+    tokio::select! {
+        _ = term.recv() => {}
+        _ = int.recv() => {}
+    }
+    Ok(())
 }
 
 #[cfg(not(unix))]
-pub fn told_to_stop() -> std::io::Result<impl Future<Output = ()>> {
-    Ok(async {
-        let _ = tokio::signal::ctrl_c().await;
-    })
+async fn signalled() -> std::io::Result<()> {
+    tokio::signal::ctrl_c().await
 }
 
 /// What an error says, for a caller that gets text.
@@ -1010,7 +1014,7 @@ pub(crate) mod tests {
         }
         let seen = Arc::<Mutex<Vec<String>>>::default();
         let (mut locals, asked) = (Locals::default(), seen.clone());
-        let open = move |_: &RemoteMcp, _: &str| -> Result<Box<dyn Transport>, String> {
+        let open = move |_: &RemoteMcp, _: &str, _: &Audit| -> Result<Box<dyn Transport>, String> {
             Ok(Box::new(Slow(asked.clone())))
         };
         locals.add("slow", Arc::new(open));

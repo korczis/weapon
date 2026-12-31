@@ -12,6 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use weapon_core::audit::{Audit, GO};
 use weapon_core::transport::Transport;
 use weapon_core::Config;
 use weapon_flow::server::{fingerprint, Again, Keeping, Server, What};
@@ -666,7 +667,12 @@ impl Desk {
 
     /// Ask for a run that is kept as a job.
     fn job(&self, seconds: u64) -> Result<Job, String> {
-        self.store().job(&weapon_flow::ask(self.keeper(seconds))?)
+        self.store()
+            .job(&weapon_flow::ask(self.keeper(seconds), &self.audit())?)
+    }
+
+    fn audit(&self) -> Audit {
+        Audit::new(self.0.join("audit.jsonl"))
     }
 
     fn log(&self) -> String {
@@ -1177,6 +1183,7 @@ impl Desk {
             Config::load(Some(&file)).unwrap(),
             "test",
             again,
+            self.audit(),
         )
     }
 }
@@ -1325,7 +1332,7 @@ fn a_keeper_with_another_configuration_refuses() {
         config: "another".into(),
     };
     command.args(["--kept", &json!(keeping).to_string()]);
-    let why = weapon_flow::ask(command).unwrap_err();
+    let why = weapon_flow::ask(command, &desk.audit()).unwrap_err();
     assert!(why.contains("another configuration"), "{why}");
     assert!(desk.log().contains("another configuration"));
     assert!(!desk.0.join("audit.jsonl.jobs").exists());
@@ -1529,15 +1536,31 @@ fn a_keeper_that_cannot_do_its_work_starts_nothing() {
     let mut leader = desk.keeper(30);
     // The first process of a group cannot begin a session.
     leader.process_group(0);
-    let why = weapon_flow::ask(leader).unwrap_err();
+    let why = weapon_flow::ask(leader, &desk.audit()).unwrap_err();
     assert!(why.contains("no session"), "{why}");
     assert!(!desk.0.join("audit.jsonl.jobs").exists());
 
     let (ours, theirs) = UnixStream::pair().unwrap();
     drop(ours);
     let mut keeper = desk.keeper(30);
-    keeper.stdout(OwnedFd::from(theirs));
-    keeper.status().unwrap();
+    keeper.stdout(OwnedFd::from(theirs)).stdin(Stdio::piped());
+    let out = keeper.spawn().unwrap().wait_with_output().unwrap();
+    assert!(!out.status.success());
+    assert!(!desk.0.join("audit.jsonl.jobs").exists());
+
+    // The one that asked goes after its word.
+    let mut keeper = desk.keeper(30);
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let same = theirs.try_clone().unwrap();
+    keeper.stdout(OwnedFd::from(theirs)).stdin(Stdio::piped());
+    let mut keeper = keeper.spawn().unwrap();
+    let mut said = String::new();
+    BufReader::new(&ours).read_line(&mut said).unwrap();
+    assert!(said.contains("ready"), "{said}");
+    // A program that another test starts may hold a copy of ours, so closing that is not enough.
+    same.shutdown(Shutdown::Write).unwrap();
+    writeln!(keeper.stdin.take().unwrap(), "{GO}").unwrap();
+    keeper.wait().unwrap();
     let job = &desk.store().jobs().unwrap()[0];
     assert_eq!(job.state(), Ok(State::Failed));
     let end = job.end().unwrap().unwrap().to_string();

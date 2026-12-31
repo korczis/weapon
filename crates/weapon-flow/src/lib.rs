@@ -38,7 +38,7 @@ use weapon_arsenal::{Finding, Plan};
 
 pub use front::follow;
 pub use guard::guard;
-pub use keep::{ask, keep};
+pub use keep::{ask, keep, Go};
 
 /// How long a run that was told to stop still passes on what is left.
 const LAST_WORDS: Duration = Duration::from_secs(1);

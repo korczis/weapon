@@ -72,7 +72,26 @@ pub fn open(cfg: &Config, name: &str) -> io::Result<String> {
     if !own_file(&path) {
         return Err(linked());
     }
-    std::fs::read_to_string(path)
+    text(&path)
+}
+
+/// Read a file. A pipe or a device would hold weapon up for as long as nobody writes to it.
+pub(crate) fn text(path: &Path) -> io::Result<String> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    // So that the opening of a pipe does not wait either.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        rustix::fs::OFlags::NONBLOCK.bits() as i32,
+    );
+    let mut file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "it is no file"));
+    }
+    let mut text = String::new();
+    io::Read::read_to_string(&mut file, &mut text)?;
+    Ok(text)
 }
 
 /// Write a script, making the folder when it is the first one.

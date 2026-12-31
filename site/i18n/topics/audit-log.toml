@@ -69,7 +69,7 @@ en = '''
 Some actions stay silent. The lab above shows the first of them:
 
 - reading weapon's own registry: listing, describing and [discovering](topic:read-only-discovery). A call to a [joined server](topic:mcp-federation) or a library is recorded, even when it only reads;
-- the text of a [script](topic:rhai-pipelines). Its calls are recorded one by one, the script is not;
+- the text of a [script](topic:rhai-pipelines) and that it ran. Its calls are recorded one by one, the script is not, unless it is run as a saved capability;
 - most requests that make no sense: a script that does not parse, a command or an operation with a missing field, a [remote server](topic:mcp-federation) the configuration does not name. A mistyped `invoke` is the exception: it [leaves a `refused` line](test:weapon/http::tests::an_invocation_that_is_mistyped_runs_nothing) that says only that the input cannot be read. An operation whose mode is off leaves one too, mistyped or not;
 - what a program printed and the text of its error. The end holds the exit code, the kind of the error, the duration and counts.
 
@@ -79,7 +79,7 @@ cs = '''
 Některé akce zůstávají tiché. První z nich ukazuje laboratoř výše:
 
 - čtení vlastního registru weaponu: výpis, popis a [zjišťování](topic:read-only-discovery). Volání [připojeného serveru](topic:mcp-federation) nebo knihovny se zaznamená, i když jen čte;
-- text [skriptu](topic:rhai-pipelines). Jeho volání se zaznamenají jedno po druhém, skript samotný ne;
+- text [skriptu](topic:rhai-pipelines) a to, že běžel. Jeho volání se zaznamenají jedno po druhém, skript samotný ne, pokud není spuštěn jako uložená schopnost;
 - většina požadavků, které nedávají smysl: skript, který nejde přečíst, příkaz nebo operace, kterým chybí pole, [cizí server](topic:mcp-federation), který v konfiguraci není. Výjimkou je `invoke` s chybou v zápisu: [zanechá řádek `refused`](test:weapon/http::tests::an_invocation_that_is_mistyped_runs_nothing), který říká jen to, že vstup nejde přečíst. Řádek zanechá i operace, jejíž režim je vypnutý, ať je zapsaná správně, nebo ne;
 - co program vypsal a text jeho chyby. Konec obsahuje návratový kód, druh chyby, dobu běhu a počty.
 

@@ -14,7 +14,8 @@ pass=0
 trap 'rm -rf "$LAB"' EXIT
 
 check() { # check <description> <haystack> <needle>
-    if printf '%s' "$2" | grep -qF -- "$3"; then
+    # Not through a pipe: grep ends at the first match, and the writer would fail with it.
+    if grep -qF -- "$3" <<<"$2"; then
         printf '  ok   %s\n' "$1"; pass=$((pass+1))
     else
         printf '  FAIL %s (missing: %s)\n' "$1" "$3" >&2; exit 1

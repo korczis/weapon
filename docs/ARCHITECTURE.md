@@ -149,9 +149,23 @@ One line of JSON for each record, in [`audit.rs`](../crates/weapon-core/src/audi
   was moved away meanwhile gets no line any more. A pipe that nobody reads is given up in the same time. At the HTTP
   door four strangers at most wait for the log at once, and the others are only counted.
 - **A server that is told to stop.** On SIGTERM and Ctrl-C `weapon serve` and `weapon mcp` start nothing more and ask
-  the programs they run to end, with all that those started in their process group. After two seconds they kill what
-  is left, after another one they write "weapon was stopped" as the end of whatever still has none, such as a call
-  to a neighbour, whose work may go on there.
+  the programs they run to end, with all that those started in their process group. When a program ends, what is
+  left of its group is killed. After two seconds they kill all that is left, after another one they write "weapon was
+  stopped" as the end of whatever still has none, such as a call to a neighbour, whose work may go on there. The
+  exit code is 0, or 1 when the server had already failed, as when nobody reads the answers of `weapon mcp`.
+- **A run that is kept as a job**, a flow or a program of the arsenal, belongs to a process of its own, its keeper
+  ([`keep.rs`](../crates/weapon-flow/src/keep.rs)). The line between the two is one word. The keeper judges the
+  run first, for a flow by asking every scanner for its plan, says that it is ready, and waits. The one that asked
+  answers `go`, unless it was told to stop. Before the word the run belongs to the one that asked: when that one is
+  told to stop, or ends in any way, the keeper ends too, writes the ends of what it had asked, and nothing starts.
+  After the word the run has begun. It goes on without the server, as [ADR 0009](adr/0009-a-flow-is-a-scanner.md) says, and `weapon stop` ends it.
+- **An end that the log did not take**, because another process held it for longer than the end waits, is kept in
+  memory and written before the next line of this process, or when the server stops, with `late`: its time is that
+  of the writing. At most 64 are kept, and `ends_lost` in the next one says how many more there were. A command that
+  ends meanwhile, or a weapon that is killed, loses them.
+- **What has no line of its own.** The run of a plain Rhai script, by `weapon rhai`, `/rhai`, `/live` or `weapon_rhai`, has none, neither
+  for its beginning nor for its end. Each capability, command line and call to a neighbour that it makes has its
+  two lines. A saved script that is run as a capability has the two lines of `invoke`.
 - **What is too long.** A line has a greatest length, `MOST_LINE`. A request that would need a longer one does not start and leaves a `refused` line with its length.
 - **`weapon audit`** ([`chain.rs`](../crates/weapon-core/src/chain.rs)) reads the log line by line: whether the chain is
   whole, how often it breaks, where and why, what began and has no end, the ends that belong to no beginning or to
@@ -178,7 +192,9 @@ because it would lie beside the file.
 - A beginning without an end may be a run that still goes on, a weapon that was killed (SIGKILL), whose terminal was
   closed or that crashed, or an end that could not be written. The check cannot tell which. A program that weapon
   ran can go on after that, because nothing ends it.
-- A device or a pipe as the log has no chain.
+- A device or a pipe as the log has no chain. A pipe takes only a line up to `PIPE_BUF` whole, whose size is the system's
+  (`getconf PIPE_BUF /` tells it), and longer ones of several writers would mix. A call whose line would be longer does not start
+  there and leaves a `refused` line with its length; an end that is longer keeps its reason and says `shortened`.
 - The lines of an older weapon carry no number. Where one writes to the same file, the chain breaks and begins again.
 
 ## From a sentence to its test

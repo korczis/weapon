@@ -336,17 +336,20 @@ pub struct Server {
     cfg: Config,
     caller: String,
     again: Again,
+    /// That of the one that asks: what is told to stop there starts nothing here.
+    audit: Audit,
     /// Where the next page of a job's records begins: its offset, and the cursor of its events.
     places: BTreeMap<String, (u64, u64)>,
 }
 
 impl Server {
-    pub fn new(what: What, cfg: Config, caller: &str, again: Again) -> Self {
+    pub fn new(what: What, cfg: Config, caller: &str, again: Again, audit: Audit) -> Self {
         Self {
             what,
             cfg,
             caller: caller.into(),
             again,
+            audit,
             places: BTreeMap::new(),
         }
     }
@@ -384,11 +387,18 @@ impl Server {
         let tool = match &self.what {
             What::Program(tool) => tool,
             What::Flow { name, steps } => {
-                return flow::plan(&self.cfg, &self.caller, name, steps, &scan.action())
+                return flow::plan(
+                    &self.cfg,
+                    &self.audit,
+                    &self.caller,
+                    name,
+                    steps,
+                    &scan.action(),
+                )
             }
         };
         let asked = scan.asked(tool.id);
-        let (audit, vars) = (Audit::new(&self.cfg.audit_log), self.again.vars.clone());
+        let (audit, vars) = (self.audit.clone(), self.again.vars.clone());
         let cleared = clear(&self.cfg, audit, &self.caller, &asked, Utc::now(), vars)?;
         Ok(planned(cleared.plan(), asked.limits.as_ref()))
     }
@@ -435,7 +445,7 @@ impl Server {
         keeper.args(&self.again.args);
         keeper.args(["--kept", &json!(keeping).to_string()]);
         keeper.args(self.again(scan));
-        self.told(&self.job(&ask(keeper)?)?)
+        self.told(&self.job(&ask(keeper, &self.audit)?)?)
     }
 
     /// The jobs of this program, the newest first. One that cannot be read is left out here, and
@@ -585,7 +595,7 @@ impl Server {
     fn cancel(&self, id: &str) -> Result<Value, String> {
         let job = self.job(id)?;
         // A stop is never held up by a log that cannot be written.
-        let audit = Audit::new(&self.cfg.audit_log);
+        let audit = &self.audit;
         audit.record_and_go("arsenal.stop", &self.caller, json!({ "job": id }));
         job.stop()?;
         let until = Instant::now() + STOPPING;
@@ -631,7 +641,7 @@ impl Server {
 
     fn end_left(&self, job: &Job) -> Result<bool, String> {
         if let What::Flow { .. } = &self.what {
-            return flow::end_left(&self.cfg, &self.caller, job);
+            return flow::end_left(&self.cfg, &self.audit, &self.caller, job);
         }
         let group = group(job);
         let lives = || group.filter(|group| lives(*group));

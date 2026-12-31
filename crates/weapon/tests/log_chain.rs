@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use common::serving;
+use common::{ended, serving};
 
 /// A folder with a script that says something, and one that runs until it is told to end.
 fn desk(name: &str) -> PathBuf {
@@ -261,6 +261,40 @@ fn a_server_that_is_told_to_stop_leaves_no_beginning_open() {
     assert_eq!(read, (Some(0), &json!(4), &json!(0)));
     let log = std::fs::read_to_string(dir.join("audit.jsonl")).unwrap();
     assert_eq!(log.matches("ended by a signal").count(), 2, "{log}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The client is gone, and what it had asked for still runs.
+#[cfg(unix)]
+#[test]
+fn an_mcp_server_without_a_reader_can_be_told_to_stop() {
+    let dir = desk("unread");
+    let script = "echo $$ > \"$1/pid\"\ntouch \"$1/on\"\nsleep 300\n";
+    std::fs::write(dir.join("scripts/long.sh"), script).unwrap();
+    let mut command = weapon(&dir, &["mcp"]);
+    let mut server = command.stdin(Stdio::piped()).spawn().unwrap();
+    let mut pipe = server.stdin.take().unwrap();
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "weapon_invoke", "arguments": { "id": "local-long-sh", "args": [dir] } } });
+    writeln!(pipe, "{call}").unwrap();
+    until(&dir.join("on"));
+    drop(server.stdout.take());
+    writeln!(
+        pipe,
+        "{}",
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" })
+    )
+    .unwrap();
+    // It cannot be seen from outside when the answer found no reader. Both orders have to end.
+    std::thread::sleep(Duration::from_millis(300));
+    signal("-TERM", server.id());
+    assert_eq!(ended(&mut server).code(), Some(1));
+    gone(&dir);
+    let (_, told) = audit(&dir, &["audit"]);
+    assert_eq!(
+        (&told["lines"], &told["open"]["count"]),
+        (&json!(2), &json!(0))
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 
