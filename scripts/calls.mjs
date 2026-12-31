@@ -26,7 +26,10 @@ function example({ method, path, inputs, tool, example: body }, server) {
 for (const lang of ['en', 'cs']) {
   const file = join(ROOT, `site/data/${lang}.json`);
   const data = JSON.parse(readFileSync(file, 'utf8'));
-  for (const one of data.items) one.calls = globalThis.weaponShared.invocation(one.id, [], data.server);
+  for (const one of data.items) {
+    one.calls = globalThis.weaponShared.invocation(one.id, [], data.server);
+    one.calls_blocks = { http: { lang: 'sh', code: one.calls.http }, mcp: { lang: 'json', code: one.calls.mcp } };
+  }
   for (const op of data.api.ops.filter((one) => one.how === 'call')) {
     // Blocks of the component Code: a language and a text.
     const { http, mcp } = example(op, data.server);

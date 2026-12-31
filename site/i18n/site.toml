@@ -521,6 +521,36 @@ endpoint = { en = "Federated over MCP; its address is set in the configuration."
 call = { en = "Call it through weapon", cs = "Zavolat přes weapon" }
 runs = { en = "What it runs", cs = "Co spustí" }
 related = { en = "Others of this kind", cs = "Další téhož druhu" }
+agent = { en = "An agent, over MCP", cs = "Agent přes MCP" }
+program = { en = "A program, over HTTP", cs = "Program přes HTTP" }
+script = { en = "A script in Rhai", cs = "Skript v Rhai" }
+
+# What uses a capability. Which gate, test or rule it is, is read from the files that name it.
+[uses]
+title = { en = "What holds it", cs = "Co ji drží" }
+about = { en = "Read from the repository when this site was built: whatever names it and runs it.", cs = "Přečteno z repozitáře při sestavení webu: vše, co ji jmenuje a spouští." }
+filter = { en = "What holds it", cs = "Co ji drží" }
+every = { en = "Held by anything", cs = "Drží ji cokoli" }
+gates = { en = "Gates of the CI", cs = "Kontroly v CI" }
+files = { en = "Hooks and workflows", cs = "Hooky a workflow" }
+by = { en = "Run by another capability", cs = "Spouští ji jiná schopnost" }
+rules = { en = "Rules that rest on it", cs = "Pravidla, která na ní stojí" }
+tests = { en = "Tests", cs = "Testy" }
+way = { en = "The way every capability shares", cs = "Cesta společná všem schopnostem" }
+way_about = { en = "How weapon finds a capability and when it may run it holds for each of them, so it is proved and measured once.", cs = "Jak weapon schopnost najde a kdy ji smí spustit, platí pro všechny stejně, proto je to dokázané a změřené jednou." }
+
+[uses.states.tested]
+label = { en = "own tests", cs = "vlastní testy" }
+about = { en = "A test names it and runs it.", cs = "Některý test ji jmenuje a spouští." }
+[uses.states.in_ci]
+label = { en = "runs in CI", cs = "běží v CI" }
+about = { en = "No test names it. A gate or a hook runs it on every change.", cs = "Žádný test ji nejmenuje. Při každé změně ji spustí kontrola nebo hook." }
+[uses.states.through]
+label = { en = "through another", cs = "přes jinou" }
+about = { en = "Nothing checks it alone. Another capability that is held runs it.", cs = "Samostatně ji nic nekontroluje. Spouští ji jiná schopnost, kterou něco drží." }
+[uses.states.by_hand]
+label = { en = "by hand only", cs = "jen ručně" }
+about = { en = "Only a person or an agent runs it:", cs = "Spouští ji jen člověk nebo agent. Důvod (anglicky):" }
 
 [danger]
 low = { en = "low", cs = "nízké" }
