@@ -251,8 +251,8 @@ pub(crate) fn watch(
     let _ = last.send((said.clone(), line.unwrap_or_default()));
     drop(turn);
     let whole = settle(&inbox, rest);
-    let given_up = || (!whole).then(|| "not all of the output was read".into());
-    let cut = cut.try_recv().ok().or(lost).or_else(given_up);
+    let given_up = (!whole).then_some(String::from("not all of the output was read"));
+    let cut = cut.try_recv().ok().or(lost).or(given_up);
     if cut.is_some() && !logged && end.is_some() {
         // The guard logs what it sees itself, and this is what it could not see.
         let how = Ending::failed("not all of the output was passed on").cut(true);
