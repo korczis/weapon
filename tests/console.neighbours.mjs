@@ -65,12 +65,13 @@ try {
   await page.locator('[data-tab=compare]').click();
   await page.locator('[data-before]').selectOption(before);
   await page.locator('[data-after]').selectOption(after);
-  // weapon compiles the real library in a debug build and groups with it: on a runner that alone
-  // comes near the bound of a click, so the answer has one of its own and says how long it took.
+  // The real library groups the hosts in this answer, so it has a bound of its own and says how long
+  // it took.
   const asked = performance.now();
   await act('compare').click();
   await page.locator('[data-said=compare]:is([data-kind=done], [data-kind=error])').waitFor({ timeout: 120_000 });
   const took = `the comparison took ${((performance.now() - asked) / 1000).toFixed(1)} s`;
+  await page.locator('[data-graph]').scrollIntoViewIfNeeded(); // it is drawn when the reader comes near
   await page.waitForFunction(() => document.querySelector('[data-graph]')?._cy?.nodes().length === 3).catch(async (e) => {
     const nodes = await page.evaluate(() => document.querySelector('[data-graph]')?._cy?.nodes().map((n) => n.id()));
     const said = await page.locator('[data-said=compare], [data-compared]').allInnerTexts();
