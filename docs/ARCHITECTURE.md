@@ -250,4 +250,5 @@ What each step refuses is in [`.ai/repo/ci/`](../.ai/repo/ci/README.md).
 - Typed boxes joined by wires in a visual editor.
 - Defaults, units and conflicts of parameters in the operations' schemas.
 - A command line derived from the operations.
-- Lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
+- A contract of its own for lookups in public registers, proposed in ADR [0005](adr/0005-osint-tool-contract.md).
+  A lookup of a joined server is open since ADR [0020](adr/0020-a-joined-lookup-is-named.md).

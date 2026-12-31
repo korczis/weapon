@@ -224,6 +224,13 @@ steady = ["X509"]
 presence = ["arp", "icmp"]
 page = 500
 
+# A joined server that asks public registers. A tool that reaches outside its server runs only when it is
+# named in `passive` and the server says that it only reads. The register learns the question.
+# [[federation]]
+# name = "prismatic"
+# url = "http://127.0.0.1:4014/api/mcp/jsonrpc"
+# passive = ["osint.czech-ares"]
+
 # A flow of its own: masscan looks for open ports, and nmap looks at each host as soon as it is found.
 # Every step is the name of a scanner in this file. docs/flows.md explains it, and federation/flow.toml
 # has the [federation.scan] that belongs here.

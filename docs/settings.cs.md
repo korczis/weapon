@@ -38,6 +38,7 @@ změně počítá znovu, takže plnit velmi dlouhý seznam po jedné položce tr
 | `federation.folder` | nic |
 | `federation.name` | musí být uvedené |
 | `federation.pass_env` | nic |
+| `federation.passive` | nic |
 | `federation.scan.answer.fingerprint` | musí být uvedené |
 | `federation.scan.answer.ports` | musí být uvedené |
 | `federation.scan.answer.ranges` | musí být uvedené |

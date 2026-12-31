@@ -37,6 +37,7 @@ change, so to fill a very long list entry by entry takes long.
 | `federation.folder` | none |
 | `federation.name` | has to be there |
 | `federation.pass_env` | none |
+| `federation.passive` | none |
 | `federation.scan.answer.fingerprint` | has to be there |
 | `federation.scan.answer.ports` | has to be there |
 | `federation.scan.answer.ranges` | has to be there |

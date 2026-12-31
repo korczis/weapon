@@ -348,7 +348,15 @@ fn register_call(
             return Err("`tool` works in a handler, a bounded number of times".into());
         }
         let args: Value = rhai::serde::from_dynamic(&args.into())?;
-        let reads = caller.borrow_mut().check(remote, tool)? == (Effect::Read, Danger::Low);
+        let known = caller.borrow_mut().check(remote, tool)?;
+        // What a scan finds would leave this machine without anybody having looked at it.
+        if known.0 == Effect::Emit {
+            return Err(format!(
+                "`{tool}` tells a third party what is asked; a handler does not call it"
+            )
+            .into());
+        }
+        let reads = known == (Effect::Read, Danger::Low);
         let made = live || reads;
         let (remote, tool) = (remote.to_string(), tool.to_string());
         let record = Call {
@@ -388,6 +396,7 @@ mod tests {
             match tool {
                 "plan" | "masscan_scan_plan" => Ok((Effect::Read, Danger::Low)),
                 "scan" => Ok((Effect::Change, Danger::Medium)),
+                "register" => Ok((Effect::Emit, Danger::Low)),
                 other => Err(format!("no `{other}`")),
             }
         }
@@ -435,6 +444,20 @@ mod tests {
             tool("m", "scan", #{ probes: event.data.probes });
         });
     "#;
+
+    /// A caller may ask a lookup. A handler may not, live or not: what a scan finds would go to a third
+    /// party with nobody looking.
+    #[test]
+    fn a_handler_never_asks_a_lookup() {
+        let script = r#"on("masscan.record", |e| tool("m", "register", #{ query: e.data.ip }));"#;
+        for live in [false, true] {
+            let (reactor, fake) = load(script, live, Limits::default());
+            let firings = reactor.unwrap().dispatch(open(80), 0);
+            let told = json!(firings).to_string();
+            assert!(told.contains("tells a third party"), "{told}");
+            assert!(firings[0].calls.is_empty() && fake.borrow().0.is_empty());
+        }
+    }
 
     /// A banner holds control characters, and Rhai's own `to_json` writes them as no JSON.
     #[test]

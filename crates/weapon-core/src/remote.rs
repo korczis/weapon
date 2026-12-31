@@ -99,6 +99,17 @@ pub fn effect_of(tool: &Value, operator: Option<Effect>) -> Effect {
     said.max(operator).unwrap_or(Effect::Emit)
 }
 
+/// Whether a tool that reaches outside its server may be asked as a lookup. The operator named it, its
+/// server says that it only reads and nowhere that it destroys, and the operator calls it nothing
+/// worse. Its effect stays [`Effect::Emit`]. Modelled in `lean/Weapon/Tools.lean`.
+pub fn asks(tool: &Value, operator: Option<Effect>, named: bool) -> bool {
+    let hint = |name: &str| tool["annotations"][name].as_bool();
+    named
+        && hint("readOnlyHint") == Some(true)
+        && hint("destructiveHint") != Some(true)
+        && operator.unwrap_or(Effect::Read) == Effect::Read
+}
+
 /// The same value with its keys in order, so that a hash of it does not depend on who wrote it.
 fn ordered(value: &Value) -> Value {
     match value {
@@ -170,11 +181,13 @@ impl Remote {
             for tool in page["tools"].as_array().into_iter().flatten() {
                 let name = tool["name"].as_str().unwrap_or_default().to_string();
                 let danger = danger_of(tool);
-                let effect = effect_of(tool, self.cfg.effects.get(&name).copied());
+                let operator = self.cfg.effects.get(&name).copied();
+                let effect = effect_of(tool, operator);
                 let allowed = self.cfg.allow.contains(&name);
+                let named = self.cfg.passive.contains(&name);
                 let entry = Tool {
                     description: tool["description"].as_str().unwrap_or_default().into(),
-                    permitted: runs(effect, allowed),
+                    permitted: runs(effect, allowed) || asks(tool, operator, named),
                     input_schema: tool["inputSchema"].clone(),
                     danger,
                     effect,
@@ -210,7 +223,8 @@ impl Remote {
         match self.tool(tool)? {
             t if t.permitted => Ok(t),
             t if t.effect == Effect::Emit => Err(format!(
-                "`{tool}` may reach the network; it runs only through the scope-gated path, `weapon scan`"
+                "`{tool}` may reach the network; it runs only through the scope-gated path, `weapon scan`, or, when its server says that it only reads, as a lookup named in `passive` for {}",
+                self.cfg.name
             )),
             _ => Err(self.unlisted(tool)),
         }
@@ -874,7 +888,7 @@ impl Hub {
     }
 
     /// The effect and the danger of a tool that the ordinary path may call. `looks` says why a tool
-    /// that only reads may not be called: its answer shows the neighbour.
+    /// that only reads, or a lookup, may not be called: its answer shows the neighbour.
     fn judge(
         &mut self,
         remote: &str,
@@ -883,8 +897,8 @@ impl Hub {
     ) -> Result<(Effect, Danger), String> {
         let known = self.open_for_calls(remote)?.permitted(tool);
         let judged = known.map(|t| (t.effect, t.danger)).and_then(|t| match t.0 {
-            Effect::Read => looks.map(|()| t),
-            _ => Ok(t),
+            Effect::Change => Ok(t),
+            Effect::Read | Effect::Emit => looks.map(|()| t),
         });
         self.judged(remote, tool, judged)
     }
@@ -2036,6 +2050,61 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_lookup_runs_only_when_it_is_named_and_its_server_says_that_it_reads() {
+        let hints = |read: Value, destroys: Value| json!({ "readOnlyHint": read, "destructiveHint": destroys, "openWorldHint": true });
+        let reads = hints(true.into(), false.into());
+        for (annotations, passive, effect, runs) in [
+            (&reads, true, None, true),
+            (&hints(true.into(), Value::Null), true, None, true),
+            // Nobody named it.
+            (&reads, false, None, false),
+            // Its server says that it writes, that it destroys, or nothing.
+            (&hints(false.into(), false.into()), true, None, false),
+            (&hints(true.into(), true.into()), true, None, false),
+            (&hints(Value::Null, Value::Null), true, None, false),
+            // The operator calls it something worse.
+            (&reads, true, Some(Effect::Emit), false),
+        ] {
+            let tool = json!({ "name": "register", "annotations": annotations });
+            let mut replies = hello();
+            replies.push(reply(2, json!({ "tools": [tool] })));
+            replies.push(reply(3, json!({ "structuredContent": { "found": 1 } })));
+            let (url, seen) = server(replies);
+            let (mut hub, audit) = hub(&url, &["register"], "");
+            let entry = &mut hub.endpoints[0];
+            entry.passive = passive.then(|| "register".into()).into_iter().collect();
+            entry
+                .effects
+                .extend(effect.map(|effect| ("register".into(), effect)));
+            let known = &hub.tools("m").unwrap()[0];
+            assert_eq!(
+                (known.effect, known.permitted),
+                (Effect::Emit, runs),
+                "{tool}"
+            );
+            let told = hub.call("m", "register", &json!({ "query": "a question" }));
+            let log = std::fs::read_to_string(audit).unwrap();
+            // What was asked stands in the log, as with a passive program of the arsenal.
+            assert_eq!(log.contains("a question"), runs, "{log}");
+            if runs {
+                assert_eq!(told.unwrap()["found"], 1);
+                assert_eq!(seen.lock().unwrap().len(), 4);
+                // What weapon chooses by itself in order to read is never a lookup.
+                let why = hub.read("m", "register", &json!({})).unwrap_err();
+                assert!(why.contains("does more than read"), "{why}");
+                // Its answer shows the neighbour, so the mode for that is asked for.
+                hub.looks = Err("introspect mode is disabled".into());
+                let why = hub.call("m", "register", &json!({})).unwrap_err();
+                assert!(why.contains("introspect"), "{why}");
+            } else {
+                assert!(told.unwrap_err().contains("`passive` for m"));
+                assert_eq!(seen.lock().unwrap().len(), 3, "nothing was sent");
+                assert_eq!(log.matches("\"refused\"").count(), 1);
+            }
+        }
+    }
+
+    #[test]
     fn the_tool_that_starts_scans_has_one_way_in() {
         // Its server calls it a reader, and the operator allowed it and called it one as well.
         let mut tools = usual(&ALL);
@@ -2047,6 +2116,7 @@ pub(crate) mod tests {
         entry
             .effects
             .insert("masscan_scan_start".into(), Effect::Read);
+        entry.passive = vec!["masscan_scan_start".into()];
         let why = hub.call("m", "masscan_scan_start", &json!({})).unwrap_err();
         assert!(why.contains("scope-gated path"), "{why}");
         assert_eq!(seen.lock().unwrap().len(), 3);

@@ -6,7 +6,6 @@
 //! this. The tests are marked ignored so that a plain `cargo test` says it left them out.
 
 use std::collections::BTreeSet;
-use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
@@ -24,7 +23,7 @@ use weapon_core::reactor::{Event, Limits, Reactor};
 use weapon_core::remote::{Caller, Effect, Hub};
 
 mod common;
-use common::{cutting, serving, start, Cut, Neighbour, Served, ANY};
+use common::{cutting, start, Cut, Neighbour, Weapon, ANY};
 
 /// How weapon asks masscan: the table a user copies.
 fn tools() -> ScanTools {
@@ -475,128 +474,35 @@ fn the_recorded_runs_are_what_happens() {
     );
 }
 
-/// weapon itself, as an operator runs it: one configuration, the real binary, four ways in.
-struct Weapon {
-    config: PathBuf,
-    dir: PathBuf,
-    url: String,
-    /// Ends with this value.
-    _server: Served,
-}
-
-impl Weapon {
-    fn command(config: &PathBuf) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_weapon"));
-        command
-            .arg("--config")
-            .arg(config)
-            .current_dir(config.parent().unwrap());
-        command
-    }
-
-    fn new(scanner: &Neighbour, radio: &Neighbour) -> Self {
-        let dir = scanner.dir.join("weapon");
-        std::fs::create_dir_all(dir.join("root")).unwrap();
-        let survey = std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh");
-        let config = json!({
-            "root": dir.join("root"), "bind": ANY, "local_token": "local",
-            "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
-            "library": [{ "name": "survey", "path": survey, "entry": "wg_call",
-                "alloc": "wg_alloc", "free": "wg_free",
-                "sha256": hash(&std::fs::read(&survey).unwrap()),
-                "begin": { "op": "begin", "bands": [] } }],
-            "federation": [
-                { "name": "masscan", "url": scanner.url, "allow": ["masscan_scan_start"], "scan": tools() },
-                { "name": "waveglass", "url": radio.url, "effects": { "spectrum": "read" } },
-            ],
-        });
-        std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
-        let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
-                     rate = 100\nseconds = 30\nexpires = '2999-01-01T00:00:00Z'";
-        std::fs::write(dir.join("engagement.toml"), grant).unwrap();
-        Self::serve(dir)
-    }
-
-    /// Start the server whose configuration stands in `dir`.
-    fn serve(dir: PathBuf) -> Self {
-        let config = dir.join("weapon.toml");
-        let mut serve = Self::command(&config);
-        serve.arg("serve");
-        let server = serving(serve);
-        let url = server.url.clone();
-        Self {
-            config,
-            dir,
-            url,
-            _server: server,
-        }
-    }
-
-    fn cli(&self, words: &[&str]) -> Result<Value, String> {
-        let out = Self::command(&self.config).args(words).output().unwrap();
-        if !out.status.success() {
-            return Err(String::from_utf8(out.stderr).unwrap());
-        }
-        serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
-    }
-
-    fn http(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let asked = ureq::post(&format!("{}/{name}", self.url));
-        match asked.set("authorization", "Bearer local").send_json(input) {
-            Ok(answer) => answer.into_json().map_err(|e| e.to_string()),
-            Err(ureq::Error::Status(_, answer)) => {
-                let told: Value = answer.into_json().unwrap();
-                Err(told["error"].as_str().unwrap().into())
-            }
-            Err(e) => panic!("{e}"),
-        }
-    }
-
-    fn mcp(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let mut server = Self::command(&self.config);
-        server
-            .arg("mcp")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let mut server = server.spawn().unwrap();
-        let ask = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": { "name": format!("weapon_{name}"), "arguments": input } });
-        writeln!(server.stdin.take().unwrap(), "{ask}").unwrap();
-        let out = server.wait_with_output().unwrap();
-        let told: Value = serde_json::from_slice(&out.stdout).unwrap();
-        let text = told["result"]["content"][0]["text"].as_str().unwrap();
-        if told["result"]["isError"] == true {
-            return Err(text.into());
-        }
-        serde_json::from_str(text).map_err(|e| e.to_string())
-    }
-
-    fn rhai(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let asked = format!("parse_json(`{input}`)");
-        let script = format!("#{{ told: operate(\"{name}\", {asked}) }}.to_json()");
-        let answer = self.http("rhai", &json!({ "script": script }))?;
-        let text = answer["result"].as_str().unwrap();
-        let mut answer: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        Ok(answer["told"].take())
-    }
-
-    /// The same question through every door.
-    fn everywhere(&self, name: &str, input: &Value, words: &[&str]) -> [Result<Value, String>; 4] {
-        [
-            self.cli(words),
-            self.http(name, input),
-            self.mcp(name, input),
-            self.rhai(name, input),
-        ]
-    }
+/// weapon beside both of them, asked through every door.
+fn beside(scanner: &Neighbour, radio: &Neighbour) -> Weapon {
+    let dir = scanner.dir.join("weapon");
+    std::fs::create_dir_all(dir.join("root")).unwrap();
+    let survey = std::env::var("WEAPON_WAVEGLASS_SURVEY").expect("run scripts/neighbours.sh");
+    let config = json!({
+        "root": dir.join("root"), "bind": ANY, "local_token": "local",
+        "audit_log": dir.join("audit.jsonl"), "engagement": dir.join("engagement.toml"),
+        "library": [{ "name": "survey", "path": survey, "entry": "wg_call",
+            "alloc": "wg_alloc", "free": "wg_free",
+            "sha256": hash(&std::fs::read(&survey).unwrap()),
+            "begin": { "op": "begin", "bands": [] } }],
+        "federation": [
+            { "name": "masscan", "url": scanner.url, "allow": ["masscan_scan_start"], "scan": tools() },
+            { "name": "waveglass", "url": radio.url, "effects": { "spectrum": "read" } },
+        ],
+    });
+    std::fs::write(dir.join("weapon.toml"), toml::to_string(&config).unwrap()).unwrap();
+    let grant = "reference = 'letter 7'\ntargets = ['192.0.2.0/24']\nports = '80,443'\n\
+                 rate = 100\nseconds = 30\nexpires = '2999-01-01T00:00:00Z'";
+    std::fs::write(dir.join("engagement.toml"), grant).unwrap();
+    Weapon::serve(dir)
 }
 
 #[test]
 #[ignore = "needs the neighbours: scripts/neighbours.sh"]
 fn every_door_of_weapon_reaches_the_neighbours_and_keeps_the_scope() {
     let ((scanner, mut hub), (radio, _)) = (masscan(), waveglass());
-    let weapon = Weapon::new(&scanner, &radio);
+    let weapon = beside(&scanner, &radio);
 
     let mut asked = json!({ "targets": ["192.0.2.0/28"], "ports": "80,443", "rate": 100,
         "seconds": 20, "offline": true });

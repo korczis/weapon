@@ -5,10 +5,10 @@ title = { en = "Federation: calling another server's tools", cs = "Federace: vol
 about = { en = "How weapon lists and calls the tools of neighbouring MCP servers, how it derives a tool's risk from its annotations, and why silence counts as danger.", cs = "Jak weapon uvádí a volá nástroje sousedních serverů MCP, jak z jejich anotací odvozuje riziko a proč mlčení znamená nebezpečí." }
 [abstract]
 en = '''
-Federation lets one agent use several servers through one front. Each neighbour stays its own process with its own licence, scope and policy; weapon is a client that adds a rule of its own. What a tool does is read from the annotations its server publishes: it reads, it changes its own server, or it may reach the network. The first runs, the second needs the operator’s word, the third runs only as a scan inside an [engagement](topic:scoped-recon). The page derives the rule and discusses how far a declaration by the other side can be trusted.
+Federation lets one agent use several servers through one front. Each neighbour stays its own process with its own licence, scope and policy; weapon is a client that adds a rule of its own. What a tool does is read from the annotations its server publishes: it reads, it changes its own server, or it may reach the network. The first runs, the second needs the operator’s word, the third runs only as a scan inside an [engagement](topic:scoped-recon), or as a question to a public register that you named. The page derives the rule and discusses how far a declaration by the other side can be trusted.
 '''
 cs = '''
-Díky federaci používá jeden agent několik serverů přes jedno místo. Každý soused zůstává samostatným procesem s vlastní licencí, rozsahem a pravidly a weapon je klient, který přidává pravidlo vlastní. Co nástroj dělá, se čte z anotací, které jeho server zveřejňuje: čte, mění vlastní server, nebo může vysílat do sítě. První se spustí, druhý potřebuje svolení správce a třetí běží jen jako sken v rozsahu [zakázky](topic:scoped-recon). Stránka toto pravidlo odvozuje a rozebírá, nakolik se dá prohlášení druhé strany věřit.
+Díky federaci používá jeden agent několik serverů přes jedno místo. Každý soused zůstává samostatným procesem s vlastní licencí, rozsahem a pravidly a weapon je klient, který přidává pravidlo vlastní. Co nástroj dělá, se čte z anotací, které jeho server zveřejňuje: čte, mění vlastní server, nebo může vysílat do sítě. První se spustí, druhý potřebuje svolení správce a třetí běží jen jako sken v rozsahu [zakázky](topic:scoped-recon), nebo jako dotaz do veřejného rejstříku, který jste sami uvedli. Stránka toto pravidlo odvozuje a rozebírá, nakolik se dá prohlášení druhé strany věřit.
 '''
 [[sections]]
 id = "listing"
@@ -45,15 +45,19 @@ Mnoho serverů MCP adresu nemá: spouští je příkaz a mluví přes standardn�
 [[sections]]
 id = "rule"
 title = { en = "From annotation to permission", cs = "Od anotace k povolení" }
-formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow)"
+formula = "effect(t) = emit,    if openWorldHint(t) = true\n          read,    else if readOnlyHint(t) = true\n          change,  else if openWorldHint(t) = false\n          emit,    otherwise\npermitted(t) ⇔ effect(t) = read ∨ (effect(t) = change ∧ t ∈ allow) ∨ lookup(t)\nlookup(t) ⇔ t ∈ passive ∧ readOnlyHint(t) = true ∧ destructiveHint(t) ≠ true ∧ effects(t) ≤ read"
 [sections.text]
 en = '''
 MCP lets a server annotate a tool with hints [@mcp-tools]. weapon derives two things from them. The **risk** is a word for the reader: read-only is `low`, explicitly not destructive is `medium`, everything else is `high`. The **effect** decides. An absent hint has the pessimistic meaning the specification gives it: the tool may write, may destroy and may act on the outside world. A tool about which its server says nothing therefore cannot be called, unless your entry in `effects` opens it. Nor can a tool of which its server says that it only reads and also that it reaches the outside world: [the reach decides](test:proofs/Tools.open_world_emits), and [no word of the operator lowers it](test:proofs/Tools.operator_never_lowers).
+
+One such reach has a way of its own. A question to a public register sends a third party the question and touches no target, so no engagement could cover it. Such a tool runs when you name it in `passive` and its server says that it only reads: [without your name it stays closed](test:proofs/Tools.unnamed_never_asks), and [your name does not open one that writes](test:proofs/Tools.writer_never_asks). [Every surface judges it alike](test:weapon/passive::every_door_asks_a_lookup_that_the_operator_named), its effect stays `emit`, and [a handler that reacts to a finding never calls it](test:weapon-core/reactor::tests::a_handler_never_asks_a_lookup).
 
 This is the principle of fail-safe defaults: access rests on permission, not on exclusion [@saltzer]. A new tool on the other side is refused until someone decides about it. The lab above shows every combination.
 '''
 cs = '''
 MCP dovoluje serveru opatřit nástroj nápovědami [@mcp-tools]. weapon z nich odvozuje dvě věci. **Riziko** je slovo pro čtenáře: pouze čtoucí nástroj má `low`, výslovně neničící `medium` a všechno ostatní `high`. **Účinek** rozhoduje. Chybějící nápověda má pesimistický význam, který jí dává specifikace: nástroj může zapisovat, ničit i působit na okolní svět. Nástroj, o kterém server mlčí, proto nejde zavolat, pokud ho neotevře váš záznam v `effects`. A nejde ani ten, o kterém server říká, že jen čte, a zároveň že sahá do okolního světa: [rozhoduje dosah](test:proofs/Tools.open_world_emits) a [správce ho nemůže zmírnit](test:proofs/Tools.operator_never_lowers).
+
+Jeden takový dosah má vlastní cestu. Otázka do veřejného rejstříku ji prozradí třetí straně, ale nedotkne se žádného cíle, takže by ji žádná zakázka nepokryla. Takový nástroj běží, když ho uvedete v `passive` a jeho server říká, že jen čte: [bez vašeho uvedení zůstane zavřený](test:proofs/Tools.unnamed_never_asks) a [vaše uvedení neotevře ten, který zapisuje](test:proofs/Tools.writer_never_asks). [Všechna rozhraní ho posuzují stejně](test:weapon/passive::every_door_asks_a_lookup_that_the_operator_named), účinek mu zůstává `emit` a [obsluha, která reaguje na nález, ho nikdy nevolá](test:weapon-core/reactor::tests::a_handler_never_asks_a_lookup).
 
 Jde o zásadu bezpečných výchozích hodnot: přístup stojí na povolení, ne na výjimkách ze zákazu [@saltzer]. Nový nástroj na druhé straně je odmítnutý, dokud o něm někdo nerozhodne. Laboratoř výše ukazuje všechny kombinace.
 '''
