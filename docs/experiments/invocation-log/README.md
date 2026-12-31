@@ -1,5 +1,7 @@
 # What the audit log records
 
+*[Česky](README.cs.md)*
+
 The measurements behind the paper `site/i18n/use-cases/invocation-timeline.toml`. Node 22 or
 later and `just` are needed. Each script works in a temporary folder and removes it.
 

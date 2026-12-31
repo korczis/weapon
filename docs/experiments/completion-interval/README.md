@@ -1,5 +1,7 @@
 # Completion interval: a constructed project, calculated again
 
+*[Česky](README.cs.md)*
+
 Calculates the example of the paper
 [operation-second-opinion](../../../site/i18n/use-cases/operation-second-opinion.toml): the points of
 each deliverable, the interval after each pass, the highest upper bound when every weight may be
